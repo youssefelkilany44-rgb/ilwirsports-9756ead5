@@ -204,6 +204,14 @@ function AnalyticsPage() {
             />
           </div>
 
+          {(data as any).guest_vs_authed && (
+            <div className="mt-6 grid gap-4 md:grid-cols-2">
+              <GvaCard label="Guest checkouts" tone="amber" row={(data as any).guest_vs_authed.guest} conv={(data as any).guest_vs_authed.guest_conversion_pct} />
+              <GvaCard label="Authed checkouts" tone="emerald" row={(data as any).guest_vs_authed.authed} conv={(data as any).guest_vs_authed.authed_conversion_pct} />
+            </div>
+          )}
+
+
           <div className="mt-8 overflow-hidden rounded-2xl border border-emerald-900/40 bg-black/30">
             <div className="border-b border-emerald-900/40 px-5 py-3">
               <h2 className="font-display text-sm font-semibold text-emerald-50">
