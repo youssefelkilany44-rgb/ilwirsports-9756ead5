@@ -241,10 +241,32 @@ function SessionDetailPageInner() {
   const leave = useServerFn(leaveSession);
   const cancelFn = useServerFn(cancelSession);
 
-  const { data, isLoading, isError } = useQuery({
+  const { data: rawData, isLoading, refetch } = useQuery({
     queryKey: ["session", sessionId],
     queryFn: () => fetchDetail({ data: { id: sessionId } }),
+    // Resilience: a transient refetch (e.g. right after a lock/venue edit,
+    // during a token refresh, or a momentary network blip) must NOT eject
+    // the host from the sheet with "Session not found". Retry transient
+    // failures automatically and keep the previous good snapshot on screen
+    // while the retry runs.
+    retry: 2,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 4000),
+    refetchOnWindowFocus: false,
+    placeholderData: (prev) => prev,
   });
+  // Preserve the last-known-good session across refetches. If a background
+  // refetch returns { session: null, error: "NOT_FOUND"|"QUERY_FAILED" }
+  // (host token race, RLS blip after mutation, etc.), keep showing the
+  // previous session rather than blanking the page. Only a genuine miss —
+  // no prior data AND a real not-found — surfaces the unavailable view.
+  const lastGoodRef = useRef<any>(null);
+  if (rawData && (rawData as any).session) {
+    lastGoodRef.current = rawData;
+  }
+  const data =
+    rawData && (rawData as any).session
+      ? rawData
+      : lastGoodRef.current ?? rawData;
 
   const { data: me } = useQuery({
     queryKey: ["me"],
@@ -499,7 +521,7 @@ function SessionDetailPageInner() {
     const reason = (data as any)?.error === "NOT_FOUND"
       ? "This session may be private, cancelled, or no longer available."
       : "We couldn't load this session right now. Please return to sessions and try again.";
-    return <SessionDetailUnavailable message={reason} />;
+    return <SessionDetailUnavailable message={reason} onRetry={() => refetch()} />;
   }
 
   async function doJoin() {
