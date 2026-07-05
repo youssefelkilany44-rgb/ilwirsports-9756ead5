@@ -1485,7 +1485,12 @@ function ArenaInner({
                       )}
                     </div>
                     {canControl && (
-                      <div className="mt-auto flex flex-wrap gap-2">
+                      <div
+                        role="group"
+                        aria-label={`Score controls for ${label ?? side}`}
+                        className="mt-auto flex flex-wrap gap-2"
+                      >
+
                         {arenaCfg.incrementOptions.map((inc) => (
                           <button
                             key={inc}
