@@ -533,6 +533,7 @@ function ProductDetails({ product }: { product: any }) {
   const updImg = useServerFn(updateProductImage);
   const upsertP = useServerFn(upsertProduct);
   const getUpload = useServerFn(getProductImageUploadUrl);
+  const getStoreAsset = useServerFn(getStoreAssetUploadUrl);
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-products"] });
 
