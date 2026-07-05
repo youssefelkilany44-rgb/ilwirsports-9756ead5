@@ -204,6 +204,8 @@ function ProductDialog({
     spin_frames_text: Array.isArray(editing.spin_frames)
       ? (editing.spin_frames as string[]).join("\n")
       : "",
+    video_url: (editing.video_url as string | null) ?? null,
+    video_poster_url: (editing.video_poster_url as string | null) ?? null,
     showSpinAdvanced: false,
   });
 
