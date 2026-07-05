@@ -1083,6 +1083,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           </div>
         </div>
       )}
+
+      <DevPdpDebugPanel />
     </div>
   );
 }
