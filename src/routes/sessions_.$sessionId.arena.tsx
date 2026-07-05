@@ -1633,7 +1633,12 @@ function ArenaInner({
                     </div>
 
                     {/* Quick presets — 5 → 60 min. */}
-                    <div className="mt-4 flex flex-wrap justify-center gap-1.5 sm:gap-2">
+                    <div
+                      role="group"
+                      aria-label="Quick game length presets"
+                      className="mt-4 flex flex-wrap justify-center gap-1.5 sm:gap-2"
+                    >
+
                       {[5, 7, 10, 15, 20, 30, 45, 60].map((min) => {
                         const sec = min * 60;
                         const active = dur === sec;
