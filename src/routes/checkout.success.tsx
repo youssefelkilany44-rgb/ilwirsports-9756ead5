@@ -76,3 +76,89 @@ function SuccessPage() {
     </CompletionScene>
   );
 }
+
+function GuestReceiptView({
+  orderId,
+  token,
+  guestOrder,
+  ref_,
+  onStore,
+}: {
+  orderId: string;
+  token: string;
+  guestOrder: ReturnType<typeof useQuery<any>>;
+  ref_: string | null;
+  onStore: () => void;
+}) {
+  const o: any = guestOrder.data;
+  const resend = useServerFn(resendGuestSignInLink);
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+  const m = useMutation({
+    mutationFn: () => resend({ data: { order_id: orderId, token } }),
+    onSuccess: () => {
+      toast.success("Sign-in link resent — check your inbox.");
+      setCooldown(60);
+    },
+    onError: (e: any) => {
+      const msg = e?.message ?? "Could not resend link";
+      toast.error(msg);
+      if (/minute|wait|throttl/i.test(msg)) setCooldown(60);
+    },
+  });
+  return (
+    <CompletionScene
+      open
+      tone="gold"
+      eyebrow="Order received"
+      title={o ? `Bismillah — order #${ref_} is in.` : "Order received"}
+      subtitle={
+        o
+          ? `${(o.currency ?? "MYR").toUpperCase()} ${((o.total_cents ?? 0) / 100).toFixed(2)} · shipping to ${o.shipping_city ?? "you"}. Check your email for the magic-link sign-in and full receipt.`
+          : guestOrder.isError
+            ? "We couldn't load this receipt. Please check the link from your email."
+            : "Loading your receipt…"
+      }
+      icon={Sparkles}
+    >
+      <div className="flex flex-col gap-3">
+        {o?.order_items?.length ? (
+          <div className="rounded-2xl border border-white/10 bg-black/30 p-4 text-sm">
+            {o.order_items.map((it: any) => (
+              <div key={it.id} className="flex items-center justify-between py-1">
+                <span>
+                  {it.product_title}
+                  {it.variant_label ? ` · ${it.variant_label}` : ""} × {it.quantity}
+                </span>
+                <span className="tabular-nums">
+                  {(o.currency ?? "MYR").toUpperCase()}{" "}
+                  {(((it.unit_price_cents ?? 0) * it.quantity) / 100).toFixed(2)}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <PremiumButton
+          variant="gold"
+          onClick={() => m.mutate()}
+          disabled={m.isPending || cooldown > 0 || !o}
+          className="w-full"
+        >
+          <Mail className="mr-2 inline h-4 w-4" />
+          {cooldown > 0
+            ? `Resend sign-in link (${cooldown}s)`
+            : m.isPending
+              ? "Sending…"
+              : "Resend sign-in magic link"}
+        </PremiumButton>
+        <PremiumButton variant="ghost" onClick={onStore} className="w-full">
+          Continue shopping
+        </PremiumButton>
+      </div>
+    </CompletionScene>
+  );
+}
