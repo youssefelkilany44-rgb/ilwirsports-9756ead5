@@ -3746,6 +3746,9 @@ export type Database = {
           commission_rate_bps_snapshot: number | null
           created_at: string
           currency: string
+          guest_email: string | null
+          guest_expires_at: string | null
+          guest_token: string | null
           id: string
           net_to_organizer_cents: number | null
           notes: string | null
@@ -3768,7 +3771,7 @@ export type Database = {
           total_cents: number
           tracking_number: string | null
           updated_at: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           bundle_discount_cents?: number
@@ -3776,6 +3779,9 @@ export type Database = {
           commission_rate_bps_snapshot?: number | null
           created_at?: string
           currency?: string
+          guest_email?: string | null
+          guest_expires_at?: string | null
+          guest_token?: string | null
           id?: string
           net_to_organizer_cents?: number | null
           notes?: string | null
@@ -3798,7 +3804,7 @@ export type Database = {
           total_cents?: number
           tracking_number?: string | null
           updated_at?: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           bundle_discount_cents?: number
@@ -3806,6 +3812,9 @@ export type Database = {
           commission_rate_bps_snapshot?: number | null
           created_at?: string
           currency?: string
+          guest_email?: string | null
+          guest_expires_at?: string | null
+          guest_token?: string | null
           id?: string
           net_to_organizer_cents?: number | null
           notes?: string | null
@@ -3828,7 +3837,7 @@ export type Database = {
           total_cents?: number
           tracking_number?: string | null
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
