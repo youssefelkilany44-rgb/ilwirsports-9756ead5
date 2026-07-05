@@ -551,10 +551,11 @@ function SessionDetailPageInner() {
 
   if (!s) {
     // Only surface the unavailable screen if we have NEVER seen a good
-    // session for this route mount. A transient `{session:null}` from a
-    // refetch after an edit is masked by `lastGoodRef` above; reaching
-    // here means we truly have nothing to show.
-    if (lastGoodRef.current) {
+    // session for this route mount AND the miss is stable (two consecutive
+    // NOT_FOUND responses or a hard error). A transient `{session:null}`
+    // right after a mutation just shows a skeleton and lets the next
+    // refetch settle the state.
+    if (lastGoodRef.current || !stable404) {
       return <SessionDetailSkeleton />;
     }
     const reason = (data as any)?.error === "NOT_FOUND"
