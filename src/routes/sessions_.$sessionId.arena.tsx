@@ -1417,7 +1417,12 @@ function ArenaInner({
 
             {/* SCORES — always visible, on portrait stacked grid below timer,
                 on landscape they flank the timer (left col / right col). */}
-            <div className="grid w-full grid-cols-2 gap-3 sm:gap-5 [@media(min-aspect-ratio:5/4)]:contents">
+            <div
+              role="group"
+              aria-label="Team scores"
+              className="grid w-full grid-cols-2 gap-2 sm:gap-5 xl:gap-8 [@media(max-width:360px)]:gap-1.5 [@media(min-aspect-ratio:5/4)]:contents"
+            >
+
               {(["left", "right"] as const).map((side) => {
                 const label = side === "left" ? state?.left_label : state?.right_label;
                 const color = side === "left" ? state?.left_color : state?.right_color;
