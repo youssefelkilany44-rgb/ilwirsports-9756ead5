@@ -1263,24 +1263,27 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
       } as any);
 
       // Extra support-thread line when a tracking number ships out.
-      if (data.status === "shipped" && update.tracking_number) {
-        await supabaseAdmin.rpc("post_order_support_message", {
+      // Guest orders (user_id NULL) skip in-app notifications — they get emails.
+      if (order.user_id) {
+        if (data.status === "shipped" && update.tracking_number) {
+          await supabaseAdmin.rpc("post_order_support_message", {
+            _user_id: order.user_id,
+            _order_id: data.id,
+            _body: `tracking number ${update.tracking_number}`,
+          });
+        }
+
+        await supabaseAdmin.rpc("create_notification", {
           _user_id: order.user_id,
-          _order_id: data.id,
-          _body: `tracking number ${update.tracking_number}`,
+          _type: "order_update",
+          _title: `Order ${data.status}`,
+          _body:
+            data.status === "shipped" && update.tracking_number
+              ? `Your order has shipped. Tracking: ${update.tracking_number}`
+              : `Your order status was updated to ${data.status}.`,
+          _link: "/orders",
         });
       }
-
-      await supabaseAdmin.rpc("create_notification", {
-        _user_id: order.user_id,
-        _type: "order_update",
-        _title: `Order ${data.status}`,
-        _body:
-          data.status === "shipped" && update.tracking_number
-            ? `Your order has shipped. Tracking: ${update.tracking_number}`
-            : `Your order status was updated to ${data.status}.`,
-        _link: "/orders",
-      });
       try {
         const { notifyUsers } = await import("@/lib/notify.server");
         const titleByStatus: Record<string, string> = {
