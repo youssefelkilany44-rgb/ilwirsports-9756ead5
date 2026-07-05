@@ -1342,14 +1342,18 @@ function ArenaInner({
 
             <div
               role="timer"
+              tabIndex={0}
+              aria-atomic="true"
               aria-live="off"
-              className="flex select-none items-center justify-center font-mono font-black tabular-nums leading-none [@media(min-aspect-ratio:5/4)]:row-span-2"
+              aria-label={`Game clock ${Math.floor(Math.max(0, remaining) / 60)} minutes ${Math.max(0, remaining) % 60} seconds remaining`}
+              className="flex select-none items-center justify-center rounded-2xl font-mono font-black tabular-nums leading-none outline-none focus-visible:ring-2 focus-visible:ring-white/60 [@media(min-aspect-ratio:5/4)]:row-span-2"
               style={{
                 color: timerColor,
                 textShadow: `0 0 60px ${timerColor}55`,
                 transition: "color 220ms ease",
               }}
             >
+
               {remaining === 0 && state?.status !== "idle" ? (
                 <div className="flex flex-col items-center gap-3 text-center">
                   <span
