@@ -979,7 +979,7 @@ function ArenaInner({
                   }
                 >
                   {isOnline && !queued ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
-                  {!isOnline ? "Offline" : queued ? "Syncing" : "Live sync"}
+                  {!isOnline ? "Offline — running locally" : queued ? "Syncing" : "Live sync"}
                   {queued && (
                     <span
                       className="ml-0.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-amber-400/30 px-1 text-[10px] font-extrabold text-amber-50 tabular-nums"
