@@ -227,7 +227,7 @@ export function ReminderCompanionCard({
     const tzOffsetMin = (ms: number, zone: string): number | null => {
       try {
         const parts = new Intl.DateTimeFormat("en-GB", {
-          timeZone: zone, hour12: false,
+          timeZone: zone, hour12: true,
           year: "numeric", month: "2-digit", day: "2-digit",
           hour: "2-digit", minute: "2-digit", second: "2-digit",
         }).formatToParts(new Date(ms));
@@ -241,7 +241,7 @@ export function ReminderCompanionCard({
     let parts: Intl.DateTimeFormatPart[];
     try {
       parts = new Intl.DateTimeFormat("en-GB", {
-        timeZone: tz, hour12: false,
+        timeZone: tz, hour12: true,
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit",
       }).formatToParts(new Date(nowTick));

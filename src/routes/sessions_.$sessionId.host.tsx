@@ -574,7 +574,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
                                 "Player"}
                             </span>
                             <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
-                              joined {new Date(p.joined_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                              joined {new Date(p.joined_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true })}
                             </span>
                           </span>
                         </button>
@@ -641,7 +641,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
                   <p className="text-[10px] uppercase tracking-[0.18em] text-mist">
                     {new Date(s.created_at).toLocaleTimeString([], {
                       hour: "2-digit",
-                      minute: "2-digit",
+                      minute: "2-digit", hour12: true,
                     })}
                   </p>
                 </div>
@@ -806,7 +806,7 @@ function AuditLogDrawer({
                             <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
                               {new Date(e.created_at).toLocaleTimeString([], {
                                 hour: "2-digit",
-                                minute: "2-digit",
+                                minute: "2-digit", hour12: true,
                               })}
                             </span>
                           </div>
@@ -943,7 +943,7 @@ function People({ data }: { data: any }) {
           day: "2-digit",
           month: "short",
           hour: "2-digit",
-          minute: "2-digit",
+          minute: "2-digit", hour12: true,
         })
       : "";
     const lines: string[] = [];
@@ -1449,7 +1449,7 @@ function XpFeed({ feed }: { feed: any[] }) {
           <p className="text-[11px] text-mist">
             {new Date(x.created_at).toLocaleTimeString([], {
               hour: "2-digit",
-              minute: "2-digit",
+              minute: "2-digit", hour12: true,
             })}
           </p>
         </div>

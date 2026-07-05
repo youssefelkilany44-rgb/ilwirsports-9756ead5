@@ -47,7 +47,7 @@ export function LuxuryQrPass({
 
   const stamp = now.toLocaleTimeString([], {
     hour: "2-digit",
-    minute: "2-digit",
+    minute: "2-digit", hour12: true,
     second: "2-digit",
   });
 

@@ -1210,7 +1210,7 @@ function HistoryView({
                     day: "numeric",
                     month: "short",
                     hour: "numeric",
-                    minute: "2-digit",
+                    minute: "2-digit", hour12: true,
                   })}
                 </p>
               </div>

@@ -121,7 +121,7 @@ function fmtWhen(iso: string) {
   return {
     day: d.toLocaleDateString(undefined, { weekday: "short" }).toUpperCase(),
     date: d.toLocaleDateString(undefined, { day: "numeric", month: "short" }),
-    time: d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }),
+    time: d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: true }),
   };
 }
 
