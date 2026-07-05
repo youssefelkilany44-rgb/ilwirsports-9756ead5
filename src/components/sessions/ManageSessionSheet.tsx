@@ -1065,7 +1065,12 @@ function VenueView({
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
+    onError: (e: any) => {
+      const msg = e?.message ?? "Couldn't save venue — try again";
+      setSaveError(msg);
+      toast.error(msg);
+    },
+
   });
 
   const saveDisabled = !dirty || !validity.valid || !validity.ready || mut.isPending;
