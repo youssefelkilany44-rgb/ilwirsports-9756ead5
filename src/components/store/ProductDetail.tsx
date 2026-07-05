@@ -559,7 +559,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 <button
                   onClick={() => selected && add.mutate(selected.id)}
                   disabled={!selected || (selected?.stock ?? 0) <= 0 || add.isPending}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
+                  className={`shimmer-bar inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off`}
                 >
                   {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
                   {added ? "Added" : mode === "sandbox" ? "Add to sandbox cart" : "Add to cart"}
@@ -571,6 +571,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   View cart
                 </button>
               </div>
+
               {mode !== "sandbox" && selected && (selected.stock ?? 0) > 0 && (
                 <button
                   onClick={() =>
