@@ -594,30 +594,24 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
 
     const buckets: Record<string, { live: number; preview: number }> = {};
     for (const n of eventNames) buckets[n] = { live: 0, preview: 0 };
-    const versionFunnel: Record<
-      string,
-      { label?: string; cart_add: number; checkout_start: number; payment_success: number; payment_failure: number }
-    > = {};
+    type ModeCounts = { cart_add: number; checkout_start: number; payment_success: number; payment_failure: number };
+    type VFRow = { label?: string; live: ModeCounts; preview: ModeCounts };
+    const emptyCounts = (): ModeCounts => ({ cart_add: 0, checkout_start: 0, payment_success: 0, payment_failure: 0 });
+    const versionFunnel: Record<string, VFRow> = {};
+    const ensureVF = (k: string): VFRow => (versionFunnel[k] ??= { live: emptyCounts(), preview: emptyCounts() });
 
     // Directional (client-side) events from analytics_events — views + cart_add only.
     // Money-path counts are overwritten below from store_events (server-decisive).
     for (const ev of events ?? []) {
       const props: any = ev.props ?? {};
-      const mode = props.mode === "preview" ? "preview" : "live";
+      const mode: "live" | "preview" = props.mode === "preview" ? "preview" : "live";
       buckets[ev.name][mode] += 1;
       if (props.version_id) {
-        const k = props.version_id as string;
-        versionFunnel[k] ??= {
-          cart_add: 0,
-          checkout_start: 0,
-          payment_success: 0,
-          payment_failure: 0,
-        };
-        if (ev.name in versionFunnel[k]) {
-          (versionFunnel[k] as any)[ev.name] += 1;
+        const row = ensureVF(props.version_id as string);
+        if (ev.name in row[mode]) {
+          (row[mode] as any)[ev.name] += 1;
         }
       }
-      if (data.version_id && props.version_id !== data.version_id) continue;
     }
 
     // Decisive money-path from store_events (server-emitted, deduped).
@@ -632,22 +626,20 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       buckets[n] = { live: 0, preview: 0 };
     }
     for (const key of Object.keys(versionFunnel)) {
-      versionFunnel[key].checkout_start = 0;
-      versionFunnel[key].payment_success = 0;
-      versionFunnel[key].payment_failure = 0;
+      versionFunnel[key].live.checkout_start = 0;
+      versionFunnel[key].live.payment_success = 0;
+      versionFunnel[key].live.payment_failure = 0;
+      versionFunnel[key].preview.checkout_start = 0;
+      versionFunnel[key].preview.payment_success = 0;
+      versionFunnel[key].preview.payment_failure = 0;
     }
     for (const ev of moneyEvents ?? []) {
-      const mode = (ev as any).mode === "preview" ? "preview" : "live";
+      const mode: "live" | "preview" = (ev as any).mode === "preview" ? "preview" : "live";
       buckets[(ev as any).event as string][mode] += 1;
       const vid = (ev as any).version_id as string | null;
       if (vid) {
-        versionFunnel[vid] ??= {
-          cart_add: 0,
-          checkout_start: 0,
-          payment_success: 0,
-          payment_failure: 0,
-        };
-        (versionFunnel[vid] as any)[(ev as any).event] += 1;
+        const row = ensureVF(vid);
+        (row[mode] as any)[(ev as any).event] += 1;
       }
     }
 
