@@ -4,6 +4,9 @@ import { template as membershipReceiptTemplate } from './membership-receipt'
 import { template as reversalFailureAlertTemplate } from './reversal-failure-alert'
 import { template as orderReceiptTemplate } from './order-receipt'
 import { template as guestWelcomeTemplate } from './guest-welcome'
+import { template as wishlistBackInStockTemplate } from './wishlist-back-in-stock'
+import { template as wishlistPriceDropTemplate } from './wishlist-price-drop'
+import { template as wishlistLowStockTemplate } from './wishlist-low-stock'
 
 export interface TemplateEntry {
   component: ComponentType<any>
