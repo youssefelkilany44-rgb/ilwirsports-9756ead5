@@ -1157,11 +1157,19 @@ function DiscoveryFeed() {
 
   // STEP 1 — deterministic backend filter. Distance / sport / skill / time
   // band / capacity are enforced here; AI never overrides them.
-  const sessions = filterSessionsByPrefs(sessionsRaw, {
+  const sessionsFiltered = filterSessionsByPrefs(sessionsRaw, {
     prefs: effectivePrefs,
     geo,
     joinedCounts,
   });
+  // Attach distance_km when GPS is available so home cards show "X.X km away"
+  // matching the sessions list. When geo is missing, distance_km stays null and
+  // PremiumSessionCard falls back to the same "Distance unavailable" wording.
+  const sessions = sessionsFiltered.map((s: any) =>
+    geo && typeof s?.lat === "number" && typeof s?.lng === "number"
+      ? { ...s, distance_km: haversine(geo.lat, geo.lng, s.lat, s.lng) }
+      : s,
+  );
 
   // STEP 2 — build the AI candidate payload from the FILTERED list, with
   // deterministic facts attached so the model can't hallucinate weekday,
