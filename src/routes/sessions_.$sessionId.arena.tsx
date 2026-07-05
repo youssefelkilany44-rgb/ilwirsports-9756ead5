@@ -2351,21 +2351,8 @@ function ArenaLiveAnnouncer({
 }
 
 
-/* ──────────────────────────── ArenaDigits ────────────────────────────
- * Isolated, memoised timer face. Re-renders only when the visible
- * SECOND changes (parent ticks at 250ms — this component skips identical
- * frames via React.memo + identical seconds prop). Big GPU-only scale
- * via font-size clamp; no layout-affecting animation on this hot path. */
-const ArenaDigits = memo(function ArenaDigits({ seconds }: { seconds: number }) {
-  const s = Math.max(0, seconds | 0);
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return (
-    <span style={{ fontSize: "clamp(56px, min(24vw, 34vh), 520px)" }}>
-      {m}:{r.toString().padStart(2, "0")}
-    </span>
-  );
-});
+/* ArenaDigits lives in @/lib/arena-engine — shared with /staff/arena. */
+
 
 /* ──────────────────────────── RecapStrip ──────────────────────────── */
 const RecapStrip = memo(function RecapStrip({
