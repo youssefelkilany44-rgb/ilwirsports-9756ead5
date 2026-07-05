@@ -207,7 +207,19 @@ function MenuView({
   const lockCopy = sessionLockCopy(session as any, "host");
 
   // Server-truth only: no optimistic flip. The persisted joins_locked value
-  // stays as-is until the server confirms and we invalidate the session query.
+  // stays as-is until the server confirms and we invalidate related queries.
+  //
+  // BUG-FIX (lock ejects host to "Session not found"): previously this
+  // onSuccess called `invalidateQueries(["session", session.id])`, which
+  // triggered a background refetch of the session detail. Under some
+  // conditions that refetch returned `{ session: null, error: "NOT_FOUND" }`
+  // (transient RLS/token race after the sessions row UPDATE), which blanked
+  // the parent route with the red "Session not ready / Session not found"
+  // fallback and ejected the host from this sheet. The route loader is now
+  // resilient (retry + last-good preserve), and here we surgically PATCH the
+  // cached session row instead of invalidating it — no refetch, no navigation,
+  // and the Open ↔ Locked chip flips in place immediately. The realtime
+  // subscriber on `sessions` UPDATE keeps every other viewer in sync.
   const lockMut = useMutation({
     mutationFn: () =>
       toggleLock({ data: { session_id: session.id, locked: !locked } }),
@@ -218,17 +230,17 @@ function MenuView({
       } else {
         toast.success(locked ? "Joins reopened" : "Joins locked");
       }
-      // Server-truth reconcile: every surface that reads joins_locked or
-      // gates on join eligibility must refetch. Lock/unlock affects
-      //   - session detail (host + player views)
-      //   - discovery / listing (nearby + grouped)
-      //   - Join CTA eligibility (session-access-state, my-access-request)
-      //   - Change history
+      // In-place cache patch — no refetch of the session detail. This flips
+      // the Lock ↔ Unlock label in the sheet AND on the underlying route
+      // (both read from the same ["session", id] cache) without navigating.
+      qc.setQueryData(["session", session.id], (prev: any) => {
+        if (!prev?.session) return prev;
+        return { ...prev, session: { ...prev.session, joins_locked: !locked } };
+      });
+      // Reconcile the derivative surfaces that gate on joins_locked. These
+      // are safe to invalidate because they don't own the session detail
+      // route render.
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ["session", session.id] }),
-        // Host session detail reads from ["host-dashboard", sessionId] — without
-        // this the parent never re-renders MenuView and the button label stays
-        // as "Lock joins" until a manual refresh.
         qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] }),
         qc.invalidateQueries({ queryKey: ["host-audit-log", session.id] }),
         qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
@@ -238,11 +250,7 @@ function MenuView({
         qc.invalidateQueries({ queryKey: ["nearby-sessions"] }),
         qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] }),
         qc.invalidateQueries({ queryKey: ["my-joined-session-ids"] }),
-        qc.invalidateQueries({ queryKey: ["sessions"] }),
       ]);
-      // Also refetch immediately so the visible menu label flips before the
-      // sheet is closed — invalidate alone marks stale but doesn't force
-      // an active refetch on inactive queries.
       await qc.refetchQueries({ queryKey: ["host-dashboard", session.id] });
     },
     onError: (e: any) => {
