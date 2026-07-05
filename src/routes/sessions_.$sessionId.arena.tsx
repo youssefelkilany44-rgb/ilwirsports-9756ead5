@@ -737,6 +737,9 @@ function ArenaInner({
       text: `FULL TIME · GAME ${state?.game_number ?? 1}`,
       color: isGolden ? "#facc15" : themeTokens.accent,
     });
+    // Single stronger haptic pulse paired with the buzzer flash.
+    // milestoneHaptic already gates on reduced-motion / user prefs.
+    try { milestoneHaptic([28, 60, 34]); } catch { /* ignore */ }
   }, [flashUntil, state?.game_number, isGolden, themeTokens.accent, pushMoment]);
 
 
