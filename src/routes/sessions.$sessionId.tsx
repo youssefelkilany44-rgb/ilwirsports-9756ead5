@@ -1059,6 +1059,7 @@ function SessionDetailPageInner() {
             joinedCount={joinedCount}
             capacity={s.capacity}
             isHost={isHost}
+            joinsLocked={!!s.joins_locked}
             height={320}
           />
         </section>
