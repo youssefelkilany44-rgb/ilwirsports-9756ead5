@@ -41,8 +41,12 @@ import {
   sendSessionPlayerUpdate,
   updateSessionAccess,
   getSessionEditableExtras,
+  getHostPostableClubs,
+  updateSessionPaymentQr,
+  updateSessionClub,
 } from "@/lib/session-manage.functions";
 import { updateSessionPrivacy, updateSessionSportSettings } from "@/lib/sessions.functions";
+import { supabase } from "@/integrations/supabase/client";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
 
 import { SessionVenueField, type SessionVenueValue } from "@/components/sessions/SessionVenueField";
