@@ -30,9 +30,19 @@ export type StorefrontReview = {
   id: string;
   rating: number;
   body?: string | null;
+  photo_url?: string | null;
   created_at: string;
   user_id: string;
   profiles?: { display_name?: string | null; avatar_url?: string | null } | null;
+};
+
+export type StorefrontRelated = {
+  id: string;
+  slug: string;
+  title: string;
+  price_cents: number;
+  currency: string;
+  product_images?: StorefrontImage[] | null;
 };
 
 export type StorefrontSource = "live" | "preview";
