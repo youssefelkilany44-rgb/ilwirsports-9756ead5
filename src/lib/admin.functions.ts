@@ -1121,8 +1121,7 @@ export const auditProductSeo = createServerFn({ method: "POST" })
     const errorCount = issues.filter((i) => i.severity === "error").length;
     return { ok: errorCount === 0, issues, counts: { errors: errorCount, warnings: issues.length - errorCount } };
   });
-    return row;
-  });
+
 
 export const deleteProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
