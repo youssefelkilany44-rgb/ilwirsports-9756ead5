@@ -26,12 +26,14 @@ export function ProductVideo({
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [errored, setErrored] = useState(false);
 
   useEffect(() => setMounted(true), []);
+  useEffect(() => setErrored(false), [src]);
 
   useEffect(() => {
     const el = videoRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
+    if (!el || errored || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
@@ -49,25 +51,42 @@ export function ProductVideo({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [src]);
+  }, [src, errored]);
 
   return (
     <div className="relative aspect-square w-full overflow-hidden rounded-3xl bg-gradient-to-br from-graphite to-card ring-1 ring-border">
       {/* aspect-square reserves space → zero CLS. object-contain keeps
-          the video's TRUE aspect ratio; nothing crops or distorts it. */}
-      <video
-        ref={videoRef}
-        src={src}
-        poster={poster ?? undefined}
-        muted={muted}
-        loop
-        playsInline
-        preload="metadata"
-        aria-label={title ? `${title} — product video` : "Product video"}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        className="h-full w-full object-contain"
-      />
+          the video's TRUE aspect ratio; nothing crops or distorts it.
+          On metadata/network failure we keep the poster visible so the
+          hero frame never collapses on mobile or desktop. */}
+      {errored ? (
+        poster ? (
+          <img
+            src={poster}
+            alt={title ? `${title} — product image` : "Product image"}
+            className="h-full w-full object-contain"
+          />
+        ) : (
+          <div className="grid h-full w-full place-items-center text-xs text-mist">
+            Video unavailable
+          </div>
+        )
+      ) : (
+        <video
+          ref={videoRef}
+          src={src}
+          poster={poster ?? undefined}
+          muted={muted}
+          loop
+          playsInline
+          preload="metadata"
+          aria-label={title ? `${title} — product video` : "Product video"}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onError={() => setErrored(true)}
+          className="h-full w-full object-contain"
+        />
+      )}
       {mounted && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/70 to-transparent p-3">
           <button
