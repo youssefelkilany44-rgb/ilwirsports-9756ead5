@@ -198,11 +198,13 @@ function Stat({
   label,
   value,
   tone,
+  hint,
 }: {
   icon: React.ReactNode;
   label: string;
   value: number;
   tone: "emerald" | "emerald-soft" | "amber" | "amber-alert" | "rose" | "mist";
+  hint?: string;
 }) {
   const cls =
     tone === "emerald"
@@ -217,7 +219,11 @@ function Stat({
               ? "border-rose-500/30 bg-rose-500/5 text-rose-200"
               : "border-border bg-background/40 text-mist";
   return (
-    <li className={`flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 ${cls}`}>
+    <li
+      title={hint}
+      aria-label={hint ? `${label}: ${value}. ${hint}` : undefined}
+      className={`flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 ${cls}`}
+    >
       <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider">
         {icon}
         {label}
@@ -226,3 +232,4 @@ function Stat({
     </li>
   );
 }
+
