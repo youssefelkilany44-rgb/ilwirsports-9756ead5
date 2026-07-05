@@ -343,6 +343,7 @@ function StagingBar() {
               >
                 {deployMut.isPending ? "Deploying…" : "Deploy"}
               </button>
+            </div>
           </div>
         </div>
       )}
