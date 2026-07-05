@@ -1913,7 +1913,36 @@ function AccessView({
 
   return (
     <div className="space-y-4">
+      {saveError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-2.5 text-[12px] text-destructive"
+        >
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span className="flex-1">{saveError}</span>
+        </div>
+      )}
+      {lastSavedFields.length > 0 && !saveMut.isPending && (
+        <div className="flex items-start gap-2 rounded-xl border border-emerald-core/40 bg-emerald-core/10 p-2.5 text-[12px] text-emerald-glow">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <div className="flex-1">
+            <p className="font-semibold">
+              Saved: {lastSavedFields.map((f) => FIELD_LABELS[f] ?? f).join(" · ")}
+            </p>
+            {onOpenHistory && (
+              <button
+                type="button"
+                onClick={onOpenHistory}
+                className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-glow underline underline-offset-2 hover:text-pearl"
+              >
+                <History className="h-3 w-3" /> View change history
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <Field label="Visibility" hint="Who can discover this session in feeds">
+
         <div className="grid grid-cols-2 gap-1.5">
           <Pill active={visibility === "public"} onClick={() => setVisibility("public")}>Public</Pill>
           <Pill active={visibility === "unlisted"} onClick={() => setVisibility("unlisted")}>Unlisted</Pill>
