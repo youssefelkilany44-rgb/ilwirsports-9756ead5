@@ -191,7 +191,7 @@ function HostDashboard() {
 
   return (
     <>
-    <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/host" />
+    {/* Big "Host Console" guide block removed — replaced with per-tab one-liner hints (see TAB_HINTS). */}
     <div className="min-h-screen bg-background pb-[calc(env(safe-area-inset-bottom)+6rem)]">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <BackButton fallbackTo={`/sessions/${sessionId}`} />
