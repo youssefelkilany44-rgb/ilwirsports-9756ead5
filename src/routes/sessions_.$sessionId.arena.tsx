@@ -277,9 +277,11 @@ function ArenaPage() {
 function ArenaLockedCard({
   sessionId,
   opensAtMs,
+  reason,
 }: {
   sessionId: string;
   opensAtMs: number | null;
+  reason: "not_open_yet" | "closed";
 }) {
   const opensAtLabel = opensAtMs
     ? new Date(opensAtMs).toLocaleTimeString(undefined, {
@@ -294,6 +296,13 @@ function ArenaLockedCard({
         day: "numeric",
       })
     : null;
+  const isClosed = reason === "closed";
+  const heading = isClosed
+    ? "Arena is closed for this session"
+    : "Arena opens 30 minutes before kickoff";
+  const body = isClosed
+    ? "This session has ended. The live timer and scoreboard are no longer available — head back to Host Ops to review results."
+    : "Arena is your live timer and scoreboard for this session — big clock, two-team score, buzzer, and a wall-friendly display for the players.";
   return (
     <div className="grid min-h-dvh place-items-center bg-[#06090a] px-5 py-10 text-pearl">
       <div className="w-full max-w-md rounded-3xl border border-emerald-glow/40 bg-gradient-to-b from-black/70 via-black/60 to-black/80 p-6 shadow-emerald-soft">
@@ -301,13 +310,10 @@ function ArenaLockedCard({
           ILWIR · Arena
         </p>
         <h1 className="mt-3 font-display text-2xl font-bold leading-tight text-pearl">
-          Arena opens 30 minutes before kickoff
+          {heading}
         </h1>
-        <p className="mt-3 text-sm leading-relaxed text-mist">
-          Arena is your live timer and scoreboard for this session — big clock,
-          two-team score, buzzer, and a wall-friendly display for the players.
-        </p>
-        {opensAtLabel && (
+        <p className="mt-3 text-sm leading-relaxed text-mist">{body}</p>
+        {!isClosed && opensAtLabel && (
           <p className="mt-4 rounded-2xl border border-border/60 bg-black/40 px-4 py-3 text-sm text-pearl">
             <span className="text-mist">Come back at </span>
             <span className="font-mono font-bold text-emerald-glow">{opensAtLabel}</span>
