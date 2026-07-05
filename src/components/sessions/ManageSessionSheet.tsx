@@ -167,6 +167,7 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
         <AccessView
           session={session}
           onBack={() => setView("menu")}
+          onOpenHistory={() => setView("history")}
         />
       )}
       {/* Player note now lives inside UnifiedEditorView → Communication section. */}
