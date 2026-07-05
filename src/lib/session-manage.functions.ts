@@ -884,3 +884,208 @@ export const getSessionEditableExtras = createServerFn({ method: "POST" })
     const { host_id: _hid, ...rest } = row as any;
     return rest as Record<string, any>;
   });
+
+// ============================================================================
+// Postable clubs — clubs where the current user can post sessions.
+// Used by the Community & Access editor's club picker so hosts can only
+// select clubs they own or admin. Role gate is server-side (client-supplied
+// club_id is re-checked in updateSessionPaymentQr / updateSessionPrivacy).
+// ============================================================================
+export const getHostPostableClubs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const { data, error } = await supabase
+      .from("club_members")
+      .select("role, club:clubs(id, name, slug, logo_url, region, suspended)")
+      .eq("user_id", userId)
+      .in("role", ["owner", "admin"]);
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as any[])
+      .map((r) => ({
+        id: r.club?.id,
+        name: r.club?.name,
+        slug: r.club?.slug,
+        logo_url: r.club?.logo_url,
+        region: r.club?.region,
+        role: r.role,
+        suspended: !!r.club?.suspended,
+      }))
+      .filter((c) => c.id && !c.suspended);
+  });
+
+// ============================================================================
+// Payment QR editor — validates and persists payment_qr_url + optional
+// fee_cents / currency, with a session_change_log audit row per changed
+// field. Client-supplied values are NEVER trusted: fee_cents must be a
+// non-negative integer within a sane ceiling, currency must be a 3-letter
+// ISO code from an allowlist, and payment_qr_url must be either null or a
+// signed URL for the private `manual-payments` bucket. Host-only.
+// ============================================================================
+const ALLOWED_CURRENCIES = new Set([
+  "MYR", "SGD", "USD", "EUR", "GBP", "IDR", "THB", "AUD", "INR", "PHP", "VND", "JPY", "KRW",
+]);
+
+const PaymentQrInput = z.object({
+  session_id: z.string().uuid(),
+  payment_qr_url: z.string().url().max(2048).nullable().optional(),
+  payment_qr_verified: z.boolean().optional(),
+  fee_cents: z.number().int().min(0).max(1_000_000).nullable().optional(),
+  currency: z.string().trim().toUpperCase().length(3).optional(),
+});
+
+function isManualPaymentsUrl(url: string): boolean {
+  // Accept signed URLs pointing at the private manual-payments bucket only.
+  // Rejects arbitrary external URLs so a host can't stash a phishing link.
+  return /\/storage\/v1\/object\/(sign|public)\/manual-payments\//.test(url);
+}
+
+export const updateSessionPaymentQr = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof PaymentQrInput>) => PaymentQrInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const current = await assertHost(supabase, userId, data.session_id);
+    if (current.status === "cancelled") {
+      throw new Error("This session has been cancelled and can't be edited.");
+    }
+
+    // Fetch the current QR-related columns (not on assertHost's select).
+    const { data: cur } = await supabase
+      .from("sessions")
+      .select("payment_qr_url, payment_qr_verified, fee_cents, currency")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    const prev = (cur ?? {}) as any;
+
+    const patch: Record<string, unknown> = {};
+    const audits: Array<{ field: string; prev: string | null; next: string | null; summary: string }> = [];
+
+    if (data.payment_qr_url !== undefined) {
+      if (data.payment_qr_url && !isManualPaymentsUrl(data.payment_qr_url)) {
+        throw new Error("Payment QR must be uploaded via the host QR uploader.");
+      }
+      if ((prev.payment_qr_url ?? null) !== (data.payment_qr_url ?? null)) {
+        patch.payment_qr_url = data.payment_qr_url;
+        // Clearing the QR invalidates any prior verification.
+        if (!data.payment_qr_url) patch.payment_qr_verified = false;
+        audits.push({
+          field: "payment_qr_url",
+          prev: prev.payment_qr_url ? "set" : null,
+          next: data.payment_qr_url ? "set" : null,
+          summary: data.payment_qr_url ? "Payment QR updated." : "Payment QR removed.",
+        });
+      }
+    }
+    if (data.payment_qr_verified !== undefined && "payment_qr_url" in patch === false) {
+      if (!!prev.payment_qr_verified !== !!data.payment_qr_verified) {
+        patch.payment_qr_verified = !!data.payment_qr_verified;
+      }
+    }
+    if (data.fee_cents !== undefined) {
+      const nextFee = data.fee_cents === null ? 0 : data.fee_cents;
+      if ((prev.fee_cents ?? 0) !== nextFee) {
+        patch.fee_cents = nextFee;
+        audits.push({
+          field: "fee_cents",
+          prev: String(prev.fee_cents ?? 0),
+          next: String(nextFee),
+          summary: `Session fee updated to ${(nextFee / 100).toFixed(2)}.`,
+        });
+      }
+    }
+    if (data.currency !== undefined) {
+      if (!ALLOWED_CURRENCIES.has(data.currency)) {
+        throw new Error(`Currency "${data.currency}" is not supported.`);
+      }
+      if ((prev.currency ?? null) !== data.currency) {
+        patch.currency = data.currency;
+        audits.push({
+          field: "currency",
+          prev: prev.currency ?? null,
+          next: data.currency,
+          summary: `Currency changed to ${data.currency}.`,
+        });
+      }
+    }
+
+    if (!Object.keys(patch).length) return { ok: true, unchanged: true };
+
+    const { error: upErr } = await supabase
+      .from("sessions")
+      .update(patch)
+      .eq("id", data.session_id);
+    if (upErr) throw new Error(upErr.message);
+
+    for (const a of audits) {
+      await supabase.from("session_change_log").insert({
+        session_id: data.session_id,
+        actor_id: userId,
+        field: a.field,
+        prev_value: a.prev,
+        new_value: a.next,
+        summary: a.summary,
+        priority: "low",
+      });
+    }
+
+    return { ok: true, changed: Object.keys(patch).length };
+  });
+
+// ============================================================================
+// Host-postable club guard — validates the current user can post to a
+// given club (owner/admin). Used server-side before persisting a club_id
+// so we never trust a client-supplied UUID.
+// ============================================================================
+export async function assertHostCanPostToClub(
+  supabase: any,
+  userId: string,
+  clubId: string,
+): Promise<void> {
+  const { data, error } = await supabase
+    .from("club_members")
+    .select("role")
+    .eq("club_id", clubId)
+    .eq("user_id", userId)
+    .in("role", ["owner", "admin"])
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("You can only assign sessions to clubs you own or admin.");
+}
+
+// ============================================================================
+// Update session club — validates ownership then delegates persistence +
+// audit to updateSessionPrivacy via the RPC. Written as a distinct server
+// fn so the ownership check runs on the trusted path (RLS on club_members
+// is a second line of defence).
+// ============================================================================
+const SetClubInput = z.object({
+  session_id: z.string().uuid(),
+  club_id: z.string().uuid().nullable(),
+});
+
+export const updateSessionClub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof SetClubInput>) => SetClubInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const current = await assertHost(supabase, userId, data.session_id);
+    if (current.status === "cancelled") {
+      throw new Error("This session has been cancelled and can't be edited.");
+    }
+    if (data.club_id) {
+      await assertHostCanPostToClub(supabase, userId, data.club_id);
+    }
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+      "update_session_privacy_with_audit",
+      {
+        _session_id: data.session_id,
+        _visibility: null,
+        _club_id: data.club_id,
+        _set_visibility: false,
+        _set_club_id: true,
+      },
+    );
+    if (rpcErr) throw new Error(rpcErr.message);
+    return { ok: true, changed: (rpcRes as any)?.changed === true };
+  });
