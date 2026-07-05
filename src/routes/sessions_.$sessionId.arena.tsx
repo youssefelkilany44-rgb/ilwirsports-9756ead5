@@ -1004,14 +1004,15 @@ function ArenaInner({
                   }`}
                   title={
                     !isOnline
-                      ? `Offline — ${pendingCount} queued, will catch up`
+                      ? `Offline — running locally · last synced ${lastSyncLabel} · ${pendingCount} queued, will catch up`
                       : queued
-                        ? `${pendingCount} queued change${pendingCount === 1 ? "" : "s"} — syncing`
-                        : "Live sync active"
+                        ? `${pendingCount} queued change${pendingCount === 1 ? "" : "s"} — syncing · last synced ${lastSyncLabel}`
+                        : `Live sync active · last synced ${lastSyncLabel}`
                   }
                 >
                   {isOnline && !queued ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
                   {!isOnline ? "Offline — running locally" : queued ? "Syncing" : "Live sync"}
+                  <span className="ml-1 hidden md:inline text-white/60 normal-case tracking-normal">· {lastSyncLabel}</span>
                   {queued && (
                     <span
                       className="ml-0.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-amber-400/30 px-1 text-[10px] font-extrabold text-amber-50 tabular-nums"
@@ -1021,6 +1022,18 @@ function ArenaInner({
                     </span>
                   )}
                 </span>
+                {justRestored && isOnline && (
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-100 ring-1 ring-emerald-300/50"
+                    title="Connection returned — resynced with other devices"
+                  >
+                    <Wifi className="h-3 w-3" aria-hidden /> Sync restored
+                  </span>
+                )}
+                <ArenaOfflineReadiness />
+
                 {showResync && (
                   <button
                     type="button"
