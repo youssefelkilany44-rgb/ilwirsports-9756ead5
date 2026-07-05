@@ -8,7 +8,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Search, ShoppingBag, Heart, Sparkles, ArrowRight } from "lucide-react";
+import {
+  Search,
+  ShoppingBag,
+  Heart,
+  Sparkles,
+  ArrowRight,
+  BookHeart,
+  Crown,
+  Zap,
+  HandHeart,
+  Users,
+  Clock,
+} from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
@@ -30,7 +42,15 @@ export interface StorefrontProps {
   versionId?: string | null;
 }
 
-const PILLARS = ["IMAN", "LEADERSHIP", "WORKRATE", "IKHLAS", "RESPECT"] as const;
+// Forged-Ascension tier palette applied to each pillar for the trust strip.
+const PILLARS = [
+  { key: "IMAN",       icon: BookHeart,  tint: "text-amber-300",   ring: "ring-amber-400/30",   bg: "bg-amber-400/10" },
+  { key: "LEADERSHIP", icon: Crown,      tint: "text-emerald-300", ring: "ring-emerald-400/30", bg: "bg-emerald-400/10" },
+  { key: "WORKRATE",   icon: Zap,        tint: "text-orange-300",  ring: "ring-orange-400/30",  bg: "bg-orange-400/10" },
+  { key: "IKHLAS",     icon: HandHeart,  tint: "text-sky-300",     ring: "ring-sky-400/30",     bg: "bg-sky-400/10" },
+  { key: "RESPECT",    icon: Users,      tint: "text-rose-300",    ring: "ring-rose-400/30",    bg: "bg-rose-400/10" },
+] as const;
+
 
 export function Storefront({ source, mode }: StorefrontProps) {
   const {
@@ -101,9 +121,17 @@ export function Storefront({ source, mode }: StorefrontProps) {
     return hero ?? sections[0] ?? null;
   }, [sections]);
 
+  // CH2: real countdown section (kind === "countdown"). The section already
+  // exists in store_homepage_sections but the storefront never rendered it.
+  // We surface it ONLY when an admin has authored a real ends_at in the future.
+  const countdownSection = useMemo<StorefrontSection | null>(() => {
+    return sections.find((s) => (s.kind ?? "").toLowerCase() === "countdown") ?? null;
+  }, [sections]);
+
   const heroProduct = products[0];
   const dropProducts = products.slice(0, 6);
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
+
 
   return (
     <div
@@ -172,14 +200,24 @@ export function Storefront({ source, mode }: StorefrontProps) {
         </div>
       </section>
 
-      {/* HERO — full-bleed featured drop */}
+      {/* HERO — full-bleed featured drop with subtle Ken-Burns */}
       <Reveal reduced={reduced}>
         <HeroBanner
           section={heroSection}
           fallback={heroProduct}
           source={source}
+          reduced={reduced}
         />
       </Reveal>
+
+      {/* CH2: real countdown for genuine limited drops (renders only when authored) */}
+      {countdownSection && (
+        <Reveal reduced={reduced}>
+          <CountdownSection s={countdownSection} />
+        </Reveal>
+      )}
+
+
 
       {/* THE DROP — featured products rail */}
       <SectionHeader eyebrow="Latest Drop" title="The Drop" hint="Limited release · numbered" />
@@ -333,10 +371,12 @@ function HeroBanner({
   section,
   fallback,
   source,
+  reduced,
 }: {
   section: StorefrontSection | null;
   fallback: StorefrontProduct | undefined;
   source: StorefrontSource;
+  reduced: boolean;
 }) {
   const image = section?.image_url || (fallback ? pickImage(fallback) : "");
   const headline = section?.headline || fallback?.title || "The New Drop";
@@ -350,19 +390,27 @@ function HeroBanner({
     <section className="relative mx-5 mt-6 overflow-hidden rounded-[28px] border border-gold/25 bg-gradient-to-br from-card via-onyx to-card shadow-gold-soft">
       <div className="relative h-72 w-full sm:h-96">
         {image ? (
-          <SmartImage
-            src={image}
-            alt={headline}
-            width={1080}
-            sizes="100vw"
-            loading="eager"
-            fetchPriority="high"
-            surface="store-hero"
-            className="h-full w-full object-cover"
-          />
+          <motion.div
+            className="absolute inset-0"
+            initial={reduced ? false : { scale: 1.08, opacity: 0.85 }}
+            animate={reduced ? undefined : { scale: 1, opacity: 1 }}
+            transition={{ duration: 12, ease: "linear", repeat: reduced ? 0 : Infinity, repeatType: "reverse" }}
+          >
+            <SmartImage
+              src={image}
+              alt={headline}
+              width={1080}
+              sizes="100vw"
+              loading="eager"
+              fetchPriority="high"
+              surface="store-hero"
+              className="h-full w-full object-cover"
+            />
+          </motion.div>
         ) : (
           <div className="h-full w-full bg-gradient-to-br from-graphite via-onyx to-card" />
         )}
+
         <div className="absolute inset-0 bg-gradient-to-t from-onyx via-onyx/55 to-transparent" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_20%,oklch(0.78_0.12_82/0.18),transparent_55%)]" />
 
@@ -385,12 +433,12 @@ function HeroBanner({
               <ProductLink
                 source={source}
                 slug={ctaSlug}
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md"
+                className="shimmer-bar inline-flex items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md"
               >
                 {ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
               </ProductLink>
             ) : (
-              <span className="inline-flex items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md">
+              <span className="shimmer-bar inline-flex items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md">
                 {ctaLabel}
               </span>
             )}
@@ -409,16 +457,84 @@ function HeroBanner({
 function PillarStrip() {
   return (
     <section className="mx-5 mt-10 overflow-hidden rounded-2xl border border-border bg-card/60 backdrop-blur-md">
-      <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-5 sm:divide-y-0">
-        {PILLARS.map((p) => (
-          <div key={p} className="px-3 py-4 text-center">
-            <p className="font-display text-[11px] font-bold uppercase tracking-[0.28em] text-gold/90">{p}</p>
-          </div>
-        ))}
+      <div className="grid grid-cols-5 divide-x divide-border">
+        {PILLARS.map((p) => {
+          const Icon = p.icon;
+          return (
+            <div key={p.key} className="flex flex-col items-center gap-1.5 px-2 py-4 text-center">
+              <span className={`grid h-8 w-8 place-items-center rounded-full ${p.bg} ${p.tint} ring-1 ${p.ring}`}>
+                <Icon className="h-3.5 w-3.5" />
+              </span>
+              <p className={`font-display text-[10px] font-bold uppercase tracking-[0.2em] ${p.tint}`}>
+                {p.key}
+              </p>
+            </div>
+          );
+        })}
       </div>
     </section>
   );
 }
+
+/**
+ * CountdownSection — CH2: renders a real, admin-authored countdown drop.
+ * Reads payload.ends_at (or ends_at) from the section; renders nothing when
+ * the timestamp is missing or already elapsed. No fake urgency.
+ */
+function CountdownSection({ s }: { s: StorefrontSection }) {
+  const rawSection = s as unknown as { payload?: any; ends_at?: string | null };
+  const endsAt: string | null =
+    rawSection?.payload?.ends_at ?? rawSection?.ends_at ?? null;
+  const [now, setNow] = useState<number>(() => Date.now());
+  useEffect(() => {
+    if (!endsAt) return;
+    const t = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(t);
+  }, [endsAt]);
+  if (!endsAt) return null;
+  const end = Date.parse(endsAt);
+  if (Number.isNaN(end)) return null;
+  const diff = end - now;
+  if (diff <= 0) return null;
+  const totalMin = Math.floor(diff / 60_000);
+  const days = Math.floor(totalMin / (60 * 24));
+  const hours = Math.floor((totalMin % (60 * 24)) / 60);
+  const mins = totalMin % 60;
+  const headline = s.headline || "Limited drop closes soon";
+  const sub = s.sub || "Numbered pieces — once the timer hits zero, they're gone.";
+  return (
+    <section className="mx-5 mt-6 overflow-hidden rounded-2xl border border-amber-400/30 bg-gradient-to-r from-onyx via-card to-onyx p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-amber-300">
+            <Clock className="h-3 w-3" /> Closes in
+          </p>
+          <p className="mt-1 font-display text-base font-bold text-pearl">{headline}</p>
+          <p className="mt-0.5 text-xs text-mist">{sub}</p>
+        </div>
+        <div className="flex items-center gap-2 font-mono">
+          {[
+            { l: "d", v: days },
+            { l: "h", v: hours },
+            { l: "m", v: mins },
+          ].map((seg) => (
+            <div
+              key={seg.l}
+              className="min-w-[52px] rounded-xl border border-amber-400/30 bg-onyx/70 px-3 py-2 text-center"
+            >
+              <div className="text-lg font-black text-amber-200">
+                {String(seg.v).padStart(2, "0")}
+              </div>
+              <div className="text-[9px] uppercase tracking-[0.22em] text-mist">{seg.l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+
 
 function StoryBlock() {
   return (
@@ -524,7 +640,9 @@ function ProductLink({
 }
 
 function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: StorefrontSource }) {
-  const img = pickImage(p);
+  const sortedImages = (p.product_images ?? []).slice().sort((a, b) => a.position - b.position);
+  const img = sortedImages[0]?.url ?? "";
+  const secondImg = sortedImages[1]?.url ?? null;
   const meta: any = (p as any).metadata ?? {};
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
   const videoCover =
@@ -541,14 +659,25 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
         {videoCover ? (
           <StorefrontVideoCover src={videoCover.src} poster={videoCover.poster} alt={p.title} />
         ) : img ? (
-          <SmartImage
-            src={img}
-            alt={p.title}
-            width={320}
-            sizes="(max-width: 640px) 50vw, 320px"
-            surface="store-grid"
-            className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.06]"
-          />
+          <>
+            <SmartImage
+              src={img}
+              alt={p.title}
+              width={320}
+              sizes="(max-width: 640px) 50vw, 320px"
+              surface="store-grid"
+              className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.06] group-hover:opacity-0"
+            />
+            {secondImg && (
+              <img
+                src={secondImg}
+                alt=""
+                loading="lazy"
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0 transition duration-700 group-hover:opacity-100 motion-reduce:hidden"
+              />
+            )}
+          </>
         ) : (
           <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
         )}
@@ -559,6 +688,7 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
           </span>
         )}
       </div>
+
       <div className="flex items-end justify-between gap-2 p-3">
         <div className="min-w-0">
           <p className="truncate font-display text-[13px] font-semibold text-pearl">{p.title}</p>
