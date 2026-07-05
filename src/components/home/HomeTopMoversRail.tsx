@@ -9,12 +9,16 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp, TrendingUp } from "lucide-react";
+import { motion } from "framer-motion";
 import { useAuth } from "@/lib/auth";
 import { getTopMovers, type TopMover } from "@/lib/leaderboards.functions";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
 import { ScrollableRail } from "@/components/home/ScrollableRail";
 import { CarouselDeniedNotice, isPermissionError } from "@/components/home/CarouselDeniedNotice";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
+
+const MotionLink = motion(Link);
 
 // PlayerChip exception: vertical 160px card (avatar-on-top, centered name/rank/XP
 // stack). PlayerChip is a horizontal row primitive; migrating here would break
