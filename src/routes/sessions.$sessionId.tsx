@@ -791,6 +791,7 @@ function SessionDetailPageInner() {
           Reconnecting — showing last-known session
         </div>
       ) : null}
+      <AdminManageSessionDebug sessionId={sessionId} />
       <JoinConfirmationScene
         open={joinedScene === "joined-free"}
         sessionTitle={s.title}
