@@ -97,6 +97,8 @@ async function loadSessionMeta(
     sport,
     sport_id: (s as any).sport_id ?? null,
     flex_match_id: (s as any).flex_match_id ?? null,
+    start_at: (s as any).start_at ?? null,
+    end_at: (s as any).end_at ?? null,
   };
 }
 
