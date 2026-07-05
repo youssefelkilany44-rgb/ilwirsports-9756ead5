@@ -20,6 +20,7 @@ import {
   importProductsFromApify,
   rehostImageToStore,
   polishProductCopy,
+  generateProductContent,
 } from "@/lib/product-import.functions";
 import { brandImageForStore } from "@/lib/brand-image.functions";
 import { listCollections } from "@/lib/store-admin.functions";
