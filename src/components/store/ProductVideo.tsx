@@ -62,6 +62,18 @@ export function ProductVideo({
   useEffect(() => setMounted(true), []);
   useEffect(() => setErrored(false), [src]);
 
+  // Dev-only autoplay diagnostic — one line per mount, per src.
+  useEffect(() => {
+    if (!import.meta.env.DEV || typeof window === "undefined") return;
+    // eslint-disable-next-line no-console
+    console.info("[ProductVideo]", {
+      variant,
+      io: typeof IntersectionObserver !== "undefined",
+      reducedMotion,
+      src,
+    });
+  }, [src, variant, reducedMotion]);
+
   // Restore session mute preference (hero only — cards are always muted).
   useEffect(() => {
     if (variant !== "hero" || typeof window === "undefined") return;
