@@ -123,6 +123,7 @@ function StagingBar() {
   const fetchSchedule = useServerFn(getScheduleInfo);
   const deploy = useServerFn(deployStoreLive);
   const rollback = useServerFn(rollbackStoreVersion);
+  const previewRollback = useServerFn(previewRollbackVersion);
   const publishNow = useServerFn(publishScheduledNow);
   const qc = useQueryClient();
 
