@@ -27,6 +27,13 @@ function to12h(hhmm: string | null | undefined): string {
   return `${h}:${m[2]} ${suf}`;
 }
 
+function fmtBefore(mins: number): string {
+  if (mins < 60) return `${mins}m before kickoff`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m === 0 ? `${h}h before kickoff` : `${h}h ${m}m before kickoff`;
+}
+
 function friendlyWindow(w: "T-90m" | "T-60m" | "T-45m"): string {
   if (w === "T-90m") return "Next reminder about 90 min before kickoff — first nudge to pending players.";
   if (w === "T-60m") return "Next reminder about 60 min before kickoff — quick re-confirm to everyone who said yes.";
@@ -91,11 +98,13 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
                 <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Time</dt>
                 <dd className="font-semibold text-indigo-50 tabular-nums">
                   {to12h(ctx.time)}
-                  {typeof ctx.minutes_before_kickoff === "number" && ctx.minutes_before_kickoff >= 0 && (
-                    <span className="ml-2 text-[10px] font-normal text-indigo-200/80">
-                      ({ctx.minutes_before_kickoff}m before kickoff)
-                    </span>
-                  )}
+                  {ctx.matched_reminder_window &&
+                    typeof ctx.minutes_before_kickoff === "number" &&
+                    ctx.minutes_before_kickoff >= 0 && (
+                      <span className="ml-2 text-[10px] font-normal text-indigo-200/80">
+                        ({fmtBefore(ctx.minutes_before_kickoff)})
+                      </span>
+                    )}
                 </dd>
                 <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Venue</dt>
                 <dd className="text-indigo-50">{ctx.venue_name ?? "—"}</dd>
