@@ -599,7 +599,13 @@ function StorefrontVideoCover({
   }, []);
   useEffect(() => {
     const el = ref.current;
-    if (!el || reduced || typeof IntersectionObserver === "undefined") return;
+    if (!el || reduced) return;
+    // Fallback: no IntersectionObserver → play unconditionally (muted+loop
+    // makes this safe) so covers never sit static on older webviews.
+    if (typeof IntersectionObserver === "undefined") {
+      el.play().catch(() => undefined);
+      return;
+    }
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
