@@ -45,7 +45,7 @@ export function StoreVideoDrop({
   label = "Drop MP4/WEBM (≤50MB) or click to upload",
 }: {
   getSignedUrl: (ext: string, opts?: { contentType?: string; size?: number }) => Promise<SignedUpload>;
-  onUploaded: (asset: { publicUrl: string; name: string }) => void | Promise<void>;
+  onUploaded: (asset: { publicUrl: string; name: string; file: File }) => void | Promise<void>;
   label?: string;
 }) {
   const [busy, setBusy] = useState(false);
@@ -86,7 +86,7 @@ export function StoreVideoDrop({
           size: file.size,
         });
         await xhrPut(signedUrl, file, file.type || "video/mp4", setPct, ac.signal);
-        await onUploaded({ publicUrl, name: file.name });
+        await onUploaded({ publicUrl, name: file.name, file });
         toast.success("Video uploaded");
       } catch (e) {
         const msg = e instanceof Error ? e.message : "unknown error";

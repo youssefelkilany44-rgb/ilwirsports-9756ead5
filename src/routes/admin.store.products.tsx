@@ -33,6 +33,7 @@ import { listCollections } from "@/lib/store-admin.functions";
 import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Sparkles, Image as ImageIcon, Loader2 } from "lucide-react";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
+import { ProductVideo } from "@/components/store/ProductVideo";
 
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
@@ -1082,6 +1083,67 @@ function ProductDetails({ product }: { product: any }) {
     });
   }
 
+  /**
+   * Capture a poster JPEG from a local video File (no CORS issue — pixels
+   * come from the same-origin blob URL), then upload it via the poster
+   * signed-URL flow. Returns the public poster URL, or null on any failure
+   * (silent: an empty poster is a UX regression, not a save-blocker).
+   */
+  async function capturePosterFromFile(file: File): Promise<string | null> {
+    try {
+      const objectUrl = URL.createObjectURL(file);
+      const posterBlob = await new Promise<Blob | null>((resolve) => {
+        const v = document.createElement("video");
+        v.preload = "metadata";
+        v.muted = true;
+        v.playsInline = true;
+        v.src = objectUrl;
+        const done = (b: Blob | null) => {
+          v.onloadedmetadata = null;
+          v.onseeked = null;
+          v.onerror = null;
+          resolve(b);
+        };
+        v.onloadedmetadata = () => {
+          const seekTo = Math.min(1.0, isFinite(v.duration) ? v.duration / 10 : 0.5);
+          try { v.currentTime = seekTo; } catch { done(null); }
+        };
+        v.onseeked = () => {
+          try {
+            const w = v.videoWidth;
+            const h = v.videoHeight;
+            if (!w || !h) return done(null);
+            const canvas = document.createElement("canvas");
+            const max = 1280;
+            const scale = Math.min(1, max / Math.max(w, h));
+            canvas.width = Math.round(w * scale);
+            canvas.height = Math.round(h * scale);
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return done(null);
+            ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob((b) => done(b), "image/jpeg", 0.85);
+          } catch { done(null); }
+        };
+        v.onerror = () => done(null);
+        setTimeout(() => done(null), 8000);
+      });
+      URL.revokeObjectURL(objectUrl);
+      if (!posterBlob) return null;
+      const { signedUrl, publicUrl } = await getProductPosterSignedUrl("jpg", {
+        contentType: "image/jpeg",
+        size: posterBlob.size,
+      });
+      const res = await fetch(signedUrl, {
+        method: "PUT",
+        headers: { "content-type": "image/jpeg" },
+        body: posterBlob,
+      });
+      if (!res.ok) return null;
+      return publicUrl;
+    } catch {
+      return null;
+    }
+  }
 
   async function getProductSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
     return await getUpload({ data: { ext, ...(opts ?? {}) } as any });
@@ -1330,12 +1392,23 @@ function ProductDetails({ product }: { product: any }) {
             ) : (
               <StoreVideoDrop
                 getSignedUrl={getProductVideoSignedUrl}
-                onUploaded={async ({ publicUrl }) => {
+                onUploaded={async ({ publicUrl, file }) => {
                   // Probe dimensions client-side so the storefront frame reserves
                   // the correct aspect (no black bars, no CLS) on first paint.
                   const dims = await probeVideoDimensions(publicUrl);
+                  // Auto-generate a poster from the local File (same-origin
+                  // blob → no CORS taint on canvas). Only when no poster is
+                  // already set, so we never clobber an admin-picked frame.
+                  const shouldCapturePoster = !product.video_poster_url;
+                  const capturedPoster = shouldCapturePoster
+                    ? await capturePosterFromFile(file)
+                    : null;
+                  if (shouldCapturePoster && !capturedPoster) {
+                    toast.message("Couldn't auto-generate a poster frame — you can upload one below.");
+                  }
                   saveMedia.mutate({
                     video_url: publicUrl,
+                    ...(capturedPoster ? { video_poster_url: capturedPoster } : {}),
                     ...(dims
                       ? {
                           video_width: dims.width,
@@ -1389,6 +1462,46 @@ function ProductDetails({ product }: { product: any }) {
           )}
         </div>
       </section>
+
+      {product.video_url && (
+        <section>
+          <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">
+            Video cover preview — mobile & desktop
+          </h3>
+          <p className="mt-1 text-[10px] text-emerald-200/40">
+            Exactly what shoppers see: 375px iPhone width and a full desktop card. Poster fallback shown for
+            reduced-motion users; tap the toggle to hear sound.
+          </p>
+          <div className="mt-3 grid gap-4 md:grid-cols-[375px_1fr]">
+            <div>
+              <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/40">Mobile · 375px</p>
+              <div className="w-[375px] max-w-full overflow-hidden rounded-2xl ring-1 ring-emerald-900/40">
+                <ProductVideo
+                  src={product.video_url}
+                  poster={product.video_poster_url ?? null}
+                  title={(product as any).title ?? "Product"}
+                  aspectRatio={(product as any).video_aspect ?? null}
+                  variant="hero"
+                />
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/40">Desktop</p>
+              <div className="w-full overflow-hidden rounded-2xl ring-1 ring-emerald-900/40">
+                <ProductVideo
+                  src={product.video_url}
+                  poster={product.video_poster_url ?? null}
+                  title={(product as any).title ?? "Product"}
+                  aspectRatio={(product as any).video_aspect ?? null}
+                  variant="hero"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+
 
 
 

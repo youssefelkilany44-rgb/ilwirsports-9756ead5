@@ -75,9 +75,18 @@ export function ProductVideo({
 
   useEffect(() => {
     const el = videoRef.current;
-    if (!el || errored || typeof IntersectionObserver === "undefined") return;
+    if (!el || errored) return;
     if (reducedMotion) {
       el.pause();
+      return;
+    }
+    // Fallback: browsers without IntersectionObserver (older Safari, some
+    // in-app webviews) — just autoplay unconditionally so the cover never
+    // sits as a static poster. Muted + loop + playsinline keeps it safe.
+    if (typeof IntersectionObserver === "undefined") {
+      el.play().catch(() => {
+        /* autoplay blocked — user tap resumes */
+      });
       return;
     }
     const io = new IntersectionObserver(
