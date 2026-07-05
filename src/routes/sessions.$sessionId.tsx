@@ -241,7 +241,7 @@ function SessionDetailPageInner() {
   const leave = useServerFn(leaveSession);
   const cancelFn = useServerFn(cancelSession);
 
-  const { data: rawData, isLoading, isError, refetch } = useQuery({
+  const { data: rawData, isLoading, refetch } = useQuery({
     queryKey: ["session", sessionId],
     queryFn: () => fetchDetail({ data: { id: sessionId } }),
     // Resilience: a transient refetch (e.g. right after a lock/venue edit,
