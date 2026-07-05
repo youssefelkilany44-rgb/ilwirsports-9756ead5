@@ -585,7 +585,7 @@ function RootComponent() {
           }}
         >
           <main id="main-content"><Outlet /></main>
-          {!hideBottomNav && <AdSlot />}
+          {!hideAdSlot && <AdSlot />}
           <SiteFooterLinks />
 
 
