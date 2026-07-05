@@ -94,6 +94,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const { data, isLoading, isError, error } = useStorefrontProduct(source, slug);
   const product = data?.product;
   const reviews = data?.reviews ?? [];
+  const related = (data as any)?.related ?? [];
   const qc = useQueryClient();
   const navigate = useNavigate();
   const addPreview = useServerFn(addPreviewCartItem);
