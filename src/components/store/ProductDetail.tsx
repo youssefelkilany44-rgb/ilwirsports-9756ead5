@@ -38,6 +38,7 @@ import { ProductSpinViewer } from "./ProductSpinViewer";
 import { ProductVideo } from "./ProductVideo";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { DevPdpDebugPanel, useDevNow, reportPdpPerf } from "./DevPdpTools";
+import { WishlistButton } from "./WishlistButton";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
