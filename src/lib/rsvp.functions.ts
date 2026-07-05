@@ -282,7 +282,7 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
         user_id: p.user_id,
         display_name: prof.display_name ?? null,
         avatar_url: prof.avatar_url ?? null,
-        tier: prof.tier ?? null,
+        tier: prof.display_tier ?? null,
         rsvp_eta_min: p.rsvp_eta_min ?? null,
         reconfirmed_at: p.reconfirmed_at ?? null,
       };
