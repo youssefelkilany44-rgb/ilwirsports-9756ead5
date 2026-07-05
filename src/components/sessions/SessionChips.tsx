@@ -53,6 +53,7 @@ export type SessionChipInput = {
   sport?: string | null;
   visibility?: "public" | "private" | "club" | "unlisted" | string | null;
   access?: "open" | "private" | string | null;
+  joins_locked?: boolean | null;
   venue_type?: "indoor" | "outdoor" | string | null;
   fee_cents?: number | null;
   currency?: string | null;
