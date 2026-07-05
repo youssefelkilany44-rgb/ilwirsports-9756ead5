@@ -895,21 +895,25 @@ function DeenPage() {
             {(prayerTimes as any)?.estimated && (
               <button
                 type="button"
+                disabled={prayerFetching}
                 onClick={() => {
                   toast.info("Retrying official times…");
                   void refetchPrayer().then((r) => {
                     if (!(r.data as any)?.estimated) toast.success("Official times restored.");
-                    else toast.error("Official source still unavailable.");
+                    else toast.error("Official source still unavailable — still showing estimated.");
                   });
                 }}
-                className="mt-2 rounded-full border border-gold/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold hover:bg-gold/10"
+                className="mt-2 inline-flex items-center gap-2 rounded-full border border-gold/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/10 disabled:cursor-wait disabled:opacity-60"
+                aria-busy={prayerFetching}
               >
-                Try official times again
+                {prayerFetching && (
+                  <span className="inline-block h-3 w-3 animate-spin rounded-full border border-gold/60 border-t-transparent motion-reduce:animate-none" aria-hidden />
+                )}
+                {prayerFetching ? "Retrying…" : "Try official times again"}
               </button>
             )}
-            {coords && typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug") && (
-              <PrayerDebugPanel coords={coords} prayerTimes={prayerTimes} />
-            )}
+            <StaffPrayerDebugPanelSlot coords={coords} prayerTimes={prayerTimes} fetching={prayerFetching} />
+
 
           </motion.section>
 
