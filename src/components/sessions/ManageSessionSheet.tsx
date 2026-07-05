@@ -29,6 +29,10 @@ import {
   AlertTriangle,
   Sliders,
   Users,
+  ShieldCheck,
+  Upload,
+  Trash,
+  QrCode,
 } from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { Input } from "@/components/ui/input";
@@ -41,8 +45,12 @@ import {
   sendSessionPlayerUpdate,
   updateSessionAccess,
   getSessionEditableExtras,
+  getHostPostableClubs,
+  updateSessionPaymentQr,
+  updateSessionClub,
 } from "@/lib/session-manage.functions";
 import { updateSessionPrivacy, updateSessionSportSettings } from "@/lib/sessions.functions";
+import { supabase } from "@/integrations/supabase/client";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
 
 import { SessionVenueField, type SessionVenueValue } from "@/components/sessions/SessionVenueField";
@@ -1648,6 +1656,9 @@ function AccessView({
   const privacyFn = useServerFn(updateSessionPrivacy);
   const accessFn = useServerFn(updateSessionAccess);
   const getExtras = useServerFn(getSessionEditableExtras);
+  const getClubs = useServerFn(getHostPostableClubs);
+  const setClubFn = useServerFn(updateSessionClub);
+  const setPaymentQrFn = useServerFn(updateSessionPaymentQr);
 
   const extrasQ = useQuery({
     queryKey: ["session-manage-extras", session.id],
@@ -1655,14 +1666,26 @@ function AccessView({
     staleTime: 10_000,
   });
 
+  const clubsQ = useQuery({
+    queryKey: ["host-postable-clubs"],
+    queryFn: () => getClubs(),
+    staleTime: 60_000,
+  });
+
   const extras = extrasQ.data as any;
+  const clubs = (clubsQ.data ?? []) as Array<{ id: string; name: string; logo_url: string | null; role: string }>;
 
   const [visibility, setVisibility] = useState<"public" | "private" | "club" | "unlisted">("public");
   const [access, setAccess] = useState<"open" | "private">("open");
   const [gender, setGender] = useState<"any" | "male" | "female">("any");
   const [photographer, setPhotographer] = useState(false);
   const [recurrence, setRecurrence] = useState<string>("");
+  const [clubId, setClubId] = useState<string | null>(null);
+  const [qrUrl, setQrUrl] = useState<string | null>(null);
+  const [qrVerified, setQrVerified] = useState(false);
+  const [qrBusy, setQrBusy] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const qrInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (extras && !hydrated) {
@@ -1672,6 +1695,9 @@ function AccessView({
       setGender((["male", "female"].includes(g) ? g : "any") as any);
       setPhotographer(!!extras.photographer);
       setRecurrence(extras.recurrence_rule ?? "");
+      setClubId(extras.club_id ?? null);
+      setQrUrl(extras.payment_qr_url ?? null);
+      setQrVerified(!!extras.payment_qr_verified);
       setHydrated(true);
     }
   }, [extras, hydrated]);
@@ -1685,14 +1711,93 @@ function AccessView({
       qc.invalidateQueries({ queryKey: ["session-access-state", session.id] }),
       qc.invalidateQueries({ queryKey: ["sessions"] }),
     ]);
+    // Force fresh server truth into the editor so pills/inputs reflect
+    // exactly what was persisted (including server-side normalisation).
     await qc.refetchQueries({ queryKey: ["session-manage-extras", session.id] });
+    setHydrated(false);
   };
+
+  async function uploadQr(file: File) {
+    if (!file.type.startsWith("image/")) {
+      toast.error("Payment QR must be an image");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("QR image must be under 5 MB");
+      return;
+    }
+    setQrBusy(true);
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const uid = userData?.user?.id;
+      if (!uid) throw new Error("Sign in required");
+      const ext = (file.name.split(".").pop() ?? "png").toLowerCase();
+      const path = `${uid}/qr-${session.id}-${Date.now()}.${ext}`;
+      const up = await supabase.storage
+        .from("manual-payments")
+        .upload(path, file, { contentType: file.type, upsert: false });
+      if (up.error) throw up.error;
+      const { data: signed } = await supabase.storage
+        .from("manual-payments")
+        .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
+      if (!signed?.signedUrl) throw new Error("Could not sign upload");
+      await setPaymentQrFn({
+        data: {
+          session_id: session.id,
+          payment_qr_url: signed.signedUrl,
+          payment_qr_verified: false,
+        },
+      });
+      setQrUrl(signed.signedUrl);
+      setQrVerified(false);
+      toast.success("Payment QR updated");
+      await invalidateAll();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Upload failed");
+    } finally {
+      setQrBusy(false);
+      if (qrInputRef.current) qrInputRef.current.value = "";
+    }
+  }
+
+  async function removeQr() {
+    setQrBusy(true);
+    try {
+      await setPaymentQrFn({
+        data: { session_id: session.id, payment_qr_url: null, payment_qr_verified: false },
+      });
+      setQrUrl(null);
+      setQrVerified(false);
+      toast.success("Payment QR removed");
+      await invalidateAll();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Couldn't remove QR");
+    } finally {
+      setQrBusy(false);
+    }
+  }
 
   const saveMut = useMutation({
     mutationFn: async () => {
       let touched = 0;
+      // Visibility MUST persist before club_id — the RPC couples them, but
+      // the club fn calls the same RPC with _set_visibility=false so order
+      // is not strict; we still change visibility first for clarity.
       if ((extras?.visibility ?? "public") !== visibility) {
         await privacyFn({ data: { id: session.id, visibility } });
+        touched++;
+      }
+      // Club selection: only relevant when visibility=club. Ownership is
+      // re-verified server-side in updateSessionClub.
+      if (visibility === "club") {
+        if (!clubId) throw new Error("Pick a club to post this session to.");
+        if ((extras?.club_id ?? null) !== clubId) {
+          await setClubFn({ data: { session_id: session.id, club_id: clubId } });
+          touched++;
+        }
+      } else if ((extras?.club_id ?? null) !== null) {
+        // Clearing club_id when visibility is no longer "club".
+        await setClubFn({ data: { session_id: session.id, club_id: null } });
         touched++;
       }
       if ((extras?.access ?? "open") !== access) {
@@ -1745,6 +1850,46 @@ function AccessView({
         </div>
       </Field>
 
+      {visibility === "club" && (
+        <Field label="Post to club" hint="Only clubs you own or admin appear here.">
+          {clubsQ.isLoading ? (
+            <div className="rounded-xl border border-border bg-card p-3 text-xs text-mist">
+              <Loader2 className="mr-2 inline h-3.5 w-3.5 animate-spin" />
+              Loading your clubs…
+            </div>
+          ) : clubs.length === 0 ? (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+              You don't own or admin any clubs yet. Pick a different visibility, or create a club first.
+            </div>
+          ) : (
+            <div className="grid gap-1.5">
+              {clubs.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setClubId(c.id)}
+                  className={
+                    clubId === c.id
+                      ? "flex items-center gap-2 rounded-xl border border-emerald-core bg-emerald-core/15 px-3 py-2 text-left text-xs font-semibold text-emerald-glow"
+                      : "flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left text-xs font-semibold text-mist hover:text-pearl"
+                  }
+                >
+                  {c.logo_url ? (
+                    <img src={c.logo_url} alt="" className="h-6 w-6 rounded-md object-cover" />
+                  ) : (
+                    <div className="grid h-6 w-6 place-items-center rounded-md bg-border/50 text-[10px] text-mist">
+                      {c.name.slice(0, 1)}
+                    </div>
+                  )}
+                  <span className="flex-1 truncate">{c.name}</span>
+                  <span className="text-[10px] uppercase tracking-wide text-mist/70">{c.role}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </Field>
+      )}
+
       <Field label="Access" hint="Open = anyone can join instantly · Private = host approves each request">
         <div className="grid grid-cols-2 gap-1.5">
           <Pill active={access === "open"} onClick={() => setAccess("open")}>Open</Pill>
@@ -1777,6 +1922,68 @@ function AccessView({
           placeholder="FREQ=WEEKLY;BYDAY=…"
           maxLength={200}
         />
+      </Field>
+
+      <Field
+        label="Payment QR"
+        hint="Shown to players when they upload their receipt. Uploads persist immediately."
+      >
+        <input
+          ref={qrInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/jpg,image/heic,image/heif"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void uploadQr(f);
+          }}
+        />
+        {qrUrl ? (
+          <div className="flex items-stretch gap-2 rounded-2xl border border-border bg-card p-2">
+            <img src={qrUrl} alt="Payment QR" className="h-20 w-20 rounded-xl object-cover" />
+            <div className="flex flex-1 flex-col justify-between py-1">
+              {qrVerified ? (
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-glow">
+                  <ShieldCheck className="h-3.5 w-3.5" /> Verified Payment QR
+                </p>
+              ) : (
+                <p className="flex items-center gap-1.5 text-[11px] text-mist">
+                  <QrCode className="h-3.5 w-3.5" /> Uploaded (not verified)
+                </p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => qrInputRef.current?.click()}
+                  disabled={qrBusy}
+                  className="flex items-center gap-1 rounded-lg border border-border bg-card/60 px-2 py-1 text-[11px] font-semibold text-mist hover:text-pearl disabled:opacity-50"
+                >
+                  {qrBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
+                  Replace
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void removeQr()}
+                  disabled={qrBusy}
+                  className="flex items-center gap-1 rounded-lg border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px] font-semibold text-destructive hover:bg-destructive/20 disabled:opacity-50"
+                >
+                  <Trash className="h-3 w-3" />
+                  Remove
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => qrInputRef.current?.click()}
+            disabled={qrBusy}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/40 py-4 text-xs font-semibold text-mist hover:text-pearl disabled:opacity-50"
+          >
+            {qrBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+            Upload payment QR
+          </button>
+        )}
       </Field>
 
       <p className="rounded-xl border border-border/60 bg-card/40 p-2.5 text-[11px] text-mist">
