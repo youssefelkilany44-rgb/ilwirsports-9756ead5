@@ -25,10 +25,22 @@ export function XpRevealHud() {
   const { depth, blocked } = useRevealDiagnostics();
   const reduced = useReducedMotion();
   const [debug, setDebug] = useState(false);
-  useEffect(() => { setDebug(isDebugHudEnabled()); }, []);
+  const [mounted, setMounted] = useState(false);
+  const motionMode = useMotionPrefsStore((s) => s.mode);
+  const setMotionMode = useMotionPrefsStore((s) => s.setMode);
+  useEffect(() => {
+    setDebug(isDebugHudEnabled());
+    setMounted(true);
+  }, []);
 
   const showSuppression = depth > 0 && blocked;
   const forced = isReducedMotionForced();
+  const showQuickToggle =
+    mounted &&
+    (import.meta.env.DEV ||
+      /lovable\.(app|dev)$/.test(window.location.hostname));
+  const rmActive = motionMode === "reduce" || (motionMode === "auto" && reduced);
+  const toggleRm = () => setMotionMode(rmActive ? "full" : "reduce");
 
   return (
     <div className="pointer-events-none fixed bottom-20 right-3 z-[130] flex flex-col items-end gap-2 sm:bottom-6">
