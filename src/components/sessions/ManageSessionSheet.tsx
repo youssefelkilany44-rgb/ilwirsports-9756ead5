@@ -1725,30 +1725,62 @@ function AccessView({
     setHydrated(false);
   };
 
+  const ACCEPTED_MIME = new Set(["image/png", "image/jpeg", "image/jpg", "image/heic", "image/heif", "image/webp"]);
+  const MAX_QR_BYTES = 5 * 1024 * 1024;
+
+  function humanizeError(e: any): string {
+    const raw = String(e?.message ?? e ?? "").trim();
+    if (!raw) return "Something went wrong.";
+    if (/row-level security|violates row-level|permission denied|not authorized|Forbidden/i.test(raw)) {
+      if (/club/i.test(raw)) return "You don't have permission to post to that club (owner or admin required).";
+      if (/manual-payments|payment_qr|storage/i.test(raw)) return "Payment QR upload was rejected. Only images uploaded here are accepted.";
+      return "You don't have permission to perform this action.";
+    }
+    if (/only clubs you own or admin/i.test(raw)) return raw;
+    if (/currency .* not supported/i.test(raw)) return raw;
+    if (/Payment QR must be uploaded/i.test(raw)) return raw;
+    return raw;
+  }
+
   async function uploadQr(file: File) {
-    if (!file.type.startsWith("image/")) {
-      toast.error("Payment QR must be an image");
+    setQrError(null);
+    if (!ACCEPTED_MIME.has(file.type.toLowerCase())) {
+      const msg = `Unsupported file type (${file.type || "unknown"}). Use PNG, JPG, HEIC, or WebP.`;
+      setQrError(msg);
+      toast.error(msg);
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("QR image must be under 5 MB");
+    if (file.size > MAX_QR_BYTES) {
+      const msg = `QR image is ${(file.size / (1024 * 1024)).toFixed(1)} MB — max is 5 MB.`;
+      setQrError(msg);
+      toast.error(msg);
       return;
     }
+    // Optimistic local preview via object URL so the user sees the new QR
+    // immediately, before the round-trip to storage + server fn completes.
+    const previewUrl = URL.createObjectURL(file);
+    const previousUrl = qrUrl;
+    setQrUrl(previewUrl);
+    setQrVerified(false);
     setQrBusy(true);
+    setQrProgress(10);
     try {
       const { data: userData } = await supabase.auth.getUser();
       const uid = userData?.user?.id;
       if (!uid) throw new Error("Sign in required");
       const ext = (file.name.split(".").pop() ?? "png").toLowerCase();
       const path = `${uid}/qr-${session.id}-${Date.now()}.${ext}`;
+      setQrProgress(30);
       const up = await supabase.storage
         .from("manual-payments")
         .upload(path, file, { contentType: file.type, upsert: false });
       if (up.error) throw up.error;
+      setQrProgress(70);
       const { data: signed } = await supabase.storage
         .from("manual-payments")
         .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
       if (!signed?.signedUrl) throw new Error("Could not sign upload");
+      setQrProgress(85);
       await setPaymentQrFn({
         data: {
           session_id: session.id,
@@ -1756,19 +1788,28 @@ function AccessView({
           payment_qr_verified: false,
         },
       });
+      setQrProgress(100);
+      URL.revokeObjectURL(previewUrl);
       setQrUrl(signed.signedUrl);
       setQrVerified(false);
+      setLastSavedFields((prev) => Array.from(new Set([...prev, "payment_qr"])));
       toast.success("Payment QR updated");
       await invalidateAll();
     } catch (e: any) {
-      toast.error(e?.message ?? "Upload failed");
+      URL.revokeObjectURL(previewUrl);
+      setQrUrl(previousUrl);
+      const msg = humanizeError(e);
+      setQrError(msg);
+      toast.error(msg);
     } finally {
       setQrBusy(false);
+      setTimeout(() => setQrProgress(0), 400);
       if (qrInputRef.current) qrInputRef.current.value = "";
     }
   }
 
   async function removeQr() {
+    setQrError(null);
     setQrBusy(true);
     try {
       await setPaymentQrFn({
@@ -1776,10 +1817,13 @@ function AccessView({
       });
       setQrUrl(null);
       setQrVerified(false);
+      setLastSavedFields((prev) => Array.from(new Set([...prev, "payment_qr"])));
       toast.success("Payment QR removed");
       await invalidateAll();
     } catch (e: any) {
-      toast.error(e?.message ?? "Couldn't remove QR");
+      const msg = humanizeError(e);
+      setQrError(msg);
+      toast.error(msg);
     } finally {
       setQrBusy(false);
     }
@@ -1787,13 +1831,13 @@ function AccessView({
 
   const saveMut = useMutation({
     mutationFn: async () => {
-      let touched = 0;
+      const changed: string[] = [];
       // Visibility MUST persist before club_id — the RPC couples them, but
       // the club fn calls the same RPC with _set_visibility=false so order
       // is not strict; we still change visibility first for clarity.
       if ((extras?.visibility ?? "public") !== visibility) {
         await privacyFn({ data: { id: session.id, visibility } });
-        touched++;
+        changed.push("visibility");
       }
       // Club selection: only relevant when visibility=club. Ownership is
       // re-verified server-side in updateSessionClub.
@@ -1801,36 +1845,56 @@ function AccessView({
         if (!clubId) throw new Error("Pick a club to post this session to.");
         if ((extras?.club_id ?? null) !== clubId) {
           await setClubFn({ data: { session_id: session.id, club_id: clubId } });
-          touched++;
+          changed.push("club");
         }
       } else if ((extras?.club_id ?? null) !== null) {
         // Clearing club_id when visibility is no longer "club".
         await setClubFn({ data: { session_id: session.id, club_id: null } });
-        touched++;
+        changed.push("club");
       }
       if ((extras?.access ?? "open") !== access) {
         await accessFn({ data: { session_id: session.id, access } });
-        touched++;
+        changed.push("access");
       }
       const patch: Record<string, unknown> = {};
-      if ((extras?.gender ?? "any") !== gender) patch.gender = gender;
-      if (!!extras?.photographer !== photographer) patch.photographer = photographer;
+      const patchFields: string[] = [];
+      if ((extras?.gender ?? "any") !== gender) { patch.gender = gender; patchFields.push("gender"); }
+      if (!!extras?.photographer !== photographer) { patch.photographer = photographer; patchFields.push("photographer"); }
       const curRec = extras?.recurrence_rule ?? "";
       const nextRec = recurrence.trim();
-      if (curRec !== nextRec) patch.recurrence_rule = nextRec === "" ? null : nextRec;
+      if (curRec !== nextRec) { patch.recurrence_rule = nextRec === "" ? null : nextRec; patchFields.push("recurrence"); }
       if (Object.keys(patch).length) {
-        const res = await editFn({ data: { session_id: session.id, patch: patch as any } });
-        touched += (res as any)?.changes ?? 0;
+        await editFn({ data: { session_id: session.id, patch: patch as any } });
+        changed.push(...patchFields);
       }
-      return { touched };
+      return { changed };
     },
+    onMutate: () => setSaveError(null),
     onSuccess: async (r) => {
-      if (!r.touched) toast.message("Nothing to save");
-      else toast.success("Community & Access updated");
+      if (!r.changed.length) toast.message("Nothing to save");
+      else {
+        toast.success("Community & Access updated");
+        setLastSavedFields(r.changed);
+      }
       await invalidateAll();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
+    onError: (e: any) => {
+      const msg = humanizeError(e);
+      setSaveError(msg);
+      toast.error(msg);
+    },
   });
+
+  const FIELD_LABELS: Record<string, string> = {
+    visibility: "Visibility",
+    club: "Club",
+    access: "Access mode",
+    gender: "Gender rule",
+    photographer: "Photographer",
+    recurrence: "Recurrence",
+    payment_qr: "Payment QR",
+  };
+
 
   if (extrasQ.isLoading) {
     return (
