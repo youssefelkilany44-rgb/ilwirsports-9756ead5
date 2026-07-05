@@ -47,9 +47,15 @@ export function AiRecommendedRail({
         {items.map(({ session, reason, facts }) => {
           const badges = facts ? factBadges(facts) : null;
           return (
-            <div
+            <motion.div
               key={`ai-${session.id}`}
-              className="flex w-[260px] shrink-0 flex-col gap-2 snap-start"
+              whileTap={reduced ? undefined : { scale: 0.985 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className="flex w-[260px] shrink-0 flex-col gap-2 snap-start rounded-[var(--radius-card)]"
+              style={{
+                boxShadow:
+                  "0 10px 32px -18px oklch(0.45 0.16 160 / 0.55), inset 0 1px 0 0 oklch(1 0 0 / 0.04)",
+              }}
               data-testid="ai-pick-card"
               data-session-id={session.id}
             >
