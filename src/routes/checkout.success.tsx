@@ -38,50 +38,9 @@ function SuccessPage() {
   const ref = order_id ? order_id.slice(0, 8) : null;
 
   if (isGuestView) {
-    const o: any = guestOrder.data;
-    return (
-      <CompletionScene
-        open
-        tone="gold"
-        eyebrow="Order received"
-        title={o ? `Bismillah — order #${ref} is in.` : "Order received"}
-        subtitle={
-          o
-            ? `${(o.currency ?? "MYR").toUpperCase()} ${((o.total_cents ?? 0) / 100).toFixed(2)} · shipping to ${o.shipping_city ?? "you"}. Check your email for the magic-link sign-in and full receipt.`
-            : guestOrder.isError
-              ? "We couldn't load this receipt. Please check the link from your email."
-              : "Loading your receipt…"
-        }
-        icon={Sparkles}
-      >
-        <div className="flex flex-col gap-3">
-          {o?.order_items?.length ? (
-            <div className="rounded-2xl border border-white/10 bg-black/30 p-4 text-sm">
-              {o.order_items.map((it: any) => (
-                <div key={it.id} className="flex items-center justify-between py-1">
-                  <span>
-                    {it.product_title}
-                    {it.variant_label ? ` · ${it.variant_label}` : ""} × {it.quantity}
-                  </span>
-                  <span className="tabular-nums">
-                    {(o.currency ?? "MYR").toUpperCase()}{" "}
-                    {(((it.unit_price_cents ?? 0) * it.quantity) / 100).toFixed(2)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : null}
-          <PremiumButton
-            variant="ghost"
-            onClick={() => nav({ to: "/store" })}
-            className="w-full"
-          >
-            Continue shopping
-          </PremiumButton>
-        </div>
-      </CompletionScene>
-    );
+    return <GuestReceiptView orderId={order_id!} token={token!} guestOrder={guestOrder} ref_={ref} onStore={() => nav({ to: "/store" })} />;
   }
+
 
   // Signed-in view (existing behaviour).
   return (
