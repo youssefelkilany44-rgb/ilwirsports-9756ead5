@@ -299,6 +299,18 @@ function MenuView({
       },
     },
     {
+      icon: Sliders,
+      label: "Format",
+      hint: "Play format, game template, min games, host counting",
+      onClick: () => setView("format"),
+    },
+    {
+      icon: Users,
+      label: "Community & Access",
+      hint: "Visibility, approvals, gender rule, photographer, recurrence",
+      onClick: () => setView("access"),
+    },
+    {
       icon: History,
       label: "Change history",
       hint: "Recent updates by host",
