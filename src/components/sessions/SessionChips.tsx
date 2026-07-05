@@ -130,6 +130,7 @@ export function toSessionChipInput(s: any): SessionChipInput {
     sport,
     visibility: s.visibility ?? null,
     access: s.access ?? null,
+    joins_locked: s.joins_locked ?? null,
     venue_type: s.venue_type ?? null,
     fee_cents: typeof s.fee_cents === "number" ? s.fee_cents : null,
     currency: s.currency ?? null,
