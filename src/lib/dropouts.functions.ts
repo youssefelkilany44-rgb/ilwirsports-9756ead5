@@ -14,6 +14,17 @@ export const listMyDropoutSessions = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({}).optional().parse(d ?? {}))
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
+
+    // Staff-only: verify admin or moderator role before returning any data.
+    const [adminRes, modRes] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+      supabase.rpc("has_role", { _user_id: userId, _role: "moderator" }),
+    ]);
+    const isStaff = adminRes.data === true || modRes.data === true;
+    if (!isStaff) {
+      throw new Response("Forbidden: staff role required", { status: 403 });
+    }
+
     const { data, error } = await supabase
       .from("session_participants")
       .select("status, updated_at, session:session_id(id,title,status,start_at,end_at,sports(name,slug))")
