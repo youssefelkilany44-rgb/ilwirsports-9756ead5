@@ -236,8 +236,48 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       }
     }
 
+    // Enrich sessions with host display info so home cards show the same
+    // host row + AvatarTier + verified tick as the sessions list. Presentation
+    // only — no ranking/filter changes.
+    const hostIds = Array.from(
+      new Set(sessions.map((s: any) => s?.host_id).filter(Boolean)),
+    ) as string[];
+    const hostMap: Record<
+      string,
+      { name: string | null; avatar: string | null; tier: string | null; verified: boolean }
+    > = {};
+    if (hostIds.length > 0) {
+      try {
+        const { data: hostRows } = await supabase
+          .from("profiles")
+          .select("id,display_name,username,avatar_url,display_tier,is_verified")
+          .in("id", hostIds);
+        for (const p of hostRows ?? []) {
+          hostMap[(p as any).id] = {
+            name: (p as any).display_name ?? (p as any).username ?? null,
+            avatar: (p as any).avatar_url ?? null,
+            tier: (p as any).display_tier ?? null,
+            verified: !!(p as any).is_verified,
+          };
+        }
+      } catch (err) {
+        console.error("[home-feed] host profiles error", err);
+      }
+    }
+
+    const enrichedSessions = sessions.map((s: any) => {
+      const h = s?.host_id ? hostMap[s.host_id] : null;
+      return {
+        ...s,
+        host_name: h?.name ?? null,
+        host_avatar_url: h?.avatar ?? null,
+        host_tier: h?.tier ?? null,
+        host_is_verified: h?.verified ?? false,
+      };
+    });
+
     return {
-      sessions,
+      sessions: enrichedSessions,
       joinedCounts,
       preferredDistanceKm: null as number | null,
       liveCount: live.length,
@@ -250,5 +290,6 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       stats: { sessions: myJoinsCount, mvps: mvpCount, clubs: myClubsCount },
       featuredTournament,
     };
+
   });
 
