@@ -8,7 +8,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Search, ShoppingBag, Heart, Sparkles, ArrowRight } from "lucide-react";
+import {
+  Search,
+  ShoppingBag,
+  Heart,
+  Sparkles,
+  ArrowRight,
+  BookHeart,
+  Crown,
+  Zap,
+  HandHeart,
+  Users,
+  Clock,
+} from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
@@ -30,7 +42,15 @@ export interface StorefrontProps {
   versionId?: string | null;
 }
 
-const PILLARS = ["IMAN", "LEADERSHIP", "WORKRATE", "IKHLAS", "RESPECT"] as const;
+// Forged-Ascension tier palette applied to each pillar for the trust strip.
+const PILLARS = [
+  { key: "IMAN",       icon: BookHeart,  tint: "text-amber-300",   ring: "ring-amber-400/30",   bg: "bg-amber-400/10" },
+  { key: "LEADERSHIP", icon: Crown,      tint: "text-emerald-300", ring: "ring-emerald-400/30", bg: "bg-emerald-400/10" },
+  { key: "WORKRATE",   icon: Zap,        tint: "text-orange-300",  ring: "ring-orange-400/30",  bg: "bg-orange-400/10" },
+  { key: "IKHLAS",     icon: HandHeart,  tint: "text-sky-300",     ring: "ring-sky-400/30",     bg: "bg-sky-400/10" },
+  { key: "RESPECT",    icon: Users,      tint: "text-rose-300",    ring: "ring-rose-400/30",    bg: "bg-rose-400/10" },
+] as const;
+
 
 export function Storefront({ source, mode }: StorefrontProps) {
   const {
