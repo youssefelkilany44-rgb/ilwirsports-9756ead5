@@ -28,7 +28,9 @@ export function StoreImageDrop({
   const [busy, setBusy] = useState(false);
   const [hover, setHover] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
 
   const handleFiles = useCallback(
     async (files: FileList | File[]) => {
