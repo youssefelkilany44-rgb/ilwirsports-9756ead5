@@ -770,6 +770,15 @@ function SessionDetailPageInner() {
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+      {servingStale ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed left-1/2 top-3 z-40 -translate-x-1/2 rounded-full border border-amber-300/40 bg-amber-500/15 px-3 py-1 text-[11px] font-medium text-amber-100 backdrop-blur-md"
+        >
+          Reconnecting — showing last-known session
+        </div>
+      ) : null}
       <JoinConfirmationScene
         open={joinedScene === "joined-free"}
         sessionTitle={s.title}
