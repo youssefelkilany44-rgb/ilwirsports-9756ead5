@@ -11,6 +11,7 @@ import {
 } from "@/lib/deen.functions";
 import { type PrayerTime } from "@/lib/prayer-times.functions";
 import { getCanonicalPrayerTimes, buildCanonicalPrayerCacheKey } from "@/lib/prayer-canonical";
+import { resolveJakimZoneDetailed } from "@/lib/prayer-reference";
 
 import { useApp } from "@/lib/store";
 import { haptic, milestoneHaptic, setHapticEnabled } from "@/lib/haptics";
@@ -891,6 +892,24 @@ function DeenPage() {
                   : `Calculation reference · ${prayerTimes.authority.method.name}`}
               </p>
             )}
+            {(prayerTimes as any)?.estimated && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.info("Retrying official times…");
+                  void refetchPrayer().then((r) => {
+                    if (!(r.data as any)?.estimated) toast.success("Official times restored.");
+                    else toast.error("Official source still unavailable.");
+                  });
+                }}
+                className="mt-2 rounded-full border border-gold/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold hover:bg-gold/10"
+              >
+                Try official times again
+              </button>
+            )}
+            {coords && typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug") && (
+              <PrayerDebugPanel coords={coords} prayerTimes={prayerTimes} />
+            )}
 
           </motion.section>
 
@@ -1512,3 +1531,20 @@ function ReminderRow({
   );
 }
 
+
+function PrayerDebugPanel({ coords, prayerTimes }: { coords: { lat: number; lng: number }; prayerTimes: any }) {
+  const detail = resolveJakimZoneDetailed(coords.lat, coords.lng);
+  const auth = prayerTimes?.authority;
+  return (
+    <div className="mt-2 rounded-xl border border-mist/20 bg-onyx/60 p-2 font-mono text-[10px] text-mist" data-testid="deen-prayer-debug">
+      <div className="font-semibold text-pearl">Prayer debug</div>
+      <div>coords: {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}</div>
+      <div>in Malaysia: {String(detail.inMalaysia)} · in Singapore: {String(detail.inSingapore)}</div>
+      <div>JAKIM zone: {detail.zone?.code ?? "—"} {detail.zone?.name ? `(${detail.zone.name})` : ""}</div>
+      <div>centroid distance: {detail.distanceKm != null ? `${detail.distanceKm.toFixed(2)} km` : "—"}</div>
+      <div>authority: {auth ? (auth.kind === "official" ? `${auth.label} · ${auth.sublabel}` : `calculated · ${auth.method?.name}`) : "—"}</div>
+      <div>estimated: {String(!!prayerTimes?.estimated)}</div>
+      <div>tz: {prayerTimes?.timezone ?? "—"} · date: {prayerTimes?.date ?? "—"}</div>
+    </div>
+  );
+}
