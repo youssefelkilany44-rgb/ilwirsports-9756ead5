@@ -1267,26 +1267,38 @@ function MobileTrustRail({
  * when a product has a REAL early_access_until timestamp in the future. No
  * fake urgency: renders nothing when the field is empty or already elapsed.
  */
+function normalizeIso(iso: string): string {
+  // Ensure timezone-aware parsing: bare timestamps are treated as UTC so the
+  // countdown ticks the same for every viewer regardless of local zone.
+  return /[zZ]|[+\-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`;
+}
 function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
   const [now, setNow] = useState<number>(() => Date.now());
   useEffect(() => {
     if (!untilIso) return;
-    const t = window.setInterval(() => setNow(Date.now()), 60_000);
+    const t = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(t);
   }, [untilIso]);
   if (!untilIso) return null;
-  const end = Date.parse(untilIso);
+  const end = Date.parse(normalizeIso(untilIso));
   if (Number.isNaN(end)) return null;
   const diffMs = end - now;
   if (diffMs <= 0) return null;
-  const totalMin = Math.floor(diffMs / 60_000);
-  const days = Math.floor(totalMin / (60 * 24));
-  const hours = Math.floor((totalMin % (60 * 24)) / 60);
-  const mins = totalMin % 60;
+  const totalSec = Math.floor(diffMs / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
   const label =
-    days > 0 ? `${days}d ${hours}h` : hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+    days > 0
+      ? `${days}d ${pad(hours)}h ${pad(mins)}m`
+      : `${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
   return (
-    <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-200">
+    <p
+      className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-200"
+      aria-live="polite"
+    >
       <Sparkles className="h-3 w-3" /> Members shop now · public in {label}
     </p>
   );
