@@ -355,7 +355,105 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       });
     }
 
-    // Player Update now uses the dedicated atomic RPC — sendSessionPlayerUpdate.
+    // ===== Format group =====
+    if (
+      p.game_template !== undefined &&
+      (p.game_template ?? null) !== ((current as any).game_template ?? null)
+    ) {
+      changes.push({
+        field: "game_template",
+        prev: (current as any).game_template ?? null,
+        next: p.game_template,
+        summary: p.game_template
+          ? `Game template set to ${p.game_template.replace(/_/g, " ")}.`
+          : "Game template cleared.",
+        priority: "low",
+      });
+    }
+    if (
+      p.play_format !== undefined &&
+      (p.play_format ?? null) !== ((current as any).play_format ?? null)
+    ) {
+      changes.push({
+        field: "play_format",
+        prev: (current as any).play_format ?? null,
+        next: p.play_format,
+        summary: p.play_format
+          ? `Play format changed to ${p.play_format}.`
+          : "Play format cleared.",
+        priority: "medium",
+      });
+    }
+    if (
+      p.min_games_per_team !== undefined &&
+      (p.min_games_per_team ?? null) !== ((current as any).min_games_per_team ?? null)
+    ) {
+      changes.push({
+        field: "min_games_per_team",
+        prev: String((current as any).min_games_per_team ?? "—"),
+        next: String(p.min_games_per_team ?? "—"),
+        summary: p.min_games_per_team
+          ? `Min games per team set to ${p.min_games_per_team}.`
+          : "Min games per team cleared.",
+        priority: "low",
+      });
+    }
+    if (
+      p.include_host !== undefined &&
+      p.include_host !== (current as any).include_host
+    ) {
+      changes.push({
+        field: "include_host",
+        prev: String((current as any).include_host),
+        next: String(p.include_host),
+        summary: p.include_host
+          ? "Host now counts toward the squad."
+          : "Host excluded from squad count.",
+        priority: "low",
+      });
+    }
+    // ===== Community group =====
+    if (
+      p.gender !== undefined &&
+      (p.gender ?? null) !== ((current as any).gender ?? null)
+    ) {
+      changes.push({
+        field: "gender",
+        prev: (current as any).gender ?? null,
+        next: p.gender,
+        summary: `Gender rule updated to ${p.gender}.`,
+        priority: "medium",
+      });
+    }
+    if (
+      p.photographer !== undefined &&
+      !!p.photographer !== !!(current as any).photographer
+    ) {
+      changes.push({
+        field: "photographer",
+        prev: String(!!(current as any).photographer),
+        next: String(!!p.photographer),
+        summary: p.photographer
+          ? "📸 Photographer will cover this session."
+          : "Photographer removed.",
+        priority: "low",
+      });
+    }
+    if (
+      p.recurrence_rule !== undefined &&
+      (p.recurrence_rule ?? null) !== ((current as any).recurrence_rule ?? null)
+    ) {
+      changes.push({
+        field: "recurrence_rule",
+        prev: (current as any).recurrence_rule ?? null,
+        next: p.recurrence_rule,
+        summary: p.recurrence_rule
+          ? "Recurrence rule updated."
+          : "Recurrence rule cleared.",
+        priority: "low",
+      });
+    }
+
 
 
     if (!changes.length) {
