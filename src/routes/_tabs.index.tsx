@@ -59,6 +59,9 @@ import {
   Sliders,
   Radar,
 } from "lucide-react";
+import { motion, type Variants } from "framer-motion";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { PROOF_MOTION_TOKENS } from "@/components/home/proof-tiles-motion";
 
 export const Route = createFileRoute("/_tabs/")({
   head: () => ({
