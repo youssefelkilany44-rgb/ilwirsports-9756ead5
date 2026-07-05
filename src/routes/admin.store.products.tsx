@@ -837,7 +837,11 @@ function ProductDetails({ product }: { product: any }) {
               <div className="relative h-40 w-full overflow-hidden rounded-xl ring-1 ring-emerald-900/40">
                 <img src={product.video_poster_url} alt="poster" className="h-full w-full object-cover" />
                 <button
-                  onClick={() => saveMedia.mutate({ video_poster_url: null })}
+                  onClick={() => {
+                    if (typeof window !== "undefined" &&
+                        !window.confirm("Remove the poster frame? The video will fall back to its first frame.")) return;
+                    saveMedia.mutate({ video_poster_url: null });
+                  }}
                   disabled={saveMedia.isPending}
                   className="absolute right-2 top-2 rounded-full bg-rose-500/80 p-1.5 text-white ring-1 ring-white/10"
                   title="Remove poster"
