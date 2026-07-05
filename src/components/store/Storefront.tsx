@@ -390,23 +390,38 @@ function HeroBanner({
     <section className="relative mx-5 mt-6 overflow-hidden rounded-[28px] border border-gold/25 bg-gradient-to-br from-card via-onyx to-card shadow-gold-soft">
       <div className="relative h-72 w-full sm:h-96">
         {image ? (
-          <motion.div
-            className="absolute inset-0"
-            initial={reduced ? false : { scale: 1.08, opacity: 0.85 }}
-            animate={reduced ? undefined : { scale: 1, opacity: 1 }}
-            transition={{ duration: 12, ease: "linear", repeat: reduced ? 0 : Infinity, repeatType: "reverse" }}
-          >
-            <SmartImage
-              src={image}
-              alt={headline}
-              width={1080}
-              sizes="100vw"
-              loading="eager"
-              fetchPriority="high"
-              surface="store-hero"
-              className="h-full w-full object-cover"
-            />
-          </motion.div>
+          reduced ? (
+            <div className="absolute inset-0">
+              <SmartImage
+                src={image}
+                alt={headline}
+                width={1080}
+                sizes="100vw"
+                loading="eager"
+                fetchPriority="high"
+                surface="store-hero"
+                className="h-full w-full object-cover"
+              />
+            </div>
+          ) : (
+            <motion.div
+              className="absolute inset-0"
+              initial={{ scale: 1.08, opacity: 0.85 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 12, ease: "linear", repeat: Infinity, repeatType: "reverse" }}
+            >
+              <SmartImage
+                src={image}
+                alt={headline}
+                width={1080}
+                sizes="100vw"
+                loading="eager"
+                fetchPriority="high"
+                surface="store-hero"
+                className="h-full w-full object-cover"
+              />
+            </motion.div>
+          )
         ) : (
           <div className="h-full w-full bg-gradient-to-br from-graphite via-onyx to-card" />
         )}
