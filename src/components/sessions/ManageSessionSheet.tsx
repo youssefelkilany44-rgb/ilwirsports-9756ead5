@@ -62,6 +62,7 @@ import {
 } from "@/lib/venue-model";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
+import { logManageSession } from "@/lib/debug/manage-session-log";
 
 import type { SessionLite } from "@/components/sessions/manage-session-types";
 import {
