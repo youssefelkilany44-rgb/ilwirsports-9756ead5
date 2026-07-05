@@ -563,6 +563,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       .object({
         days: z.number().int().min(1).max(180).default(30),
         version_id: z.string().uuid().nullable().optional(),
+        mode: z.enum(["live", "preview"]).nullable().optional(),
       })
       .parse(d ?? {}),
   )
