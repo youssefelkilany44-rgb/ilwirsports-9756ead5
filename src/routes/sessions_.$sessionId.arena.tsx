@@ -13,7 +13,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2, ListChecks, Info } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2, ListChecks, Info, Megaphone, MicOff } from "lucide-react";
+import { useArenaAnnouncer, announcerScoreWord, loadAnnouncerEnabled, saveAnnouncerEnabled } from "@/hooks/use-arena-announcer";
 import { ArenaAuditList } from "@/components/sessions/ArenaAuditList";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -421,6 +422,28 @@ function ArenaInner({
   useEffect(() => {
     try { window.localStorage.setItem("arena:volume", String(volume)); } catch {/* */}
   }, [volume]);
+
+  // ── ILWIR Announcer voice (Web Speech API, local voices only) ───────────
+  // Presentation-only enhancement. Silent if the toggle is off, if the buzzer
+  // is muted, or if the OS has no local voice. Never blocks the arena.
+  const [announcerOn, setAnnouncerOn] = useState<boolean>(() => loadAnnouncerEnabled());
+  useEffect(() => { saveAnnouncerEnabled(announcerOn); }, [announcerOn]);
+  const announcer = useArenaAnnouncer({ enabled: announcerOn, muted: !soundOn });
+  const sportName = (data as any).session?.sport ?? null;
+  const sessionTitle: string | null = (data as any).session?.title ?? null;
+  // Welcome beat — fires once per mount when announcer is on & a voice loaded.
+  const welcomedRef = useRef(false);
+  useEffect(() => {
+    if (!announcer.ready || !announcerOn || !soundOn) return;
+    if (welcomedRef.current) return;
+    welcomedRef.current = true;
+    const where = sessionTitle ? `Welcome to ${sessionTitle}.` : "Welcome to the arena.";
+    announcer.speak(`${where} Let's play. No ego — just ILWIR.`, {
+      priority: "low",
+      dedupeKey: "welcome",
+    });
+  }, [announcer, announcerOn, soundOn, sessionTitle]);
+
   const lastBuzzedGame = useRef<number | null>(null);
   const [prestigeLine, setPrestigeLine] = useState<string | null>(null);
   useEffect(() => {
@@ -808,9 +831,15 @@ function ArenaInner({
     const label = side === "left" ? (state?.left_label ?? "Team A") : (state?.right_label ?? "Team B");
     const color = (side === "left" ? state?.left_color : state?.right_color) ?? "#10b981";
     pushMoment({ kind: "score", text: `${label.toUpperCase()} SCORE — ${L}–${R}`, color });
+    // Announcer beat — sport-appropriate word ("Goal"/"Point"/"Bucket"/"Run"…).
+    const word = announcerScoreWord(arenaCfg, sportName);
+    announcer.speak(`${label} ${word.toLowerCase()}s! ${L}–${R}.`, {
+      priority: "high",
+      dedupeKey: `score:${side}:${L}-${R}`,
+    });
     const t = window.setTimeout(() => setPulseSide(null), 700);
     return () => window.clearTimeout(t);
-  }, [optimisticScore, state?.left_score, state?.right_score, state?.left_label, state?.right_label, state?.left_color, state?.right_color, pushMoment]);
+  }, [optimisticScore, state?.left_score, state?.right_score, state?.left_label, state?.right_label, state?.left_color, state?.right_color, pushMoment, announcer, arenaCfg, sportName]);
 
 
   function bumpScore(side: "left" | "right", delta: number) {
@@ -874,10 +903,23 @@ function ArenaInner({
       text: `FULL TIME · GAME ${state?.game_number ?? 1}`,
       color: isGolden ? "#facc15" : themeTokens.accent,
     });
+    // Announcer full-time beat with the current score.
+    const lS = Number(state?.left_score ?? 0);
+    const rS = Number(state?.right_score ?? 0);
+    const lL = state?.left_label ?? "Team A";
+    const rL = state?.right_label ?? "Team B";
+    const result =
+      lS === rS ? `Draw. ${lS}–${rS}.` :
+      lS > rS ? `${lL} wins, ${lS} to ${rS}.` :
+      `${rL} wins, ${rS} to ${lS}.`;
+    announcer.speak(`Full time. ${result}`, {
+      priority: "high",
+      dedupeKey: `fulltime:${state?.game_number ?? 1}`,
+    });
     // Single stronger haptic pulse paired with the buzzer flash.
     // milestoneHaptic already gates on reduced-motion / user prefs.
     try { milestoneHaptic([28, 60, 34]); } catch { /* ignore */ }
-  }, [flashUntil, state?.game_number, isGolden, themeTokens.accent, pushMoment]);
+  }, [flashUntil, state?.game_number, state?.left_score, state?.right_score, state?.left_label, state?.right_label, isGolden, themeTokens.accent, pushMoment, announcer]);
 
 
   // SR-only state announcement on transitions only.
@@ -1118,6 +1160,36 @@ function ArenaInner({
               className="h-2 w-24 cursor-pointer accent-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             />
           </div>
+          {announcer.supported && (
+            <button
+              type="button"
+              onClick={() => {
+                const next = !announcerOn;
+                setAnnouncerOn(next);
+                if (!next) announcer.cancel();
+                toast.success(
+                  next
+                    ? announcer.ready
+                      ? "Announcer on — voice enabled"
+                      : "Announcer on — no local voice found, staying quiet"
+                    : "Announcer off",
+                );
+              }}
+              className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white focus-visible:outline-none focus-visible:ring-2"
+              style={{ ['--tw-ring-color' as any]: themeTokens.accent }}
+              aria-label={announcerOn ? "Turn ILWIR announcer voice off" : "Turn ILWIR announcer voice on"}
+              aria-pressed={announcerOn}
+              title={
+                announcerOn
+                  ? announcer.ready
+                    ? "Announcer on"
+                    : "Announcer on (no local voice available)"
+                  : "Announcer off"
+              }
+            >
+              {announcerOn ? <Megaphone className="h-5 w-5" aria-hidden /> : <MicOff className="h-5 w-5" aria-hidden />}
+            </button>
+          )}
           {canControl && !finalized && (
             <button
               onClick={() => setFinalizeOpen(true)}
@@ -1939,7 +2011,16 @@ function ArenaInner({
           roster={[...(records?.leftRoster ?? []), ...(records?.rightRoster ?? [])]}
           accent="#facc15"
           mvpHalo
-          onPick={(uid) => { mvpM.mutate({ game_number: mvpSheetGame, mvp_user_id: uid }); setMvpSheetGame(null); }}
+          onPick={(uid) => {
+            const all = [...(records?.leftRoster ?? []), ...(records?.rightRoster ?? [])];
+            const name = all.find((p) => p.user_id === uid)?.display_name ?? "Player";
+            mvpM.mutate({ game_number: mvpSheetGame, mvp_user_id: uid });
+            announcer.speak(`Player of the match: ${name}. Respect.`, {
+              priority: "high",
+              dedupeKey: `mvp:${mvpSheetGame}:${uid}`,
+            });
+            setMvpSheetGame(null);
+          }}
           onSkip={() => setMvpSheetGame(null)}
           onClose={() => setMvpSheetGame(null)}
         />
