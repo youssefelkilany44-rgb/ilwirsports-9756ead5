@@ -963,6 +963,21 @@ const productSchema = z.object({
   video_url: z.string().url().nullable().optional(),
   video_poster_url: z.string().url().nullable().optional(),
   metadata: z.record(z.any()).nullable().optional(),
+  faq: z
+    .array(z.object({ q: z.string().min(1).max(300), a: z.string().min(1).max(1200) }))
+    .max(12)
+    .nullable()
+    .optional(),
+  pillars: z
+    .object({
+      iman: z.string().max(400).nullable().optional(),
+      leadership: z.string().max(400).nullable().optional(),
+      workrate: z.string().max(400).nullable().optional(),
+      ikhlas: z.string().max(400).nullable().optional(),
+      respect: z.string().max(400).nullable().optional(),
+    })
+    .nullable()
+    .optional(),
 });
 
 
