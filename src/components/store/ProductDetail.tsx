@@ -78,7 +78,7 @@ function iconFor(label: string) {
   return Sparkle;
 }
 
-const FAQS = [
+const DEFAULT_FAQS: ReadonlyArray<{ q: string; a: string }> = [
   {
     q: "How does the ILWIR kit fit?",
     a: "Cut for athletes — true to size with a tailored athletic fit. Size up if you prefer a relaxed drape.",
@@ -91,7 +91,16 @@ const FAQS = [
     q: "Care instructions?",
     a: "Cold machine wash inside-out, low tumble dry. Skip fabric softener to preserve the technical finish.",
   },
-] as const;
+];
+
+// The canonical 5 ILWIR pillars — Brotherhood/Excellence are OFF-BRAND and must not appear.
+const DEFAULT_PILLARS: ReadonlyArray<{ key: "iman" | "leadership" | "workrate" | "ikhlas" | "respect"; label: string; description: string }> = [
+  { key: "iman",       label: "Iman",       description: "Worn with intention. Sport is worship in motion." },
+  { key: "leadership", label: "Leadership", description: "Engineered for the player others follow." },
+  { key: "workrate",   label: "Workrate",   description: "Built for the effort that never quits." },
+  { key: "ikhlas",     label: "Ikhlas",     description: "Sincerity in every rep — no ego, just work." },
+  { key: "respect",    label: "Respect",    description: "Respect the game, the team, the venue, the opponent." },
+];
 
 export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const { data, isLoading, isError, error } = useStorefrontProduct(source, slug);
