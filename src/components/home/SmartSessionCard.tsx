@@ -65,7 +65,15 @@ function SmartSessionCardImpl({
   }, [session.id, instanceId]);
 
   return (
-    <div className="relative">
+    <motion.div
+      className="relative rounded-[var(--radius-card)]"
+      whileTap={reduced ? undefined : { scale: 0.985 }}
+      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+      style={{
+        boxShadow:
+          "0 10px 32px -18px oklch(0.45 0.16 160 / 0.55), inset 0 1px 0 0 oklch(1 0 0 / 0.04)",
+      }}
+    >
       <PremiumSessionCard s={session} variant={variant} />
 
       {friends.length > 0 && (
@@ -91,7 +99,7 @@ function SmartSessionCardImpl({
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 }
 

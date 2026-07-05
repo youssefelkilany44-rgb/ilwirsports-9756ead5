@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useFeatureFlag } from "@/lib/feature-flags";
@@ -59,6 +60,9 @@ import {
   Sliders,
   Radar,
 } from "lucide-react";
+import { motion, type Variants } from "framer-motion";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { PROOF_MOTION_TOKENS } from "@/components/home/proof-tiles-motion";
 
 export const Route = createFileRoute("/_tabs/")({
   head: () => ({
@@ -362,33 +366,101 @@ function extractHookStack(componentStack: string | null): string[] {
 }
 
 
-function HomeSkeleton() {
+/**
+ * AboveFoldReveal — gentle staggered fade+rise for the first screenful.
+ * Reuses PROOF_MOTION_TOKENS.subtle timing (stagger 0.06s, delayChildren 0.04s,
+ * itemDuration 0.32s, ease [0.25,1,0.5,1]) so entrance motion feels consistent
+ * with GlobalProofTiles. Content is tappable immediately — the motion is
+ * decorative only (opacity/transform, no pointer-events gate). Reduced-motion
+ * → children render instantly with no y-translate.
+ */
+function AboveFoldReveal({ children }: { children: React.ReactNode }) {
+  const { reduced } = useMotionPreference();
+  const t = PROOF_MOTION_TOKENS.subtle;
+  const container: Variants = {
+    hidden: {},
+    show: {
+      transition: { staggerChildren: t.stagger, delayChildren: t.delayChildren },
+    },
+  };
+  const item: Variants = reduced
+    ? {
+        hidden: { opacity: 0 },
+        show: { opacity: 1, transition: { duration: 0.16 } },
+      }
+    : {
+        hidden: { opacity: 0, y: 8 },
+        show: {
+          opacity: 1,
+          y: 0,
+          transition: { duration: t.itemDuration, ease: t.itemEasing },
+        },
+      };
+  const kids = React.Children.toArray(children);
   return (
-    <div className="animate-pulse">
-      <section className="px-5 pt-5">
-        <div className="h-3 w-40 rounded bg-graphite" />
-        <div className="mt-3 h-8 w-3/4 rounded bg-graphite" />
-        <div className="mt-2 h-8 w-2/3 rounded bg-graphite" />
+    <motion.div variants={container} initial="hidden" animate="show">
+      {kids.map((child, i) => (
+        <motion.div key={i} variants={item}>
+          {child}
+        </motion.div>
+      ))}
+    </motion.div>
+  );
+}
+
+function HomeSkeleton() {
+  // Mirrors the REAL above-the-fold order in HomePage:
+  //   hero greeting → GlobalProofTiles (3-col grid) → LiveNearYou card →
+  //   HomeLeaderboardCard → HomeCompeteCard → HomeTopMoversRail (h-scroller).
+  // Below-the-fold rails (AI/Discovery/Friends/etc.) are intentionally NOT
+  // skeletoned — they pop in as their queries settle.
+  return (
+    <div className="animate-pulse" data-testid="home-skeleton" aria-hidden>
+      {/* Hero */}
+      <section className="px-5 pt-6">
+        <div className="flex items-center justify-between gap-3">
+          <div className="h-3 w-44 rounded-full bg-graphite" />
+          <div className="h-7 w-24 rounded-full bg-graphite/70" />
+        </div>
+        <div className="mt-3 h-7 w-11/12 rounded-lg bg-graphite" />
+        <div className="mt-2 h-7 w-9/12 rounded-lg bg-graphite" />
+        <div className="mt-3 h-px w-16 rounded-full bg-emerald-core/40" />
+        <div className="mt-4 flex gap-2">
+          <div className="h-9 w-44 rounded-full bg-graphite" />
+          <div className="h-9 w-36 rounded-full bg-graphite/70" />
+        </div>
       </section>
+
+      {/* GlobalProofTiles — 3-col grid */}
       <section className="mx-5 mt-6 grid grid-cols-3 gap-2.5">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-16 rounded-2xl border border-border bg-card" />
+          <div
+            key={i}
+            className="h-[72px] rounded-2xl border border-border bg-card"
+          />
         ))}
       </section>
-      <div className="mt-6 flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+
+      {/* LiveNearYou hero-card */}
+      <div className="mx-5 mt-5 h-[120px] rounded-3xl border border-border bg-card" />
+
+      {/* HomeLeaderboardCard + HomeCompeteCard */}
+      <div className="mx-5 mt-4 h-[104px] rounded-3xl border border-border bg-card" />
+      <div className="mx-5 mt-3 h-[104px] rounded-3xl border border-border bg-card" />
+
+      {/* HomeTopMoversRail — horizontal scroller of 160px cards */}
+      <div className="mt-5 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-hidden px-5 pb-2">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-40 min-w-[260px] snap-start rounded-3xl border border-border bg-card" />
-        ))}
-      </div>
-      <div className="mx-5 mt-6 h-24 rounded-3xl border border-border bg-card" />
-      <div className="mt-6 flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {[0, 1].map((i) => (
-          <div key={i} className="h-44 min-w-[220px] snap-start rounded-3xl border border-border bg-card" />
+          <div
+            key={i}
+            className="h-[190px] w-[160px] shrink-0 snap-start rounded-3xl border border-border bg-card"
+          />
         ))}
       </div>
     </div>
   );
 }
+
 
 function HomePage() {
   const fetchFeed = useServerFn(getHomeFeed);
@@ -509,6 +581,7 @@ function HomePage() {
         </div>
       ) : null}
       {/* Hero greeting — cinematic aurora */}
+      <AboveFoldReveal>
       <section className="relative px-5 pt-6 overflow-hidden">
         {/* AURORA BACKDROP */}
         <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 h-[360px] -z-10">
@@ -646,6 +719,8 @@ function HomePage() {
 
       {/* Weekly Top Movers — players climbing the XP board fastest */}
       <HomeTopMoversRail />
+      </AboveFoldReveal>
+
 
       <HomeFeedDiagnosticsPanel />
 
