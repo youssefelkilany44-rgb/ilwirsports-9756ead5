@@ -389,26 +389,42 @@ function StagingBar() {
               </div>
             )}
 
-            {rollbackMut.error && (
-              <p className="mt-2 text-xs text-rose-400">{(rollbackMut.error as any).message}</p>
-            )}
-
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                onClick={() => setRollbackTarget(null)}
-                className="rounded-full px-4 py-2 text-sm text-emerald-200/60"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => rollbackMut.mutate(rollbackTarget)}
-                disabled={rollbackMut.isPending || rbLoading || !rollbackPreview}
-                className="rounded-full bg-amber-500 px-5 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-400 disabled:opacity-50"
-              >
-                {rollbackMut.isPending ? "Restoring…" : "Confirm rollback"}
-              </button>
-            </div>
-          </div>
+            {(() => {
+              const r = rollbackPreview?.restore;
+              const totalRestore = r ? r.products + r.variants + r.images + r.collections + r.homepage_sections : 0;
+              const empty = !!rollbackPreview && totalRestore === 0;
+              const noProducts = !!rollbackPreview && r!.products === 0 && (rollbackPreview.live.products ?? 0) > 0;
+              const invalid = empty || noProducts;
+              return (
+                <>
+                  {invalid && (
+                    <p className="mt-3 text-xs text-rose-300">
+                      {empty
+                        ? "Snapshot is empty — rollback is disabled to prevent wiping the live catalog."
+                        : "Snapshot has no products but live has active products — rollback would archive them all. Disabled."}
+                    </p>
+                  )}
+                  {rollbackMut.error && (
+                    <p className="mt-2 text-xs text-rose-400">{(rollbackMut.error as any).message}</p>
+                  )}
+                  <div className="mt-5 flex justify-end gap-2">
+                    <button
+                      onClick={() => setRollbackTarget(null)}
+                      className="rounded-full px-4 py-2 text-sm text-emerald-200/60"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => rollbackMut.mutate(rollbackTarget)}
+                      disabled={rollbackMut.isPending || rbLoading || !rollbackPreview || invalid}
+                      className="rounded-full bg-amber-500 px-5 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-400 disabled:opacity-50"
+                    >
+                      {rollbackMut.isPending ? "Restoring…" : `Confirm rollback (${totalRestore} items)`}
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
         </div>
       )}
     </>
