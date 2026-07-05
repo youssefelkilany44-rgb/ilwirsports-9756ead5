@@ -14,6 +14,8 @@ import {
   updateProductImage,
   getProductImageUploadUrl,
   getStoreAssetUploadUrl,
+  publishProductContent,
+  auditProductSeo,
 } from "@/lib/admin.functions";
 import {
   importProductFromUrl,
@@ -38,11 +40,13 @@ function ProductsPage() {
   const list = useServerFn(listProducts);
   const upsert = useServerFn(upsertProduct);
   const del = useServerFn(deleteProduct);
+  const publishContent = useServerFn(publishProductContent);
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({ queryKey: ["admin-products"], queryFn: () => list() });
   const [editing, setEditing] = useState<any | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [auditFor, setAuditFor] = useState<{ id: string; title: string } | null>(null);
 
   const save = useMutation({
     mutationFn: (v: any) => upsert({ data: v }),
@@ -118,14 +122,45 @@ function ProductsPage() {
                       {p.status ?? (p.is_active ? "active" : "inactive")}
                     </span>
                   </p>
+                  {(() => {
+                    const meta: any = p.metadata ?? {};
+                    const missingImage = (p.product_images?.length ?? 0) === 0;
+                    const hasDraft = !!(meta.faq_draft || meta.pillars_draft);
+                    if (!missingImage && !hasDraft) return null;
+                    return (
+                      <p className="mt-0.5 text-[10px] text-amber-300/90">
+                        {missingImage && "⚠ No image (share preview will use site logo). "}
+                        {hasDraft && "• Draft FAQ/pillars pending publish."}
+                      </p>
+                    );
+                  })()}
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <span
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setEditing(p);
-                  }}
+                  onClick={(e) => { e.stopPropagation(); setAuditFor({ id: p.id, title: p.title }); }}
+                  className="cursor-pointer rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
+                  title="Audit SEO fields, FAQ, pillars, images"
+                >
+                  Audit SEO
+                </span>
+                {(p.metadata?.faq_draft || p.metadata?.pillars_draft) && (
+                  <span
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      try {
+                        await publishContent({ data: { id: p.id } });
+                        toast.success("Draft content published");
+                        qc.invalidateQueries({ queryKey: ["admin-products"] });
+                      } catch (err: any) { toast.error(err?.message ?? "Publish failed"); }
+                    }}
+                    className="cursor-pointer rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
+                  >
+                    Publish draft
+                  </span>
+                )}
+                <span
+                  onClick={(e) => { e.stopPropagation(); setEditing(p); }}
                   className="cursor-pointer rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
                 >
                   Edit
@@ -145,6 +180,14 @@ function ProductsPage() {
           </div>
         ))}
       </div>
+
+      {auditFor && (
+        <AuditModal
+          productId={auditFor.id}
+          productTitle={auditFor.title}
+          onClose={() => setAuditFor(null)}
+        />
+      )}
 
       {editing && (
         <ProductDialog
@@ -190,11 +233,16 @@ function ProductDialog({
   });
 
   const meta = editing.metadata ?? {};
-  const initialPillars = (editing.pillars as any) ?? {
+  // Draft-first: if a draft exists in metadata prefer it in the editor so the
+  // admin sees pending edits; otherwise fall back to the published values.
+  const draftPillars = (meta.pillars_draft && typeof meta.pillars_draft === "object") ? meta.pillars_draft : null;
+  const draftFaq = Array.isArray(meta.faq_draft) ? meta.faq_draft : null;
+  const initialPillars = draftPillars ?? (editing.pillars as any) ?? {
     iman: "", leadership: "", workrate: "", ikhlas: "", respect: "",
   };
-  const initialFaq: Array<{ q: string; a: string }> = Array.isArray(editing.faq) ? editing.faq : [];
+  const initialFaq: Array<{ q: string; a: string }> = draftFaq ?? (Array.isArray(editing.faq) ? editing.faq : []);
   const initialKeywords: string[] = Array.isArray(meta.seo_keywords) ? meta.seo_keywords : [];
+  const hasPendingDraft = !!(draftPillars || draftFaq);
 
   const [v, setV] = useState({
     id: editing.id,
@@ -604,79 +652,99 @@ function ProductDialog({
             </p>
           </div>
         </div>
-        <div className="mt-6 flex justify-end gap-2">
+        <SeoPreviewPanel v={v} hasImage={(editing.product_images?.length ?? 0) > 0 || importedImages.length > 0} />
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-emerald-200/60">
             Cancel
           </button>
-          <button
-            onClick={async () => {
-              const frames = v.spin_frames_text
-                .split(/\r?\n/)
-                .map((s) => s.trim())
-                .filter(Boolean);
-              const benefits = v.benefits_text
-                .split(",")
-                .map((s: string) => s.trim())
-                .filter(Boolean);
-              const {
-                spin_frames_text, benefits_text, limited, seo_title, seo_description,
-                seo_keywords_text, faq: faqDraft, pillars: pillarsDraft,
-                showSpinAdvanced, collection_id, ...rest
-              } = v;
-              const keywords = seo_keywords_text.split(",").map((s: string) => s.trim()).filter(Boolean);
-              const cleanFaq = (faqDraft ?? [])
-                .map((r) => ({ q: (r.q ?? "").trim(), a: (r.a ?? "").trim() }))
-                .filter((r) => r.q && r.a);
-              const cleanPillars: Record<string, string | null> = {};
-              for (const k of ["iman", "leadership", "workrate", "ikhlas", "respect"] as const) {
-                const val = (pillarsDraft?.[k] ?? "").trim();
-                cleanPillars[k] = val ? val : null;
+          {(["draft", "publish"] as const).map((mode) => (
+            <button
+              key={mode}
+              onClick={async () => {
+                const frames = v.spin_frames_text
+                  .split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+                const benefits = v.benefits_text
+                  .split(",").map((s: string) => s.trim()).filter(Boolean);
+                const {
+                  spin_frames_text, benefits_text, limited, seo_title, seo_description,
+                  seo_keywords_text, faq: faqDraft, pillars: pillarsDraft,
+                  showSpinAdvanced, collection_id, ...rest
+                } = v;
+                const keywords = seo_keywords_text.split(",").map((s: string) => s.trim()).filter(Boolean);
+                const cleanFaq = (faqDraft ?? [])
+                  .map((r) => ({ q: (r.q ?? "").trim(), a: (r.a ?? "").trim() }))
+                  .filter((r) => r.q && r.a);
+                const cleanPillars: Record<string, string | null> = {};
+                for (const k of ["iman", "leadership", "workrate", "ikhlas", "respect"] as const) {
+                  const val = (pillarsDraft?.[k] ?? "").trim();
+                  cleanPillars[k] = val ? val : null;
+                }
+                const hasAnyPillar = Object.values(cleanPillars).some((x) => !!x);
+                const baseMeta = { ...(editing.metadata ?? {}) };
+                delete baseMeta.faq_draft;
+                delete baseMeta.pillars_draft;
+                const metadata: any = {
+                  ...baseMeta,
+                  benefits,
+                  limited,
+                  seo_title: seo_title || null,
+                  seo_description: seo_description || null,
+                  seo_keywords: keywords.length > 0 ? keywords : null,
+                };
+                // Draft mode: stash FAQ + pillars under metadata.*_draft only
+                // (live cols untouched → invisible to shoppers). Publish mode:
+                // clear drafts and write straight into the live columns.
+                const payload: any = {
+                  ...rest,
+                  collection_id: collection_id || null,
+                  spin_frames: frames.length > 0 ? frames : null,
+                  metadata,
+                };
+                if (mode === "publish") {
+                  payload.faq = cleanFaq.length > 0 ? cleanFaq : null;
+                  payload.pillars = hasAnyPillar ? cleanPillars : null;
+                } else {
+                  metadata.faq_draft = cleanFaq.length > 0 ? cleanFaq : null;
+                  metadata.pillars_draft = hasAnyPillar ? cleanPillars : null;
+                }
+                const saved: any = await onSave(payload);
+                toast.success(mode === "publish" ? "Published — live on storefront" : "Draft saved (invisible to shoppers)");
+                const productId = saved?.id ?? rest.id;
+                if (productId && importedImages.length > 0) {
+                  let pos = (editing.product_images?.length ?? 0) + 1;
+                  let ok = 0;
+                  for (const url of importedImages) {
+                    try {
+                      const b: any = await brandFn({ data: { url } });
+                      await addImg({ data: { product_id: productId, url: b.plainUrl, position: pos++, alt: "original" } });
+                      if (b.brandedUrl) {
+                        await addImg({ data: { product_id: productId, url: b.brandedUrl, position: pos++, alt: "branded" } });
+                      }
+                      ok++;
+                    } catch (e: any) {
+                      toast.error(`Couldn't rehost ${url.slice(0, 40)}… — ${e?.message ?? "failed"}`);
+                    }
+                  }
+                  if (ok > 0) toast.success(`Imported ${ok} image${ok === 1 ? "" : "s"} (plain + ILWIR-branded)`);
+                }
+              }}
+              disabled={saving || !v.title || !v.slug}
+              className={
+                mode === "publish"
+                  ? "rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
+                  : "rounded-full bg-emerald-500/15 px-5 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25 disabled:opacity-50"
               }
-              const hasAnyPillar = Object.values(cleanPillars).some((v) => !!v);
-              const metadata = {
-                ...(editing.metadata ?? {}),
-                benefits,
-                limited,
-                seo_title: seo_title || null,
-                seo_description: seo_description || null,
-                seo_keywords: keywords.length > 0 ? keywords : null,
-              };
-              const saved: any = await onSave({
-                ...rest,
-                collection_id: collection_id || null,
-                spin_frames: frames.length > 0 ? frames : null,
-                metadata,
-                faq: cleanFaq.length > 0 ? cleanFaq : null,
-                pillars: hasAnyPillar ? cleanPillars : null,
-              });
-              // Rehost imported images into store-assets + attach to product.
-              const productId = saved?.id ?? rest.id;
-              if (productId && importedImages.length > 0) {
-                let pos = (editing.product_images?.length ?? 0) + 1;
-                let ok = 0;
-                 for (const url of importedImages) {
-                   try {
-                     const b: any = await brandFn({ data: { url } });
-                     await addImg({ data: { product_id: productId, url: b.plainUrl, position: pos++, alt: "original" } });
-                     if (b.brandedUrl) {
-                       await addImg({ data: { product_id: productId, url: b.brandedUrl, position: pos++, alt: "branded" } });
-                     }
-                     ok++;
-                   } catch (e: any) {
-                     toast.error(`Couldn't rehost ${url.slice(0, 40)}… — ${e?.message ?? "failed"}`);
-                   }
-                 }
-                 if (ok > 0) toast.success(`Imported ${ok} image${ok === 1 ? "" : "s"} (plain + ILWIR-branded)`);
-              }
-            }}
-            disabled={saving || !v.title || !v.slug}
-            className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
-          >
-            {saving ? "Saving…" : "Save draft"}
-          </button>
-
+              title={mode === "publish" ? "Write FAQ + pillars into live columns" : "Save FAQ + pillars as draft in metadata (invisible to shoppers)"}
+            >
+              {saving ? "Saving…" : mode === "publish" ? "Save & publish content" : "Save draft"}
+            </button>
+          ))}
         </div>
-
+        {hasPendingDraft && (
+          <p className="mt-2 text-right text-[11px] text-amber-300/80">
+            Draft FAQ / pillars pending — click <b>Save & publish content</b> to expose them.
+          </p>
+        )}
         {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
       </div>
     </div>
@@ -1400,3 +1468,118 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
     </div>
   );
 }
+
+/** Renders the meta tags + JSON-LD (Product + FAQPage) exactly as the public
+ *  product route will output them, so admins can validate SEO before saving. */
+function SeoPreviewPanel({ v, hasImage }: { v: any; hasImage: boolean }) {
+  const url = `https://ilwirsports.app/product/${v.slug || "your-slug"}`;
+  const metaTitle = (v.seo_title && v.seo_title.trim()) || `${v.title || "Untitled"} — ILWIR Store`;
+  const metaDesc =
+    (v.seo_description && v.seo_description.trim()) ||
+    (v.description ?? "").trim().slice(0, 158) ||
+    "Shop premium ILWIR sports gear — curated by players, hosts, and clubs.";
+  const price = ((Number(v.price_cents) || 0) / 100).toFixed(2);
+  const keywords = v.seo_keywords_text.split(",").map((s: string) => s.trim()).filter(Boolean);
+  const cleanFaq = (v.faq ?? []).filter((r: any) => r.q?.trim() && r.a?.trim());
+  const graph = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Product", "@id": `${url}#product`,
+        name: v.title || "Untitled", url,
+        description: v.description || undefined,
+        sku: v.slug,
+        brand: { "@type": "Brand", name: "ILWIR" },
+        offers: {
+          "@type": "Offer", url,
+          priceCurrency: v.currency || "MYR",
+          price, availability: "https://schema.org/InStock",
+        },
+      },
+      cleanFaq.length > 0 && {
+        "@type": "FAQPage", "@id": `${url}#faq`,
+        mainEntity: cleanFaq.map((f: any) => ({
+          "@type": "Question", name: f.q,
+          acceptedAnswer: { "@type": "Answer", text: f.a },
+        })),
+      },
+    ].filter(Boolean),
+  };
+  const titleLen = metaTitle.length;
+  const descLen = metaDesc.length;
+  return (
+    <div className="mt-4 rounded-2xl border border-sky-500/30 bg-sky-500/5 p-3 sm:col-span-2">
+      <div className="mb-2 text-[11px] uppercase tracking-widest text-sky-200/80">
+        SEO preview — exactly what search engines & social share cards will see
+      </div>
+      {!hasImage && (
+        <div className="mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] text-amber-100">
+          ⚠ No product image — social previews will fall back to the ILWIR site logo. Add a hero image below.
+        </div>
+      )}
+      <div className="rounded-lg bg-black/40 p-3">
+        <p className="text-[11px] text-emerald-200/50">Google result</p>
+        <p className="mt-1 truncate text-sm text-sky-300">{metaTitle}
+          <span className={`ml-2 text-[10px] ${titleLen > 60 ? "text-rose-300" : "text-emerald-300/60"}`}>{titleLen}/60</span>
+        </p>
+        <p className="text-[11px] text-emerald-200/40">{url}</p>
+        <p className="mt-1 text-xs text-emerald-100/80">{metaDesc}
+          <span className={`ml-2 text-[10px] ${descLen > 160 ? "text-rose-300" : "text-emerald-300/60"}`}>{descLen}/160</span>
+        </p>
+        {keywords.length > 0 && (
+          <p className="mt-1 text-[10px] text-emerald-200/50">keywords: {keywords.join(", ")}</p>
+        )}
+      </div>
+      <details className="mt-2">
+        <summary className="cursor-pointer text-[11px] text-sky-200/80 hover:text-sky-100">
+          View JSON-LD (Product{cleanFaq.length > 0 ? " + FAQPage" : ""})
+        </summary>
+        <pre className="mt-1 max-h-56 overflow-auto rounded-lg bg-black/60 p-2 text-[10px] text-emerald-100/70">
+{JSON.stringify(graph, null, 2)}
+        </pre>
+      </details>
+    </div>
+  );
+}
+
+/** One-click SEO audit modal — invokes the server-side auditor and lists
+ *  every specific issue to fix (SEO title/desc, keywords, FAQ, pillars, image). */
+function AuditModal({ productId, productTitle, onClose }: { productId: string; productTitle: string; onClose: () => void }) {
+  const auditFn = useServerFn(auditProductSeo);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["seo-audit", productId],
+    queryFn: () => auditFn({ data: { id: productId } }),
+  });
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
+        <h3 className="font-display text-lg font-bold text-emerald-50">SEO audit — {productTitle}</h3>
+        {isLoading && <p className="mt-3 text-xs text-emerald-200/60">Auditing…</p>}
+        {error && <p className="mt-3 text-xs text-rose-300">{(error as any)?.message ?? "Audit failed"}</p>}
+        {data && (
+          <>
+            <p className="mt-2 text-[11px] text-emerald-200/70">
+              {data.counts.errors} error{data.counts.errors === 1 ? "" : "s"} · {data.counts.warnings} warning{data.counts.warnings === 1 ? "" : "s"}
+            </p>
+            {data.issues.length === 0 ? (
+              <p className="mt-3 rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-100">✓ All checks passed — this product is SEO-ready.</p>
+            ) : (
+              <ul className="mt-3 max-h-[60vh] space-y-2 overflow-auto">
+                {data.issues.map((iss, i) => (
+                  <li key={i} className={`rounded-lg border p-2 text-xs ${iss.severity === "error" ? "border-rose-500/40 bg-rose-500/5 text-rose-100" : "border-amber-500/40 bg-amber-500/5 text-amber-100"}`}>
+                    <span className="font-mono text-[10px] uppercase opacity-70">{iss.severity} · {iss.field}</span>
+                    <p className="mt-0.5">{iss.message}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+        <div className="mt-4 flex justify-end">
+          <button onClick={onClose} className="rounded-full bg-emerald-500/20 px-4 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30">Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+

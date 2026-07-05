@@ -976,9 +976,13 @@ const productSchema = z.object({
       ikhlas: z.string().max(400).nullable().optional(),
       respect: z.string().max(400).nullable().optional(),
     })
+    .strict() // reject non-canonical pillar keys (server-side guarantee)
     .nullable()
     .optional(),
 });
+
+/** Canonical 5 pillars — enforced server-side; any other key is rejected. */
+export const CANONICAL_PILLAR_KEYS = ["iman","leadership","workrate","ikhlas","respect"] as const;
 
 
 export const listProducts = createServerFn({ method: "GET" })
@@ -1025,6 +1029,99 @@ export const upsertProduct = createServerFn({ method: "POST" })
     });
     return row;
   });
+
+
+
+/** Copy draft FAQ + pillars (staged in metadata.faq_draft / pillars_draft)
+ *  into the live `faq` / `pillars` columns that the public storefront reads.
+ *  Until this runs, drafts stay invisible to shoppers. */
+export const publishProductContent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: row } = await supabaseAdmin
+      .from("products").select("*").eq("id", data.id).maybeSingle();
+    if (!row) throw new Error("Product not found");
+    const meta: any = row.metadata ?? {};
+    const faqDraft = Array.isArray(meta.faq_draft) ? meta.faq_draft : null;
+    const pillarsDraft = meta.pillars_draft && typeof meta.pillars_draft === "object" ? meta.pillars_draft : null;
+    // Enforce canonical pillar keys before publishing.
+    let cleanPillars: Record<string, string | null> | null = null;
+    if (pillarsDraft) {
+      cleanPillars = {};
+      for (const k of CANONICAL_PILLAR_KEYS) {
+        const v = (pillarsDraft as any)[k];
+        cleanPillars[k] = typeof v === "string" && v.trim() ? v.trim() : null;
+      }
+      if (!Object.values(cleanPillars).some(Boolean)) cleanPillars = null;
+    }
+    const nextMeta = { ...meta };
+    delete nextMeta.faq_draft;
+    delete nextMeta.pillars_draft;
+    const { data: updated, error } = await supabaseAdmin.from("products").update({
+      faq: faqDraft,
+      pillars: cleanPillars,
+      metadata: nextMeta,
+    }).eq("id", data.id).select().single();
+    if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId, action: "store.product_content_publish",
+      targetTable: "products", targetId: data.id, before: row, after: updated,
+    });
+    return updated;
+  });
+
+/** One-click SEO audit — returns per-field issues so the admin sees exactly
+ *  what to fix (title/description length, keyword count, FAQ completeness,
+ *  canonical pillar presence, missing images). */
+export const auditProductSeo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: p } = await supabaseAdmin.from("products")
+      .select("*, product_images(url)").eq("id", data.id).maybeSingle();
+    if (!p) throw new Error("Product not found");
+    const meta: any = (p as any).metadata ?? {};
+    const issues: Array<{ field: string; severity: "error" | "warn"; message: string }> = [];
+    const seoTitle: string = meta.seo_title || "";
+    const seoDesc: string = meta.seo_description || "";
+    const keywords: string[] = Array.isArray(meta.seo_keywords) ? meta.seo_keywords : [];
+    const faq: any[] = Array.isArray((p as any).faq) ? (p as any).faq : [];
+    const pillars: any = (p as any).pillars ?? {};
+    const images: any[] = Array.isArray((p as any).product_images) ? (p as any).product_images : [];
+
+    if (!seoTitle.trim()) issues.push({ field: "seo_title", severity: "warn", message: "Missing SEO title — will fall back to product title." });
+    else if (seoTitle.length > 60) issues.push({ field: "seo_title", severity: "warn", message: `SEO title is ${seoTitle.length} chars (Google truncates >60).` });
+
+    if (!seoDesc.trim()) issues.push({ field: "seo_description", severity: "warn", message: "Missing SEO description — will fall back to description snippet." });
+    else if (seoDesc.length > 160) issues.push({ field: "seo_description", severity: "warn", message: `SEO description is ${seoDesc.length} chars (Google truncates >160).` });
+    else if (seoDesc.length < 70) issues.push({ field: "seo_description", severity: "warn", message: "SEO description is very short (<70 chars) — expand for better SERP snippet." });
+
+    if (keywords.length === 0) issues.push({ field: "keywords", severity: "warn", message: "No SEO keywords set." });
+    else if (keywords.length < 3) issues.push({ field: "keywords", severity: "warn", message: `Only ${keywords.length} keyword(s) — aim for 3–8.` });
+
+    if (faq.length === 0) issues.push({ field: "faq", severity: "error", message: "No FAQ — page won't emit FAQPage JSON-LD (no rich results)." });
+    else if (faq.length < 3) issues.push({ field: "faq", severity: "warn", message: `Only ${faq.length} FAQ entry — 3+ recommended for FAQPage eligibility.` });
+    faq.forEach((r, i) => {
+      const q = (r?.q ?? "").trim(); const a = (r?.a ?? "").trim();
+      if (!q || !a) issues.push({ field: `faq[${i}]`, severity: "error", message: `FAQ #${i + 1} is missing question or answer.` });
+      else if (a.length < 40) issues.push({ field: `faq[${i}]`, severity: "warn", message: `FAQ #${i + 1} answer is very short (<40 chars).` });
+    });
+
+    const missingPillars = CANONICAL_PILLAR_KEYS.filter((k) => !((pillars as any)?.[k] ?? "").trim?.());
+    if (missingPillars.length === 5) issues.push({ field: "pillars", severity: "error", message: "No pillar copy authored — falling back to generic descriptions." });
+    else if (missingPillars.length > 0) issues.push({ field: "pillars", severity: "warn", message: `Missing pillar copy: ${missingPillars.join(", ")}.` });
+
+    if (images.length === 0) issues.push({ field: "images", severity: "error", message: "No product image — social share preview will fall back to the site logo." });
+
+    const errorCount = issues.filter((i) => i.severity === "error").length;
+    return { ok: errorCount === 0, issues, counts: { errors: errorCount, warnings: issues.length - errorCount } };
+  });
+
 
 export const deleteProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
