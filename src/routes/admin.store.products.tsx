@@ -1083,6 +1083,67 @@ function ProductDetails({ product }: { product: any }) {
     });
   }
 
+  /**
+   * Capture a poster JPEG from a local video File (no CORS issue — pixels
+   * come from the same-origin blob URL), then upload it via the poster
+   * signed-URL flow. Returns the public poster URL, or null on any failure
+   * (silent: an empty poster is a UX regression, not a save-blocker).
+   */
+  async function capturePosterFromFile(file: File): Promise<string | null> {
+    try {
+      const objectUrl = URL.createObjectURL(file);
+      const posterBlob = await new Promise<Blob | null>((resolve) => {
+        const v = document.createElement("video");
+        v.preload = "metadata";
+        v.muted = true;
+        v.playsInline = true;
+        v.src = objectUrl;
+        const done = (b: Blob | null) => {
+          v.onloadedmetadata = null;
+          v.onseeked = null;
+          v.onerror = null;
+          resolve(b);
+        };
+        v.onloadedmetadata = () => {
+          const seekTo = Math.min(1.0, isFinite(v.duration) ? v.duration / 10 : 0.5);
+          try { v.currentTime = seekTo; } catch { done(null); }
+        };
+        v.onseeked = () => {
+          try {
+            const w = v.videoWidth;
+            const h = v.videoHeight;
+            if (!w || !h) return done(null);
+            const canvas = document.createElement("canvas");
+            const max = 1280;
+            const scale = Math.min(1, max / Math.max(w, h));
+            canvas.width = Math.round(w * scale);
+            canvas.height = Math.round(h * scale);
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return done(null);
+            ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob((b) => done(b), "image/jpeg", 0.85);
+          } catch { done(null); }
+        };
+        v.onerror = () => done(null);
+        setTimeout(() => done(null), 8000);
+      });
+      URL.revokeObjectURL(objectUrl);
+      if (!posterBlob) return null;
+      const { signedUrl, publicUrl } = await getProductPosterSignedUrl("jpg", {
+        contentType: "image/jpeg",
+        size: posterBlob.size,
+      });
+      const res = await fetch(signedUrl, {
+        method: "PUT",
+        headers: { "content-type": "image/jpeg" },
+        body: posterBlob,
+      });
+      if (!res.ok) return null;
+      return publicUrl;
+    } catch {
+      return null;
+    }
+  }
 
   async function getProductSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
     return await getUpload({ data: { ext, ...(opts ?? {}) } as any });
