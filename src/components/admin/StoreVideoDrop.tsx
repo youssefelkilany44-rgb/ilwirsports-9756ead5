@@ -85,8 +85,12 @@ export function StoreVideoDrop({
         if (f) void handleFile(f);
       }}
       onClick={() => inputRef.current?.click()}
-      className={`flex min-h-[7rem] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed p-4 text-sm text-emerald-200/60 transition ${
-        hover ? "border-emerald-400/60 bg-emerald-500/10" : "border-emerald-900/40 hover:bg-emerald-500/5"
+      className={`flex min-h-[7rem] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed p-4 text-sm transition ${
+        error
+          ? "border-rose-400/60 bg-rose-500/10 text-rose-200"
+          : hover
+            ? "border-emerald-400/60 bg-emerald-500/10 text-emerald-100"
+            : "border-emerald-900/40 text-emerald-200/60 hover:bg-emerald-500/5"
       }`}
     >
       {busy ? (
@@ -95,6 +99,9 @@ export function StoreVideoDrop({
         <>
           <VideoIcon className="h-5 w-5" />
           <span className="mt-2 text-center">{label}</span>
+          {error && (
+            <span className="mt-1 text-center text-[11px] text-rose-200">{error}</span>
+          )}
         </>
       )}
       <input
