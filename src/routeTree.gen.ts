@@ -330,7 +330,7 @@ import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.st
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
 import { Route as AuthenticatedMeOrganizingPayoutsRouteImport } from './routes/_authenticated/me.organizing.payouts'
-import { Route as AuthenticatedAdminStoreBundlesRouteImport } from './routes/_authenticated.admin.store.bundles'
+import { Route as AuthenticatedAdminStoreBundlesRouteImport } from './routes/_authenticated/admin.store.bundles'
 import { Route as AuthenticatedAdminNotificationsHitpaySimulatorRouteImport } from './routes/_authenticated/admin.notifications.hitpay-simulator'
 import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
