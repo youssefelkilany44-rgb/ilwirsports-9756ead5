@@ -711,7 +711,22 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       },
       orders: { live, preview },
       version_funnel: Object.entries(versionFunnel)
-        .map(([id, v]) => ({ id, ...v, conversion_pct: conv(v.payment_success, v.cart_add) }))
+        .map(([id, v]) => {
+          const combined = {
+            cart_add: v.live.cart_add + v.preview.cart_add,
+            checkout_start: v.live.checkout_start + v.preview.checkout_start,
+            payment_success: v.live.payment_success + v.preview.payment_success,
+            payment_failure: v.live.payment_failure + v.preview.payment_failure,
+          };
+          return {
+            id,
+            label: v.label,
+            live: { ...v.live, conversion_pct: conv(v.live.payment_success, v.live.cart_add) },
+            preview: { ...v.preview, conversion_pct: conv(v.preview.payment_success, v.preview.cart_add) },
+            ...combined,
+            conversion_pct: conv(combined.payment_success, combined.cart_add),
+          };
+        })
         .sort((a, b) => b.payment_success - a.payment_success),
       versions: liveVersions.data ?? [],
     };
