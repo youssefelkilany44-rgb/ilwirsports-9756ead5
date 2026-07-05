@@ -83,6 +83,10 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       "Shop premium ILWIR sports gear — curated by players, hosts, and clubs.";
     const price = (seo.price_cents / 100).toFixed(2);
     const inStock = (seo.status ?? "").toLowerCase() !== "sold_out";
+    // Fallback share image when a product has no gallery images yet — the
+    // ILWIR site logo keeps social previews on-brand instead of a blank card.
+    const DEFAULT_SHARE_IMAGE = "https://ilwirsports.app/og-default.jpg";
+    const shareImage = seo.image_url ?? DEFAULT_SHARE_IMAGE;
 
     // Feed the product's own FAQ into FAQPage JSON-LD when available; fall
     // back to the generic set only when the admin hasn't authored any yet.
