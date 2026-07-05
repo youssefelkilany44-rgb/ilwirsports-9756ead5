@@ -613,8 +613,33 @@ function ProductDetails({ product }: { product: any }) {
     onSuccess: refresh,
   });
 
+  // Video (mp4/webm) + optional poster frame. Reuses store-assets bucket.
+  const saveMedia = useMutation({
+    mutationFn: (patch: { video_url?: string | null; video_poster_url?: string | null }) =>
+      upsertP({
+        data: {
+          id: product.id,
+          title: product.title,
+          slug: product.slug,
+          price_cents: product.price_cents,
+          currency: product.currency,
+          is_active: product.is_active,
+          video_url: "video_url" in patch ? patch.video_url : (product.video_url ?? null),
+          video_poster_url:
+            "video_poster_url" in patch ? patch.video_poster_url : (product.video_poster_url ?? null),
+        },
+      }),
+    onSuccess: refresh,
+  });
+
   async function getProductSignedUrl(ext: string) {
     return await getUpload({ data: { ext } });
+  }
+  async function getProductVideoSignedUrl(ext: string) {
+    return await getStoreAsset({ data: { folder: "products-video", ext } });
+  }
+  async function getProductPosterSignedUrl(ext: string) {
+    return await getStoreAsset({ data: { folder: "products-video-poster", ext } });
   }
 
   return (
