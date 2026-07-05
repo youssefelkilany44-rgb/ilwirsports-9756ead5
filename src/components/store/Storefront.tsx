@@ -390,23 +390,38 @@ function HeroBanner({
     <section className="relative mx-5 mt-6 overflow-hidden rounded-[28px] border border-gold/25 bg-gradient-to-br from-card via-onyx to-card shadow-gold-soft">
       <div className="relative h-72 w-full sm:h-96">
         {image ? (
-          <motion.div
-            className="absolute inset-0"
-            initial={reduced ? false : { scale: 1.08, opacity: 0.85 }}
-            animate={reduced ? undefined : { scale: 1, opacity: 1 }}
-            transition={{ duration: 12, ease: "linear", repeat: reduced ? 0 : Infinity, repeatType: "reverse" }}
-          >
-            <SmartImage
-              src={image}
-              alt={headline}
-              width={1080}
-              sizes="100vw"
-              loading="eager"
-              fetchPriority="high"
-              surface="store-hero"
-              className="h-full w-full object-cover"
-            />
-          </motion.div>
+          reduced ? (
+            <div className="absolute inset-0">
+              <SmartImage
+                src={image}
+                alt={headline}
+                width={1080}
+                sizes="100vw"
+                loading="eager"
+                fetchPriority="high"
+                surface="store-hero"
+                className="h-full w-full object-cover"
+              />
+            </div>
+          ) : (
+            <motion.div
+              className="absolute inset-0"
+              initial={{ scale: 1.08, opacity: 0.85 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 12, ease: "linear", repeat: Infinity, repeatType: "reverse" }}
+            >
+              <SmartImage
+                src={image}
+                alt={headline}
+                width={1080}
+                sizes="100vw"
+                loading="eager"
+                fetchPriority="high"
+                surface="store-hero"
+                className="h-full w-full object-cover"
+              />
+            </motion.div>
+          )
         ) : (
           <div className="h-full w-full bg-gradient-to-br from-graphite via-onyx to-card" />
         )}
@@ -481,6 +496,11 @@ function PillarStrip() {
  * Reads payload.ends_at (or ends_at) from the section; renders nothing when
  * the timestamp is missing or already elapsed. No fake urgency.
  */
+function normalizeIsoTz(iso: string): string {
+  // Bare timestamps (no Z / offset) are treated as UTC so the countdown ticks
+  // the same everywhere regardless of the viewer's local timezone.
+  return /[zZ]|[+\-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`;
+}
 function CountdownSection({ s }: { s: StorefrontSection }) {
   const rawSection = s as unknown as { payload?: any; ends_at?: string | null };
   const endsAt: string | null =
@@ -488,18 +508,19 @@ function CountdownSection({ s }: { s: StorefrontSection }) {
   const [now, setNow] = useState<number>(() => Date.now());
   useEffect(() => {
     if (!endsAt) return;
-    const t = window.setInterval(() => setNow(Date.now()), 60_000);
+    const t = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(t);
   }, [endsAt]);
   if (!endsAt) return null;
-  const end = Date.parse(endsAt);
+  const end = Date.parse(normalizeIsoTz(endsAt));
   if (Number.isNaN(end)) return null;
   const diff = end - now;
   if (diff <= 0) return null;
-  const totalMin = Math.floor(diff / 60_000);
-  const days = Math.floor(totalMin / (60 * 24));
-  const hours = Math.floor((totalMin % (60 * 24)) / 60);
-  const mins = totalMin % 60;
+  const totalSec = Math.floor(diff / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
   const headline = s.headline || "Limited drop closes soon";
   const sub = s.sub || "Numbered pieces — once the timer hits zero, they're gone.";
   return (
@@ -512,17 +533,18 @@ function CountdownSection({ s }: { s: StorefrontSection }) {
           <p className="mt-1 font-display text-base font-bold text-pearl">{headline}</p>
           <p className="mt-0.5 text-xs text-mist">{sub}</p>
         </div>
-        <div className="flex items-center gap-2 font-mono">
+        <div className="flex items-center gap-2 font-mono" aria-live="polite">
           {[
             { l: "d", v: days },
             { l: "h", v: hours },
             { l: "m", v: mins },
+            { l: "s", v: secs },
           ].map((seg) => (
             <div
               key={seg.l}
-              className="min-w-[52px] rounded-xl border border-amber-400/30 bg-onyx/70 px-3 py-2 text-center"
+              className="min-w-[48px] rounded-xl border border-amber-400/30 bg-onyx/70 px-2.5 py-2 text-center"
             >
-              <div className="text-lg font-black text-amber-200">
+              <div className="text-lg font-black text-amber-200 tabular-nums">
                 {String(seg.v).padStart(2, "0")}
               </div>
               <div className="text-[9px] uppercase tracking-[0.22em] text-mist">{seg.l}</div>
