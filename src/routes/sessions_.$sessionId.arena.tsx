@@ -1460,9 +1460,13 @@ function ArenaInner({
                     </div>
                     <div
                       className="my-1 select-none text-center font-mono font-black tabular-nums leading-none text-white"
-                      style={{ fontSize: "clamp(72px, 18vw, 280px)", textShadow: "0 4px 32px rgba(0,0,0,0.6)" }}
+                      style={{ fontSize: "clamp(64px, 18vw, 320px)", textShadow: "0 4px 32px rgba(0,0,0,0.6)" }}
+                      role="status"
+                      aria-live="polite"
+                      aria-atomic="true"
                       aria-label={`${label ?? side} score: ${score}`}
                     >
+
                       {reducedMotion ? (
                         displayScore
                       ) : (
