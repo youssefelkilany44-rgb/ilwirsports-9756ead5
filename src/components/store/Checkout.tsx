@@ -451,25 +451,47 @@ function RealPaymentStep({
   method,
   setMethod,
   onDuitNowComplete,
+  onHitpayComplete,
 }: {
   order: any;
   method: "hitpay" | "duitnow";
   setMethod: (m: "hitpay" | "duitnow") => void;
   onDuitNowComplete: (orderId: string) => void;
+  onHitpayComplete: (orderId: string) => void;
 }) {
   const startHitpay = useServerFn(startHitpayCheckout);
   const submitProof = useServerFn(submitDuitNowProof);
   const getQr = useServerFn(getDuitnowQrPublicUrl);
   const getUploadUrl = useServerFn(getReceiptUploadUrl);
+  const markOrder = useServerFn(markFlexOrderState);
 
   const qr = useQuery({ queryKey: ["duitnow-qr"], queryFn: () => getQr() });
   const [receiptPath, setReceiptPath] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [embed, setEmbed] = useState<{
+    url: string;
+    id: string;
+    mode: "sandbox" | "live";
+    orderId: string;
+  } | null>(null);
 
   const startHitpayMut = useMutation({
     mutationFn: () => startHitpay({ data: { order_id: order.id } }),
-    onSuccess: ({ url }) => {
-      window.location.href = url;
+    // Store checkout uses the same in-app HitPayEmbed drop-in as flex-league
+    // entry — no navigation away, webhook still owns the paid-flip. The
+    // browser redirect is only a legacy fallback; keep it as a graceful
+    // last-resort if the drop-in fields are missing.
+    onSuccess: (res: any) => {
+      if (res?.url && res?.payment_request_id && res?.order_id && res?.mode) {
+        setEmbed({
+          url: res.url,
+          id: res.payment_request_id,
+          mode: res.mode,
+          orderId: res.order_id,
+        });
+        return;
+      }
+      window.location.href = res.url;
     },
     onError: (e: any) => toast.error(e.message ?? "Could not start payment"),
   });
