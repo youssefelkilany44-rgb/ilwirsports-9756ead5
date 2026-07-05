@@ -11,6 +11,7 @@ import {
 } from "@/lib/deen.functions";
 import { type PrayerTime } from "@/lib/prayer-times.functions";
 import { getCanonicalPrayerTimes, buildCanonicalPrayerCacheKey } from "@/lib/prayer-canonical";
+import { resolveJakimZoneDetailed } from "@/lib/prayer-reference";
 
 import { useApp } from "@/lib/store";
 import { haptic, milestoneHaptic, setHapticEnabled } from "@/lib/haptics";
