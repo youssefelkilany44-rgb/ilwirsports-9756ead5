@@ -1531,3 +1531,20 @@ function ReminderRow({
   );
 }
 
+
+function PrayerDebugPanel({ coords, prayerTimes }: { coords: { lat: number; lng: number }; prayerTimes: any }) {
+  const detail = resolveJakimZoneDetailed(coords.lat, coords.lng);
+  const auth = prayerTimes?.authority;
+  return (
+    <div className="mt-2 rounded-xl border border-mist/20 bg-onyx/60 p-2 font-mono text-[10px] text-mist" data-testid="deen-prayer-debug">
+      <div className="font-semibold text-pearl">Prayer debug</div>
+      <div>coords: {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}</div>
+      <div>in Malaysia: {String(detail.inMalaysia)} · in Singapore: {String(detail.inSingapore)}</div>
+      <div>JAKIM zone: {detail.zone?.code ?? "—"} {detail.zone?.name ? `(${detail.zone.name})` : ""}</div>
+      <div>centroid distance: {detail.distanceKm != null ? `${detail.distanceKm.toFixed(2)} km` : "—"}</div>
+      <div>authority: {auth ? (auth.kind === "official" ? `${auth.label} · ${auth.sublabel}` : `calculated · ${auth.method?.name}`) : "—"}</div>
+      <div>estimated: {String(!!prayerTimes?.estimated)}</div>
+      <div>tz: {prayerTimes?.timezone ?? "—"} · date: {prayerTimes?.date ?? "—"}</div>
+    </div>
+  );
+}
