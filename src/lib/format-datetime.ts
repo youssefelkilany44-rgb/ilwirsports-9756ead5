@@ -30,7 +30,9 @@ const dateLongFmt = new Intl.DateTimeFormat(undefined, {
 const timeFmt = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
   minute: "2-digit",
+  hour12: true,
 });
+
 
 const tzShortFmt = new Intl.DateTimeFormat(undefined, {
   timeZoneName: "short",
