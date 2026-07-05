@@ -343,6 +343,69 @@ function StagingBar() {
               >
                 {deployMut.isPending ? "Deploying…" : "Deploy"}
               </button>
+          </div>
+        </div>
+      )}
+
+      {rollbackTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="relative w-full max-w-md rounded-3xl border border-amber-900/50 bg-[#02080a] p-6">
+            <button
+              onClick={() => setRollbackTarget(null)}
+              className="absolute right-4 top-4 text-emerald-200/60 hover:text-emerald-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <h2 className="font-display text-xl font-bold text-amber-100">Preview rollback</h2>
+            <p className="mt-1 text-xs text-emerald-200/60">
+              This will restore the full catalog snapshot from{" "}
+              <span className="text-emerald-100">{rollbackPreview?.version?.label ?? "…"}</span>{" "}
+              to the live store. Records not in the snapshot will be archived.
+            </p>
+
+            {rbLoading && <p className="mt-4 text-xs text-emerald-200/50">Loading snapshot…</p>}
+
+            {rollbackPreview && (
+              <div className="mt-4 space-y-3">
+                <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4">
+                  <div className="mb-2 text-[11px] uppercase tracking-widest text-emerald-200/60">
+                    Will be restored from snapshot
+                  </div>
+                  <ul className="grid grid-cols-2 gap-2 text-xs text-emerald-100">
+                    <li>Products <span className="float-right font-mono text-emerald-300">{rollbackPreview.restore.products}</span></li>
+                    <li>Variants <span className="float-right font-mono text-emerald-300">{rollbackPreview.restore.variants}</span></li>
+                    <li>Images <span className="float-right font-mono text-emerald-300">{rollbackPreview.restore.images}</span></li>
+                    <li>Collections <span className="float-right font-mono text-emerald-300">{rollbackPreview.restore.collections}</span></li>
+                    <li className="col-span-2">Homepage sections <span className="float-right font-mono text-emerald-300">{rollbackPreview.restore.homepage_sections}</span></li>
+                  </ul>
+                </div>
+                <div className="rounded-2xl border border-amber-900/40 bg-amber-500/5 p-4 text-xs text-amber-100/80">
+                  Currently live: {rollbackPreview.live.products} products ·{" "}
+                  {rollbackPreview.live.collections} collections ·{" "}
+                  {rollbackPreview.live.homepage_sections} homepage sections. Any live
+                  record missing from the snapshot will be archived.
+                </div>
+              </div>
+            )}
+
+            {rollbackMut.error && (
+              <p className="mt-2 text-xs text-rose-400">{(rollbackMut.error as any).message}</p>
+            )}
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setRollbackTarget(null)}
+                className="rounded-full px-4 py-2 text-sm text-emerald-200/60"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => rollbackMut.mutate(rollbackTarget)}
+                disabled={rollbackMut.isPending || rbLoading || !rollbackPreview}
+                className="rounded-full bg-amber-500 px-5 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-400 disabled:opacity-50"
+              >
+                {rollbackMut.isPending ? "Restoring…" : "Confirm rollback"}
+              </button>
             </div>
           </div>
         </div>
