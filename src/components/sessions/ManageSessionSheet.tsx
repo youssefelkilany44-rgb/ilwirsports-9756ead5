@@ -29,6 +29,10 @@ import {
   AlertTriangle,
   Sliders,
   Users,
+  ShieldCheck,
+  Upload,
+  Trash,
+  QrCode,
 } from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { Input } from "@/components/ui/input";
