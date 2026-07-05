@@ -22,6 +22,7 @@ import {
 import type { StorefrontProduct, StorefrontSource, StorefrontMode } from "./types";
 import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
+import { RewardLadder } from "./RewardLadder";
 
 export interface StorefrontProps {
   source: StorefrontSource;
