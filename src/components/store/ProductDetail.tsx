@@ -365,7 +365,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       <section className="relative grid gap-10 px-4 pb-12 pt-8 md:grid-cols-[1.1fr_1fr] md:px-10 md:pt-12">
         <div>
           {showVideoHero ? (
-            <ProductVideo src={videoUrl!} poster={videoPoster ?? images[0]?.url ?? null} title={product.title} />
+            <ProductVideo src={videoUrl!} poster={videoPoster ?? images[0]?.url ?? null} title={product.title} aspectRatio={(product as any).video_aspect ?? null} />
           ) : hasSpin ? (
             <ProductSpinViewer frames={product.spin_frames!} alt={product.title} />
           ) : (
