@@ -22,6 +22,12 @@ import {
   X,
   Sparkle,
   BadgeCheck,
+  Star,
+  CreditCard,
+  Lock,
+  HeartHandshake,
+  Clock,
+  Flame,
 } from "lucide-react";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
 import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions";
@@ -33,7 +39,14 @@ import { ProductVideo } from "./ProductVideo";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
-import type { StorefrontSource, StorefrontMode } from "./types";
+import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
+
+// Free-shipping threshold in cents (mirrors the fallback in Cart.tsx).
+// Server-side shipping_rates still govern the actual cart math; this is
+// only used to render the reassurance line near the PDP buy CTA.
+const FREE_SHIP_THRESHOLD_CENTS = 25000;
+const LOW_STOCK_THRESHOLD = 10;
+
 
 
 export interface ProductDetailProps {
