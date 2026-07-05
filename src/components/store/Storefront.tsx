@@ -90,6 +90,8 @@ export function Storefront({ source, mode }: StorefrontProps) {
       track("storefront_load_error", { source, mode, message: (error as Error)?.message ?? "unknown" });
     } else {
       track("storefront_loaded", { source, mode, count: products.length });
+      // Commerce funnel — directional store_view (once per mount).
+      track("store_view", { source, mode });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, isFetching, isError, products.length]);

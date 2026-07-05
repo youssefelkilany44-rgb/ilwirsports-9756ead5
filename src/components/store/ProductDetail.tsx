@@ -27,6 +27,7 @@ import { addPreviewCartItem } from "@/lib/store-preview.functions";
 import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions";
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
+import { track } from "@/lib/analytics";
 import { ProductSpinViewer } from "./ProductSpinViewer";
 import { ProductVideo } from "./ProductVideo";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
@@ -144,10 +145,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       }
       throw new Error("Live cart coming in Phase 2");
     },
-    onSuccess: () => {
+    onSuccess: (_res, vid) => {
       qc.invalidateQueries({ queryKey: ["preview-cart"] });
       setAdded(true);
       setTimeout(() => setAdded(false), 1600);
+      // Commerce funnel — directional cart_add.
+      track("cart_add", {
+        source,
+        mode: mode === "sandbox" ? "preview" : "live",
+        product_id: product?.id ?? null,
+        variant_id: vid,
+      });
       // === CHANGE 2: one post-add upsell per browsing session ===
       try {
         if (typeof window === "undefined") return;
@@ -267,8 +275,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasProductVideo, activeImage, productImageUrls]);
 
-
-
+  // Commerce funnel — directional product_view (once per product per mount).
+  useEffect(() => {
+    if (!product?.id) return;
+    track("product_view", {
+      source,
+      mode: mode === "sandbox" ? "preview" : "live",
+      product_id: product.id,
+      slug: product.slug,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id]);
 
 
   if (isLoading) {

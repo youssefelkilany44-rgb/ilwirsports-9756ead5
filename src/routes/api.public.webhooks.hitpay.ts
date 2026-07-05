@@ -310,8 +310,24 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             .from("orders")
             .update({ status: "paid" })
             .eq("id", orderId)
-            .select("user_id, notes")
+            .select("user_id, notes, total_cents, currency")
             .maybeSingle();
+
+          // Decisive server-side money event (dedup by order+event).
+          try {
+            const { recordStoreEvent } = await import("@/lib/store-events.server");
+            await recordStoreEvent({
+              event: "payment_success",
+              order_id: orderId,
+              user_id: (order?.user_id as string) ?? null,
+              amount_cents: (order as any)?.total_cents ?? null,
+              currency: (order as any)?.currency ?? null,
+              mode: "live",
+              event_id: orderId,
+            });
+          } catch (e) {
+            console.warn("[hitpay] store_events(paid) failed", (e as Error).message);
+          }
 
           // Activate flex_players row for flex-league entry orders.
           const notes = (order as any)?.notes as string | null;
@@ -396,10 +412,26 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             }
           }
         } else if (newPaymentStatus === "failed") {
-          await supabaseAdmin
+          const { data: failedOrder } = await supabaseAdmin
             .from("orders")
             .update({ status: "failed" as any })
-            .eq("id", orderId);
+            .eq("id", orderId)
+            .select("user_id, total_cents, currency")
+            .maybeSingle();
+          try {
+            const { recordStoreEvent } = await import("@/lib/store-events.server");
+            await recordStoreEvent({
+              event: "payment_failure",
+              order_id: orderId,
+              user_id: (failedOrder?.user_id as string) ?? null,
+              amount_cents: (failedOrder as any)?.total_cents ?? null,
+              currency: (failedOrder as any)?.currency ?? null,
+              mode: "live",
+              event_id: orderId,
+            });
+          } catch (e) {
+            console.warn("[hitpay] store_events(failed) failed", (e as Error).message);
+          }
         }
 
         await logEvent({

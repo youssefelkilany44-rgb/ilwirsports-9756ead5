@@ -7995,6 +7995,45 @@ export type Database = {
           },
         ]
       }
+      store_events: {
+        Row: {
+          amount_cents: number | null
+          created_at: string
+          currency: string | null
+          event: string
+          event_id: string
+          id: string
+          mode: string
+          order_id: string | null
+          user_id: string | null
+          version_id: string | null
+        }
+        Insert: {
+          amount_cents?: number | null
+          created_at?: string
+          currency?: string | null
+          event: string
+          event_id?: string
+          id?: string
+          mode?: string
+          order_id?: string | null
+          user_id?: string | null
+          version_id?: string | null
+        }
+        Update: {
+          amount_cents?: number | null
+          created_at?: string
+          currency?: string | null
+          event?: string
+          event_id?: string
+          id?: string
+          mode?: string
+          order_id?: string | null
+          user_id?: string | null
+          version_id?: string | null
+        }
+        Relationships: []
+      }
       store_homepage_sections: {
         Row: {
           created_at: string

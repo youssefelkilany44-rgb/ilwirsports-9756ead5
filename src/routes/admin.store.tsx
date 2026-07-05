@@ -101,7 +101,7 @@ const SUB_TAB_NOTE: Record<string, string> = {
     "Preview shows the staged DRAFT — what customers WILL see after the next Deploy live. The current live site is unchanged.",
   "/admin/store/analytics": "Analytics reflect the live store only — drafts don't generate traffic.",
   "/admin/store/versions":
-    "Each deploy creates an immutable snapshot here. Rollback points the live store back to a previous version instantly.",
+    "Each deploy creates an immutable snapshot here. Rollback restores the full catalog snapshot from that version to the live store — products, variants, images, collections, and homepage sections.",
   "/admin/store/audit": "Read-only trail of every store change — products, prices, deploys, rollbacks, order transitions.",
   "/admin/store/settings": "Settings apply immediately — they are not part of the draft/deploy pipeline.",
 };
@@ -257,7 +257,7 @@ function StagingBar() {
           {perms.rollback && previousVersion && (
             <button
               onClick={() => {
-                if (confirm(`Rollback to "${previousVersion.label}"?`)) {
+                if (confirm(`Restore the full catalog snapshot from "${previousVersion.label}" to the live store? Products, variants, images, collections, and homepage sections not in that version will be archived.`)) {
                   rollbackMut.mutate(previousVersion.id);
                 }
               }}
