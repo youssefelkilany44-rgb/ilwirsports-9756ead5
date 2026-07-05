@@ -1392,12 +1392,23 @@ function ProductDetails({ product }: { product: any }) {
             ) : (
               <StoreVideoDrop
                 getSignedUrl={getProductVideoSignedUrl}
-                onUploaded={async ({ publicUrl }) => {
+                onUploaded={async ({ publicUrl, file }) => {
                   // Probe dimensions client-side so the storefront frame reserves
                   // the correct aspect (no black bars, no CLS) on first paint.
                   const dims = await probeVideoDimensions(publicUrl);
+                  // Auto-generate a poster from the local File (same-origin
+                  // blob → no CORS taint on canvas). Only when no poster is
+                  // already set, so we never clobber an admin-picked frame.
+                  const shouldCapturePoster = !product.video_poster_url;
+                  const capturedPoster = shouldCapturePoster
+                    ? await capturePosterFromFile(file)
+                    : null;
+                  if (shouldCapturePoster && !capturedPoster) {
+                    toast.message("Couldn't auto-generate a poster frame — you can upload one below.");
+                  }
                   saveMedia.mutate({
                     video_url: publicUrl,
+                    ...(capturedPoster ? { video_poster_url: capturedPoster } : {}),
                     ...(dims
                       ? {
                           video_width: dims.width,
