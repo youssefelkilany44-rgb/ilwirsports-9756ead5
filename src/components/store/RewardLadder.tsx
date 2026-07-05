@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { Lock, Sparkles } from "lucide-react";
+import { Lock, Sparkles, AlertTriangle } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { LockTile } from "@/components/rewards/LockTile";
 import { getRewardLadder } from "@/lib/store-rewards.functions";
@@ -13,18 +13,47 @@ import type { StorefrontSource } from "./types";
 
 export function RewardLadder({ source }: { source: StorefrontSource }) {
   const fn = useServerFn(getRewardLadder);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["storefront", source, "reward-ladder"],
     queryFn: () => fn(),
     staleTime: 60_000,
+    retry: 1,
     enabled: source === "live",
   });
 
   if (source !== "live") return null;
   if (isLoading) {
     return (
+      <section className="mx-5 mt-10" aria-busy="true" aria-label="Loading reward locker">
+        <div className="mb-3 h-4 w-40 animate-pulse rounded bg-card/60" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl border border-border bg-card/60" />
+          ))}
+        </div>
+      </section>
+    );
+  }
+  if (isError) {
+    return (
       <section className="mx-5 mt-10">
-        <div className="h-24 animate-pulse rounded-2xl border border-border bg-card/60" />
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-5 text-center">
+          <AlertTriangle className="mx-auto h-6 w-6 text-rose-400" />
+          <p className="mt-2 font-display text-sm font-bold text-pearl">
+            Couldn't load your reward locker
+          </p>
+          <p className="mt-1 text-xs text-mist">
+            Check your connection and try again.
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="mt-3 rounded-full border border-gold/40 bg-card/60 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-gold disabled:opacity-50"
+          >
+            {isFetching ? "Retrying…" : "Retry"}
+          </button>
+        </div>
       </section>
     );
   }
