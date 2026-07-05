@@ -54,12 +54,25 @@ export const getWishlistAlertStats = createServerFn({ method: "GET" })
       .select("id", { count: "exact", head: true })
       .not("guest_email", "is", null);
 
-    // Recent alert events queue
+    // Recent alert events queue (last 25)
     const { data: recentEvents } = await supabaseAdmin
       .from("wishlist_alert_events")
-      .select("kind, product_id, created_at, processed_at")
+      .select("id, kind, product_id, variant_id, old_value, new_value, event_key, created_at, processed_at")
       .order("created_at", { ascending: false })
-      .limit(10);
+      .limit(25);
+
+    // Recent alert log rows (last 25) — includes failure reasons + retry status
+    const { data: recentLogs } = await supabaseAdmin
+      .from("wishlist_alert_log")
+      .select("id, wishlist_id, product_id, alert_type, event_key, recipient_email, status, error, sent_at")
+      .order("sent_at", { ascending: false })
+      .limit(25);
+
+    // Derive "stuck" events: created > 5 min ago and still unprocessed
+    const stuckCutoff = Date.now() - 5 * 60 * 1000;
+    const stuckEvents = (recentEvents ?? []).filter(
+      (e: any) => !e.processed_at && new Date(e.created_at).getTime() < stuckCutoff,
+    ).length;
 
     const totalSaves = (saves ?? []).length;
 
@@ -70,5 +83,7 @@ export const getWishlistAlertStats = createServerFn({ method: "GET" })
       alertsFailed: failed,
       topProducts,
       recentEvents: recentEvents ?? [],
+      recentLogs: recentLogs ?? [],
+      stuckEvents,
     };
   });
