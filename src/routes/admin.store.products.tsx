@@ -863,8 +863,18 @@ function ProductDetails({ product }: { product: any }) {
               />
             )}
           </div>
+          {saveMedia.isPending && (
+            <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-xl bg-onyx/40 backdrop-blur-sm">
+              <div className="flex items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 text-[11px] text-emerald-100 ring-1 ring-emerald-400/30">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Refreshing preview…
+              </div>
+            </div>
+          )}
         </div>
       </section>
+
+
 
 
 
