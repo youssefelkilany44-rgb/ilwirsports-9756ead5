@@ -403,6 +403,19 @@ function ProductDialog({
     showSpinAdvanced: false,
   });
 
+  // Sync draft into the editor once it arrives (RLS-guarded, admin only).
+  useEffect(() => {
+    if (!draftRow) return;
+    setV((prev) => ({
+      ...prev,
+      faq: Array.isArray(draftRow.faq) ? draftRow.faq : prev.faq,
+      pillars: draftRow.pillars && typeof draftRow.pillars === "object"
+        ? { ...prev.pillars, ...(draftRow.pillars as any) }
+        : prev.pillars,
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftRow?.updated_at]);
+
   // Imported (not-yet-rehosted) remote image URLs. On save we rehost into
   // store-assets and attach as gallery images so they persist even if the
   // source site removes them.
