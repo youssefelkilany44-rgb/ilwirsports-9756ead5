@@ -829,20 +829,18 @@ function ProductDialog({
                   cleanPillars[k] = val ? val : null;
                 }
                 const hasAnyPillar = Object.values(cleanPillars).some((x) => !!x);
-                const baseMeta = { ...(editing.metadata ?? {}) };
-                delete baseMeta.faq_draft;
-                delete baseMeta.pillars_draft;
                 const metadata: any = {
-                  ...baseMeta,
+                  ...(editing.metadata ?? {}),
                   benefits,
                   limited,
                   seo_title: seo_title || null,
                   seo_description: seo_description || null,
                   seo_keywords: keywords.length > 0 ? keywords : null,
                 };
-                // Draft mode: stash FAQ + pillars under metadata.*_draft only
-                // (live cols untouched → invisible to shoppers). Publish mode:
-                // clear drafts and write straight into the live columns.
+                // Base product payload never includes drafts. Publish mode
+                // additionally writes into the live `faq` / `pillars` cols;
+                // draft mode routes FAQ + pillars into product_seo_drafts
+                // (admin-only via RLS) so the public storefront never sees them.
                 const payload: any = {
                   ...rest,
                   collection_id: collection_id || null,
@@ -852,19 +850,39 @@ function ProductDialog({
                 if (mode === "publish") {
                   payload.faq = cleanFaq.length > 0 ? cleanFaq : null;
                   payload.pillars = hasAnyPillar ? cleanPillars : null;
-                } else {
-                  metadata.faq_draft = cleanFaq.length > 0 ? cleanFaq : null;
-                  metadata.pillars_draft = hasAnyPillar ? cleanPillars : null;
                 }
                 const saved: any = await onSave(payload);
-                toast.success(mode === "publish" ? "Published — live on storefront" : "Draft saved (invisible to shoppers)");
                 const productId = saved?.id ?? rest.id;
+                if (mode === "draft" && productId) {
+                  try {
+                    await upsertDraft({ data: {
+                      product_id: productId,
+                      faq: cleanFaq.length > 0 ? cleanFaq : null,
+                      pillars: hasAnyPillar ? (cleanPillars as any) : null,
+                    }});
+                    qcInner.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
+                    qcInner.invalidateQueries({ queryKey: ["product-draft", productId] });
+                  } catch (e: any) {
+                    toast.error(`Draft save failed: ${e?.message ?? "unknown"}`);
+                  }
+                } else if (mode === "publish" && productId) {
+                  // Clear any lingering draft so the pending badge disappears.
+                  await upsertDraft({ data: { product_id: productId, faq: null, pillars: null } }).catch(() => {});
+                  qcInner.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
+                }
+                toast.success(mode === "publish" ? "Published — live on storefront" : "Draft saved (invisible to shoppers)");
                 if (productId && importedImages.length > 0) {
                   let pos = (editing.product_images?.length ?? 0) + 1;
                   let ok = 0;
                   for (const url of importedImages) {
                     try {
                       const b: any = await brandFn({ data: { url } });
+                      // Validate the plain hosted image against OG/Twitter specs.
+                      try {
+                        const check: any = await validateImg({ data: { url: b.plainUrl } });
+                        if (check.errors?.length) toast.error(`Image issue: ${check.errors[0]}`);
+                        else if (check.warnings?.length) toast.warning(`Image warning: ${check.warnings[0]}`);
+                      } catch { /* validation failure never blocks save */ }
                       await addImg({ data: { product_id: productId, url: b.plainUrl, position: pos++, alt: "original" } });
                       if (b.brandedUrl) {
                         await addImg({ data: { product_id: productId, url: b.brandedUrl, position: pos++, alt: "branded" } });
