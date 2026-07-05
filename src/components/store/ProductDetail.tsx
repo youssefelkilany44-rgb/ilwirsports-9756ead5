@@ -590,6 +590,52 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         ))}
       </motion.section>
 
+      {/* === Related products === */}
+      {related.length > 0 && (
+        <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
+          <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
+            You may also like
+          </h2>
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+            {related.map((r: any) => {
+              const img = (r.product_images ?? [])
+                .slice()
+                .sort((a: any, b: any) => a.position - b.position)[0]?.url;
+              return (
+                <a
+                  key={r.id}
+                  href={`/product/${r.slug}`}
+                  className="group overflow-hidden rounded-2xl border border-border bg-card/50 transition hover:border-amber-400/40"
+                >
+                  <div className="aspect-square w-full overflow-hidden bg-graphite">
+                    {img ? (
+                      <img
+                        src={img}
+                        alt={r.title}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition group-hover:scale-[1.03]"
+                      />
+                    ) : (
+                      <div className="grid h-full place-items-center">
+                        <Sparkles className="h-6 w-6 text-mist" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-3">
+                    <p className="line-clamp-1 text-sm font-semibold text-pearl">{r.title}</p>
+                    <p className="mt-0.5 text-xs text-amber-300">
+                      {(r.currency ?? "MYR").toUpperCase()} {(r.price_cents / 100).toFixed(2)}
+                    </p>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </motion.section>
+      )}
+
+
+
       {/* === Sticky mobile CTA === */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-onyx/90 px-4 py-3 backdrop-blur-md md:hidden">
         <button
