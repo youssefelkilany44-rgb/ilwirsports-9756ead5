@@ -1657,7 +1657,8 @@ function ArenaInner({
                       })}
                     </div>
                   </div>
-                </div>
+                </section>
+
               );
             })()}
 
