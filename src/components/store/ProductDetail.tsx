@@ -452,15 +452,18 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           <h1 className="mt-3 font-display text-3xl font-black leading-tight text-pearl md:text-5xl">
             {product.title}
           </h1>
+
+          {/* === CH3: reviews summary near the title === */}
+          <RatingSummary reviews={reviews} />
+
           <div className="mt-3">
             <MemberPrice priceCents={price} currency={product.currency} />
           </div>
 
-          {product.description && (
-            <p className="mt-5 max-w-prose whitespace-pre-line text-sm leading-relaxed text-pearl/75">
-              {product.description}
-            </p>
-          )}
+          {/* === CH2: real early-access countdown === */}
+          <EarlyAccessCountdown untilIso={(product as any).early_access_until ?? null} />
+
+
 
           {variants.length > 0 && (
             <div className="mt-7">
