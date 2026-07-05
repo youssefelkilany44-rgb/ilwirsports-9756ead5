@@ -52,15 +52,41 @@ export type SessionEditEvent = {
   };
 };
 
+const EVENT_TYPES = {
+  reschedule: ["start_at", "end_at"],
+  venue: ["venue_id", "venue_name", "venue_address", "venue_city", "lat", "lng", "venue_type"],
+  cancel: ["status"],
+} as const;
+
 export const listSessionEditEvents = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { since_hours?: number; limit?: number }) =>
-    z
-      .object({
-        since_hours: z.number().int().min(1).max(24 * 30).optional(),
-        limit: z.number().int().min(1).max(500).optional(),
-      })
-      .parse(d),
+  .inputValidator(
+    (d: {
+      since_iso?: string;
+      until_iso?: string;
+      since_hours?: number;
+      session_id?: string;
+      event_type?: "reschedule" | "venue" | "cancel";
+      template?: "session-rescheduled" | "venue-update" | "session-cancelled";
+      player?: string;
+      page?: number;
+      page_size?: number;
+    }) =>
+      z
+        .object({
+          since_iso: z.string().datetime().optional(),
+          until_iso: z.string().datetime().optional(),
+          since_hours: z.number().int().min(1).max(24 * 90).optional(),
+          session_id: z.string().uuid().optional(),
+          event_type: z.enum(["reschedule", "venue", "cancel"]).optional(),
+          template: z
+            .enum(["session-rescheduled", "venue-update", "session-cancelled"])
+            .optional(),
+          player: z.string().max(255).optional(),
+          page: z.number().int().min(1).max(1000).optional(),
+          page_size: z.number().int().min(1).max(200).optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
@@ -75,17 +101,38 @@ export const listSessionEditEvents = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!role) throw new Error("Admin access required");
 
-    const sinceH = data.since_hours ?? 24 * 7;
-    const since = new Date(Date.now() - sinceH * 60 * 60_000).toISOString();
-    const limit = data.limit ?? 100;
+    const since =
+      data.since_iso ??
+      new Date(Date.now() - (data.since_hours ?? 24 * 7) * 60 * 60_000).toISOString();
+    const until = data.until_iso ?? new Date().toISOString();
 
-    const { data: events, error: evErr } = await supabaseAdmin
+    const fields = data.event_type ? [...EVENT_TYPES[data.event_type]] : MATERIAL_FIELDS;
+
+    const page = data.page ?? 1;
+    const pageSize = data.page_size ?? 50;
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    // Total count for pagination.
+    let countQ = supabaseAdmin
+      .from("session_change_log")
+      .select("session_id", { count: "exact", head: true })
+      .in("field", fields)
+      .gte("created_at", since)
+      .lte("created_at", until);
+    if (data.session_id) countQ = countQ.eq("session_id", data.session_id);
+    const { count: total } = await countQ;
+
+    let evQ = supabaseAdmin
       .from("session_change_log")
       .select("session_id, actor_id, field, prev_value, new_value, summary, created_at")
-      .in("field", MATERIAL_FIELDS)
+      .in("field", fields)
       .gte("created_at", since)
+      .lte("created_at", until)
       .order("created_at", { ascending: false })
-      .limit(limit);
+      .range(from, to);
+    if (data.session_id) evQ = evQ.eq("session_id", data.session_id);
+    const { data: events, error: evErr } = await evQ;
     if (evErr) throw new Error(evErr.message);
 
     const sessionIds = Array.from(
@@ -102,27 +149,38 @@ export const listSessionEditEvents = createServerFn({ method: "POST" })
       }
     }
 
-    const { data: dispatches } = await supabaseAdmin
+    let dispQ = supabaseAdmin
       .from("session_email_dispatches")
       .select(
         "session_id, template_name, status, reason, recipient_email, recipient_user_id, idempotency_key, created_at",
       )
-      .in("template_name", TEMPLATES)
+      .in("template_name", data.template ? [data.template] : TEMPLATES)
       .gte("created_at", since)
-      .in("session_id", sessionIds.length > 0 ? sessionIds : ["00000000-0000-0000-0000-000000000000"]);
+      .lte("created_at", until)
+      .in(
+        "session_id",
+        sessionIds.length > 0 ? sessionIds : ["00000000-0000-0000-0000-000000000000"],
+      );
+    if (data.player) {
+      const p = data.player.trim();
+      // UUID → recipient_user_id; otherwise treat as email substring.
+      if (/^[0-9a-f-]{36}$/i.test(p)) dispQ = dispQ.eq("recipient_user_id", p);
+      else dispQ = dispQ.ilike("recipient_email", `%${p.toLowerCase()}%`);
+    }
+    const { data: dispatches } = await dispQ;
 
-    // FCM attempts by recipient_user_id + created_at window
     const { data: pushes } = await supabaseAdmin
       .from("push_dispatch_attempts")
       .select("user_id, ok, invalid_token, created_at, category")
-      .gte("created_at", since);
+      .gte("created_at", since)
+      .lte("created_at", until);
 
     const result: SessionEditEvent[] = (events ?? []).map((ev: any) => {
       const evTime = new Date(ev.created_at).getTime();
       const evDispatches = (dispatches ?? []).filter((d: any) => {
         if (d.session_id !== ev.session_id) return false;
         const dt = new Date(d.created_at).getTime();
-        return Math.abs(dt - evTime) < 5 * 60_000; // within 5 min of edit
+        return Math.abs(dt - evTime) < 5 * 60_000;
       });
       const recipUserIds = new Set(
         evDispatches
@@ -154,5 +212,20 @@ export const listSessionEditEvents = createServerFn({ method: "POST" })
       };
     });
 
-    return { events: result, since };
+    // If a player/template filter was applied, drop events that no longer
+    // have any matching dispatch rows (event exists but not for this player).
+    const filtered =
+      data.player || data.template
+        ? result.filter((r) => r.dispatches.length > 0)
+        : result;
+
+    return {
+      events: filtered,
+      since,
+      until,
+      page,
+      page_size: pageSize,
+      total: total ?? 0,
+    };
   });
+
