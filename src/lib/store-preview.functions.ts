@@ -106,6 +106,8 @@ export const getPreviewStorefront = createServerFn({ method: "GET" })
         spin_frames: p.spin_frames ?? null,
         video_url: p.video_url ?? null,
         video_poster_url: p.video_poster_url ?? null,
+        video_aspect: p.video_aspect ?? null,
+        primary_media: p.primary_media ?? "image",
         product_images: imagesByProduct.get(p.id) ?? [],
         product_variants: variantsByProduct.get(p.id) ?? [],
       }));
