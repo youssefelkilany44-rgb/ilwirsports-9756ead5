@@ -153,6 +153,17 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
           Back to menu
         </button>
       )}
+      {/*
+       * Sub-view container with mobile-friendly slide/fade transitions.
+       * `key={view}` remounts the animation wrapper on view change so the
+       * enter keyframes replay. `motion-safe:` gates the animation so users
+       * with `prefers-reduced-motion: reduce` get an instant swap with no
+       * translate — respecting the OS accessibility setting.
+       */}
+      <div
+        key={view}
+        className="motion-safe:animate-fade-in motion-safe:[animation-duration:220ms] motion-reduce:animate-none"
+      >
       {view === "menu" && (
         <MenuView
           session={session}
@@ -201,9 +212,11 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
           onBack={() => setView("menu")}
         />
       )}
+      </div>
     </PremiumSheet>
   );
 }
+
 
 /* -------------------------------------------------------------------------- */
 /* Menu                                                                       */
