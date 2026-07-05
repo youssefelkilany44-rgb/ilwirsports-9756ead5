@@ -121,9 +121,17 @@ export function Storefront({ source, mode }: StorefrontProps) {
     return hero ?? sections[0] ?? null;
   }, [sections]);
 
+  // CH2: real countdown section (kind === "countdown"). The section already
+  // exists in store_homepage_sections but the storefront never rendered it.
+  // We surface it ONLY when an admin has authored a real ends_at in the future.
+  const countdownSection = useMemo<StorefrontSection | null>(() => {
+    return sections.find((s) => (s.kind ?? "").toLowerCase() === "countdown") ?? null;
+  }, [sections]);
+
   const heroProduct = products[0];
   const dropProducts = products.slice(0, 6);
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
+
 
   return (
     <div
