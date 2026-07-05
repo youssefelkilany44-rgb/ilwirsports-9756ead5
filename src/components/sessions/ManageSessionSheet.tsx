@@ -978,7 +978,8 @@ function VenueView({
     onSuccess: () => {
       toast.success("Venue updated — squad notified");
       // Reset canonical baseline from the current committed venue values.
-      // Server truth is authoritative — invalidateQueries below refetches it.
+      // Server truth is authoritative — cache patch below matches it and
+      // the realtime `sessions UPDATE` subscriber reconciles any drift.
       setPersistedBaseline(
         snapshotVenueDraft(
           applyPersistedVenueResult({
@@ -992,7 +993,24 @@ function VenueView({
           }),
         ),
       );
-      qc.invalidateQueries({ queryKey: ["session", session.id] });
+      // In-place cache patch so the new venue + map are visible immediately
+      // (no session refetch, no "Session not found" race). Matches BUG 1 fix.
+      qc.setQueryData(["session", session.id], (prev: any) => {
+        if (!prev?.session) return prev;
+        return {
+          ...prev,
+          session: {
+            ...prev.session,
+            venue_id: venue.venue_id ?? null,
+            venue_name: venue.venue_name.trim() || null,
+            venue_address: venue.venue_address.trim() || null,
+            venue_city: venue.venue_city ?? null,
+            lat: venue.lat ?? null,
+            lng: venue.lng ?? null,
+            venue_type: venue.venue_type,
+          },
+        };
+      });
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
