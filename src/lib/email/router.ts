@@ -57,6 +57,9 @@ export const TRANSACTIONAL_TEMPLATES = new Set<string>([
   "reversal-failure-alert",
   "order-receipt",
   "guest-welcome",
+  "wishlist-back-in-stock",
+  "wishlist-price-drop",
+  "wishlist-low-stock",
 ]);
 
 export class EmailRoutingError extends Error {
