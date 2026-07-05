@@ -232,6 +232,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     }
   }, [extras.data?.jersey_size, data?.product, variantId, autoApplied]);
 
+  // CH2: whenever the shopper picks a different variant, revalidate the
+  // storefront product query so the "Only N left" badge and add-to-cart
+  // button always reflect the freshest stock for that specific variant
+  // (stock can shift between opening the PDP and switching sizes).
+  const firstVariantSwitch = useRef(true);
+  useEffect(() => {
+    if (!product?.id || !variantId) return;
+    if (firstVariantSwitch.current) {
+      firstVariantSwitch.current = false;
+      return;
+    }
+    qc.invalidateQueries({ queryKey: ["storefront", source, "product", slug] });
+  }, [variantId, product?.id, qc, source, slug]);
+
   // Apply admin-authored SEO overrides for title/description only.
   // The Product/Offer JSON-LD is emitted server-side by the route head()
   // (single source of truth) — we intentionally do NOT inject a second one
