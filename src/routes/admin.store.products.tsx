@@ -794,7 +794,10 @@ function ProductDetails({ product }: { product: any }) {
         <p className="mt-1 text-[10px] text-emerald-200/40">
           Autoplays muted on the product page (blends into the gallery). MP4 or WEBM, max 50MB.
         </p>
-        <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <div
+          className={`relative mt-3 grid gap-3 md:grid-cols-2 transition ${saveMedia.isPending ? "pointer-events-none opacity-60" : ""}`}
+          aria-busy={saveMedia.isPending}
+        >
           <div>
             {product.video_url ? (
               <div className="relative overflow-hidden rounded-xl ring-1 ring-emerald-900/40">
