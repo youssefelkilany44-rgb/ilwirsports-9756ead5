@@ -1084,6 +1084,34 @@ function VenueView({
         Search an address, pick a nearby venue, or drop a pin on the map.
         Players see the new venue + map instantly — no refresh needed.
       </p>
+      {/* Inline error banner — server or client-side failure detail. Cleared
+          automatically when the user edits a venue field or a save succeeds. */}
+      {(saveError || (attemptedSave && !validity.valid)) && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[12px] text-destructive motion-safe:animate-fade-in"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">
+                {saveError ?? "Fix the highlighted fields before saving"}
+              </p>
+              {(validity.issues?.length ?? 0) > 0 && (
+                <ul className="mt-1 list-inside list-disc space-y-0.5 text-[11px] opacity-90">
+                  {validity.issues.map((iss, i) => (
+                    <li key={i}>{iss}</li>
+                  ))}
+                </ul>
+              )}
+              {!validity.issues?.length && validity.error && (
+                <p className="mt-1 text-[11px] opacity-90">{validity.error}</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <SessionVenueField
         value={venue}
         onChange={setVenue}
