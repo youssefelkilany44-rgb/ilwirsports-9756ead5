@@ -15,16 +15,30 @@ export function AccessChip({
   access,
   size = "sm",
   className,
+  joinsLocked = false,
 }: {
   access?: string | null;
   size?: "xs" | "sm";
   className?: string;
+  /**
+   * When true, overrides the Open/Private label with a red "Locked" chip
+   * so the session card + list reflect the host's joins_locked truth.
+   */
+  joinsLocked?: boolean | null;
 }) {
   const isPrivate = access === "private";
-  const Icon = isPrivate ? Lock : Unlock;
-  const label = isPrivate ? "Private" : "Open";
+  const isLocked = !!joinsLocked;
+  const Icon = isLocked ? Lock : isPrivate ? Lock : Unlock;
+  const label = isLocked ? "Locked" : isPrivate ? "Private" : "Open";
 
-  const palette = isPrivate
+  const palette = isLocked
+    ? {
+        ring: "border-rose-400/50",
+        bg: "bg-rose-500/10",
+        text: "text-rose-200",
+        glow: "oklch(0.75 0.18 20)",
+      }
+    : isPrivate
     ? {
         ring: "border-amber-300/40",
         bg: "bg-amber-300/10",
