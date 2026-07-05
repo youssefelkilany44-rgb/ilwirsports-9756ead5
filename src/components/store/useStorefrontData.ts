@@ -154,15 +154,27 @@ export function useStorefrontProduct(source: StorefrontSource, slug: string) {
     queryFn: async (): Promise<{
       product: StorefrontProduct;
       reviews: StorefrontReview[];
+      related: StorefrontRelated[];
     }> => {
       if (source === "preview") {
         const p: any = await preview({ data: { slug } });
-        return { product: normalizeProduct(p), reviews: [] };
+        return { product: normalizeProduct(p), reviews: [], related: [] };
       }
       const res: any = await live({ data: { slug } });
       return {
         product: normalizeProduct(res.product),
         reviews: (res.reviews ?? []) as StorefrontReview[],
+        related: ((res.related ?? []) as any[]).map((r) => ({
+          id: r.id,
+          slug: r.slug,
+          title: r.title,
+          price_cents: r.price_cents,
+          currency: r.currency ?? "MYR",
+          product_images: (r.product_images ?? []).map((i: any) => ({
+            url: i.url,
+            position: i.position ?? 0,
+          })),
+        })),
       };
     },
     staleTime: 30_000,
