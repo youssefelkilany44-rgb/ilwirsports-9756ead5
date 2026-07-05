@@ -546,8 +546,61 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       });
     }
 
+    // ─── Auto-email on MATERIAL edits ────────────────────────────────────
+    // Reuse the existing branded ILWIR email engine (send.server.ts →
+    // transactional_emails pgmq → session_email_dispatches). Only fires
+    // for time or venue changes — trivial edits (title, description,
+    // capacity, fee, level, tags, format) stay push+in-app only.
+    // Wrapped so a failed email NEVER breaks the edit save (CHANGE 4).
+    try {
+      const timeChange = changes.find((c) => c.field === "start_at" || c.field === "end_at");
+      const venueChange = changes.find((c) =>
+        ["venue_id", "venue_name", "venue_address", "venue_city", "lat", "lng", "venue_type"].includes(c.field),
+      );
+      if (timeChange || venueChange) {
+        const { autoEmailSessionParticipants } = await import(
+          "@/lib/email/session-auto-email.server"
+        );
+        const minuteBucket = Math.floor(Date.now() / 60_000);
+        if (timeChange) {
+          const oldT = fmtTime((timeChange.prev as string) ?? current.start_at);
+          const newT = fmtTime((timeChange.next as string) ?? current.start_at);
+          await autoEmailSessionParticipants({
+            sessionId: data.session_id,
+            hostId: userId,
+            templateName: "session-rescheduled",
+            title: `${current.title} rescheduled`,
+            body: `The kickoff moved from ${oldT} to ${newT}. Tap through for the updated details.`,
+            url: `/sessions/${data.session_id}`,
+            batchKey: `session:${data.session_id}:session-rescheduled:${minuteBucket}`,
+            critical: true,
+          });
+        }
+        if (venueChange) {
+          const oldV =
+            (current.venue_name ?? current.venue_address ?? "previous venue") as string;
+          const newV =
+            (p.venue_name ?? current.venue_name ?? p.venue_address ?? current.venue_address ?? "the new venue") as string;
+          await autoEmailSessionParticipants({
+            sessionId: data.session_id,
+            hostId: userId,
+            templateName: "venue-update",
+            title: `${current.title} — venue updated`,
+            body: `Venue changed from ${oldV} to ${newV}. Open the session for the live map.`,
+            url: `/sessions/${data.session_id}`,
+            batchKey: `session:${data.session_id}:venue-update:${minuteBucket}`,
+            // Material but not critical — respect opt-outs/quiet hours per spec.
+            critical: false,
+          });
+        }
+      }
+    } catch (e: any) {
+      console.error("[session-edit] auto-email dispatch failed", e?.message ?? e);
+    }
+
     return { ok: true, changes: changes.length, priority: maxPriority };
   });
+
 
 // ============================================================================
 // Cancel session — high priority broadcast + freeze chat.
