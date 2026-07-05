@@ -55,10 +55,27 @@ import { EmailParticipantsSheet } from "@/components/sessions/EmailParticipantsS
 import { BackButton } from "@/components/navigation/BackButton";
 import FixturesBody from "@/components/sessions/host/FixturesBody";
 import { ArenaLauncher } from "@/components/sessions/host/ArenaLauncher";
-import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
+// HostSurfaceGuideSlot removed — the large "Host Console" block was too heavy.
+// Replaced with a single one-line hint under the active tab (see TAB_HINTS below).
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { VerifiedTick, getVerifiedVariant } from "@/components/identity/VerifiedTick";
 import { PremiumSheet } from "@/components/ui/ilwir/PremiumSheet";
+
+// Friendly, one-line-per-tab hint copy. Rendered under the tab row in place
+// of the removed HostSurfaceGuideSlot block.
+const TAB_HINTS: Record<
+  "overview" | "people" | "fixtures" | "arena" | "mvp" | "xp" | "polls",
+  string
+> = {
+  overview: "Your session at a glance — roster, attendance, and quick actions.",
+  people: "Manage who's in — message, mark attendance, or remove players.",
+  fixtures: "Draw teams and plan the match-ups for this session.",
+  arena: "Open the live timer + scoreboard when kickoff is close.",
+  mvp: "Pick the standout player once the session wraps.",
+  xp: "See the XP awarded to players for this session.",
+  polls: "Ask the squad quick questions — kickoff time, team choice, anything.",
+};
+
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
   beforeLoad: async ({ params }) => {
@@ -190,7 +207,7 @@ function HostDashboard() {
 
   return (
     <>
-    <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/host" />
+    {/* Big "Host Console" guide block removed — replaced with per-tab one-liner hints (see TAB_HINTS). */}
     <div className="min-h-screen bg-background pb-[calc(env(safe-area-inset-bottom)+6rem)]">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <BackButton fallbackTo={`/sessions/${sessionId}`} />
@@ -251,6 +268,13 @@ function HostDashboard() {
           </button>
         ))}
       </div>
+
+      {/* Per-tab one-liner — friendly, muted, no big card. Replaces the old
+          Host Console guide block. */}
+      <p className="px-5 pt-2 text-[12px] leading-snug text-mist">
+        {TAB_HINTS[tab]}
+      </p>
+
 
       {isLoading && (
         <div className="grid place-items-center py-16 text-mist">

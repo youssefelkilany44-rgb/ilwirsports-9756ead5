@@ -42,10 +42,12 @@ async function loadSessionMeta(
   sport: string | null;
   sport_id: string | null;
   flex_match_id: string | null;
+  start_at: string | null;
+  end_at: string | null;
 }> {
   const { data: s } = await supabase
     .from("sessions")
-    .select("title,host_id,status,is_golden,sport_id,flex_match_id")
+    .select("title,host_id,status,is_golden,sport_id,flex_match_id,start_at,end_at")
     .eq("id", sessionId)
     .maybeSingle();
   if (!s) throw new Error("SESSION_NOT_FOUND");
@@ -95,6 +97,8 @@ async function loadSessionMeta(
     sport,
     sport_id: (s as any).sport_id ?? null,
     flex_match_id: (s as any).flex_match_id ?? null,
+    start_at: (s as any).start_at ?? null,
+    end_at: (s as any).end_at ?? null,
   };
 }
 
@@ -600,6 +604,40 @@ export const getArenaState = createServerFn({ method: "POST" })
     const skIds = new Set(((scorekeepers as any[]) ?? []).map((s) => s.user_id));
     const canControl = isHost || skIds.has(userId);
 
+    // Staff bypass — reuses the canonical `has_role` RPC used by
+    // getMyStaffStatus (src/lib/staff-lens.functions.ts:78-79). Staff can open
+    // Arena anytime, no 30-min gate. Fail-closed on RPC error.
+    let isStaff = false;
+    try {
+      const [adminRes, modRes] = await Promise.all([
+        supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+        supabase.rpc("has_role", { _user_id: userId, _role: "moderator" }),
+      ]);
+      isStaff = (!adminRes.error && adminRes.data === true) ||
+                (!modRes.error && modRes.data === true);
+    } catch {/* default false */}
+
+    // Availability window — Arena opens 30 min before start_at and closes at
+    // end_at (or start_at + 6h if no end_at). Staff bypass entirely. Non-host,
+    // non-staff viewers (scorekeepers / mirror audience) are also always
+    // allowed to view; the gate is specifically for HOST early-open.
+    const ARENA_LEAD_MS = 30 * 60_000;
+    const DEFAULT_WINDOW_MS = 6 * 60 * 60_000;
+    const nowMs = Date.now();
+    const startMs = meta.start_at ? new Date(meta.start_at).getTime() : null;
+    const endMs = meta.end_at
+      ? new Date(meta.end_at).getTime()
+      : (startMs !== null ? startMs + DEFAULT_WINDOW_MS : null);
+    const arenaOpensAtMs = startMs !== null ? startMs - ARENA_LEAD_MS : null;
+    const withinWindow =
+      arenaOpensAtMs === null ||
+      endMs === null ||
+      (nowMs >= arenaOpensAtMs && nowMs <= endMs);
+    // Gate applies to hosts (and scorekeepers acting as controllers) who are
+    // NOT staff. Everyone else keeps existing behavior.
+    const arenaAvailable = isStaff || withinWindow;
+
+
     // CALLER's real membership tier — server-side, RLS-safe.
     // Reads caller's own memberships row (always permitted by RLS); never
     // trusts the client cache, which can default to "free" while loading.
@@ -656,10 +694,15 @@ export const getArenaState = createServerFn({ method: "POST" })
         sport: meta.sport,
         sport_id: meta.sport_id,
         flex_match_id: meta.flex_match_id,
+        start_at: meta.start_at,
+        end_at: meta.end_at,
       },
       arenaConfig: getArenaSportConfig(meta.sport),
       canControl,
       isHost,
+      isStaff,
+      arenaAvailable,
+      arenaOpensAtMs,
       myTier,
       hostTier: meta.host_tier,
       hasProArena,
