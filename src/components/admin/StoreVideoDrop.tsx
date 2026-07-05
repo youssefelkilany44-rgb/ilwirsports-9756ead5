@@ -17,7 +17,7 @@ export function StoreVideoDrop({
   onUploaded,
   label = "Drop MP4/WEBM (≤50MB) or click to upload",
 }: {
-  getSignedUrl: (ext: string) => Promise<SignedUpload>;
+  getSignedUrl: (ext: string, opts?: { contentType?: string; size?: number }) => Promise<SignedUpload>;
   onUploaded: (asset: { publicUrl: string; name: string }) => void | Promise<void>;
   label?: string;
 }) {
