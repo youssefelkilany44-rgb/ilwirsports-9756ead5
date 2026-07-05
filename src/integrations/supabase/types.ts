@@ -4896,6 +4896,8 @@ export type Database = {
           updated_at: string
           upsell_product_id: string | null
           version_id: string | null
+          video_poster_url: string | null
+          video_url: string | null
         }
         Insert: {
           archived_at?: string | null
@@ -4921,6 +4923,8 @@ export type Database = {
           updated_at?: string
           upsell_product_id?: string | null
           version_id?: string | null
+          video_poster_url?: string | null
+          video_url?: string | null
         }
         Update: {
           archived_at?: string | null
@@ -4946,6 +4950,8 @@ export type Database = {
           updated_at?: string
           upsell_product_id?: string | null
           version_id?: string | null
+          video_poster_url?: string | null
+          video_url?: string | null
         }
         Relationships: [
           {
