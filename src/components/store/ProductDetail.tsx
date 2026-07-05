@@ -405,7 +405,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   fetchPriority="high"
                   decoding="async"
                   className="h-full w-full object-cover"
+                  onLoad={(e) => {
+                    // Dev-only PDP perf benchmark: log hero paint latency
+                    // and gallery lazy-load counts. Zero prod overhead.
+                    if (import.meta.env.DEV && typeof performance !== "undefined") {
+                      const t = performance.now();
+                      const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+                      const since = nav ? Math.round(t - nav.startTime) : Math.round(t);
+                      const lazyImgs = document.querySelectorAll('img[loading="lazy"]').length;
+                      // eslint-disable-next-line no-console
+                      console.info(`[pdp-perf] hero paint ${since}ms · lazy gallery imgs: ${lazyImgs} · natural ${(e.currentTarget as HTMLImageElement).naturalWidth}px`);
+                    }
+                  }}
                 />
+
               ) : (
                 <div className="grid h-full place-items-center">
                   <Sparkles className="h-10 w-10 text-mist" />
