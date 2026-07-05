@@ -333,76 +333,11 @@ export function cardinalFromBearing(deg: number): string {
   return names[Math.round(d / 45) % 8];
 }
 
+// Prayer selection + label logic is shared with PrayerContextPanel — see
+// `src/lib/prayer-next.ts` (DST-safe, mirrors the server getVenuePrayerContext).
+// The chip render itself lives in `NextPrayerLine`.
+import { selectNextPrayer, PRAYER_ENCOURAGEMENT } from "@/lib/prayer-next";
 
-/**
- * Interpret a wall-clock HH:mm on the venue-local day of `refMs` in the
- * supplied IANA `tz` (DST-safe). Falls back to browser-local when no tz.
- * Mirrors the server-side `zonedToUtcMs` used by getVenuePrayerContext.
- */
-function zonedWallToUtcMs(refMs: number, hh: number, mm: number, tz: string | null): number {
-  if (!tz) {
-    const d = new Date(refMs);
-    d.setHours(hh, mm, 0, 0);
-    return d.getTime();
-  }
-  try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz, hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-    }).formatToParts(new Date(refMs));
-    const g = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
-    const y = g("year"), mo = g("month"), d = g("day");
-    const utcGuess = Date.UTC(y, mo - 1, d, hh, mm, 0);
-    const p2 = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz, hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-    }).formatToParts(new Date(utcGuess));
-    const g2 = (t: string) => Number(p2.find((p) => p.type === t)?.value ?? 0);
-    const asIfLocal = Date.UTC(
-      g2("year"), g2("month") - 1, g2("day"),
-      g2("hour") === 24 ? 0 : g2("hour"), g2("minute"), g2("second"),
-    );
-    return utcGuess - (asIfLocal - utcGuess);
-  } catch {
-    const d = new Date(refMs);
-    d.setHours(hh, mm, 0, 0);
-    return d.getTime();
-  }
-}
-
-/**
- * Prayer window relative to a reference time (defaults to now). Anchors to
- * session start when supplied and interprets wall-clock HH:mm in the venue
- * IANA `tz` so early-morning kickoffs and cross-tz users compute correctly.
- */
-function nextPrayer(
-  timings: Record<string, string> | null,
-  reference: Date = new Date(),
-  tz: string | null = null,
-) {
-  if (!timings) return null;
-  const order = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"] as const;
-  for (const name of order) {
-    const t = timings[name];
-    if (!t) continue;
-    const [h, m] = t.split(":").map(Number);
-    const dtMs = zonedWallToUtcMs(reference.getTime(), h, m, tz);
-    if (dtMs > reference.getTime()) {
-      const mins = Math.round((dtMs - reference.getTime()) / 60000);
-      return { name: String(name), at: t, mins };
-    }
-  }
-  return { name: "Fajr", at: timings["Fajr"] ?? "", mins: null as number | null };
-}
-
-const PRAYER_ENCOURAGEMENT: Record<string, string> = {
-  Fajr: "Victory begins with intention.",
-  Dhuhr: "Pause. Reset. Pray.",
-  Asr: "Protect your salah between matches.",
-  Maghrib: "Barakah in discipline.",
-  Isha: "End the day with light.",
-};
 
 // ── Qibla guidance from arrow rotation (Δ in degrees, -180..180) ───────
 function qiblaGuidance(deltaDeg: number): string {
