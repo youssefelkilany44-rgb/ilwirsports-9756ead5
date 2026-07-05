@@ -533,7 +533,13 @@ function CountdownSection({ s }: { s: StorefrontSection }) {
           <p className="mt-1 font-display text-base font-bold text-pearl">{headline}</p>
           <p className="mt-0.5 text-xs text-mist">{sub}</p>
         </div>
-        <div className="flex items-center gap-2 font-mono" aria-live="polite">
+        <div
+          className="flex items-center gap-2 font-mono"
+          role="timer"
+          aria-live="polite"
+          aria-atomic="true"
+          aria-label={`Closes in ${days} days, ${hours} hours, ${mins} minutes`}
+        >
           {[
             { l: "d", v: days },
             { l: "h", v: hours },
@@ -542,6 +548,7 @@ function CountdownSection({ s }: { s: StorefrontSection }) {
           ].map((seg) => (
             <div
               key={seg.l}
+              aria-hidden="true"
               className="min-w-[48px] rounded-xl border border-amber-400/30 bg-onyx/70 px-2.5 py-2 text-center"
             >
               <div className="text-lg font-black text-amber-200 tabular-nums">
