@@ -1852,5 +1852,17 @@ function ReliabilityLegend() {
   );
 }
 
+/**
+ * Admin-only wrapper for the manage-session debug drawer. Renders nothing
+ * for non-staff (the useStaffPermissions hook returns isAdmin=false), so
+ * there is zero UI impact on regular users.
+ */
+function AdminManageSessionDebug({ sessionId }: { sessionId: string }) {
+  const { isAdmin } = useStaffPermissions();
+  if (!isAdmin) return null;
+  return <ManageSessionDebugDrawer sessionId={sessionId} />;
+}
+
+
 
 
