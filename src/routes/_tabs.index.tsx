@@ -1359,6 +1359,9 @@ function DiscoveryFeed() {
         </div>
       </div>
       <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} focusField={focusField} initialReset={initialReset} />
+      <StaffOnly>
+        <DevGpsSimulator />
+      </StaffOnly>
     </>
   );
 }
