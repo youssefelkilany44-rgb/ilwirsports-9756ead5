@@ -40,7 +40,10 @@ export function StoreVideoDrop({
         const ext =
           ((file.name.split(".").pop() || "mp4").toLowerCase().match(/^[a-z0-9]{2,5}$/)?.[0]) ||
           "mp4";
-        const { signedUrl, publicUrl } = await getSignedUrl(ext);
+        const { signedUrl, publicUrl } = await getSignedUrl(ext, {
+          contentType: file.type || "video/mp4",
+          size: file.size,
+        });
         const res = await fetch(signedUrl, {
           method: "PUT",
           body: file,
