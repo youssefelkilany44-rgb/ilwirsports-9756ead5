@@ -375,10 +375,14 @@ function extractHookStack(componentStack: string | null): string[] {
  * → children render instantly with no y-translate.
  */
 function AboveFoldReveal({ children }: { children: React.ReactNode }) {
-  const { reduced } = useMotionPreference();
-  // Tuned for slow devices: tighter stagger (0.035s) + shorter item duration
-  // (0.22s) so the last above-the-fold block settles in <500ms total on a
-  // ~9-child hero. Content is tappable immediately (opacity/transform only).
+  const { reduced: reducedPref } = useMotionPreference();
+  // SSR-safe: first client render must match server (no persisted zustand
+  // store, no matchMedia). Only apply the real preference after mount,
+  // otherwise framer-motion emits different `style` attrs and React logs a
+  // hydration mismatch on the wrapper div.
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => setMounted(true), []);
+  const reduced = mounted ? reducedPref : false;
   const container: Variants = {
     hidden: {},
     show: {
@@ -387,7 +391,6 @@ function AboveFoldReveal({ children }: { children: React.ReactNode }) {
   };
   const item: Variants = reduced
     ? {
-        // Reduced-motion: opacity only, no y-translate, no stagger visible.
         hidden: { opacity: 0 },
         show: { opacity: 1, transition: { duration: 0.12 } },
       }
@@ -410,6 +413,7 @@ function AboveFoldReveal({ children }: { children: React.ReactNode }) {
     </motion.div>
   );
 }
+
 
 function HomeSkeleton() {
   // Mirrors the REAL above-the-fold order in HomePage:
