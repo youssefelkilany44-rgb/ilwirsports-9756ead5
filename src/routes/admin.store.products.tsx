@@ -1463,6 +1463,46 @@ function ProductDetails({ product }: { product: any }) {
         </div>
       </section>
 
+      {product.video_url && (
+        <section>
+          <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">
+            Video cover preview — mobile & desktop
+          </h3>
+          <p className="mt-1 text-[10px] text-emerald-200/40">
+            Exactly what shoppers see: 375px iPhone width and a full desktop card. Poster fallback shown for
+            reduced-motion users; tap the toggle to hear sound.
+          </p>
+          <div className="mt-3 grid gap-4 md:grid-cols-[375px_1fr]">
+            <div>
+              <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/40">Mobile · 375px</p>
+              <div className="w-[375px] max-w-full overflow-hidden rounded-2xl ring-1 ring-emerald-900/40">
+                <ProductVideo
+                  src={product.video_url}
+                  poster={product.video_poster_url ?? null}
+                  title={(product as any).title ?? "Product"}
+                  aspectRatio={(product as any).video_aspect ?? null}
+                  variant="hero"
+                />
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/40">Desktop</p>
+              <div className="w-full overflow-hidden rounded-2xl ring-1 ring-emerald-900/40">
+                <ProductVideo
+                  src={product.video_url}
+                  poster={product.video_poster_url ?? null}
+                  title={(product as any).title ?? "Product"}
+                  aspectRatio={(product as any).video_aspect ?? null}
+                  variant="hero"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+
+
 
 
 
