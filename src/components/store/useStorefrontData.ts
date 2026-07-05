@@ -38,6 +38,11 @@ function normalizeProduct(p: any): StorefrontProduct {
       sku: v.sku ?? null,
     })),
     spin_frames: spin && spin.length > 0 ? spin : null,
+    video_url: typeof p.video_url === "string" && p.video_url.length > 0 ? p.video_url : null,
+    video_poster_url:
+      typeof p.video_poster_url === "string" && p.video_poster_url.length > 0
+        ? p.video_poster_url
+        : null,
     metadata: (p.metadata && typeof p.metadata === "object") ? p.metadata : null,
   };
 }
