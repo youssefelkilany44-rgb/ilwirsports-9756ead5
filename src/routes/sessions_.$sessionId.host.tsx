@@ -55,7 +55,8 @@ import { EmailParticipantsSheet } from "@/components/sessions/EmailParticipantsS
 import { BackButton } from "@/components/navigation/BackButton";
 import FixturesBody from "@/components/sessions/host/FixturesBody";
 import { ArenaLauncher } from "@/components/sessions/host/ArenaLauncher";
-import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
+// HostSurfaceGuideSlot removed — the large "Host Console" block was too heavy.
+// Replaced with a single one-line hint under the active tab (see TAB_HINTS below).
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { VerifiedTick, getVerifiedVariant } from "@/components/identity/VerifiedTick";
 import { PremiumSheet } from "@/components/ui/ilwir/PremiumSheet";
