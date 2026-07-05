@@ -37,6 +37,7 @@ import { track } from "@/lib/analytics";
 import { ProductSpinViewer } from "./ProductSpinViewer";
 import { ProductVideo } from "./ProductVideo";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { DevPdpDebugPanel, useDevNow, reportPdpPerf } from "./DevPdpTools";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
@@ -246,6 +247,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     qc.invalidateQueries({ queryKey: ["storefront", source, "product", slug] });
   }, [variantId, product?.id, qc, source, slug]);
 
+  // CH3: remember the last stock value we ever observed for each variant id.
+  // If a background refetch briefly returns stale/undefined data, the "Only N
+  // left" badge keeps showing the last known number instead of flickering to
+  // empty. When we truly have no reading yet, callers can render a skeleton.
+  const lastKnownStockRef = useRef<Map<string, number>>(new Map());
+
   // Apply admin-authored SEO overrides for title/description only.
   // The Product/Offer JSON-LD is emitted server-side by the route head()
   // (single source of truth) — we intentionally do NOT inject a second one
@@ -406,18 +413,19 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   decoding="async"
                   className="h-full w-full object-cover"
                   onLoad={(e) => {
-                    // Dev-only PDP perf benchmark: log hero paint latency
-                    // and gallery lazy-load counts. Zero prod overhead.
                     if (import.meta.env.DEV && typeof performance !== "undefined") {
-                      const t = performance.now();
+                      const img = e.currentTarget as HTMLImageElement;
                       const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-                      const since = nav ? Math.round(t - nav.startTime) : Math.round(t);
-                      const lazyImgs = document.querySelectorAll('img[loading="lazy"]').length;
-                      // eslint-disable-next-line no-console
-                      console.info(`[pdp-perf] hero paint ${since}ms · lazy gallery imgs: ${lazyImgs} · natural ${(e.currentTarget as HTMLImageElement).naturalWidth}px`);
+                      const since = nav ? Math.round(performance.now() - nav.startTime) : Math.round(performance.now());
+                      reportPdpPerf({ kind: "hero", ms: since, naturalWidth: img.naturalWidth });
+                      const t0 = performance.now();
+                      img.decode?.().then(() => {
+                        reportPdpPerf({ kind: "decode", ms: Math.round(performance.now() - t0), url: img.currentSrc });
+                      }).catch(() => { /* ignore */ });
                     }
                   }}
                 />
+
 
               ) : (
                 <div className="grid h-full place-items-center">
@@ -464,7 +472,21 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       : "ring-border hover:ring-amber-400/40"
                   }`}
                 >
-                  <img src={img.url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                  <img
+                    src={img.url}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover"
+                    onLoad={(e) => {
+                      if (import.meta.env.DEV && typeof performance !== "undefined") {
+                        const el = e.currentTarget as HTMLImageElement;
+                        const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+                        const since = nav ? Math.round(performance.now() - nav.startTime) : Math.round(performance.now());
+                        reportPdpPerf({ kind: "lazy", ms: since, url: el.currentSrc });
+                      }
+                    }}
+                  />
                 </button>
               ))}
             </div>
@@ -557,17 +579,47 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   variant id so React swaps the node the instant the
                   shopper switches size, even if a background refetch is
                   still in flight. === */}
-              {selected && (selected.stock ?? 0) > 0 && (selected.stock ?? 0) < LOW_STOCK_THRESHOLD && (
-                <p
-                  key={selected.id}
-                  aria-live="polite"
-                  className="mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200"
-                >
-                  <Flame className="h-3 w-3" /> Only {selected.stock} left in {[selected.size, selected.color].filter(Boolean).join(" / ") || "this size"}
-                </p>
-              )}
+              {/* === CH2/CH3: real low-stock nudge. Keyed on variant id so
+                  the node swaps the instant the shopper picks a new size.
+                  If the freshest stock is still loading (data === undefined
+                  for this variant), we fall back to the last known value
+                  from lastKnownStockRef, and only show a skeleton when we
+                  truly have no reading yet. === */}
+              {selected && (() => {
+                const liveStock = typeof selected.stock === "number" ? selected.stock : undefined;
+                if (liveStock !== undefined) {
+                  lastKnownStockRef.current.set(selected.id, liveStock);
+                }
+                const known = lastKnownStockRef.current.get(selected.id);
+                const displayStock = liveStock ?? known;
+                const isRefetching = liveStock === undefined && known !== undefined;
+                const sizeLabel = [selected.size, selected.color].filter(Boolean).join(" / ") || "this size";
+
+                if (displayStock === undefined) {
+                  // First-ever read for this variant — show a static skeleton
+                  // so the CTA area doesn't jump when stock finally lands.
+                  return (
+                    <p
+                      key={`${selected.id}-skeleton`}
+                      aria-hidden="true"
+                      className="mt-3 inline-flex h-6 w-40 animate-pulse items-center rounded-full bg-amber-400/10"
+                    />
+                  );
+                }
+                if (displayStock <= 0 || displayStock >= LOW_STOCK_THRESHOLD) return null;
+                return (
+                  <p
+                    key={selected.id}
+                    aria-live="polite"
+                    className={`mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200 ${isRefetching ? "opacity-70" : ""}`}
+                  >
+                    <Flame className="h-3 w-3" /> Only {displayStock} left in {sizeLabel}
+                  </p>
+                );
+              })()}
             </div>
           )}
+
 
 
           {/* XP + reward strip — read-only */}
@@ -1031,6 +1083,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           </div>
         </div>
       )}
+
+      <DevPdpDebugPanel />
     </div>
   );
 }
@@ -1314,27 +1368,27 @@ function normalizeIso(iso: string): string {
   return /[zZ]|[+\-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`;
 }
 function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
-  const [now, setNow] = useState<number>(() => Date.now());
-  useEffect(() => {
-    if (!untilIso) return;
-    const t = window.setInterval(() => setNow(Date.now()), 1_000);
-    return () => window.clearInterval(t);
-  }, [untilIso]);
-  if (!untilIso) return null;
-  const end = Date.parse(normalizeIso(untilIso));
-  if (Number.isNaN(end)) return null;
-  const diffMs = end - now;
-  if (diffMs <= 0) return null;
-  const totalSec = Math.floor(diffMs / 1000);
-  const days = Math.floor(totalSec / 86400);
-  const hours = Math.floor((totalSec % 86400) / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const label =
-    days > 0
+  // useDevNow ticks at 1Hz and honors the dev time-warp control in dev.
+  const now = useDevNow(!!untilIso);
+  const end = untilIso ? Date.parse(normalizeIso(untilIso)) : NaN;
+  const diffMs = Number.isFinite(end) ? end - now : 0;
+  const label = useMemo(() => {
+    if (diffMs <= 0) return "";
+    const totalSec = Math.floor(diffMs / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return days > 0
       ? `${days}d ${pad(hours)}h ${pad(mins)}m`
       : `${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+    // Memoized on label granularity — screen readers only re-announce when
+    // the visible string actually changes (rate-limited to ≤ 1/sec by the
+    // 1Hz tick, and effectively less when only seconds tick within a
+    // "days" bucket).
+  }, [diffMs]);
+  if (!untilIso || !label) return null;
   return (
     <p
       className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-200"
@@ -1347,3 +1401,4 @@ function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
     </p>
   );
 }
+
