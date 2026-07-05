@@ -108,6 +108,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
   const [variantId, setVariantId] = useState<string | null>(null);
   const [activeImage, setActiveImage] = useState<string | null>(null);
+  // 'video' → show video in hero frame; else fall through to spin/image logic.
+  const [mediaFocus, setMediaFocus] = useState<"video" | null>(null);
   const [added, setAdded] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [showGuide, setShowGuide] = useState(false);
