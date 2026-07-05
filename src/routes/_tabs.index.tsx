@@ -750,8 +750,25 @@ function HomePage() {
 
 
 
+      {/* Staff-only: launch the standalone ILWIR Arena (session-independent) */}
+      <StaffOnly>
+        <Link
+          to="/staff/arena"
+          className="mx-3 my-2 flex items-center justify-between gap-3 rounded-3xl border border-white/10 bg-gradient-to-br from-emerald-500/15 via-cyan-500/10 to-fuchsia-500/10 p-4 ring-1 ring-white/10 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+          aria-label="Open ILWIR Arena — staff standalone timer and scoreboard"
+        >
+          <div className="min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-200/80">Staff · Standalone</div>
+            <div className="mt-0.5 text-base font-black text-white">ILWIR Arena (Staff)</div>
+            <div className="mt-0.5 text-xs text-white/70">Timer + scoreboard · no session · works offline</div>
+          </div>
+          <div className="shrink-0 rounded-full bg-emerald-400 px-4 py-2 text-xs font-black uppercase tracking-[0.24em] text-black">Open</div>
+        </Link>
+      </StaffOnly>
+
       {/* Membership spotlight (free users only, flag-gated) */}
       <MembershipHomeSpotlight />
+
 
 
       {/* WhatsApp Communities */}
