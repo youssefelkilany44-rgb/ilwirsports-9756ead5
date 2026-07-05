@@ -1570,14 +1570,34 @@ function PrayerDebugPanel({
       ? `${auth.label} · ${auth.sublabel}`
       : `calculated · ${auth.method?.name}`
     : "—";
+  const estimated = !!prayerTimes?.estimated;
+  const zoneNull = !detail.zone;
+  const inMY = detail.inMalaysia;
+  const fallbackReason = zoneNull
+    ? inMY
+      ? "Inside Malaysia but no nearest-centroid match — using AlAdhan calculated."
+      : "Outside Malaysia/Singapore — using AlAdhan calculated (no official authority)."
+    : estimated
+      ? "JAKIM/MUIS unreachable — showing AlAdhan calculated as estimated."
+      : null;
+  // JAKIM ihtiyati (precaution) minutes commonly applied on top of raw
+  // astronomical calculation. AlAdhan does NOT apply these, which is why
+  // estimated times can be 1–5 min earlier than official JAKIM.
+  const IHTIYATI: Record<string, number> = { Subuh: 0, Syuruk: -1, Zohor: 2, Asar: 2, Maghrib: 1, Isyak: 2 };
+  const ihtiyatiStr = Object.entries(IHTIYATI).map(([k, v]) => `${k} ${v >= 0 ? "+" : ""}${v}`).join(" · ");
+  const nowIso = new Date().toISOString();
   const lines = [
     `coords: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`,
     `in Malaysia: ${detail.inMalaysia} · in Singapore: ${detail.inSingapore}`,
     `JAKIM zone: ${detail.zone?.code ?? "—"}${detail.zone?.name ? ` (${detail.zone.name})` : ""}`,
     `centroid distance: ${detail.distanceKm != null ? `${detail.distanceKm.toFixed(2)} km` : "—"}`,
     `authority: ${authStr}`,
-    `estimated: ${!!prayerTimes?.estimated}`,
+    `estimated: ${estimated}`,
     `tz: ${prayerTimes?.timezone ?? "—"} · date: ${prayerTimes?.date ?? "—"}`,
+    `fetchedAt: ${prayerTimes?.fetchedAt ? new Date(prayerTimes.fetchedAt).toISOString() : "—"}`,
+    `now: ${nowIso}`,
+    ...(fallbackReason ? [`fallback: ${fallbackReason}`] : []),
+    ...(estimated ? [`ihtiyati (JAKIM, minutes): ${ihtiyatiStr}`] : []),
   ];
   const onCopy = async () => {
     try {
@@ -1585,6 +1605,40 @@ function PrayerDebugPanel({
       toast.success("Debug details copied.");
     } catch {
       toast.error("Couldn't copy — clipboard blocked.");
+    }
+  };
+  const onDownload = () => {
+    try {
+      const payload = {
+        coords,
+        inMalaysia: detail.inMalaysia,
+        inSingapore: detail.inSingapore,
+        zone: detail.zone ?? null,
+        centroidDistanceKm: detail.distanceKm ?? null,
+        authority: auth ?? null,
+        estimated,
+        fallbackReason,
+        ihtiyatiMinutes: estimated ? IHTIYATI : null,
+        timezone: prayerTimes?.timezone ?? null,
+        date: prayerTimes?.date ?? null,
+        fetchedAt: prayerTimes?.fetchedAt
+          ? new Date(prayerTimes.fetchedAt).toISOString()
+          : null,
+        exportedAt: nowIso,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `prayer-debug-${Date.now()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Couldn't download debug JSON.");
     }
   };
   return (
@@ -1597,14 +1651,33 @@ function PrayerDebugPanel({
         <div className="font-semibold text-pearl">
           Prayer debug{fetching ? " · refreshing…" : ""}
         </div>
-        <button
-          type="button"
-          onClick={onCopy}
-          className="rounded border border-mist/30 px-2 py-0.5 text-[9px] uppercase tracking-wider text-mist hover:border-gold hover:text-gold"
-        >
-          Copy
-        </button>
+        <div className="flex gap-1">
+          <button
+            type="button"
+            onClick={onCopy}
+            className="rounded border border-mist/30 px-2 py-0.5 text-[9px] uppercase tracking-wider text-mist hover:border-gold hover:text-gold"
+          >
+            Copy
+          </button>
+          <button
+            type="button"
+            onClick={onDownload}
+            className="rounded border border-mist/30 px-2 py-0.5 text-[9px] uppercase tracking-wider text-mist hover:border-gold hover:text-gold"
+          >
+            Download JSON
+          </button>
+        </div>
       </div>
+      {fallbackReason && (
+        <div className="mt-1 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
+          ⚠ Fallback: {fallbackReason}
+        </div>
+      )}
+      {estimated && (
+        <div className="mt-1 rounded border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[10px] text-sky-200">
+          ℹ Estimated — JAKIM ihtiyati not applied. Typical offsets: {ihtiyatiStr} min. This explains the 1–5 min difference vs official.
+        </div>
+      )}
       {lines.map((l, i) => (
         <div key={i}>{l}</div>
       ))}
