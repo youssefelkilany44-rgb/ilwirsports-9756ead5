@@ -50,19 +50,13 @@ import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
 import { brandedUrl } from "@/lib/routes";
 import { ShareLinkPreviewModal } from "@/components/share/ShareLinkPreviewModal";
 import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
+import { fmt, ensureAC, fireBuzzer, ArenaDigits } from "@/lib/arena-engine";
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
   component: ArenaPage,
 });
 
 type ArenaState = Awaited<ReturnType<typeof getArenaState>>;
-
-function fmt(sec: number) {
-  const s = Math.max(0, sec | 0);
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${m}:${r.toString().padStart(2, "0")}`;
-}
 
 /** Tennis/Padel point display: 0/15/30/40/Ad/Game from raw point taps. */
 function renderTennisPoint(mine: number, theirs: number): string {
