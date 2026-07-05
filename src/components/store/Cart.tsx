@@ -421,3 +421,36 @@ function MemberSavingsRow({ subtotalCents, currency }: { subtotalCents: number; 
     </div>
   );
 }
+
+function FreeShipBar({
+  subtotalCents,
+  freeAboveCents,
+  currency,
+}: {
+  subtotalCents: number;
+  freeAboveCents: number | null;
+  currency: string;
+}) {
+  if (!freeAboveCents || freeAboveCents <= 0) return null;
+  const pct = Math.min(100, Math.round((subtotalCents / freeAboveCents) * 100));
+  const reached = subtotalCents >= freeAboveCents;
+  const remaining = Math.max(0, freeAboveCents - subtotalCents);
+  return (
+    <div className="mb-2 rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-2.5">
+      <div className="flex items-center justify-between text-[11px]">
+        <span className="font-semibold text-emerald-200">
+          {reached ? "🎉 Free shipping unlocked" : "Free shipping"}
+        </span>
+        <span className="font-mono text-pearl/70">
+          {reached ? "" : `Add ${new Intl.NumberFormat("en-MY", { style: "currency", currency }).format(remaining / 100)} more`}
+        </span>
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-onyx">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-gold transition-[width] duration-500"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
