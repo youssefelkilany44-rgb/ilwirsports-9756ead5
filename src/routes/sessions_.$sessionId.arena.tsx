@@ -899,6 +899,13 @@ function ArenaInner({
       <span className="sr-only" role="status" aria-live="polite">
         {isResyncing ? "Resyncing live state" : srMessage}
       </span>
+      {/* Persistent corner brand mark — so every filmed clip/photo of the
+          Arena carries the ILWIR /play watermark. */}
+      <ArenaPlayMark
+        variant="corner"
+        reducedMotion={reducedMotion}
+        className="pointer-events-none fixed bottom-3 right-3 z-40"
+      />
       {/* Live announcer — score, buzzer, and minute-level timer changes. */}
       <ArenaLiveAnnouncer
         leftLabel={state?.left_label ?? "Team A"}
