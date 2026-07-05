@@ -40,11 +40,13 @@ function ProductsPage() {
   const list = useServerFn(listProducts);
   const upsert = useServerFn(upsertProduct);
   const del = useServerFn(deleteProduct);
+  const publishContent = useServerFn(publishProductContent);
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({ queryKey: ["admin-products"], queryFn: () => list() });
   const [editing, setEditing] = useState<any | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [auditFor, setAuditFor] = useState<{ id: string; title: string } | null>(null);
 
   const save = useMutation({
     mutationFn: (v: any) => upsert({ data: v }),
