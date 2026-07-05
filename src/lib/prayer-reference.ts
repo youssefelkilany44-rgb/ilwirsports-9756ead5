@@ -132,60 +132,127 @@ export function localDateInTz(d: Date, tz: string): string {
 //
 // Zone codes are the official JAKIM e-Solat codes documented at
 // https://www.e-solat.gov.my/ (used as the `zone` query parameter of the
-// public takwimsolat endpoint).
+// public takwimsolat endpoint). Each zone has a representative CENTROID
+// (lat/lng) of its main gazetted area; resolveJakimZone picks the NEAREST
+// centroid so every Malaysian coordinate maps to a real gazetted zone
+// (no more null → silently calculated).
 
 export type JakimZone = { code: string; name: string };
 
-const JAKIM_ZONE_BOXES: Array<{ box: Box; zone: JakimZone }> = [
-  // ── Tight metro boxes (highest priority) ──────────────────────────────
-  // Wilayah Persekutuan: Kuala Lumpur, Putrajaya (tight KL/PJ metro).
-  { box: { latMin: 2.95, latMax: 3.28, lngMin: 101.55, lngMax: 101.85 }, zone: { code: "WLY01", name: "Kuala Lumpur & Putrajaya" } },
-  // WP Labuan (island).
-  { box: { latMin: 5.2, latMax: 5.42, lngMin: 115.15, lngMax: 115.32 }, zone: { code: "WLY02", name: "Labuan" } },
-  // Johor Bahru / Kota Tinggi / Kulai (JHR02). latMin=1.48 to exclude Singapore.
-  { box: { latMin: 1.48, latMax: 2.05, lngMin: 103.3, lngMax: 104.35 }, zone: { code: "JHR02", name: "Johor Bahru, Kota Tinggi, Kulai" } },
-  // Melaka (metro).
-  { box: { latMin: 2.05, latMax: 2.5, lngMin: 102.05, lngMax: 102.55 }, zone: { code: "MLK01", name: "Seluruh Negeri Melaka" } },
-  // N. Sembilan Seremban (NGS02).
-  { box: { latMin: 2.6, latMax: 2.9, lngMin: 101.85, lngMax: 102.15 }, zone: { code: "NGS02", name: "Seremban, Kuala Pilah, Port Dickson, Rembau" } },
-  // Perak Ipoh metro (PRK01/02 area).
-  { box: { latMin: 4.4, latMax: 4.75, lngMin: 100.95, lngMax: 101.25 }, zone: { code: "PRK01", name: "Tapah, Slim River, Tanjung Malim" } },
-  // Kedah Alor Setar metro.
-  { box: { latMin: 5.95, latMax: 6.35, lngMin: 100.2, lngMax: 100.5 }, zone: { code: "KDH01", name: "Kota Setar, Kubang Pasu, Pokok Sena" } },
-  // Pulau Pinang metro.
-  { box: { latMin: 5.15, latMax: 5.55, lngMin: 100.15, lngMax: 100.55 }, zone: { code: "PNG01", name: "Seluruh Negeri Pulau Pinang" } },
-  // Kelantan Kota Bharu metro.
-  { box: { latMin: 5.9, latMax: 6.35, lngMin: 101.9, lngMax: 102.4 }, zone: { code: "KTN01", name: "Kota Bharu, Bachok, Pasir Puteh & near districts" } },
-  // Terengganu Kuala Terengganu metro.
-  { box: { latMin: 5.15, latMax: 5.5, lngMin: 102.95, lngMax: 103.25 }, zone: { code: "TRG01", name: "Kuala Terengganu, Marang, Kuala Nerus" } },
-  // Pahang Kuantan metro.
-  { box: { latMin: 3.7, latMax: 4.05, lngMin: 103.15, lngMax: 103.5 }, zone: { code: "PHG01", name: "Pulau Tioman & Kuantan area" } },
-  // Perlis (whole state — small).
-  { box: { latMin: 6.35, latMax: 6.75, lngMin: 100.05, lngMax: 100.35 }, zone: { code: "PLS01", name: "Kangar, Padang Besar, Arau" } },
-  // Sabah Kota Kinabalu metro.
-  { box: { latMin: 5.85, latMax: 6.15, lngMin: 116.0, lngMax: 116.2 }, zone: { code: "SBH07", name: "Kota Kinabalu, Ranau, Kota Belud, Tuaran, Penampang, Papar, Putatan" } },
-  // Sarawak Kuching metro.
-  { box: { latMin: 1.4, latMax: 1.65, lngMin: 110.25, lngMax: 110.5 }, zone: { code: "SWK07", name: "Serian, Simunjan, Samarahan, Sebuyau, Meludam, Kuching, Bau, Lundu, Sematan" } },
+type ZoneEntry = { code: string; name: string; lat: number; lng: number };
 
-  // NOTE: state-wide and country-wide fallback boxes were intentionally
-  // REMOVED. A broad state or country coordinate box does NOT prove a venue
-  // sits inside a specific gazetted JAKIM zone — assigning e.g. `SGR01` to
-  // every peninsular coordinate would silently show wrong official times
-  // for anyone outside the Klang Valley. Unmapped coordinates now return
-  // null and the composer falls back to a CALCULATED reference (never
-  // labelled "official JAKIM"). Add new boxes only when tight enough that
-  // membership implies the zone.
+const JAKIM_ZONES: ZoneEntry[] = [
+  // ── Johor (JHR01–04) ────────────────────────────────────────────────
+  { code: "JHR01", name: "Pulau Aur, Pulau Pemanggil",                                   lat: 2.4667, lng: 104.5167 },
+  { code: "JHR02", name: "Johor Bahru, Kota Tinggi, Kulai",                               lat: 1.7500, lng: 103.7500 },
+  { code: "JHR03", name: "Kluang, Pontian",                                               lat: 2.0290, lng: 103.3186 },
+  { code: "JHR04", name: "Batu Pahat, Muar, Segamat, Gemas Johor, Tangkak",              lat: 2.0400, lng: 102.5700 },
+  // ── Kedah (KDH01–07) ────────────────────────────────────────────────
+  { code: "KDH01", name: "Kota Setar, Kubang Pasu, Pokok Sena",                          lat: 6.1200, lng: 100.3600 },
+  { code: "KDH02", name: "Kuala Muda, Yan, Pendang",                                     lat: 5.6500, lng: 100.4800 },
+  { code: "KDH03", name: "Padang Terap, Sik",                                            lat: 5.9800, lng: 100.7500 },
+  { code: "KDH04", name: "Baling",                                                       lat: 5.6800, lng: 100.9200 },
+  { code: "KDH05", name: "Bandar Baharu, Kulim",                                         lat: 5.3600, lng: 100.5600 },
+  { code: "KDH06", name: "Langkawi",                                                     lat: 6.3500, lng: 99.8000 },
+  { code: "KDH07", name: "Puncak Gunung Jerai",                                          lat: 5.7900, lng: 100.4300 },
+  // ── Kelantan (KTN01–02) ─────────────────────────────────────────────
+  { code: "KTN01", name: "Kota Bharu, Bachok, Pasir Puteh, Tumpat, Pasir Mas, Tanah Merah, Machang, Kuala Krai, Mukim Chiku", lat: 6.1300, lng: 102.2500 },
+  { code: "KTN02", name: "Gua Musang (daerah Galas dan Bertam), Jeli, Jajahan Kecil Lojing",                                  lat: 4.8800, lng: 101.9600 },
+  // ── Melaka (MLK01) ──────────────────────────────────────────────────
+  { code: "MLK01", name: "Seluruh Negeri Melaka",                                        lat: 2.2000, lng: 102.2500 },
+  // ── Negeri Sembilan (NGS01–02) ──────────────────────────────────────
+  { code: "NGS01", name: "Tampin, Jempol",                                               lat: 2.9500, lng: 102.2300 },
+  { code: "NGS02", name: "Jelebu, Kuala Pilah, Rembau, Port Dickson, Seremban",          lat: 2.7300, lng: 101.9400 },
+  // ── Pahang (PHG01–06) ───────────────────────────────────────────────
+  { code: "PHG01", name: "Pulau Tioman",                                                 lat: 2.7900, lng: 104.1700 },
+  { code: "PHG02", name: "Kuantan, Pekan, Rompin, Muadzam Shah",                         lat: 3.8100, lng: 103.3200 },
+  { code: "PHG03", name: "Jerantut, Temerloh, Maran, Bera, Chenor, Jengka",              lat: 3.7500, lng: 102.5000 },
+  { code: "PHG04", name: "Bentong, Lipis, Raub",                                         lat: 3.5200, lng: 101.9100 },
+  { code: "PHG05", name: "Genting Sempah, Janda Baik, Bukit Tinggi",                     lat: 3.3800, lng: 101.7900 },
+  { code: "PHG06", name: "Cameron Highlands, Genting Highlands, Bukit Fraser",           lat: 4.4700, lng: 101.3800 },
+  // ── Perak (PRK01–07) ────────────────────────────────────────────────
+  // PRK01 = Tapah/Slim River/Tanjung Malim highlands (NOT Ipoh — Ipoh is PRK02).
+  { code: "PRK01", name: "Tapah, Slim River, Tanjung Malim",                             lat: 3.6800, lng: 101.5200 },
+  { code: "PRK02", name: "Ipoh, Batu Gajah, Kampar, Sungai Siput",                       lat: 4.5975, lng: 101.0901 },
+  { code: "PRK03", name: "Lenggong, Pengkalan Hulu, Grik",                               lat: 5.4200, lng: 100.9700 },
+  { code: "PRK04", name: "Temengor, Belum",                                              lat: 5.5300, lng: 101.3500 },
+  { code: "PRK05", name: "Kg Gajah, Teluk Intan, Bagan Datuk, Seri Iskandar, Beruas, Parit, Lumut, Sitiawan, Pulau Pangkor", lat: 4.2000, lng: 100.9000 },
+  { code: "PRK06", name: "Selama, Taiping, Bagan Serai, Parit Buntar",                   lat: 4.8500, lng: 100.7400 },
+  { code: "PRK07", name: "Bukit Larut",                                                  lat: 4.8600, lng: 100.7900 },
+  // ── Perlis (PLS01) ──────────────────────────────────────────────────
+  { code: "PLS01", name: "Kangar, Padang Besar, Arau",                                   lat: 6.4400, lng: 100.2000 },
+  // ── Pulau Pinang (PNG01) ────────────────────────────────────────────
+  { code: "PNG01", name: "Seluruh Negeri Pulau Pinang",                                  lat: 5.4100, lng: 100.3300 },
+  // ── Sabah (SBH01–09) ────────────────────────────────────────────────
+  { code: "SBH01", name: "Sandakan Timur (Bahagian Sandakan)",                           lat: 5.8400, lng: 118.1200 },
+  { code: "SBH02", name: "Beluran, Telupid, Pinangah, Terusan, Kuamut",                  lat: 5.5800, lng: 117.3500 },
+  { code: "SBH03", name: "Lahad Datu, Silabukan, Kunak, Sahabat, Semporna, Tungku",      lat: 4.9500, lng: 118.3300 },
+  { code: "SBH04", name: "Bandar Tawau, Balong, Merotai, Kalabakan",                     lat: 4.2500, lng: 117.8900 },
+  { code: "SBH05", name: "Kudat, Kota Marudu, Pitas, Pulau Banggi",                      lat: 6.8800, lng: 116.8400 },
+  { code: "SBH06", name: "Gunung Kinabalu",                                              lat: 6.0750, lng: 116.5580 },
+  { code: "SBH07", name: "Kota Kinabalu, Ranau, Kota Belud, Tuaran, Penampang, Papar, Putatan", lat: 5.9800, lng: 116.0700 },
+  { code: "SBH08", name: "Pensiangan, Keningau, Tambunan, Nabawan",                      lat: 5.3400, lng: 116.1600 },
+  { code: "SBH09", name: "Beaufort, Kuala Penyu, Sipitang, Tenom, Long Pa Sia, Membakut, Weston", lat: 5.3500, lng: 115.7500 },
+  // ── Sarawak (SWK01–09) ──────────────────────────────────────────────
+  { code: "SWK01", name: "Limbang, Lawas, Sundar, Trusan",                               lat: 4.7500, lng: 115.0100 },
+  { code: "SWK02", name: "Miri, Niah, Bekenu, Sibuti, Marudi",                           lat: 4.4000, lng: 113.9900 },
+  { code: "SWK03", name: "Pandan, Belaga, Suai, Tatau, Sebauh, Bintulu",                 lat: 3.1700, lng: 113.0400 },
+  { code: "SWK04", name: "Sibu, Mukah, Dalat, Song, Igan, Oya, Balingian, Kanowit, Kapit", lat: 2.3000, lng: 111.8200 },
+  { code: "SWK05", name: "Sarikei, Matu, Julau, Rajang, Daro, Bintangor, Belawai",       lat: 2.1200, lng: 111.5200 },
+  { code: "SWK06", name: "Lubok Antu, Sri Aman, Roban, Debak, Kabong, Lingga, Engkelili, Betong, Spaoh, Pusa, Saratok", lat: 1.2400, lng: 111.4600 },
+  { code: "SWK07", name: "Serian, Simunjan, Samarahan, Sebuyau, Meludam",                lat: 1.1700, lng: 110.5700 },
+  { code: "SWK08", name: "Kuching, Bau, Lundu, Sematan",                                 lat: 1.5500, lng: 110.3400 },
+  { code: "SWK09", name: "Zon Khas (Kampung Patarikan)",                                 lat: 1.5600, lng: 110.7100 },
+  // ── Selangor (SGR01–03) ─────────────────────────────────────────────
+  { code: "SGR01", name: "Gombak, Petaling, Sepang, Hulu Langat, Hulu Selangor, S.Alam", lat: 3.0700, lng: 101.5200 },
+  { code: "SGR02", name: "Kuala Selangor, Sabak Bernam",                                 lat: 3.5500, lng: 101.2500 },
+  { code: "SGR03", name: "Klang, Kuala Langat",                                          lat: 3.0400, lng: 101.4400 },
+  // ── Terengganu (TRG01–04) ───────────────────────────────────────────
+  { code: "TRG01", name: "Kuala Terengganu, Marang, Kuala Nerus",                        lat: 5.3300, lng: 103.1400 },
+  { code: "TRG02", name: "Besut, Setiu",                                                 lat: 5.7600, lng: 102.5500 },
+  { code: "TRG03", name: "Hulu Terengganu",                                              lat: 5.0700, lng: 102.7700 },
+  { code: "TRG04", name: "Dungun, Kemaman",                                              lat: 4.4600, lng: 103.4200 },
+  // ── Wilayah Persekutuan (WLY01–02) ──────────────────────────────────
+  { code: "WLY01", name: "Kuala Lumpur, Putrajaya",                                      lat: 3.1400, lng: 101.6900 },
+  { code: "WLY02", name: "Labuan",                                                       lat: 5.2800, lng: 115.2400 },
 ];
 
+/** Malaysia national bounding box (peninsular + Borneo). Includes an
+ * exclusion for Singapore to keep SG coordinates out of the JAKIM path. */
+function isInMalaysia(lat: number, lng: number): boolean {
+  const peninsular = lat >= 0.8 && lat <= 7.5 && lng >= 99 && lng <= 105.5;
+  const borneo = lat >= -0.5 && lat <= 8 && lng >= 109 && lng <= 120;
+  if (!peninsular && !borneo) return false;
+  // Singapore geofence — MUIS handles these, never JAKIM.
+  if (lat >= 1.15 && lat <= 1.47 && lng >= 103.5 && lng <= 104.1) return false;
+  return true;
+}
+
+function haversineKm(aLat: number, aLng: number, bLat: number, bLng: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(bLat - aLat);
+  const dLng = toRad(bLng - aLng);
+  const s = Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+}
 
 /**
- * Returns the JAKIM zone whose bounding box contains the coordinate, or
- * null when no mapped zone matches. Never guesses. Callers must treat null
- * as "official Malaysia zone not resolved" and fall back to calculated.
+ * Returns the JAKIM zone whose CENTROID is nearest to the coordinate,
+ * or null when the coordinate is outside Malaysia's national bbox (or
+ * inside the Singapore exclusion). Every Malaysian venue now maps to a
+ * real gazetted zone — no more silent nulls.
  */
 export function resolveJakimZone(lat: number, lng: number): JakimZone | null {
-  const match = JAKIM_ZONE_BOXES.find((z) => inBox(lat, lng, z.box));
-  return match?.zone ?? null;
+  if (!isInMalaysia(lat, lng)) return null;
+  let best: ZoneEntry | null = null;
+  let bestDist = Infinity;
+  for (const z of JAKIM_ZONES) {
+    const d = haversineKm(lat, lng, z.lat, z.lng);
+    if (d < bestDist) { bestDist = d; best = z; }
+  }
+  return best ? { code: best.code, name: best.name } : null;
 }
 
 // ── Batch 1D+ · Singapore MUIS resolver ────────────────────────────────
@@ -195,6 +262,12 @@ export function resolveJakimZone(lat: number, lng: number): JakimZone | null {
 export function isLikelySingapore(lat: number, lng: number): boolean {
   return lat >= 1.15 && lat <= 1.47 && lng >= 103.5 && lng <= 104.1;
 }
+
+/** Exposed for internal callers that need the Malaysia bbox check. */
+export function isLikelyMalaysia(lat: number, lng: number): boolean {
+  return isInMalaysia(lat, lng);
+}
+
 
 // ── Pure helpers for Malaysia duration-response day selection ──────────
 // e-Solat returns rows shaped like `{ date: "01-Jan-2025", fajr, ... }` when
