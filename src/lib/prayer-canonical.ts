@@ -133,6 +133,7 @@ export async function getCanonicalPrayerTimes(input: {
     date: result.date,
     authority: result.authority,
     fetchedAt: result.fetchedAt,
+    ...((result as any).estimated ? { estimated: true } : {}),
   };
 }
 
