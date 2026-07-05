@@ -305,6 +305,7 @@ import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/em
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LeaguesLeagueIdRegisterSeasonIdRouteImport } from './routes/leagues.$leagueId.register.$seasonId'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
+import { Route as ApiPublicHooksWishlistAlertsRouteImport } from './routes/api/public/hooks/wishlist-alerts'
 import { Route as ApiPublicHooksWeeklyRecapRouteImport } from './routes/api/public/hooks/weekly-recap'
 import { Route as ApiPublicHooksWeatherCheckRouteImport } from './routes/api/public/hooks/weather-check'
 import { Route as ApiPublicHooksVenueCoverageSnapshotRouteImport } from './routes/api/public/hooks/venue-coverage-snapshot'
@@ -1865,6 +1866,12 @@ const ApiPublicWebhooksHitpayRoute = ApiPublicWebhooksHitpayRouteImport.update({
   path: '/api/public/webhooks/hitpay',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksWishlistAlertsRoute =
+  ApiPublicHooksWishlistAlertsRouteImport.update({
+    id: '/api/public/hooks/wishlist-alerts',
+    path: '/api/public/hooks/wishlist-alerts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksWeeklyRecapRoute =
   ApiPublicHooksWeeklyRecapRouteImport.update({
     id: '/api/public/hooks/weekly-recap',
@@ -2394,6 +2401,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
+  '/api/public/hooks/wishlist-alerts': typeof ApiPublicHooksWishlistAlertsRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/leagues/$leagueId/register/$seasonId': typeof LeaguesLeagueIdRegisterSeasonIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -2723,6 +2731,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
+  '/api/public/hooks/wishlist-alerts': typeof ApiPublicHooksWishlistAlertsRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/leagues/$leagueId/register/$seasonId': typeof LeaguesLeagueIdRegisterSeasonIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -3059,6 +3068,7 @@ export interface FileRoutesById {
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
+  '/api/public/hooks/wishlist-alerts': typeof ApiPublicHooksWishlistAlertsRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/leagues/$leagueId/register/$seasonId': typeof LeaguesLeagueIdRegisterSeasonIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -3394,6 +3404,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
     | '/api/public/hooks/weekly-recap'
+    | '/api/public/hooks/wishlist-alerts'
     | '/api/public/webhooks/hitpay'
     | '/leagues/$leagueId/register/$seasonId'
     | '/lovable/email/auth/preview'
@@ -3723,6 +3734,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
     | '/api/public/hooks/weekly-recap'
+    | '/api/public/hooks/wishlist-alerts'
     | '/api/public/webhooks/hitpay'
     | '/leagues/$leagueId/register/$seasonId'
     | '/lovable/email/auth/preview'
@@ -4058,6 +4070,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
     | '/api/public/hooks/weekly-recap'
+    | '/api/public/hooks/wishlist-alerts'
     | '/api/public/webhooks/hitpay'
     | '/leagues/$leagueId/register/$seasonId'
     | '/lovable/email/auth/preview'
@@ -4228,6 +4241,7 @@ export interface RootRouteChildren {
   ApiPublicHooksVenueCoverageSnapshotRoute: typeof ApiPublicHooksVenueCoverageSnapshotRoute
   ApiPublicHooksWeatherCheckRoute: typeof ApiPublicHooksWeatherCheckRoute
   ApiPublicHooksWeeklyRecapRoute: typeof ApiPublicHooksWeeklyRecapRoute
+  ApiPublicHooksWishlistAlertsRoute: typeof ApiPublicHooksWishlistAlertsRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -6318,6 +6332,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksHitpayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/wishlist-alerts': {
+      id: '/api/public/hooks/wishlist-alerts'
+      path: '/api/public/hooks/wishlist-alerts'
+      fullPath: '/api/public/hooks/wishlist-alerts'
+      preLoaderRoute: typeof ApiPublicHooksWishlistAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/weekly-recap': {
       id: '/api/public/hooks/weekly-recap'
       path: '/api/public/hooks/weekly-recap'
@@ -7337,6 +7358,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksVenueCoverageSnapshotRoute,
   ApiPublicHooksWeatherCheckRoute: ApiPublicHooksWeatherCheckRoute,
   ApiPublicHooksWeeklyRecapRoute: ApiPublicHooksWeeklyRecapRoute,
+  ApiPublicHooksWishlistAlertsRoute: ApiPublicHooksWishlistAlertsRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,

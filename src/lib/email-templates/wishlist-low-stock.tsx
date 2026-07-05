@@ -18,7 +18,7 @@ export interface WishlistLowStockProps {
 const Email: React.FC<WishlistLowStockProps> = ({ productTitle, productUrl, stockLeft, newPrice, unsubscribeUrl }) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>Only {stockLeft} left of {productTitle}.</Preview>
+    <Preview>{`Only ${stockLeft} left of ${productTitle}.`}</Preview>
     <Body style={s.body}>
       <Container style={s.container}>
         <Text style={s.eyebrow}>Running low</Text>
