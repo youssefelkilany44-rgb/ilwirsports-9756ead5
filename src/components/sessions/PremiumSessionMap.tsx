@@ -10,6 +10,7 @@ import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import type { PrayerMethod } from "@/lib/prayer-reference";
 import { getCanonicalPrayerTimes } from "@/lib/prayer-canonical";
+import { NextPrayerLine } from "@/components/sessions/NextPrayerLine";
 import {
   EMPTY_VENUE_DRAFT,
   getVenueDirectionsLink,
