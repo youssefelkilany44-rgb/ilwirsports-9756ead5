@@ -129,11 +129,29 @@ const EditInput = z
         lat: z.number().min(-90).max(90).nullable().optional(),
         lng: z.number().min(-180).max(180).nullable().optional(),
         capacity: z.number().int().min(2).max(200).optional(),
+        // Server clamps + validates fee amounts; client value is never trusted.
         fee_cents: z.number().int().min(0).max(100000).optional(),
         min_skill: z
           .enum(["beginner", "intermediate", "advanced", "pro"])
           .nullable()
           .optional(),
+        // Format group
+        game_template: z
+          .enum(["casual", "king_stay", "league", "mini_playoff"])
+          .nullable()
+          .optional(),
+        play_format: z
+          .string()
+          .trim()
+          .regex(/^[0-9]{1,2}v[0-9]{1,2}$/i, "Invalid play format")
+          .nullable()
+          .optional(),
+        min_games_per_team: z.number().int().min(1).max(50).nullable().optional(),
+        include_host: z.boolean().optional(),
+        // Community group
+        gender: z.enum(["any", "male", "female", "mixed", "men", "women"]).optional(),
+        photographer: z.boolean().optional(),
+        recurrence_rule: z.string().trim().max(200).nullable().optional(),
       })
       .refine((p) => Object.keys(p).length > 0, "No fields to update"),
   });
