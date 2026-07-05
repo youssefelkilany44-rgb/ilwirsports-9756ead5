@@ -612,13 +612,17 @@ function PremiumSessionCardImpl({
           <p className="flex items-center gap-2">
             <span className="font-semibold text-pearl/80">{s.sports?.name ?? "Sport"}</span>
             <span className="text-mist/60">·</span>
-            <span className="inline-flex min-w-0 flex-1 items-center gap-1 truncate" aria-label={`Location ${venueName}`}>
+            <span className="inline-flex min-w-0 flex-1 items-center gap-1 truncate" aria-label={`Location ${venueName}${s.city ? `, ${s.city}` : ""}`}>
               <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
-              <span className="truncate font-medium text-pearl/90">{venueName}</span>
+              <span className="truncate font-medium text-pearl/90">
+                {venueName}
+                {s.city ? <span className="text-mist/70"> · {s.city}</span> : null}
+              </span>
               {s.venue_badge ? (
                 <VenueBadgeChip kind={s.venue_badge} className="ml-1 shrink-0" />
               ) : null}
             </span>
+
             <Link
               to="/sessions/map"
               search={{ focus: s.id, mode: "discover" } as any}
