@@ -31,6 +31,29 @@ export const Route = createFileRoute("/checkout/guest")({
   component: GuestCheckoutPage,
 });
 
+const CART_KEY = "ilwir_guest_cart";
+type CartLine = { variant_id: string; quantity: number; title?: string; variant_label?: string };
+
+function readLocalCart(): CartLine[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(CART_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter((l) => l && typeof l.variant_id === "string" && Number.isFinite(l.quantity))
+      .slice(0, 20);
+  } catch {
+    return [];
+  }
+}
+function writeLocalCart(lines: CartLine[]) {
+  try {
+    window.localStorage.setItem(CART_KEY, JSON.stringify(lines));
+  } catch {}
+}
+
 function GuestCheckoutPage() {
   const { variant, qty, slug } = Route.useSearch();
   const nav = useNavigate();
@@ -41,6 +64,10 @@ function GuestCheckoutPage() {
   const [city, setCity] = useState("");
   const [postcode, setPostcode] = useState("");
   const [country, setCountry] = useState("Malaysia");
+  const [cart, setCart] = useState<CartLine[]>(() => {
+    if (variant) return [{ variant_id: variant, quantity: Math.max(1, qty ?? 1) }];
+    return readLocalCart();
+  });
   const [pay, setPay] = useState<
     { url: string; id: string; mode: "sandbox" | "live"; order_id: string; guest_token: string } | null
   >(null);
@@ -48,15 +75,26 @@ function GuestCheckoutPage() {
   const fetchProduct = useServerFn(getProduct);
   const productQ = useQuery({
     queryKey: ["guest-checkout-product", slug],
-    enabled: !!slug,
+    enabled: !!slug && cart.length === 1,
     queryFn: () => fetchProduct({ data: { slug: slug! } }),
     staleTime: 60_000,
   });
 
   const items = useMemo(
-    () => (variant ? [{ variant_id: variant, quantity: Math.max(1, qty ?? 1) }] : []),
-    [variant, qty],
+    () => cart.map((l) => ({ variant_id: l.variant_id, quantity: Math.max(1, Math.min(20, l.quantity)) })),
+    [cart],
   );
+
+  const updateQty = (variant_id: string, delta: number) => {
+    setCart((prev) => {
+      const next = prev
+        .map((l) => (l.variant_id === variant_id ? { ...l, quantity: Math.max(0, l.quantity + delta) } : l))
+        .filter((l) => l.quantity > 0);
+      if (!variant) writeLocalCart(next);
+      return next;
+    });
+  };
+
 
   const create = useServerFn(createGuestOrder);
   const start = useServerFn(startHitpayGuestCheckout);
