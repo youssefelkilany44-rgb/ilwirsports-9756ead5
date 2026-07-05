@@ -42,10 +42,12 @@ async function loadSessionMeta(
   sport: string | null;
   sport_id: string | null;
   flex_match_id: string | null;
+  start_at: string | null;
+  end_at: string | null;
 }> {
   const { data: s } = await supabase
     .from("sessions")
-    .select("title,host_id,status,is_golden,sport_id,flex_match_id")
+    .select("title,host_id,status,is_golden,sport_id,flex_match_id,start_at,end_at")
     .eq("id", sessionId)
     .maybeSingle();
   if (!s) throw new Error("SESSION_NOT_FOUND");
