@@ -150,8 +150,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     }
   }, [extras.data?.jersey_size, data?.product, variantId, autoApplied]);
 
-  // Apply admin-authored SEO overrides (title / description / Product JSON-LD).
-  // Client-only and fail-silent — never blocks render, never blanks the screen.
+  // Apply admin-authored SEO overrides for title/description only.
+  // The Product/Offer JSON-LD is emitted server-side by the route head()
+  // (single source of truth) — we intentionally do NOT inject a second one
+  // here to avoid duplicate schema markup.
   useEffect(() => {
     if (typeof document === "undefined") return;
     const p = data?.product;
@@ -159,6 +161,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     const meta: any = p.metadata ?? {};
     const seoTitle = typeof meta.seo_title === "string" ? meta.seo_title.trim() : "";
     const seoDesc = typeof meta.seo_description === "string" ? meta.seo_description.trim() : "";
+    if (!seoTitle && !seoDesc) return;
     const prevTitle = document.title;
     let descEl: HTMLMetaElement | null = null;
     let prevDesc: string | null = null;
@@ -176,36 +179,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       }
       descEl.setAttribute("content", seoDesc);
     }
-    // JSON-LD Product with authored overrides — additive to route-level graph.
-    const ld = document.createElement("script");
-    ld.type = "application/ld+json";
-    ld.setAttribute("data-product-meta", p.id);
-    try {
-      ld.text = JSON.stringify({
-        "@context": "https://schema.org",
-        "@type": "Product",
-        name: seoTitle || p.title,
-        description: seoDesc || p.description || undefined,
-        sku: p.id,
-        brand: { "@type": "Brand", name: "ILWIR" },
-        offers: {
-          "@type": "Offer",
-          priceCurrency: (p.currency || "MYR").toUpperCase(),
-          price: ((p.price_cents ?? 0) / 100).toFixed(2),
-          availability: "https://schema.org/InStock",
-        },
-      });
-      document.head.appendChild(ld);
-    } catch {
-      /* fail silently */
-    }
     return () => {
       if (seoTitle) document.title = prevTitle;
       if (descEl) {
         if (descCreated) descEl.remove();
         else if (prevDesc !== null) descEl.setAttribute("content", prevDesc);
       }
-      ld.remove();
     };
   }, [data?.product]);
 
