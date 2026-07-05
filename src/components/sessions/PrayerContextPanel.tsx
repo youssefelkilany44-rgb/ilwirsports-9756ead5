@@ -74,19 +74,22 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
         <div className="mt-3 space-y-2 text-xs text-indigo-100/90">
           {ctx.before_kickoff && ctx.label && ctx.time ? (
             <>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-indigo-50">
                 <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Prayer</dt>
-                <dd className="font-semibold text-indigo-50">{ctx.label}</dd>
-                <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Time</dt>
-                <dd className="font-semibold text-indigo-50 tabular-nums">
-                  {to12h(ctx.time)}
-                  {ctx.matched_reminder_window &&
-                    typeof ctx.minutes_before_kickoff === "number" &&
-                    ctx.minutes_before_kickoff >= 0 && (
-                      <span className="ml-2 text-[10px] font-normal text-indigo-200/80">
-                        ({fmtBefore(ctx.minutes_before_kickoff)})
-                      </span>
-                    )}
+                <dd>
+                  <NextPrayerLine
+                    variant="inline"
+                    name={ctx.label}
+                    timeHHmm={ctx.time}
+                    deltaMode="before-kickoff"
+                    deltaMinutes={
+                      ctx.matched_reminder_window &&
+                      typeof ctx.minutes_before_kickoff === "number" &&
+                      ctx.minutes_before_kickoff >= 0
+                        ? ctx.minutes_before_kickoff
+                        : null
+                    }
+                  />
                 </dd>
                 <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Venue</dt>
                 <dd className="text-indigo-50">{ctx.venue_name ?? "—"}</dd>
