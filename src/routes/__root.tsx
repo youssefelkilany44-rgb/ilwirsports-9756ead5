@@ -486,6 +486,11 @@ function RootComponent() {
     return () => window.removeEventListener("ilwir:auth-lapse", handler);
   }, [router]);
 
+  // Full-screen Arena surfaces have no chrome (no bottom nav, no ads).
+  // Route detection is centralized in src/lib/arena-routes.ts so AdSlot,
+  // BottomNav, and future chrome all agree.
+  const isArena = isArenaRoute(pathname);
+
   // Hide the bottom nav on routes where the nav links would be irrelevant or
   // unauthenticated (auth, onboarding, admin console).
   const hideBottomNav =
@@ -503,10 +508,12 @@ function RootComponent() {
     /^\/clubs\/[^/]+\/room$/.test(pathname) ||
     /^\/dm\/[^/]+$/.test(pathname) ||
     // Full-screen ILWIR Arena scoreboard — true edge-to-edge, no nav, no ads.
-    // Matches both the session Arena and any standalone /arena or /staff/arena
-    // surfaces, regardless of the file-route underscore convention.
-    /^\/sessions_?\/[^/]+\/arena$/.test(pathname) ||
-    /^\/(staff\/)?arena(\/|$)/.test(pathname);
+    isArena;
+
+  // Ads are suppressed everywhere the bottom nav is hidden AND explicitly on
+  // every Arena surface — belt-and-braces so a future hideBottomNav tweak
+  // can never leak a Google ad into Arena.
+  const hideAdSlot = hideBottomNav || isArena;
 
 
   return (
