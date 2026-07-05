@@ -500,6 +500,87 @@ function ProductDialog({
               placeholder="Falls back to product description"
             />
           </label>
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">SEO keywords (comma-separated)</span>
+            <input
+              value={v.seo_keywords_text}
+              onChange={(e) => setV({ ...v, seo_keywords_text: e.target.value })}
+              className={inputCls}
+              placeholder="ilwir jersey, muslim football kit, breathable training top…"
+            />
+          </label>
+
+          <div className="sm:col-span-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[11px] uppercase tracking-widest text-amber-300/80">FAQ (rich-result eligible)</span>
+              <button
+                type="button"
+                onClick={() => setV({ ...v, faq: [...v.faq, { q: "", a: "" }] })}
+                className="text-[11px] text-emerald-200 hover:text-emerald-100"
+              >
+                + Add
+              </button>
+            </div>
+            {v.faq.length === 0 && (
+              <p className="text-[11px] text-emerald-200/50">No FAQ yet — click "Generate with AI" or add manually.</p>
+            )}
+            <div className="space-y-2">
+              {v.faq.map((row, idx) => (
+                <div key={idx} className="rounded-xl border border-emerald-900/40 bg-black/40 p-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={row.q}
+                      onChange={(e) => {
+                        const next = [...v.faq];
+                        next[idx] = { ...next[idx], q: e.target.value };
+                        setV({ ...v, faq: next });
+                      }}
+                      placeholder="Question"
+                      className={inputCls}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setV({ ...v, faq: v.faq.filter((_, i) => i !== idx) })}
+                      className="rounded-full p-1 text-rose-300 hover:bg-rose-500/10"
+                      title="Remove"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={row.a}
+                    onChange={(e) => {
+                      const next = [...v.faq];
+                      next[idx] = { ...next[idx], a: e.target.value };
+                      setV({ ...v, faq: next });
+                    }}
+                    placeholder="Answer"
+                    className={`${inputCls} mt-1.5`}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="sm:col-span-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-3">
+            <div className="mb-2 text-[11px] uppercase tracking-widest text-amber-300/80">
+              ILWIR pillars · canonical 5 (Iman · Leadership · Workrate · Ikhlas · Respect)
+            </div>
+            {(["iman","leadership","workrate","ikhlas","respect"] as const).map((k) => (
+              <label key={k} className="mb-2 block">
+                <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">{k}</span>
+                <textarea
+                  rows={2}
+                  value={v.pillars[k]}
+                  onChange={(e) => setV({ ...v, pillars: { ...v.pillars, [k]: e.target.value } })}
+                  className={inputCls}
+                  placeholder={`How this product connects to ${k}…`}
+                />
+              </label>
+            ))}
+          </div>
+
 
           <div className="sm:col-span-2">
             <button
