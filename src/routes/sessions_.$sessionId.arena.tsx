@@ -1535,9 +1535,13 @@ function ArenaInner({
               const stepBtn =
                 "grid h-14 w-14 place-items-center rounded-2xl border border-white/15 bg-white/[0.04] text-white tabular-nums font-display font-bold active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 hover:border-white/30";
               return (
-                <div className="col-span-full mx-auto w-full max-w-3xl [@media(min-aspect-ratio:5/4)]:col-span-3">
+                <section
+                  role="group"
+                  aria-label="Game length controls"
+                  className="col-span-full mx-auto w-full max-w-3xl xl:max-w-5xl [@media(min-aspect-ratio:5/4)]:col-span-3"
+                >
                   <div
-                    className="rounded-3xl border border-white/10 bg-black/40 p-4 backdrop-blur-md sm:p-5"
+                    className="rounded-3xl border border-white/10 bg-black/40 p-3 backdrop-blur-md sm:p-5 xl:p-7"
                     style={{ boxShadow: `0 0 40px ${themeTokens.accent}18 inset` }}
                   >
                     <div className="mb-3 flex items-center justify-between gap-2">
@@ -1550,7 +1554,12 @@ function ArenaInner({
                     </div>
 
                     {/* Stepper row: [−1:00][−0:10]  MM:SS  [+0:10][+1:00] */}
-                    <div className="flex items-center justify-center gap-2 sm:gap-3">
+                    <div
+                      role="toolbar"
+                      aria-label="Adjust game length"
+                      className="flex items-center justify-center gap-1.5 sm:gap-3 xl:gap-4"
+                    >
+
                       <div className="flex gap-2">
                         <button
                           type="button"
