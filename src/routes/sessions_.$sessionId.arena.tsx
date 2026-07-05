@@ -45,7 +45,7 @@ import {
   reopenGame,
 } from "@/lib/session-arena.functions";
 import { getArenaSportConfig, type ArenaSportConfig } from "@/lib/arena-sport-config";
-// ArenaPlayMark removed from Arena — no promotional /play mark inside the pro tool.
+import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
 import { brandedUrl } from "@/lib/routes";
 import { ShareLinkPreviewModal } from "@/components/share/ShareLinkPreviewModal";
 import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
