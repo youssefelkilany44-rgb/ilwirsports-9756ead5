@@ -690,9 +690,20 @@ function ArenaInner({
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator === "undefined" ? true : navigator.onLine,
   );
+  // Last time the DB `state` was successfully re-fetched (arena-state query).
+  // Not counting local ticks — this is the "we heard from the server" clock.
+  const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
+  useEffect(() => { if (state) setLastSyncAt(Date.now()); }, [state]);
+  // Transient "Sync restored" chip when the connection comes back.
+  const [justRestored, setJustRestored] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const on = () => { setIsOnline(true); invalidate(); };
+    const on = () => {
+      setIsOnline(true);
+      invalidate();
+      setJustRestored(true);
+      window.setTimeout(() => setJustRestored(false), 4000);
+    };
     const off = () => setIsOnline(false);
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
@@ -702,6 +713,16 @@ function ArenaInner({
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // "3s ago" / "2m ago" — refreshed once per 15s while the arena is open.
+  const [, forceRelabel] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => forceRelabel((n) => n + 1), 15_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const lastSyncLabel = lastSyncAt
+    ? relativeShort(Date.now() - lastSyncAt)
+    : "never";
 
   // Local-optimistic score (in case adjustScore round-trip is slow / offline).
   const [optimisticScore, setOptimisticScore] = useState<{ left: number; right: number } | null>(null);
