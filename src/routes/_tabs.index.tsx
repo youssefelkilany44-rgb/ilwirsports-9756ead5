@@ -18,6 +18,7 @@ import { LuxuryClubIcon } from "@/components/LuxuryClubIcon";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { StaffOnly } from "@/components/staff/StaffOnly";
+import { DevGpsSimulator } from "@/components/dev/DevGpsSimulator";
 import { getHomeFeed } from "@/lib/home.functions";
 import { normalizeHomeFeed, type HomeFeed } from "@/lib/home-feed";
 import { imgProps } from "@/lib/img";
@@ -1359,6 +1360,9 @@ function DiscoveryFeed() {
         </div>
       </div>
       <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} focusField={focusField} initialReset={initialReset} />
+      <StaffOnly>
+        <DevGpsSimulator />
+      </StaffOnly>
     </>
   );
 }

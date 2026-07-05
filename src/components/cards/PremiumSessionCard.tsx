@@ -609,12 +609,20 @@ function PremiumSessionCardImpl({
 
         {/* Sport · Venue · Host row */}
         <div className="mt-2.5 space-y-1 text-[11px] text-mist">
-          <p className="flex items-center gap-2">
-            <span className="font-semibold text-pearl/80">{s.sports?.name ?? "Sport"}</span>
-            <span className="text-mist/60">·</span>
-            <span className="inline-flex min-w-0 flex-1 items-center gap-1 truncate" aria-label={`Location ${venueName}${s.city ? `, ${s.city}` : ""}`}>
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+            <span
+              className="shrink-0 font-semibold text-pearl/80"
+              title={s.sports?.name ?? "Sport"}
+            >
+              {s.sports?.name ?? "Sport"}
+            </span>
+            <span
+              className="inline-flex min-w-0 items-center gap-1"
+              aria-label={`Location ${venueName}${s.city ? `, ${s.city}` : ""}`}
+              title={`${venueName}${s.city ? ` · ${s.city}` : ""}`}
+            >
               <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
-              <span className="truncate font-medium text-pearl/90">
+              <span className="min-w-0 truncate font-medium text-pearl/90">
                 {venueName}
                 {s.city ? <span className="text-mist/70"> · {s.city}</span> : null}
               </span>
@@ -628,33 +636,38 @@ function PremiumSessionCardImpl({
               search={{ focus: s.id, mode: "discover" } as any}
               onClick={(e) => e.stopPropagation()}
               data-testid="card-distance"
-              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] transition active:scale-[0.96] hover:brightness-110"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] transition active:scale-[0.96] hover:brightness-110"
               style={{
                 background: "color-mix(in oklab, var(--card-core) 14%, transparent)",
                 color: "var(--card-glow)",
                 boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 28%, transparent)",
               }}
               aria-label={`${distanceLabel} — show on Discovery Map`}
+              title={distanceLabel}
             >
               {distanceLabel}
               <ChevronRight className="h-3 w-3" />
             </Link>
-          </p>
+          </div>
           <VenueSocialProof social={s.venue_social} />
           {s.host_name && (
-            <div className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-mist">
-              {s.is_host ? <Crown className="h-2.5 w-2.5 text-gold" /> : null}
-              <span>Hosted by </span>
-              <PlayerChip
-                userId={s.host_id ?? null}
-                displayName={s.host_name}
-                avatarUrl={s.host_avatar_url}
-                tier={s.host_tier}
-                verified={s.host_is_verified ?? undefined}
-                size="xs"
-                className="gap-1.5"
-              />
-
+            <div
+              className="flex min-w-0 items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-mist"
+              title={`Hosted by ${s.host_name}`}
+            >
+              {s.is_host ? <Crown className="h-2.5 w-2.5 shrink-0 text-gold" /> : null}
+              <span className="shrink-0">Hosted by</span>
+              <span className="min-w-0 flex-1 truncate">
+                <PlayerChip
+                  userId={s.host_id ?? null}
+                  displayName={s.host_name}
+                  avatarUrl={s.host_avatar_url}
+                  tier={s.host_tier}
+                  verified={s.host_is_verified ?? undefined}
+                  size="xs"
+                  className="gap-1.5"
+                />
+              </span>
             </div>
           )}
           {s.ai_pick && s.ai_reason && (

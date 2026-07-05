@@ -119,6 +119,7 @@ import { Route as DevZoneVerifierRouteImport } from './routes/dev.zone-verifier'
 import { Route as DevProofTilesRouteImport } from './routes/dev.proof-tiles'
 import { Route as DevPermissionDeniedRouteImport } from './routes/dev.permission-denied'
 import { Route as DevArenaTargetSetRouteImport } from './routes/dev.arena-target-set'
+import { Route as DebugTimeFormatAuditRouteImport } from './routes/debug.time-format-audit'
 import { Route as CountryCodeRouteImport } from './routes/country.$code'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
@@ -884,6 +885,11 @@ const DevPermissionDeniedRoute = DevPermissionDeniedRouteImport.update({
 const DevArenaTargetSetRoute = DevArenaTargetSetRouteImport.update({
   id: '/dev/arena-target-set',
   path: '/dev/arena-target-set',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DebugTimeFormatAuditRoute = DebugTimeFormatAuditRouteImport.update({
+  id: '/debug/time-format-audit',
+  path: '/debug/time-format-audit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CountryCodeRoute = CountryCodeRouteImport.update({
@@ -2192,6 +2198,7 @@ export interface FileRoutesByFullPath {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
+  '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
   '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
   '/dev/proof-tiles': typeof DevProofTilesRoute
@@ -2515,6 +2522,7 @@ export interface FileRoutesByTo {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
+  '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
   '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
   '/dev/proof-tiles': typeof DevProofTilesRoute
@@ -2842,6 +2850,7 @@ export interface FileRoutesById {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
+  '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
   '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
   '/dev/proof-tiles': typeof DevProofTilesRoute
@@ -3171,6 +3180,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/country/$code'
+    | '/debug/time-format-audit'
     | '/dev/arena-target-set'
     | '/dev/permission-denied'
     | '/dev/proof-tiles'
@@ -3494,6 +3504,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/country/$code'
+    | '/debug/time-format-audit'
     | '/dev/arena-target-set'
     | '/dev/permission-denied'
     | '/dev/proof-tiles'
@@ -3820,6 +3831,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/country/$code'
+    | '/debug/time-format-audit'
     | '/dev/arena-target-set'
     | '/dev/permission-denied'
     | '/dev/proof-tiles'
@@ -4060,6 +4072,7 @@ export interface RootRouteChildren {
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
   CountryCodeRoute: typeof CountryCodeRoute
+  DebugTimeFormatAuditRoute: typeof DebugTimeFormatAuditRoute
   DevArenaTargetSetRoute: typeof DevArenaTargetSetRoute
   DevPermissionDeniedRoute: typeof DevPermissionDeniedRoute
   DevProofTilesRoute: typeof DevProofTilesRoute
@@ -4925,6 +4938,13 @@ declare module '@tanstack/react-router' {
       path: '/dev/arena-target-set'
       fullPath: '/dev/arena-target-set'
       preLoaderRoute: typeof DevArenaTargetSetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/debug/time-format-audit': {
+      id: '/debug/time-format-audit'
+      path: '/debug/time-format-audit'
+      fullPath: '/debug/time-format-audit'
+      preLoaderRoute: typeof DebugTimeFormatAuditRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/country/$code': {
@@ -7104,6 +7124,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
   CountryCodeRoute: CountryCodeRoute,
+  DebugTimeFormatAuditRoute: DebugTimeFormatAuditRoute,
   DevArenaTargetSetRoute: DevArenaTargetSetRoute,
   DevPermissionDeniedRoute: DevPermissionDeniedRoute,
   DevProofTilesRoute: DevProofTilesRoute,
