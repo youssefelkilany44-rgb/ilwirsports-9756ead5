@@ -17,6 +17,7 @@ import { LocationBenefitCard } from "@/components/location/LocationBenefitCard";
 import { LuxuryClubIcon } from "@/components/LuxuryClubIcon";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
+import { StaffOnly } from "@/components/staff/StaffOnly";
 import { getHomeFeed } from "@/lib/home.functions";
 import { normalizeHomeFeed, type HomeFeed } from "@/lib/home-feed";
 import { imgProps } from "@/lib/img";
