@@ -126,6 +126,7 @@ import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
 import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
 import { Route as CheckoutSuccessRouteImport } from './routes/checkout.success'
+import { Route as CheckoutGuestRouteImport } from './routes/checkout.guest'
 import { Route as BlogWomenSportsMalaysiaRouteImport } from './routes/blog.women-sports-malaysia'
 import { Route as BlogSportsNearMeMalaysiaRouteImport } from './routes/blog.sports-near-me-malaysia'
 import { Route as BlogSportsCommunityMalaysiaRouteImport } from './routes/blog.sports-community-malaysia'
@@ -925,6 +926,11 @@ const ClubClubIdRoute = ClubClubIdRouteImport.update({
 const CheckoutSuccessRoute = CheckoutSuccessRouteImport.update({
   id: '/success',
   path: '/success',
+  getParentRoute: () => CheckoutRoute,
+} as any)
+const CheckoutGuestRoute = CheckoutGuestRouteImport.update({
+  id: '/guest',
+  path: '/guest',
   getParentRoute: () => CheckoutRoute,
 } as any)
 const BlogWomenSportsMalaysiaRoute = BlogWomenSportsMalaysiaRouteImport.update({
@@ -2227,6 +2233,7 @@ export interface FileRoutesByFullPath {
   '/blog/sports-community-malaysia': typeof BlogSportsCommunityMalaysiaRoute
   '/blog/sports-near-me-malaysia': typeof BlogSportsNearMeMalaysiaRoute
   '/blog/women-sports-malaysia': typeof BlogWomenSportsMalaysiaRoute
+  '/checkout/guest': typeof CheckoutGuestRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
@@ -2556,6 +2563,7 @@ export interface FileRoutesByTo {
   '/blog/sports-community-malaysia': typeof BlogSportsCommunityMalaysiaRoute
   '/blog/sports-near-me-malaysia': typeof BlogSportsNearMeMalaysiaRoute
   '/blog/women-sports-malaysia': typeof BlogWomenSportsMalaysiaRoute
+  '/checkout/guest': typeof CheckoutGuestRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
@@ -2889,6 +2897,7 @@ export interface FileRoutesById {
   '/blog/sports-community-malaysia': typeof BlogSportsCommunityMalaysiaRoute
   '/blog/sports-near-me-malaysia': typeof BlogSportsNearMeMalaysiaRoute
   '/blog/women-sports-malaysia': typeof BlogWomenSportsMalaysiaRoute
+  '/checkout/guest': typeof CheckoutGuestRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
@@ -3224,6 +3233,7 @@ export interface FileRouteTypes {
     | '/blog/sports-community-malaysia'
     | '/blog/sports-near-me-malaysia'
     | '/blog/women-sports-malaysia'
+    | '/checkout/guest'
     | '/checkout/success'
     | '/club/$clubId'
     | '/clubs/$clubId'
@@ -3553,6 +3563,7 @@ export interface FileRouteTypes {
     | '/blog/sports-community-malaysia'
     | '/blog/sports-near-me-malaysia'
     | '/blog/women-sports-malaysia'
+    | '/checkout/guest'
     | '/checkout/success'
     | '/club/$clubId'
     | '/clubs/$clubId'
@@ -3885,6 +3896,7 @@ export interface FileRouteTypes {
     | '/blog/sports-community-malaysia'
     | '/blog/sports-near-me-malaysia'
     | '/blog/women-sports-malaysia'
+    | '/checkout/guest'
     | '/checkout/success'
     | '/club/$clubId'
     | '/clubs/$clubId'
@@ -5051,6 +5063,13 @@ declare module '@tanstack/react-router' {
       path: '/success'
       fullPath: '/checkout/success'
       preLoaderRoute: typeof CheckoutSuccessRouteImport
+      parentRoute: typeof CheckoutRoute
+    }
+    '/checkout/guest': {
+      id: '/checkout/guest'
+      path: '/guest'
+      fullPath: '/checkout/guest'
+      preLoaderRoute: typeof CheckoutGuestRouteImport
       parentRoute: typeof CheckoutRoute
     }
     '/blog/women-sports-malaysia': {
@@ -6941,10 +6960,12 @@ const BlogRouteChildren: BlogRouteChildren = {
 const BlogRouteWithChildren = BlogRoute._addFileChildren(BlogRouteChildren)
 
 interface CheckoutRouteChildren {
+  CheckoutGuestRoute: typeof CheckoutGuestRoute
   CheckoutSuccessRoute: typeof CheckoutSuccessRoute
 }
 
 const CheckoutRouteChildren: CheckoutRouteChildren = {
+  CheckoutGuestRoute: CheckoutGuestRoute,
   CheckoutSuccessRoute: CheckoutSuccessRoute,
 }
 
