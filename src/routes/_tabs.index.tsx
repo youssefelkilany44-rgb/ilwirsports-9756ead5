@@ -1055,14 +1055,18 @@ function DiscoveryFeed() {
   const area = useGeoStore((s) => s.area);
   const geoStatus = useGeoStore((s) => s.status);
   const TUNE_OPEN_KEY = "ilwir.tuneSheet.open";
-  const [prefsOpen, setPrefsOpenRaw] = useState(() => {
-    if (typeof window === "undefined") return false;
+  // SSR-safe: never read sessionStorage during initial render (would mismatch
+  // hydration). Start closed on both server + first client render, then sync
+  // the persisted "open" state in an effect after mount.
+  const [prefsOpen, setPrefsOpenRaw] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
     try {
-      return sessionStorage.getItem(TUNE_OPEN_KEY) === "1";
+      if (sessionStorage.getItem(TUNE_OPEN_KEY) === "1") setPrefsOpenRaw(true);
     } catch {
-      return false;
+      /* ignore */
     }
-  });
+  }, []);
   const [focusField, setFocusField] = useState<
     import("@/components/home/DiscoveryPrefsSheet").PrefsField | null
   >(null);
