@@ -350,6 +350,9 @@ function ProductDialog({
   const polishFn = useServerFn(polishProductCopy);
   const genFn = useServerFn(generateProductContent);
   const addImg = useServerFn(addProductImage);
+  const upsertDraft = useServerFn(upsertProductDraftContent);
+  const validateImg = useServerFn(validateProductImage);
+  const qcInner = useQueryClient();
   const { data: collections } = useQuery({
     queryKey: ["admin-collections-options"],
     queryFn: () => listColls(),
