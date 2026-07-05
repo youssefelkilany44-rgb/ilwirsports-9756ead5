@@ -106,7 +106,7 @@ function DropoutsAudit() {
         <StatCard label="Total" value={counts.total} tone="total" />
       </div>
 
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => refetch()}
@@ -114,6 +114,50 @@ function DropoutsAudit() {
           className="rounded-full border border-mist/20 bg-onyx/60 px-3 py-1 text-xs text-pearl hover:border-emerald-core/50 disabled:opacity-50"
         >
           {isFetching ? "Refreshing…" : "Refresh"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const header = [
+              "session_id",
+              "title",
+              "sport",
+              "session_status",
+              "my_status",
+              "start_at",
+              "end_at",
+              "banner_title",
+              "banner_subtext",
+              "count_left",
+              "count_kicked",
+              "count_cancelled",
+              "count_total",
+            ];
+            const body = rows.map((r) => {
+              const b = bannerFor(r.my_status);
+              return [
+                r.session_id,
+                r.title,
+                r.sport ?? "",
+                r.session_status ?? "",
+                r.my_status,
+                r.start_at ?? "",
+                r.end_at ?? "",
+                b.title,
+                b.subtext,
+                counts.left,
+                counts.kicked,
+                counts.cancelled,
+                counts.total,
+              ];
+            });
+            const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+            downloadCSV(`dropouts-${stamp}.csv`, [header, ...body]);
+          }}
+          disabled={rows.length === 0}
+          className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 text-xs text-emerald-glow hover:border-emerald-core/70 disabled:opacity-50"
+        >
+          Export CSV
         </button>
         <Link to="/sessions" className="text-xs text-emerald-glow underline">
           Open My Sessions
