@@ -425,6 +425,7 @@ function StagingBar() {
                 </>
               );
             })()}
+          </div>
         </div>
       )}
     </>
