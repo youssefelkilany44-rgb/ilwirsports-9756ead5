@@ -134,6 +134,24 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
       }
 
     >
+      {/*
+       * Shared "‹ Back to menu" affordance rendered ONCE at the sheet level
+       * for every sub-view. Keeps the sheet mounted, preserves session
+       * context (state lives here in ManageSessionSheet), and gives a
+       * consistent, mobile-friendly tap target (44px min height) at 375px.
+       * Only hidden on the root menu.
+       */}
+      {view !== "menu" && (
+        <button
+          type="button"
+          onClick={() => setView("menu")}
+          className="mb-3 -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 py-1 text-[13px] font-semibold text-mist transition-colors hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60 motion-safe:transition-transform motion-safe:active:scale-95"
+          aria-label="Back to Manage session menu"
+        >
+          <span aria-hidden="true" className="text-base leading-none">‹</span>
+          Back to menu
+        </button>
+      )}
       {view === "menu" && (
         <MenuView
           session={session}
