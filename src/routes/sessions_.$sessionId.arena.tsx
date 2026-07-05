@@ -839,7 +839,7 @@ function ArenaInner({
       )}
 
       {/* Top bar */}
-      <header className="relative z-10 flex items-center gap-3 px-4 py-3">
+      <header ref={headerRef} className="relative z-10 flex items-center gap-3 px-4 py-3">
         <img src="/icon-512.png" alt="" aria-hidden className="h-9 w-9 rounded-xl" />
         <div className="flex items-center gap-2">
           <span className="font-display text-lg font-bold tracking-tight" style={{ color: themeTokens.accent }}>
