@@ -644,9 +644,11 @@ function PremiumSessionCardImpl({
                 displayName={s.host_name}
                 avatarUrl={s.host_avatar_url}
                 tier={s.host_tier}
+                verified={s.host_is_verified ?? undefined}
                 size="xs"
                 className="gap-1.5"
               />
+
             </div>
           )}
           {s.ai_pick && s.ai_reason && (
