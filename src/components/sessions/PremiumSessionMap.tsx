@@ -55,6 +55,7 @@ type Props = {
   joinedCount?: number;
   capacity?: number;
   isHost?: boolean;
+  joinsLocked?: boolean | null;
   height?: number;
 };
 
