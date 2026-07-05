@@ -14,25 +14,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Moon } from "lucide-react";
 import { getVenuePrayerContext, type VenuePrayerContext } from "@/lib/rsvp.functions";
-
-/** Format "HH:mm" (or "HH:mm:ss") as 12-hour "h:mm AM/PM". */
-function to12h(hhmm: string | null | undefined): string {
-  if (!hhmm) return "—";
-  const m = hhmm.match(/^(\d{1,2}):(\d{2})/);
-  if (!m) return hhmm;
-  let h = Number(m[1]);
-  const suf = h >= 12 ? "PM" : "AM";
-  h = h % 12;
-  if (h === 0) h = 12;
-  return `${h}:${m[2]} ${suf}`;
-}
-
-function fmtBefore(mins: number): string {
-  if (mins < 60) return `${mins}m before kickoff`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m === 0 ? `${h}h before kickoff` : `${h}h ${m}m before kickoff`;
-}
+import { NextPrayerLine } from "@/components/sessions/NextPrayerLine";
 
 function friendlyWindow(w: "T-90m" | "T-60m" | "T-45m"): string {
   if (w === "T-90m") return "Next reminder about 90 min before kickoff — first nudge to pending players.";
