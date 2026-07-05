@@ -111,9 +111,9 @@ export function HostAttendanceSettings({
           Attendance settings
         </h3>
       </div>
-      <p className="mt-1 text-[11px] text-mist">
-        Used by the smart reminders engine. You'll only get pinged if the
-        roster's below the playable minimum.
+      <p className="mt-1 text-[11px] leading-relaxed text-mist">
+        Two calm knobs — everything else runs itself. You'll only hear from us if the roster really
+        needs your attention.
       </p>
 
       <div className="mt-4 space-y-4">
@@ -132,8 +132,8 @@ export function HostAttendanceSettings({
             className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist/60 focus:border-emerald-glow focus:outline-none"
             aria-describedby="min-confirmed-help"
           />
-          <span id="min-confirmed-help" className="mt-1 block text-[10px] text-mist">
-            Below this many confirmed players we'll send you one calm summary at T-3h.
+          <span id="min-confirmed-help" className="mt-1 block text-[10px] leading-relaxed text-mist">
+            We only ping you if confirmed players drop below this — one calm summary at T-3h, never spam.
           </span>
         </label>
 
@@ -142,9 +142,9 @@ export function HostAttendanceSettings({
             <p className="text-[11px] font-bold text-pearl">
               Auto-release unconfirmed seats
             </p>
-            <p className="mt-0.5 text-[10px] text-mist">
-              At kick-off, free seats from players who never replied so the
-              waitlist can fill. Only runs when there's a waitlist.
+            <p className="mt-0.5 text-[10px] leading-relaxed text-mist">
+              At kickoff we quietly free seats from players who never replied, so your waitlist can
+              step in. Only runs when there is a waitlist — otherwise seats stay put.
             </p>
           </div>
           <button

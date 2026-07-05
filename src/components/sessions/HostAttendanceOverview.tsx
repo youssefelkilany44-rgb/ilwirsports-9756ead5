@@ -86,6 +86,10 @@ export function HostAttendanceOverview({
           </span>
         )}
       </header>
+      <p className="mt-1 text-[11px] leading-relaxed text-mist">
+        Your live roster pulse — who's on the way, confirmed, running late, still to reply, or out.
+        Updates as players respond.
+      </p>
 
       {loading && (
         <div className="mt-3 flex items-center gap-2 text-xs text-mist">
@@ -105,36 +109,42 @@ export function HostAttendanceOverview({
               label="On the way"
               value={summary.counts.en_route}
               tone="emerald"
+              hint="Tapped 'on my way' — heading to the venue now."
             />
             <Stat
               icon={<Check className="h-3.5 w-3.5" aria-hidden />}
               label="Confirmed"
               value={summary.counts.in + summary.counts.late}
               tone="emerald-soft"
+              hint="Said yes and locked in — count on them."
             />
             <Stat
               icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden />}
               label="Needs re-confirm"
               value={summary.counts.confirmed_not_reconfirmed}
               tone={needsConfirm ? "amber-alert" : "amber"}
+              hint="Said yes earlier but hasn't tapped 'on my way' inside the 75-min window."
             />
             <Stat
               icon={<Clock className="h-3.5 w-3.5" aria-hidden />}
               label="Running late"
               value={summary.counts.late}
               tone="amber"
+              hint="Marked themselves late — still coming, just a few minutes behind."
             />
             <Stat
               icon={<Users className="h-3.5 w-3.5" aria-hidden />}
               label="Pending"
               value={summary.counts.pending}
               tone="mist"
+              hint="Haven't replied yet — reminders will nudge them automatically."
             />
             <Stat
               icon={<XIcon className="h-3.5 w-3.5" aria-hidden />}
               label="Out"
               value={summary.counts.out}
               tone="rose"
+              hint="Dropped out for this session."
             />
           </ul>
 
@@ -188,11 +198,13 @@ function Stat({
   label,
   value,
   tone,
+  hint,
 }: {
   icon: React.ReactNode;
   label: string;
   value: number;
   tone: "emerald" | "emerald-soft" | "amber" | "amber-alert" | "rose" | "mist";
+  hint?: string;
 }) {
   const cls =
     tone === "emerald"
@@ -207,7 +219,11 @@ function Stat({
               ? "border-rose-500/30 bg-rose-500/5 text-rose-200"
               : "border-border bg-background/40 text-mist";
   return (
-    <li className={`flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 ${cls}`}>
+    <li
+      title={hint}
+      aria-label={hint ? `${label}: ${value}. ${hint}` : undefined}
+      className={`flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 ${cls}`}
+    >
       <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider">
         {icon}
         {label}
@@ -216,3 +232,4 @@ function Stat({
     </li>
   );
 }
+

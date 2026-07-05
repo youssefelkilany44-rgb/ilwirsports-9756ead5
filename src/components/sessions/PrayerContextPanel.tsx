@@ -2,6 +2,11 @@
  * PrayerContextPanel — host-visible transparency for the prayer window
  * injected into the auto-reminder copy at T-90m / T-60m / T-45m.
  *
+ * HOST-ONLY diagnostic. The parent (src/routes/sessions.$sessionId.tsx)
+ * mounts this behind `{isHost && ...}` — players never see the reminder
+ * internals, only the friendly prayer note that lands in the actual
+ * reminder notification.
+ *
  * Pure consumer of getVenuePrayerContext (the canonical compute used by
  * the reminder engine). No new fetch path.
  */
@@ -10,7 +15,23 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Moon } from "lucide-react";
 import { getVenuePrayerContext, type VenuePrayerContext } from "@/lib/rsvp.functions";
 
-const INJECTION_WINDOWS = ["T-90m", "T-60m", "T-45m"];
+/** Format "HH:mm" (or "HH:mm:ss") as 12-hour "h:mm AM/PM". */
+function to12h(hhmm: string | null | undefined): string {
+  if (!hhmm) return "—";
+  const m = hhmm.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return hhmm;
+  let h = Number(m[1]);
+  const suf = h >= 12 ? "PM" : "AM";
+  h = h % 12;
+  if (h === 0) h = 12;
+  return `${h}:${m[2]} ${suf}`;
+}
+
+function friendlyWindow(w: "T-90m" | "T-60m" | "T-45m"): string {
+  if (w === "T-90m") return "Next reminder about 90 min before kickoff — first nudge to pending players.";
+  if (w === "T-60m") return "Next reminder about 60 min before kickoff — quick re-confirm to everyone who said yes.";
+  return "Next reminder about 45 min before kickoff — the final call.";
+}
 
 export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
   const fetcher = useServerFn(getVenuePrayerContext);
@@ -30,10 +51,10 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
   }, [fetcher, sessionId]);
 
   const reasonCopy = (r?: VenuePrayerContext["reason"] | null): string => {
-    if (r === "no_venue") return "No venue or start time on this session.";
-    if (r === "no_coords") return "Venue has no coordinates — can't compute prayer times.";
-    if (r === "unavailable") return "Prayer-time service was unreachable on last check.";
-    return "No fard prayer falls within 6h before kickoff at this venue.";
+    if (r === "no_venue") return "Add a venue and kickoff time so we can line up prayer reminders.";
+    if (r === "no_coords") return "This venue is missing coordinates, so we can't line up prayer times just yet.";
+    if (r === "unavailable") return "Prayer times couldn't be fetched on our last check — we'll try again automatically.";
+    return "No prayer falls within 6 hours before kickoff at this venue, so no prayer line will be added.";
   };
 
   return (
@@ -41,15 +62,14 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
       aria-label="Prayer context used for reminders"
       className="rounded-3xl border border-indigo-400/25 bg-indigo-500/5 p-4"
     >
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Moon className="h-4 w-4 text-indigo-200" aria-hidden />
-          <h3 className="font-display text-sm font-bold text-pearl">Prayer context</h3>
-        </div>
-        <span className="text-[10px] uppercase tracking-wider text-indigo-200/80">
-          Injected at {INJECTION_WINDOWS.join(" · ")}
-        </span>
+      <header className="flex items-center gap-2">
+        <Moon className="h-4 w-4 text-indigo-200" aria-hidden />
+        <h3 className="font-display text-sm font-bold text-pearl">Prayer context</h3>
       </header>
+      <p className="mt-1 text-[11px] leading-relaxed text-indigo-100/90">
+        We highlight the prayer closest to kickoff so players can pray before they play — this note
+        rides along with your reminders, 90, 60 &amp; 45 minutes before kickoff.
+      </p>
 
       {loading && (
         <div className="mt-3 flex items-center gap-2 text-xs text-mist">
@@ -70,7 +90,7 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
                 <dd className="font-semibold text-indigo-50">{ctx.label}</dd>
                 <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Time</dt>
                 <dd className="font-semibold text-indigo-50 tabular-nums">
-                  {ctx.time}
+                  {to12h(ctx.time)}
                   {typeof ctx.minutes_before_kickoff === "number" && ctx.minutes_before_kickoff >= 0 && (
                     <span className="ml-2 text-[10px] font-normal text-indigo-200/80">
                       ({ctx.minutes_before_kickoff}m before kickoff)
@@ -79,29 +99,11 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
                 </dd>
                 <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Venue</dt>
                 <dd className="text-indigo-50">{ctx.venue_name ?? "—"}</dd>
-                <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Basis</dt>
-                <dd className="text-indigo-50">Within 6h before kickoff (Maghrib / Isha preferred)</dd>
-                <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Window</dt>
-                <dd className="text-indigo-50">
-                  {ctx.matched_reminder_window ? (
-                    <>
-                      <span className="font-semibold">{ctx.matched_reminder_window}</span>
-                      <span className="ml-2 text-[10px] text-indigo-200/80">
-                        ({windowExplain(ctx.matched_reminder_window)})
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-indigo-200/70">
-                      Outside reminder windows
-                      {typeof ctx.minutes_until_kickoff === "number"
-                        ? ` (T${ctx.minutes_until_kickoff >= 0 ? "-" : "+"}${Math.abs(ctx.minutes_until_kickoff)}m)`
-                        : ""}
-                    </span>
-                  )}
-                </dd>
               </dl>
-              <p className="text-[11px] text-indigo-200/80">
-                This line is appended to reminder copy at the windows above.
+              <p className="rounded-xl border border-indigo-400/20 bg-indigo-500/10 p-2 text-[11px] leading-relaxed text-indigo-50/90">
+                {ctx.matched_reminder_window
+                  ? friendlyWindow(ctx.matched_reminder_window)
+                  : "This session is still a few days away — prayer reminders begin closer to kickoff."}
               </p>
             </>
           ) : (
@@ -111,10 +113,4 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
       )}
     </section>
   );
-}
-
-function windowExplain(w: "T-90m" | "T-60m" | "T-45m"): string {
-  if (w === "T-90m") return "first nudge to pending players";
-  if (w === "T-60m") return "re-confirm push to confirmed players";
-  return "final call before kickoff";
 }
