@@ -242,23 +242,29 @@ function MenuView({
   const lockMut = useMutation({
     mutationFn: () =>
       toggleLock({ data: { session_id: session.id, locked: !locked } }),
+    // Optimistic flip with snapshot for rollback on error. The Lock ↔ Unlock
+    // chip flips instantly in the sheet and on the underlying route; if the
+    // server rejects, we restore the previous joins_locked value verbatim.
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: ["session", session.id] });
+      const previous = qc.getQueryData<any>(["session", session.id]);
+      qc.setQueryData(["session", session.id], (prev: any) => {
+        if (!prev?.session) return prev;
+        return { ...prev, session: { ...prev.session, joins_locked: !locked } };
+      });
+      toast.loading(locked ? "Reopening joins…" : "Locking joins…", {
+        id: `lock-${session.id}`,
+      });
+      return { previous };
+    },
     onSuccess: async (res: any) => {
       const noop = !!res?.unchanged;
+      toast.dismiss(`lock-${session.id}`);
       if (noop) {
         toast.message(locked ? "Joins are already locked" : "Joins are already open");
       } else {
         toast.success(locked ? "Joins reopened" : "Joins locked");
       }
-      // In-place cache patch — no refetch of the session detail. This flips
-      // the Lock ↔ Unlock label in the sheet AND on the underlying route
-      // (both read from the same ["session", id] cache) without navigating.
-      qc.setQueryData(["session", session.id], (prev: any) => {
-        if (!prev?.session) return prev;
-        return { ...prev, session: { ...prev.session, joins_locked: !locked } };
-      });
-      // Reconcile the derivative surfaces that gate on joins_locked. These
-      // are safe to invalidate because they don't own the session detail
-      // route render.
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] }),
         qc.invalidateQueries({ queryKey: ["host-audit-log", session.id] }),
@@ -272,10 +278,16 @@ function MenuView({
       ]);
       await qc.refetchQueries({ queryKey: ["host-dashboard", session.id] });
     },
-    onError: (e: any) => {
-      toast.error(e?.message ?? "Couldn't update joins — try again");
+    onError: (e: any, _vars, ctx) => {
+      // Rollback the optimistic flip to the exact prior cache snapshot.
+      if (ctx?.previous !== undefined) {
+        qc.setQueryData(["session", session.id], ctx.previous);
+      }
+      toast.dismiss(`lock-${session.id}`);
+      toast.error(e?.message ?? "Couldn't update joins — reverted");
     },
   });
+
 
   const items: Array<{
     icon: any;
