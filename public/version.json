@@ -1,7 +1,1 @@
-{
-  "build": "dropout-debug",
-  "timestamp": 1783259350,
-  "branch": "edit/edt-b8725690-d510-417c-b3ad-1d541ce71414",
-  "repo_owner": null,
-  "repo_name": null
-}
+{ "version": "dropout-debug-staff-csv" }
