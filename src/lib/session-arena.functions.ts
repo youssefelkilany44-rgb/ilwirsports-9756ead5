@@ -604,6 +604,40 @@ export const getArenaState = createServerFn({ method: "POST" })
     const skIds = new Set(((scorekeepers as any[]) ?? []).map((s) => s.user_id));
     const canControl = isHost || skIds.has(userId);
 
+    // Staff bypass — reuses the canonical `has_role` RPC used by
+    // getMyStaffStatus (src/lib/staff-lens.functions.ts:78-79). Staff can open
+    // Arena anytime, no 30-min gate. Fail-closed on RPC error.
+    let isStaff = false;
+    try {
+      const [adminRes, modRes] = await Promise.all([
+        supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+        supabase.rpc("has_role", { _user_id: userId, _role: "moderator" }),
+      ]);
+      isStaff = (!adminRes.error && adminRes.data === true) ||
+                (!modRes.error && modRes.data === true);
+    } catch {/* default false */}
+
+    // Availability window — Arena opens 30 min before start_at and closes at
+    // end_at (or start_at + 6h if no end_at). Staff bypass entirely. Non-host,
+    // non-staff viewers (scorekeepers / mirror audience) are also always
+    // allowed to view; the gate is specifically for HOST early-open.
+    const ARENA_LEAD_MS = 30 * 60_000;
+    const DEFAULT_WINDOW_MS = 6 * 60 * 60_000;
+    const nowMs = Date.now();
+    const startMs = meta.start_at ? new Date(meta.start_at).getTime() : null;
+    const endMs = meta.end_at
+      ? new Date(meta.end_at).getTime()
+      : (startMs !== null ? startMs + DEFAULT_WINDOW_MS : null);
+    const arenaOpensAtMs = startMs !== null ? startMs - ARENA_LEAD_MS : null;
+    const withinWindow =
+      arenaOpensAtMs === null ||
+      endMs === null ||
+      (nowMs >= arenaOpensAtMs && nowMs <= endMs);
+    // Gate applies to hosts (and scorekeepers acting as controllers) who are
+    // NOT staff. Everyone else keeps existing behavior.
+    const arenaAvailable = isStaff || withinWindow;
+
+
     // CALLER's real membership tier — server-side, RLS-safe.
     // Reads caller's own memberships row (always permitted by RLS); never
     // trusts the client cache, which can default to "free" while loading.
