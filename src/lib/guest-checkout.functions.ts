@@ -1,0 +1,262 @@
+/**
+ * Public (no-auth) guest checkout server functions.
+ *
+ * Flow:
+ *  1. `createGuestOrder` — a logged-out visitor submits email + shipping +
+ *     line items. Server validates variants, computes totals, and inserts a
+ *     row into `orders` with `user_id = NULL`, `guest_email`, and a random
+ *     `guest_token`. Returns { id, guest_token }.
+ *  2. `startHitpayGuestCheckout` — creates the HitPay payment request for a
+ *     guest order (verified by order_id + guest_token).
+ *  3. `getOrderByToken` — the /checkout/success page reads the order + items
+ *     for the receipt without requiring a session.
+ *
+ * The HitPay webhook (see `api.public.webhooks.hitpay.ts`) is what actually
+ * turns the guest into an account (stealth create-or-link on `paid`).
+ * A guest NEVER gets an authenticated session just by typing an email.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { z } from "zod";
+
+const CANONICAL_APP_ORIGIN = "https://ilwirsports.app";
+function resolveAppOrigin(): string {
+  const configured = process.env.PUBLIC_APP_ORIGIN;
+  const ok = (o?: string | null) => {
+    if (!o) return false;
+    try {
+      const h = new URL(o).hostname;
+      if (h.startsWith("id-preview--")) return false;
+      if (h === "localhost" || h === "127.0.0.1") return false;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (ok(configured)) return configured!.replace(/\/$/, "");
+  try {
+    const u = getRequest()?.url;
+    const reqOrigin = u ? new URL(u).origin : null;
+    if (ok(reqOrigin)) return reqOrigin!;
+  } catch {
+    /* ignore */
+  }
+  return CANONICAL_APP_ORIGIN;
+}
+
+const LineSchema = z.object({
+  variant_id: z.string().uuid(),
+  quantity: z.number().int().min(1).max(20),
+});
+
+const GuestOrderSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(200),
+  shipping_name: z.string().trim().min(2).max(120),
+  shipping_phone: z.string().trim().min(6).max(30),
+  shipping_address: z.string().trim().min(5).max(500),
+  shipping_city: z.string().trim().min(2).max(120),
+  shipping_postcode: z.string().trim().min(3).max(20),
+  shipping_country: z.string().trim().min(2).max(80).default("Malaysia"),
+  notes: z.string().max(500).optional().nullable(),
+  items: z.array(LineSchema).min(1).max(20),
+});
+
+export const createGuestOrder = createServerFn({ method: "POST" })
+  .inputValidator((d: z.infer<typeof GuestOrderSchema>) => GuestOrderSchema.parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Load variants (validates existence + stock + price + currency)
+    const variantIds = Array.from(new Set(data.items.map((i) => i.variant_id)));
+    const { data: variants, error: vErr } = await supabaseAdmin
+      .from("product_variants")
+      .select("id, stock, price_cents, size, color, products:product_id(id, title, price_cents, currency, early_access_until, is_active)")
+      .in("id", variantIds);
+    if (vErr) throw new Error(vErr.message);
+    if (!variants || variants.length !== variantIds.length) {
+      throw new Error("One or more items are no longer available.");
+    }
+
+    const vById = new Map<string, any>();
+    for (const v of variants as any[]) vById.set(v.id, v);
+
+    // Block early-access items for guests entirely (members-only window).
+    for (const v of variants as any[]) {
+      const p = v.products;
+      if (!p?.is_active) throw new Error("One or more items are no longer available.");
+      const eau = p.early_access_until as string | null | undefined;
+      if (eau && new Date(eau).getTime() > Date.now()) {
+        throw new Error(
+          `${p.title ?? "This item"} is in members-only early access. Sign in with an ILWIR+ account to buy now.`,
+        );
+      }
+    }
+
+    // Stock + totals
+    let subtotal = 0;
+    for (const line of data.items) {
+      const v = vById.get(line.variant_id);
+      const avail = v.stock ?? 0;
+      if (avail <= 0) throw new Error(`Out of stock: ${v.products?.title ?? "Item"}.`);
+      if (line.quantity > avail) {
+        throw new Error(`Only ${avail} left for ${v.products?.title ?? "item"}.`);
+      }
+      const unit = v.price_cents ?? v.products?.price_cents ?? 0;
+      subtotal += unit * line.quantity;
+    }
+
+    // Shipping
+    const country = data.shipping_country.toLowerCase().includes("malays") ? "MY" : "INTL";
+    const { data: rates } = await supabaseAdmin.from("shipping_rates").select("*");
+    const rate = (rates ?? []).find((r: any) => r.region === country) ?? (rates ?? []).find((r: any) => r.region === "MY");
+    const freeAbove = rate?.free_above_cents ?? null;
+    const shipping = freeAbove != null && subtotal >= freeAbove ? 0 : (rate?.rate_cents ?? 0);
+    const total = subtotal + shipping;
+
+    const currency = (variants[0] as any).products?.currency ?? "MYR";
+    const guestToken = crypto.randomUUID();
+    const guestExpires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+    const { data: order, error: oErr } = await supabaseAdmin
+      .from("orders")
+      .insert({
+        user_id: null,
+        status: "pending",
+        subtotal_cents: subtotal,
+        shipping_cents: shipping,
+        total_cents: total,
+        currency,
+        shipping_name: data.shipping_name,
+        shipping_phone: data.shipping_phone,
+        shipping_address: data.shipping_address,
+        shipping_city: data.shipping_city,
+        shipping_postcode: data.shipping_postcode,
+        shipping_country: country,
+        notes: data.notes ?? null,
+        guest_email: data.email,
+        guest_token: guestToken,
+        guest_expires_at: guestExpires,
+      } as any)
+      .select("id")
+      .single();
+    if (oErr) throw new Error(oErr.message);
+
+    const rows = data.items.map((line) => {
+      const v = vById.get(line.variant_id);
+      return {
+        order_id: order.id,
+        variant_id: line.variant_id,
+        quantity: line.quantity,
+        unit_price_cents: v.price_cents ?? v.products?.price_cents ?? 0,
+        product_title: v.products?.title ?? "",
+        variant_label: [v.size, v.color].filter(Boolean).join(" / ") || null,
+      };
+    });
+    const { error: iErr } = await supabaseAdmin.from("order_items").insert(rows);
+    if (iErr) throw new Error(iErr.message);
+
+    // Money-path funnel (best-effort)
+    try {
+      const { recordStoreEvent } = await import("@/lib/store-events.server");
+      await recordStoreEvent({
+        event: "checkout_start",
+        order_id: order.id,
+        user_id: null,
+        amount_cents: total,
+        currency,
+        mode: "live",
+        event_id: order.id,
+      });
+    } catch {}
+
+    return { id: order.id as string, guest_token: guestToken, total_cents: total, currency };
+  });
+
+export const startHitpayGuestCheckout = createServerFn({ method: "POST" })
+  .inputValidator((d: { order_id: string; guest_token: string }) =>
+    z.object({ order_id: z.string().uuid(), guest_token: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: order } = await supabaseAdmin
+      .from("orders")
+      .select("*")
+      .eq("id", data.order_id)
+      .eq("guest_token", data.guest_token)
+      .maybeSingle();
+    if (!order) throw new Error("Order not found");
+
+    const apiKey = process.env.HITPAY_API_KEY;
+    const mode = (process.env.HITPAY_MODE ?? "sandbox").toLowerCase();
+    if (!apiKey) throw new Error("HitPay is not configured");
+
+    const base =
+      mode === "live"
+        ? "https://api.hit-pay.com/v1/payment-requests"
+        : "https://api.sandbox.hit-pay.com/v1/payment-requests";
+    const origin = resolveAppOrigin();
+
+    const body = new URLSearchParams({
+      amount: ((order as any).total_cents / 100).toFixed(2),
+      currency: (order as any).currency || "MYR",
+      reference_number: (order as any).id,
+      redirect_url: `${origin}/checkout/success?order_id=${(order as any).id}&token=${data.guest_token}`,
+      webhook: `${origin}/api/public/webhooks/hitpay`,
+      name: (order as any).shipping_name || "ILWIR Guest Order",
+      email: ((order as any).guest_email ?? "").trim().toLowerCase(),
+      phone: (order as any).shipping_phone || "",
+    });
+
+    const res = await fetch(base, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "X-BUSINESS-API-KEY": apiKey,
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      body,
+    });
+    const json: any = await res.json();
+    if (!res.ok) throw new Error(json?.message || "Failed to start payment");
+
+    await supabaseAdmin.from("payments").insert({
+      user_id: null,
+      order_id: (order as any).id,
+      provider: "hitpay",
+      amount_cents: (order as any).total_cents,
+      currency: (order as any).currency,
+      status: "pending",
+      provider_ref: json.id,
+    } as any);
+
+    return {
+      url: json.url as string,
+      id: json.id as string,
+      payment_request_id: json.id as string,
+      order_id: (order as any).id as string,
+      mode: (mode === "live" ? "live" : "sandbox") as "live" | "sandbox",
+    };
+  });
+
+/** Public receipt read — the guest confirmation page uses this. */
+export const getOrderByToken = createServerFn({ method: "GET" })
+  .inputValidator((d: { order_id: string; token: string }) =>
+    z.object({ order_id: z.string().uuid(), token: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: order, error } = await supabaseAdmin
+      .from("orders")
+      .select(
+        "id, status, subtotal_cents, shipping_cents, total_cents, currency, guest_email, guest_expires_at, shipping_name, shipping_city, shipping_country, created_at, order_items(id, quantity, product_title, variant_label, unit_price_cents)",
+      )
+      .eq("id", data.order_id)
+      .eq("guest_token", data.token)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!order) throw new Error("Order not found");
+    if ((order as any).guest_expires_at && new Date((order as any).guest_expires_at).getTime() < Date.now()) {
+      throw new Error("This receipt link has expired.");
+    }
+    return order;
+  });

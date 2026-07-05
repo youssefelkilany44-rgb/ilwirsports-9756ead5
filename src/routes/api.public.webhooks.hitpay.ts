@@ -310,7 +310,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             .from("orders")
             .update({ status: "paid" })
             .eq("id", orderId)
-            .select("user_id, notes, total_cents, currency")
+            .select("id, user_id, notes, total_cents, currency, guest_email, guest_token, shipping_name")
             .maybeSingle();
 
           // Decisive server-side money event (dedup by order+event).
@@ -327,6 +327,47 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             });
           } catch (e) {
             console.warn("[hitpay] store_events(paid) failed", (e as Error).message);
+          }
+
+          // ---- Guest → stealth account creation + magic link + emails ----
+          // Safe path: never auto-login, never reveal account existence,
+          // never merge insecurely. Failure NEVER breaks the paid order.
+          if (order && !order.user_id && (order as any).guest_email) {
+            try {
+              const { handleGuestOrderPaid } = await import(
+                "@/lib/guest-account.server"
+              );
+              await handleGuestOrderPaid({
+                orderId: orderId,
+                guestEmail: String((order as any).guest_email),
+                guestToken: String((order as any).guest_token ?? ""),
+                shippingName: (order as any).shipping_name ?? null,
+                totalCents: (order as any).total_cents ?? 0,
+                currency: (order as any).currency ?? "MYR",
+              });
+            } catch (e) {
+              // Email/account failure never fails the paid order.
+              console.warn(
+                "[hitpay] guest account/email pipeline failed",
+                (e as Error).message,
+              );
+            }
+          } else if (order?.user_id) {
+            // Member order — send order receipt (best-effort).
+            try {
+              const { sendMemberOrderReceipt } = await import(
+                "@/lib/guest-account.server"
+              );
+              await sendMemberOrderReceipt({
+                userId: order.user_id as string,
+                orderId,
+                shippingName: (order as any).shipping_name ?? null,
+                totalCents: (order as any).total_cents ?? 0,
+                currency: (order as any).currency ?? "MYR",
+              });
+            } catch (e) {
+              console.warn("[hitpay] member receipt failed", (e as Error).message);
+            }
           }
 
           // Activate flex_players row for flex-league entry orders.
