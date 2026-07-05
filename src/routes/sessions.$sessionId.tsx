@@ -260,9 +260,25 @@ function SessionDetailPageInner() {
   // previous session rather than blanking the page. Only a genuine miss —
   // no prior data AND a real not-found — surfaces the unavailable view.
   const lastGoodRef = useRef<any>(null);
+  const lastGoodAtRef = useRef<number>(0);
+  const missStreakRef = useRef<number>(0);
   if (rawData && (rawData as any).session) {
     lastGoodRef.current = rawData;
+    lastGoodAtRef.current = Date.now();
+    missStreakRef.current = 0;
+  } else if (rawData && !(rawData as any).session) {
+    missStreakRef.current += 1;
   }
+  // Serving stale = we have last-good, but the freshest payload came back null.
+  const servingStale =
+    !!lastGoodRef.current && !!rawData && !(rawData as any).session;
+  // Stable 404: only surface "not found" once we have (a) no prior good data
+  // AND (b) two consecutive NOT_FOUND responses OR a hard error — a single
+  // transient null right after a mutation is never enough to eject.
+  const stable404 =
+    !lastGoodRef.current &&
+    (rawData as any)?.error === "NOT_FOUND" &&
+    missStreakRef.current >= 2;
   const data =
     rawData && (rawData as any).session
       ? rawData
