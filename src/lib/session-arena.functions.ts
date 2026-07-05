@@ -707,6 +707,7 @@ export const getArenaState = createServerFn({ method: "POST" })
       isStaff,
       arenaAvailable,
       arenaOpensAtMs,
+      arenaLockReason,
       myTier,
       hostTier: meta.host_tier,
       hasProArena,
