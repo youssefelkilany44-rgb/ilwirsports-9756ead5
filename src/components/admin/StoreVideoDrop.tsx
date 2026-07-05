@@ -23,16 +23,22 @@ export function StoreVideoDrop({
 }) {
   const [busy, setBusy] = useState(false);
   const [hover, setHover] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = useCallback(
     async (file: File) => {
+      setError(null);
       if (!ALLOWED.has(file.type)) {
-        toast.error("Unsupported format — use MP4, WEBM, or MOV");
+        const msg = "Unsupported format — use MP4, WEBM, or MOV";
+        setError(msg);
+        toast.error(msg);
         return;
       }
       if (file.size > MAX_BYTES) {
-        toast.error(`Too large (${(file.size / 1024 / 1024).toFixed(1)}MB) — max 50MB`);
+        const msg = `Too large (${(file.size / 1024 / 1024).toFixed(1)}MB) — max 50MB`;
+        setError(msg);
+        toast.error(msg);
         return;
       }
       setBusy(true);
@@ -53,7 +59,9 @@ export function StoreVideoDrop({
         await onUploaded({ publicUrl, name: file.name });
         toast.success("Video uploaded");
       } catch (e) {
-        toast.error(`Couldn't upload: ${e instanceof Error ? e.message : "unknown error"}`);
+        const msg = e instanceof Error ? e.message : "unknown error";
+        setError(msg);
+        toast.error(`Couldn't upload: ${msg}`);
       } finally {
         setBusy(false);
         if (inputRef.current) inputRef.current.value = "";
@@ -61,6 +69,7 @@ export function StoreVideoDrop({
     },
     [getSignedUrl, onUploaded],
   );
+
 
   return (
     <div
