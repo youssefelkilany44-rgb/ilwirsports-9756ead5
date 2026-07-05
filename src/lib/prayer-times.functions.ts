@@ -101,6 +101,7 @@ export const getPrayerTimes = createServerFn({ method: "POST" })
         authority: result.authority,
         timezone: result.timezone,
         fetchedAt: result.fetchedAt,
+        ...(result.estimated ? { estimated: true } : {}),
       };
     }
 
