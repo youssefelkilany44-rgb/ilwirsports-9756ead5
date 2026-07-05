@@ -11,6 +11,9 @@
 export const PUBLIC_ROUTES: readonly string[] = [
   "/",
   "/play",
+  "/store",
+  "/cart",
+  "/checkout",
   "/login",
   "/forgot-password",
   "/reset-password",
@@ -20,7 +23,11 @@ export const PUBLIC_ROUTES: readonly string[] = [
 ];
 
 /** Path prefixes that are always public (e.g. Supabase auth callback surfaces). */
-export const PUBLIC_ROUTE_PREFIXES: readonly string[] = ["/auth"];
+export const PUBLIC_ROUTE_PREFIXES: readonly string[] = [
+  "/auth",
+  "/product",
+  "/checkout",
+];
 
 function stripTrailingSlash(path: string): string {
   if (path.length > 1 && path.endsWith("/")) return path.slice(0, -1);
