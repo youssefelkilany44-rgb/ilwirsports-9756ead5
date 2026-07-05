@@ -269,11 +269,7 @@ function StagingBar() {
           )}
           {perms.rollback && previousVersion && (
             <button
-              onClick={() => {
-                if (confirm(`Restore the full catalog snapshot from "${previousVersion.label}" to the live store? Products, variants, images, collections, and homepage sections not in that version will be archived.`)) {
-                  rollbackMut.mutate(previousVersion.id);
-                }
-              }}
+              onClick={() => setRollbackTarget(previousVersion.id)}
               disabled={rollbackMut.isPending}
               className="inline-flex items-center gap-1.5 rounded-full border border-amber-900/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-100 hover:bg-amber-500/20 disabled:opacity-50"
             >
