@@ -25,7 +25,7 @@ async function assertHost(supabase: any, userId: string, sessionId: string) {
   const { data, error } = await supabase
     .from("sessions")
     .select(
-      "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_id, venue_name, venue_address, venue_city, venue_type, lat, lng, description, min_skill, joins_locked, status",
+      "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_id, venue_name, venue_address, venue_city, venue_type, lat, lng, description, min_skill, joins_locked, status, game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access",
     )
     .eq("id", sessionId)
     .single();
