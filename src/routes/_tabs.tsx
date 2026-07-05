@@ -21,9 +21,10 @@ export const Route = createFileRoute("/_tabs")({
   //   - Otherwise → redirect to /login with the intended destination.
   beforeLoad: ({ location }) => {
     if (typeof window === "undefined") return;
-    // Homepage "/" is public — never redirect guests away from it. Google's
-    // AdSense crawler and first-time visitors must be able to see real content.
-    if (location.pathname === "/") return;
+    // Public tabs — guests from ads/QR/links must land straight on the store
+    // and product pages with zero auth prompts. Matches the /play pattern.
+    const p = location.pathname;
+    if (p === "/" || p === "/store" || p.startsWith("/product/")) return;
     const { user } = authBoot.getState();
     if (user) return;
     if (authBoot.hasOptimisticUser()) return;
@@ -46,8 +47,9 @@ function TabsLayout() {
   // keep the optimistic snapshot and let Supabase retry in the background.
   useEffect(() => {
     const goLogin = () => {
-      // Homepage is public — never eject guests from "/".
-      if (window.location.pathname === "/") return;
+      // Public tabs — never eject guests from home, store, or product pages.
+      const p = window.location.pathname;
+      if (p === "/" || p === "/store" || p.startsWith("/product/")) return;
       navigate({
         to: "/login",
         search: { redirect: window.location.pathname + window.location.search } as never,
@@ -57,7 +59,8 @@ function TabsLayout() {
     const handle = (s: ReturnType<typeof authBoot.getState>) => {
       if (!s.ready) return;
       if (s.user && !s.user.email_confirmed_at) {
-        if (window.location.pathname === "/") return;
+        const p = window.location.pathname;
+        if (p === "/" || p === "/store" || p.startsWith("/product/")) return;
         void supabase.auth.signOut().finally(() => navigate({ to: "/login" }));
         return;
       }
