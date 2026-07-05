@@ -27,6 +27,8 @@ import {
   History,
   Settings2,
   AlertTriangle,
+  Sliders,
+  Users,
 } from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { Input } from "@/components/ui/input";
@@ -37,7 +39,11 @@ import {
   toggleSessionJoinLock,
   getSessionChangeHistory,
   sendSessionPlayerUpdate,
+  updateSessionAccess,
+  getSessionEditableExtras,
 } from "@/lib/session-manage.functions";
+import { updateSessionPrivacy, updateSessionSportSettings } from "@/lib/sessions.functions";
+import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
 
 import { SessionVenueField, type SessionVenueValue } from "@/components/sessions/SessionVenueField";
 import {
