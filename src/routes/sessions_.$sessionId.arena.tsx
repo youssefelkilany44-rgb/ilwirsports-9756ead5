@@ -1107,8 +1107,14 @@ function ArenaInner({
             key="lower-third"
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
-            transition={reducedMotion ? { duration: 0.15 } : { duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            // Fade out a fraction earlier as the clock starts so the strip
+            // is fully cleared before the first visible tick (~260ms exit).
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            transition={
+              reducedMotion
+                ? { duration: 0.12 }
+                : { duration: 0.26, ease: [0.4, 0, 0.2, 1] }
+            }
             className="pointer-events-none absolute inset-x-0 bottom-16 z-10 flex justify-center px-4 sm:bottom-20"
             aria-hidden
           >
