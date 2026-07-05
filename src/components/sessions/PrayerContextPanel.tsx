@@ -98,11 +98,13 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
                 <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Time</dt>
                 <dd className="font-semibold text-indigo-50 tabular-nums">
                   {to12h(ctx.time)}
-                  {typeof ctx.minutes_before_kickoff === "number" && ctx.minutes_before_kickoff >= 0 && (
-                    <span className="ml-2 text-[10px] font-normal text-indigo-200/80">
-                      ({ctx.minutes_before_kickoff}m before kickoff)
-                    </span>
-                  )}
+                  {ctx.matched_reminder_window &&
+                    typeof ctx.minutes_before_kickoff === "number" &&
+                    ctx.minutes_before_kickoff >= 0 && (
+                      <span className="ml-2 text-[10px] font-normal text-indigo-200/80">
+                        ({fmtBefore(ctx.minutes_before_kickoff)})
+                      </span>
+                    )}
                 </dd>
                 <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Venue</dt>
                 <dd className="text-indigo-50">{ctx.venue_name ?? "—"}</dd>
