@@ -20,6 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useStaffLens } from "@/hooks/use-staff-lens";
 import { listMyDropoutSessions } from "@/lib/dropouts.functions";
 import { formatSessionRange } from "@/lib/format-datetime";
+import { downloadCSV } from "@/lib/admin-export";
 
 export const Route = createFileRoute("/debug/dropouts")({
   head: () => ({
