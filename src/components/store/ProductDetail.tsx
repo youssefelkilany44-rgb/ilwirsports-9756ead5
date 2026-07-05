@@ -1091,3 +1091,203 @@ function SizeCalculator({
   );
 }
 
+
+/* ------------------------------------------------------------------------- */
+/* CH1/CH2/CH3 helper components — conversion & trust cluster                */
+/* ------------------------------------------------------------------------- */
+
+function fmtMYR(cents: number, currency: string) {
+  try {
+    return new Intl.NumberFormat("en-MY", {
+      style: "currency",
+      currency: (currency || "MYR").toUpperCase(),
+      maximumFractionDigits: 0,
+    }).format(cents / 100);
+  } catch {
+    return `${(currency || "MYR").toUpperCase()} ${(cents / 100).toFixed(0)}`;
+  }
+}
+
+/**
+ * RatingSummary — CH3: prominent rating chip near the title.
+ * Uses REAL review data only. If none exist, renders an honest "be the first" prompt.
+ */
+function RatingSummary({ reviews }: { reviews: StorefrontReview[] }) {
+  const count = reviews?.length ?? 0;
+  if (count === 0) {
+    return (
+      <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-mist">
+        <Star className="h-3 w-3 text-amber-300" /> Be the first to represent
+      </p>
+    );
+  }
+  const sum = reviews.reduce((acc, r) => acc + (r.rating || 0), 0);
+  const avg = sum / count;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-mist">
+      <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Star
+            key={n}
+            className={`h-3 w-3 ${n <= Math.round(avg) ? "fill-amber-300 text-amber-300" : "text-mist/40"}`}
+          />
+        ))}
+        <span className="ml-1 font-mono text-[11px] font-semibold text-amber-200">
+          {avg.toFixed(1)}
+        </span>
+      </span>
+      <span className="text-[11px]">{count} verified review{count === 1 ? "" : "s"}</span>
+    </div>
+  );
+}
+
+/**
+ * TopPhotoReview — CH3: surface up to one recent photo review near the buy box.
+ * Silently no-op when there are no photo reviews (never fabricate).
+ */
+function TopPhotoReview({ reviews }: { reviews: StorefrontReview[] }) {
+  const withPhoto = (reviews ?? []).filter((r) => !!r.photo_url).slice(0, 1);
+  if (withPhoto.length === 0) return null;
+  const r = withPhoto[0];
+  return (
+    <div className="mt-6 flex gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-3">
+      <img
+        src={r.photo_url!}
+        alt=""
+        loading="lazy"
+        className="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-emerald-400/30"
+      />
+      <div className="min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-amber-300">{"★".repeat(r.rating)}</span>
+          <span className="truncate font-display text-xs font-semibold text-pearl">
+            {r.profiles?.display_name ?? "ILWIR player"}
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-400/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-emerald-200">
+            <BadgeCheck className="h-2.5 w-2.5" /> Verified
+          </span>
+        </div>
+        {r.body && (
+          <p className="mt-1 line-clamp-2 text-xs text-pearl/75">{r.body}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * TrustCluster — CH1: reassurance stack that appears immediately below the
+ * primary buy CTA. Free-ship progress mirrors the Cart threshold. Presentation
+ * only — the actual shipping math still runs server-side at checkout.
+ */
+function TrustCluster({
+  priceCents,
+  currency,
+}: {
+  priceCents: number;
+  currency: string;
+}) {
+  const remaining = Math.max(0, FREE_SHIP_THRESHOLD_CENTS - priceCents);
+  const reachedFreeShip = priceCents >= FREE_SHIP_THRESHOLD_CENTS;
+  return (
+    <div className="mt-4 rounded-2xl border border-border bg-card/60 p-3">
+      {/* Free-ship line */}
+      <div className="flex items-center gap-2 text-xs">
+        <Truck className="h-3.5 w-3.5 text-emerald-300" />
+        <span className="font-semibold text-pearl">
+          {reachedFreeShip
+            ? "Free shipping unlocked"
+            : "Free shipping over " + fmtMYR(FREE_SHIP_THRESHOLD_CENTS, currency)}
+        </span>
+        {!reachedFreeShip && (
+          <span className="text-mist">
+            · add {fmtMYR(remaining, currency)} more
+          </span>
+        )}
+      </div>
+      {/* Delivery + returns */}
+      <ul className="mt-2 grid gap-1.5 text-[11px] text-pearl/75 sm:grid-cols-2">
+        <li className="flex items-center gap-2">
+          <Clock className="h-3 w-3 text-amber-300" />
+          Delivered in 3–5 business days
+        </li>
+        <li className="flex items-center gap-2">
+          <Undo2 className="h-3 w-3 text-amber-300" />
+          14-day easy returns · unworn
+        </li>
+        <li className="flex items-center gap-2">
+          <Lock className="h-3 w-3 text-emerald-300" />
+          Secure encrypted checkout
+        </li>
+        <li className="flex items-center gap-2">
+          <CreditCard className="h-3 w-3 text-emerald-300" />
+          HitPay · DuitNow · FPX · Cards
+        </li>
+      </ul>
+      {/* Barakah line — brand promise, not a discount */}
+      <p className="mt-2.5 flex items-start gap-2 rounded-xl bg-emerald-400/8 px-2.5 py-2 text-[11px] leading-relaxed text-emerald-100">
+        <HeartHandshake className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />
+        <span>
+          <b className="font-semibold text-emerald-200">Barakah:</b> part of every
+          purchase funds a newcomer's first free session.
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/** Compact one-line trust rail above the sticky mobile CTA. */
+function MobileTrustRail({
+  priceCents,
+  currency,
+}: {
+  priceCents: number;
+  currency: string;
+}) {
+  const remaining = Math.max(0, FREE_SHIP_THRESHOLD_CENTS - priceCents);
+  const reached = priceCents >= FREE_SHIP_THRESHOLD_CENTS;
+  return (
+    <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.14em] text-mist">
+      <span className="inline-flex items-center gap-1 text-emerald-300">
+        <Truck className="h-3 w-3" />
+        {reached ? "Free ship" : `+${fmtMYR(remaining, currency)} → free ship`}
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <Lock className="h-3 w-3 text-emerald-300" /> Secure
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <Undo2 className="h-3 w-3 text-amber-300" /> 14-day
+      </span>
+    </div>
+  );
+}
+
+/**
+ * EarlyAccessCountdown — CH2: renders "Members shop now · public in Xd Yh Zm"
+ * when a product has a REAL early_access_until timestamp in the future. No
+ * fake urgency: renders nothing when the field is empty or already elapsed.
+ */
+function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
+  const [now, setNow] = useState<number>(() => Date.now());
+  useEffect(() => {
+    if (!untilIso) return;
+    const t = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(t);
+  }, [untilIso]);
+  if (!untilIso) return null;
+  const end = Date.parse(untilIso);
+  if (Number.isNaN(end)) return null;
+  const diffMs = end - now;
+  if (diffMs <= 0) return null;
+  const totalMin = Math.floor(diffMs / 60_000);
+  const days = Math.floor(totalMin / (60 * 24));
+  const hours = Math.floor((totalMin % (60 * 24)) / 60);
+  const mins = totalMin % 60;
+  const label =
+    days > 0 ? `${days}d ${hours}h` : hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+  return (
+    <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-200">
+      <Sparkles className="h-3 w-3" /> Members shop now · public in {label}
+    </p>
+  );
+}
