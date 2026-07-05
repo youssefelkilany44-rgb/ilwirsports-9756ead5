@@ -742,5 +742,10 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
         })
         .sort((a, b) => b.payment_success - a.payment_success),
       versions: liveVersions.data ?? [],
+      guest_vs_authed: {
+        ...gva,
+        guest_conversion_pct: conv(gva.guest.payment_success, gva.guest.checkout_start),
+        authed_conversion_pct: conv(gva.authed.payment_success, gva.authed.checkout_start),
+      },
     };
   });
