@@ -363,32 +363,58 @@ function extractHookStack(componentStack: string | null): string[] {
 
 
 function HomeSkeleton() {
+  // Mirrors the REAL above-the-fold order in HomePage:
+  //   hero greeting → GlobalProofTiles (3-col grid) → LiveNearYou card →
+  //   HomeLeaderboardCard → HomeCompeteCard → HomeTopMoversRail (h-scroller).
+  // Below-the-fold rails (AI/Discovery/Friends/etc.) are intentionally NOT
+  // skeletoned — they pop in as their queries settle.
   return (
-    <div className="animate-pulse">
-      <section className="px-5 pt-5">
-        <div className="h-3 w-40 rounded bg-graphite" />
-        <div className="mt-3 h-8 w-3/4 rounded bg-graphite" />
-        <div className="mt-2 h-8 w-2/3 rounded bg-graphite" />
+    <div className="animate-pulse" data-testid="home-skeleton" aria-hidden>
+      {/* Hero */}
+      <section className="px-5 pt-6">
+        <div className="flex items-center justify-between gap-3">
+          <div className="h-3 w-44 rounded-full bg-graphite" />
+          <div className="h-7 w-24 rounded-full bg-graphite/70" />
+        </div>
+        <div className="mt-3 h-7 w-11/12 rounded-lg bg-graphite" />
+        <div className="mt-2 h-7 w-9/12 rounded-lg bg-graphite" />
+        <div className="mt-3 h-px w-16 rounded-full bg-emerald-core/40" />
+        <div className="mt-4 flex gap-2">
+          <div className="h-9 w-44 rounded-full bg-graphite" />
+          <div className="h-9 w-36 rounded-full bg-graphite/70" />
+        </div>
       </section>
+
+      {/* GlobalProofTiles — 3-col grid */}
       <section className="mx-5 mt-6 grid grid-cols-3 gap-2.5">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-16 rounded-2xl border border-border bg-card" />
+          <div
+            key={i}
+            className="h-[72px] rounded-2xl border border-border bg-card"
+          />
         ))}
       </section>
-      <div className="mt-6 flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+
+      {/* LiveNearYou hero-card */}
+      <div className="mx-5 mt-5 h-[120px] rounded-3xl border border-border bg-card" />
+
+      {/* HomeLeaderboardCard + HomeCompeteCard */}
+      <div className="mx-5 mt-4 h-[104px] rounded-3xl border border-border bg-card" />
+      <div className="mx-5 mt-3 h-[104px] rounded-3xl border border-border bg-card" />
+
+      {/* HomeTopMoversRail — horizontal scroller of 160px cards */}
+      <div className="mt-5 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-hidden px-5 pb-2">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-40 min-w-[260px] snap-start rounded-3xl border border-border bg-card" />
-        ))}
-      </div>
-      <div className="mx-5 mt-6 h-24 rounded-3xl border border-border bg-card" />
-      <div className="mt-6 flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {[0, 1].map((i) => (
-          <div key={i} className="h-44 min-w-[220px] snap-start rounded-3xl border border-border bg-card" />
+          <div
+            key={i}
+            className="h-[190px] w-[160px] shrink-0 snap-start rounded-3xl border border-border bg-card"
+          />
         ))}
       </div>
     </div>
   );
 }
+
 
 function HomePage() {
   const fetchFeed = useServerFn(getHomeFeed);
