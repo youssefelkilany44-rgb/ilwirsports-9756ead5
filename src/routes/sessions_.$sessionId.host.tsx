@@ -872,7 +872,7 @@ function People({ data }: { data: any }) {
     ["Attended", data.grouped.attended],
     ["Waitlist", data.grouped.waitlist],
     ["No-show", data.grouped.noShow ?? []],
-    ["Cancelled", data.grouped.cancelled],
+    ["Left / Removed", data.grouped.cancelled],
   ];
 
   const [filter, setFilter] = useState<RosterFilter>("all");
