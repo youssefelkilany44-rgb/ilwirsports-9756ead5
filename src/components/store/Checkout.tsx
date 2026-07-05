@@ -30,6 +30,8 @@ import {
   getDuitnowQrPublicUrl,
   validateRewardCode,
 } from "@/lib/orders.functions";
+import { markFlexOrderState } from "@/lib/flex-order-state.functions";
+import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 import {
   getPreviewCart,
   createPreviewCheckout,
@@ -350,6 +352,13 @@ export function Checkout({
               search: { order_id: orderId } as any,
             });
           }}
+          onLiveHitpayComplete={(orderId) => {
+            qc.invalidateQueries({ queryKey: ["cart"] });
+            nav({
+              to: "/checkout/success",
+              search: { order_id: orderId } as any,
+            });
+          }}
           setMethod={setMethod}
           method={method}
         />
@@ -400,6 +409,7 @@ function PaymentStep({
   setMethod,
   onSandboxComplete,
   onLiveDuitNowComplete,
+  onLiveHitpayComplete,
 }: {
   mode: CheckoutMode;
   source: CheckoutSource;
@@ -412,6 +422,7 @@ function PaymentStep({
   setMethod: (m: "hitpay" | "duitnow") => void;
   onSandboxComplete: (orderId: string) => void;
   onLiveDuitNowComplete: (orderId: string) => void;
+  onLiveHitpayComplete: (orderId: string) => void;
 }) {
   if (mode === "real") {
     return (
@@ -420,6 +431,7 @@ function PaymentStep({
         method={method}
         setMethod={setMethod}
         onDuitNowComplete={onLiveDuitNowComplete}
+        onHitpayComplete={onLiveHitpayComplete}
       />
     );
   }
@@ -439,25 +451,47 @@ function RealPaymentStep({
   method,
   setMethod,
   onDuitNowComplete,
+  onHitpayComplete,
 }: {
   order: any;
   method: "hitpay" | "duitnow";
   setMethod: (m: "hitpay" | "duitnow") => void;
   onDuitNowComplete: (orderId: string) => void;
+  onHitpayComplete: (orderId: string) => void;
 }) {
   const startHitpay = useServerFn(startHitpayCheckout);
   const submitProof = useServerFn(submitDuitNowProof);
   const getQr = useServerFn(getDuitnowQrPublicUrl);
   const getUploadUrl = useServerFn(getReceiptUploadUrl);
+  const markOrder = useServerFn(markFlexOrderState);
 
   const qr = useQuery({ queryKey: ["duitnow-qr"], queryFn: () => getQr() });
   const [receiptPath, setReceiptPath] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [embed, setEmbed] = useState<{
+    url: string;
+    id: string;
+    mode: "sandbox" | "live";
+    orderId: string;
+  } | null>(null);
 
   const startHitpayMut = useMutation({
     mutationFn: () => startHitpay({ data: { order_id: order.id } }),
-    onSuccess: ({ url }) => {
-      window.location.href = url;
+    // Store checkout uses the same in-app HitPayEmbed drop-in as flex-league
+    // entry — no navigation away, webhook still owns the paid-flip. The
+    // browser redirect is only a legacy fallback; keep it as a graceful
+    // last-resort if the drop-in fields are missing.
+    onSuccess: (res: any) => {
+      if (res?.url && res?.payment_request_id && res?.order_id && res?.mode) {
+        setEmbed({
+          url: res.url,
+          id: res.payment_request_id,
+          mode: res.mode,
+          orderId: res.order_id,
+        });
+        return;
+      }
+      window.location.href = res.url;
     },
     onError: (e: any) => toast.error(e.message ?? "Could not start payment"),
   });
@@ -545,14 +579,61 @@ function RealPaymentStep({
         />
       </div>
 
-      {method === "hitpay" && (
+      {method === "hitpay" && !embed && (
         <Button
           className="w-full"
           onClick={onStartHitpay}
           disabled={startHitpayMut.isPending}
         >
-          {startHitpayMut.isPending ? "Redirecting…" : "Pay securely"}
+          {startHitpayMut.isPending ? "Opening secure checkout…" : "Pay securely"}
         </Button>
+      )}
+
+      {method === "hitpay" && embed && (
+        <div className="space-y-3">
+          <p className="text-[11px] text-mist">
+            Complete payment below — you stay inside ILWIR the whole time.
+            We'll confirm your order the moment payment succeeds.
+          </p>
+          <HitPayEmbed
+            url={embed.url}
+            paymentRequestId={embed.id}
+            mode={embed.mode}
+            onSuccess={() => {
+              // Webhook is the source of truth for the paid flip — the
+              // success page's ReceiptStatusIndicator polls the order until
+              // the webhook writes `paid`. This handler only advances the
+              // UI; a buyer who closes their browser now still gets the
+              // paid order via the webhook.
+              toast.success("Payment received — confirming with bank…");
+              onHitpayComplete(embed.orderId);
+            }}
+            onClose={() => {
+              // User closed the drop-in without paying — flip the still-
+              // pending order to `abandoned` so inventory/UX isn't stuck.
+              // Late webhooks can still reconcile (idempotent server-side).
+              markOrder({ data: { order_id: embed.orderId, state: "abandoned" } }).catch(() => {});
+              setEmbed(null);
+            }}
+            onError={(e: any) => {
+              toast.error("Payment failed", {
+                description: e?.message ?? "Try again or use DuitNow.",
+              });
+              markOrder({ data: { order_id: embed.orderId, state: "failed" } }).catch(() => {});
+              setEmbed(null);
+            }}
+          />
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              markOrder({ data: { order_id: embed.orderId, state: "abandoned" } }).catch(() => {});
+              setEmbed(null);
+            }}
+          >
+            Cancel and try another method
+          </Button>
+        </div>
       )}
 
       {method === "duitnow" && (

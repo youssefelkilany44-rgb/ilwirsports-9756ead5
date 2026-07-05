@@ -445,5 +445,13 @@ export const startHitpayCheckout = createServerFn({ method: "POST" })
       status: "pending",
       provider_ref: json.id,
     });
-    return { url: json.url as string, id: json.id as string };
+    return {
+      url: json.url as string,
+      id: json.id as string,
+      // Additional fields so the store checkout can render the shared
+      // HitPayEmbed drop-in (same shape as startFlexEntryCheckout).
+      payment_request_id: json.id as string,
+      order_id: order.id as string,
+      mode: (mode === "live" ? "live" : "sandbox") as "live" | "sandbox",
+    };
   });
