@@ -485,6 +485,41 @@ function ArenaInner({
 
   // Fullscreen
   const containerRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  // Live orientation/height gate: hides the moment strip on very short
+  // landscape phones (< 380px tall) where the clock+scores dominate the
+  // canvas and any overlay risks overlap. Recomputes on resize + rotate.
+  const [shortLandscape, setShortLandscape] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(orientation: landscape) and (max-height: 420px)");
+    const on = () => setShortLandscape(mq.matches);
+    on();
+    mq.addEventListener?.("change", on);
+    window.addEventListener("orientationchange", on);
+    return () => {
+      mq.removeEventListener?.("change", on);
+      window.removeEventListener("orientationchange", on);
+    };
+  }, []);
+  // Publish the live header height as a CSS var so the moments strip and
+  // any future overlay can dodge the actual top bar rather than a magic
+  // number that breaks at small breakpoints or when the header wraps.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const host = containerRef.current;
+    const el = headerRef.current;
+    if (!host || !el) return;
+    const apply = () => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      host.style.setProperty("--arena-header-h", `${h}px`);
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    window.addEventListener("orientationchange", apply);
+    return () => { ro.disconnect(); window.removeEventListener("orientationchange", apply); };
+  }, []);
   const [isFs, setIsFs] = useState(false);
   useEffect(() => {
     const on = () => setIsFs(!!document.fullscreenElement);
@@ -651,11 +686,22 @@ function ArenaInner({
   const [pulseSide, setPulseSide] = useState<null | "left" | "right">(null);
   type Moment = { id: string; kind: "score" | "buzzer"; text: string; color: string; at: number };
   const [moments, setMoments] = useState<Moment[]>([]);
+  // Dedupe guard: identical moment payloads (same kind + text) within a
+  // short window are collapsed to a single entry. Prevents the aria-live
+  // announcer from re-speaking the same score/buzzer, and stops rapid
+  // duplicate realtime pushes from double-firing the buzzer haptic
+  // paired to a moment.
+  const lastMomentSigRef = useRef<{ sig: string; at: number } | null>(null);
   const pushMoment = useCallback((m: Omit<Moment, "id" | "at">) => {
-    const entry: Moment = { ...m, id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, at: Date.now() };
-    setMoments((prev) => [...prev.slice(-4), entry]);
+    const now = Date.now();
+    const sig = `${m.kind}::${m.text}`;
+    const prev = lastMomentSigRef.current;
+    if (prev && prev.sig === sig && now - prev.at < 1200) return;
+    lastMomentSigRef.current = { sig, at: now };
+    const entry: Moment = { ...m, id: `${now}-${Math.random().toString(36).slice(2, 6)}`, at: now };
+    setMoments((prevMoments) => [...prevMoments.slice(-4), entry]);
     window.setTimeout(() => {
-      setMoments((prev) => prev.filter((x) => x.id !== entry.id));
+      setMoments((prevMoments) => prevMoments.filter((x) => x.id !== entry.id));
     }, 5000);
   }, []);
   useEffect(() => {
@@ -828,7 +874,7 @@ function ArenaInner({
       )}
 
       {/* Top bar */}
-      <header className="relative z-10 flex items-center gap-3 px-4 py-3">
+      <header ref={headerRef} className="relative z-10 flex items-center gap-3 px-4 py-3">
         <img src="/icon-512.png" alt="" aria-hidden className="h-9 w-9 rounded-xl" />
         <div className="flex items-center gap-2">
           <span className="font-display text-lg font-bold tracking-tight" style={{ color: themeTokens.accent }}>
@@ -1033,12 +1079,21 @@ function ArenaInner({
           cover the clock or scores. Entries auto-clear after 5s.
           Reduced-motion: instant appearance, no slide. */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-[64px] z-20 flex justify-center px-3"
+        // Position under the *measured* header (--arena-header-h), with a
+        // safe-area top inset and an 8px gap. Falls back to 64px pre-mount.
+        className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-3"
+        style={{
+          top: "calc(env(safe-area-inset-top, 0px) + var(--arena-header-h, 64px) + 8px)",
+        }}
       >
-        {/* Visible marquee row (aria-hidden — the sr announcer below speaks it). */}
+        {/* Visible marquee row (aria-hidden — the sr announcer below speaks it).
+            Hidden entirely on very-short landscape where a top overlay would
+            crowd the giant scores; SR announcer still fires below. */}
         <div
           aria-hidden
-          className="max-h-8 w-full max-w-[min(92vw,860px)] overflow-hidden"
+          className={`w-full max-w-[min(92vw,860px)] overflow-hidden transition-opacity ${
+            shortLandscape ? "pointer-events-none max-h-0 opacity-0" : "max-h-8 opacity-100"
+          }`}
         >
           <AnimatePresence initial={false}>
             {moments.length > 0 && (
