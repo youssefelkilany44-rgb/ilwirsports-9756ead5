@@ -21,8 +21,6 @@ import {
   Ruler,
   X,
   Sparkle,
-  Sparkles,
-  ShoppingBag,
   BadgeCheck,
 } from "lucide-react";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
