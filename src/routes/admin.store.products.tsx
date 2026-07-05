@@ -233,7 +233,41 @@ function ProductDialog({
   const [importUrl, setImportUrl] = useState("");
   const [importing, setImporting] = useState(false);
   const [polishing, setPolishing] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [importMsg, setImportMsg] = useState<string | null>(null);
+
+  async function runGenerate() {
+    if (!v.title) {
+      toast.error("Add a title first — AI grounds on real product content.");
+      return;
+    }
+    setGenerating(true);
+    try {
+      const benefits = v.benefits_text.split(",").map((s) => s.trim()).filter(Boolean);
+      const out: any = await genFn({
+        data: { title: v.title, description: v.description, benefits },
+      });
+      setV((prev) => ({
+        ...prev,
+        seo_title: out.seo_title || prev.seo_title,
+        seo_description: out.seo_description || prev.seo_description,
+        seo_keywords_text: Array.isArray(out.keywords) ? out.keywords.join(", ") : prev.seo_keywords_text,
+        faq: Array.isArray(out.faq) ? out.faq : prev.faq,
+        pillars: {
+          iman: out.pillars?.iman || prev.pillars.iman,
+          leadership: out.pillars?.leadership || prev.pillars.leadership,
+          workrate: out.pillars?.workrate || prev.pillars.workrate,
+          ikhlas: out.pillars?.ikhlas || prev.pillars.ikhlas,
+          respect: out.pillars?.respect || prev.pillars.respect,
+        },
+      }));
+      toast.success("AI drafted — review, edit, then save");
+    } catch (e: any) {
+      toast.error(e?.message || "AI generation failed");
+    } finally {
+      setGenerating(false);
+    }
+  }
 
   function slugify(s: string) {
     return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
