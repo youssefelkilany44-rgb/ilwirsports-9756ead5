@@ -142,7 +142,7 @@ function AnalyticsPage() {
             ))}
           </select>
           <div className="flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 p-1">
-            {[7, 30, 90].map((d) => (
+            {([7, 30, 90] as const).map((d) => (
               <button
                 key={d}
                 onClick={() => setDays(d)}
