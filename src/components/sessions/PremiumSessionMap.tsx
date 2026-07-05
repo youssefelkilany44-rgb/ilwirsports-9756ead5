@@ -335,13 +335,51 @@ export function cardinalFromBearing(deg: number): string {
 
 
 /**
- * Prayer window relative to a reference time (defaults to now).
- * When a session `startAt` is provided we anchor to session start so the
- * card reads as "prayer around session time" rather than a floating clock.
+ * Interpret a wall-clock HH:mm on the venue-local day of `refMs` in the
+ * supplied IANA `tz` (DST-safe). Falls back to browser-local when no tz.
+ * Mirrors the server-side `zonedToUtcMs` used by getVenuePrayerContext.
+ */
+function zonedWallToUtcMs(refMs: number, hh: number, mm: number, tz: string | null): number {
+  if (!tz) {
+    const d = new Date(refMs);
+    d.setHours(hh, mm, 0, 0);
+    return d.getTime();
+  }
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz, hour12: false,
+      year: "numeric", month: "2-digit", day: "2-digit",
+    }).formatToParts(new Date(refMs));
+    const g = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+    const y = g("year"), mo = g("month"), d = g("day");
+    const utcGuess = Date.UTC(y, mo - 1, d, hh, mm, 0);
+    const p2 = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz, hour12: false,
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+    }).formatToParts(new Date(utcGuess));
+    const g2 = (t: string) => Number(p2.find((p) => p.type === t)?.value ?? 0);
+    const asIfLocal = Date.UTC(
+      g2("year"), g2("month") - 1, g2("day"),
+      g2("hour") === 24 ? 0 : g2("hour"), g2("minute"), g2("second"),
+    );
+    return utcGuess - (asIfLocal - utcGuess);
+  } catch {
+    const d = new Date(refMs);
+    d.setHours(hh, mm, 0, 0);
+    return d.getTime();
+  }
+}
+
+/**
+ * Prayer window relative to a reference time (defaults to now). Anchors to
+ * session start when supplied and interprets wall-clock HH:mm in the venue
+ * IANA `tz` so early-morning kickoffs and cross-tz users compute correctly.
  */
 function nextPrayer(
   timings: Record<string, string> | null,
   reference: Date = new Date(),
+  tz: string | null = null,
 ) {
   if (!timings) return null;
   const order = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"] as const;
@@ -349,10 +387,9 @@ function nextPrayer(
     const t = timings[name];
     if (!t) continue;
     const [h, m] = t.split(":").map(Number);
-    const d = new Date(reference);
-    d.setHours(h, m, 0, 0);
-    if (d.getTime() > reference.getTime()) {
-      const mins = Math.round((d.getTime() - reference.getTime()) / 60000);
+    const dtMs = zonedWallToUtcMs(reference.getTime(), h, m, tz);
+    if (dtMs > reference.getTime()) {
+      const mins = Math.round((dtMs - reference.getTime()) / 60000);
       return { name: String(name), at: t, mins };
     }
   }
@@ -769,7 +806,7 @@ export function PremiumSessionMap(props: Props) {
     const d = new Date(startAt);
     return Number.isNaN(d.getTime()) ? new Date() : d;
   }, [startAt]);
-  const prayer = useMemo(() => nextPrayer(timings, prayerRef), [timings, prayerRef]);
+  const prayer = useMemo(() => nextPrayer(timings, prayerRef, prayerTz), [timings, prayerRef, prayerTz]);
   const prayerAnchoredToSession = !!startAt;
   const prayerNearTime = prayer?.mins != null && prayer.mins <= 30;
   const prayerMsg = prayer ? PRAYER_ENCOURAGEMENT[prayer.name] : null;
