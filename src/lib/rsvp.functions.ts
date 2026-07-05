@@ -402,10 +402,30 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
     // (import here to keep this out of client bundles). Never route through
     // another server-fn RPC stub — that leaves the callee out of the
     // per-request manifest and fails in production.
-    let result: Awaited<ReturnType<typeof import("@/lib/prayer-canonical.server")["composeCanonicalTimings"]>>;
+    type ComposerResult = Awaited<
+      ReturnType<
+        typeof import("@/lib/prayer-canonical.server")["composeCanonicalTimings"]
+      >
+    >;
+    let resultDay: ComposerResult;
+    let resultPrev: ComposerResult | null = null;
     try {
-      const { composeCanonicalTimings } = await import("@/lib/prayer-canonical.server");
-      result = await composeCanonicalTimings({ lat, lng, at: start });
+      const { composeCanonicalTimings } = await import(
+        "@/lib/prayer-canonical.server"
+      );
+      resultDay = await composeCanonicalTimings({ lat, lng, at: start });
+      // Fetch the previous venue-local day too so early-morning kickoffs
+      // (e.g. 1:15 AM) can match the PREVIOUS day's Isha, not the SAME
+      // day's Asr/Isha that fall AFTER kickoff.
+      try {
+        resultPrev = await composeCanonicalTimings({
+          lat,
+          lng,
+          at: new Date(start.getTime() - 24 * 60 * 60_000),
+        });
+      } catch {
+        resultPrev = null;
+      }
     } catch {
       return {
         prayer: null,
@@ -417,35 +437,78 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       };
     }
 
-    // Build absolute Date for each prayer (interpret HH:mm in venue-local
-    // time on the canonical composer's returned date).
+    // Convert a venue-local (YYYY-MM-DD, HH:mm) into an absolute UTC ms
+    // using the venue's IANA timezone. Falls back to interpreting the
+    // wall-clock in UTC when no tz was returned (calculated fallback).
+    const zonedToUtcMs = (
+      dateYmd: string,
+      hhmm: string,
+      tz: string | null,
+    ): number | null => {
+      const dm = dateYmd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const tm = hhmm.match(/^(\d{1,2}):(\d{2})/);
+      if (!dm || !tm) return null;
+      const y = +dm[1], mo = +dm[2], d = +dm[3];
+      const hh = +tm[1], mm = +tm[2];
+      const utcGuess = Date.UTC(y, mo - 1, d, hh, mm, 0);
+      if (!tz) return utcGuess;
+      try {
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: tz,
+          hour12: false,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        }).formatToParts(new Date(utcGuess));
+        const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+        const asIfLocal = Date.UTC(
+          get("year"), get("month") - 1, get("day"),
+          get("hour") === 24 ? 0 : get("hour"), get("minute"), get("second"),
+        );
+        const offset = asIfLocal - utcGuess;
+        return utcGuess - offset;
+      } catch {
+        return utcGuess;
+      }
+    };
+
     const kickoff = start.getTime();
     const sixHoursMs = 6 * 60 * 60_000;
     const LABELS_R: Record<PrayerName, string> = {
       fajr: "Fajr", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha",
     };
-    const prayerList: Array<{ key: PrayerName; label: string; time: string }> = [
-      { key: "fajr", label: LABELS_R.fajr, time: result.timings.Fajr },
-      { key: "dhuhr", label: LABELS_R.dhuhr, time: result.timings.Dhuhr },
-      { key: "asr", label: LABELS_R.asr, time: result.timings.Asr },
-      { key: "maghrib", label: LABELS_R.maghrib, time: result.timings.Maghrib },
-      { key: "isha", label: LABELS_R.isha, time: result.timings.Isha },
-    ];
-    const candidates: Array<{ key: PrayerName; label: string; time: string; dt: number }> = [];
-    for (const p of prayerList) {
-      const [hh, mm] = (p.time ?? "").split(":").map((n: string) => parseInt(n, 10));
-      if (!Number.isFinite(hh) || !Number.isFinite(mm)) continue;
-      const dt = new Date(start);
-      dt.setHours(hh, mm, 0, 0);
-      candidates.push({ key: p.key, label: p.label, time: p.time, dt: dt.getTime() });
-    }
-    // Prefer Maghrib/Isha if within window; otherwise the closest fard
-    // before kickoff (within 6h).
+    type Cand = { key: PrayerName; label: string; time: string; dt: number };
+    const candidates: Cand[] = [];
+    const pushDay = (r: ComposerResult) => {
+      const rows: Array<{ key: PrayerName; time: string }> = [
+        { key: "fajr", time: r.timings.Fajr },
+        { key: "dhuhr", time: r.timings.Dhuhr },
+        { key: "asr", time: r.timings.Asr },
+        { key: "maghrib", time: r.timings.Maghrib },
+        { key: "isha", time: r.timings.Isha },
+      ];
+      for (const p of rows) {
+        if (!p.time) continue;
+        const dt = zonedToUtcMs(r.date, p.time, r.timezone);
+        if (dt == null) continue;
+        candidates.push({ key: p.key, label: LABELS_R[p.key], time: p.time, dt });
+      }
+    };
+    if (resultPrev) pushDay(resultPrev);
+    pushDay(resultDay);
+
+    // Prefer Maghrib/Isha inside the 6h window; otherwise the fard closest
+    // BEFORE kickoff within 6h.
     const inWindow = candidates.filter(
       (c) => c.dt <= kickoff && kickoff - c.dt <= sixHoursMs,
     );
     const preferred =
-      inWindow.find((c) => c.key === "maghrib" || c.key === "isha") ??
+      inWindow
+        .filter((c) => c.key === "maghrib" || c.key === "isha")
+        .sort((a, b) => b.dt - a.dt)[0] ??
       inWindow.sort((a, b) => b.dt - a.dt)[0] ??
       null;
 
@@ -482,3 +545,4 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       minutes_until_kickoff: minsUntilKickoff,
     };
   });
+
