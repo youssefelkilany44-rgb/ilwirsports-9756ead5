@@ -86,6 +86,10 @@ export function HostAttendanceOverview({
           </span>
         )}
       </header>
+      <p className="mt-1 text-[11px] leading-relaxed text-mist">
+        Your live roster pulse — who's on the way, confirmed, running late, still to reply, or out.
+        Updates as players respond.
+      </p>
 
       {loading && (
         <div className="mt-3 flex items-center gap-2 text-xs text-mist">
