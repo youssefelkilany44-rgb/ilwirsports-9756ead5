@@ -4893,6 +4893,7 @@ export type Database = {
           spin_frames: Json | null
           status: Database["public"]["Enums"]["store_entity_status"]
           title: string
+          unlock_level: number | null
           updated_at: string
           upsell_product_id: string | null
           version_id: string | null
@@ -4920,6 +4921,7 @@ export type Database = {
           spin_frames?: Json | null
           status?: Database["public"]["Enums"]["store_entity_status"]
           title: string
+          unlock_level?: number | null
           updated_at?: string
           upsell_product_id?: string | null
           version_id?: string | null
@@ -4947,6 +4949,7 @@ export type Database = {
           spin_frames?: Json | null
           status?: Database["public"]["Enums"]["store_entity_status"]
           title?: string
+          unlock_level?: number | null
           updated_at?: string
           upsell_product_id?: string | null
           version_id?: string | null
