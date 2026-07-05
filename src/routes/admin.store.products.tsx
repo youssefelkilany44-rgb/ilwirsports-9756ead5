@@ -930,6 +930,11 @@ function ProductDetails({ product }: { product: any }) {
   const upsertP = useServerFn(upsertProduct);
   const getUpload = useServerFn(getProductImageUploadUrl);
   const getStoreAsset = useServerFn(getStoreAssetUploadUrl);
+  const ensurePoster = useServerFn(ensureProductPoster);
+  const pingScrapers = useServerFn(pingSocialScrapers);
+  const [rescrapeState, setRescrapeState] = useState<
+    { status: "idle" } | { status: "loading" } | { status: "done"; fb: string; twitter: string }
+  >({ status: "idle" });
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-products"] });
 
