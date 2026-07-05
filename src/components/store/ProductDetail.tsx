@@ -1366,27 +1366,27 @@ function normalizeIso(iso: string): string {
   return /[zZ]|[+\-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`;
 }
 function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
-  const [now, setNow] = useState<number>(() => Date.now());
-  useEffect(() => {
-    if (!untilIso) return;
-    const t = window.setInterval(() => setNow(Date.now()), 1_000);
-    return () => window.clearInterval(t);
-  }, [untilIso]);
-  if (!untilIso) return null;
-  const end = Date.parse(normalizeIso(untilIso));
-  if (Number.isNaN(end)) return null;
-  const diffMs = end - now;
-  if (diffMs <= 0) return null;
-  const totalSec = Math.floor(diffMs / 1000);
-  const days = Math.floor(totalSec / 86400);
-  const hours = Math.floor((totalSec % 86400) / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const label =
-    days > 0
+  // useDevNow ticks at 1Hz and honors the dev time-warp control in dev.
+  const now = useDevNow(!!untilIso);
+  const end = untilIso ? Date.parse(normalizeIso(untilIso)) : NaN;
+  const diffMs = Number.isFinite(end) ? end - now : 0;
+  const label = useMemo(() => {
+    if (diffMs <= 0) return "";
+    const totalSec = Math.floor(diffMs / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return days > 0
       ? `${days}d ${pad(hours)}h ${pad(mins)}m`
       : `${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+    // Memoized on label granularity — screen readers only re-announce when
+    // the visible string actually changes (rate-limited to ≤ 1/sec by the
+    // 1Hz tick, and effectively less when only seconds tick within a
+    // "days" bucket).
+  }, [diffMs]);
+  if (!untilIso || !label) return null;
   return (
     <p
       className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-200"
@@ -1399,3 +1399,4 @@ function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
     </p>
   );
 }
+
