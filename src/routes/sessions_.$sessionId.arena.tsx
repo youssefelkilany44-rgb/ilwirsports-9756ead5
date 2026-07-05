@@ -2367,7 +2367,7 @@ const ArenaDigits = memo(function ArenaDigits({ seconds }: { seconds: number }) 
   const m = Math.floor(s / 60);
   const r = s % 60;
   return (
-    <span style={{ fontSize: "clamp(72px, min(22vw, 32vh), 420px)" }}>
+    <span style={{ fontSize: "clamp(56px, min(24vw, 34vh), 520px)" }}>
       {m}:{r.toString().padStart(2, "0")}
     </span>
   );
