@@ -14,6 +14,8 @@ import {
   updateProductImage,
   getProductImageUploadUrl,
   getStoreAssetUploadUrl,
+  publishProductContent,
+  auditProductSeo,
 } from "@/lib/admin.functions";
 import {
   importProductFromUrl,
