@@ -355,17 +355,23 @@ function ProductDialog({
     queryFn: () => listColls(),
   });
 
+  // Load the private draft (admin-only via RLS) so the editor opens with
+  // pending changes pre-filled and never leaks drafts to non-admins.
+  const getDraft = useServerFn(getProductDraftContent);
+  const { data: draftRow } = useQuery({
+    queryKey: ["product-draft", editing.id ?? "new"],
+    queryFn: () => (editing.id ? getDraft({ data: { product_id: editing.id } }) : Promise.resolve(null)),
+    enabled: !!editing.id,
+  });
   const meta = editing.metadata ?? {};
-  // Draft-first: if a draft exists in metadata prefer it in the editor so the
-  // admin sees pending edits; otherwise fall back to the published values.
-  const draftPillars = (meta.pillars_draft && typeof meta.pillars_draft === "object") ? meta.pillars_draft : null;
-  const draftFaq = Array.isArray(meta.faq_draft) ? meta.faq_draft : null;
+  const draftPillars = draftRow?.pillars && typeof draftRow.pillars === "object" ? draftRow.pillars : null;
+  const draftFaq: any = Array.isArray(draftRow?.faq) ? draftRow.faq : null;
   const initialPillars = draftPillars ?? (editing.pillars as any) ?? {
     iman: "", leadership: "", workrate: "", ikhlas: "", respect: "",
   };
   const initialFaq: Array<{ q: string; a: string }> = draftFaq ?? (Array.isArray(editing.faq) ? editing.faq : []);
   const initialKeywords: string[] = Array.isArray(meta.seo_keywords) ? meta.seo_keywords : [];
-  const hasPendingDraft = !!(draftPillars || draftFaq);
+  const hasPendingDraft = !!draftRow;
 
   const [v, setV] = useState({
     id: editing.id,
