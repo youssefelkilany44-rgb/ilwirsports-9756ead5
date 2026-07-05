@@ -145,10 +145,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       }
       throw new Error("Live cart coming in Phase 2");
     },
-    onSuccess: () => {
+    onSuccess: (_res, vid) => {
       qc.invalidateQueries({ queryKey: ["preview-cart"] });
       setAdded(true);
       setTimeout(() => setAdded(false), 1600);
+      // Commerce funnel — directional cart_add.
+      track("cart_add", {
+        source,
+        mode: mode === "sandbox" ? "preview" : "live",
+        product_id: product?.id ?? null,
+        variant_id: vid,
+      });
       // === CHANGE 2: one post-add upsell per browsing session ===
       try {
         if (typeof window === "undefined") return;
