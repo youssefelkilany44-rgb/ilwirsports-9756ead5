@@ -614,6 +614,8 @@ function ProductDetails({ product }: { product: any }) {
   });
 
   // Video (mp4/webm) + optional poster frame. Reuses store-assets bucket.
+  // onError surfaces an inline banner AND re-enables the media controls (isPending
+  // flips back to false automatically), so the admin can retry without a reload.
   const saveMedia = useMutation({
     mutationFn: (patch: { video_url?: string | null; video_poster_url?: string | null }) =>
       upsertP({
@@ -629,8 +631,16 @@ function ProductDetails({ product }: { product: any }) {
             "video_poster_url" in patch ? patch.video_poster_url : (product.video_poster_url ?? null),
         },
       }),
-    onSuccess: refresh,
+    onSuccess: () => {
+      saveMedia.reset(); // clear any previous error state on success
+      refresh();
+    },
+    onError: (e) => {
+      const msg = e instanceof Error ? e.message : "Couldn't update product media";
+      toast.error(msg);
+    },
   });
+
 
   async function getProductSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
     return await getUpload({ data: { ext, ...(opts ?? {}) } as any });
