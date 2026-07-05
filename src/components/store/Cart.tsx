@@ -43,6 +43,10 @@ type NormalizedCart = {
   shipping_cents: number;
   total_cents: number;
   currency: string;
+  free_above_cents?: number | null;
+  bundle_discount?: number;
+  signup_discount?: number;
+  signup_pct?: number;
 };
 
 const EMPTY: NormalizedCart = {
@@ -51,6 +55,10 @@ const EMPTY: NormalizedCart = {
   shipping_cents: 0,
   total_cents: 0,
   currency: "MYR",
+  free_above_cents: null,
+  bundle_discount: 0,
+  signup_discount: 0,
+  signup_pct: 0,
 };
 
 function fmt(cents: number, c = "MYR") {
@@ -83,6 +91,10 @@ function normalizeLive(raw: any): NormalizedCart {
     shipping_cents: shipping,
     total_cents: raw?.total ?? subtotal + shipping,
     currency: items[0]?.product.currency ?? "MYR",
+    free_above_cents: raw?.free_above_cents ?? null,
+    bundle_discount: raw?.bundle_discount ?? 0,
+    signup_discount: raw?.signup_discount ?? 0,
+    signup_pct: raw?.signup_pct ?? 0,
   };
 }
 
@@ -301,6 +313,12 @@ export function Cart({ source, mode }: CartProps) {
           )}
 
           <div className="sticky bottom-[calc(var(--bottom-nav-h)+0.75rem)] mt-5 space-y-2 rounded-2xl border border-gold/20 bg-gradient-to-b from-card to-[#02080a]/90 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md">
+            {/* Free-shipping progress bar — threshold read from shipping_rates server-side */}
+            <FreeShipBar
+              subtotalCents={data?.subtotal_cents ?? 0}
+              freeAboveCents={data?.free_above_cents ?? null}
+              currency={currency}
+            />
             <Row label="Subtotal" value={fmt(data?.subtotal_cents ?? 0, currency)} />
             <Row
               label="Shipping"
@@ -313,6 +331,18 @@ export function Cart({ source, mode }: CartProps) {
               }
             />
             <MemberSavingsRow subtotalCents={data?.subtotal_cents ?? 0} currency={currency} />
+            {(data?.bundle_discount ?? 0) > 0 && (
+              <Row
+                label="Bundle discount"
+                value={`− ${fmt(data!.bundle_discount!, currency)}`}
+              />
+            )}
+            {(data?.signup_discount ?? 0) > 0 && (
+              <Row
+                label={`Welcome (−${data!.signup_pct}%)`}
+                value={`− ${fmt(data!.signup_discount!, currency)}`}
+              />
+            )}
             <div className="my-2 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
             <Row label="Total" value={fmt(data?.total_cents ?? 0, currency)} bold />
 

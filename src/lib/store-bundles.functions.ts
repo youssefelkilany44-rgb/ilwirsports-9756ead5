@@ -1,0 +1,200 @@
+// STEP 11 — bundles ("Complete the Kit"). Public read of active bundles;
+// admin CRUD; server-computed bundle discount at checkout lives in
+// orders.functions.ts. Never trust the client for pricing.
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+export type BundleRow = {
+  id: string;
+  name: string;
+  product_ids: string[];
+  discount_pct: number;
+  active: boolean;
+};
+
+/** Return the first active bundle that includes `product_id`, plus its
+ *  companion products (minimal fields for a "Complete the Kit" card). */
+export const getBundleForProduct = createServerFn({ method: "GET" })
+  .inputValidator((d: { product_id: string }) =>
+    z.object({ product_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: rows } = await supabaseAdmin
+        .from("product_bundles")
+        .select("id, name, product_ids, discount_pct, active")
+        .eq("active", true)
+        .limit(20);
+      const match = (rows ?? []).find((r: any) => {
+        const ids = Array.isArray(r.product_ids) ? r.product_ids : [];
+        return ids.includes(data.product_id);
+      }) as any;
+      if (!match) return null;
+      const ids = (match.product_ids as string[]).filter(Boolean);
+      const { data: prods } = await supabaseAdmin
+        .from("products")
+        .select("id, slug, title, price_cents, currency, product_images(url, position), product_variants(id, size, color, stock)")
+        .in("id", ids)
+        .eq("is_active", true);
+      return {
+        id: match.id as string,
+        name: match.name as string,
+        discount_pct: Number(match.discount_pct),
+        products: (prods ?? []).map((p: any) => ({
+          id: p.id,
+          slug: p.slug,
+          title: p.title,
+          price_cents: p.price_cents,
+          currency: p.currency,
+          image_url: (p.product_images ?? []).slice().sort(
+            (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0),
+          )[0]?.url ?? null,
+          default_variant_id: (p.product_variants ?? []).find(
+            (v: any) => (v.stock ?? 0) > 0,
+          )?.id ?? (p.product_variants ?? [])[0]?.id ?? null,
+        })),
+      };
+    } catch {
+      return null;
+    }
+  });
+
+/** Add every in-stock variant from a bundle to the signed-in user's cart. */
+export const addBundleToCart = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { bundle_id: string }) =>
+    z.object({ bundle_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+
+    const { data: bundle } = await supabase
+      .from("product_bundles")
+      .select("id, product_ids, active")
+      .eq("id", data.bundle_id)
+      .maybeSingle();
+    if (!bundle || !bundle.active) throw new Error("Bundle unavailable");
+
+    const ids = (Array.isArray(bundle.product_ids) ? bundle.product_ids : []) as string[];
+    if (ids.length === 0) throw new Error("Empty bundle");
+
+    // Get first in-stock variant per product.
+    const { data: variants } = await supabase
+      .from("product_variants")
+      .select("id, product_id, stock")
+      .in("product_id", ids);
+
+    const pickByProduct = new Map<string, string>();
+    for (const v of variants ?? []) {
+      if ((v.stock ?? 0) > 0 && !pickByProduct.has(v.product_id)) {
+        pickByProduct.set(v.product_id, v.id);
+      }
+    }
+
+    // Ensure cart.
+    const { data: existingCart } = await supabase
+      .from("carts").select("id").eq("user_id", userId).maybeSingle();
+    let cartId = existingCart?.id;
+    if (!cartId) {
+      const { data: c } = await supabase
+        .from("carts").insert({ user_id: userId }).select("id").single();
+      cartId = c.id;
+    }
+
+    let added = 0;
+    for (const variantId of pickByProduct.values()) {
+      const { data: existing } = await supabase
+        .from("cart_items")
+        .select("id, quantity")
+        .eq("cart_id", cartId).eq("variant_id", variantId).maybeSingle();
+      if (existing) {
+        await supabase.from("cart_items")
+          .update({ quantity: existing.quantity + 1 }).eq("id", existing.id);
+      } else {
+        await supabase.from("cart_items").insert({
+          cart_id: cartId, variant_id: variantId, quantity: 1,
+        });
+      }
+      added += 1;
+    }
+    return { ok: true, added };
+  });
+
+// -------- Admin CRUD --------
+async function assertAdmin(supabase: any, userId: string) {
+  const { data } = await supabase.rpc("has_role", {
+    _user_id: userId, _role: "admin",
+  });
+  if (!data) throw new Error("Forbidden");
+}
+
+export const listAllBundles = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("product_bundles").select("*")
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+const BundleInput = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(2).max(120),
+  product_ids: z.array(z.string().uuid()).min(2).max(10),
+  discount_pct: z.number().int().min(0).max(90),
+  active: z.boolean().default(true),
+});
+
+export const upsertBundle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => BundleInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (data.id) {
+      const { error } = await supabaseAdmin
+        .from("product_bundles")
+        .update({
+          name: data.name,
+          product_ids: data.product_ids,
+          discount_pct: data.discount_pct,
+          active: data.active,
+        })
+        .eq("id", data.id);
+      if (error) throw new Error(error.message);
+      return { ok: true, id: data.id };
+    }
+    const { data: row, error } = await supabaseAdmin
+      .from("product_bundles")
+      .insert({
+        name: data.name,
+        product_ids: data.product_ids,
+        discount_pct: data.discount_pct,
+        active: data.active,
+      })
+      .select("id").single();
+    if (error) throw new Error(error.message);
+    return { ok: true, id: row.id as string };
+  });
+
+export const deleteBundle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) =>
+    z.object({ id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("product_bundles").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });

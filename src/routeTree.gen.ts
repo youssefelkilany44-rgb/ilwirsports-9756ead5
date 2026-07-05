@@ -323,6 +323,7 @@ import { Route as ApiPublicHooksGoldenSessionPickRouteImport } from './routes/ap
 import { Route as ApiPublicHooksGoldenSessionAwardRouteImport } from './routes/api/public/hooks/golden-session-award'
 import { Route as ApiPublicHooksFlexAutoConfirmRouteImport } from './routes/api/public/hooks/flex-auto-confirm'
 import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './routes/api.public.hooks.dispatch-scheduled-campaigns'
+import { Route as ApiPublicHooksCartAbandonmentRouteImport } from './routes/api/public/hooks/cart-abandonment'
 import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
 import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public/hooks/bland-call'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
@@ -1971,6 +1972,12 @@ const ApiPublicHooksDispatchScheduledCampaignsRoute =
     path: '/api/public/hooks/dispatch-scheduled-campaigns',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksCartAbandonmentRoute =
+  ApiPublicHooksCartAbandonmentRouteImport.update({
+    id: '/api/public/hooks/cart-abandonment',
+    path: '/api/public/hooks/cart-abandonment',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksBroadcastDispatchRoute =
   ApiPublicHooksBroadcastDispatchRouteImport.update({
     id: '/api/public/hooks/broadcast-dispatch',
@@ -2352,6 +2359,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
+  '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
@@ -2678,6 +2686,7 @@ export interface FileRoutesByTo {
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
+  '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
@@ -3011,6 +3020,7 @@ export interface FileRoutesById {
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
+  '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
@@ -3343,6 +3353,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
+    | '/api/public/hooks/cart-abandonment'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
@@ -3669,6 +3680,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
+    | '/api/public/hooks/cart-abandonment'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
@@ -4001,6 +4013,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
+    | '/api/public/hooks/cart-abandonment'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
@@ -4170,6 +4183,7 @@ export interface RootRouteChildren {
   TournamentsTournamentIdRegisterRoute: typeof TournamentsTournamentIdRegisterRoute
   ApiPublicHooksBlandCallRoute: typeof ApiPublicHooksBlandCallRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
+  ApiPublicHooksCartAbandonmentRoute: typeof ApiPublicHooksCartAbandonmentRoute
   ApiPublicHooksDispatchScheduledCampaignsRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   ApiPublicHooksFlexAutoConfirmRoute: typeof ApiPublicHooksFlexAutoConfirmRoute
   ApiPublicHooksGoldenSessionAwardRoute: typeof ApiPublicHooksGoldenSessionAwardRoute
@@ -6405,6 +6419,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/cart-abandonment': {
+      id: '/api/public/hooks/cart-abandonment'
+      path: '/api/public/hooks/cart-abandonment'
+      fullPath: '/api/public/hooks/cart-abandonment'
+      preLoaderRoute: typeof ApiPublicHooksCartAbandonmentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/broadcast-dispatch': {
       id: '/api/public/hooks/broadcast-dispatch'
       path: '/api/public/hooks/broadcast-dispatch'
@@ -7248,6 +7269,7 @@ const rootRouteChildren: RootRouteChildren = {
   TournamentsTournamentIdRegisterRoute: TournamentsTournamentIdRegisterRoute,
   ApiPublicHooksBlandCallRoute: ApiPublicHooksBlandCallRoute,
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
+  ApiPublicHooksCartAbandonmentRoute: ApiPublicHooksCartAbandonmentRoute,
   ApiPublicHooksDispatchScheduledCampaignsRoute:
     ApiPublicHooksDispatchScheduledCampaignsRoute,
   ApiPublicHooksFlexAutoConfirmRoute: ApiPublicHooksFlexAutoConfirmRoute,

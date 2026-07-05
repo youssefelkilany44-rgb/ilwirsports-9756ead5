@@ -701,18 +701,30 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          last_activity_at: string
+          recovery_code: string | null
+          recovery_email_sent_at: string | null
+          recovery_push_sent_at: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
           created_at?: string
           id?: string
+          last_activity_at?: string
+          recovery_code?: string | null
+          recovery_email_sent_at?: string | null
+          recovery_push_sent_at?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
           id?: string
+          last_activity_at?: string
+          recovery_code?: string | null
+          recovery_email_sent_at?: string | null
+          recovery_push_sent_at?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -3729,6 +3741,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          bundle_discount_cents: number
           commission_cents: number | null
           commission_rate_bps_snapshot: number | null
           created_at: string
@@ -3748,6 +3761,8 @@ export type Database = {
           shipping_phone: string | null
           shipping_postcode: string | null
           shipping_rate_id: string | null
+          signup_discount_cents: number
+          signup_discount_pct: number | null
           status: Database["public"]["Enums"]["order_status"]
           subtotal_cents: number
           total_cents: number
@@ -3756,6 +3771,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          bundle_discount_cents?: number
           commission_cents?: number | null
           commission_rate_bps_snapshot?: number | null
           created_at?: string
@@ -3775,6 +3791,8 @@ export type Database = {
           shipping_phone?: string | null
           shipping_postcode?: string | null
           shipping_rate_id?: string | null
+          signup_discount_cents?: number
+          signup_discount_pct?: number | null
           status?: Database["public"]["Enums"]["order_status"]
           subtotal_cents?: number
           total_cents?: number
@@ -3783,6 +3801,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          bundle_discount_cents?: number
           commission_cents?: number | null
           commission_rate_bps_snapshot?: number | null
           created_at?: string
@@ -3802,6 +3821,8 @@ export type Database = {
           shipping_phone?: string | null
           shipping_postcode?: string | null
           shipping_rate_id?: string | null
+          signup_discount_cents?: number
+          signup_discount_pct?: number | null
           status?: Database["public"]["Enums"]["order_status"]
           subtotal_cents?: number
           total_cents?: number
@@ -4709,6 +4730,36 @@ export type Database = {
         }
         Relationships: []
       }
+      product_bundles: {
+        Row: {
+          active: boolean
+          created_at: string
+          discount_pct: number
+          id: string
+          name: string
+          product_ids: Json
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          discount_pct?: number
+          id?: string
+          name: string
+          product_ids?: Json
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          discount_pct?: number
+          id?: string
+          name?: string
+          product_ids?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       product_images: {
         Row: {
           alt: string | null
@@ -4843,6 +4894,7 @@ export type Database = {
           status: Database["public"]["Enums"]["store_entity_status"]
           title: string
           updated_at: string
+          upsell_product_id: string | null
           version_id: string | null
         }
         Insert: {
@@ -4867,6 +4919,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["store_entity_status"]
           title: string
           updated_at?: string
+          upsell_product_id?: string | null
           version_id?: string | null
         }
         Update: {
@@ -4891,6 +4944,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["store_entity_status"]
           title?: string
           updated_at?: string
+          upsell_product_id?: string | null
           version_id?: string | null
         }
         Relationships: [
@@ -4911,6 +4965,13 @@ export type Database = {
           {
             foreignKeyName: "products_draft_of_fkey"
             columns: ["draft_of"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_upsell_product_id_fkey"
+            columns: ["upsell_product_id"]
             isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]

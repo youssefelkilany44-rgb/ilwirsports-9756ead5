@@ -42,7 +42,57 @@ export const getCart = createServerFn({ method: "GET" })
     const freeAbove = my?.free_above_cents ?? null;
     const shipping =
       freeAbove != null && subtotal >= freeAbove ? 0 : my?.rate_cents ?? 0;
-    return { cartId, items: items ?? [], subtotal, shipping, total: subtotal + shipping };
+
+    // Server-computed bundle preview (best single active bundle whose
+    // product_ids are all present in the cart). Never client-trusted.
+    let bundle_discount = 0;
+    let bundle_id: string | null = null;
+    const lineByProduct = new Map<string, number>();
+    for (const it of (items ?? []) as any[]) {
+      const pid = it.product_variants?.products?.id as string | undefined;
+      if (!pid) continue;
+      const unit = it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0;
+      lineByProduct.set(pid, (lineByProduct.get(pid) ?? 0) + unit * it.quantity);
+    }
+    const { data: bundles } = await supabase
+      .from("product_bundles")
+      .select("id, product_ids, discount_pct, active")
+      .eq("active", true);
+    for (const b of ((bundles ?? []) as any[])) {
+      const ids: string[] = Array.isArray(b.product_ids) ? b.product_ids : [];
+      if (ids.length < 2 || !ids.every((id) => lineByProduct.has(id))) continue;
+      const sum = ids.reduce((a, id) => a + (lineByProduct.get(id) ?? 0), 0);
+      const disc = Math.round((sum * Number(b.discount_pct)) / 100);
+      if (disc > bundle_discount) { bundle_discount = disc; bundle_id = b.id; }
+    }
+
+    // First-purchase welcome preview (10% once per user ever, applied server-
+    // side at order creation — surfaced here as a preview).
+    let signup_discount = 0;
+    let signup_pct = 0;
+    const { count: paidCount } = await supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .in("status", ["paid", "shipped", "delivered"]);
+    if ((paidCount ?? 0) === 0 && subtotal > 0) {
+      signup_pct = 10;
+      signup_discount = Math.round((subtotal * signup_pct) / 100);
+    }
+
+    const total = Math.max(0, subtotal - bundle_discount - signup_discount) + shipping;
+    return {
+      cartId,
+      items: items ?? [],
+      subtotal,
+      shipping,
+      total,
+      free_above_cents: freeAbove,
+      bundle_discount,
+      bundle_id,
+      signup_discount,
+      signup_pct,
+    };
   });
 
 export const addToCart = createServerFn({ method: "POST" })
