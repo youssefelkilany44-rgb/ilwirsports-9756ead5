@@ -47,8 +47,12 @@ export function prefersReducedMotion(): boolean {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 }
 export function useReducedMotion(): boolean {
-  const [r, setR] = useState<boolean>(() => prefersReducedMotion());
+  // SSR-safe: always start `false` so the server-rendered tree matches the
+  // first client render. The real preference is applied on mount, avoiding
+  // React hydration attribute mismatches on framer-motion nodes.
+  const [r, setR] = useState<boolean>(false);
   useEffect(() => {
+    setR(prefersReducedMotion());
     const on = () => setR(prefersReducedMotion());
     window.addEventListener("ilwir:reduce-motion-changed", on);
     const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");

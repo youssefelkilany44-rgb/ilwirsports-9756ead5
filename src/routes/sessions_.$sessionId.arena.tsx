@@ -23,7 +23,7 @@ import {
   safeSubscribe,
   safeRemoveChannel,
 } from "@/integrations/supabase/safe-channel";
-import { haptic } from "@/lib/haptics";
+import { haptic, milestoneHaptic } from "@/lib/haptics";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { AnimatePresence, motion } from "framer-motion";
 import { transitions } from "@/lib/motion";
@@ -737,6 +737,9 @@ function ArenaInner({
       text: `FULL TIME · GAME ${state?.game_number ?? 1}`,
       color: isGolden ? "#facc15" : themeTokens.accent,
     });
+    // Single stronger haptic pulse paired with the buzzer flash.
+    // milestoneHaptic already gates on reduced-motion / user prefs.
+    try { milestoneHaptic([28, 60, 34]); } catch { /* ignore */ }
   }, [flashUntil, state?.game_number, isGolden, themeTokens.accent, pushMoment]);
 
 
@@ -1025,53 +1028,74 @@ function ArenaInner({
         <ArenaPlayMark variant="corner" reducedMotion={reducedMotion} />
       </div>
 
-      {/* Live "moments" strip — score changes + buzzer moments. Sits under
-          the top bar so it never covers the clock or scores. Auto-clears
-          entries after 5s. Reduced-motion: instant appearance, no slide. */}
+      {/* Live "moments" strip — score changes + buzzer moments. Renders as
+          a single-row horizontal marquee under the top bar so it can never
+          cover the clock or scores. Entries auto-clear after 5s.
+          Reduced-motion: instant appearance, no slide. */}
       <div
         className="pointer-events-none absolute inset-x-0 top-[64px] z-20 flex justify-center px-3"
-        aria-live="polite"
-        aria-atomic="false"
       >
-        <AnimatePresence initial={false}>
-          {moments.length > 0 && (
-            <motion.div
-              key="moments-wrap"
-              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-              transition={reducedMotion ? { duration: 0.12 } : transitions.spring}
-              className="flex max-w-[min(92vw,860px)] flex-wrap items-center justify-center gap-1.5"
-            >
-              {moments.map((m) => (
-                <motion.span
-                  key={m.id}
-                  layout={!reducedMotion}
-                  initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: 12, scale: 0.9 }}
-                  animate={{ opacity: 1, x: 0, scale: 1 }}
-                  exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -12, scale: 0.95 }}
-                  transition={reducedMotion ? { duration: 0.12 } : transitions.spring}
-                  className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.24em] backdrop-blur-md sm:text-[11px]"
-                  style={{
-                    borderColor: `${m.color}66`,
-                    background: `linear-gradient(180deg, ${m.color}22, rgba(0,0,0,0.65))`,
-                    color: "#ffffff",
-                    textShadow: "0 1px 2px rgba(0,0,0,0.7)",
-                  }}
-                >
-                  <span
-                    aria-hidden
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ background: m.color, boxShadow: `0 0 8px ${m.color}` }}
-                  />
-                  {m.kind === "buzzer" ? "🔔 " : "⚡ "}
-                  {m.text}
-                </motion.span>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {/* Visible marquee row (aria-hidden — the sr announcer below speaks it). */}
+        <div
+          aria-hidden
+          className="max-h-8 w-full max-w-[min(92vw,860px)] overflow-hidden"
+        >
+          <AnimatePresence initial={false}>
+            {moments.length > 0 && (
+              <motion.div
+                key="moments-wrap"
+                initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                transition={reducedMotion ? { duration: 0.12 } : transitions.spring}
+                className="flex items-center justify-center gap-1.5 whitespace-nowrap"
+              >
+                {moments.map((m) => (
+                  <motion.span
+                    key={m.id}
+                    layout={!reducedMotion}
+                    initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: 24, scale: 0.92 }}
+                    animate={{ opacity: 1, x: 0, scale: 1 }}
+                    exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -24, scale: 0.95 }}
+                    transition={reducedMotion ? { duration: 0.12 } : transitions.spring}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.24em] backdrop-blur-md sm:text-[11px]"
+                    style={{
+                      borderColor: `${m.color}66`,
+                      background: `linear-gradient(180deg, ${m.color}22, rgba(0,0,0,0.65))`,
+                      color: "#ffffff",
+                      textShadow: "0 1px 2px rgba(0,0,0,0.7)",
+                    }}
+                  >
+                    <span
+                      aria-hidden
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ background: m.color, boxShadow: `0 0 8px ${m.color}` }}
+                    />
+                    {m.kind === "buzzer" ? "🔔 " : "⚡ "}
+                    {m.text}
+                  </motion.span>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+        {/* SR-only live region — announces the freshest moment in sync with
+            the visible strip. Buzzer is assertive so it interrupts; scores
+            are polite so they queue without cutting off other speech. */}
+        <span
+          className="sr-only"
+          role="status"
+          aria-live={moments[moments.length - 1]?.kind === "buzzer" ? "assertive" : "polite"}
+          aria-atomic="true"
+        >
+          {moments.length > 0
+            ? (moments[moments.length - 1].kind === "buzzer"
+                ? `Buzzer: ${moments[moments.length - 1].text}`
+                : moments[moments.length - 1].text)
+            : ""}
+        </span>
       </div>
+
 
       {/* Pre-match lower-third — teams + match title + ILWIR brand. Only
           appears before the clock has ever started (game 1 + idle) and
@@ -1083,8 +1107,14 @@ function ArenaInner({
             key="lower-third"
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
-            transition={reducedMotion ? { duration: 0.15 } : { duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            // Fade out a fraction earlier as the clock starts so the strip
+            // is fully cleared before the first visible tick (~260ms exit).
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            transition={
+              reducedMotion
+                ? { duration: 0.12 }
+                : { duration: 0.26, ease: [0.4, 0, 0.2, 1] }
+            }
             className="pointer-events-none absolute inset-x-0 bottom-16 z-10 flex justify-center px-4 sm:bottom-20"
             aria-hidden
           >
