@@ -132,12 +132,13 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       supabase
         .from("sessions")
         .select(
-          "id,title,venue_name,venue_address,lat,lng,start_at,capacity,fee_cents,currency,status,sport_id,sports(name,slug)"
+          "id,title,venue_name,venue_address,city,lat,lng,start_at,capacity,fee_cents,currency,status,sport_id,host_id,sports(name,slug)"
         )
         .gte("start_at", nowIso)
         .neq("status", "cancelled")
         .order("start_at", { ascending: true })
         .limit(8),
+
       supabase
         .from("clubs")
         .select("id,name,logo_url,banner_url,region,member_count,sports(name)")
