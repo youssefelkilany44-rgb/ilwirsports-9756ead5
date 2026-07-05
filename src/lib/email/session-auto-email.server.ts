@@ -120,6 +120,11 @@ export async function autoEmailSessionParticipants(
         idempotency_key: idempotencyKey,
         is_test: false,
       };
+      if (alreadyDispatched.has(idempotencyKey)) {
+        skipped += 1;
+        dispatchRows.push({ ...base, status: "skipped", reason: "duplicate" });
+        continue;
+      }
       if (!email) {
         skipped += 1;
         dispatchRows.push({ ...base, status: "skipped", reason: "no_email" });
