@@ -384,7 +384,14 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           ) : (
             <div className="aspect-square w-full overflow-hidden rounded-3xl bg-gradient-to-br from-graphite to-card ring-1 ring-border">
               {heroUrl ? (
-                <img src={heroUrl} alt={product.title} className="h-full w-full object-cover" />
+                <img
+                  src={heroUrl}
+                  alt={product.title}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 <div className="grid h-full place-items-center">
                   <Sparkles className="h-10 w-10 text-mist" />
@@ -404,7 +411,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   }`}
                 >
                   {videoPoster ? (
-                    <img src={videoPoster} alt="" className="h-full w-full object-cover" />
+                    <img src={videoPoster} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                   ) : (
                     <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
                   )}
@@ -430,7 +437,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       : "ring-border hover:ring-amber-400/40"
                   }`}
                 >
-                  <img src={img.url} alt="" className="h-full w-full object-cover" />
+                  <img src={img.url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 </button>
               ))}
             </div>
