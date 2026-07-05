@@ -412,10 +412,26 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             }
           }
         } else if (newPaymentStatus === "failed") {
-          await supabaseAdmin
+          const { data: failedOrder } = await supabaseAdmin
             .from("orders")
             .update({ status: "failed" as any })
-            .eq("id", orderId);
+            .eq("id", orderId)
+            .select("user_id, total_cents, currency")
+            .maybeSingle();
+          try {
+            const { recordStoreEvent } = await import("@/lib/store-events.server");
+            await recordStoreEvent({
+              event: "payment_failure",
+              order_id: orderId,
+              user_id: (failedOrder?.user_id as string) ?? null,
+              amount_cents: (failedOrder as any)?.total_cents ?? null,
+              currency: (failedOrder as any)?.currency ?? null,
+              mode: "live",
+              event_id: orderId,
+            });
+          } catch (e) {
+            console.warn("[hitpay] store_events(failed) failed", (e as Error).message);
+          }
         }
 
         await logEvent({
