@@ -806,7 +806,7 @@ export function PremiumSessionMap(props: Props) {
     const d = new Date(startAt);
     return Number.isNaN(d.getTime()) ? new Date() : d;
   }, [startAt]);
-  const prayer = useMemo(() => nextPrayer(timings, prayerRef), [timings, prayerRef]);
+  const prayer = useMemo(() => nextPrayer(timings, prayerRef, prayerTz), [timings, prayerRef, prayerTz]);
   const prayerAnchoredToSession = !!startAt;
   const prayerNearTime = prayer?.mins != null && prayer.mins <= 30;
   const prayerMsg = prayer ? PRAYER_ENCOURAGEMENT[prayer.name] : null;
