@@ -586,13 +586,23 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 </button>
               )}
             </EarlyAccessGate>
+
+            {/* === CH1: trust cluster near the buy CTA (desktop) === */}
+            <TrustCluster
+              priceCents={price}
+              currency={product.currency}
+            />
           </div>
 
           {add.error && (
             <p className="mt-2 text-xs text-rose-400">{(add.error as any).message}</p>
           )}
+
+          {/* === CH3: photo review preview near the buy box === */}
+          <TopPhotoReview reviews={reviews} />
         </div>
       </section>
+
 
       {/* === Benefits strip === */}
       {effectiveBenefits.length > 0 && (
