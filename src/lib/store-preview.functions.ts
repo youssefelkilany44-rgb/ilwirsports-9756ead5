@@ -123,7 +123,7 @@ export const getPreviewStorefront = createServerFn({ method: "GET" })
       supabaseAdmin
         .from("products")
         .select(
-          "id, slug, title, description, price_cents, currency, status, is_active, metadata, spin_frames, video_url, video_poster_url, product_images(url, position), product_variants(id, size, color, stock, price_cents)",
+          "id, slug, title, description, price_cents, currency, status, is_active, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, product_images(url, position), product_variants(id, size, color, stock, price_cents)",
         )
         .neq("status", "archived")
         .order("created_at", { ascending: false }),
