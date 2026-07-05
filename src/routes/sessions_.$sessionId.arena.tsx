@@ -252,11 +252,18 @@ function ArenaPage() {
   const d = data as ArenaState & {
     arenaAvailable?: boolean;
     arenaOpensAtMs?: number | null;
+    arenaLockReason?: "not_open_yet" | "closed" | null;
     isHost?: boolean;
     isStaff?: boolean;
   };
   if (d.arenaAvailable === false && d.isHost && !d.isStaff) {
-    return <ArenaLockedCard sessionId={sessionId} opensAtMs={d.arenaOpensAtMs ?? null} />;
+    return (
+      <ArenaLockedCard
+        sessionId={sessionId}
+        opensAtMs={d.arenaOpensAtMs ?? null}
+        reason={d.arenaLockReason ?? "not_open_yet"}
+      />
+    );
   }
 
   return <ArenaInner sessionId={sessionId} data={data as ArenaState} mutators={{ fnStart, fnPause, fnResume, fnReset, fnScore, fnEnd, fnCfg }} />;
