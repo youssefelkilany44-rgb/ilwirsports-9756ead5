@@ -1114,7 +1114,7 @@ function VenueView({
 
       <SessionVenueField
         value={venue}
-        onChange={setVenue}
+        onChange={(v) => { setSaveError(null); setVenue(v); }}
         sportId={session.sport_id ?? null}
         sportSlug={session.sport_slug ?? null}
         sportLabel={session.sport_name ?? null}
