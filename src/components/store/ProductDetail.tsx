@@ -624,6 +624,16 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         </motion.section>
       )}
 
+      {/* === Description (moved after benefits per CH4 hierarchy) === */}
+      {product.description && (
+        <motion.section {...reveal} className="relative mx-4 mt-8 md:mx-10">
+          <p className="max-w-prose whitespace-pre-line text-sm leading-relaxed text-pearl/80">
+            {product.description}
+          </p>
+        </motion.section>
+      )}
+
+
       {/* === Complete the Kit === */}
       {bundle.data && bundle.data.products.length > 1 && (
         <motion.section
