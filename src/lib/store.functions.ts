@@ -47,12 +47,37 @@ export const getProduct = createServerFn({ method: "GET" })
 
     const { data: reviews } = await supabase
       .from("reviews")
-      .select("id, rating, body, created_at, user_id, profiles:user_id(display_name, avatar_url)")
+      .select("id, rating, body, photo_url, created_at, user_id, profiles:user_id(display_name, avatar_url)")
       .eq("product_id", product.id)
       .order("created_at", { ascending: false })
       .limit(20);
 
-    return { product, reviews: reviews ?? [] };
+    // Related — same club first, else newest — max 4, excluding current.
+    let relQ = supabase
+      .from("products")
+      .select("id, slug, title, price_cents, currency, product_images(url, position)")
+      .eq("is_active", true)
+      .neq("id", product.id)
+      .limit(4);
+    if (product.club_id) relQ = relQ.eq("club_id", product.club_id);
+    const { data: relatedSameClub } = await relQ;
+    let related = relatedSameClub ?? [];
+    if (related.length < 4) {
+      const { data: fillers } = await supabase
+        .from("products")
+        .select("id, slug, title, price_cents, currency, product_images(url, position)")
+        .eq("is_active", true)
+        .neq("id", product.id)
+        .order("created_at", { ascending: false })
+        .limit(4);
+      const seen = new Set(related.map((r: any) => r.id));
+      for (const f of fillers ?? []) {
+        if (related.length >= 4) break;
+        if (!seen.has(f.id)) related.push(f);
+      }
+    }
+
+    return { product, reviews: reviews ?? [], related };
   });
 
 export const submitReview = createServerFn({ method: "POST" })
