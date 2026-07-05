@@ -1010,7 +1010,14 @@ function ProductDetails({ product }: { product: any }) {
   // onError surfaces an inline banner AND re-enables the media controls (isPending
   // flips back to false automatically), so the admin can retry without a reload.
   const saveMedia = useMutation({
-    mutationFn: (patch: { video_url?: string | null; video_poster_url?: string | null }) =>
+    mutationFn: (patch: {
+      video_url?: string | null;
+      video_poster_url?: string | null;
+      video_aspect?: number | null;
+      video_width?: number | null;
+      video_height?: number | null;
+      primary_media?: "image" | "video";
+    }) =>
       upsertP({
         data: {
           id: product.id,
@@ -1022,6 +1029,16 @@ function ProductDetails({ product }: { product: any }) {
           video_url: "video_url" in patch ? patch.video_url : (product.video_url ?? null),
           video_poster_url:
             "video_poster_url" in patch ? patch.video_poster_url : (product.video_poster_url ?? null),
+          video_aspect:
+            "video_aspect" in patch ? patch.video_aspect : (product.video_aspect ?? null),
+          video_width:
+            "video_width" in patch ? patch.video_width : (product.video_width ?? null),
+          video_height:
+            "video_height" in patch ? patch.video_height : (product.video_height ?? null),
+          primary_media:
+            "primary_media" in patch
+              ? patch.primary_media!
+              : ((product.primary_media as "image" | "video") ?? "image"),
         },
       }),
     onSuccess: () => {
@@ -1033,6 +1050,37 @@ function ProductDetails({ product }: { product: any }) {
       toast.error(msg);
     },
   });
+
+  /** Client-side probe: reads intrinsic video dimensions before we save. */
+  async function probeVideoDimensions(
+    url: string,
+  ): Promise<{ width: number; height: number; aspect: number } | null> {
+    return new Promise((resolve) => {
+      try {
+        const el = document.createElement("video");
+        el.preload = "metadata";
+        el.muted = true;
+        el.playsInline = true;
+        el.crossOrigin = "anonymous";
+        const done = (v: any) => {
+          el.onloadedmetadata = null;
+          el.onerror = null;
+          resolve(v);
+        };
+        el.onloadedmetadata = () => {
+          const w = el.videoWidth;
+          const h = el.videoHeight;
+          if (w > 0 && h > 0) done({ width: w, height: h, aspect: w / h });
+          else done(null);
+        };
+        el.onerror = () => done(null);
+        el.src = url;
+        setTimeout(() => done(null), 8000);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
 
 
   async function getProductSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
