@@ -1469,7 +1469,7 @@ function ArenaInner({
                 >
                   "{pickArenaQuote(Number(state?.game_number ?? 1))}"
                 </p>
-                <ArenaPlayMark variant="hero" reducedMotion={reducedMotion} className="mt-1" />
+                {/* /play hero mark removed — Arena stays ad-free. */}
               </div>
             )}
           </main>
