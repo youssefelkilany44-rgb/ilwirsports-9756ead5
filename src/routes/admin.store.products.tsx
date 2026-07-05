@@ -243,7 +243,7 @@ function ProductDialog({
     }
     setGenerating(true);
     try {
-      const benefits = v.benefits_text.split(",").map((s) => s.trim()).filter(Boolean);
+      const benefits = v.benefits_text.split(",").map((s: string) => s.trim()).filter(Boolean);
       const out: any = await genFn({
         data: { title: v.title, description: v.description, benefits },
       });
