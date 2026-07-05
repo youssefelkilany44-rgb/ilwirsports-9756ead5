@@ -3,7 +3,10 @@ import { FeatureGate } from "@/components/feature/FeatureGate";
 import { ProductDetail } from "@/components/store/ProductDetail";
 import { getProductSeo, type ProductSeo } from "@/lib/store-public.functions";
 
-const FAQS = [
+// Fallback FAQ shown only when the admin has not authored product-specific
+// Q&A yet. When they have, the product's own FAQ is used for both the
+// on-page accordion and the FAQPage JSON-LD (rich-result eligibility).
+const DEFAULT_FAQS: ReadonlyArray<{ q: string; a: string }> = [
   {
     q: "How does the ILWIR kit fit?",
     a: "Cut for athletes — true to size with a tailored athletic fit. Size up if you prefer a relaxed drape.",
@@ -72,12 +75,18 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       };
     }
 
-    const title = `${seo.title} — ILWIR Store`;
+    const metaTitle = (seo.seo_title && seo.seo_title.trim()) || `${seo.title} — ILWIR Store`;
+    const title = metaTitle;
     const description =
+      (seo.seo_description && seo.seo_description.trim()) ||
       (seo.description ?? "").trim().slice(0, 158) ||
       "Shop premium ILWIR sports gear — curated by players, hosts, and clubs.";
     const price = (seo.price_cents / 100).toFixed(2);
     const inStock = (seo.status ?? "").toLowerCase() !== "sold_out";
+
+    // Feed the product's own FAQ into FAQPage JSON-LD when available; fall
+    // back to the generic set only when the admin hasn't authored any yet.
+    const faqList = seo.faq && seo.faq.length > 0 ? seo.faq : DEFAULT_FAQS;
 
     const graph = {
       "@context": "https://schema.org",
@@ -113,7 +122,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
         {
           "@type": "FAQPage",
           "@id": `${url}#faq`,
-          mainEntity: FAQS.map((f) => ({
+          mainEntity: faqList.map((f) => ({
             "@type": "Question",
             name: f.q,
             acceptedAnswer: { "@type": "Answer", text: f.a },
@@ -125,15 +134,20 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     const meta = [
       { title },
       { name: "description", content: description },
+      ...(seo.keywords.length > 0 ? [{ name: "keywords", content: seo.keywords.join(", ") }] : []),
       { property: "og:title", content: title },
       { property: "og:description", content: description },
       { property: "og:url", content: url },
       { property: "og:type", content: "product" },
+      { property: "og:site_name", content: "ILWIR Store" },
       { property: "product:price:amount", content: price },
       { property: "product:price:currency", content: seo.currency },
       ...(seo.image_url ? [{ property: "og:image", content: seo.image_url }] : []),
       ...(seo.image_url ? [{ name: "twitter:image", content: seo.image_url }] : []),
       { name: "twitter:card", content: seo.image_url ? "summary_large_image" : "summary" },
+      { name: "twitter:title", content: title },
+      { name: "twitter:description", content: description },
+      { name: "robots", content: "index,follow" },
     ];
 
     return {

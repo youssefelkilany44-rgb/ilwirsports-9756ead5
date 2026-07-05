@@ -489,3 +489,120 @@ export const importProductsFromApify = createServerFn({ method: "POST" })
     const items = arr.slice(0, data.limit).map(normalizeApifyItem);
     return { items, count: items.length, message: null as string | null };
   });
+
+// ---- generateProductContent ---------------------------------------------
+// Admin-gated AI drafts for SEO title/description/keywords, per-product FAQ,
+// and ILWIR pillar copy grounded on the product's real title/description/
+// benefits + the canonical brand voice. Draft only — the admin edits and
+// saves via upsertProduct. Never auto-published.
+
+const GenContentInput = z.object({
+  title: z.string().min(1).max(400),
+  description: z.string().max(8000).optional().default(""),
+  benefits: z.array(z.string().max(80)).max(12).optional().default([]),
+});
+
+const PILLAR_KEYS = ["iman", "leadership", "workrate", "ikhlas", "respect"] as const;
+
+const GenContentOutput = z.object({
+  seo_title: z.string().min(1).max(60),
+  seo_description: z.string().min(1).max(160),
+  keywords: z.array(z.string().min(1).max(40)).min(3).max(12),
+  faq: z
+    .array(z.object({ q: z.string().min(4).max(200), a: z.string().min(10).max(600) }))
+    .min(3)
+    .max(6),
+  pillars: z.object({
+    iman: z.string().min(10).max(300),
+    leadership: z.string().min(10).max(300),
+    workrate: z.string().min(10).max(300),
+    ikhlas: z.string().min(10).max(300),
+    respect: z.string().min(10).max(300),
+  }),
+});
+
+export const generateProductContent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => GenContentInput.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertStoreStaff((context as any).userId);
+    const key = process.env.LOVABLE_API_KEY;
+    if (!key) throw new Error("Missing LOVABLE_API_KEY");
+
+    const system = [
+      "You are the ILWIR Store SEO copywriter. ILWIR is a premium sportswear brand for a Muslim sports community.",
+      "Voice: confident, sporty, community-minded, values-aware — never preachy.",
+      "The 5 CANONICAL ILWIR pillars are exactly: Iman, Leadership, Workrate, Ikhlas, Respect.",
+      "Do NOT use 'Brotherhood' or 'Excellence' — those are OFF-BRAND and must be reconciled to the canonical five.",
+      "You MUST ground EVERY field in this specific product's real title, description, and benefits so that the copy reads uniquely for THIS item — never templated boilerplate that could apply to any other product. E-E-A-T: prove first-hand experience with product-specific detail (fabric, cut, use-case, sport).",
+      "No emojis, no ALL CAPS, no markdown, no religious quoting unless the product is faith-specific.",
+      "Output STRICT JSON only — no prose, no code fences.",
+    ].join(" ");
+
+    const user = [
+      `Product title: ${data.title}`,
+      `Product description: ${data.description || "(none)"}`,
+      `Benefit chips: ${data.benefits.length ? data.benefits.join(", ") : "(none)"}`,
+      ``,
+      `Return JSON of EXACTLY this shape:`,
+      `{`,
+      `  "seo_title": string,        // ≤60 chars, includes product-specific keyword, ends with " — ILWIR" if room`,
+      `  "seo_description": string,  // ≤155 chars, benefit-led, mentions a product-specific detail`,
+      `  "keywords": string[],       // 5-10 buyer-intent keywords grounded in the product`,
+      `  "faq": [{"q":string,"a":string}],  // 3-6 buyer questions specific to THIS product (fit, care, sport fit-for-purpose, sizing, materials)`,
+      `  "pillars": {`,
+      `    "iman":       string,   // 1-2 sentences — how using THIS product connects to intention/worship in sport`,
+      `    "leadership": string,   // 1-2 sentences — how THIS product equips the player others follow`,
+      `    "workrate":   string,   // 1-2 sentences — how THIS product supports relentless effort/training`,
+      `    "ikhlas":     string,   // 1-2 sentences — sincerity: using THIS product without ego/showmanship`,
+      `    "respect":    string    // 1-2 sentences — respecting teammates/opponents/venue while wearing/using THIS product`,
+      `  }`,
+      `}`,
+    ].join("\n");
+
+    let res: Response;
+    try {
+      res = await fetchWithTimeout(
+        "https://ai.gateway.lovable.dev/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${key}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-flash",
+            messages: [
+              { role: "system", content: system },
+              { role: "user", content: user },
+            ],
+            response_format: { type: "json_object" },
+            temperature: 0.55,
+          }),
+        },
+        20000,
+      );
+    } catch (e: any) {
+      throw new Error(e?.name === "AbortError" ? "AI took too long — try again" : "AI gateway unreachable");
+    }
+
+    if (!res.ok) {
+      const txt = await res.text().catch(() => "");
+      if (res.status === 429) throw new Error("AI rate limit — try again in a moment");
+      if (res.status === 402) throw new Error("AI credits exhausted — top up workspace credits");
+      throw new Error(`AI gateway error ${res.status}: ${txt.slice(0, 200)}`);
+    }
+    const json = await res.json();
+    const raw = json?.choices?.[0]?.message?.content;
+    if (!raw) throw new Error("AI returned empty response");
+    let parsed: any;
+    try { parsed = JSON.parse(raw); } catch { throw new Error("AI returned non-JSON content"); }
+    // Ensure pillars object has all 5 canonical keys (fill missing with empty
+    // string so the admin can review/complete — never auto-publish).
+    if (parsed?.pillars && typeof parsed.pillars === "object") {
+      for (const k of PILLAR_KEYS) {
+        if (typeof parsed.pillars[k] !== "string") parsed.pillars[k] = "";
+      }
+    }
+    return GenContentOutput.parse(parsed);
+  });

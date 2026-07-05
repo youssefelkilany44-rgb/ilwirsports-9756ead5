@@ -20,6 +20,7 @@ import {
   importProductsFromApify,
   rehostImageToStore,
   polishProductCopy,
+  generateProductContent,
 } from "@/lib/product-import.functions";
 import { brandImageForStore } from "@/lib/brand-image.functions";
 import { listCollections } from "@/lib/store-admin.functions";
@@ -181,6 +182,7 @@ function ProductDialog({
   const rehostFn = useServerFn(rehostImageToStore);
   const brandFn = useServerFn(brandImageForStore);
   const polishFn = useServerFn(polishProductCopy);
+  const genFn = useServerFn(generateProductContent);
   const addImg = useServerFn(addProductImage);
   const { data: collections } = useQuery({
     queryKey: ["admin-collections-options"],
@@ -188,6 +190,11 @@ function ProductDialog({
   });
 
   const meta = editing.metadata ?? {};
+  const initialPillars = (editing.pillars as any) ?? {
+    iman: "", leadership: "", workrate: "", ikhlas: "", respect: "",
+  };
+  const initialFaq: Array<{ q: string; a: string }> = Array.isArray(editing.faq) ? editing.faq : [];
+  const initialKeywords: string[] = Array.isArray(meta.seo_keywords) ? meta.seo_keywords : [];
 
   const [v, setV] = useState({
     id: editing.id,
@@ -202,6 +209,15 @@ function ProductDialog({
     limited: !!meta.limited,
     seo_title: meta.seo_title || "",
     seo_description: meta.seo_description || "",
+    seo_keywords_text: initialKeywords.join(", "),
+    faq: initialFaq,
+    pillars: {
+      iman: initialPillars.iman ?? "",
+      leadership: initialPillars.leadership ?? "",
+      workrate: initialPillars.workrate ?? "",
+      ikhlas: initialPillars.ikhlas ?? "",
+      respect: initialPillars.respect ?? "",
+    },
     spin_frames_text: Array.isArray(editing.spin_frames)
       ? (editing.spin_frames as string[]).join("\n")
       : "",
@@ -217,7 +233,41 @@ function ProductDialog({
   const [importUrl, setImportUrl] = useState("");
   const [importing, setImporting] = useState(false);
   const [polishing, setPolishing] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [importMsg, setImportMsg] = useState<string | null>(null);
+
+  async function runGenerate() {
+    if (!v.title) {
+      toast.error("Add a title first — AI grounds on real product content.");
+      return;
+    }
+    setGenerating(true);
+    try {
+      const benefits = v.benefits_text.split(",").map((s: string) => s.trim()).filter(Boolean);
+      const out: any = await genFn({
+        data: { title: v.title, description: v.description, benefits },
+      });
+      setV((prev) => ({
+        ...prev,
+        seo_title: out.seo_title || prev.seo_title,
+        seo_description: out.seo_description || prev.seo_description,
+        seo_keywords_text: Array.isArray(out.keywords) ? out.keywords.join(", ") : prev.seo_keywords_text,
+        faq: Array.isArray(out.faq) ? out.faq : prev.faq,
+        pillars: {
+          iman: out.pillars?.iman || prev.pillars.iman,
+          leadership: out.pillars?.leadership || prev.pillars.leadership,
+          workrate: out.pillars?.workrate || prev.pillars.workrate,
+          ikhlas: out.pillars?.ikhlas || prev.pillars.ikhlas,
+          respect: out.pillars?.respect || prev.pillars.respect,
+        },
+      }));
+      toast.success("AI drafted — review, edit, then save");
+    } catch (e: any) {
+      toast.error(e?.message || "AI generation failed");
+    } finally {
+      setGenerating(false);
+    }
+  }
 
   function slugify(s: string) {
     return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -318,6 +368,16 @@ function ProductDialog({
             >
               <Sparkles className="h-3.5 w-3.5" />
               {polishing ? "Polishing…" : "Improve with AI"}
+            </button>
+            <button
+              type="button"
+              onClick={runGenerate}
+              disabled={generating || !v.title}
+              className="flex items-center gap-1 rounded-full bg-amber-500/25 px-4 py-2 text-xs text-amber-100 ring-1 ring-amber-400/50 hover:bg-amber-500/35 disabled:opacity-50"
+              title="Draft SEO, FAQ, and ILWIR pillar copy grounded on this product"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {generating ? "Generating…" : "Generate with AI"}
             </button>
           </div>
           {importMsg && <p className="mt-2 text-[11px] text-amber-200/80">{importMsg}</p>}
@@ -440,6 +500,87 @@ function ProductDialog({
               placeholder="Falls back to product description"
             />
           </label>
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">SEO keywords (comma-separated)</span>
+            <input
+              value={v.seo_keywords_text}
+              onChange={(e) => setV({ ...v, seo_keywords_text: e.target.value })}
+              className={inputCls}
+              placeholder="ilwir jersey, muslim football kit, breathable training top…"
+            />
+          </label>
+
+          <div className="sm:col-span-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[11px] uppercase tracking-widest text-amber-300/80">FAQ (rich-result eligible)</span>
+              <button
+                type="button"
+                onClick={() => setV({ ...v, faq: [...v.faq, { q: "", a: "" }] })}
+                className="text-[11px] text-emerald-200 hover:text-emerald-100"
+              >
+                + Add
+              </button>
+            </div>
+            {v.faq.length === 0 && (
+              <p className="text-[11px] text-emerald-200/50">No FAQ yet — click "Generate with AI" or add manually.</p>
+            )}
+            <div className="space-y-2">
+              {v.faq.map((row, idx) => (
+                <div key={idx} className="rounded-xl border border-emerald-900/40 bg-black/40 p-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={row.q}
+                      onChange={(e) => {
+                        const next = [...v.faq];
+                        next[idx] = { ...next[idx], q: e.target.value };
+                        setV({ ...v, faq: next });
+                      }}
+                      placeholder="Question"
+                      className={inputCls}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setV({ ...v, faq: v.faq.filter((_, i) => i !== idx) })}
+                      className="rounded-full p-1 text-rose-300 hover:bg-rose-500/10"
+                      title="Remove"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={row.a}
+                    onChange={(e) => {
+                      const next = [...v.faq];
+                      next[idx] = { ...next[idx], a: e.target.value };
+                      setV({ ...v, faq: next });
+                    }}
+                    placeholder="Answer"
+                    className={`${inputCls} mt-1.5`}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="sm:col-span-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-3">
+            <div className="mb-2 text-[11px] uppercase tracking-widest text-amber-300/80">
+              ILWIR pillars · canonical 5 (Iman · Leadership · Workrate · Ikhlas · Respect)
+            </div>
+            {(["iman","leadership","workrate","ikhlas","respect"] as const).map((k) => (
+              <label key={k} className="mb-2 block">
+                <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">{k}</span>
+                <textarea
+                  rows={2}
+                  value={v.pillars[k]}
+                  onChange={(e) => setV({ ...v, pillars: { ...v.pillars, [k]: e.target.value } })}
+                  className={inputCls}
+                  placeholder={`How this product connects to ${k}…`}
+                />
+              </label>
+            ))}
+          </div>
+
 
           <div className="sm:col-span-2">
             <button
@@ -477,19 +618,36 @@ function ProductDialog({
                 .split(",")
                 .map((s: string) => s.trim())
                 .filter(Boolean);
-              const { spin_frames_text, benefits_text, limited, seo_title, seo_description, showSpinAdvanced, collection_id, ...rest } = v;
+              const {
+                spin_frames_text, benefits_text, limited, seo_title, seo_description,
+                seo_keywords_text, faq: faqDraft, pillars: pillarsDraft,
+                showSpinAdvanced, collection_id, ...rest
+              } = v;
+              const keywords = seo_keywords_text.split(",").map((s: string) => s.trim()).filter(Boolean);
+              const cleanFaq = (faqDraft ?? [])
+                .map((r) => ({ q: (r.q ?? "").trim(), a: (r.a ?? "").trim() }))
+                .filter((r) => r.q && r.a);
+              const cleanPillars: Record<string, string | null> = {};
+              for (const k of ["iman", "leadership", "workrate", "ikhlas", "respect"] as const) {
+                const val = (pillarsDraft?.[k] ?? "").trim();
+                cleanPillars[k] = val ? val : null;
+              }
+              const hasAnyPillar = Object.values(cleanPillars).some((v) => !!v);
               const metadata = {
                 ...(editing.metadata ?? {}),
                 benefits,
                 limited,
                 seo_title: seo_title || null,
                 seo_description: seo_description || null,
+                seo_keywords: keywords.length > 0 ? keywords : null,
               };
               const saved: any = await onSave({
                 ...rest,
                 collection_id: collection_id || null,
                 spin_frames: frames.length > 0 ? frames : null,
                 metadata,
+                faq: cleanFaq.length > 0 ? cleanFaq : null,
+                pillars: hasAnyPillar ? cleanPillars : null,
               });
               // Rehost imported images into store-assets + attach to product.
               const productId = saved?.id ?? rest.id;
