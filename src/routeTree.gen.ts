@@ -72,6 +72,7 @@ import { Route as LeaguesIndexRouteImport } from './routes/leagues.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
 import { Route as LocaleIndexRouteImport } from './routes/$locale.index'
+import { Route as WishlistManageRouteImport } from './routes/wishlist.manage'
 import { Route as VerifyTierRouteImport } from './routes/verify.$tier'
 import { Route as VenuesSlugRouteImport } from './routes/venues.$slug'
 import { Route as UHandleRouteImport } from './routes/u.$handle'
@@ -217,6 +218,7 @@ import { Route as TabsProfileRouteImport } from './routes/_tabs.profile'
 import { Route as TabsDeenRouteImport } from './routes/_tabs.deen'
 import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
+import { Route as AuthenticatedWishlistRouteImport } from './routes/_authenticated/wishlist'
 import { Route as AuthenticatedBecomeOrganizerRouteImport } from './routes/_authenticated/become-organizer'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
@@ -657,6 +659,11 @@ const LocaleIndexRoute = LocaleIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => LocaleRoute,
+} as any)
+const WishlistManageRoute = WishlistManageRouteImport.update({
+  id: '/wishlist/manage',
+  path: '/wishlist/manage',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyTierRoute = VerifyTierRouteImport.update({
   id: '/verify/$tier',
@@ -1396,6 +1403,11 @@ const TabsChatsRoute = TabsChatsRouteImport.update({
   id: '/chats',
   path: '/chats',
   getParentRoute: () => TabsRoute,
+} as any)
+const AuthenticatedWishlistRoute = AuthenticatedWishlistRouteImport.update({
+  id: '/wishlist',
+  path: '/wishlist',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedBecomeOrganizerRoute =
   AuthenticatedBecomeOrganizerRouteImport.update({
@@ -2150,6 +2162,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
+  '/wishlist': typeof AuthenticatedWishlistRoute
   '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
@@ -2295,6 +2308,7 @@ export interface FileRoutesByFullPath {
   '/u/$handle': typeof UHandleRoute
   '/venues/$slug': typeof VenuesSlugRoute
   '/verify/$tier': typeof VerifyTierRoute
+  '/wishlist/manage': typeof WishlistManageRoute
   '/$locale/': typeof LocaleIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/leagues/': typeof LeaguesIndexRoute
@@ -2482,6 +2496,7 @@ export interface FileRoutesByTo {
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
+  '/wishlist': typeof AuthenticatedWishlistRoute
   '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
@@ -2626,6 +2641,7 @@ export interface FileRoutesByTo {
   '/u/$handle': typeof UHandleRoute
   '/venues/$slug': typeof VenuesSlugRoute
   '/verify/$tier': typeof VerifyTierRoute
+  '/wishlist/manage': typeof WishlistManageRoute
   '/$locale': typeof LocaleIndexRoute
   '/admin': typeof AdminIndexRoute
   '/leagues': typeof LeaguesIndexRoute
@@ -2816,6 +2832,7 @@ export interface FileRoutesById {
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/_authenticated/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
+  '/_authenticated/wishlist': typeof AuthenticatedWishlistRoute
   '/_tabs/chats': typeof TabsChatsRoute
   '/_tabs/clubs': typeof TabsClubsRoute
   '/_tabs/deen': typeof TabsDeenRoute
@@ -2961,6 +2978,7 @@ export interface FileRoutesById {
   '/u/$handle': typeof UHandleRoute
   '/venues/$slug': typeof VenuesSlugRoute
   '/verify/$tier': typeof VerifyTierRoute
+  '/wishlist/manage': typeof WishlistManageRoute
   '/$locale/': typeof LocaleIndexRoute
   '/_tabs/': typeof TabsIndexRoute
   '/admin/': typeof AdminIndexRoute
@@ -3153,6 +3171,7 @@ export interface FileRouteTypes {
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/become-organizer'
+    | '/wishlist'
     | '/chats'
     | '/clubs'
     | '/deen'
@@ -3298,6 +3317,7 @@ export interface FileRouteTypes {
     | '/u/$handle'
     | '/venues/$slug'
     | '/verify/$tier'
+    | '/wishlist/manage'
     | '/$locale/'
     | '/admin/'
     | '/leagues/'
@@ -3485,6 +3505,7 @@ export interface FileRouteTypes {
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/become-organizer'
+    | '/wishlist'
     | '/chats'
     | '/clubs'
     | '/deen'
@@ -3629,6 +3650,7 @@ export interface FileRouteTypes {
     | '/u/$handle'
     | '/venues/$slug'
     | '/verify/$tier'
+    | '/wishlist/manage'
     | '/$locale'
     | '/admin'
     | '/leagues'
@@ -3818,6 +3840,7 @@ export interface FileRouteTypes {
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/_authenticated/become-organizer'
+    | '/_authenticated/wishlist'
     | '/_tabs/chats'
     | '/_tabs/clubs'
     | '/_tabs/deen'
@@ -3963,6 +3986,7 @@ export interface FileRouteTypes {
     | '/u/$handle'
     | '/venues/$slug'
     | '/verify/$tier'
+    | '/wishlist/manage'
     | '/$locale/'
     | '/_tabs/'
     | '/admin/'
@@ -4189,6 +4213,7 @@ export interface RootRouteChildren {
   UHandleRoute: typeof UHandleRoute
   VenuesSlugRoute: typeof VenuesSlugRoute
   VerifyTierRoute: typeof VerifyTierRoute
+  WishlistManageRoute: typeof WishlistManageRoute
   LeaguesIndexRoute: typeof LeaguesIndexRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
   ApiAdminGenerateHeroRoute: typeof ApiAdminGenerateHeroRoute
@@ -4700,6 +4725,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$locale/'
       preLoaderRoute: typeof LocaleIndexRouteImport
       parentRoute: typeof LocaleRoute
+    }
+    '/wishlist/manage': {
+      id: '/wishlist/manage'
+      path: '/wishlist/manage'
+      fullPath: '/wishlist/manage'
+      preLoaderRoute: typeof WishlistManageRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/verify/$tier': {
       id: '/verify/$tier'
@@ -5716,6 +5748,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TabsChatsRouteImport
       parentRoute: typeof TabsRoute
     }
+    '/_authenticated/wishlist': {
+      id: '/_authenticated/wishlist'
+      path: '/wishlist'
+      fullPath: '/wishlist'
+      preLoaderRoute: typeof AuthenticatedWishlistRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/become-organizer': {
       id: '/_authenticated/become-organizer'
       path: '/become-organizer'
@@ -6618,6 +6657,7 @@ const AuthenticatedMeOrganizingRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedBecomeOrganizerRoute: typeof AuthenticatedBecomeOrganizerRoute
+  AuthenticatedWishlistRoute: typeof AuthenticatedWishlistRoute
   AuthenticatedAdminDebugClubsRoute: typeof AuthenticatedAdminDebugClubsRoute
   AuthenticatedAdminDebugServerfnRoute: typeof AuthenticatedAdminDebugServerfnRoute
   AuthenticatedAdminRpcErrorsRoute: typeof AuthenticatedAdminRpcErrorsRoute
@@ -6630,6 +6670,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBecomeOrganizerRoute: AuthenticatedBecomeOrganizerRoute,
+  AuthenticatedWishlistRoute: AuthenticatedWishlistRoute,
   AuthenticatedAdminDebugClubsRoute: AuthenticatedAdminDebugClubsRoute,
   AuthenticatedAdminDebugServerfnRoute: AuthenticatedAdminDebugServerfnRoute,
   AuthenticatedAdminRpcErrorsRoute: AuthenticatedAdminRpcErrorsRoute,
@@ -7301,6 +7342,7 @@ const rootRouteChildren: RootRouteChildren = {
   UHandleRoute: UHandleRoute,
   VenuesSlugRoute: VenuesSlugRoute,
   VerifyTierRoute: VerifyTierRoute,
+  WishlistManageRoute: WishlistManageRoute,
   LeaguesIndexRoute: LeaguesIndexRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
   ApiAdminGenerateHeroRoute: ApiAdminGenerateHeroRoute,
