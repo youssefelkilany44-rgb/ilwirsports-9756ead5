@@ -59,7 +59,8 @@ function TabsLayout() {
     const handle = (s: ReturnType<typeof authBoot.getState>) => {
       if (!s.ready) return;
       if (s.user && !s.user.email_confirmed_at) {
-        if (window.location.pathname === "/") return;
+        const p = window.location.pathname;
+        if (p === "/" || p === "/store" || p.startsWith("/product/")) return;
         void supabase.auth.signOut().finally(() => navigate({ to: "/login" }));
         return;
       }
