@@ -614,6 +614,8 @@ function ProductDetails({ product }: { product: any }) {
   });
 
   // Video (mp4/webm) + optional poster frame. Reuses store-assets bucket.
+  // onError surfaces an inline banner AND re-enables the media controls (isPending
+  // flips back to false automatically), so the admin can retry without a reload.
   const saveMedia = useMutation({
     mutationFn: (patch: { video_url?: string | null; video_poster_url?: string | null }) =>
       upsertP({
@@ -629,8 +631,16 @@ function ProductDetails({ product }: { product: any }) {
             "video_poster_url" in patch ? patch.video_poster_url : (product.video_poster_url ?? null),
         },
       }),
-    onSuccess: refresh,
+    onSuccess: () => {
+      saveMedia.reset(); // clear any previous error state on success
+      refresh();
+    },
+    onError: (e) => {
+      const msg = e instanceof Error ? e.message : "Couldn't update product media";
+      toast.error(msg);
+    },
   });
+
 
   async function getProductSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
     return await getUpload({ data: { ext, ...(opts ?? {}) } as any });
@@ -794,6 +804,20 @@ function ProductDetails({ product }: { product: any }) {
         <p className="mt-1 text-[10px] text-emerald-200/40">
           Autoplays muted on the product page (blends into the gallery). MP4 or WEBM, max 50MB.
         </p>
+        {saveMedia.isError && !saveMedia.isPending && (
+          <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-1.5 text-[11px] text-rose-100">
+            <span className="truncate">
+              Couldn't refresh media: {(saveMedia.error as Error)?.message ?? "unknown error"}
+            </span>
+            <button
+              type="button"
+              onClick={() => saveMedia.reset()}
+              className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] ring-1 ring-rose-400/30 hover:bg-rose-500/30"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         <div
           className={`relative mt-3 grid gap-3 md:grid-cols-2 transition ${saveMedia.isPending ? "pointer-events-none opacity-60" : ""}`}
           aria-busy={saveMedia.isPending}
