@@ -1,6 +1,6 @@
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork. ST-2: spin viewer + obsidian/gold/emerald luxury layout.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
