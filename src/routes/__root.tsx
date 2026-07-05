@@ -501,8 +501,11 @@ function RootComponent() {
     /^\/sessions\/[^/]+\/dm\/[^/]+$/.test(pathname) ||
     /^\/clubs\/[^/]+\/room$/.test(pathname) ||
     /^\/dm\/[^/]+$/.test(pathname) ||
-    // Full-screen ILWIR Arena scoreboard — true edge-to-edge, no nav.
-    /^\/sessions_\/[^/]+\/arena$/.test(pathname);
+    // Full-screen ILWIR Arena scoreboard — true edge-to-edge, no nav, no ads.
+    // Matches both the session Arena and any standalone /arena or /staff/arena
+    // surfaces, regardless of the file-route underscore convention.
+    /^\/sessions_?\/[^/]+\/arena$/.test(pathname) ||
+    /^\/(staff\/)?arena(\/|$)/.test(pathname);
 
 
   return (
