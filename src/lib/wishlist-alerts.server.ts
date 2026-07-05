@@ -84,16 +84,15 @@ export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
         unsubscribe_token: string | null;
       }>;
 
-      // Member email lookup (batched)
+      // Member email lookup via Supabase Auth Admin API
       const memberIds = subs.filter((s) => s.user_id).map((s) => s.user_id!) as string[];
       const emailByUser = new Map<string, string>();
-      if (memberIds.length) {
-        const { data: profs } = await supabaseAdmin
-          .from("profiles")
-          .select("id, email")
-          .in("id", memberIds);
-        for (const p of (profs ?? []) as any[]) {
-          if (p.email) emailByUser.set(p.id, p.email);
+      for (const uid of memberIds) {
+        try {
+          const { data: u } = await supabaseAdmin.auth.admin.getUserById(uid);
+          if (u?.user?.email) emailByUser.set(uid, u.user.email);
+        } catch {
+          /* skip */
         }
       }
 
