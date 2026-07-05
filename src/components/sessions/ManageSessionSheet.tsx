@@ -80,6 +80,8 @@ type View =
   | "menu"
   | "editor"
   | "venue"
+  | "format"
+  | "access"
   | "history"
   | "cancel";
 
