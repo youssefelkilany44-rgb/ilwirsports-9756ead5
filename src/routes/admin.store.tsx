@@ -9,6 +9,7 @@ import {
   getStagingState,
   deployStoreLive,
   rollbackStoreVersion,
+  previewRollbackVersion,
   getMyStorePerms,
   getScheduleInfo,
   publishScheduledNow,
