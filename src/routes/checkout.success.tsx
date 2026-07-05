@@ -1,11 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Sparkles } from "lucide-react";
+import { Sparkles, Mail } from "lucide-react";
 import { z } from "zod";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { CompletionScene, PremiumButton } from "@/components/ui/ilwir";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
-import { getOrderByToken } from "@/lib/guest-checkout.functions";
+import { getOrderByToken, resendGuestSignInLink } from "@/lib/guest-checkout.functions";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
