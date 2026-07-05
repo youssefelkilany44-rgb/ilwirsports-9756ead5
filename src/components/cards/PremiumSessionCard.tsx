@@ -86,6 +86,8 @@ export type PremiumSession = {
   host_avatar_url?: string | null;
   host_id?: string | null;
   host_tier?: string | null;
+  host_is_verified?: boolean | null;
+
   is_host?: boolean | null;
   ai_pick?: boolean | null;
   ai_reason?: string | null;
