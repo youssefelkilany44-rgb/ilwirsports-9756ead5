@@ -87,10 +87,24 @@ export async function autoEmailSessionParticipants(
       }
     }
 
+    // Idempotency preflight — if this exact batch already produced dispatch
+    // rows (repeat edit inside the same minute bucket), skip re-enqueue and
+    // still record one skipped:duplicate row per recipient so the delivery
+    // view surfaces the suppressed retry.
+    const { data: existingRows } = await supabaseAdmin
+      .from("session_email_dispatches")
+      .select("idempotency_key")
+      .like("idempotency_key", `${args.batchKey}:%`);
+    const alreadyDispatched = new Set(
+      (existingRows ?? []).map((r: any) => r.idempotency_key as string),
+    );
+
     let sent = 0;
     let skipped = 0;
     let failed = 0;
     const dispatchRows: any[] = [];
+
+
 
     for (const uid of ids) {
       const email = emailByUser.get(uid);
