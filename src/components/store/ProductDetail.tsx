@@ -466,7 +466,21 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       : "ring-border hover:ring-amber-400/40"
                   }`}
                 >
-                  <img src={img.url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                  <img
+                    src={img.url}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover"
+                    onLoad={(e) => {
+                      if (import.meta.env.DEV && typeof performance !== "undefined") {
+                        const el = e.currentTarget as HTMLImageElement;
+                        const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+                        const since = nav ? Math.round(performance.now() - nav.startTime) : Math.round(performance.now());
+                        reportPdpPerf({ kind: "lazy", ms: since, url: el.currentSrc });
+                      }
+                    }}
+                  />
                 </button>
               ))}
             </div>
