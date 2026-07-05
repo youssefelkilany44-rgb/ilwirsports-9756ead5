@@ -43,6 +43,9 @@ export type CanonicalPrayerResult = {
   date: string;
   authority: PrayerAuthority;
   fetchedAt: number;
+  /** True when an official authority was expected but every attempt failed
+   * → the result is a calculated fallback and UIs should show "Estimated". */
+  estimated?: boolean;
 };
 
 
