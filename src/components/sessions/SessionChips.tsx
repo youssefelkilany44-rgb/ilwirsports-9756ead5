@@ -189,10 +189,12 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
     push({ key: `sport:${input.sport}`, label: input.sport, group: "sport", tone: "emerald" });
   }
 
-  // 2. ACCESS — single chip derived from `access` only.
-  // Visibility is a discovery/backend concern and lives in the session
-  // details secondary line, not in the chip strip.
-  if (input.access === "private") {
+  // 2. ACCESS — single chip derived from `access` + `joins_locked`.
+  // A host-locked session takes precedence over Open/Private so both list
+  // and card surfaces reflect the true join-eligibility at a glance.
+  if (input.joins_locked) {
+    push({ key: "access:locked", label: "Locked", group: "access", tone: "rose", icon: Lock });
+  } else if (input.access === "private") {
     push({ key: "access:private", label: "Private", group: "access", tone: "gold", icon: Lock });
   } else {
     push({ key: "access:open", label: "Open", group: "access", tone: "emerald", icon: Unlock });
