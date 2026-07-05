@@ -252,14 +252,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         .map((i) => i.url),
     [data?.product],
   );
+  const hasProductVideo = typeof productVideoUrl === "string" && productVideoUrl.length > 0;
   useEffect(() => {
-    if (mediaFocus === "video" && !(typeof productVideoUrl === "string" && productVideoUrl.length > 0)) {
+    if (mediaFocus === "video" && !hasProductVideo) {
       setMediaFocus(null);
+    } else if (mediaFocus === null && hasProductVideo) {
+      // Auto-focus the product video on first load so the storefront PDP
+      // shows the autoplaying hero video by default (matches admin preview).
+      setMediaFocus("video");
     }
     if (activeImage && !productImageUrls.includes(activeImage)) {
       setActiveImage(null);
     }
-  }, [mediaFocus, activeImage, productVideoUrl, productImageUrls]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasProductVideo, activeImage, productImageUrls]);
 
 
 

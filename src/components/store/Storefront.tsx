@@ -22,6 +22,7 @@ import {
 import type { StorefrontProduct, StorefrontSource, StorefrontMode } from "./types";
 import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
+import { RewardLadder } from "./RewardLadder";
 
 export interface StorefrontProps {
   source: StorefrontSource;
@@ -238,6 +239,11 @@ export function Storefront({ source, mode }: StorefrontProps) {
       {/* MEMBERS STRIP placeholder (early-access teaser) */}
       <Reveal reduced={reduced}>
         <MembersStrip cartHref={cartHref} />
+      </Reveal>
+
+      {/* REWARD-UNLOCK LADDER — real products flagged with unlock_level */}
+      <Reveal reduced={reduced}>
+        <RewardLadder source={source} />
       </Reveal>
 
       {/* REMAINING GRID — full catalog after the drop */}
