@@ -788,6 +788,74 @@ function ProductDetails({ product }: { product: any }) {
 
       <section>
         <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">
+          Product video {product.video_url ? "· uploaded" : ""}
+        </h3>
+        <p className="mt-1 text-[10px] text-emerald-200/40">
+          Autoplays muted on the product page (blends into the gallery). MP4 or WEBM, max 50MB.
+        </p>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          <div>
+            {product.video_url ? (
+              <div className="relative overflow-hidden rounded-xl ring-1 ring-emerald-900/40">
+                <video
+                  src={product.video_url}
+                  poster={product.video_poster_url ?? undefined}
+                  muted
+                  loop
+                  playsInline
+                  controls
+                  className="aspect-square w-full bg-black object-contain"
+                />
+                <button
+                  onClick={() => saveMedia.mutate({ video_url: null })}
+                  disabled={saveMedia.isPending}
+                  className="absolute right-2 top-2 rounded-full bg-rose-500/80 p-1.5 text-white ring-1 ring-white/10"
+                  title="Remove video"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <StoreVideoDrop
+                getSignedUrl={getProductVideoSignedUrl}
+                onUploaded={({ publicUrl }) => saveMedia.mutate({ video_url: publicUrl })}
+              />
+            )}
+          </div>
+          <div>
+            <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/40">
+              Poster frame (shown before the video plays)
+            </p>
+            {product.video_poster_url ? (
+              <div className="relative h-40 w-full overflow-hidden rounded-xl ring-1 ring-emerald-900/40">
+                <img src={product.video_poster_url} alt="poster" className="h-full w-full object-cover" />
+                <button
+                  onClick={() => saveMedia.mutate({ video_poster_url: null })}
+                  disabled={saveMedia.isPending}
+                  className="absolute right-2 top-2 rounded-full bg-rose-500/80 p-1.5 text-white ring-1 ring-white/10"
+                  title="Remove poster"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <StoreImageDrop
+                multiple={false}
+                label="Drop poster image"
+                getSignedUrl={getProductSignedUrl}
+                onUploaded={({ publicUrl }) =>
+                  saveMedia.mutate({ video_poster_url: publicUrl })
+                }
+              />
+            )}
+          </div>
+        </div>
+      </section>
+
+
+
+      <section>
+        <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">
           360° Spin frames ({spinFrames.length})
         </h3>
         <p className="mt-1 text-[10px] text-emerald-200/40">
