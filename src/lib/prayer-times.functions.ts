@@ -41,6 +41,10 @@ export type PrayerTimesResult = {
   timezone: string | null;
   /** Epoch ms of the successful fetch. Used for freshness display. */
   fetchedAt: number;
+  /** True only when an official authority was expected (e.g. JAKIM in
+   * Malaysia) but every attempt failed → the result is a calculated
+   * fallback and the UI should show "Estimated". */
+  estimated?: boolean;
 };
 
 const LABELS: Record<PrayerName, string> = {
@@ -97,6 +101,7 @@ export const getPrayerTimes = createServerFn({ method: "POST" })
         authority: result.authority,
         timezone: result.timezone,
         fetchedAt: result.fetchedAt,
+        ...(result.estimated ? { estimated: true } : {}),
       };
     }
 

@@ -45,7 +45,13 @@ export type CanonicalPrayerResult = {
   date: string;
   authority: PrayerAuthority;
   fetchedAt: number;
+  /** True only when we intended to reach an official authority (e.g. JAKIM
+   * for a Malaysian coord) but every attempt failed due to network/API
+   * errors, forcing a calculated fallback. UI should surface this as
+   * "Estimated — official time temporarily unavailable". */
+  estimated?: boolean;
 };
+
 
 const HHmm = (v: unknown): string | null => {
   if (typeof v !== "string") return null;
@@ -178,34 +184,66 @@ export async function composeCanonicalTimings(input: {
   const ref = Number.isNaN(rawRef.getTime()) ? new Date() : rawRef;
   const plan = resolvePrayerAuthorityPlan(lat, lng);
 
+  // Track whether any attempt was an official-authority attempt (JAKIM /
+  // MUIS). If so, and every attempt fails at the network layer, we tag the
+  // eventual AlAdhan-calculated result as `estimated: true` so the UI can
+  // show "Estimated — official time temporarily unavailable". Distinguishes
+  // "zone unmapped" (no attempts planned — genuine calculated) from
+  // "network failure" (official was attempted and failed).
+  const officialWasPlanned = plan.attempts.some(
+    (a) => a.kind === "jakim" || a.kind === "muis",
+  );
+  let officialAllFailed = officialWasPlanned;
+
   for (const attempt of plan.attempts) {
-    try {
-      if (attempt.kind === "jakim") {
-        const target = localDateInTz(ref, attempt.timezone);
-        const t = await tryJakim(attempt.zone.code, target, signal);
-        if (t) return {
-          timings: t, timezone: attempt.timezone, date: target,
-          authority: { kind: "official", label: "JAKIM e-Solat", sublabel: `zone ${attempt.zone.code}` },
-          fetchedAt: Date.now(),
-        };
-      } else if (attempt.kind === "muis") {
-        const target = localDateInTz(ref, attempt.timezone);
-        const t = await tryMuis(target, signal);
-        if (t) return {
-          timings: t, timezone: attempt.timezone, date: target,
-          authority: { kind: "official", label: "MUIS Singapore", sublabel: target },
-          fetchedAt: Date.now(),
-        };
-      } else if (attempt.kind === "diyanet") {
-        const target = localDateInTz(ref, attempt.timezone);
-        const t = await tryDiyanetMirror(attempt.district.id, target, signal);
-        if (t) return {
-          timings: t, timezone: attempt.timezone, date: target,
-          authority: describeDiyanetAuthority(attempt.district),
-          fetchedAt: Date.now(),
-        };
+    // For JAKIM attempts we retry once with a short backoff before giving
+    // up — most e-Solat glitches are transient rate-limits.
+    const maxTries = attempt.kind === "jakim" ? 2 : 1;
+    for (let attemptIdx = 0; attemptIdx < maxTries; attemptIdx++) {
+      try {
+        if (attempt.kind === "jakim") {
+          const target = localDateInTz(ref, attempt.timezone);
+          const t = await tryJakim(attempt.zone.code, target, signal);
+          if (t) {
+            officialAllFailed = false;
+            return {
+              timings: t, timezone: attempt.timezone, date: target,
+              authority: { kind: "official", label: "JAKIM e-Solat", sublabel: `zone ${attempt.zone.code}` },
+              fetchedAt: Date.now(),
+            };
+          }
+          break; // valid response but no matching row — don't retry
+        } else if (attempt.kind === "muis") {
+          const target = localDateInTz(ref, attempt.timezone);
+          const t = await tryMuis(target, signal);
+          if (t) {
+            officialAllFailed = false;
+            return {
+              timings: t, timezone: attempt.timezone, date: target,
+              authority: { kind: "official", label: "MUIS Singapore", sublabel: target },
+              fetchedAt: Date.now(),
+            };
+          }
+          break;
+        } else if (attempt.kind === "diyanet") {
+          const target = localDateInTz(ref, attempt.timezone);
+          const t = await tryDiyanetMirror(attempt.district.id, target, signal);
+          if (t) return {
+            timings: t, timezone: attempt.timezone, date: target,
+            authority: describeDiyanetAuthority(attempt.district),
+            fetchedAt: Date.now(),
+          };
+          break;
+        }
+      } catch {
+        // On the last try of a JAKIM attempt, fall through to next attempt
+        // (or the AlAdhan fallback). Between tries, brief backoff.
+        if (attempt.kind === "jakim" && attemptIdx < maxTries - 1) {
+          await new Promise((r) => setTimeout(r, 400));
+          continue;
+        }
       }
-    } catch { /* fall through */ }
+    }
   }
 
   const method = plan.fallback ?? resolvePrayerMethod(lat, lng);
@@ -215,5 +253,7 @@ export async function composeCanonicalTimings(input: {
     ...calc,
     authority: { kind: "calculated", method },
     fetchedAt: Date.now(),
+    ...(officialAllFailed ? { estimated: true } : {}),
   };
 }
+
