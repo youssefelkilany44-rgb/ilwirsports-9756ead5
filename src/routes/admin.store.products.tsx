@@ -122,7 +122,6 @@ function ProductsPage() {
                       {p.status ?? (p.is_active ? "active" : "inactive")}
                     </span>
                   </p>
-                  </p>
                   {(() => {
                     const meta: any = p.metadata ?? {};
                     const missingImage = (p.product_images?.length ?? 0) === 0;
