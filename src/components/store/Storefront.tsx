@@ -200,14 +200,24 @@ export function Storefront({ source, mode }: StorefrontProps) {
         </div>
       </section>
 
-      {/* HERO — full-bleed featured drop */}
+      {/* HERO — full-bleed featured drop with subtle Ken-Burns */}
       <Reveal reduced={reduced}>
         <HeroBanner
           section={heroSection}
           fallback={heroProduct}
           source={source}
+          reduced={reduced}
         />
       </Reveal>
+
+      {/* CH2: real countdown for genuine limited drops (renders only when authored) */}
+      {countdownSection && (
+        <Reveal reduced={reduced}>
+          <CountdownSection s={countdownSection} />
+        </Reveal>
+      )}
+
+
 
       {/* THE DROP — featured products rail */}
       <SectionHeader eyebrow="Latest Drop" title="The Drop" hint="Limited release · numbered" />
