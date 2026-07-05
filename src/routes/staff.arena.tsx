@@ -313,6 +313,7 @@ function StaffArenaPage() {
           >
             Local only
           </span>
+          <ArenaOfflineReadiness />
           <button
             type="button"
             onClick={toggleAnnouncer}
