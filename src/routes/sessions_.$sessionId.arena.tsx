@@ -1439,13 +1439,16 @@ function ArenaInner({
                 return (
                   <div
                     key={side}
-                    className={`relative overflow-hidden rounded-3xl border p-3 sm:p-5 flex flex-col transition-shadow duration-500 [@media(min-aspect-ratio:5/4)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(min-aspect-ratio:5/4)]:row-start-1 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(min-aspect-ratio:5/4)]:justify-center`}
+                    role="group"
+                    aria-label={`${label ?? (side === "left" ? "Team A" : "Team B")} scoreboard and controls`}
+                    className={`relative overflow-hidden rounded-3xl border p-2.5 sm:p-5 xl:p-7 flex flex-col transition-shadow duration-500 [@media(max-width:360px)]:p-2 [@media(min-aspect-ratio:5/4)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(min-aspect-ratio:5/4)]:row-start-1 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(min-aspect-ratio:5/4)]:justify-center`}
                     style={{
                       background: `linear-gradient(180deg, ${color ?? "#10b981"}22 0%, rgba(0,0,0,0.55) 55%, rgba(0,0,0,0.65) 100%)`,
                       borderColor: pulsing ? (color ?? "#10b981") : "rgba(255,255,255,0.10)",
                       boxShadow: pulsing ? `0 0 0 2px ${color ?? "#10b981"}, 0 0 60px ${color ?? "#10b981"}66 inset` : undefined,
                     }}
                   >
+
                     <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: color }} />
                     <div className="flex items-center justify-between gap-2">
                       <span
