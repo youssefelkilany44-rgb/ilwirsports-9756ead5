@@ -9530,24 +9530,133 @@ export type Database = {
           },
         ]
       }
-      wishlists: {
+      wishlist_alert_events: {
         Row: {
           created_at: string
-          id: string
+          event_key: string
+          id: number
+          kind: string
+          new_value: number | null
+          old_value: number | null
+          processed_at: string | null
           product_id: string
-          user_id: string
+          variant_id: string | null
         }
         Insert: {
           created_at?: string
-          id?: string
+          event_key: string
+          id?: number
+          kind: string
+          new_value?: number | null
+          old_value?: number | null
+          processed_at?: string | null
           product_id: string
-          user_id: string
+          variant_id?: string | null
         }
         Update: {
           created_at?: string
+          event_key?: string
+          id?: number
+          kind?: string
+          new_value?: number | null
+          old_value?: number | null
+          processed_at?: string | null
+          product_id?: string
+          variant_id?: string | null
+        }
+        Relationships: []
+      }
+      wishlist_alert_log: {
+        Row: {
+          alert_type: string
+          error: string | null
+          event_key: string
+          id: string
+          product_id: string
+          recipient_email: string
+          sent_at: string
+          status: string
+          variant_id: string | null
+          wishlist_id: string
+        }
+        Insert: {
+          alert_type: string
+          error?: string | null
+          event_key: string
+          id?: string
+          product_id: string
+          recipient_email: string
+          sent_at?: string
+          status?: string
+          variant_id?: string | null
+          wishlist_id: string
+        }
+        Update: {
+          alert_type?: string
+          error?: string | null
+          event_key?: string
           id?: string
           product_id?: string
-          user_id?: string
+          recipient_email?: string
+          sent_at?: string
+          status?: string
+          variant_id?: string | null
+          wishlist_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wishlist_alert_log_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wishlist_alert_log_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wishlist_alert_log_wishlist_id_fkey"
+            columns: ["wishlist_id"]
+            isOneToOne: false
+            referencedRelation: "wishlists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wishlists: {
+        Row: {
+          alert_prefs: Json
+          created_at: string
+          guest_email: string | null
+          id: string
+          product_id: string
+          unsubscribe_token: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          alert_prefs?: Json
+          created_at?: string
+          guest_email?: string | null
+          id?: string
+          product_id: string
+          unsubscribe_token?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          alert_prefs?: Json
+          created_at?: string
+          guest_email?: string | null
+          id?: string
+          product_id?: string
+          unsubscribe_token?: string | null
+          updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -9660,6 +9769,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      _wishlist_alerts_notify: { Args: never; Returns: undefined }
       admin_broadcast_notification: {
         Args: { _body: string; _link?: string; _title: string }
         Returns: number
