@@ -45,7 +45,13 @@ export type CanonicalPrayerResult = {
   date: string;
   authority: PrayerAuthority;
   fetchedAt: number;
+  /** True only when we intended to reach an official authority (e.g. JAKIM
+   * for a Malaysian coord) but every attempt failed due to network/API
+   * errors, forcing a calculated fallback. UI should surface this as
+   * "Estimated — official time temporarily unavailable". */
+  estimated?: boolean;
 };
+
 
 const HHmm = (v: unknown): string | null => {
   if (typeof v !== "string") return null;
