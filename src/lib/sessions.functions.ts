@@ -810,14 +810,16 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       for (const p of (partsRes as any).data ?? []) {
         countMap[p.session_id] = (countMap[p.session_id] ?? 0) + 1;
       }
-      const hostMap: Record<string, { name: string | null; avatar: string | null; tier: string | null }> = {};
+      const hostMap: Record<string, { name: string | null; avatar: string | null; tier: string | null; verified: boolean }> = {};
       for (const pr of (profilesRes as any).data ?? []) {
         hostMap[pr.id] = {
           name: pr.display_name ?? pr.username ?? null,
           avatar: pr.avatar_url ?? null,
           tier: pr.display_tier ?? null,
+          verified: !!pr.is_verified,
         };
       }
+
       const venueMeta: Record<string, { popularity_score: number; source: "seed" | "host"; featured: boolean; verified: boolean }> = {};
       for (const v of (venuesRes as any).data ?? []) {
         venueMeta[v.id] = {
