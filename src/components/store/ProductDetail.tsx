@@ -718,12 +718,29 @@ function recommendSize(heightCm: number, weightKg: number): "XS" | "S" | "M" | "
   return "XXL";
 }
 
-function SizeCalculator({ onSave }: { onSave: (size: string) => Promise<void> | void }) {
+type FitPref = "slim" | "regular" | "loose";
+const SIZE_ORDER: Array<"XS" | "S" | "M" | "L" | "XL" | "XXL"> = ["XS", "S", "M", "L", "XL", "XXL"];
+function applyFit(size: (typeof SIZE_ORDER)[number], fit: FitPref) {
+  const i = SIZE_ORDER.indexOf(size);
+  if (fit === "slim") return SIZE_ORDER[Math.max(0, i - 1)];
+  if (fit === "loose") return SIZE_ORDER[Math.min(SIZE_ORDER.length - 1, i + 1)];
+  return size;
+}
+
+function SizeCalculator({
+  onSave,
+  initialFit = "regular",
+}: {
+  onSave: (size: string, fit: FitPref) => Promise<void> | void;
+  initialFit?: FitPref;
+}) {
   const [h, setH] = useState("");
   const [w, setW] = useState("");
+  const [fit, setFit] = useState<FitPref>(initialFit);
   const [saving, setSaving] = useState(false);
-  const suggestion =
+  const base =
     Number(h) > 0 && Number(w) > 0 ? recommendSize(Number(h), Number(w)) : null;
+  const suggestion = base ? applyFit(base, fit) : null;
   return (
     <div className="mt-4 rounded-2xl border border-border bg-card/40 p-4">
       <p className="text-[11px] uppercase tracking-[0.2em] text-amber-300">
@@ -744,9 +761,28 @@ function SizeCalculator({ onSave }: { onSave: (size: string) => Promise<void> | 
           onChange={(e) => setW(e.target.value)}
           className="w-28 rounded-full border border-border bg-onyx/60 px-3 py-1.5 text-sm text-pearl outline-none focus:border-amber-400/50"
         />
+        <div className="flex overflow-hidden rounded-full border border-border">
+          {(["slim", "regular", "loose"] as FitPref[]).map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setFit(f)}
+              className={`px-3 py-1.5 text-xs capitalize transition ${
+                fit === f
+                  ? "bg-amber-400/20 text-amber-200"
+                  : "text-mist hover:text-pearl"
+              }`}
+            >
+              {f}
+            </button>
+          ))}
+        </div>
         {suggestion && (
           <span className="text-xs text-pearl/75">
             Suggested: <b className="text-amber-200">{suggestion}</b>
+            {fit === "slim" && base && suggestion !== base && (
+              <span className="ml-1 text-mist">(slim: one size down)</span>
+            )}
           </span>
         )}
         <button
@@ -755,7 +791,7 @@ function SizeCalculator({ onSave }: { onSave: (size: string) => Promise<void> | 
             if (!suggestion) return;
             setSaving(true);
             try {
-              await onSave(suggestion);
+              await onSave(suggestion, fit);
             } finally {
               setSaving(false);
             }
