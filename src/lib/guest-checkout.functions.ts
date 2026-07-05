@@ -260,3 +260,44 @@ export const getOrderByToken = createServerFn({ method: "GET" })
     }
     return order;
   });
+
+/**
+ * Resend the guest sign-in magic link. Verified by order_id + guest_token
+ * (never by raw email, to prevent enumeration). Throttled to 1 send / 60s
+ * per email via email_send_log.
+ */
+export const resendGuestSignInLink = createServerFn({ method: "POST" })
+  .inputValidator((d: { order_id: string; token: string }) =>
+    z.object({ order_id: z.string().uuid(), token: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: order } = await supabaseAdmin
+      .from("orders")
+      .select("id, guest_email, guest_expires_at, shipping_name, status")
+      .eq("id", data.order_id)
+      .eq("guest_token", data.token)
+      .maybeSingle();
+    if (!order || !(order as any).guest_email) throw new Error("Order not found");
+    if ((order as any).guest_expires_at && new Date((order as any).guest_expires_at).getTime() < Date.now()) {
+      throw new Error("This receipt link has expired.");
+    }
+    const email = String((order as any).guest_email).trim().toLowerCase();
+
+    // Throttle: reject if a guest-welcome email went to this address within 60s.
+    const since = new Date(Date.now() - 60_000).toISOString();
+    const { data: recent } = await supabaseAdmin
+      .from("email_send_log")
+      .select("id, created_at")
+      .eq("recipient_email", email)
+      .eq("template_name", "guest-welcome")
+      .gte("created_at", since)
+      .limit(1);
+    if (recent && recent.length > 0) {
+      throw new Error("Please wait a minute before requesting another email.");
+    }
+
+    const { handleGuestResendLink } = await import("@/lib/guest-account.server");
+    await handleGuestResendLink({ email, shippingName: (order as any).shipping_name ?? null });
+    return { ok: true };
+  });

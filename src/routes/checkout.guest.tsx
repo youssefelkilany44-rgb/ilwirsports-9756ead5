@@ -31,6 +31,29 @@ export const Route = createFileRoute("/checkout/guest")({
   component: GuestCheckoutPage,
 });
 
+const CART_KEY = "ilwir_guest_cart";
+type CartLine = { variant_id: string; quantity: number; title?: string; variant_label?: string };
+
+function readLocalCart(): CartLine[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(CART_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter((l) => l && typeof l.variant_id === "string" && Number.isFinite(l.quantity))
+      .slice(0, 20);
+  } catch {
+    return [];
+  }
+}
+function writeLocalCart(lines: CartLine[]) {
+  try {
+    window.localStorage.setItem(CART_KEY, JSON.stringify(lines));
+  } catch {}
+}
+
 function GuestCheckoutPage() {
   const { variant, qty, slug } = Route.useSearch();
   const nav = useNavigate();
@@ -41,6 +64,10 @@ function GuestCheckoutPage() {
   const [city, setCity] = useState("");
   const [postcode, setPostcode] = useState("");
   const [country, setCountry] = useState("Malaysia");
+  const [cart, setCart] = useState<CartLine[]>(() => {
+    if (variant) return [{ variant_id: variant, quantity: Math.max(1, qty ?? 1) }];
+    return readLocalCart();
+  });
   const [pay, setPay] = useState<
     { url: string; id: string; mode: "sandbox" | "live"; order_id: string; guest_token: string } | null
   >(null);
@@ -48,15 +75,26 @@ function GuestCheckoutPage() {
   const fetchProduct = useServerFn(getProduct);
   const productQ = useQuery({
     queryKey: ["guest-checkout-product", slug],
-    enabled: !!slug,
+    enabled: !!slug && cart.length === 1,
     queryFn: () => fetchProduct({ data: { slug: slug! } }),
     staleTime: 60_000,
   });
 
   const items = useMemo(
-    () => (variant ? [{ variant_id: variant, quantity: Math.max(1, qty ?? 1) }] : []),
-    [variant, qty],
+    () => cart.map((l) => ({ variant_id: l.variant_id, quantity: Math.max(1, Math.min(20, l.quantity)) })),
+    [cart],
   );
+
+  const updateQty = (variant_id: string, delta: number) => {
+    setCart((prev) => {
+      const next = prev
+        .map((l) => (l.variant_id === variant_id ? { ...l, quantity: Math.max(0, l.quantity + delta) } : l))
+        .filter((l) => l.quantity > 0);
+      if (!variant) writeLocalCart(next);
+      return next;
+    });
+  };
+
 
   const create = useServerFn(createGuestOrder);
   const start = useServerFn(startHitpayGuestCheckout);
@@ -104,6 +142,7 @@ function GuestCheckoutPage() {
   }
 
   const productTitle = (productQ.data as any)?.product?.title ?? "ILWIR item";
+  const isMulti = cart.length > 1;
 
   return (
     <div className="mx-auto max-w-lg px-5 py-8">
@@ -111,11 +150,30 @@ function GuestCheckoutPage() {
         Guest checkout · no account needed
       </p>
       <h1 className="mt-2 font-display text-2xl text-pearl">
-        Buy {productTitle}
+        {isMulti ? `${cart.length} items in your cart` : `Buy ${productTitle}`}
       </h1>
       <p className="mt-1 text-sm text-pearl/60">
         We'll set up your account after payment — no password required.
       </p>
+
+      {isMulti && (
+        <ul className="mt-4 divide-y divide-white/5 rounded-2xl border border-white/10 bg-black/30">
+          {cart.map((l) => (
+            <li key={l.variant_id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-pearl/90">
+              <div className="min-w-0 flex-1 truncate">
+                {l.title ?? "Item"}{l.variant_label ? ` · ${l.variant_label}` : ""}
+                <span className="ml-2 text-[11px] text-pearl/40">{l.variant_id.slice(0, 8)}</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={() => updateQty(l.variant_id, -1)} className="h-7 w-7 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5">−</button>
+                <span className="w-8 text-center font-mono">{l.quantity}</span>
+                <button type="button" onClick={() => updateQty(l.variant_id, +1)} className="h-7 w-7 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5">+</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
 
       {/* Trust cues (non-blocking) */}
       <div className="mt-5 grid grid-cols-1 gap-2 text-xs text-pearl/70 sm:grid-cols-3">

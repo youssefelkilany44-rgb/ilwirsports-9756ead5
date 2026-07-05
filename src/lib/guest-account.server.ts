@@ -212,3 +212,19 @@ export async function sendMemberOrderReceipt(args: MemberReceiptArgs) {
 }
 
 export { formatMoney };
+
+/** Resend a passwordless sign-in link for an existing/stealth account. */
+export async function handleGuestResendLink(args: { email: string; shippingName: string | null }) {
+  const origin = appOrigin();
+  const magicLink = await generateMagicLink(args.email, `${origin}/orders`);
+  await sendTransactionalEmailServer({
+    templateName: "guest-welcome",
+    recipientEmail: args.email,
+    idempotencyKey: `guest-resend:${args.email}:${Math.floor(Date.now() / 60000)}`,
+    templateData: {
+      shippingName: args.shippingName ?? "there",
+      magicLink: magicLink ?? undefined,
+      hasExistingAccount: true,
+    },
+  });
+}

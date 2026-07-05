@@ -204,6 +204,14 @@ function AnalyticsPage() {
             />
           </div>
 
+          {(data as any).guest_vs_authed && (
+            <div className="mt-6 grid gap-4 md:grid-cols-2">
+              <GvaCard label="Guest checkouts" tone="amber" row={(data as any).guest_vs_authed.guest} conv={(data as any).guest_vs_authed.guest_conversion_pct} />
+              <GvaCard label="Authed checkouts" tone="emerald" row={(data as any).guest_vs_authed.authed} conv={(data as any).guest_vs_authed.authed_conversion_pct} />
+            </div>
+          )}
+
+
           <div className="mt-8 overflow-hidden rounded-2xl border border-emerald-900/40 bg-black/30">
             <div className="border-b border-emerald-900/40 px-5 py-3">
               <h2 className="font-display text-sm font-semibold text-emerald-50">
@@ -333,6 +341,25 @@ function Metric({ label, value, icon: Icon }: { label: string; value: string; ic
       <Icon className="mx-auto h-3.5 w-3.5 text-emerald-300/70" />
       <div className="mt-1 font-display text-sm text-emerald-50">{value}</div>
       <div className="text-[10px] uppercase tracking-widest text-emerald-200/50">{label}</div>
+    </div>
+  );
+}
+
+function GvaCard({ label, tone, row, conv }: { label: string; tone: "emerald" | "amber"; row: any; conv: number }) {
+  const accent = tone === "emerald" ? "text-emerald-300" : "text-amber-300";
+  const ring = tone === "emerald" ? "border-emerald-400/30" : "border-amber-400/30";
+  return (
+    <div className={`rounded-2xl border bg-black/30 p-4 ${ring}`}>
+      <h3 className={`font-display text-xs uppercase tracking-widest ${accent}`}>{label}</h3>
+      <div className="mt-3 grid grid-cols-4 gap-2 text-center">
+        <div><div className="font-mono text-sm text-emerald-50">{row.checkout_start}</div><div className="text-[10px] text-emerald-200/50">Start</div></div>
+        <div><div className="font-mono text-sm text-emerald-300">{row.payment_success}</div><div className="text-[10px] text-emerald-200/50">Paid</div></div>
+        <div><div className="font-mono text-sm text-rose-300">{row.payment_failure}</div><div className="text-[10px] text-emerald-200/50">Failed</div></div>
+        <div><div className="font-mono text-sm text-emerald-50">{conv}%</div><div className="text-[10px] text-emerald-200/50">Conv</div></div>
+      </div>
+      <div className="mt-3 border-t border-emerald-900/30 pt-2 text-center text-xs text-emerald-200/70">
+        Revenue <span className="font-mono text-emerald-50">{fmtMoney(row.revenue_cents ?? 0)}</span>
+      </div>
     </div>
   );
 }
