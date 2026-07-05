@@ -70,6 +70,8 @@ export type PremiumSession = {
   end_at?: string | null;
   venue_name?: string | null;
   venue_address?: string | null;
+  city?: string | null;
+
   capacity: number;
   joined_count?: number | null;
   fee_cents?: number | null;
