@@ -495,7 +495,18 @@ function EmailHealthPage() {
                 </td>
                 <td className="px-3 py-2 font-mono text-[11px]">{r.template_name}</td>
                 <td className="px-3 py-2 text-emerald-200/70">{r.window_key ?? "—"}</td>
-                <td className="px-3 py-2 text-emerald-200/70">{r.source}</td>
+                <td className="px-3 py-2 text-emerald-200/70">
+                  {r.source === "host" ? (
+                    <span
+                      title="Host session edit notification (reschedule / venue / cancel or manual host send)"
+                      className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-amber-100 ring-1 ring-amber-400/30"
+                    >
+                      Host edit
+                    </span>
+                  ) : (
+                    r.source
+                  )}
+                </td>
                 <td className="px-3 py-2 font-mono text-[11px]">{redact(r.recipient_email)}</td>
                 <td className="px-3 py-2 text-emerald-200/70">{r.reason ?? "—"}</td>
                 <td className="px-3 py-2 font-mono text-[10px] text-emerald-200/50">
