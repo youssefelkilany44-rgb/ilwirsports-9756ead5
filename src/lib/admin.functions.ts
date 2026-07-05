@@ -976,9 +976,13 @@ const productSchema = z.object({
       ikhlas: z.string().max(400).nullable().optional(),
       respect: z.string().max(400).nullable().optional(),
     })
+    .strict() // reject non-canonical pillar keys (server-side guarantee)
     .nullable()
     .optional(),
 });
+
+/** Canonical 5 pillars — enforced server-side; any other key is rejected. */
+export const CANONICAL_PILLAR_KEYS = ["iman","leadership","workrate","ikhlas","respect"] as const;
 
 
 export const listProducts = createServerFn({ method: "GET" })
