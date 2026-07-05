@@ -1053,21 +1053,15 @@ export function PremiumSessionMap(props: Props) {
           <div className={`relative overflow-hidden rounded-2xl border border-emerald-core/25 bg-gradient-to-br from-emerald-core/12 via-black/30 to-transparent p-3 ${prayerNearTime ? "psm-prayer-pulse" : ""}`}>
             <div className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-amber-300/15 blur-2xl" />
             <div className="relative">
-              <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-                <MoonStar className="h-3 w-3" />
-                {prayerAnchoredToSession ? "Prayer near session" : "Next prayer"}
-              </div>
-              <div className="mt-1 font-display text-base font-bold text-pearl">
-                {prayer.name} · {prayer.at ? to12h(prayer.at) : "—"}
-                {tzShortName(prayerTz) && (
-                  <span className="ml-1 text-[10px] font-medium text-mist">{tzShortName(prayerTz)}</span>
-                )}
-              </div>
-              {prayer.mins != null && (
-                <div className="text-[11px] text-mist">
-                  {prayerAnchoredToSession ? `${prayer.mins} min after session start` : `in ${prayer.mins} min`}
-                </div>
-              )}
+              <NextPrayerLine
+                variant="chip"
+                name={prayer.name}
+                timeHHmm={prayer.at}
+                tz={prayerTz}
+                deltaMode="until"
+                deltaMinutes={prayer.mins}
+                anchoredToSession={prayerAnchoredToSession}
+              />
               <p className="mt-2 text-[10px] leading-relaxed text-mist/80">
                 {prayerAuthority.kind === "official"
                   ? `${prayerAuthority.label} · ${prayerAuthority.sublabel}`
