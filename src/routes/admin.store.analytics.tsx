@@ -158,15 +158,40 @@ function AnalyticsPage() {
           </div>
           <button
             onClick={exportCsv}
-            disabled={!data}
+            disabled={!data || exporting}
             className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-100 hover:bg-emerald-500/20 disabled:opacity-40"
           >
-            <Download className="h-3.5 w-3.5" /> Export CSV
+            {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+            {exporting ? "Exporting…" : "Export CSV"}
           </button>
         </div>
       </div>
 
       {isLoading && <p className="text-sm text-emerald-200/50">Loading…</p>}
+
+      {isError && (
+        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-rose-900/40 bg-rose-500/5 p-4 text-sm text-rose-100">
+          <AlertTriangle className="mt-0.5 h-4 w-4 text-rose-300" />
+          <div className="flex-1">
+            <p className="font-semibold">
+              {unauthorized ? "Staff access required" : "Couldn't load analytics"}
+            </p>
+            <p className="mt-1 text-xs text-rose-200/70">
+              {unauthorized
+                ? "Store analytics and funnel queries are limited to admins, store managers, and moderators. Ask an admin to grant you a store role."
+                : errMsg || "The analytics service is unavailable right now."}
+            </p>
+            {!unauthorized && (
+              <button
+                onClick={() => refetch()}
+                className="mt-3 rounded-full border border-rose-500/40 bg-rose-500/10 px-3 py-1 text-xs text-rose-100 hover:bg-rose-500/20"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {data && funnel && orders && (
         <>
