@@ -25,7 +25,7 @@ async function assertHost(supabase: any, userId: string, sessionId: string) {
   const { data, error } = await supabase
     .from("sessions")
     .select(
-      "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_id, venue_name, venue_address, venue_city, venue_type, lat, lng, description, min_skill, joins_locked, status",
+      "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_id, venue_name, venue_address, venue_city, venue_type, lat, lng, description, min_skill, joins_locked, status, game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access",
     )
     .eq("id", sessionId)
     .single();
@@ -129,11 +129,29 @@ const EditInput = z
         lat: z.number().min(-90).max(90).nullable().optional(),
         lng: z.number().min(-180).max(180).nullable().optional(),
         capacity: z.number().int().min(2).max(200).optional(),
+        // Server clamps + validates fee amounts; client value is never trusted.
         fee_cents: z.number().int().min(0).max(100000).optional(),
         min_skill: z
           .enum(["beginner", "intermediate", "advanced", "pro"])
           .nullable()
           .optional(),
+        // Format group
+        game_template: z
+          .enum(["casual", "king_stay", "league", "mini_playoff"])
+          .nullable()
+          .optional(),
+        play_format: z
+          .string()
+          .trim()
+          .regex(/^[0-9]{1,2}v[0-9]{1,2}$/i, "Invalid play format")
+          .nullable()
+          .optional(),
+        min_games_per_team: z.number().int().min(1).max(50).nullable().optional(),
+        include_host: z.boolean().optional(),
+        // Community group
+        gender: z.enum(["any", "male", "female", "mixed", "men", "women"]).optional(),
+        photographer: z.boolean().optional(),
+        recurrence_rule: z.string().trim().max(200).nullable().optional(),
       })
       .refine((p) => Object.keys(p).length > 0, "No fields to update"),
   });
@@ -337,7 +355,105 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       });
     }
 
-    // Player Update now uses the dedicated atomic RPC — sendSessionPlayerUpdate.
+    // ===== Format group =====
+    if (
+      p.game_template !== undefined &&
+      (p.game_template ?? null) !== ((current as any).game_template ?? null)
+    ) {
+      changes.push({
+        field: "game_template",
+        prev: (current as any).game_template ?? null,
+        next: p.game_template,
+        summary: p.game_template
+          ? `Game template set to ${p.game_template.replace(/_/g, " ")}.`
+          : "Game template cleared.",
+        priority: "low",
+      });
+    }
+    if (
+      p.play_format !== undefined &&
+      (p.play_format ?? null) !== ((current as any).play_format ?? null)
+    ) {
+      changes.push({
+        field: "play_format",
+        prev: (current as any).play_format ?? null,
+        next: p.play_format,
+        summary: p.play_format
+          ? `Play format changed to ${p.play_format}.`
+          : "Play format cleared.",
+        priority: "medium",
+      });
+    }
+    if (
+      p.min_games_per_team !== undefined &&
+      (p.min_games_per_team ?? null) !== ((current as any).min_games_per_team ?? null)
+    ) {
+      changes.push({
+        field: "min_games_per_team",
+        prev: String((current as any).min_games_per_team ?? "—"),
+        next: String(p.min_games_per_team ?? "—"),
+        summary: p.min_games_per_team
+          ? `Min games per team set to ${p.min_games_per_team}.`
+          : "Min games per team cleared.",
+        priority: "low",
+      });
+    }
+    if (
+      p.include_host !== undefined &&
+      p.include_host !== (current as any).include_host
+    ) {
+      changes.push({
+        field: "include_host",
+        prev: String((current as any).include_host),
+        next: String(p.include_host),
+        summary: p.include_host
+          ? "Host now counts toward the squad."
+          : "Host excluded from squad count.",
+        priority: "low",
+      });
+    }
+    // ===== Community group =====
+    if (
+      p.gender !== undefined &&
+      (p.gender ?? null) !== ((current as any).gender ?? null)
+    ) {
+      changes.push({
+        field: "gender",
+        prev: (current as any).gender ?? null,
+        next: p.gender,
+        summary: `Gender rule updated to ${p.gender}.`,
+        priority: "medium",
+      });
+    }
+    if (
+      p.photographer !== undefined &&
+      !!p.photographer !== !!(current as any).photographer
+    ) {
+      changes.push({
+        field: "photographer",
+        prev: String(!!(current as any).photographer),
+        next: String(!!p.photographer),
+        summary: p.photographer
+          ? "📸 Photographer will cover this session."
+          : "Photographer removed.",
+        priority: "low",
+      });
+    }
+    if (
+      p.recurrence_rule !== undefined &&
+      (p.recurrence_rule ?? null) !== ((current as any).recurrence_rule ?? null)
+    ) {
+      changes.push({
+        field: "recurrence_rule",
+        prev: (current as any).recurrence_rule ?? null,
+        next: p.recurrence_rule,
+        summary: p.recurrence_rule
+          ? "Recurrence rule updated."
+          : "Recurrence rule cleared.",
+        priority: "low",
+      });
+    }
+
 
 
     if (!changes.length) {
@@ -361,6 +477,13 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       "capacity",
       "fee_cents",
       "min_skill",
+      "game_template",
+      "play_format",
+      "min_games_per_team",
+      "include_host",
+      "gender",
+      "photographer",
+      "recurrence_rule",
     ] as const) {
       if ((p as any)[k] !== undefined) dbPatch[k] = (p as any)[k];
     }
@@ -671,4 +794,93 @@ export const sendSessionPlayerUpdate = createServerFn({ method: "POST" })
       chat_message_id: row.chat_message_id,
       idempotent: row.idempotent,
     };
+  });
+
+// ============================================================================
+// Access editor — open ↔ private (approval-gated join).
+// Separate from visibility (public/club/unlisted) and joins_locked.
+// Server is authoritative; writes a change-history row + system chat card
+// + participant notification. Idempotent when the value already matches.
+// ============================================================================
+const AccessInput = z.object({
+  session_id: z.string().uuid(),
+  access: z.enum(["open", "private"]),
+});
+
+export const updateSessionAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof AccessInput>) => AccessInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const current = await assertHost(supabase, userId, data.session_id);
+    if (current.status === "cancelled") {
+      throw new Error("This session has been cancelled and can't be edited.");
+    }
+    if ((current as any).access === data.access) {
+      return { ok: true, unchanged: true };
+    }
+
+    const { error } = await supabase
+      .from("sessions")
+      .update({ access: data.access })
+      .eq("id", data.session_id);
+    if (error) throw new Error(error.message);
+
+    const summary =
+      data.access === "private"
+        ? "Session is now approval-only. New requests need host approval."
+        : "Session is now open — anyone can join instantly.";
+    const heading = data.access === "private" ? "ACCESS PRIVATE" : "ACCESS OPEN";
+    await postSystemMessage(
+      supabase,
+      data.session_id,
+      userId,
+      `${heading}\n${summary}`,
+    );
+
+    await supabase.from("session_change_log").insert({
+      session_id: data.session_id,
+      actor_id: userId,
+      field: "access",
+      prev_value: (current as any).access ?? null,
+      new_value: data.access,
+      summary,
+      priority: "medium",
+    });
+
+    await notifyParticipants(supabase, data.session_id, userId, {
+      type: data.access === "private" ? "session_access_private" : "session_access_open",
+      title: `${current.title}`,
+      body: summary,
+      priority: 6,
+      dedupKey: `session-access:${data.session_id}:${data.access}`,
+    });
+
+    return { ok: true };
+  });
+
+// ============================================================================
+// Read editable extras — pulls the fields ManageSessionSheet's Format +
+// Community/Access editors need but that SessionLite doesn't carry.
+// Host-only.
+// ============================================================================
+export const getSessionEditableExtras = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: row, error } = await supabase
+      .from("sessions")
+      .select(
+        "host_id, game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access, visibility, club_id, sport_settings, fee_cents, currency, payment_qr_url, payment_qr_verified, payment_verification_enabled",
+      )
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) throw new Error("Session not found");
+    if ((row as any).host_id !== userId) throw new Error("Only the host can read edit settings");
+    const { host_id: _hid, ...rest } = row as any;
+    return rest as Record<string, any>;
   });

@@ -27,6 +27,8 @@ import {
   History,
   Settings2,
   AlertTriangle,
+  Sliders,
+  Users,
 } from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { Input } from "@/components/ui/input";
@@ -37,7 +39,11 @@ import {
   toggleSessionJoinLock,
   getSessionChangeHistory,
   sendSessionPlayerUpdate,
+  updateSessionAccess,
+  getSessionEditableExtras,
 } from "@/lib/session-manage.functions";
+import { updateSessionPrivacy, updateSessionSportSettings } from "@/lib/sessions.functions";
+import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
 
 import { SessionVenueField, type SessionVenueValue } from "@/components/sessions/SessionVenueField";
 import {
@@ -74,6 +80,8 @@ type View =
   | "menu"
   | "editor"
   | "venue"
+  | "format"
+  | "access"
   | "history"
   | "cancel";
 
@@ -108,9 +116,13 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
             ? "Session command editor"
             : view === "venue"
               ? "Update venue"
-              : view === "history"
-                ? "Change history"
-                : "Cancel session"
+              : view === "format"
+                ? "Format"
+                : view === "access"
+                  ? "Community & Access"
+                  : view === "history"
+                    ? "Change history"
+                    : "Cancel session"
       }
 
     >
@@ -134,6 +146,18 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
         <VenueView
           session={session}
           onDone={onClose}
+          onBack={() => setView("menu")}
+        />
+      )}
+      {view === "format" && (
+        <FormatView
+          session={session}
+          onBack={() => setView("menu")}
+        />
+      )}
+      {view === "access" && (
+        <AccessView
+          session={session}
           onBack={() => setView("menu")}
         />
       )}
@@ -273,6 +297,18 @@ function MenuView({
         if (lockMut.isPending) return;
         lockMut.mutate();
       },
+    },
+    {
+      icon: Sliders,
+      label: "Format",
+      hint: "Play format, game template, min games, host counting",
+      onClick: () => setView("format"),
+    },
+    {
+      icon: Users,
+      label: "Community & Access",
+      hint: "Visibility, approvals, gender rule, photographer, recurrence",
+      onClick: () => setView("access"),
     },
     {
       icon: History,
@@ -1368,6 +1404,390 @@ function Actions({
         <Save className="h-4 w-4" />
         {saveLabel}
       </PremiumButton>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Format editor — game_template, play_format, min_games_per_team,            */
+/* include_host, plus sport-specific settings via SportSettingsPanel.         */
+/* Reuses updateSessionFields (→ session_change_log audit) and                */
+/* updateSessionSportSettings (→ atomic RPC audit). Refetches on save.        */
+/* -------------------------------------------------------------------------- */
+
+const PLAY_FORMAT_OPTIONS: Record<string, string[]> = {
+  Football: ["5v5", "7v7", "9v9", "11v11"],
+  Futsal: ["4v4", "5v5", "6v6"],
+};
+
+const GAME_TEMPLATES: Array<{ v: "casual" | "king_stay" | "league" | "mini_playoff"; l: string }> = [
+  { v: "casual", l: "Casual" },
+  { v: "king_stay", l: "King Stay" },
+  { v: "league", l: "League" },
+  { v: "mini_playoff", l: "Mini Playoff" },
+];
+
+function Pill({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={
+        active
+          ? "rounded-xl border border-emerald-core bg-emerald-core/15 px-3 py-2 text-xs font-bold text-emerald-glow"
+          : "rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-mist hover:text-pearl"
+      }
+    >
+      {children}
+    </button>
+  );
+}
+
+function FormatView({
+  session,
+  onBack,
+}: {
+  session: SessionLite;
+  onBack: () => void;
+}) {
+  const qc = useQueryClient();
+  const editFn = useServerFn(updateSessionFields);
+  const sportFn = useServerFn(updateSessionSportSettings);
+  const getExtras = useServerFn(getSessionEditableExtras);
+
+  const extrasQ = useQuery({
+    queryKey: ["session-manage-extras", session.id],
+    queryFn: () => getExtras({ data: { session_id: session.id } }),
+    staleTime: 10_000,
+  });
+
+  const extras = extrasQ.data as any;
+  const sportName = session.sport_name ?? null;
+  const isFootballish = sportName === "Football" || sportName === "Futsal";
+  const formatOpts = sportName ? (PLAY_FORMAT_OPTIONS[sportName] ?? []) : [];
+
+  const [gameTemplate, setGameTemplate] = useState<null | "casual" | "king_stay" | "league" | "mini_playoff">(null);
+  const [playFormat, setPlayFormat] = useState<string | null>(null);
+  const [minGames, setMinGames] = useState<number | null>(null);
+  const [includeHost, setIncludeHost] = useState<boolean>(true);
+  const [sportSettings, setSportSettings] = useState<Record<string, any>>({});
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    if (extras && !hydrated) {
+      setGameTemplate(extras.game_template ?? null);
+      setPlayFormat(extras.play_format ?? null);
+      setMinGames(extras.min_games_per_team ?? null);
+      setIncludeHost(!!extras.include_host);
+      setSportSettings(extras.sport_settings ?? {});
+      setHydrated(true);
+    }
+  }, [extras, hydrated]);
+
+  const invalidateAll = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["session", session.id] }),
+      qc.invalidateQueries({ queryKey: ["session-manage-extras", session.id] }),
+      qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] }),
+      qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
+      qc.invalidateQueries({ queryKey: ["sessions"] }),
+    ]);
+    await qc.refetchQueries({ queryKey: ["session-manage-extras", session.id] });
+  };
+
+  const saveMut = useMutation({
+    mutationFn: async () => {
+      const patch: Record<string, unknown> = {};
+      if ((extras?.game_template ?? null) !== gameTemplate) patch.game_template = gameTemplate;
+      if ((extras?.play_format ?? null) !== playFormat) patch.play_format = playFormat;
+      if ((extras?.min_games_per_team ?? null) !== minGames) patch.min_games_per_team = minGames;
+      if (!!extras?.include_host !== includeHost) patch.include_host = includeHost;
+
+      let fieldChanges = 0;
+      if (Object.keys(patch).length) {
+        const res = await editFn({ data: { session_id: session.id, patch: patch as any } });
+        fieldChanges = (res as any)?.changes ?? 0;
+      }
+
+      let sportChanged = false;
+      if (JSON.stringify(extras?.sport_settings ?? {}) !== JSON.stringify(sportSettings)) {
+        const res = await sportFn({ data: { id: session.id, sport_settings: sportSettings as any } });
+        sportChanged = !!(res as any)?.changed;
+      }
+      return { fieldChanges, sportChanged };
+    },
+    onSuccess: async (r) => {
+      if (!r.fieldChanges && !r.sportChanged) {
+        toast.message("Nothing to save");
+      } else {
+        toast.success("Format updated");
+      }
+      await invalidateAll();
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Couldn't save format"),
+  });
+
+  if (extrasQ.isLoading) {
+    return (
+      <div className="grid place-items-center py-12 text-mist">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    );
+  }
+  if (extrasQ.error) {
+    return (
+      <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+        Couldn't load format settings.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {isFootballish && (
+        <Field label="Play format" hint="On-pitch format for this sport">
+          <div className="grid grid-cols-4 gap-1.5">
+            {formatOpts.map((f) => (
+              <Pill key={f} active={playFormat === f} onClick={() => setPlayFormat(f)}>
+                {f}
+              </Pill>
+            ))}
+          </div>
+        </Field>
+      )}
+
+      <Field label="Game template" hint="Match format style — tap again to clear">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          {GAME_TEMPLATES.map((t) => (
+            <Pill
+              key={t.v}
+              active={gameTemplate === t.v}
+              onClick={() => setGameTemplate(gameTemplate === t.v ? null : t.v)}
+            >
+              {t.l}
+            </Pill>
+          ))}
+        </div>
+      </Field>
+
+      {gameTemplate && (
+        <Field label="Min games per team" hint="1–50 games target per team">
+          <input
+            type="number"
+            min={1}
+            max={50}
+            step={1}
+            inputMode="numeric"
+            value={minGames ?? ""}
+            placeholder="2"
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === "") return setMinGames(null);
+              const n = parseInt(v, 10);
+              if (Number.isNaN(n)) return;
+              setMinGames(Math.max(1, Math.min(50, n)));
+            }}
+            className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-pearl outline-none"
+          />
+        </Field>
+      )}
+
+      <Field
+        label="Player setup"
+        hint={includeHost ? `Host counts as 1 of ${session.capacity}` : `Host excluded (${session.capacity + 1} with host)`}
+      >
+        <div className="grid grid-cols-2 gap-1.5">
+          <Pill active={includeHost} onClick={() => setIncludeHost(true)}>Include host</Pill>
+          <Pill active={!includeHost} onClick={() => setIncludeHost(false)}>Exclude host</Pill>
+        </div>
+      </Field>
+
+      {sportName && (
+        <div className="rounded-2xl border border-border bg-card/40 p-3">
+          <SportSettingsPanel
+            sportName={sportName}
+            value={sportSettings}
+            onChange={setSportSettings}
+          />
+        </div>
+      )}
+
+      <Actions
+        onBack={onBack}
+        onSave={() => saveMut.mutate()}
+        saving={saveMut.isPending}
+      />
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Community & Access editor — visibility, access, gender, photographer,      */
+/* recurrence. Fee & currency remain in the Essentials editor (already        */
+/* server-validated by updateSessionFields). Each save routes through a       */
+/* server fn that writes a session_change_log audit row.                      */
+/* -------------------------------------------------------------------------- */
+
+function AccessView({
+  session,
+  onBack,
+}: {
+  session: SessionLite;
+  onBack: () => void;
+}) {
+  const qc = useQueryClient();
+  const editFn = useServerFn(updateSessionFields);
+  const privacyFn = useServerFn(updateSessionPrivacy);
+  const accessFn = useServerFn(updateSessionAccess);
+  const getExtras = useServerFn(getSessionEditableExtras);
+
+  const extrasQ = useQuery({
+    queryKey: ["session-manage-extras", session.id],
+    queryFn: () => getExtras({ data: { session_id: session.id } }),
+    staleTime: 10_000,
+  });
+
+  const extras = extrasQ.data as any;
+
+  const [visibility, setVisibility] = useState<"public" | "private" | "club" | "unlisted">("public");
+  const [access, setAccess] = useState<"open" | "private">("open");
+  const [gender, setGender] = useState<"any" | "male" | "female">("any");
+  const [photographer, setPhotographer] = useState(false);
+  const [recurrence, setRecurrence] = useState<string>("");
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    if (extras && !hydrated) {
+      setVisibility((extras.visibility ?? "public") as any);
+      setAccess((extras.access ?? "open") as any);
+      const g = (extras.gender ?? "any") as string;
+      setGender((["male", "female"].includes(g) ? g : "any") as any);
+      setPhotographer(!!extras.photographer);
+      setRecurrence(extras.recurrence_rule ?? "");
+      setHydrated(true);
+    }
+  }, [extras, hydrated]);
+
+  const invalidateAll = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["session", session.id] }),
+      qc.invalidateQueries({ queryKey: ["session-manage-extras", session.id] }),
+      qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] }),
+      qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
+      qc.invalidateQueries({ queryKey: ["session-access-state", session.id] }),
+      qc.invalidateQueries({ queryKey: ["sessions"] }),
+    ]);
+    await qc.refetchQueries({ queryKey: ["session-manage-extras", session.id] });
+  };
+
+  const saveMut = useMutation({
+    mutationFn: async () => {
+      let touched = 0;
+      if ((extras?.visibility ?? "public") !== visibility) {
+        await privacyFn({ data: { id: session.id, visibility } });
+        touched++;
+      }
+      if ((extras?.access ?? "open") !== access) {
+        await accessFn({ data: { session_id: session.id, access } });
+        touched++;
+      }
+      const patch: Record<string, unknown> = {};
+      if ((extras?.gender ?? "any") !== gender) patch.gender = gender;
+      if (!!extras?.photographer !== photographer) patch.photographer = photographer;
+      const curRec = extras?.recurrence_rule ?? "";
+      const nextRec = recurrence.trim();
+      if (curRec !== nextRec) patch.recurrence_rule = nextRec === "" ? null : nextRec;
+      if (Object.keys(patch).length) {
+        const res = await editFn({ data: { session_id: session.id, patch: patch as any } });
+        touched += (res as any)?.changes ?? 0;
+      }
+      return { touched };
+    },
+    onSuccess: async (r) => {
+      if (!r.touched) toast.message("Nothing to save");
+      else toast.success("Community & Access updated");
+      await invalidateAll();
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
+  });
+
+  if (extrasQ.isLoading) {
+    return (
+      <div className="grid place-items-center py-12 text-mist">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    );
+  }
+  if (extrasQ.error) {
+    return (
+      <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+        Couldn't load access settings.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <Field label="Visibility" hint="Who can discover this session in feeds">
+        <div className="grid grid-cols-2 gap-1.5">
+          <Pill active={visibility === "public"} onClick={() => setVisibility("public")}>Public</Pill>
+          <Pill active={visibility === "unlisted"} onClick={() => setVisibility("unlisted")}>Unlisted</Pill>
+          <Pill active={visibility === "club"} onClick={() => setVisibility("club")}>Club</Pill>
+          <Pill active={visibility === "private"} onClick={() => setVisibility("private")}>Private</Pill>
+        </div>
+      </Field>
+
+      <Field label="Access" hint="Open = anyone can join instantly · Private = host approves each request">
+        <div className="grid grid-cols-2 gap-1.5">
+          <Pill active={access === "open"} onClick={() => setAccess("open")}>Open</Pill>
+          <Pill active={access === "private"} onClick={() => setAccess("private")}>Private (approval)</Pill>
+        </div>
+      </Field>
+
+      <Field label="Gender rule" hint="Applies to who may join">
+        <div className="grid grid-cols-3 gap-1.5">
+          <Pill active={gender === "any"} onClick={() => setGender("any")}>Mixed</Pill>
+          <Pill active={gender === "male"} onClick={() => setGender("male")}>Men</Pill>
+          <Pill active={gender === "female"} onClick={() => setGender("female")}>Women</Pill>
+        </div>
+      </Field>
+
+      <Field label="Photographer" hint={photographer ? "A photographer will cover the session" : "No photographer"}>
+        <div className="grid grid-cols-2 gap-1.5">
+          <Pill active={photographer} onClick={() => setPhotographer(true)}>Yes</Pill>
+          <Pill active={!photographer} onClick={() => setPhotographer(false)}>No</Pill>
+        </div>
+      </Field>
+
+      <Field
+        label="Recurrence rule"
+        hint="Optional RRULE string (e.g. FREQ=WEEKLY;BYDAY=MO,WE). Leave blank for a one-off."
+      >
+        <Input
+          value={recurrence}
+          onChange={(e) => setRecurrence(e.target.value)}
+          placeholder="FREQ=WEEKLY;BYDAY=…"
+          maxLength={200}
+        />
+      </Field>
+
+      <p className="rounded-xl border border-border/60 bg-card/40 p-2.5 text-[11px] text-mist">
+        Fee &amp; currency edits live in <span className="text-pearl">Edit session</span> — server validates the amount before writing.
+      </p>
+
+      <Actions
+        onBack={onBack}
+        onSave={() => saveMut.mutate()}
+        saving={saveMut.isPending}
+      />
     </div>
   );
 }
