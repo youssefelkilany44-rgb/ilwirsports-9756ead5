@@ -255,6 +255,30 @@ export function resolveJakimZone(lat: number, lng: number): JakimZone | null {
   return best ? { code: best.code, name: best.name } : null;
 }
 
+/** Detailed zone resolution used by the debug panel + dev verifier. */
+export function resolveJakimZoneDetailed(lat: number, lng: number): {
+  zone: JakimZone | null;
+  distanceKm: number | null;
+  inMalaysia: boolean;
+  inSingapore: boolean;
+} {
+  const inSg = isLikelySingapore(lat, lng);
+  const inMy = isInMalaysia(lat, lng);
+  if (!inMy) return { zone: null, distanceKm: null, inMalaysia: false, inSingapore: inSg };
+  let best: ZoneEntry | null = null;
+  let bestDist = Infinity;
+  for (const z of JAKIM_ZONES) {
+    const d = haversineKm(lat, lng, z.lat, z.lng);
+    if (d < bestDist) { bestDist = d; best = z; }
+  }
+  return {
+    zone: best ? { code: best.code, name: best.name } : null,
+    distanceKm: best ? bestDist : null,
+    inMalaysia: true,
+    inSingapore: inSg,
+  };
+}
+
 // ── Batch 1D+ · Singapore MUIS resolver ────────────────────────────────
 // Coordinate-only membership check for Singapore. Used to route to the MUIS
 // official integration path. Never used to fabricate authority claims — the
