@@ -1521,6 +1521,50 @@ function ProductDetails({ product }: { product: any }) {
               </div>
             </div>
           </div>
+
+          {/* Social re-scrape trigger — publish updates take ~24h to reach
+              FB/Twitter caches on their own; this forces a refresh so the
+              new poster shows up in shares within seconds. */}
+          <div className="mt-4 rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-emerald-100">Refresh social preview</p>
+                <p className="text-[10px] text-emerald-200/50">
+                  Forces Facebook to re-scrape the poster/OG tags; opens the Twitter Card Validator (X has no public API).
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={rescrapeState.status === "loading"}
+                onClick={async () => {
+                  const origin = typeof window !== "undefined" ? window.location.origin : "";
+                  const url = `${origin}/product/${product.slug}`;
+                  setRescrapeState({ status: "loading" });
+                  try {
+                    const res = await pingScrapers({ data: { url } });
+                    setRescrapeState({
+                      status: "done",
+                      fb: res.facebook.ok ? "Facebook cache refreshed ✓" : `Facebook: ${res.facebook.message ?? res.facebook.status}`,
+                      twitter: res.twitterValidator,
+                    });
+                    if (typeof window !== "undefined") window.open(res.twitterValidator, "_blank", "noopener");
+                    toast.success("Requested social preview refresh");
+                  } catch (e) {
+                    setRescrapeState({ status: "idle" });
+                    toast.error(`Rescrape failed: ${(e as Error).message}`);
+                  }
+                }}
+                className="shrink-0 rounded-full bg-emerald-500/20 px-3 py-1.5 text-[11px] font-medium text-emerald-100 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
+              >
+                {rescrapeState.status === "loading" ? "Refreshing…" : "Refresh preview"}
+              </button>
+            </div>
+            {rescrapeState.status === "done" && (
+              <p className="mt-2 text-[10px] text-emerald-200/60">{rescrapeState.fb}</p>
+            )}
+          </div>
+
+          <AutoplayDiagnostics />
         </section>
       )}
 
