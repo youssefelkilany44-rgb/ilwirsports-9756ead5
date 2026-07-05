@@ -247,6 +247,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     qc.invalidateQueries({ queryKey: ["storefront", source, "product", slug] });
   }, [variantId, product?.id, qc, source, slug]);
 
+  // CH3: remember the last stock value we ever observed for each variant id.
+  // If a background refetch briefly returns stale/undefined data, the "Only N
+  // left" badge keeps showing the last known number instead of flickering to
+  // empty. When we truly have no reading yet, callers can render a skeleton.
+  const lastKnownStockRef = useRef<Map<string, number>>(new Map());
+
   // Apply admin-authored SEO overrides for title/description only.
   // The Product/Offer JSON-LD is emitted server-side by the route head()
   // (single source of truth) — we intentionally do NOT inject a second one
