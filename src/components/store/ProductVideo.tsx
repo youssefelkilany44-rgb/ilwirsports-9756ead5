@@ -72,20 +72,36 @@ export function ProductVideo({
           </div>
         )
       ) : (
-        <video
-          ref={videoRef}
-          src={src}
-          poster={poster ?? undefined}
-          muted={muted}
-          loop
-          playsInline
-          preload="metadata"
-          aria-label={title ? `${title} — product video` : "Product video"}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onError={() => setErrored(true)}
-          className="h-full w-full object-contain"
-        />
+        <>
+          {/* Poster underlay keeps the frame filled during rapid tab-switch
+              on mobile (video element remounts and briefly has no first
+              frame) — video overlays it as soon as metadata loads. */}
+          {poster && (
+            <img
+              src={poster}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 h-full w-full object-contain"
+            />
+          )}
+          <video
+            // Force a clean remount when the source changes so a stale
+            // last-frame from the previous video never lingers on mobile.
+            key={src}
+            ref={videoRef}
+            src={src}
+            poster={poster ?? undefined}
+            muted={muted}
+            loop
+            playsInline
+            preload="metadata"
+            aria-label={title ? `${title} — product video` : "Product video"}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onError={() => setErrored(true)}
+            className="relative h-full w-full object-contain"
+          />
+        </>
       )}
       {mounted && !errored && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/70 to-transparent p-3">

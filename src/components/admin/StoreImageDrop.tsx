@@ -28,11 +28,21 @@ export function StoreImageDrop({
   const [busy, setBusy] = useState(false);
   const [hover, setHover] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
 
   const handleFiles = useCallback(
     async (files: FileList | File[]) => {
-      const list = Array.from(files).filter((f) => f.type.startsWith("image/"));
+      setError(null);
+      const raw = Array.from(files);
+      const rejected = raw.filter((f) => !f.type.startsWith("image/"));
+      if (rejected.length) {
+        const msg = `Rejected ${rejected.length} file(s) — images only`;
+        setError(msg);
+        toast.error(msg);
+      }
+      const list = raw.filter((f) => f.type.startsWith("image/"));
       if (list.length === 0) return;
       setBusy(true);
       setProgress({ done: 0, total: list.length });
@@ -53,7 +63,9 @@ export function StoreImageDrop({
           if (!res.ok) throw new Error(`Upload failed (${res.status})`);
           await onUploaded({ publicUrl, name: file.name });
         } catch (e) {
-          toast.error(`Couldn't upload ${file.name}: ${e instanceof Error ? e.message : "unknown error"}`);
+          const msg = e instanceof Error ? e.message : "unknown error";
+          setError(`${file.name}: ${msg}`);
+          toast.error(`Couldn't upload ${file.name}: ${msg}`);
         }
         setProgress({ done: i + 1, total: list.length });
       }
@@ -63,6 +75,7 @@ export function StoreImageDrop({
     },
     [getSignedUrl, onUploaded],
   );
+
 
   return (
     <div
@@ -77,8 +90,12 @@ export function StoreImageDrop({
         if (e.dataTransfer.files) void handleFiles(e.dataTransfer.files);
       }}
       onClick={() => inputRef.current?.click()}
-      className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed text-emerald-200/60 transition ${
-        hover ? "border-emerald-400/60 bg-emerald-500/10" : "border-emerald-900/40 hover:bg-emerald-500/5"
+      className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed transition ${
+        error
+          ? "border-rose-400/60 bg-rose-500/10 text-rose-200"
+          : hover
+            ? "border-emerald-400/60 bg-emerald-500/10 text-emerald-100"
+            : "border-emerald-900/40 text-emerald-200/60 hover:bg-emerald-500/5"
       } ${compact ? "h-20 w-20 text-xs" : "min-h-[7rem] p-4 text-sm"}`}
     >
       {busy ? (
@@ -92,6 +109,9 @@ export function StoreImageDrop({
         <>
           <Upload className="h-5 w-5" />
           {!compact && <span className="mt-2 text-center">{label}</span>}
+          {!compact && error && (
+            <span className="mt-1 text-center text-[11px] text-rose-200">{error}</span>
+          )}
         </>
       )}
       <input

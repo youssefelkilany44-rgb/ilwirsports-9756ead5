@@ -23,7 +23,7 @@ import {
 } from "@/lib/product-import.functions";
 import { brandImageForStore } from "@/lib/brand-image.functions";
 import { listCollections } from "@/lib/store-admin.functions";
-import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Sparkles, Image as ImageIcon } from "lucide-react";
+import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Sparkles, Image as ImageIcon, Loader2 } from "lucide-react";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
 
@@ -794,7 +794,10 @@ function ProductDetails({ product }: { product: any }) {
         <p className="mt-1 text-[10px] text-emerald-200/40">
           Autoplays muted on the product page (blends into the gallery). MP4 or WEBM, max 50MB.
         </p>
-        <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <div
+          className={`relative mt-3 grid gap-3 md:grid-cols-2 transition ${saveMedia.isPending ? "pointer-events-none opacity-60" : ""}`}
+          aria-busy={saveMedia.isPending}
+        >
           <div>
             {product.video_url ? (
               <div className="relative overflow-hidden rounded-xl ring-1 ring-emerald-900/40">
@@ -860,8 +863,18 @@ function ProductDetails({ product }: { product: any }) {
               />
             )}
           </div>
+          {saveMedia.isPending && (
+            <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-xl bg-onyx/40 backdrop-blur-sm">
+              <div className="flex items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 text-[11px] text-emerald-100 ring-1 ring-emerald-400/30">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Refreshing preview…
+              </div>
+            </div>
+          )}
         </div>
       </section>
+
+
 
 
 

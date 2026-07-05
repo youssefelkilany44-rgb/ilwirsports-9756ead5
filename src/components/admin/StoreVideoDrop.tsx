@@ -23,16 +23,22 @@ export function StoreVideoDrop({
 }) {
   const [busy, setBusy] = useState(false);
   const [hover, setHover] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = useCallback(
     async (file: File) => {
+      setError(null);
       if (!ALLOWED.has(file.type)) {
-        toast.error("Unsupported format — use MP4, WEBM, or MOV");
+        const msg = "Unsupported format — use MP4, WEBM, or MOV";
+        setError(msg);
+        toast.error(msg);
         return;
       }
       if (file.size > MAX_BYTES) {
-        toast.error(`Too large (${(file.size / 1024 / 1024).toFixed(1)}MB) — max 50MB`);
+        const msg = `Too large (${(file.size / 1024 / 1024).toFixed(1)}MB) — max 50MB`;
+        setError(msg);
+        toast.error(msg);
         return;
       }
       setBusy(true);
@@ -53,7 +59,9 @@ export function StoreVideoDrop({
         await onUploaded({ publicUrl, name: file.name });
         toast.success("Video uploaded");
       } catch (e) {
-        toast.error(`Couldn't upload: ${e instanceof Error ? e.message : "unknown error"}`);
+        const msg = e instanceof Error ? e.message : "unknown error";
+        setError(msg);
+        toast.error(`Couldn't upload: ${msg}`);
       } finally {
         setBusy(false);
         if (inputRef.current) inputRef.current.value = "";
@@ -61,6 +69,7 @@ export function StoreVideoDrop({
     },
     [getSignedUrl, onUploaded],
   );
+
 
   return (
     <div
@@ -76,8 +85,12 @@ export function StoreVideoDrop({
         if (f) void handleFile(f);
       }}
       onClick={() => inputRef.current?.click()}
-      className={`flex min-h-[7rem] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed p-4 text-sm text-emerald-200/60 transition ${
-        hover ? "border-emerald-400/60 bg-emerald-500/10" : "border-emerald-900/40 hover:bg-emerald-500/5"
+      className={`flex min-h-[7rem] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed p-4 text-sm transition ${
+        error
+          ? "border-rose-400/60 bg-rose-500/10 text-rose-200"
+          : hover
+            ? "border-emerald-400/60 bg-emerald-500/10 text-emerald-100"
+            : "border-emerald-900/40 text-emerald-200/60 hover:bg-emerald-500/5"
       }`}
     >
       {busy ? (
@@ -86,6 +99,9 @@ export function StoreVideoDrop({
         <>
           <VideoIcon className="h-5 w-5" />
           <span className="mt-2 text-center">{label}</span>
+          {error && (
+            <span className="mt-1 text-center text-[11px] text-rose-200">{error}</span>
+          )}
         </>
       )}
       <input
