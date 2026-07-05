@@ -193,6 +193,11 @@ function MenuView({
       //   - Change history
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["session", session.id] }),
+        // Host session detail reads from ["host-dashboard", sessionId] — without
+        // this the parent never re-renders MenuView and the button label stays
+        // as "Lock joins" until a manual refresh.
+        qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] }),
+        qc.invalidateQueries({ queryKey: ["host-audit-log", session.id] }),
         qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
         qc.invalidateQueries({ queryKey: ["session-access-state", session.id] }),
         qc.invalidateQueries({ queryKey: ["my-access-request", session.id] }),
@@ -202,6 +207,10 @@ function MenuView({
         qc.invalidateQueries({ queryKey: ["my-joined-session-ids"] }),
         qc.invalidateQueries({ queryKey: ["sessions"] }),
       ]);
+      // Also refetch immediately so the visible menu label flips before the
+      // sheet is closed — invalidate alone marks stale but doesn't force
+      // an active refetch on inactive queries.
+      await qc.refetchQueries({ queryKey: ["host-dashboard", session.id] });
     },
     onError: (e: any) => {
       toast.error(e?.message ?? "Couldn't update joins — try again");

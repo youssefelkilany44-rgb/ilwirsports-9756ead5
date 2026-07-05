@@ -45,7 +45,7 @@ import {
   reopenGame,
 } from "@/lib/session-arena.functions";
 import { getArenaSportConfig, type ArenaSportConfig } from "@/lib/arena-sport-config";
-import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
+// ArenaPlayMark removed from Arena — no promotional /play mark inside the pro tool.
 import { brandedUrl } from "@/lib/routes";
 import { ShareLinkPreviewModal } from "@/components/share/ShareLinkPreviewModal";
 import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
@@ -1069,10 +1069,7 @@ function ArenaInner({
         </div>
       </header>
 
-      {/* Persistent /play corner mark — every clip carries the brand. */}
-      <div className="pointer-events-none absolute bottom-2 right-2 z-20 sm:bottom-3 sm:right-3">
-        <ArenaPlayMark variant="corner" reducedMotion={reducedMotion} />
-      </div>
+      {/* /play corner mark removed — Arena is a pro tool, not an ad surface. */}
 
       {/* Live "moments" strip — score changes + buzzer moments. Renders as
           a single-row horizontal marquee under the top bar so it can never
@@ -1472,7 +1469,7 @@ function ArenaInner({
                 >
                   "{pickArenaQuote(Number(state?.game_number ?? 1))}"
                 </p>
-                <ArenaPlayMark variant="hero" reducedMotion={reducedMotion} className="mt-1" />
+                {/* /play hero mark removed — Arena stays ad-free. */}
               </div>
             )}
           </main>
