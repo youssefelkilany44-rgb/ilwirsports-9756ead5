@@ -38,12 +38,12 @@ export function HostAttendanceSettings({
 
   function impactText(parsed: number | null, release: boolean): string {
     const lines: string[] = [];
-    if (parsed == null) lines.push("• No playable minimum — you won't get a low-roster alert.");
-    else lines.push(`• You'll get one calm host alert at T-3h if fewer than ${parsed} players have confirmed.`);
+    if (parsed == null) lines.push("• No playable minimum set — we won't send a low-roster heads-up.");
+    else lines.push(`• You'll get one calm heads-up about 3 hours before kickoff if fewer than ${parsed} players have confirmed.`);
     lines.push(
       release
-        ? "• At kick-off, unreplied seats free up so the waitlist can fill."
-        : "• Unreplied seats stay reserved at kick-off (no auto-release).",
+        ? "• At kickoff, seats from players who never replied free up so your waitlist can step in."
+        : "• At kickoff, unreplied seats stay reserved (no auto-release).",
     );
     return lines.join("\n");
   }
