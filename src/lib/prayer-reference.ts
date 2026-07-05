@@ -57,16 +57,22 @@ const REGION_METHODS: Array<{ box: Box; method: PrayerMethod; note: string }> = 
   { box: { latMin: 35.5, latMax: 42.5, lngMin: 25.5, lngMax: 45 }, method: { id: 13, name: "Diyanet method" }, note: "TR" },
   // Iran. Method 7 = Institute of Geophysics, Tehran.
   { box: { latMin: 24.5, latMax: 40, lngMin: 43.5, lngMax: 63.5 }, method: { id: 7, name: "Tehran Geophysics" }, note: "IR" },
+  // ── Gulf ordering is LOAD-BEARING ──────────────────────────────────────
+  // The small Gulf-state boxes (Kuwait, Qatar, UAE) sit INSIDE the wider
+  // Saudi Arabia box. They MUST stay listed before the Saudi entry so the
+  // first-match wins for those countries. Do NOT reorder these.
   // Kuwait. Method 9.
   { box: { latMin: 28.5, latMax: 30.2, lngMin: 46.5, lngMax: 48.5 }, method: { id: 9, name: "Kuwait" }, note: "KW" },
   // Qatar. Method 10.
   { box: { latMin: 24.4, latMax: 26.2, lngMin: 50.7, lngMax: 51.7 }, method: { id: 10, name: "Qatar" }, note: "QA" },
-  // Saudi Arabia. Method 4 = Umm al-Qura.
-  { box: { latMin: 16, latMax: 32.5, lngMin: 34.5, lngMax: 55.7 }, method: { id: 4, name: "Umm al-Qura Makkah" }, note: "SA" },
   // UAE. Method 16 = Dubai (approx).
   { box: { latMin: 22.6, latMax: 26.1, lngMin: 51.5, lngMax: 56.4 }, method: { id: 16, name: "UAE (Dubai method)" }, note: "AE" },
+  // Saudi Arabia. Method 4 = Umm al-Qura. MUST stay after KW/QA/AE above.
+  { box: { latMin: 16, latMax: 32.5, lngMin: 34.5, lngMax: 55.7 }, method: { id: 4, name: "Umm al-Qura Makkah" }, note: "SA" },
   // Egypt. Method 5 = Egyptian General Authority of Survey.
   { box: { latMin: 21.7, latMax: 31.7, lngMin: 24.7, lngMax: 36.9 }, method: { id: 5, name: "Egyptian Survey Authority" }, note: "EG" },
+  // Morocco. Method 21 = Morocco (Ministry of Habous & Islamic Affairs).
+  { box: { latMin: 27.6, latMax: 35.95, lngMin: -13.2, lngMax: -0.9 }, method: { id: 21, name: "Morocco (Habous)" }, note: "MA" },
   // Pakistan / India / Bangladesh. Method 1 = Karachi.
   { box: { latMin: 6, latMax: 37.2, lngMin: 60, lngMax: 92.7 }, method: { id: 1, name: "Karachi" }, note: "PK-IN-BD" },
   // North America. Method 2 = ISNA.
@@ -74,6 +80,7 @@ const REGION_METHODS: Array<{ box: Box; method: PrayerMethod; note: string }> = 
   // Europe / UK. Method 3 (MWL) is the widely-cited default here.
   { box: { latMin: 34, latMax: 71, lngMin: -11, lngMax: 25.5 }, method: { id: 3, name: "Muslim World League" }, note: "EU" },
 ];
+
 
 /**
  * Deterministic method selection from coordinates alone. Global default is
