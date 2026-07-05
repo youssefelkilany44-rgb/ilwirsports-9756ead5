@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { resolveJakimZoneDetailed, isLikelySingapore, isLikelyMalaysia } from "@/lib/prayer-reference";
+import { useStaffLens } from "@/hooks/use-staff-lens";
 
 export const Route = createFileRoute("/dev/zone-verifier")({
   head: () => ({
@@ -10,8 +11,26 @@ export const Route = createFileRoute("/dev/zone-verifier")({
       { name: "robots", content: "noindex,nofollow" },
     ],
   }),
-  component: ZoneVerifier,
+  component: ZoneVerifierGate,
 });
+
+function ZoneVerifierGate() {
+  const { isStaff, isAdmin, loading } = useStaffLens() as any;
+  if (loading) {
+    return <div className="min-h-screen bg-onyx p-6 text-mist text-sm">Checking access…</div>;
+  }
+  if (!isAdmin && !isStaff) {
+    return (
+      <div className="min-h-screen bg-onyx p-6 text-pearl">
+        <h1 className="font-display text-xl font-bold">Restricted</h1>
+        <p className="mt-2 text-sm text-mist">
+          This developer tool is available to ILWIR staff only.
+        </p>
+      </div>
+    );
+  }
+  return <ZoneVerifier />;
+}
 
 const PRESETS: Array<[string, number, number]> = [
   ["KL (WLY01)", 3.139, 101.6869],
