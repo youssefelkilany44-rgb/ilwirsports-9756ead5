@@ -11,7 +11,7 @@
  */
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Sparkles, EyeOff } from "lucide-react";
+import { Sparkles, EyeOff, Zap, ZapOff } from "lucide-react";
 import {
   useRevealDiagnostics,
   useReducedMotion,
@@ -19,6 +19,7 @@ import {
   setReducedMotionForced,
   isDebugHudEnabled,
 } from "./reveal-diagnostics";
+import { useMotionPrefsStore } from "@/lib/motion-prefs";
 
 export function XpRevealHud() {
   const { depth, blocked } = useRevealDiagnostics();
