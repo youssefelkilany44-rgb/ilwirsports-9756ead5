@@ -192,11 +192,16 @@ function ProductDialog({
   });
 
   const meta = editing.metadata ?? {};
-  const initialPillars = (editing.pillars as any) ?? {
+  // Draft-first: if a draft exists in metadata prefer it in the editor so the
+  // admin sees pending edits; otherwise fall back to the published values.
+  const draftPillars = (meta.pillars_draft && typeof meta.pillars_draft === "object") ? meta.pillars_draft : null;
+  const draftFaq = Array.isArray(meta.faq_draft) ? meta.faq_draft : null;
+  const initialPillars = draftPillars ?? (editing.pillars as any) ?? {
     iman: "", leadership: "", workrate: "", ikhlas: "", respect: "",
   };
-  const initialFaq: Array<{ q: string; a: string }> = Array.isArray(editing.faq) ? editing.faq : [];
+  const initialFaq: Array<{ q: string; a: string }> = draftFaq ?? (Array.isArray(editing.faq) ? editing.faq : []);
   const initialKeywords: string[] = Array.isArray(meta.seo_keywords) ? meta.seo_keywords : [];
+  const hasPendingDraft = !!(draftPillars || draftFaq);
 
   const [v, setV] = useState({
     id: editing.id,
