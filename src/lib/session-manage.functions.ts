@@ -477,6 +477,13 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       "capacity",
       "fee_cents",
       "min_skill",
+      "game_template",
+      "play_format",
+      "min_games_per_team",
+      "include_host",
+      "gender",
+      "photographer",
+      "recurrence_rule",
     ] as const) {
       if ((p as any)[k] !== undefined) dbPatch[k] = (p as any)[k];
     }
