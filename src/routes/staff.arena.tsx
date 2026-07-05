@@ -26,6 +26,7 @@ import {
   loadAnnouncerEnabled,
   saveAnnouncerEnabled,
 } from "@/hooks/use-arena-announcer";
+import { ArenaOfflineReadiness } from "@/components/arena/ArenaOfflineReadiness";
 
 export const Route = createFileRoute("/staff/arena")({
   beforeLoad: () => requireStaffClient(),
@@ -312,6 +313,7 @@ function StaffArenaPage() {
           >
             Local only
           </span>
+          <ArenaOfflineReadiness />
           <button
             type="button"
             onClick={toggleAnnouncer}

@@ -5,6 +5,7 @@
 //     error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... } }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { VitePWA } from "vite-plugin-pwa";
 
 // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
 // @cloudflare/vite-plugin builds from this — wrangler.jsonc main alone is insufficient.
@@ -25,5 +26,64 @@ export default defineConfig({
         "@capacitor/filesystem",
       ],
     },
+    plugins: [
+      // ILWIR Arena precache SW — scoped to the arena surface only.
+      // Registered from a strictly-guarded wrapper (src/lib/arena-sw-register.ts)
+      // and NEVER in dev/preview/iframe/?sw=off. Coexists with the existing
+      // firebase-messaging-sw.js (different filename + scope, and denylisted
+      // from navigation fallback).
+      VitePWA({
+        // Custom filename to avoid clashing with any future /sw.js at root.
+        filename: "arena-sw.js",
+        registerType: "autoUpdate",
+        // The wrapper module is the ONLY registrar.
+        injectRegister: null,
+        devOptions: { enabled: false },
+        // No manifest here — the app already ships /manifest.webmanifest.
+        manifest: false,
+        workbox: {
+          // Precache only what the arena needs: main entry HTML shell + hashed
+          // JS/CSS chunks. Anything not matched is left to the network cache.
+          globPatterns: ["**/*.{js,css,html,woff2}"],
+          globIgnores: [
+            "**/firebase-messaging-sw.js",
+            "**/sw.js",
+            "**/service-worker.js",
+            "**/arena-sw.js",
+          ],
+          navigateFallback: "/index.html",
+          navigateFallbackDenylist: [
+            /^\/firebase-messaging-sw\.js/,
+            /^\/sw\.js/,
+            /^\/service-worker\.js/,
+            /^\/arena-sw\.js/,
+            /^\/api\//,
+            /^\/~oauth/,
+          ],
+          // NetworkFirst for HTML navigations so new deploys aren't pinned.
+          runtimeCaching: [
+            {
+              urlPattern: ({ request }) => request.mode === "navigate",
+              handler: "NetworkFirst",
+              options: {
+                cacheName: "arena-html",
+                networkTimeoutSeconds: 3,
+                expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 7 },
+              },
+            },
+            {
+              urlPattern: ({ url, sameOrigin }) =>
+                sameOrigin && /\/assets\/.+\.(?:js|css|woff2?)$/.test(url.pathname),
+              handler: "CacheFirst",
+              options: {
+                cacheName: "arena-assets",
+                expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              },
+            },
+          ],
+          cleanupOutdatedCaches: true,
+        },
+      }),
+    ],
   },
 });

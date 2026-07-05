@@ -51,6 +51,17 @@ import { brandedUrl } from "@/lib/routes";
 import { ShareLinkPreviewModal } from "@/components/share/ShareLinkPreviewModal";
 import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
 import { fmt, ensureAC, fireBuzzer, ArenaDigits } from "@/lib/arena-engine";
+import { ArenaOfflineReadiness } from "@/components/arena/ArenaOfflineReadiness";
+
+/** Short relative label ("3s ago" / "2m ago" / "1h ago") for offline UX. */
+function relativeShort(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s}s ago`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  return `${h}h ago`;
+}
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
   component: ArenaPage,
@@ -690,9 +701,20 @@ function ArenaInner({
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator === "undefined" ? true : navigator.onLine,
   );
+  // Last time the DB `state` was successfully re-fetched (arena-state query).
+  // Not counting local ticks — this is the "we heard from the server" clock.
+  const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
+  useEffect(() => { if (state) setLastSyncAt(Date.now()); }, [state]);
+  // Transient "Sync restored" chip when the connection comes back.
+  const [justRestored, setJustRestored] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const on = () => { setIsOnline(true); invalidate(); };
+    const on = () => {
+      setIsOnline(true);
+      invalidate();
+      setJustRestored(true);
+      window.setTimeout(() => setJustRestored(false), 4000);
+    };
     const off = () => setIsOnline(false);
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
@@ -702,6 +724,16 @@ function ArenaInner({
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // "3s ago" / "2m ago" — refreshed once per 15s while the arena is open.
+  const [, forceRelabel] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => forceRelabel((n) => n + 1), 15_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const lastSyncLabel = lastSyncAt
+    ? relativeShort(Date.now() - lastSyncAt)
+    : "never";
 
   // Local-optimistic score (in case adjustScore round-trip is slow / offline).
   const [optimisticScore, setOptimisticScore] = useState<{ left: number; right: number } | null>(null);
@@ -972,14 +1004,15 @@ function ArenaInner({
                   }`}
                   title={
                     !isOnline
-                      ? `Offline — ${pendingCount} queued, will catch up`
+                      ? `Offline — running locally · last synced ${lastSyncLabel} · ${pendingCount} queued, will catch up`
                       : queued
-                        ? `${pendingCount} queued change${pendingCount === 1 ? "" : "s"} — syncing`
-                        : "Live sync active"
+                        ? `${pendingCount} queued change${pendingCount === 1 ? "" : "s"} — syncing · last synced ${lastSyncLabel}`
+                        : `Live sync active · last synced ${lastSyncLabel}`
                   }
                 >
                   {isOnline && !queued ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
                   {!isOnline ? "Offline — running locally" : queued ? "Syncing" : "Live sync"}
+                  <span className="ml-1 hidden md:inline text-white/60 normal-case tracking-normal">· {lastSyncLabel}</span>
                   {queued && (
                     <span
                       className="ml-0.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-amber-400/30 px-1 text-[10px] font-extrabold text-amber-50 tabular-nums"
@@ -989,6 +1022,18 @@ function ArenaInner({
                     </span>
                   )}
                 </span>
+                {justRestored && isOnline && (
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-100 ring-1 ring-emerald-300/50"
+                    title="Connection returned — resynced with other devices"
+                  >
+                    <Wifi className="h-3 w-3" aria-hidden /> Sync restored
+                  </span>
+                )}
+                <ArenaOfflineReadiness />
+
                 {showResync && (
                   <button
                     type="button"
