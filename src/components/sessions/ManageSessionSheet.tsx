@@ -116,9 +116,13 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
             ? "Session command editor"
             : view === "venue"
               ? "Update venue"
-              : view === "history"
-                ? "Change history"
-                : "Cancel session"
+              : view === "format"
+                ? "Format"
+                : view === "access"
+                  ? "Community & Access"
+                  : view === "history"
+                    ? "Change history"
+                    : "Cancel session"
       }
 
     >
@@ -142,6 +146,18 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
         <VenueView
           session={session}
           onDone={onClose}
+          onBack={() => setView("menu")}
+        />
+      )}
+      {view === "format" && (
+        <FormatView
+          session={session}
+          onBack={() => setView("menu")}
+        />
+      )}
+      {view === "access" && (
+        <AccessView
+          session={session}
           onBack={() => setView("menu")}
         />
       )}
