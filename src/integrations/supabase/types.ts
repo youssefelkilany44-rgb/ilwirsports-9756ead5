@@ -4891,9 +4891,11 @@ export type Database = {
           draft_of: string | null
           drop_at: string | null
           early_access_until: string | null
+          faq: Json | null
           id: string
           is_active: boolean
           metadata: Json
+          pillars: Json | null
           preorder: boolean
           price_cents: number
           publish_at: string | null
@@ -4919,9 +4921,11 @@ export type Database = {
           draft_of?: string | null
           drop_at?: string | null
           early_access_until?: string | null
+          faq?: Json | null
           id?: string
           is_active?: boolean
           metadata?: Json
+          pillars?: Json | null
           preorder?: boolean
           price_cents: number
           publish_at?: string | null
@@ -4947,9 +4951,11 @@ export type Database = {
           draft_of?: string | null
           drop_at?: string | null
           early_access_until?: string | null
+          faq?: Json | null
           id?: string
           is_active?: boolean
           metadata?: Json
+          pillars?: Json | null
           preorder?: boolean
           price_cents?: number
           publish_at?: string | null
