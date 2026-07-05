@@ -182,6 +182,7 @@ function ProductDialog({
   const rehostFn = useServerFn(rehostImageToStore);
   const brandFn = useServerFn(brandImageForStore);
   const polishFn = useServerFn(polishProductCopy);
+  const genFn = useServerFn(generateProductContent);
   const addImg = useServerFn(addProductImage);
   const { data: collections } = useQuery({
     queryKey: ["admin-collections-options"],
@@ -189,6 +190,11 @@ function ProductDialog({
   });
 
   const meta = editing.metadata ?? {};
+  const initialPillars = (editing.pillars as any) ?? {
+    iman: "", leadership: "", workrate: "", ikhlas: "", respect: "",
+  };
+  const initialFaq: Array<{ q: string; a: string }> = Array.isArray(editing.faq) ? editing.faq : [];
+  const initialKeywords: string[] = Array.isArray(meta.seo_keywords) ? meta.seo_keywords : [];
 
   const [v, setV] = useState({
     id: editing.id,
@@ -203,6 +209,15 @@ function ProductDialog({
     limited: !!meta.limited,
     seo_title: meta.seo_title || "",
     seo_description: meta.seo_description || "",
+    seo_keywords_text: initialKeywords.join(", "),
+    faq: initialFaq,
+    pillars: {
+      iman: initialPillars.iman ?? "",
+      leadership: initialPillars.leadership ?? "",
+      workrate: initialPillars.workrate ?? "",
+      ikhlas: initialPillars.ikhlas ?? "",
+      respect: initialPillars.respect ?? "",
+    },
     spin_frames_text: Array.isArray(editing.spin_frames)
       ? (editing.spin_frames as string[]).join("\n")
       : "",
