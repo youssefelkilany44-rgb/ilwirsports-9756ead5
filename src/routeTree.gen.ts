@@ -120,6 +120,7 @@ import { Route as DevProofTilesRouteImport } from './routes/dev.proof-tiles'
 import { Route as DevPermissionDeniedRouteImport } from './routes/dev.permission-denied'
 import { Route as DevArenaTargetSetRouteImport } from './routes/dev.arena-target-set'
 import { Route as DebugTimeFormatAuditRouteImport } from './routes/debug.time-format-audit'
+import { Route as DebugDropoutsRouteImport } from './routes/debug.dropouts'
 import { Route as CountryCodeRouteImport } from './routes/country.$code'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
@@ -890,6 +891,11 @@ const DevArenaTargetSetRoute = DevArenaTargetSetRouteImport.update({
 const DebugTimeFormatAuditRoute = DebugTimeFormatAuditRouteImport.update({
   id: '/debug/time-format-audit',
   path: '/debug/time-format-audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DebugDropoutsRoute = DebugDropoutsRouteImport.update({
+  id: '/debug/dropouts',
+  path: '/debug/dropouts',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CountryCodeRoute = CountryCodeRouteImport.update({
@@ -2198,6 +2204,7 @@ export interface FileRoutesByFullPath {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
+  '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
   '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
@@ -2522,6 +2529,7 @@ export interface FileRoutesByTo {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
+  '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
   '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
@@ -2850,6 +2858,7 @@ export interface FileRoutesById {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
+  '/debug/dropouts': typeof DebugDropoutsRoute
   '/debug/time-format-audit': typeof DebugTimeFormatAuditRoute
   '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
@@ -3180,6 +3189,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/country/$code'
+    | '/debug/dropouts'
     | '/debug/time-format-audit'
     | '/dev/arena-target-set'
     | '/dev/permission-denied'
@@ -3504,6 +3514,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/country/$code'
+    | '/debug/dropouts'
     | '/debug/time-format-audit'
     | '/dev/arena-target-set'
     | '/dev/permission-denied'
@@ -3831,6 +3842,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/country/$code'
+    | '/debug/dropouts'
     | '/debug/time-format-audit'
     | '/dev/arena-target-set'
     | '/dev/permission-denied'
@@ -4072,6 +4084,7 @@ export interface RootRouteChildren {
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
   CountryCodeRoute: typeof CountryCodeRoute
+  DebugDropoutsRoute: typeof DebugDropoutsRoute
   DebugTimeFormatAuditRoute: typeof DebugTimeFormatAuditRoute
   DevArenaTargetSetRoute: typeof DevArenaTargetSetRoute
   DevPermissionDeniedRoute: typeof DevPermissionDeniedRoute
@@ -4945,6 +4958,13 @@ declare module '@tanstack/react-router' {
       path: '/debug/time-format-audit'
       fullPath: '/debug/time-format-audit'
       preLoaderRoute: typeof DebugTimeFormatAuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/debug/dropouts': {
+      id: '/debug/dropouts'
+      path: '/debug/dropouts'
+      fullPath: '/debug/dropouts'
+      preLoaderRoute: typeof DebugDropoutsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/country/$code': {
@@ -7124,6 +7144,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
   CountryCodeRoute: CountryCodeRoute,
+  DebugDropoutsRoute: DebugDropoutsRoute,
   DebugTimeFormatAuditRoute: DebugTimeFormatAuditRoute,
   DevArenaTargetSetRoute: DevArenaTargetSetRoute,
   DevPermissionDeniedRoute: DevPermissionDeniedRoute,
