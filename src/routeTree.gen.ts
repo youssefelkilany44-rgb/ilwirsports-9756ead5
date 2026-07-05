@@ -78,6 +78,7 @@ import { Route as UHandleRouteImport } from './routes/u.$handle'
 import { Route as TournamentsNewRouteImport } from './routes/tournaments.new'
 import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments.$tournamentId'
 import { Route as TournamentIdRouteImport } from './routes/tournament.$id'
+import { Route as StaffArenaRouteImport } from './routes/staff.arena'
 import { Route as SportsSportRouteImport } from './routes/sports.$sport'
 import { Route as SettingsSupportRouteImport } from './routes/settings.support'
 import { Route as SettingsSportsRouteImport } from './routes/settings.sports'
@@ -677,6 +678,11 @@ const TournamentsTournamentIdRoute = TournamentsTournamentIdRouteImport.update({
 const TournamentIdRoute = TournamentIdRouteImport.update({
   id: '/tournament/$id',
   path: '/tournament/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffArenaRoute = StaffArenaRouteImport.update({
+  id: '/staff/arena',
+  path: '/staff/arena',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SportsSportRoute = SportsSportRouteImport.update({
@@ -2226,6 +2232,7 @@ export interface FileRoutesByFullPath {
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
   '/sports/$sport': typeof SportsSportRouteWithChildren
+  '/staff/arena': typeof StaffArenaRoute
   '/tournament/$id': typeof TournamentIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
@@ -2548,6 +2555,7 @@ export interface FileRoutesByTo {
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
   '/sports/$sport': typeof SportsSportRouteWithChildren
+  '/staff/arena': typeof StaffArenaRoute
   '/tournament/$id': typeof TournamentIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
@@ -2874,6 +2882,7 @@ export interface FileRoutesById {
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
   '/sports/$sport': typeof SportsSportRouteWithChildren
+  '/staff/arena': typeof StaffArenaRoute
   '/tournament/$id': typeof TournamentIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
@@ -3202,6 +3211,7 @@ export interface FileRouteTypes {
     | '/settings/sports'
     | '/settings/support'
     | '/sports/$sport'
+    | '/staff/arena'
     | '/tournament/$id'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
@@ -3524,6 +3534,7 @@ export interface FileRouteTypes {
     | '/settings/sports'
     | '/settings/support'
     | '/sports/$sport'
+    | '/staff/arena'
     | '/tournament/$id'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
@@ -3849,6 +3860,7 @@ export interface FileRouteTypes {
     | '/settings/sports'
     | '/settings/support'
     | '/sports/$sport'
+    | '/staff/arena'
     | '/tournament/$id'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
@@ -4069,6 +4081,7 @@ export interface RootRouteChildren {
   SessionsMineRoute: typeof SessionsMineRoute
   SessionsNewRoute: typeof SessionsNewRouteWithChildren
   SportsSportRoute: typeof SportsSportRouteWithChildren
+  StaffArenaRoute: typeof StaffArenaRoute
   TournamentIdRoute: typeof TournamentIdRoute
   TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRouteWithChildren
   TournamentsNewRoute: typeof TournamentsNewRoute
@@ -4625,6 +4638,13 @@ declare module '@tanstack/react-router' {
       path: '/tournament/$id'
       fullPath: '/tournament/$id'
       preLoaderRoute: typeof TournamentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff/arena': {
+      id: '/staff/arena'
+      path: '/staff/arena'
+      fullPath: '/staff/arena'
+      preLoaderRoute: typeof StaffArenaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sports/$sport': {
@@ -7105,6 +7125,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsMineRoute: SessionsMineRoute,
   SessionsNewRoute: SessionsNewRouteWithChildren,
   SportsSportRoute: SportsSportRouteWithChildren,
+  StaffArenaRoute: StaffArenaRoute,
   TournamentIdRoute: TournamentIdRoute,
   TournamentsTournamentIdRoute: TournamentsTournamentIdRouteWithChildren,
   TournamentsNewRoute: TournamentsNewRoute,

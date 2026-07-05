@@ -207,14 +207,14 @@ function StaffArenaPage() {
     let cancelled = false;
     (async () => {
       try {
-        // @ts-expect-error — wakeLock not in older TS DOM lib
+        
         wl = await navigator.wakeLock?.request?.("screen");
       } catch { /* noop */ }
     })();
     const onVis = async () => {
       if (document.visibilityState !== "visible") return;
       try {
-        // @ts-expect-error — wakeLock not in older TS DOM lib
+        
         wl = await navigator.wakeLock?.request?.("screen");
       } catch { /* noop */ }
     };
