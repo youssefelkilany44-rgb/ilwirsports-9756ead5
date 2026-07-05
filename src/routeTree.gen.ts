@@ -114,6 +114,7 @@ import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as DmUserIdRouteImport } from './routes/dm.$userId'
+import { Route as DevZoneVerifierRouteImport } from './routes/dev.zone-verifier'
 import { Route as DevProofTilesRouteImport } from './routes/dev.proof-tiles'
 import { Route as DevPermissionDeniedRouteImport } from './routes/dev.permission-denied'
 import { Route as DevArenaTargetSetRouteImport } from './routes/dev.arena-target-set'
@@ -857,6 +858,11 @@ const EmailUnsubscribeRoute = EmailUnsubscribeRouteImport.update({
 const DmUserIdRoute = DmUserIdRouteImport.update({
   id: '/dm/$userId',
   path: '/dm/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevZoneVerifierRoute = DevZoneVerifierRouteImport.update({
+  id: '/dev/zone-verifier',
+  path: '/dev/zone-verifier',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevProofTilesRoute = DevProofTilesRouteImport.update({
@@ -2183,6 +2189,7 @@ export interface FileRoutesByFullPath {
   '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
   '/dev/proof-tiles': typeof DevProofTilesRoute
+  '/dev/zone-verifier': typeof DevZoneVerifierRoute
   '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
@@ -2504,6 +2511,7 @@ export interface FileRoutesByTo {
   '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
   '/dev/proof-tiles': typeof DevProofTilesRoute
+  '/dev/zone-verifier': typeof DevZoneVerifierRoute
   '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
@@ -2829,6 +2837,7 @@ export interface FileRoutesById {
   '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
   '/dev/proof-tiles': typeof DevProofTilesRoute
+  '/dev/zone-verifier': typeof DevZoneVerifierRoute
   '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery_/$albumId': typeof GalleryAlbumIdRoute
@@ -3156,6 +3165,7 @@ export interface FileRouteTypes {
     | '/dev/arena-target-set'
     | '/dev/permission-denied'
     | '/dev/proof-tiles'
+    | '/dev/zone-verifier'
     | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery/$albumId'
@@ -3477,6 +3487,7 @@ export interface FileRouteTypes {
     | '/dev/arena-target-set'
     | '/dev/permission-denied'
     | '/dev/proof-tiles'
+    | '/dev/zone-verifier'
     | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery/$albumId'
@@ -3801,6 +3812,7 @@ export interface FileRouteTypes {
     | '/dev/arena-target-set'
     | '/dev/permission-denied'
     | '/dev/proof-tiles'
+    | '/dev/zone-verifier'
     | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery_/$albumId'
@@ -4039,6 +4051,7 @@ export interface RootRouteChildren {
   DevArenaTargetSetRoute: typeof DevArenaTargetSetRoute
   DevPermissionDeniedRoute: typeof DevPermissionDeniedRoute
   DevProofTilesRoute: typeof DevProofTilesRoute
+  DevZoneVerifierRoute: typeof DevZoneVerifierRoute
   DmUserIdRoute: typeof DmUserIdRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   GalleryAlbumIdRoute: typeof GalleryAlbumIdRoute
@@ -4864,6 +4877,13 @@ declare module '@tanstack/react-router' {
       path: '/dm/$userId'
       fullPath: '/dm/$userId'
       preLoaderRoute: typeof DmUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/zone-verifier': {
+      id: '/dev/zone-verifier'
+      path: '/dev/zone-verifier'
+      fullPath: '/dev/zone-verifier'
+      preLoaderRoute: typeof DevZoneVerifierRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/proof-tiles': {
@@ -7067,6 +7087,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevArenaTargetSetRoute: DevArenaTargetSetRoute,
   DevPermissionDeniedRoute: DevPermissionDeniedRoute,
   DevProofTilesRoute: DevProofTilesRoute,
+  DevZoneVerifierRoute: DevZoneVerifierRoute,
   DmUserIdRoute: DmUserIdRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   GalleryAlbumIdRoute: GalleryAlbumIdRoute,
