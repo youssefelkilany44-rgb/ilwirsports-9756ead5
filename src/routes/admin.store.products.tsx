@@ -122,14 +122,46 @@ function ProductsPage() {
                       {p.status ?? (p.is_active ? "active" : "inactive")}
                     </span>
                   </p>
+                  </p>
+                  {(() => {
+                    const meta: any = p.metadata ?? {};
+                    const missingImage = (p.product_images?.length ?? 0) === 0;
+                    const hasDraft = !!(meta.faq_draft || meta.pillars_draft);
+                    if (!missingImage && !hasDraft) return null;
+                    return (
+                      <p className="mt-0.5 text-[10px] text-amber-300/90">
+                        {missingImage && "⚠ No image (share preview will use site logo). "}
+                        {hasDraft && "• Draft FAQ/pillars pending publish."}
+                      </p>
+                    );
+                  })()}
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <span
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setEditing(p);
-                  }}
+                  onClick={(e) => { e.stopPropagation(); setAuditFor({ id: p.id, title: p.title }); }}
+                  className="cursor-pointer rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
+                  title="Audit SEO fields, FAQ, pillars, images"
+                >
+                  Audit SEO
+                </span>
+                {(p.metadata?.faq_draft || p.metadata?.pillars_draft) && (
+                  <span
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      try {
+                        await publishContent({ data: { id: p.id } });
+                        toast.success("Draft content published");
+                        qc.invalidateQueries({ queryKey: ["admin-products"] });
+                      } catch (err: any) { toast.error(err?.message ?? "Publish failed"); }
+                    }}
+                    className="cursor-pointer rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
+                  >
+                    Publish draft
+                  </span>
+                )}
+                <span
+                  onClick={(e) => { e.stopPropagation(); setEditing(p); }}
                   className="cursor-pointer rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
                 >
                   Edit
@@ -149,6 +181,14 @@ function ProductsPage() {
           </div>
         ))}
       </div>
+
+      {auditFor && (
+        <AuditModal
+          productId={auditFor.id}
+          productTitle={auditFor.title}
+          onClose={() => setAuditFor(null)}
+        />
+      )}
 
       {editing && (
         <ProductDialog
