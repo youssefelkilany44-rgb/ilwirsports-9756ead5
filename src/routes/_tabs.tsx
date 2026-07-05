@@ -21,9 +21,10 @@ export const Route = createFileRoute("/_tabs")({
   //   - Otherwise → redirect to /login with the intended destination.
   beforeLoad: ({ location }) => {
     if (typeof window === "undefined") return;
-    // Homepage "/" is public — never redirect guests away from it. Google's
-    // AdSense crawler and first-time visitors must be able to see real content.
-    if (location.pathname === "/") return;
+    // Public tabs — guests from ads/QR/links must land straight on the store
+    // and product pages with zero auth prompts. Matches the /play pattern.
+    const p = location.pathname;
+    if (p === "/" || p === "/store" || p.startsWith("/product/")) return;
     const { user } = authBoot.getState();
     if (user) return;
     if (authBoot.hasOptimisticUser()) return;
