@@ -44,7 +44,11 @@ export default defineConfig({
         workbox: {
           // Precache only what the arena needs: main entry HTML shell + hashed
           // JS/CSS chunks. Anything not matched is left to the network cache.
+          // Bump the per-file precache ceiling so the app's large main bundle
+          // (currently ~3 MB) is precached instead of failing the build.
+          maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
           globPatterns: ["**/*.{js,css,html,woff2}"],
+
           globIgnores: [
             "**/firebase-messaging-sw.js",
             "**/sw.js",
