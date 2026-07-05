@@ -1025,7 +1025,9 @@ function VenueView({
       return update({ data: { session_id: session.id, patch } });
     },
     onSuccess: () => {
+      setSaveError(null);
       toast.success("Venue updated — squad notified");
+
       // Reset canonical baseline from the current committed venue values.
       // Server truth is authoritative — cache patch below matches it and
       // the realtime `sessions UPDATE` subscriber reconciles any drift.
