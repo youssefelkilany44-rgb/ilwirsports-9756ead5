@@ -618,19 +618,36 @@ function ProductDialog({
                 .split(",")
                 .map((s: string) => s.trim())
                 .filter(Boolean);
-              const { spin_frames_text, benefits_text, limited, seo_title, seo_description, showSpinAdvanced, collection_id, ...rest } = v;
+              const {
+                spin_frames_text, benefits_text, limited, seo_title, seo_description,
+                seo_keywords_text, faq: faqDraft, pillars: pillarsDraft,
+                showSpinAdvanced, collection_id, ...rest
+              } = v;
+              const keywords = seo_keywords_text.split(",").map((s: string) => s.trim()).filter(Boolean);
+              const cleanFaq = (faqDraft ?? [])
+                .map((r) => ({ q: (r.q ?? "").trim(), a: (r.a ?? "").trim() }))
+                .filter((r) => r.q && r.a);
+              const cleanPillars: Record<string, string | null> = {};
+              for (const k of ["iman", "leadership", "workrate", "ikhlas", "respect"] as const) {
+                const val = (pillarsDraft?.[k] ?? "").trim();
+                cleanPillars[k] = val ? val : null;
+              }
+              const hasAnyPillar = Object.values(cleanPillars).some((v) => !!v);
               const metadata = {
                 ...(editing.metadata ?? {}),
                 benefits,
                 limited,
                 seo_title: seo_title || null,
                 seo_description: seo_description || null,
+                seo_keywords: keywords.length > 0 ? keywords : null,
               };
               const saved: any = await onSave({
                 ...rest,
                 collection_id: collection_id || null,
                 spin_frames: frames.length > 0 ? frames : null,
                 metadata,
+                faq: cleanFaq.length > 0 ? cleanFaq : null,
+                pillars: hasAnyPillar ? cleanPillars : null,
               });
               // Rehost imported images into store-assets + attach to product.
               const productId = saved?.id ?? rest.id;
