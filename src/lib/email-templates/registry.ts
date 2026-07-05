@@ -31,6 +31,9 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'reversal-failure-alert': reversalFailureAlertTemplate,
   'order-receipt': orderReceiptTemplate,
   'guest-welcome': guestWelcomeTemplate,
+  'wishlist-back-in-stock': wishlistBackInStockTemplate,
+  'wishlist-price-drop': wishlistPriceDropTemplate,
+  'wishlist-low-stock': wishlistLowStockTemplate,
   // Host session-email templates — render through the shared
   // event-notification shell until each gets a bespoke design.
   'session-prep': eventNotificationTemplate,
