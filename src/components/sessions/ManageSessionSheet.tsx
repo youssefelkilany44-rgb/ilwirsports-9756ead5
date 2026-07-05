@@ -2032,7 +2032,7 @@ function AccessView({
         <input
           ref={qrInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/jpg,image/heic,image/heif"
+          accept="image/png,image/jpeg,image/jpg,image/heic,image/heif,image/webp"
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -2040,39 +2040,68 @@ function AccessView({
           }}
         />
         {qrUrl ? (
-          <div className="flex items-stretch gap-2 rounded-2xl border border-border bg-card p-2">
-            <img src={qrUrl} alt="Payment QR" className="h-20 w-20 rounded-xl object-cover" />
-            <div className="flex flex-1 flex-col justify-between py-1">
-              {qrVerified ? (
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-glow">
-                  <ShieldCheck className="h-3.5 w-3.5" /> Verified Payment QR
-                </p>
-              ) : (
-                <p className="flex items-center gap-1.5 text-[11px] text-mist">
-                  <QrCode className="h-3.5 w-3.5" /> Uploaded (not verified)
-                </p>
-              )}
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => qrInputRef.current?.click()}
-                  disabled={qrBusy}
-                  className="flex items-center gap-1 rounded-lg border border-border bg-card/60 px-2 py-1 text-[11px] font-semibold text-mist hover:text-pearl disabled:opacity-50"
-                >
-                  {qrBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
-                  Replace
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void removeQr()}
-                  disabled={qrBusy}
-                  className="flex items-center gap-1 rounded-lg border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px] font-semibold text-destructive hover:bg-destructive/20 disabled:opacity-50"
-                >
-                  <Trash className="h-3 w-3" />
-                  Remove
-                </button>
+          <div className="space-y-2">
+            <div className="flex items-stretch gap-2 rounded-2xl border border-border bg-card p-2">
+              <img
+                src={qrUrl}
+                alt="Payment QR preview"
+                className={
+                  qrBusy
+                    ? "h-20 w-20 rounded-xl object-cover opacity-70"
+                    : "h-20 w-20 rounded-xl object-cover"
+                }
+              />
+              <div className="flex flex-1 flex-col justify-between py-1">
+                {qrBusy ? (
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-mist">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {qrProgress < 30 ? "Validating…" : qrProgress < 85 ? "Uploading…" : "Saving…"}
+                  </p>
+                ) : qrVerified ? (
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-glow">
+                    <ShieldCheck className="h-3.5 w-3.5" /> Verified Payment QR
+                  </p>
+                ) : (
+                  <p className="flex items-center gap-1.5 text-[11px] text-mist">
+                    <QrCode className="h-3.5 w-3.5" /> Uploaded (not verified)
+                  </p>
+                )}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => qrInputRef.current?.click()}
+                    disabled={qrBusy}
+                    className="flex items-center gap-1 rounded-lg border border-border bg-card/60 px-2 py-1 text-[11px] font-semibold text-mist hover:text-pearl disabled:opacity-50"
+                  >
+                    {qrBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
+                    Replace
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void removeQr()}
+                    disabled={qrBusy}
+                    className="flex items-center gap-1 rounded-lg border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px] font-semibold text-destructive hover:bg-destructive/20 disabled:opacity-50"
+                  >
+                    <Trash className="h-3 w-3" />
+                    Remove
+                  </button>
+                </div>
               </div>
             </div>
+            {qrBusy && (
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-border/40"
+                role="progressbar"
+                aria-valuenow={qrProgress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className="h-full bg-emerald-core transition-[width] duration-200 ease-out"
+                  style={{ width: `${qrProgress}%` }}
+                />
+              </div>
+            )}
           </div>
         ) : (
           <button
@@ -2082,10 +2111,21 @@ function AccessView({
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/40 py-4 text-xs font-semibold text-mist hover:text-pearl disabled:opacity-50"
           >
             {qrBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-            Upload payment QR
+            {qrBusy ? `Uploading… ${qrProgress}%` : "Upload payment QR"}
           </button>
         )}
+        {qrError && (
+          <p
+            role="alert"
+            className="mt-2 flex items-start gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-[11px] text-destructive"
+          >
+            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+            <span>{qrError}</span>
+          </p>
+        )}
+        <p className="mt-1 text-[10px] text-mist/70">PNG, JPG, HEIC, or WebP · up to 5&nbsp;MB</p>
       </Field>
+
 
       <p className="rounded-xl border border-border/60 bg-card/40 p-2.5 text-[11px] text-mist">
         Fee &amp; currency edits live in <span className="text-pearl">Edit session</span> — server validates the amount before writing.
