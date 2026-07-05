@@ -1325,9 +1325,12 @@ function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
   return (
     <p
       className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-200"
+      role="timer"
       aria-live="polite"
+      aria-atomic="true"
+      aria-label={`Members shop now, public access in ${label}`}
     >
-      <Sparkles className="h-3 w-3" /> Members shop now · public in {label}
+      <Sparkles className="h-3 w-3" aria-hidden="true" /> Members shop now · public in <span>{label}</span>
     </p>
   );
 }
