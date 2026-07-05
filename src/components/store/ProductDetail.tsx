@@ -275,8 +275,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasProductVideo, activeImage, productImageUrls]);
 
-
-
+  // Commerce funnel — directional product_view (once per product per mount).
+  useEffect(() => {
+    if (!product?.id) return;
+    track("product_view", {
+      source,
+      mode: mode === "sandbox" ? "preview" : "live",
+      product_id: product.id,
+      slug: product.slug,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id]);
 
 
   if (isLoading) {
