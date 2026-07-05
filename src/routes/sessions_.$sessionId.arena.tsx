@@ -1329,7 +1329,10 @@ function ArenaInner({
               top bar (auto) / timer (1fr) / scores (auto) / stepper (auto).
               Portrait phone → stacked. Landscape/tablet/TV → wider timer +
               side-by-side scores via fluid clamp() — never clips. */}
-          <main className="relative grid flex-1 grid-rows-[1fr_auto_auto] gap-3 px-3 pb-3 sm:px-6 sm:pb-4 [@media(min-aspect-ratio:5/4)]:grid-rows-[1fr_auto] [@media(min-aspect-ratio:5/4)]:[grid-template-columns:1fr_1.4fr_1fr] [@media(min-aspect-ratio:5/4)]:grid-flow-col">
+          <main
+            aria-label="Live arena — timer, scores and controls"
+            className="relative grid flex-1 grid-rows-[1fr_auto_auto] gap-2 px-2 pb-2 sm:gap-3 sm:px-6 sm:pb-4 xl:gap-6 xl:px-10 xl:pb-6 2xl:gap-8 2xl:px-14 [@media(max-width:360px)]:gap-1.5 [@media(max-width:360px)]:px-1.5 [@media(min-aspect-ratio:5/4)]:grid-rows-[1fr_auto] [@media(min-aspect-ratio:5/4)]:[grid-template-columns:1fr_1.4fr_1fr] [@media(min-aspect-ratio:5/4)]:grid-flow-col [@media(min-aspect-ratio:5/4)]:items-center">
+
             {/* TIMER */}
             {/* Completed-games recap strip (banks history immediately) */}
             <RecapStrip
@@ -1339,14 +1342,18 @@ function ArenaInner({
 
             <div
               role="timer"
+              tabIndex={0}
+              aria-atomic="true"
               aria-live="off"
-              className="flex select-none items-center justify-center font-mono font-black tabular-nums leading-none [@media(min-aspect-ratio:5/4)]:row-span-2"
+              aria-label={`Game clock ${Math.floor(Math.max(0, remaining) / 60)} minutes ${Math.max(0, remaining) % 60} seconds remaining`}
+              className="flex select-none items-center justify-center rounded-2xl font-mono font-black tabular-nums leading-none outline-none focus-visible:ring-2 focus-visible:ring-white/60 [@media(min-aspect-ratio:5/4)]:row-span-2"
               style={{
                 color: timerColor,
                 textShadow: `0 0 60px ${timerColor}55`,
                 transition: "color 220ms ease",
               }}
             >
+
               {remaining === 0 && state?.status !== "idle" ? (
                 <div className="flex flex-col items-center gap-3 text-center">
                   <span
@@ -1410,7 +1417,12 @@ function ArenaInner({
 
             {/* SCORES — always visible, on portrait stacked grid below timer,
                 on landscape they flank the timer (left col / right col). */}
-            <div className="grid w-full grid-cols-2 gap-3 sm:gap-5 [@media(min-aspect-ratio:5/4)]:contents">
+            <div
+              role="group"
+              aria-label="Team scores"
+              className="grid w-full grid-cols-2 gap-2 sm:gap-5 xl:gap-8 [@media(max-width:360px)]:gap-1.5 [@media(min-aspect-ratio:5/4)]:contents"
+            >
+
               {(["left", "right"] as const).map((side) => {
                 const label = side === "left" ? state?.left_label : state?.right_label;
                 const color = side === "left" ? state?.left_color : state?.right_color;
@@ -1427,13 +1439,16 @@ function ArenaInner({
                 return (
                   <div
                     key={side}
-                    className={`relative overflow-hidden rounded-3xl border p-3 sm:p-5 flex flex-col transition-shadow duration-500 [@media(min-aspect-ratio:5/4)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(min-aspect-ratio:5/4)]:row-start-1 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(min-aspect-ratio:5/4)]:justify-center`}
+                    role="group"
+                    aria-label={`${label ?? (side === "left" ? "Team A" : "Team B")} scoreboard and controls`}
+                    className={`relative overflow-hidden rounded-3xl border p-2.5 sm:p-5 xl:p-7 flex flex-col transition-shadow duration-500 [@media(max-width:360px)]:p-2 [@media(min-aspect-ratio:5/4)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(min-aspect-ratio:5/4)]:row-start-1 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(min-aspect-ratio:5/4)]:justify-center`}
                     style={{
                       background: `linear-gradient(180deg, ${color ?? "#10b981"}22 0%, rgba(0,0,0,0.55) 55%, rgba(0,0,0,0.65) 100%)`,
                       borderColor: pulsing ? (color ?? "#10b981") : "rgba(255,255,255,0.10)",
                       boxShadow: pulsing ? `0 0 0 2px ${color ?? "#10b981"}, 0 0 60px ${color ?? "#10b981"}66 inset` : undefined,
                     }}
                   >
+
                     <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: color }} />
                     <div className="flex items-center justify-between gap-2">
                       <span
@@ -1445,9 +1460,13 @@ function ArenaInner({
                     </div>
                     <div
                       className="my-1 select-none text-center font-mono font-black tabular-nums leading-none text-white"
-                      style={{ fontSize: "clamp(72px, 18vw, 280px)", textShadow: "0 4px 32px rgba(0,0,0,0.6)" }}
+                      style={{ fontSize: "clamp(64px, 18vw, 320px)", textShadow: "0 4px 32px rgba(0,0,0,0.6)" }}
+                      role="status"
+                      aria-live="polite"
+                      aria-atomic="true"
                       aria-label={`${label ?? side} score: ${score}`}
                     >
+
                       {reducedMotion ? (
                         displayScore
                       ) : (
@@ -1466,7 +1485,12 @@ function ArenaInner({
                       )}
                     </div>
                     {canControl && (
-                      <div className="mt-auto flex flex-wrap gap-2">
+                      <div
+                        role="group"
+                        aria-label={`Score controls for ${label ?? side}`}
+                        className="mt-auto flex flex-wrap gap-2"
+                      >
+
                         {arenaCfg.incrementOptions.map((inc) => (
                           <button
                             key={inc}
@@ -1511,9 +1535,13 @@ function ArenaInner({
               const stepBtn =
                 "grid h-14 w-14 place-items-center rounded-2xl border border-white/15 bg-white/[0.04] text-white tabular-nums font-display font-bold active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 hover:border-white/30";
               return (
-                <div className="col-span-full mx-auto w-full max-w-3xl [@media(min-aspect-ratio:5/4)]:col-span-3">
+                <section
+                  role="group"
+                  aria-label="Game length controls"
+                  className="col-span-full mx-auto w-full max-w-3xl xl:max-w-5xl [@media(min-aspect-ratio:5/4)]:col-span-3"
+                >
                   <div
-                    className="rounded-3xl border border-white/10 bg-black/40 p-4 backdrop-blur-md sm:p-5"
+                    className="rounded-3xl border border-white/10 bg-black/40 p-3 backdrop-blur-md sm:p-5 xl:p-7"
                     style={{ boxShadow: `0 0 40px ${themeTokens.accent}18 inset` }}
                   >
                     <div className="mb-3 flex items-center justify-between gap-2">
@@ -1526,7 +1554,12 @@ function ArenaInner({
                     </div>
 
                     {/* Stepper row: [−1:00][−0:10]  MM:SS  [+0:10][+1:00] */}
-                    <div className="flex items-center justify-center gap-2 sm:gap-3">
+                    <div
+                      role="toolbar"
+                      aria-label="Adjust game length"
+                      className="flex items-center justify-center gap-1.5 sm:gap-3 xl:gap-4"
+                    >
+
                       <div className="flex gap-2">
                         <button
                           type="button"
@@ -1600,7 +1633,12 @@ function ArenaInner({
                     </div>
 
                     {/* Quick presets — 5 → 60 min. */}
-                    <div className="mt-4 flex flex-wrap justify-center gap-1.5 sm:gap-2">
+                    <div
+                      role="group"
+                      aria-label="Quick game length presets"
+                      className="mt-4 flex flex-wrap justify-center gap-1.5 sm:gap-2"
+                    >
+
                       {[5, 7, 10, 15, 20, 30, 45, 60].map((min) => {
                         const sec = min * 60;
                         const active = dur === sec;
@@ -1624,7 +1662,8 @@ function ArenaInner({
                       })}
                     </div>
                   </div>
-                </div>
+                </section>
+
               );
             })()}
 
@@ -2328,7 +2367,7 @@ const ArenaDigits = memo(function ArenaDigits({ seconds }: { seconds: number }) 
   const m = Math.floor(s / 60);
   const r = s % 60;
   return (
-    <span style={{ fontSize: "clamp(72px, min(22vw, 32vh), 420px)" }}>
+    <span style={{ fontSize: "clamp(56px, min(24vw, 34vh), 520px)" }}>
       {m}:{r.toString().padStart(2, "0")}
     </span>
   );
