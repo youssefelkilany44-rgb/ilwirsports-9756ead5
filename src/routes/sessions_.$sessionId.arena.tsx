@@ -1079,12 +1079,21 @@ function ArenaInner({
           cover the clock or scores. Entries auto-clear after 5s.
           Reduced-motion: instant appearance, no slide. */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-[64px] z-20 flex justify-center px-3"
+        // Position under the *measured* header (--arena-header-h), with a
+        // safe-area top inset and an 8px gap. Falls back to 64px pre-mount.
+        className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-3"
+        style={{
+          top: "calc(env(safe-area-inset-top, 0px) + var(--arena-header-h, 64px) + 8px)",
+        }}
       >
-        {/* Visible marquee row (aria-hidden — the sr announcer below speaks it). */}
+        {/* Visible marquee row (aria-hidden — the sr announcer below speaks it).
+            Hidden entirely on very-short landscape where a top overlay would
+            crowd the giant scores; SR announcer still fires below. */}
         <div
           aria-hidden
-          className="max-h-8 w-full max-w-[min(92vw,860px)] overflow-hidden"
+          className={`w-full max-w-[min(92vw,860px)] overflow-hidden transition-opacity ${
+            shortLandscape ? "pointer-events-none max-h-0 opacity-0" : "max-h-8 opacity-100"
+          }`}
         >
           <AnimatePresence initial={false}>
             {moments.length > 0 && (
