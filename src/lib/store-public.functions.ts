@@ -12,10 +12,14 @@ export type ProductSeo = {
   currency: string;
   image_url: string | null;
   status: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+  keywords: string[];
+  faq: Array<{ q: string; a: string }>;
 } | null;
 
 /** Public SEO read for a live product — used by the route loader to emit
- *  fully-populated Product/Offer JSON-LD on initial SSR. No auth. */
+ *  fully-populated Product/Offer + FAQPage JSON-LD on initial SSR. No auth. */
 export const getProductSeo = createServerFn({ method: "GET" })
   .inputValidator((d: { slug: string }) =>
     z.object({ slug: z.string().min(1).max(120) }).parse(d),
@@ -25,7 +29,7 @@ export const getProductSeo = createServerFn({ method: "GET" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: row } = await supabaseAdmin
         .from("products")
-        .select("slug, title, description, price_cents, currency, status, product_images(url, position)")
+        .select("slug, title, description, price_cents, currency, status, metadata, faq, product_images(url, position)")
         .eq("slug", data.slug)
         .eq("is_active", true)
         .maybeSingle();
@@ -33,6 +37,16 @@ export const getProductSeo = createServerFn({ method: "GET" })
       const imgs = ((row as any).product_images ?? [])
         .slice()
         .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0));
+      const meta: any = (row as any).metadata ?? {};
+      const faqRaw = (row as any).faq;
+      const faq: Array<{ q: string; a: string }> = Array.isArray(faqRaw)
+        ? faqRaw
+            .filter((r: any) => r && typeof r.q === "string" && typeof r.a === "string" && r.q.trim() && r.a.trim())
+            .map((r: any) => ({ q: String(r.q), a: String(r.a) }))
+        : [];
+      const keywords: string[] = Array.isArray(meta.seo_keywords)
+        ? meta.seo_keywords.filter((k: any) => typeof k === "string" && k.trim())
+        : [];
       return {
         slug: row.slug,
         title: row.title,
@@ -41,6 +55,10 @@ export const getProductSeo = createServerFn({ method: "GET" })
         currency: (row.currency ?? "MYR").toUpperCase(),
         image_url: imgs[0]?.url ?? null,
         status: row.status ?? null,
+        seo_title: meta.seo_title ?? null,
+        seo_description: meta.seo_description ?? null,
+        keywords,
+        faq,
       };
     } catch {
       return null;
