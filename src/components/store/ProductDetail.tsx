@@ -724,27 +724,29 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
         <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">FAQ</h2>
         <div className="mt-4 divide-y divide-border rounded-2xl border border-border bg-card/40">
-          {FAQS.map((f, i) => {
-            const open = openFaq === i;
-            return (
-              <button
-                key={f.q}
-                onClick={() => setOpenFaq(open ? null : i)}
-                className="block w-full px-5 py-4 text-left"
-                aria-expanded={open}
-              >
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-sm font-medium text-pearl">{f.q}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-amber-300 transition-transform ${
-                      open ? "rotate-180" : ""
-                    }`}
-                  />
-                </div>
-                {open && <p className="mt-2 text-sm leading-relaxed text-pearl/70">{f.a}</p>}
-              </button>
-            );
-          })}
+          {(() => {
+            const productFaq = Array.isArray((product as any)?.faq) ? ((product as any).faq as Array<{ q: string; a: string }>) : [];
+            const faqs = productFaq.length > 0 ? productFaq : DEFAULT_FAQS;
+            return faqs.map((f, i) => {
+              const open = openFaq === i;
+              return (
+                <button
+                  key={`${f.q}-${i}`}
+                  onClick={() => setOpenFaq(open ? null : i)}
+                  className="block w-full px-5 py-4 text-left"
+                  aria-expanded={open}
+                >
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-sm font-medium text-pearl">{f.q}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 text-amber-300 transition-transform ${open ? "rotate-180" : ""}`}
+                    />
+                  </div>
+                  {open && <p className="mt-2 text-sm leading-relaxed text-pearl/70">{f.a}</p>}
+                </button>
+              );
+            });
+          })()}
         </div>
       </motion.section>
 
