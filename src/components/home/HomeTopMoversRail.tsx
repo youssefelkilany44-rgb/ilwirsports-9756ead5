@@ -24,10 +24,17 @@ const MotionLink = motion(Link);
 // stack). PlayerChip is a horizontal row primitive; migrating here would break
 // the rail axis. See PlayerChip.tsx "Documented exceptions" block.
 function MoverCard({ m }: { m: TopMover }) {
+  const { reduced } = useMotionPreference();
   return (
-    <Link
+    <MotionLink
       to="/leaderboards"
-      className="flex w-[160px] shrink-0 snap-start flex-col items-center gap-2 rounded-2xl border border-border bg-card p-3 text-center transition hover:border-emerald-glow/50"
+      whileTap={reduced ? undefined : { scale: 0.97 }}
+      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+      style={{
+        boxShadow:
+          "0 10px 28px -18px oklch(0.45 0.16 160 / 0.55), inset 0 1px 0 0 oklch(1 0 0 / 0.05)",
+      }}
+      className="flex w-[160px] shrink-0 snap-start flex-col items-center gap-2 rounded-2xl border border-border/80 bg-card p-3 text-center transition-[border-color,box-shadow] hover:border-emerald-glow/50"
     >
       <AvatarTier
         userId={m.user_id}
