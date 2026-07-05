@@ -35,36 +35,38 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
       <Body style={s.body}>
         <Container style={s.container}>
           <Text style={s.eyebrow}>Order confirmed</Text>
-          <Heading style={s.h1}>Alhamdulillah, {shippingName}.</Heading>
-          <Text style={s.lead}>
+          <Heading as="h1" style={{ color: "#f7d774", margin: "6px 0 14px", fontSize: 22 }}>
+            Alhamdulillah, {shippingName}.
+          </Heading>
+          <Text style={s.text}>
             Your ILWIR order <b style={{ color: "#f7d774" }}>#{shortRef}</b> is in.
             We'll ship it soon and email you tracking as soon as it moves.
           </Text>
 
           <Section style={s.card}>
-            <Text style={s.cardKicker}>Summary</Text>
-            <Text style={s.cardLine}>{itemsSummary}</Text>
-            <Text style={s.cardLine}>
-              <b>Total</b> · {currency.toUpperCase()} {totalFormatted}
+            <Text style={s.eyebrow}>Summary</Text>
+            <Text style={s.text}>{itemsSummary}</Text>
+            <Text style={s.emphasis}>
+              Total · {currency.toUpperCase()} {totalFormatted}
             </Text>
           </Section>
 
           {isGuest && magicLink ? (
             <Section style={{ marginTop: 24 }}>
-              <Text style={s.lead}>
+              <Text style={s.text}>
                 We've set up an ILWIR account for you so you can track this order.
                 Tap the button below — no password required.
               </Text>
-              <Link href={trackHref} style={s.button}>Track my order</Link>
+              <Link href={trackHref} style={s.buttonPrimary}>Track my order</Link>
             </Section>
           ) : (
             <Section style={{ marginTop: 24 }}>
-              <Link href={trackHref} style={s.button}>View order</Link>
+              <Link href={trackHref} style={s.buttonPrimary}>View order</Link>
             </Section>
           )}
 
           <Text style={s.footer}>{BRAND.signature}</Text>
-          <Text style={s.footer}>{BRAND.motto} · {BRAND.url}</Text>
+          <Text style={s.motto}>{BRAND.motto} · {BRAND.url}</Text>
         </Container>
       </Body>
     </Html>
