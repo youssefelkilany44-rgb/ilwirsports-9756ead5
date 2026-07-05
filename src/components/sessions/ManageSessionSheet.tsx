@@ -991,6 +991,11 @@ function VenueView({
     { valid: true, ready: false, error: null, issues: [] },
   );
   const [attemptedSave, setAttemptedSave] = useState(false);
+  // Inline error banner state — surfaced above the venue field so the user
+  // sees exactly what failed to save (server error, network issue, or
+  // client-side validation). Cleared on any successful save or field edit.
+  const [saveError, setSaveError] = useState<string | null>(null);
+
 
   const dirty =
     (venue.venue_id ?? null) !== (session.venue_id ?? null) ||
