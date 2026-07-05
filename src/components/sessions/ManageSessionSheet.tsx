@@ -97,9 +97,10 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
   const [view, setView] = useState<View>("menu");
   const [editorFocus, setEditorFocus] = useState<EditorSection>("essentials");
 
-  useEffect(() => {
-    if (open) setView("menu");
-  }, [open]);
+  // Persist the last opened sub-view across open/close while the sheet
+  // stays mounted. Reopening the sheet restores the same context (e.g.
+  // Update venue) rather than snapping back to the root menu.
+
 
   const openEditor = (focus: EditorSection) => {
     setEditorFocus(focus);
@@ -152,6 +153,17 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
           Back to menu
         </button>
       )}
+      {/*
+       * Sub-view container with mobile-friendly slide/fade transitions.
+       * `key={view}` remounts the animation wrapper on view change so the
+       * enter keyframes replay. `motion-safe:` gates the animation so users
+       * with `prefers-reduced-motion: reduce` get an instant swap with no
+       * translate — respecting the OS accessibility setting.
+       */}
+      <div
+        key={view}
+        className="motion-safe:animate-fade-in motion-safe:[animation-duration:220ms] motion-reduce:animate-none"
+      >
       {view === "menu" && (
         <MenuView
           session={session}
@@ -200,9 +212,11 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
           onBack={() => setView("menu")}
         />
       )}
+      </div>
     </PremiumSheet>
   );
 }
+
 
 /* -------------------------------------------------------------------------- */
 /* Menu                                                                       */
@@ -241,23 +255,29 @@ function MenuView({
   const lockMut = useMutation({
     mutationFn: () =>
       toggleLock({ data: { session_id: session.id, locked: !locked } }),
+    // Optimistic flip with snapshot for rollback on error. The Lock ↔ Unlock
+    // chip flips instantly in the sheet and on the underlying route; if the
+    // server rejects, we restore the previous joins_locked value verbatim.
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: ["session", session.id] });
+      const previous = qc.getQueryData<any>(["session", session.id]);
+      qc.setQueryData(["session", session.id], (prev: any) => {
+        if (!prev?.session) return prev;
+        return { ...prev, session: { ...prev.session, joins_locked: !locked } };
+      });
+      toast.loading(locked ? "Reopening joins…" : "Locking joins…", {
+        id: `lock-${session.id}`,
+      });
+      return { previous };
+    },
     onSuccess: async (res: any) => {
       const noop = !!res?.unchanged;
+      toast.dismiss(`lock-${session.id}`);
       if (noop) {
         toast.message(locked ? "Joins are already locked" : "Joins are already open");
       } else {
         toast.success(locked ? "Joins reopened" : "Joins locked");
       }
-      // In-place cache patch — no refetch of the session detail. This flips
-      // the Lock ↔ Unlock label in the sheet AND on the underlying route
-      // (both read from the same ["session", id] cache) without navigating.
-      qc.setQueryData(["session", session.id], (prev: any) => {
-        if (!prev?.session) return prev;
-        return { ...prev, session: { ...prev.session, joins_locked: !locked } };
-      });
-      // Reconcile the derivative surfaces that gate on joins_locked. These
-      // are safe to invalidate because they don't own the session detail
-      // route render.
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] }),
         qc.invalidateQueries({ queryKey: ["host-audit-log", session.id] }),
@@ -271,10 +291,16 @@ function MenuView({
       ]);
       await qc.refetchQueries({ queryKey: ["host-dashboard", session.id] });
     },
-    onError: (e: any) => {
-      toast.error(e?.message ?? "Couldn't update joins — try again");
+    onError: (e: any, _vars, ctx) => {
+      // Rollback the optimistic flip to the exact prior cache snapshot.
+      if (ctx?.previous !== undefined) {
+        qc.setQueryData(["session", session.id], ctx.previous);
+      }
+      toast.dismiss(`lock-${session.id}`);
+      toast.error(e?.message ?? "Couldn't update joins — reverted");
     },
   });
+
 
   const items: Array<{
     icon: any;
@@ -965,6 +991,11 @@ function VenueView({
     { valid: true, ready: false, error: null, issues: [] },
   );
   const [attemptedSave, setAttemptedSave] = useState(false);
+  // Inline error banner state — surfaced above the venue field so the user
+  // sees exactly what failed to save (server error, network issue, or
+  // client-side validation). Cleared on any successful save or field edit.
+  const [saveError, setSaveError] = useState<string | null>(null);
+
 
   const dirty =
     (venue.venue_id ?? null) !== (session.venue_id ?? null) ||
@@ -994,7 +1025,9 @@ function VenueView({
       return update({ data: { session_id: session.id, patch } });
     },
     onSuccess: () => {
+      setSaveError(null);
       toast.success("Venue updated — squad notified");
+
       // Reset canonical baseline from the current committed venue values.
       // Server truth is authoritative — cache patch below matches it and
       // the realtime `sessions UPDATE` subscriber reconciles any drift.
@@ -1032,7 +1065,12 @@ function VenueView({
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
+    onError: (e: any) => {
+      const msg = e?.message ?? "Couldn't save venue — try again";
+      setSaveError(msg);
+      toast.error(msg);
+    },
+
   });
 
   const saveDisabled = !dirty || !validity.valid || !validity.ready || mut.isPending;
@@ -1046,9 +1084,37 @@ function VenueView({
         Search an address, pick a nearby venue, or drop a pin on the map.
         Players see the new venue + map instantly — no refresh needed.
       </p>
+      {/* Inline error banner — server or client-side failure detail. Cleared
+          automatically when the user edits a venue field or a save succeeds. */}
+      {(saveError || (attemptedSave && !validity.valid)) && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[12px] text-destructive motion-safe:animate-fade-in"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">
+                {saveError ?? "Fix the highlighted fields before saving"}
+              </p>
+              {(validity.issues?.length ?? 0) > 0 && (
+                <ul className="mt-1 list-inside list-disc space-y-0.5 text-[11px] opacity-90">
+                  {validity.issues.map((iss, i) => (
+                    <li key={i}>{iss}</li>
+                  ))}
+                </ul>
+              )}
+              {!validity.issues?.length && validity.error && (
+                <p className="mt-1 text-[11px] opacity-90">{validity.error}</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <SessionVenueField
         value={venue}
-        onChange={setVenue}
+        onChange={(v) => { setSaveError(null); setVenue(v); }}
         sportId={session.sport_id ?? null}
         sportSlug={session.sport_slug ?? null}
         sportLabel={session.sport_name ?? null}
