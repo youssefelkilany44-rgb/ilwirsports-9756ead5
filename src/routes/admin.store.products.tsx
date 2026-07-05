@@ -157,10 +157,44 @@ function ProductsPage() {
 
       <ImportSourcesPanel onCreated={() => qc.invalidateQueries({ queryKey: ["admin-products"] })} />
 
-      <div className="mt-8 space-y-3">
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        {(["all", "pending"] as const).map((f) => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            className={`rounded-full px-3 py-1.5 text-xs ring-1 ${filter === f ? "bg-emerald-500/25 text-emerald-50 ring-emerald-400/50" : "bg-black/40 text-emerald-200/70 ring-emerald-900/50 hover:bg-emerald-500/10"}`}
+          >
+            {f === "all" ? `All (${rawProducts.length})` : `Pending drafts (${draftSet.size})`}
+          </button>
+        ))}
+        <div className="ml-auto flex items-center gap-2 text-[11px] text-emerald-200/60">
+          {selected.size > 0 && <span>{selected.size} selected</span>}
+          <button
+            onClick={() => exportAudit("csv")}
+            disabled={exporting || selected.size === 0}
+            className="rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25 disabled:opacity-40"
+          >
+            {exporting ? "Exporting…" : "Export audit · CSV"}
+          </button>
+          <button
+            onClick={() => exportAudit("json")}
+            disabled={exporting || selected.size === 0}
+            className="rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25 disabled:opacity-40"
+          >
+            Export · JSON
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-3">
 
         {isLoading && <p className="text-emerald-200/50">Loading…</p>}
-        {(data ?? []).map((p: any) => (
+        {filter === "pending" && filtered.length === 0 && !isLoading && (
+          <p className="rounded-2xl border border-emerald-900/40 bg-black/30 p-4 text-sm text-emerald-200/60">
+            No pending SEO drafts — every product's FAQ/pillars are live.
+          </p>
+        )}
+        {filtered.map((p: any) => (
           <div key={p.id} className="rounded-2xl border border-emerald-900/40 bg-black/40">
             <button
               onClick={() => setExpanded(expanded === p.id ? null : p.id)}
