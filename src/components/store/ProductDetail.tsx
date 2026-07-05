@@ -664,6 +664,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 >
                   View cart
                 </button>
+                <WishlistButton productId={(product as any).id} variant="inline" stopBubble={false} />
               </div>
 
               {mode !== "sandbox" && selected && (selected.stock ?? 0) > 0 && (
