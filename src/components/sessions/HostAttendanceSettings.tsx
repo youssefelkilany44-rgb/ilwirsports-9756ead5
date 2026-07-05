@@ -133,7 +133,7 @@ export function HostAttendanceSettings({
             aria-describedby="min-confirmed-help"
           />
           <span id="min-confirmed-help" className="mt-1 block text-[10px] leading-relaxed text-mist">
-            We only ping you if confirmed players drop below this — one calm summary at T-3h, never spam.
+            We only ping you if confirmed players drop below this — one calm summary about 3 hours before kickoff, never spam.
           </span>
         </label>
 
