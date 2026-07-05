@@ -47,6 +47,7 @@ export const getProductSeo = createServerFn({ method: "GET" })
     }
   });
 
+export const getLiveStorefrontContent = createServerFn({ method: "GET" })
   .handler(async () => {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
