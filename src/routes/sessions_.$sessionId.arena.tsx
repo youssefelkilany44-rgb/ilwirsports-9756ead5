@@ -485,6 +485,41 @@ function ArenaInner({
 
   // Fullscreen
   const containerRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  // Live orientation/height gate: hides the moment strip on very short
+  // landscape phones (< 380px tall) where the clock+scores dominate the
+  // canvas and any overlay risks overlap. Recomputes on resize + rotate.
+  const [shortLandscape, setShortLandscape] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(orientation: landscape) and (max-height: 420px)");
+    const on = () => setShortLandscape(mq.matches);
+    on();
+    mq.addEventListener?.("change", on);
+    window.addEventListener("orientationchange", on);
+    return () => {
+      mq.removeEventListener?.("change", on);
+      window.removeEventListener("orientationchange", on);
+    };
+  }, []);
+  // Publish the live header height as a CSS var so the moments strip and
+  // any future overlay can dodge the actual top bar rather than a magic
+  // number that breaks at small breakpoints or when the header wraps.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const host = containerRef.current;
+    const el = headerRef.current;
+    if (!host || !el) return;
+    const apply = () => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      host.style.setProperty("--arena-header-h", `${h}px`);
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    window.addEventListener("orientationchange", apply);
+    return () => { ro.disconnect(); window.removeEventListener("orientationchange", apply); };
+  }, []);
   const [isFs, setIsFs] = useState(false);
   useEffect(() => {
     const on = () => setIsFs(!!document.fullscreenElement);
