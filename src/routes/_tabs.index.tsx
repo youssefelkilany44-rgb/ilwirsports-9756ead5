@@ -50,7 +50,7 @@ import {
   type SessionFacts,
 } from "@/lib/recommendation-text";
 import { track } from "@/lib/analytics";
-import { useGeoStore } from "@/lib/geo";
+import { useGeoStore, haversine } from "@/lib/geo";
 import {
   CheckCircle2,
   Trophy,
