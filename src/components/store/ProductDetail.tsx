@@ -536,8 +536,22 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   View cart
                 </button>
               </div>
+              {mode !== "sandbox" && selected && (selected.stock ?? 0) > 0 && (
+                <button
+                  onClick={() =>
+                    navigate({
+                      to: "/checkout/guest",
+                      search: { variant: selected.id, qty: 1, slug: product.slug } as any,
+                    })
+                  }
+                  className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2.5 text-xs font-medium text-amber-200 hover:bg-amber-400/10"
+                >
+                  Buy now — guest checkout (no signup)
+                </button>
+              )}
             </EarlyAccessGate>
           </div>
+
           {add.error && (
             <p className="mt-2 text-xs text-rose-400">{(add.error as any).message}</p>
           )}
