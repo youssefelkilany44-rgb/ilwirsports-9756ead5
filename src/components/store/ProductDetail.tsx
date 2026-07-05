@@ -360,8 +360,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               )}
               {extras.data && !extras.data.jersey_size && (
                 <SizeCalculator
-                  onSave={async (size) => {
-                    await saveSize({ data: { jersey_size: size as any } });
+                  initialFit={extras.data.fit_pref ?? "regular"}
+                  onSave={async (size, fit) => {
+                    await saveSize({ data: { jersey_size: size as any, fit_pref: fit as any } });
                     await extras.refetch();
                     const match = variants.find(
                       (v) => (v.size ?? "").toUpperCase() === size && (v.stock ?? 0) > 0,
