@@ -94,6 +94,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const { data, isLoading, isError, error } = useStorefrontProduct(source, slug);
   const product = data?.product;
   const reviews = data?.reviews ?? [];
+  const related = (data as any)?.related ?? [];
   const qc = useQueryClient();
   const navigate = useNavigate();
   const addPreview = useServerFn(addPreviewCartItem);
@@ -359,8 +360,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               )}
               {extras.data && !extras.data.jersey_size && (
                 <SizeCalculator
-                  onSave={async (size) => {
-                    await saveSize({ data: { jersey_size: size as any } });
+                  initialFit={extras.data.fit_pref ?? "regular"}
+                  onSave={async (size, fit) => {
+                    await saveSize({ data: { jersey_size: size as any, fit_pref: fit as any } });
                     await extras.refetch();
                     const match = variants.find(
                       (v) => (v.size ?? "").toUpperCase() === size && (v.stock ?? 0) > 0,
@@ -523,6 +525,14 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                     <span className="text-xs text-amber-300">{"★".repeat(r.rating)}</span>
                   </div>
                   {r.body && <p className="mt-2 text-sm text-pearl/75">{r.body}</p>}
+                  {r.photo_url && (
+                    <img
+                      src={r.photo_url}
+                      alt=""
+                      loading="lazy"
+                      className="mt-3 max-h-64 w-auto rounded-xl object-cover ring-1 ring-border"
+                    />
+                  )}
                 </li>
               );
             })}
@@ -580,6 +590,52 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           </div>
         ))}
       </motion.section>
+
+      {/* === Related products === */}
+      {related.length > 0 && (
+        <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
+          <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
+            You may also like
+          </h2>
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+            {related.map((r: any) => {
+              const img = (r.product_images ?? [])
+                .slice()
+                .sort((a: any, b: any) => a.position - b.position)[0]?.url;
+              return (
+                <a
+                  key={r.id}
+                  href={`/product/${r.slug}`}
+                  className="group overflow-hidden rounded-2xl border border-border bg-card/50 transition hover:border-amber-400/40"
+                >
+                  <div className="aspect-square w-full overflow-hidden bg-graphite">
+                    {img ? (
+                      <img
+                        src={img}
+                        alt={r.title}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition group-hover:scale-[1.03]"
+                      />
+                    ) : (
+                      <div className="grid h-full place-items-center">
+                        <Sparkles className="h-6 w-6 text-mist" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-3">
+                    <p className="line-clamp-1 text-sm font-semibold text-pearl">{r.title}</p>
+                    <p className="mt-0.5 text-xs text-amber-300">
+                      {(r.currency ?? "MYR").toUpperCase()} {(r.price_cents / 100).toFixed(2)}
+                    </p>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </motion.section>
+      )}
+
+
 
       {/* === Sticky mobile CTA === */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-onyx/90 px-4 py-3 backdrop-blur-md md:hidden">
@@ -662,12 +718,29 @@ function recommendSize(heightCm: number, weightKg: number): "XS" | "S" | "M" | "
   return "XXL";
 }
 
-function SizeCalculator({ onSave }: { onSave: (size: string) => Promise<void> | void }) {
+type FitPref = "slim" | "regular" | "loose";
+const SIZE_ORDER: Array<"XS" | "S" | "M" | "L" | "XL" | "XXL"> = ["XS", "S", "M", "L", "XL", "XXL"];
+function applyFit(size: (typeof SIZE_ORDER)[number], fit: FitPref) {
+  const i = SIZE_ORDER.indexOf(size);
+  if (fit === "slim") return SIZE_ORDER[Math.max(0, i - 1)];
+  if (fit === "loose") return SIZE_ORDER[Math.min(SIZE_ORDER.length - 1, i + 1)];
+  return size;
+}
+
+function SizeCalculator({
+  onSave,
+  initialFit = "regular",
+}: {
+  onSave: (size: string, fit: FitPref) => Promise<void> | void;
+  initialFit?: FitPref;
+}) {
   const [h, setH] = useState("");
   const [w, setW] = useState("");
+  const [fit, setFit] = useState<FitPref>(initialFit);
   const [saving, setSaving] = useState(false);
-  const suggestion =
+  const base =
     Number(h) > 0 && Number(w) > 0 ? recommendSize(Number(h), Number(w)) : null;
+  const suggestion = base ? applyFit(base, fit) : null;
   return (
     <div className="mt-4 rounded-2xl border border-border bg-card/40 p-4">
       <p className="text-[11px] uppercase tracking-[0.2em] text-amber-300">
@@ -688,9 +761,28 @@ function SizeCalculator({ onSave }: { onSave: (size: string) => Promise<void> | 
           onChange={(e) => setW(e.target.value)}
           className="w-28 rounded-full border border-border bg-onyx/60 px-3 py-1.5 text-sm text-pearl outline-none focus:border-amber-400/50"
         />
+        <div className="flex overflow-hidden rounded-full border border-border">
+          {(["slim", "regular", "loose"] as FitPref[]).map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setFit(f)}
+              className={`px-3 py-1.5 text-xs capitalize transition ${
+                fit === f
+                  ? "bg-amber-400/20 text-amber-200"
+                  : "text-mist hover:text-pearl"
+              }`}
+            >
+              {f}
+            </button>
+          ))}
+        </div>
         {suggestion && (
           <span className="text-xs text-pearl/75">
             Suggested: <b className="text-amber-200">{suggestion}</b>
+            {fit === "slim" && base && suggestion !== base && (
+              <span className="ml-1 text-mist">(slim: one size down)</span>
+            )}
           </span>
         )}
         <button
@@ -699,7 +791,7 @@ function SizeCalculator({ onSave }: { onSave: (size: string) => Promise<void> | 
             if (!suggestion) return;
             setSaving(true);
             try {
-              await onSave(suggestion);
+              await onSave(suggestion, fit);
             } finally {
               setSaving(false);
             }
