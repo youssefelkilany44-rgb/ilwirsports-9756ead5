@@ -629,13 +629,17 @@ export const getArenaState = createServerFn({ method: "POST" })
       ? new Date(meta.end_at).getTime()
       : (startMs !== null ? startMs + DEFAULT_WINDOW_MS : null);
     const arenaOpensAtMs = startMs !== null ? startMs - ARENA_LEAD_MS : null;
-    const withinWindow =
-      arenaOpensAtMs === null ||
-      endMs === null ||
-      (nowMs >= arenaOpensAtMs && nowMs <= endMs);
+    const beforeWindow = arenaOpensAtMs !== null && nowMs < arenaOpensAtMs;
+    const afterWindow = endMs !== null && nowMs > endMs;
+    const withinWindow = !beforeWindow && !afterWindow;
     // Gate applies to hosts (and scorekeepers acting as controllers) who are
     // NOT staff. Everyone else keeps existing behavior.
     const arenaAvailable = isStaff || withinWindow;
+    const arenaLockReason: "not_open_yet" | "closed" | null = withinWindow
+      ? null
+      : beforeWindow
+        ? "not_open_yet"
+        : "closed";
 
 
     // CALLER's real membership tier — server-side, RLS-safe.
@@ -703,6 +707,7 @@ export const getArenaState = createServerFn({ method: "POST" })
       isStaff,
       arenaAvailable,
       arenaOpensAtMs,
+      arenaLockReason,
       myTier,
       hostTier: meta.host_tier,
       hasProArena,
