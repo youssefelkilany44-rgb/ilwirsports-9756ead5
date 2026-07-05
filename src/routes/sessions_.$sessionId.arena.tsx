@@ -1554,15 +1554,20 @@ function ArenaInner({
 
           {/* Control bar */}
           {canControl && (
-            <ControlBar
-              status={state?.status ?? "idle"}
-              onStart={handleControl(() => startM.mutate())}
-              onPause={handleControl(() => pauseM.mutate())}
-              onResume={handleControl(() => resumeM.mutate())}
-              onReset={handleControl(() => resetM.mutate())}
-              onEnd={(w) => handleControl(() => endM.mutate(w))()}
-              accent={themeTokens.accent}
-            />
+            <>
+              <p className="pointer-events-none px-4 pb-1 text-center text-[10px] uppercase tracking-[0.24em] text-white/40">
+                Arena is your live timer &amp; scoreboard · opens 30 min before kickoff
+              </p>
+              <ControlBar
+                status={state?.status ?? "idle"}
+                onStart={handleControl(() => startM.mutate())}
+                onPause={handleControl(() => pauseM.mutate())}
+                onResume={handleControl(() => resumeM.mutate())}
+                onReset={handleControl(() => resetM.mutate())}
+                onEnd={(w) => handleControl(() => endM.mutate(w))()}
+                accent={themeTokens.accent}
+              />
+            </>
           )}
         </>
       )}
