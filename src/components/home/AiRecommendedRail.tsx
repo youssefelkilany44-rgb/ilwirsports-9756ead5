@@ -1,8 +1,10 @@
 import { Sparkles, MapPin, Clock, CalendarDays } from "lucide-react";
+import { motion } from "framer-motion";
 import type { DiscoverySession } from "@/lib/discovery";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { factBadges, type SessionFacts } from "@/lib/recommendation-text";
 import { ScrollableRail } from "@/components/home/ScrollableRail";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 export type AiPick = { sessionId: string; reason: string; facts?: SessionFacts };
 
