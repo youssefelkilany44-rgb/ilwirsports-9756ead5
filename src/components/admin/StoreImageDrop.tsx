@@ -19,7 +19,7 @@ export function StoreImageDrop({
   label = "Drop images or click to upload",
   compact = false,
 }: {
-  getSignedUrl: (ext: string) => Promise<SignedUpload>;
+  getSignedUrl: (ext: string, opts?: { contentType?: string; size?: number }) => Promise<SignedUpload>;
   onUploaded: (asset: UploadedAsset) => void | Promise<void>;
   multiple?: boolean;
   label?: string;
