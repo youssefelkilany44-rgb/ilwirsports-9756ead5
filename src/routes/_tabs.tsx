@@ -47,8 +47,9 @@ function TabsLayout() {
   // keep the optimistic snapshot and let Supabase retry in the background.
   useEffect(() => {
     const goLogin = () => {
-      // Homepage is public — never eject guests from "/".
-      if (window.location.pathname === "/") return;
+      // Public tabs — never eject guests from home, store, or product pages.
+      const p = window.location.pathname;
+      if (p === "/" || p === "/store" || p.startsWith("/product/")) return;
       navigate({
         to: "/login",
         search: { redirect: window.location.pathname + window.location.search } as never,
