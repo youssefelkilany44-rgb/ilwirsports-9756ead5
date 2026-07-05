@@ -882,22 +882,5 @@ export const getSessionEditableExtras = createServerFn({ method: "POST" })
     if (!row) throw new Error("Session not found");
     if ((row as any).host_id !== userId) throw new Error("Only the host can read edit settings");
     const { host_id: _hid, ...rest } = row as any;
-    return rest as {
-      game_template: string | null;
-      play_format: string | null;
-      min_games_per_team: number | null;
-      include_host: boolean;
-      gender: string | null;
-      photographer: boolean;
-      recurrence_rule: string | null;
-      access: string;
-      visibility: string;
-      club_id: string | null;
-      sport_settings: Record<string, unknown>;
-      fee_cents: number;
-      currency: string;
-      payment_qr_url: string | null;
-      payment_qr_verified: boolean;
-      payment_verification_enabled: boolean;
-    };
+    return rest as Record<string, any>;
   });
