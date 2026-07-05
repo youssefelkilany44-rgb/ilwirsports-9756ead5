@@ -524,6 +524,14 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                     <span className="text-xs text-amber-300">{"★".repeat(r.rating)}</span>
                   </div>
                   {r.body && <p className="mt-2 text-sm text-pearl/75">{r.body}</p>}
+                  {r.photo_url && (
+                    <img
+                      src={r.photo_url}
+                      alt=""
+                      loading="lazy"
+                      className="mt-3 max-h-64 w-auto rounded-xl object-cover ring-1 ring-border"
+                    />
+                  )}
                 </li>
               );
             })}
