@@ -1026,7 +1026,11 @@ export const upsertProduct = createServerFn({ method: "POST" })
       targetId: row?.id ?? beforeId ?? null,
       before,
       after: row,
+    });
+    return row;
   });
+
+
 
 /** Copy draft FAQ + pillars (staged in metadata.faq_draft / pillars_draft)
  *  into the live `faq` / `pillars` columns that the public storefront reads.
