@@ -253,6 +253,13 @@ function HostDashboard() {
         ))}
       </div>
 
+      {/* Per-tab one-liner — friendly, muted, no big card. Replaces the old
+          Host Console guide block. */}
+      <p className="px-5 pt-2 text-[12px] leading-snug text-mist">
+        {TAB_HINTS[tab]}
+      </p>
+
+
       {isLoading && (
         <div className="grid place-items-center py-16 text-mist">
           <Loader2 className="h-5 w-5 animate-spin" />
