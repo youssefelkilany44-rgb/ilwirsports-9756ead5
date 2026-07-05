@@ -61,6 +61,22 @@ import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { VerifiedTick, getVerifiedVariant } from "@/components/identity/VerifiedTick";
 import { PremiumSheet } from "@/components/ui/ilwir/PremiumSheet";
 
+// Friendly, one-line-per-tab hint copy. Rendered under the tab row in place
+// of the removed HostSurfaceGuideSlot block.
+const TAB_HINTS: Record<
+  "overview" | "people" | "fixtures" | "arena" | "mvp" | "xp" | "polls",
+  string
+> = {
+  overview: "Your session at a glance — roster, attendance, and quick actions.",
+  people: "Manage who's in — message, mark attendance, or remove players.",
+  fixtures: "Draw teams and plan the match-ups for this session.",
+  arena: "Open the live timer + scoreboard when kickoff is close.",
+  mvp: "Pick the standout player once the session wraps.",
+  xp: "See the XP awarded to players for this session.",
+  polls: "Ask the squad quick questions — kickoff time, team choice, anything.",
+};
+
+
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
   beforeLoad: async ({ params }) => {
     await requireAuthClient();
