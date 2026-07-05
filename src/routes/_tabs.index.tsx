@@ -538,6 +538,7 @@ function HomePage() {
         </div>
       ) : null}
       {/* Hero greeting — cinematic aurora */}
+      <AboveFoldReveal>
       <section className="relative px-5 pt-6 overflow-hidden">
         {/* AURORA BACKDROP */}
         <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 h-[360px] -z-10">
