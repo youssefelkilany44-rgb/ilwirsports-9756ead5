@@ -58,7 +58,7 @@ function MoverCard({ m }: { m: TopMover }) {
       <p className="text-[10px] text-mist tabular-nums">
         {Math.round(m.score).toLocaleString()} XP
       </p>
-    </Link>
+    </MotionLink>
   );
 }
 
