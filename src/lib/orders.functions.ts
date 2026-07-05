@@ -322,6 +322,20 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       }).then(() => {}, () => {});
     }
 
+    // Money-path funnel: decisive server-side checkout_start.
+    if (full) {
+      const { recordStoreEvent } = await import("@/lib/store-events.server");
+      await recordStoreEvent({
+        event: "checkout_start",
+        order_id: full.id,
+        user_id: userId,
+        amount_cents: full.total_cents ?? full.subtotal_cents ?? 0,
+        currency: full.currency ?? "MYR",
+        mode: "live",
+        event_id: full.id, // one checkout_start per order
+      });
+    }
+
     return full;
   });
 
