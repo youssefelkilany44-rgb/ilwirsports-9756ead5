@@ -1,8 +1,10 @@
 import { Sparkles, MapPin, Clock, CalendarDays } from "lucide-react";
+import { motion } from "framer-motion";
 import type { DiscoverySession } from "@/lib/discovery";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { factBadges, type SessionFacts } from "@/lib/recommendation-text";
 import { ScrollableRail } from "@/components/home/ScrollableRail";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 export type AiPick = { sessionId: string; reason: string; facts?: SessionFacts };
 
@@ -13,6 +15,7 @@ export function AiRecommendedRail({
   sessions: DiscoverySession[];
   picks: AiPick[];
 }) {
+  const { reduced } = useMotionPreference();
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const items = picks
     .map((p) => ({ session: byId.get(p.sessionId), reason: p.reason, facts: p.facts }))
@@ -44,9 +47,15 @@ export function AiRecommendedRail({
         {items.map(({ session, reason, facts }) => {
           const badges = facts ? factBadges(facts) : null;
           return (
-            <div
+            <motion.div
               key={`ai-${session.id}`}
-              className="flex w-[260px] shrink-0 flex-col gap-2 snap-start"
+              whileTap={reduced ? undefined : { scale: 0.985 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className="flex w-[260px] shrink-0 flex-col gap-2 snap-start rounded-[var(--radius-card)]"
+              style={{
+                boxShadow:
+                  "0 10px 32px -18px oklch(0.45 0.16 160 / 0.55), inset 0 1px 0 0 oklch(1 0 0 / 0.04)",
+              }}
               data-testid="ai-pick-card"
               data-session-id={session.id}
             >
@@ -79,7 +88,7 @@ export function AiRecommendedRail({
                 <Sparkles className="mr-1 inline h-3 w-3" />
                 {reason}
               </p>
-            </div>
+            </motion.div>
           );
         })}
       </ScrollableRail>

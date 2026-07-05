@@ -376,24 +376,27 @@ function extractHookStack(componentStack: string | null): string[] {
  */
 function AboveFoldReveal({ children }: { children: React.ReactNode }) {
   const { reduced } = useMotionPreference();
-  const t = PROOF_MOTION_TOKENS.subtle;
+  // Tuned for slow devices: tighter stagger (0.035s) + shorter item duration
+  // (0.22s) so the last above-the-fold block settles in <500ms total on a
+  // ~9-child hero. Content is tappable immediately (opacity/transform only).
   const container: Variants = {
     hidden: {},
     show: {
-      transition: { staggerChildren: t.stagger, delayChildren: t.delayChildren },
+      transition: { staggerChildren: 0.035, delayChildren: 0.02 },
     },
   };
   const item: Variants = reduced
     ? {
+        // Reduced-motion: opacity only, no y-translate, no stagger visible.
         hidden: { opacity: 0 },
-        show: { opacity: 1, transition: { duration: 0.16 } },
+        show: { opacity: 1, transition: { duration: 0.12 } },
       }
     : {
-        hidden: { opacity: 0, y: 8 },
+        hidden: { opacity: 0, y: 6 },
         show: {
           opacity: 1,
           y: 0,
-          transition: { duration: t.itemDuration, ease: t.itemEasing },
+          transition: { duration: 0.22, ease: PROOF_MOTION_TOKENS.subtle.itemEasing },
         },
       };
   const kids = React.Children.toArray(children);
@@ -415,7 +418,14 @@ function HomeSkeleton() {
   // Below-the-fold rails (AI/Discovery/Friends/etc.) are intentionally NOT
   // skeletoned — they pop in as their queries settle.
   return (
-    <div className="animate-pulse" data-testid="home-skeleton" aria-hidden>
+    <div
+      className="animate-pulse"
+      data-testid="home-skeleton"
+      role="status"
+      aria-busy="true"
+      aria-live="polite"
+      aria-label="Loading your ILWIR home feed"
+    >
       {/* Hero */}
       <section className="px-5 pt-6">
         <div className="flex items-center justify-between gap-3">

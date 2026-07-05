@@ -9,21 +9,32 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp, TrendingUp } from "lucide-react";
+import { motion } from "framer-motion";
 import { useAuth } from "@/lib/auth";
 import { getTopMovers, type TopMover } from "@/lib/leaderboards.functions";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
 import { ScrollableRail } from "@/components/home/ScrollableRail";
 import { CarouselDeniedNotice, isPermissionError } from "@/components/home/CarouselDeniedNotice";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
+
+const MotionLink = motion(Link);
 
 // PlayerChip exception: vertical 160px card (avatar-on-top, centered name/rank/XP
 // stack). PlayerChip is a horizontal row primitive; migrating here would break
 // the rail axis. See PlayerChip.tsx "Documented exceptions" block.
 function MoverCard({ m }: { m: TopMover }) {
+  const { reduced } = useMotionPreference();
   return (
-    <Link
+    <MotionLink
       to="/leaderboards"
-      className="flex w-[160px] shrink-0 snap-start flex-col items-center gap-2 rounded-2xl border border-border bg-card p-3 text-center transition hover:border-emerald-glow/50"
+      whileTap={reduced ? undefined : { scale: 0.97 }}
+      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+      style={{
+        boxShadow:
+          "0 10px 28px -18px oklch(0.45 0.16 160 / 0.55), inset 0 1px 0 0 oklch(1 0 0 / 0.05)",
+      }}
+      className="flex w-[160px] shrink-0 snap-start flex-col items-center gap-2 rounded-2xl border border-border/80 bg-card p-3 text-center transition-[border-color,box-shadow] hover:border-emerald-glow/50"
     >
       <AvatarTier
         userId={m.user_id}
@@ -47,7 +58,7 @@ function MoverCard({ m }: { m: TopMover }) {
       <p className="text-[10px] text-mist tabular-nums">
         {Math.round(m.score).toLocaleString()} XP
       </p>
-    </Link>
+    </MotionLink>
   );
 }
 
