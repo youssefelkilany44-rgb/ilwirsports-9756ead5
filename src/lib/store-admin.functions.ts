@@ -617,11 +617,10 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     // Decisive money-path from store_events (server-emitted, deduped).
     const { data: moneyEvents } = await supabaseAdmin
       .from("store_events")
-      .select("event, mode, version_id, created_at")
+      .select("event, mode, version_id, user_id, amount_cents, created_at")
       .in("event", ["checkout_start", "payment_success", "payment_failure"])
       .gte("created_at", since)
       .limit(20000);
-    // Zero out client-derived money counters so server counts are authoritative.
     for (const n of ["checkout_start", "payment_success", "payment_failure"]) {
       buckets[n] = { live: 0, preview: 0 };
     }
@@ -633,6 +632,11 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       versionFunnel[key].preview.payment_success = 0;
       versionFunnel[key].preview.payment_failure = 0;
     }
+    // Guest vs authed split (money-path only, from store_events)
+    const gva = {
+      guest: { checkout_start: 0, payment_success: 0, payment_failure: 0, revenue_cents: 0 },
+      authed: { checkout_start: 0, payment_success: 0, payment_failure: 0, revenue_cents: 0 },
+    };
     for (const ev of moneyEvents ?? []) {
       const mode: "live" | "preview" = (ev as any).mode === "preview" ? "preview" : "live";
       buckets[(ev as any).event as string][mode] += 1;
@@ -640,6 +644,15 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       if (vid) {
         const row = ensureVF(vid);
         (row[mode] as any)[(ev as any).event] += 1;
+      }
+      const isGuest = !(ev as any).user_id;
+      const bucket = isGuest ? gva.guest : gva.authed;
+      const name = (ev as any).event as string;
+      if (name === "checkout_start" || name === "payment_success" || name === "payment_failure") {
+        (bucket as any)[name] += 1;
+      }
+      if (name === "payment_success") {
+        bucket.revenue_cents += ((ev as any).amount_cents as number) ?? 0;
       }
     }
 
