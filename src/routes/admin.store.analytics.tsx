@@ -1,11 +1,22 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
+import { z } from "zod";
 import { getStoreAnalytics } from "@/lib/store-admin.functions";
-import { LineChart, TrendingUp, ShoppingCart, CreditCard, Eye, X, CheckCircle2, Download } from "lucide-react";
+import { LineChart, TrendingUp, ShoppingCart, CreditCard, Eye, X, CheckCircle2, Download, Loader2, AlertTriangle } from "lucide-react";
 
-export const Route = createFileRoute("/admin/store/analytics")({ component: AnalyticsPage });
+const searchSchema = z.object({
+  days: z.union([z.literal(7), z.literal(30), z.literal(90)]).catch(30).default(30),
+  mode: z.enum(["live", "preview"]).catch("live").default("live"),
+  version_id: z.string().optional().catch(undefined),
+});
+
+export const Route = createFileRoute("/admin/store/analytics")({
+  component: AnalyticsPage,
+  validateSearch: searchSchema,
+});
 
 const fmtMoney = (cents: number) => `RM ${(cents / 100).toFixed(2)}`;
 
@@ -13,15 +24,29 @@ type Mode = "live" | "preview";
 
 function AnalyticsPage() {
   const fetchAnalytics = useServerFn(getStoreAnalytics);
-  const [days, setDays] = useState(30);
-  const [mode, setMode] = useState<Mode>("live");
-  const [versionId, setVersionId] = useState<string | "">("");
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: "/admin/store/analytics" });
+  const days = search.days;
+  const mode = search.mode as Mode;
+  const versionId = search.version_id ?? "";
+  const [exporting, setExporting] = useState(false);
 
-  const { data, isLoading } = useQuery({
+  const setDays = (d: 7 | 30 | 90) =>
+    navigate({ search: (prev: any) => ({ ...prev, days: d }) });
+  const setMode = (m: Mode) =>
+    navigate({ search: (prev: any) => ({ ...prev, mode: m }) });
+  const setVersionId = (id: string) =>
+    navigate({ search: (prev: any) => ({ ...prev, version_id: id || undefined }) });
+
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["store-analytics", days],
     queryFn: () => fetchAnalytics({ data: { days } }),
     refetchInterval: 30_000,
+    retry: false,
   });
+
+  const errMsg = (error as any)?.message ?? "";
+  const unauthorized = /not authorized|unauth/i.test(errMsg);
 
   const funnel = data?.funnel?.[mode];
   const orders = data?.orders?.[mode];
@@ -31,56 +56,48 @@ function AnalyticsPage() {
   });
   const filteredRows = versionId ? versionRows.filter((r) => r.id === versionId) : versionRows;
 
-  const exportCsv = () => {
+  const exportCsv = async () => {
     if (!data) return;
-    const header = [
-      "version_id",
-      "version_label",
-      "mode",
-      "days",
-      "cart_add",
-      "checkout_start",
-      "payment_success",
-      "payment_failure",
-      "conversion_pct",
-      "revenue_cents",
-    ];
-    const rows = filteredRows.map((r) => [
-      r.id,
-      r.label ?? "",
-      mode,
-      String(days),
-      r.cart_add,
-      r.checkout_start,
-      r.payment_success,
-      r.payment_failure,
-      r.conversion_pct,
-      "",
-    ]);
-    // Totals / money-path row
-    rows.push([
-      "TOTAL",
-      "",
-      mode,
-      String(days),
-      funnel?.cart_add ?? 0,
-      funnel?.checkout_start ?? 0,
-      funnel?.payment_success ?? 0,
-      funnel?.payment_failure ?? 0,
-      funnel?.conversion_pct ?? 0,
-      orders?.revenue_cents ?? 0,
-    ]);
-    const csv = [header, ...rows]
-      .map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(","))
-      .join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `store-funnel-${mode}-${days}d-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    setExporting(true);
+    try {
+      const header = [
+        "version_id","version_label","mode","days",
+        "cart_add","checkout_start","payment_success","payment_failure",
+        "conversion_pct","revenue_cents",
+      ];
+      const rows = filteredRows.map((r) => [
+        r.id, r.label ?? "", mode, String(days),
+        r.cart_add, r.checkout_start, r.payment_success, r.payment_failure,
+        r.conversion_pct, "",
+      ]);
+      rows.push([
+        "TOTAL","", mode, String(days),
+        funnel?.cart_add ?? 0, funnel?.checkout_start ?? 0,
+        funnel?.payment_success ?? 0, funnel?.payment_failure ?? 0,
+        funnel?.conversion_pct ?? 0, orders?.revenue_cents ?? 0,
+      ]);
+      const csv = [header, ...rows]
+        .map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(","))
+        .join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 10);
+      const vTag = versionId ? `-v${versionId.slice(0, 8)}` : "";
+      a.href = url;
+      a.download = `ilwir-store-funnel-${mode}-${days}d${vTag}-${stamp}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${rows.length} row(s) as ${a.download}`);
+    } catch (e: any) {
+      toast.error(`CSV export failed: ${e?.message ?? "unknown error"}`);
+    } finally {
+      setExporting(false);
+    }
   };
+
 
   return (
     <div className="p-6 md:p-10">
