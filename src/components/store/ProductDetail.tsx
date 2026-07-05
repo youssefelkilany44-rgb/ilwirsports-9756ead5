@@ -264,6 +264,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const heroUrl = activeImage ?? images[0]?.url;
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
   const hasSpin = Array.isArray(product.spin_frames) && product.spin_frames.length > 1;
+  const videoUrl = (product as any).video_url as string | null | undefined;
+  const videoPoster = (product as any).video_poster_url as string | null | undefined;
+  const hasVideo = typeof videoUrl === "string" && videoUrl.length > 0;
+  const showVideoHero = hasVideo && mediaFocus === "video";
 
   // === Admin-authored metadata (benefits / limited / seo) — fail silently ===
   const meta: any = product.metadata ?? {};
