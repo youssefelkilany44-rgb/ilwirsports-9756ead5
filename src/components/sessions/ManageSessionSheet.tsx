@@ -167,6 +167,7 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
         <AccessView
           session={session}
           onBack={() => setView("menu")}
+          onOpenHistory={() => setView("history")}
         />
       )}
       {/* Player note now lives inside UnifiedEditorView → Communication section. */}
@@ -1647,9 +1648,11 @@ function FormatView({
 function AccessView({
   session,
   onBack,
+  onOpenHistory,
 }: {
   session: SessionLite;
   onBack: () => void;
+  onOpenHistory?: () => void;
 }) {
   const qc = useQueryClient();
   const editFn = useServerFn(updateSessionFields);
@@ -1684,8 +1687,13 @@ function AccessView({
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [qrVerified, setQrVerified] = useState(false);
   const [qrBusy, setQrBusy] = useState(false);
+  const [qrProgress, setQrProgress] = useState<number>(0);
+  const [qrError, setQrError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [lastSavedFields, setLastSavedFields] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const qrInputRef = useRef<HTMLInputElement>(null);
+
 
   useEffect(() => {
     if (extras && !hydrated) {
@@ -1717,30 +1725,62 @@ function AccessView({
     setHydrated(false);
   };
 
+  const ACCEPTED_MIME = new Set(["image/png", "image/jpeg", "image/jpg", "image/heic", "image/heif", "image/webp"]);
+  const MAX_QR_BYTES = 5 * 1024 * 1024;
+
+  function humanizeError(e: any): string {
+    const raw = String(e?.message ?? e ?? "").trim();
+    if (!raw) return "Something went wrong.";
+    if (/row-level security|violates row-level|permission denied|not authorized|Forbidden/i.test(raw)) {
+      if (/club/i.test(raw)) return "You don't have permission to post to that club (owner or admin required).";
+      if (/manual-payments|payment_qr|storage/i.test(raw)) return "Payment QR upload was rejected. Only images uploaded here are accepted.";
+      return "You don't have permission to perform this action.";
+    }
+    if (/only clubs you own or admin/i.test(raw)) return raw;
+    if (/currency .* not supported/i.test(raw)) return raw;
+    if (/Payment QR must be uploaded/i.test(raw)) return raw;
+    return raw;
+  }
+
   async function uploadQr(file: File) {
-    if (!file.type.startsWith("image/")) {
-      toast.error("Payment QR must be an image");
+    setQrError(null);
+    if (!ACCEPTED_MIME.has(file.type.toLowerCase())) {
+      const msg = `Unsupported file type (${file.type || "unknown"}). Use PNG, JPG, HEIC, or WebP.`;
+      setQrError(msg);
+      toast.error(msg);
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("QR image must be under 5 MB");
+    if (file.size > MAX_QR_BYTES) {
+      const msg = `QR image is ${(file.size / (1024 * 1024)).toFixed(1)} MB — max is 5 MB.`;
+      setQrError(msg);
+      toast.error(msg);
       return;
     }
+    // Optimistic local preview via object URL so the user sees the new QR
+    // immediately, before the round-trip to storage + server fn completes.
+    const previewUrl = URL.createObjectURL(file);
+    const previousUrl = qrUrl;
+    setQrUrl(previewUrl);
+    setQrVerified(false);
     setQrBusy(true);
+    setQrProgress(10);
     try {
       const { data: userData } = await supabase.auth.getUser();
       const uid = userData?.user?.id;
       if (!uid) throw new Error("Sign in required");
       const ext = (file.name.split(".").pop() ?? "png").toLowerCase();
       const path = `${uid}/qr-${session.id}-${Date.now()}.${ext}`;
+      setQrProgress(30);
       const up = await supabase.storage
         .from("manual-payments")
         .upload(path, file, { contentType: file.type, upsert: false });
       if (up.error) throw up.error;
+      setQrProgress(70);
       const { data: signed } = await supabase.storage
         .from("manual-payments")
         .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
       if (!signed?.signedUrl) throw new Error("Could not sign upload");
+      setQrProgress(85);
       await setPaymentQrFn({
         data: {
           session_id: session.id,
@@ -1748,19 +1788,28 @@ function AccessView({
           payment_qr_verified: false,
         },
       });
+      setQrProgress(100);
+      URL.revokeObjectURL(previewUrl);
       setQrUrl(signed.signedUrl);
       setQrVerified(false);
+      setLastSavedFields((prev) => Array.from(new Set([...prev, "payment_qr"])));
       toast.success("Payment QR updated");
       await invalidateAll();
     } catch (e: any) {
-      toast.error(e?.message ?? "Upload failed");
+      URL.revokeObjectURL(previewUrl);
+      setQrUrl(previousUrl);
+      const msg = humanizeError(e);
+      setQrError(msg);
+      toast.error(msg);
     } finally {
       setQrBusy(false);
+      setTimeout(() => setQrProgress(0), 400);
       if (qrInputRef.current) qrInputRef.current.value = "";
     }
   }
 
   async function removeQr() {
+    setQrError(null);
     setQrBusy(true);
     try {
       await setPaymentQrFn({
@@ -1768,10 +1817,13 @@ function AccessView({
       });
       setQrUrl(null);
       setQrVerified(false);
+      setLastSavedFields((prev) => Array.from(new Set([...prev, "payment_qr"])));
       toast.success("Payment QR removed");
       await invalidateAll();
     } catch (e: any) {
-      toast.error(e?.message ?? "Couldn't remove QR");
+      const msg = humanizeError(e);
+      setQrError(msg);
+      toast.error(msg);
     } finally {
       setQrBusy(false);
     }
@@ -1779,13 +1831,13 @@ function AccessView({
 
   const saveMut = useMutation({
     mutationFn: async () => {
-      let touched = 0;
+      const changed: string[] = [];
       // Visibility MUST persist before club_id — the RPC couples them, but
       // the club fn calls the same RPC with _set_visibility=false so order
       // is not strict; we still change visibility first for clarity.
       if ((extras?.visibility ?? "public") !== visibility) {
         await privacyFn({ data: { id: session.id, visibility } });
-        touched++;
+        changed.push("visibility");
       }
       // Club selection: only relevant when visibility=club. Ownership is
       // re-verified server-side in updateSessionClub.
@@ -1793,36 +1845,56 @@ function AccessView({
         if (!clubId) throw new Error("Pick a club to post this session to.");
         if ((extras?.club_id ?? null) !== clubId) {
           await setClubFn({ data: { session_id: session.id, club_id: clubId } });
-          touched++;
+          changed.push("club");
         }
       } else if ((extras?.club_id ?? null) !== null) {
         // Clearing club_id when visibility is no longer "club".
         await setClubFn({ data: { session_id: session.id, club_id: null } });
-        touched++;
+        changed.push("club");
       }
       if ((extras?.access ?? "open") !== access) {
         await accessFn({ data: { session_id: session.id, access } });
-        touched++;
+        changed.push("access");
       }
       const patch: Record<string, unknown> = {};
-      if ((extras?.gender ?? "any") !== gender) patch.gender = gender;
-      if (!!extras?.photographer !== photographer) patch.photographer = photographer;
+      const patchFields: string[] = [];
+      if ((extras?.gender ?? "any") !== gender) { patch.gender = gender; patchFields.push("gender"); }
+      if (!!extras?.photographer !== photographer) { patch.photographer = photographer; patchFields.push("photographer"); }
       const curRec = extras?.recurrence_rule ?? "";
       const nextRec = recurrence.trim();
-      if (curRec !== nextRec) patch.recurrence_rule = nextRec === "" ? null : nextRec;
+      if (curRec !== nextRec) { patch.recurrence_rule = nextRec === "" ? null : nextRec; patchFields.push("recurrence"); }
       if (Object.keys(patch).length) {
-        const res = await editFn({ data: { session_id: session.id, patch: patch as any } });
-        touched += (res as any)?.changes ?? 0;
+        await editFn({ data: { session_id: session.id, patch: patch as any } });
+        changed.push(...patchFields);
       }
-      return { touched };
+      return { changed };
     },
+    onMutate: () => setSaveError(null),
     onSuccess: async (r) => {
-      if (!r.touched) toast.message("Nothing to save");
-      else toast.success("Community & Access updated");
+      if (!r.changed.length) toast.message("Nothing to save");
+      else {
+        toast.success("Community & Access updated");
+        setLastSavedFields(r.changed);
+      }
       await invalidateAll();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
+    onError: (e: any) => {
+      const msg = humanizeError(e);
+      setSaveError(msg);
+      toast.error(msg);
+    },
   });
+
+  const FIELD_LABELS: Record<string, string> = {
+    visibility: "Visibility",
+    club: "Club",
+    access: "Access mode",
+    gender: "Gender rule",
+    photographer: "Photographer",
+    recurrence: "Recurrence",
+    payment_qr: "Payment QR",
+  };
+
 
   if (extrasQ.isLoading) {
     return (
@@ -1841,7 +1913,36 @@ function AccessView({
 
   return (
     <div className="space-y-4">
+      {saveError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-2.5 text-[12px] text-destructive"
+        >
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span className="flex-1">{saveError}</span>
+        </div>
+      )}
+      {lastSavedFields.length > 0 && !saveMut.isPending && (
+        <div className="flex items-start gap-2 rounded-xl border border-emerald-core/40 bg-emerald-core/10 p-2.5 text-[12px] text-emerald-glow">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <div className="flex-1">
+            <p className="font-semibold">
+              Saved: {lastSavedFields.map((f) => FIELD_LABELS[f] ?? f).join(" · ")}
+            </p>
+            {onOpenHistory && (
+              <button
+                type="button"
+                onClick={onOpenHistory}
+                className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-glow underline underline-offset-2 hover:text-pearl"
+              >
+                <History className="h-3 w-3" /> View change history
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <Field label="Visibility" hint="Who can discover this session in feeds">
+
         <div className="grid grid-cols-2 gap-1.5">
           <Pill active={visibility === "public"} onClick={() => setVisibility("public")}>Public</Pill>
           <Pill active={visibility === "unlisted"} onClick={() => setVisibility("unlisted")}>Unlisted</Pill>
@@ -1931,7 +2032,7 @@ function AccessView({
         <input
           ref={qrInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/jpg,image/heic,image/heif"
+          accept="image/png,image/jpeg,image/jpg,image/heic,image/heif,image/webp"
           className="hidden"
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -1939,39 +2040,68 @@ function AccessView({
           }}
         />
         {qrUrl ? (
-          <div className="flex items-stretch gap-2 rounded-2xl border border-border bg-card p-2">
-            <img src={qrUrl} alt="Payment QR" className="h-20 w-20 rounded-xl object-cover" />
-            <div className="flex flex-1 flex-col justify-between py-1">
-              {qrVerified ? (
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-glow">
-                  <ShieldCheck className="h-3.5 w-3.5" /> Verified Payment QR
-                </p>
-              ) : (
-                <p className="flex items-center gap-1.5 text-[11px] text-mist">
-                  <QrCode className="h-3.5 w-3.5" /> Uploaded (not verified)
-                </p>
-              )}
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => qrInputRef.current?.click()}
-                  disabled={qrBusy}
-                  className="flex items-center gap-1 rounded-lg border border-border bg-card/60 px-2 py-1 text-[11px] font-semibold text-mist hover:text-pearl disabled:opacity-50"
-                >
-                  {qrBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
-                  Replace
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void removeQr()}
-                  disabled={qrBusy}
-                  className="flex items-center gap-1 rounded-lg border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px] font-semibold text-destructive hover:bg-destructive/20 disabled:opacity-50"
-                >
-                  <Trash className="h-3 w-3" />
-                  Remove
-                </button>
+          <div className="space-y-2">
+            <div className="flex items-stretch gap-2 rounded-2xl border border-border bg-card p-2">
+              <img
+                src={qrUrl}
+                alt="Payment QR preview"
+                className={
+                  qrBusy
+                    ? "h-20 w-20 rounded-xl object-cover opacity-70"
+                    : "h-20 w-20 rounded-xl object-cover"
+                }
+              />
+              <div className="flex flex-1 flex-col justify-between py-1">
+                {qrBusy ? (
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-mist">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {qrProgress < 30 ? "Validating…" : qrProgress < 85 ? "Uploading…" : "Saving…"}
+                  </p>
+                ) : qrVerified ? (
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-glow">
+                    <ShieldCheck className="h-3.5 w-3.5" /> Verified Payment QR
+                  </p>
+                ) : (
+                  <p className="flex items-center gap-1.5 text-[11px] text-mist">
+                    <QrCode className="h-3.5 w-3.5" /> Uploaded (not verified)
+                  </p>
+                )}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => qrInputRef.current?.click()}
+                    disabled={qrBusy}
+                    className="flex items-center gap-1 rounded-lg border border-border bg-card/60 px-2 py-1 text-[11px] font-semibold text-mist hover:text-pearl disabled:opacity-50"
+                  >
+                    {qrBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
+                    Replace
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void removeQr()}
+                    disabled={qrBusy}
+                    className="flex items-center gap-1 rounded-lg border border-destructive/40 bg-destructive/10 px-2 py-1 text-[11px] font-semibold text-destructive hover:bg-destructive/20 disabled:opacity-50"
+                  >
+                    <Trash className="h-3 w-3" />
+                    Remove
+                  </button>
+                </div>
               </div>
             </div>
+            {qrBusy && (
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-border/40"
+                role="progressbar"
+                aria-valuenow={qrProgress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className="h-full bg-emerald-core transition-[width] duration-200 ease-out"
+                  style={{ width: `${qrProgress}%` }}
+                />
+              </div>
+            )}
           </div>
         ) : (
           <button
@@ -1981,10 +2111,21 @@ function AccessView({
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/40 py-4 text-xs font-semibold text-mist hover:text-pearl disabled:opacity-50"
           >
             {qrBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-            Upload payment QR
+            {qrBusy ? `Uploading… ${qrProgress}%` : "Upload payment QR"}
           </button>
         )}
+        {qrError && (
+          <p
+            role="alert"
+            className="mt-2 flex items-start gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-[11px] text-destructive"
+          >
+            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+            <span>{qrError}</span>
+          </p>
+        )}
+        <p className="mt-1 text-[10px] text-mist/70">PNG, JPG, HEIC, or WebP · up to 5&nbsp;MB</p>
       </Field>
+
 
       <p className="rounded-xl border border-border/60 bg-card/40 p-2.5 text-[11px] text-mist">
         Fee &amp; currency edits live in <span className="text-pearl">Edit session</span> — server validates the amount before writing.
