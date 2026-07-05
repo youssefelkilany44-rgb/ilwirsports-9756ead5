@@ -561,6 +561,8 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       { label?: string; cart_add: number; checkout_start: number; payment_success: number; payment_failure: number }
     > = {};
 
+    // Directional (client-side) events from analytics_events — views + cart_add only.
+    // Money-path counts are overwritten below from store_events (server-decisive).
     for (const ev of events ?? []) {
       const props: any = ev.props ?? {};
       const mode = props.mode === "preview" ? "preview" : "live";
@@ -577,8 +579,38 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
           (versionFunnel[k] as any)[ev.name] += 1;
         }
       }
-      // version_id filter
       if (data.version_id && props.version_id !== data.version_id) continue;
+    }
+
+    // Decisive money-path from store_events (server-emitted, deduped).
+    const { data: moneyEvents } = await supabaseAdmin
+      .from("store_events")
+      .select("event, mode, version_id, created_at")
+      .in("event", ["checkout_start", "payment_success", "payment_failure"])
+      .gte("created_at", since)
+      .limit(20000);
+    // Zero out client-derived money counters so server counts are authoritative.
+    for (const n of ["checkout_start", "payment_success", "payment_failure"]) {
+      buckets[n] = { live: 0, preview: 0 };
+    }
+    for (const key of Object.keys(versionFunnel)) {
+      versionFunnel[key].checkout_start = 0;
+      versionFunnel[key].payment_success = 0;
+      versionFunnel[key].payment_failure = 0;
+    }
+    for (const ev of moneyEvents ?? []) {
+      const mode = (ev as any).mode === "preview" ? "preview" : "live";
+      buckets[(ev as any).event as string][mode] += 1;
+      const vid = (ev as any).version_id as string | null;
+      if (vid) {
+        versionFunnel[vid] ??= {
+          cart_add: 0,
+          checkout_start: 0,
+          payment_success: 0,
+          payment_failure: 0,
+        };
+        (versionFunnel[vid] as any)[(ev as any).event] += 1;
+      }
     }
 
     // Live order outcomes
