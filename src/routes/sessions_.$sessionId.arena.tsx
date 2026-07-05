@@ -51,6 +51,17 @@ import { brandedUrl } from "@/lib/routes";
 import { ShareLinkPreviewModal } from "@/components/share/ShareLinkPreviewModal";
 import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
 import { fmt, ensureAC, fireBuzzer, ArenaDigits } from "@/lib/arena-engine";
+import { ArenaOfflineReadiness } from "@/components/arena/ArenaOfflineReadiness";
+
+/** Short relative label ("3s ago" / "2m ago" / "1h ago") for offline UX. */
+function relativeShort(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s}s ago`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  return `${h}h ago`;
+}
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
   component: ArenaPage,
