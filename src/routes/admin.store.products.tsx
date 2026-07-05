@@ -406,11 +406,15 @@ function ProductDialog({
   // Sync draft into the editor once it arrives (RLS-guarded, admin only).
   useEffect(() => {
     if (!draftRow) return;
-    setV((prev) => ({
+    setV((prev: any) => ({
       ...prev,
-      faq: Array.isArray(draftRow.faq) ? draftRow.faq : prev.faq,
-      pillars: draftRow.pillars && typeof draftRow.pillars === "object"
-        ? { ...prev.pillars, ...(draftRow.pillars as any) }
+      faq: Array.isArray((draftRow as any).faq)
+        ? ((draftRow as any).faq as any[])
+            .filter((r) => r && typeof r.q === "string" && typeof r.a === "string")
+            .map((r) => ({ q: String(r.q), a: String(r.a) }))
+        : prev.faq,
+      pillars: (draftRow as any).pillars && typeof (draftRow as any).pillars === "object"
+        ? { ...prev.pillars, ...((draftRow as any).pillars as any) }
         : prev.pillars,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
