@@ -579,17 +579,47 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   variant id so React swaps the node the instant the
                   shopper switches size, even if a background refetch is
                   still in flight. === */}
-              {selected && (selected.stock ?? 0) > 0 && (selected.stock ?? 0) < LOW_STOCK_THRESHOLD && (
-                <p
-                  key={selected.id}
-                  aria-live="polite"
-                  className="mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200"
-                >
-                  <Flame className="h-3 w-3" /> Only {selected.stock} left in {[selected.size, selected.color].filter(Boolean).join(" / ") || "this size"}
-                </p>
-              )}
+              {/* === CH2/CH3: real low-stock nudge. Keyed on variant id so
+                  the node swaps the instant the shopper picks a new size.
+                  If the freshest stock is still loading (data === undefined
+                  for this variant), we fall back to the last known value
+                  from lastKnownStockRef, and only show a skeleton when we
+                  truly have no reading yet. === */}
+              {selected && (() => {
+                const liveStock = typeof selected.stock === "number" ? selected.stock : undefined;
+                if (liveStock !== undefined) {
+                  lastKnownStockRef.current.set(selected.id, liveStock);
+                }
+                const known = lastKnownStockRef.current.get(selected.id);
+                const displayStock = liveStock ?? known;
+                const isRefetching = liveStock === undefined && known !== undefined;
+                const sizeLabel = [selected.size, selected.color].filter(Boolean).join(" / ") || "this size";
+
+                if (displayStock === undefined) {
+                  // First-ever read for this variant — show a static skeleton
+                  // so the CTA area doesn't jump when stock finally lands.
+                  return (
+                    <p
+                      key={`${selected.id}-skeleton`}
+                      aria-hidden="true"
+                      className="mt-3 inline-flex h-6 w-40 animate-pulse items-center rounded-full bg-amber-400/10"
+                    />
+                  );
+                }
+                if (displayStock <= 0 || displayStock >= LOW_STOCK_THRESHOLD) return null;
+                return (
+                  <p
+                    key={selected.id}
+                    aria-live="polite"
+                    className={`mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200 ${isRefetching ? "opacity-70" : ""}`}
+                  >
+                    <Flame className="h-3 w-3" /> Only {displayStock} left in {sizeLabel}
+                  </p>
+                );
+              })()}
             </div>
           )}
+
 
 
           {/* XP + reward strip — read-only */}
