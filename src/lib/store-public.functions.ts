@@ -16,6 +16,11 @@ export type ProductSeo = {
   seo_description: string | null;
   keywords: string[];
   faq: Array<{ q: string; a: string }>;
+  video_url: string | null;
+  video_poster_url: string | null;
+  video_width: number | null;
+  video_height: number | null;
+  primary_media: "image" | "video";
 } | null;
 
 /** Public SEO read for a live product — used by the route loader to emit
@@ -29,7 +34,7 @@ export const getProductSeo = createServerFn({ method: "GET" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: row } = await supabaseAdmin
         .from("products")
-        .select("slug, title, description, price_cents, currency, status, metadata, faq, product_images(url, position)")
+        .select("slug, title, description, price_cents, currency, status, metadata, faq, video_url, video_poster_url, video_width, video_height, primary_media, product_images(url, position)")
         .eq("slug", data.slug)
         .eq("is_active", true)
         .maybeSingle();
@@ -47,18 +52,33 @@ export const getProductSeo = createServerFn({ method: "GET" })
       const keywords: string[] = Array.isArray(meta.seo_keywords)
         ? meta.seo_keywords.filter((k: any) => typeof k === "string" && k.trim())
         : [];
+      const primaryMedia: "image" | "video" =
+        (row as any).primary_media === "video" ? "video" : "image";
+      const videoPoster = (row as any).video_poster_url ?? null;
+      // Share image: when video is the cover, prefer the poster frame so the
+      // shared card matches what the storefront actually shows. Fall back to
+      // first product image, else null (route head substitutes /og-default.jpg).
+      const shareImage =
+        primaryMedia === "video"
+          ? videoPoster ?? imgs[0]?.url ?? null
+          : imgs[0]?.url ?? videoPoster ?? null;
       return {
         slug: row.slug,
         title: row.title,
         description: row.description ?? null,
         price_cents: row.price_cents ?? 0,
         currency: (row.currency ?? "MYR").toUpperCase(),
-        image_url: imgs[0]?.url ?? null,
+        image_url: shareImage,
         status: row.status ?? null,
         seo_title: meta.seo_title ?? null,
         seo_description: meta.seo_description ?? null,
         keywords,
         faq,
+        video_url: (row as any).video_url ?? null,
+        video_poster_url: videoPoster,
+        video_width: (row as any).video_width ?? null,
+        video_height: (row as any).video_height ?? null,
+        primary_media: primaryMedia,
       };
     } catch {
       return null;

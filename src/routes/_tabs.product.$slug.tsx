@@ -135,6 +135,14 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       ],
     } as const satisfies LdGraph;
 
+    const videoMime = (() => {
+      if (!seo.video_url) return null;
+      const lower = seo.video_url.split("?")[0].toLowerCase();
+      if (lower.endsWith(".webm")) return "video/webm";
+      if (lower.endsWith(".mov")) return "video/quicktime";
+      return "video/mp4";
+    })();
+
     const meta = [
       { title },
       { name: "description", content: description },
@@ -148,7 +156,31 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       { property: "product:price:currency", content: seo.currency },
       { property: "og:image", content: shareImage },
       { name: "twitter:image", content: shareImage },
-      { name: "twitter:card", content: "summary_large_image" },
+      // Video-as-cover: emit og:video + twitter:player so FB/Twitter can
+      // play the video inline; WhatsApp/Discord still get the poster card.
+      ...(seo.video_url && videoMime
+        ? [
+            { property: "og:video", content: seo.video_url },
+            { property: "og:video:secure_url", content: seo.video_url },
+            { property: "og:video:type", content: videoMime },
+            ...(seo.video_width
+              ? [{ property: "og:video:width", content: String(seo.video_width) }]
+              : []),
+            ...(seo.video_height
+              ? [{ property: "og:video:height", content: String(seo.video_height) }]
+              : []),
+            { name: "twitter:card", content: "player" },
+            { name: "twitter:player", content: seo.video_url },
+            { name: "twitter:player:stream", content: seo.video_url },
+            { name: "twitter:player:stream:content_type", content: videoMime },
+            ...(seo.video_width
+              ? [{ name: "twitter:player:width", content: String(seo.video_width) }]
+              : [{ name: "twitter:player:width", content: "1280" }]),
+            ...(seo.video_height
+              ? [{ name: "twitter:player:height", content: String(seo.video_height) }]
+              : [{ name: "twitter:player:height", content: "720" }]),
+          ]
+        : [{ name: "twitter:card", content: "summary_large_image" }]),
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
       { name: "robots", content: "index,follow" },

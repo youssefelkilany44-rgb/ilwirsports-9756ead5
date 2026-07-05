@@ -527,6 +527,10 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
   const img = pickImage(p);
   const meta: any = (p as any).metadata ?? {};
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
+  const videoCover =
+    p.primary_media === "video" && typeof p.video_url === "string" && p.video_url.length > 0
+      ? { src: p.video_url, poster: p.video_poster_url ?? img ?? null }
+      : null;
   return (
     <ProductLink
       source={source}
@@ -534,7 +538,9 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
       className="group relative block overflow-hidden rounded-2xl border border-border bg-card shadow-depth-1 transition-[border-color,transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-gold/40 hover:glow-gold-sm"
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
-        {img ? (
+        {videoCover ? (
+          <StorefrontVideoCover src={videoCover.src} poster={videoCover.poster} alt={p.title} />
+        ) : img ? (
           <SmartImage
             src={img}
             alt={p.title}
@@ -563,5 +569,85 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
         </span>
       </div>
     </ProductLink>
+  );
+}
+
+/**
+ * Storefront card video cover — lazy autoplay, muted, loop, playsInline.
+ * Respects prefers-reduced-motion (shows poster, no autoplay). Blurred
+ * poster backdrop kills black bars behind the object-contain video so
+ * the card blends seamlessly into the obsidian grid.
+ */
+function StorefrontVideoCover({
+  src,
+  poster,
+  alt,
+}: {
+  src: string;
+  poster: string | null;
+  alt: string;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(mq.matches);
+    update();
+    mq.addEventListener?.("change", update);
+    return () => mq.removeEventListener?.("change", update);
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || reduced || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting && e.intersectionRatio >= 0.25) {
+            el.play().catch(() => undefined);
+          } else {
+            el.pause();
+          }
+        }
+      },
+      { threshold: [0, 0.25, 0.5] },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [reduced, src]);
+  if (reduced || !src) {
+    return poster ? (
+      <img src={poster} alt={alt} className="h-full w-full object-cover" />
+    ) : (
+      <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
+    );
+  }
+  return (
+    <div className="relative h-full w-full overflow-hidden">
+      {poster && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 scale-110"
+          style={{
+            backgroundImage: `url(${poster})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            filter: "blur(24px) saturate(1.1)",
+            opacity: 0.55,
+          }}
+        />
+      )}
+      <video
+        ref={ref}
+        src={src}
+        poster={poster ?? undefined}
+        muted
+        loop
+        playsInline
+        preload="metadata"
+        aria-label={alt}
+        className="relative h-full w-full object-cover"
+      />
+    </div>
   );
 }

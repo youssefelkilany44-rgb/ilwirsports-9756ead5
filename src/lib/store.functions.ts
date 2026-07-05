@@ -21,7 +21,7 @@ export const listProducts = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin
       .from("products")
-      .select("id, slug, title, description, price_cents, currency, status, metadata, spin_frames, video_url, video_poster_url, club_id, created_at, early_access_until, product_images(url, position)")
+      .select("id, slug, title, description, price_cents, currency, status, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, club_id, created_at, early_access_until, product_images(url, position)")
       .eq("is_active", true)
       .limit(data.limit);
     if (data.q) q = q.ilike("title", `%${data.q}%`);

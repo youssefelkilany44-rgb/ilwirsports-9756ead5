@@ -4930,6 +4930,7 @@ export type Database = {
           pillars: Json | null
           preorder: boolean
           price_cents: number
+          primary_media: string
           publish_at: string | null
           slug: string
           sort: number
@@ -4940,8 +4941,11 @@ export type Database = {
           updated_at: string
           upsell_product_id: string | null
           version_id: string | null
+          video_aspect: number | null
+          video_height: number | null
           video_poster_url: string | null
           video_url: string | null
+          video_width: number | null
         }
         Insert: {
           archived_at?: string | null
@@ -4960,6 +4964,7 @@ export type Database = {
           pillars?: Json | null
           preorder?: boolean
           price_cents: number
+          primary_media?: string
           publish_at?: string | null
           slug: string
           sort?: number
@@ -4970,8 +4975,11 @@ export type Database = {
           updated_at?: string
           upsell_product_id?: string | null
           version_id?: string | null
+          video_aspect?: number | null
+          video_height?: number | null
           video_poster_url?: string | null
           video_url?: string | null
+          video_width?: number | null
         }
         Update: {
           archived_at?: string | null
@@ -4990,6 +4998,7 @@ export type Database = {
           pillars?: Json | null
           preorder?: boolean
           price_cents?: number
+          primary_media?: string
           publish_at?: string | null
           slug?: string
           sort?: number
@@ -5000,8 +5009,11 @@ export type Database = {
           updated_at?: string
           upsell_product_id?: string | null
           version_id?: string | null
+          video_aspect?: number | null
+          video_height?: number | null
           video_poster_url?: string | null
           video_url?: string | null
+          video_width?: number | null
         }
         Relationships: [
           {

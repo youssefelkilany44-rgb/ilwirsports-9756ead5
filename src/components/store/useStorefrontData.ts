@@ -43,6 +43,8 @@ function normalizeProduct(p: any): StorefrontProduct {
       typeof p.video_poster_url === "string" && p.video_poster_url.length > 0
         ? p.video_poster_url
         : null,
+    video_aspect: typeof p.video_aspect === "number" && p.video_aspect > 0 ? p.video_aspect : null,
+    primary_media: p.primary_media === "video" ? "video" : "image",
     metadata: (p.metadata && typeof p.metadata === "object") ? p.metadata : null,
   };
 }

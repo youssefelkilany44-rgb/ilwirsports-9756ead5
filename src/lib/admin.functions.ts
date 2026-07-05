@@ -962,6 +962,10 @@ const productSchema = z.object({
   spin_frames: z.array(z.string().url()).max(72).nullable().optional(),
   video_url: z.string().url().nullable().optional(),
   video_poster_url: z.string().url().nullable().optional(),
+  video_aspect: z.number().positive().max(10).nullable().optional(),
+  video_width: z.number().int().positive().max(8192).nullable().optional(),
+  video_height: z.number().int().positive().max(8192).nullable().optional(),
+  primary_media: z.enum(["image", "video"]).optional(),
   metadata: z.record(z.any()).nullable().optional(),
   faq: z
     .array(z.object({ q: z.string().min(1).max(300), a: z.string().min(1).max(1200) }))
