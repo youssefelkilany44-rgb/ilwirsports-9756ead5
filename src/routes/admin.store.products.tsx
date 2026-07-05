@@ -23,7 +23,7 @@ import {
 } from "@/lib/product-import.functions";
 import { brandImageForStore } from "@/lib/brand-image.functions";
 import { listCollections } from "@/lib/store-admin.functions";
-import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Sparkles, Image as ImageIcon } from "lucide-react";
+import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Sparkles, Image as ImageIcon, Loader2 } from "lucide-react";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
 
