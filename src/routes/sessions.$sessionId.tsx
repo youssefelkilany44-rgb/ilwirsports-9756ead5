@@ -22,7 +22,8 @@ import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { friendlyError } from "@/lib/friendly-error";
-import { formatSessionRangeLong } from "@/lib/format-datetime";
+import { formatSessionRangeLong, formatDate, formatTime, formatTimeZone } from "@/lib/format-datetime";
+import { formatCountdown } from "@/lib/countdown";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -1010,8 +1011,11 @@ function SessionDetailPageInner() {
             <p className="mt-3 text-sm leading-relaxed text-mist">{s.description}</p>
           )}
 
+          <KickoffHero startIso={s.start_at} endIso={s.end_at ?? null} />
+
           <div className="mt-5 space-y-2 text-sm text-pearl">
-            <Row icon={<Calendar className="h-4 w-4 text-emerald-core" />}>
+            <Row icon={<Calendar className="h-4 w-4 text-emerald-core" aria-hidden />}>
+              <span className="sr-only">Session time: </span>
               {formatSessionRangeLong(s.start_at, s.end_at ?? null)}
             </Row>
             <Row icon={<MapPin className="h-4 w-4 text-emerald-core" />}>
@@ -1713,6 +1717,108 @@ function Row({ icon, children }: { icon: React.ReactNode; children: React.ReactN
     </div>
   );
 }
+
+/**
+ * KickoffHero — prominent, glanceable kickoff time + live countdown chip.
+ * Time hierarchy: bold time (larger), date underneath, timezone suffix, and
+ * an honest live countdown ("Starts in 3d 6h" / "Starts in 2h 14m" /
+ * "Live now" between start–end / "Ended"). Ticks per-minute in general and
+ * per-second during the last minute before kickoff. Reduced-motion safe:
+ * no looping animation, just a static premium chip.
+ */
+function KickoffHero({
+  startIso,
+  endIso,
+}: {
+  startIso: string | null | undefined;
+  endIso: string | null | undefined;
+}) {
+  const startMs = startIso ? new Date(startIso).getTime() : NaN;
+  const endMs = endIso ? new Date(endIso).getTime() : NaN;
+  const [now, setNow] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (!Number.isFinite(startMs)) return;
+    const tick = () => setNow(Date.now());
+    const scheduleNext = (): number => {
+      const msToStart = startMs - Date.now();
+      // Per-second inside the final minute before kickoff; per-minute otherwise.
+      const interval = msToStart > 0 && msToStart <= 60_000 ? 1_000 : 60_000;
+      return window.setTimeout(() => {
+        tick();
+        id = scheduleNext();
+      }, interval);
+    };
+    let id = scheduleNext();
+    return () => window.clearTimeout(id);
+  }, [startMs]);
+
+  if (!Number.isFinite(startMs)) return null;
+
+  const msToStart = startMs - now;
+  const isLive =
+    msToStart <= 0 && (!Number.isFinite(endMs) || now < endMs);
+  const isEnded = Number.isFinite(endMs) && now >= endMs;
+
+  let countdownLabel: string;
+  let countdownTone: string;
+  if (isEnded) {
+    countdownLabel = "Ended";
+    countdownTone = "border-white/10 bg-white/5 text-mist";
+  } else if (isLive) {
+    countdownLabel = "Live now";
+    countdownTone = "border-emerald-400/40 bg-emerald-500/15 text-emerald-200";
+  } else {
+    countdownLabel = `Starts in ${formatCountdown(msToStart)}`;
+    countdownTone = "border-emerald-400/30 bg-emerald-500/10 text-emerald-100";
+  }
+
+  const dateLabel = formatDate(startIso ?? null);
+  const timeLabel = formatTime(startIso ?? null);
+  const timeEndLabel = endIso ? formatTime(endIso) : null;
+  const tz = formatTimeZone(startIso ?? null);
+
+  return (
+    <section
+      aria-label="Session kickoff time"
+      className="mt-5 rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-500/10 via-white/[0.02] to-transparent p-4"
+    >
+      <div className="flex items-start gap-3">
+        <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-2.5">
+          <Clock className="h-5 w-5 text-emerald-200" aria-hidden />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-emerald-200/70">
+            Kickoff
+          </p>
+          <p className="mt-0.5 font-display text-2xl font-bold leading-tight text-pearl sm:text-3xl">
+            {timeLabel}
+            {timeEndLabel ? (
+              <span className="text-mist/80"> – {timeEndLabel}</span>
+            ) : null}
+          </p>
+          <p className="mt-1 text-xs text-mist">
+            {dateLabel}
+            {tz ? <span className="text-mist/70"> · {tz}</span> : null}
+          </p>
+          <p
+            role="status"
+            aria-live="polite"
+            className={`mt-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${countdownTone}`}
+          >
+            <span
+              aria-hidden
+              className={`h-1.5 w-1.5 rounded-full ${isLive ? "bg-emerald-300" : isEnded ? "bg-mist/60" : "bg-emerald-300"}`}
+            />
+            {countdownLabel}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+
 
 function ParticipantsSection({
   participants,
