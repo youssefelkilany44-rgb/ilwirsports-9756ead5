@@ -19,9 +19,11 @@ export const listProducts = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { computeBestSellerIds, sumStock } = await import("@/lib/store-badges.server");
+    const { deriveBadges } = await import("@/lib/store-badges");
     let q = supabaseAdmin
       .from("products")
-      .select("id, slug, title, description, price_cents, currency, status, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, club_id, created_at, early_access_until, product_images(url, position)")
+      .select("id, slug, title, description, price_cents, compare_at_price_cents, currency, status, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, club_id, created_at, early_access_until, product_images(url, position), product_variants(stock)")
       .eq("is_active", true)
       .limit(data.limit);
     if (data.q) q = q.ilike("title", `%${data.q}%`);
@@ -31,7 +33,15 @@ export const listProducts = createServerFn({ method: "GET" })
     else q = q.order("created_at", { ascending: false });
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    const bestSellers = await computeBestSellerIds(supabaseAdmin);
+    return (rows ?? []).map((r: any) => {
+      const total_stock = sumStock(r.product_variants);
+      return {
+        ...r,
+        total_stock,
+        badges: deriveBadges({ ...r, total_stock }, bestSellers),
+      };
+    });
   });
 
 // PUBLIC: PDPs must load for guests (share links, ads).
@@ -80,7 +90,26 @@ export const getProduct = createServerFn({ method: "GET" })
       }
     }
 
-    return { product, reviews: reviews ?? [], related };
+    // Compute honest badges from real data (best-seller from paid orders,
+    // sale from compare_at_price, new from created_at, low_stock from real stock).
+    const { computeBestSellerIds, sumStock } = await import("@/lib/store-badges.server");
+    const { deriveBadges } = await import("@/lib/store-badges");
+    const bestSellers = await computeBestSellerIds(supabaseAdmin);
+    const total_stock = sumStock((product as any).product_variants);
+    const badges = deriveBadges(
+      {
+        id: (product as any).id,
+        created_at: (product as any).created_at,
+        price_cents: (product as any).price_cents,
+        compare_at_price_cents: (product as any).compare_at_price_cents,
+        status: (product as any).status,
+        metadata: (product as any).metadata,
+        total_stock,
+      },
+      bestSellers,
+    );
+
+    return { product: { ...(product as any), total_stock, badges }, reviews: reviews ?? [], related };
   });
 
 export const submitReview = createServerFn({ method: "POST" })
