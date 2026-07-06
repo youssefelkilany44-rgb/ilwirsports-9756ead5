@@ -73,7 +73,7 @@ export const getStaffUserDetail = createServerFn({ method: "POST" })
         .maybeSingle(),
       supabaseAdmin
         .from("memberships")
-        .select("tier, status, current_period_end, cycle")
+        .select("tier, status, period_end")
         .eq("user_id", data.userId)
         .order("created_at", { ascending: false })
         .limit(1)
