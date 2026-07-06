@@ -759,8 +759,10 @@ function SessionDetailPageInner() {
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       navigate({ to: "/sessions" });
     } catch (e: any) {
+      console.error("[session-detail] leave failed", e);
       if (prev) qc.setQueryData(["session", sessionId], prev);
-      toast.error(e.message);
+      const f = friendlyError(e, "leave this session");
+      toast.error(f.title, { description: f.description });
     } finally {
       setActing(false);
     }
