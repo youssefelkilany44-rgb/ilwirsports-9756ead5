@@ -62,6 +62,7 @@ import {
 } from "@/lib/venue-model";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
+import { friendlyError } from "@/lib/friendly-error";
 import { logManageSession, installManageSessionHydrationProbe } from "@/lib/debug/manage-session-log";
 import { useAuthReady } from "@/hooks/use-user-id";
 
