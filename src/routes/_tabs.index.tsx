@@ -32,6 +32,7 @@ import { HomeLeaderboardCard } from "@/components/home/HomeLeaderboardCard";
 import { GlobalProofTiles } from "@/components/home/GlobalProofTiles";
 import { HomeTopMoversRail } from "@/components/home/HomeTopMoversRail";
 import { HomeFeedDiagnosticsPanel } from "@/components/home/HomeFeedDiagnosticsPanel";
+import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
 import { HomeCompeteCard } from "@/components/home/HomeCompeteCard";
 
 import { StackedDiscoveryRail } from "@/components/home/StackedDiscoveryRail";
@@ -738,7 +739,7 @@ function HomePage() {
       </AboveFoldReveal>
 
 
-      <HomeFeedDiagnosticsPanel />
+      {isDebugSurfaceVisible() ? <HomeFeedDiagnosticsPanel /> : null}
 
 
 
@@ -1364,9 +1365,11 @@ function DiscoveryFeed() {
         </div>
       </div>
       <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} focusField={focusField} initialReset={initialReset} />
-      <StaffOnly>
-        <DevGpsSimulator />
-      </StaffOnly>
+      {isDebugSurfaceVisible() ? (
+        <StaffOnly>
+          <DevGpsSimulator />
+        </StaffOnly>
+      ) : null}
     </>
   );
 }

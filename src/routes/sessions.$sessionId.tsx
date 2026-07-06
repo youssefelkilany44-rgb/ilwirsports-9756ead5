@@ -72,6 +72,7 @@ import { trackShareEvent } from "@/lib/share-analytics";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
 import { ManageSessionDebugDrawer } from "@/components/sessions/ManageSessionDebugDrawer";
+import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
 import { installManageSessionHydrationProbe, logManageSession } from "@/lib/debug/manage-session-log";
 import { useStaffPermissions } from "@/hooks/use-staff-permissions";
 import { SessionFullMoment } from "@/components/sessions/SessionGrowthMoments";
