@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { Storefront } from "@/components/store/Storefront";
+import { PromoBanner } from "@/components/store/PromoBanner";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { EarlyAccessGreeting } from "@/components/membership/EarlyAccessGreeting";
 
