@@ -119,7 +119,7 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
           .limit(50000),
         supabaseAdmin
           .from("profiles")
-          .select("id, display_name, username, city, created_at, onboarded, deletion_requested_at")
+          .select("id, display_name, username, city, created_at, onboarded")
           .gte("created_at", windowStart)
           .order("created_at", { ascending: false })
           .limit(limit),
