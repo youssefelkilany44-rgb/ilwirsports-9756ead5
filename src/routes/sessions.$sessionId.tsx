@@ -776,7 +776,9 @@ function SessionDetailPageInner() {
       toast.success("Session cancelled");
       navigate({ to: "/sessions" });
     } catch (e: any) {
-      toast.error(e.message);
+      console.error("[session-detail] cancel session failed", e);
+      const f = friendlyError(e, "cancel this session");
+      toast.error(f.title, { description: f.description });
     } finally {
       setActing(false);
     }
