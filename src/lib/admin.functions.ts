@@ -588,7 +588,7 @@ export const listUsers = createServerFn({ method: "GET" })
     await assertStaff(supabase, userId, ["admin", "moderator"]);
     let q = supabaseAdmin
       .from("profiles")
-      .select("id, display_name, username, avatar_url, location, created_at")
+      .select("id, display_name, username, avatar_url, city, created_at")
       .order("created_at", { ascending: false })
       .limit(100);
     if (data.search) q = q.ilike("display_name", `%${data.search}%`);
