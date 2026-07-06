@@ -20,6 +20,7 @@ import {
   upsertPromoBanner,
   deletePromoBanner,
   getOffersPerformance,
+  listGiftProductVariants,
 } from "@/lib/store-offers.functions";
 import { formatMoney } from "@/lib/store-offers";
 
