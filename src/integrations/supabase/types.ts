@@ -3789,6 +3789,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          barakah_contribution_cents: number
           bundle_discount_cents: number
           commission_cents: number | null
           commission_rate_bps_snapshot: number | null
@@ -3797,6 +3798,7 @@ export type Database = {
           guest_email: string | null
           guest_expires_at: string | null
           guest_token: string | null
+          gwp_offer_id: string | null
           id: string
           net_to_organizer_cents: number | null
           notes: string | null
@@ -3820,8 +3822,10 @@ export type Database = {
           tracking_number: string | null
           updated_at: string
           user_id: string | null
+          volume_discount_cents: number
         }
         Insert: {
+          barakah_contribution_cents?: number
           bundle_discount_cents?: number
           commission_cents?: number | null
           commission_rate_bps_snapshot?: number | null
@@ -3830,6 +3834,7 @@ export type Database = {
           guest_email?: string | null
           guest_expires_at?: string | null
           guest_token?: string | null
+          gwp_offer_id?: string | null
           id?: string
           net_to_organizer_cents?: number | null
           notes?: string | null
@@ -3853,8 +3858,10 @@ export type Database = {
           tracking_number?: string | null
           updated_at?: string
           user_id?: string | null
+          volume_discount_cents?: number
         }
         Update: {
+          barakah_contribution_cents?: number
           bundle_discount_cents?: number
           commission_cents?: number | null
           commission_rate_bps_snapshot?: number | null
@@ -3863,6 +3870,7 @@ export type Database = {
           guest_email?: string | null
           guest_expires_at?: string | null
           guest_token?: string | null
+          gwp_offer_id?: string | null
           id?: string
           net_to_organizer_cents?: number | null
           notes?: string | null
@@ -3886,8 +3894,16 @@ export type Database = {
           tracking_number?: string | null
           updated_at?: string
           user_id?: string | null
+          volume_discount_cents?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "orders_gwp_offer_id_fkey"
+            columns: ["gwp_offer_id"]
+            isOneToOne: false
+            referencedRelation: "store_gwp_offers"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "orders_refund_of_order_id_fkey"
             columns: ["refund_of_order_id"]
