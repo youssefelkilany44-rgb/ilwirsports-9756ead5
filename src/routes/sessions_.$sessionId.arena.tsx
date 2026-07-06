@@ -50,7 +50,16 @@ import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
 import { brandedUrl } from "@/lib/routes";
 import { ShareLinkPreviewModal } from "@/components/share/ShareLinkPreviewModal";
 import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
-import { fmt, ensureAC, fireBuzzer, ArenaDigits } from "@/lib/arena-engine";
+import {
+  fmt,
+  ensureAC,
+  fireBuzzer,
+  fireCountdownBeep,
+  ArenaDigits,
+  ArenaCountdown,
+  ArenaTeamName,
+  ArenaScoreNumber,
+} from "@/lib/arena-engine";
 import { ArenaOfflineReadiness } from "@/components/arena/ArenaOfflineReadiness";
 
 /** Short relative label ("3s ago" / "2m ago" / "1h ago") for offline UX. */
@@ -407,6 +416,41 @@ function ArenaInner({
       setFlashUntil(Date.now() + 4500);
     }
   }, [arenaCfg, state, soundOn, volume]);
+
+  /* ── Final-10-seconds countdown drama.
+     Trigger window: running && 1 <= remaining <= 10. Reuses the computed
+     `remaining` so pause/reset are automatically correct — we only ever
+     fire on a change to a NEW integer second, guarded by lastBeepSecond +
+     lastCountdownGame (so a reset-to-idle or a game_number change never
+     replays a stray beep). Buzzer at 0 stays with the existing full-time
+     effect above; countdown never fires at 0. */
+  const lastCountdownGame = useRef<number | null>(null);
+  const lastBeepSecond = useRef<number | null>(null);
+  useEffect(() => {
+    const gameNo = Number(state?.game_number ?? 0);
+    // Reset per-game state whenever the game changes or status leaves running.
+    if (state?.status !== "running") {
+      lastBeepSecond.current = null;
+      lastCountdownGame.current = null;
+      return;
+    }
+    if (lastCountdownGame.current !== gameNo) {
+      lastCountdownGame.current = gameNo;
+      lastBeepSecond.current = null;
+    }
+    const s = Math.floor(remaining);
+    if (s < 1 || s > 10) return;
+    if (lastBeepSecond.current === s) return;
+    lastBeepSecond.current = s;
+    if (soundOn) {
+      try { fireCountdownBeep(s, volume); } catch {/* */}
+    }
+    if (announcerOn && soundOn && announcer.ready) {
+      announcer.speak(String(s), { priority: "high", dedupeKey: `cd-${gameNo}-${s}` });
+    }
+  }, [remaining, state?.status, state?.game_number, soundOn, volume, announcerOn, announcer]);
+
+
 
 
   // Persisted resync/queue state — survives backgrounding & app reopen.
@@ -1361,7 +1405,13 @@ function ArenaInner({
               side-by-side scores via fluid clamp() — never clips. */}
           <main
             aria-label="Live arena — timer, scores and controls"
-            className="relative grid flex-1 grid-rows-[1fr_auto_auto] gap-2 px-2 pb-2 sm:gap-3 sm:px-6 sm:pb-4 xl:gap-6 xl:px-10 xl:pb-6 2xl:gap-8 2xl:px-14 [@media(max-width:360px)]:gap-1.5 [@media(max-width:360px)]:px-1.5 [@media(min-aspect-ratio:5/4)]:grid-rows-[1fr_auto] [@media(min-aspect-ratio:5/4)]:[grid-template-columns:1fr_1.4fr_1fr] [@media(min-aspect-ratio:5/4)]:grid-flow-col [@media(min-aspect-ratio:5/4)]:items-center">
+            className="relative grid flex-1 grid-rows-[1fr_auto_auto] gap-2 px-2 pb-2 sm:gap-3 sm:px-6 sm:pb-4 xl:gap-6 xl:px-10 xl:pb-6 2xl:gap-8 2xl:px-14 [@media(max-width:360px)]:gap-1.5 [@media(max-width:360px)]:px-1.5 [@media(min-aspect-ratio:5/4)]:grid-rows-[1fr_auto] [@media(min-aspect-ratio:5/4)]:[grid-template-columns:minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] [@media(min-aspect-ratio:5/4)]:grid-flow-col [@media(min-aspect-ratio:5/4)]:items-center [@media(min-aspect-ratio:5/4)]:[column-gap:clamp(16px,3vw,64px)]"
+            style={{
+              paddingLeft: "max(env(safe-area-inset-left), 0px)",
+              paddingRight: "max(env(safe-area-inset-right), 0px)",
+              paddingBottom: "max(env(safe-area-inset-bottom), 0px)",
+            }}
+          >
 
             {/* TIMER */}
             {/* Completed-games recap strip (banks history immediately) */}
@@ -1440,6 +1490,16 @@ function ArenaInner({
                     </div>
                   )}
                 </div>
+              ) : state?.status === "running" && remaining >= 1 && remaining <= 10 ? (
+                <>
+                  <ArenaCountdown seconds={remaining} reducedMotion={reducedMotion} />
+                  {/* Coarse SR cue at entry only — the visual numeral is
+                      aria-hidden so screen readers aren't spammed once per
+                      second. Buzzer at 0 is the audible punctuation. */}
+                  <span className="sr-only" aria-live="polite" aria-atomic="true">
+                    {remaining === 10 ? "10 seconds remaining" : ""}
+                  </span>
+                </>
               ) : (
                 <ArenaDigits seconds={remaining} />
               )}
@@ -1476,43 +1536,47 @@ function ArenaInner({
                       background: `linear-gradient(180deg, ${color ?? "#10b981"}22 0%, rgba(0,0,0,0.55) 55%, rgba(0,0,0,0.65) 100%)`,
                       borderColor: pulsing ? (color ?? "#10b981") : "rgba(255,255,255,0.10)",
                       boxShadow: pulsing ? `0 0 0 2px ${color ?? "#10b981"}, 0 0 60px ${color ?? "#10b981"}66 inset` : undefined,
+                      // container-type gates the cqw score sizing so the
+                      // number sizes against THIS column's width — a big
+                      // 3-digit score can never exceed 42cqw of its own
+                      // cell and can never collide with the center clock.
+                      containerType: "inline-size",
                     }}
                   >
 
                     <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: color }} />
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className="truncate font-display font-black uppercase tracking-[0.14em] text-white"
-                        style={{ color, fontSize: "clamp(14px, 3.4vw, 34px)", textShadow: `0 0 24px ${color ?? "#10b981"}55` }}
-                      >
-                        {label ?? (side === "left" ? "Team A" : "Team B")}
-                      </span>
+                    <div className="flex min-w-0 items-center justify-center gap-2">
+                      <ArenaTeamName
+                        name={label ?? (side === "left" ? "Team A" : "Team B")}
+                        short={(state as any)?.[side === "left" ? "left_short" : "right_short"] ?? null}
+                        color={color}
+                      />
                     </div>
                     <div
-                      className="my-1 select-none text-center font-mono font-black tabular-nums leading-none text-white"
-                      style={{ fontSize: "clamp(64px, 18vw, 320px)", textShadow: "0 4px 32px rgba(0,0,0,0.6)" }}
+                      className="my-1 min-w-0"
                       role="status"
                       aria-live="polite"
                       aria-atomic="true"
                       aria-label={`${label ?? side} score: ${score}`}
                     >
-
-                      {reducedMotion ? (
-                        displayScore
-                      ) : (
-                        <AnimatePresence mode="popLayout" initial={false}>
-                          <motion.span
-                            key={String(displayScore)}
-                            initial={{ scale: 0.72, opacity: 0.4 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            exit={{ scale: 0.9, opacity: 0 }}
-                            transition={transitions.spring}
-                            className="inline-block"
-                          >
-                            {displayScore}
-                          </motion.span>
-                        </AnimatePresence>
-                      )}
+                      <ArenaScoreNumber>
+                        {reducedMotion ? (
+                          displayScore
+                        ) : (
+                          <AnimatePresence mode="popLayout" initial={false}>
+                            <motion.span
+                              key={String(displayScore)}
+                              initial={{ scale: 0.72, opacity: 0.4 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              exit={{ scale: 0.9, opacity: 0 }}
+                              transition={transitions.spring}
+                              className="inline-block"
+                            >
+                              {displayScore}
+                            </motion.span>
+                          </AnimatePresence>
+                        )}
+                      </ArenaScoreNumber>
                     </div>
                     {canControl && (
                       <div

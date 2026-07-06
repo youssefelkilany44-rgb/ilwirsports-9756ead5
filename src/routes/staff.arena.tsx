@@ -20,7 +20,15 @@ import {
   RotateCcw, Megaphone, MicOff, Bell,
 } from "lucide-react";
 import { requireStaffClient } from "@/lib/require-staff-client";
-import { fmt, ensureAC, fireBuzzer, ArenaDigits, type BuzzerKind } from "@/lib/arena-engine";
+import {
+  fmt,
+  ensureAC,
+  fireBuzzer,
+  ArenaDigits,
+  ArenaTeamName,
+  ArenaScoreNumber,
+  type BuzzerKind,
+} from "@/lib/arena-engine";
 import {
   useArenaAnnouncer,
   loadAnnouncerEnabled,
@@ -240,9 +248,17 @@ function StaffArenaPage() {
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-3xl p-3 sm:p-5 xl:p-7 ring-1 ring-white/10"
-      style={{ background: `linear-gradient(180deg, ${color}22, ${color}0a)` }}
+      className="flex min-w-0 flex-col items-center justify-center gap-2 rounded-3xl p-3 sm:p-5 xl:p-7 ring-1 ring-white/10"
+      style={{
+        background: `linear-gradient(180deg, ${color}22, ${color}0a)`,
+        // Container query context: the shared ArenaScoreNumber sizes itself
+        // against THIS column so a 3-digit score can never overflow into
+        // the center clock — no matter how narrow the cell gets.
+        containerType: "inline-size",
+      }}
     >
+      {/* Name row — editable input on top, degraded display below matches
+          the session Arena for pixel-parity between the two arenas. */}
       <input
         aria-label={`${side} team name`}
         value={name}
@@ -252,12 +268,8 @@ function StaffArenaPage() {
         className="w-full bg-transparent text-center text-[clamp(14px,2.2vw,22px)] font-bold uppercase tracking-[0.24em] text-white/90 outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-md"
         maxLength={16}
       />
-      <div
-        className="tabular-nums font-black text-white"
-        style={{ fontSize: "clamp(48px, min(16vw, 24vh), 320px)", color, textShadow: "0 6px 40px rgba(0,0,0,.6)" }}
-      >
-        {score}
-      </div>
+      <ArenaTeamName name={name} color={color} />
+      <ArenaScoreNumber value={score} />
       <div role="group" aria-label={`${name} score controls`} className="flex items-center gap-2">
         <button
           type="button"
@@ -286,6 +298,7 @@ function StaffArenaPage() {
       </div>
     </div>
   );
+
 
   return (
     <div
@@ -354,7 +367,14 @@ function StaffArenaPage() {
       </header>
 
       {/* Main grid: clock centered, score columns flanking */}
-      <main className="grid flex-1 min-h-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 pb-3 sm:gap-6 sm:px-6 sm:pb-6 xl:gap-8 xl:px-10 xl:pb-8">
+      <main
+        className="grid flex-1 min-h-0 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] items-center px-3 pb-3 sm:px-6 sm:pb-6 xl:px-10 xl:pb-8 [column-gap:clamp(16px,3vw,64px)]"
+        style={{
+          paddingLeft: "max(0.75rem, env(safe-area-inset-left))",
+          paddingRight: "max(0.75rem, env(safe-area-inset-right))",
+          paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
+        }}
+      >
         {teamCol(s.leftColor, s.leftName, s.leftScore, "left")}
 
         <div
