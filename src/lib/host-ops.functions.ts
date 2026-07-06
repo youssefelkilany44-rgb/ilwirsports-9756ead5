@@ -10,13 +10,19 @@ import {
   sortByProfileCompleteness,
 } from "@/lib/profile-cache.server";
 
-async function assertHost(supabase: any, userId: string, sessionId: string) {
-  const { data, error } = await supabase
+async function assertHost(_supabase: any, userId: string, sessionId: string) {
+  // Authorization must not depend on RLS row visibility. Use the service-role
+  // admin client so a transient auth.uid() gap or read-replica lag can never
+  // masquerade as a 404. The host check runs in-code below.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const admin = supabaseAdmin as any;
+  const { data, error } = await admin
     .from("sessions")
     .select("id, host_id, title, start_at, capacity, fee_cents, currency, include_host")
     .eq("id", sessionId)
-    .single();
-  if (error || !data) throw new Error("Session not found");
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Session not found");
   if (data.host_id !== userId) throw new Error("Not the host");
   return data;
 }
