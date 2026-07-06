@@ -49,7 +49,6 @@ import { getArenaSportConfig, type ArenaSportConfig } from "@/lib/arena-sport-co
 import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
 import { brandedUrl } from "@/lib/routes";
 import { ShareLinkPreviewModal } from "@/components/share/ShareLinkPreviewModal";
-import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
 import {
   fmt,
   ensureAC,
@@ -59,6 +58,17 @@ import {
   ArenaCountdown,
   ArenaTeamName,
   ArenaScoreNumber,
+  ArenaMotionStyles,
+  ArenaMeshBackdrop,
+  ArenaMonogram,
+  ArenaAccentBar,
+  ArenaScoreGlow,
+  ArenaTeamEntrance,
+  ArenaVsFlourish,
+  ArenaShineText,
+  ArenaIgnitionWipe,
+  ArenaFinalEngraving,
+  ArenaPillarQuote,
 } from "@/lib/arena-engine";
 import { ArenaOfflineReadiness } from "@/components/arena/ArenaOfflineReadiness";
 
