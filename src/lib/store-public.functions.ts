@@ -72,11 +72,32 @@ export const getProductSeo = createServerFn({ method: "GET" })
         primaryMedia === "video"
           ? videoPoster ?? imgs[0]?.url ?? null
           : imgs[0]?.url ?? videoPoster ?? null;
+      // Reviews aggregate — REAL data only. Never fake a rating.
+      const { data: reviewRows } = await supabaseAdmin
+        .from("reviews")
+        .select("rating, body, created_at, profiles:user_id(display_name)")
+        .eq("product_id", (row as any).id)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      const reviews = (reviewRows ?? []) as any[];
+      const rating_count = reviews.length;
+      const rating_average =
+        rating_count > 0
+          ? Math.round((reviews.reduce((a, r) => a + (Number(r.rating) || 0), 0) / rating_count) * 10) / 10
+          : null;
+      const reviews_sample: ProductSeoReview[] = reviews.slice(0, 5).map((r) => ({
+        rating: Number(r.rating) || 0,
+        body: r.body ?? null,
+        author: r.profiles?.display_name ?? "ILWIR player",
+        created_at: r.created_at,
+      }));
+
       return {
         slug: row.slug,
         title: row.title,
         description: row.description ?? null,
         price_cents: row.price_cents ?? 0,
+        compare_at_price_cents: (row as any).compare_at_price_cents ?? null,
         currency: (row.currency ?? "MYR").toUpperCase(),
         image_url: shareImage,
         status: row.status ?? null,
@@ -89,6 +110,9 @@ export const getProductSeo = createServerFn({ method: "GET" })
         video_width: (row as any).video_width ?? null,
         video_height: (row as any).video_height ?? null,
         primary_media: primaryMedia,
+        rating_average,
+        rating_count,
+        reviews_sample,
       };
     } catch {
       return null;
