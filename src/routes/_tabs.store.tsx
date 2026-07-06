@@ -25,6 +25,7 @@ export const Route = createFileRoute("/_tabs/store")({
   }),
   component: () => (
     <FeatureGate feature="store">
+      <PromoBanner />
       <EarlyAccessGreeting />
       <div className="px-5 pt-4">
         <MembershipInlineBanner
