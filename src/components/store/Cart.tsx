@@ -335,6 +335,9 @@ export function Cart({ source, mode }: CartProps) {
             </div>
           )}
 
+          {/* CH1: GWP / Barakah progress — server-computed offer, honest thresholds */}
+          <GwpProgress state={gwpState} currency={currency} />
+
           <div className="sticky bottom-[calc(var(--bottom-nav-h)+0.75rem)] mt-5 space-y-2 rounded-2xl border border-gold/20 bg-gradient-to-b from-card to-[#02080a]/90 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md">
             {/* Free-shipping progress bar — threshold read from shipping_rates server-side */}
             <FreeShipBar
