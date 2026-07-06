@@ -367,7 +367,14 @@ function StaffArenaPage() {
       </header>
 
       {/* Main grid: clock centered, score columns flanking */}
-      <main className="grid flex-1 min-h-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 pb-3 sm:gap-6 sm:px-6 sm:pb-6 xl:gap-8 xl:px-10 xl:pb-8">
+      <main
+        className="grid flex-1 min-h-0 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] items-center px-3 pb-3 sm:px-6 sm:pb-6 xl:px-10 xl:pb-8 [column-gap:clamp(16px,3vw,64px)]"
+        style={{
+          paddingLeft: "max(0.75rem, env(safe-area-inset-left))",
+          paddingRight: "max(0.75rem, env(safe-area-inset-right))",
+          paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
+        }}
+      >
         {teamCol(s.leftColor, s.leftName, s.leftScore, "left")}
 
         <div
