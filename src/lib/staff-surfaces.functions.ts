@@ -73,7 +73,7 @@ export const getStaffUserDetail = createServerFn({ method: "POST" })
         .maybeSingle(),
       supabaseAdmin
         .from("memberships")
-        .select("tier, status, current_period_end, cycle")
+        .select("tier, status, period_end")
         .eq("user_id", data.userId)
         .order("created_at", { ascending: false })
         .limit(1)
@@ -94,7 +94,7 @@ export const getStaffUserDetail = createServerFn({ method: "POST" })
       suspendReason: (suspRes.data as any)?.reason ?? null,
       tier: (memRes.data as any)?.tier ?? "free",
       tierStatus: (memRes.data as any)?.status ?? null,
-      tierExpiresAt: (memRes.data as any)?.current_period_end ?? null,
+      tierExpiresAt: (memRes.data as any)?.period_end ?? null,
       isVerified: !!(profRes.data as any)?.is_verified,
       canOrganize: !!(profRes.data as any)?.can_organize,
       organizerApprovedAt: (profRes.data as any)?.organizer_approved_at ?? null,
@@ -126,17 +126,17 @@ export const getStaffLeagueDetail = createServerFn({ method: "POST" })
     if (seasonIds.length) {
       const { data: regs } = await supabaseAdmin
         .from("league_teams")
-        .select("id, season_id, payment_status")
+        .select("id, season_id, status, payment_ref")
         .in("season_id", seasonIds);
       entries = (regs ?? []).length;
+      const isPaid = (r: any) =>
+        r.status === "approved" || r.status === "active" || !!r.payment_ref;
       const paidIds = new Set(
-        (regs ?? [])
-          .filter((r: any) => r.payment_status === "paid")
-          .map((r: any) => r.season_id),
+        (regs ?? []).filter(isPaid).map((r: any) => r.season_id),
       );
       revenueCents = (seasons ?? []).reduce((sum: number, s: any) => {
         const paidInSeason = (regs ?? []).filter(
-          (r: any) => r.season_id === s.id && r.payment_status === "paid",
+          (r: any) => r.season_id === s.id && isPaid(r),
         ).length;
         return sum + paidInSeason * (s.entry_fee_cents ?? 0);
       }, 0);
@@ -277,11 +277,22 @@ export const getStaffOrderDetail = createServerFn({ method: "POST" })
 
     const { data: order } = await supabaseAdmin
       .from("orders")
-      .select("id, status, total_cents, currency, user_id, provider_ref, created_at")
+      .select("id, status, total_cents, currency, user_id, created_at")
       .eq("id", data.orderId)
       .maybeSingle();
 
-    const providerRef = (order as any)?.provider_ref ?? null;
+    // orders no longer stores provider_ref directly. Fall back to the
+    // associated payments row (created for this order) to look up the
+    // provider reference used by HitPay webhook events.
+    let providerRef: string | null = null;
+    const { data: pay } = await supabaseAdmin
+      .from("payments")
+      .select("provider_ref")
+      .eq("order_id", data.orderId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    providerRef = ((pay as any)?.provider_ref as string | null) ?? null;
     let events: any[] = [];
     if (providerRef) {
       const { data: ev } = await supabaseAdmin
@@ -562,7 +573,7 @@ export const getStaffClubDetail = createServerFn({ method: "POST" })
         .maybeSingle(),
       supabaseAdmin
         .from("club_membership_plans")
-        .select("id, price_cents, is_active")
+        .select("id, fee_cents, active")
         .eq("club_id", data.clubId),
       supabaseAdmin
         .from("club_members")
@@ -582,7 +593,7 @@ export const getStaffClubDetail = createServerFn({ method: "POST" })
           .eq("status", "active" as any);
         for (const m of mems ?? []) {
           const plan = (planRes.data ?? []).find((p: any) => p.id === (m as any).plan_id);
-          revenueCents += (plan as any)?.price_cents ?? 0;
+          revenueCents += (plan as any)?.fee_cents ?? 0;
         }
       }
     } catch {

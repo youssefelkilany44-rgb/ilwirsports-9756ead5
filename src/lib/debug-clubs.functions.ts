@@ -32,7 +32,7 @@ export const debugClubMembersForUser = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("club_members")
-      .select("club_id, role, created_at, clubs(name, slug)")
+      .select("club_id, role, joined_at, clubs(name, slug)")
       .eq("user_id", data.userId);
     if (error) throw new Error(error.message);
 

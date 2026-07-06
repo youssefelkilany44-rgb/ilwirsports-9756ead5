@@ -27,7 +27,7 @@ export const listMyDropoutSessions = createServerFn({ method: "POST" })
 
     const { data, error } = await supabase
       .from("session_participants")
-      .select("status, updated_at, session:session_id(id,title,status,start_at,end_at,sports(name,slug))")
+      .select("status, joined_at, moderated_at, session:session_id(id,title,status,start_at,end_at,sports(name,slug))")
       .eq("user_id", userId)
       .in("status", ["left", "kicked", "cancelled"]);
     if (error) throw error;
@@ -41,7 +41,7 @@ export const listMyDropoutSessions = createServerFn({ method: "POST" })
         start_at: r.session.start_at,
         end_at: r.session.end_at,
         my_status: r.status as "left" | "kicked" | "cancelled",
-        updated_at: r.updated_at,
+        updated_at: r.moderated_at ?? r.joined_at,
       }));
 
     const counts = {

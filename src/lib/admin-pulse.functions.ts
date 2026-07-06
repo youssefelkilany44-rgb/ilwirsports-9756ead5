@@ -119,7 +119,7 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
           .limit(50000),
         supabaseAdmin
           .from("profiles")
-          .select("id, display_name, username, city, created_at, onboarded, deletion_requested_at")
+          .select("id, display_name, username, city, created_at, onboarded")
           .gte("created_at", windowStart)
           .order("created_at", { ascending: false })
           .limit(limit),
@@ -161,9 +161,9 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
           .limit(limit * 4),
         supabaseAdmin
           .from("user_suspensions")
-          .select("id, user_id, reason, created_at, lifted_at")
-          .gte("created_at", windowStart)
-          .order("created_at", { ascending: false })
+          .select("id, user_id, reason, suspended_at, lifted_at")
+          .gte("suspended_at", windowStart)
+          .order("suspended_at", { ascending: false })
           .limit(limit),
       ]);
 
@@ -252,13 +252,13 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
     if (canSeeReports) {
       reportsRes = await supabaseAdmin
         .from("reports")
-        .select("id, reported_user_id, reporter_id, reason, created_at, status, target_type")
+        .select("id, reported_user_id:target_id, reporter_id, reason, created_at, status, target_type")
         .gte("created_at", windowStart)
         .order("created_at", { ascending: false })
         .limit(limit);
       const extraIds: string[] = [];
       for (const r of (reportsRes.data ?? []) as any[]) {
-        if (r.reported_user_id && eligible(r.reported_user_id) && !profileMap.has(r.reported_user_id)) {
+        if (r.target_type === "user" && r.reported_user_id && eligible(r.reported_user_id) && !profileMap.has(r.reported_user_id)) {
           extraIds.push(r.reported_user_id);
         }
       }
@@ -347,19 +347,9 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
         city: profile.city,
         severity: "info",
       });
-      if (p.deletion_requested_at) {
-        push({
-          id: `del:${p.id}`,
-          ts: p.deletion_requested_at,
-          source: "profiles.deletion_requested_at",
-          action: "Account closure requested",
-          user_id: p.id,
-          display_name: profile.display_name,
-          username: profile.username,
-          city: profile.city,
-          severity: "warn",
-        });
-      }
+      // Account closure requests moved to profiles_private.deletion_requested_at
+      // and are emitted from a separate rail; nothing to push here.
+
     }
 
     // Onboarding completed — immutable source, per-player one-shot.
@@ -511,7 +501,7 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       const profile = profileMap.get(s.user_id) ?? { display_name: null, username: null, city: null };
       push({
         id: `sus:${s.id}`,
-        ts: s.created_at,
+        ts: s.suspended_at,
         source: "user_suspensions",
         action: s.lifted_at ? "Suspension lifted" : "Suspension applied",
         user_id: s.user_id,
@@ -524,7 +514,9 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
     }
     if (canSeeReports) {
       for (const r of (reportsRes.data ?? []) as any[]) {
-        if (!r.reported_user_id) continue;
+        // Only report events targeting a user carry a valid user_id — other
+        // target_types (session, message, thread) don't populate the alias.
+        if (r.target_type !== "user" || !r.reported_user_id) continue;
         const profile = profileMap.get(r.reported_user_id) ?? { display_name: null, username: null, city: null };
         push({
           id: `rep:${r.id}`,

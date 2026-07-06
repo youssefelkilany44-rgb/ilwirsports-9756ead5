@@ -588,7 +588,7 @@ export const listUsers = createServerFn({ method: "GET" })
     await assertStaff(supabase, userId, ["admin", "moderator"]);
     let q = supabaseAdmin
       .from("profiles")
-      .select("id, display_name, username, avatar_url, location, created_at")
+      .select("id, display_name, username, avatar_url, city, created_at")
       .order("created_at", { ascending: false })
       .limit(100);
     if (data.search) q = q.ilike("display_name", `%${data.search}%`);
@@ -2371,12 +2371,12 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
               await import("@/lib/email/send.server");
             const { data: optRows } = await supabaseAdmin
               .from("profiles_private")
-              .select("user_id, notif_reversal_failure_email")
-              .in("user_id", recipients);
+              .select("id, notif_reversal_failure_email")
+              .in("id", recipients);
             const optedOut = new Set(
               (optRows ?? [])
                 .filter((r: any) => r.notif_reversal_failure_email === false)
-                .map((r: any) => r.user_id as string),
+                .map((r: any) => r.id as string),
             );
             const targets = recipients.filter((uid: string) => !optedOut.has(uid));
             for (const uid of targets) {
