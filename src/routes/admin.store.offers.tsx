@@ -150,40 +150,9 @@ function PerformanceCard({ data, loading }: { data: any; loading: boolean }) {
       )}
 
       {data.recent_evaluations?.length > 0 && (
-        <div className="mt-6">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
-            Recent offer evaluations (audit)
-          </p>
-          <div className="mt-2 max-h-64 overflow-y-auto">
-            <table className="w-full text-xs">
-              <thead className="text-mist">
-                <tr>
-                  <th className="p-1 text-left">When</th>
-                  <th className="p-1 text-left">Src</th>
-                  <th className="p-1 text-right">Subtotal</th>
-                  <th className="p-1 text-center">GWP hit</th>
-                  <th className="p-1 text-right">Barakah</th>
-                  <th className="p-1 text-right">Volume disc.</th>
-                  <th className="p-1 text-left">Gift variant</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.recent_evaluations.map((e: any) => (
-                  <tr key={e.id} className="border-t border-white/5">
-                    <td className="p-1">{new Date(e.created_at).toLocaleString()}</td>
-                    <td className="p-1">{e.source}</td>
-                    <td className="p-1 text-right font-mono">{formatMoney(e.subtotal_cents)}</td>
-                    <td className="p-1 text-center">{e.gwp_reached ? "✓" : "—"}</td>
-                    <td className="p-1 text-right font-mono">{formatMoney(e.barakah_cents)}</td>
-                    <td className="p-1 text-right font-mono">{formatMoney(e.volume_discount_cents)}</td>
-                    <td className="p-1 font-mono text-[10px] text-mist">{e.gwp_gift_variant_id ? e.gwp_gift_variant_id.slice(0, 8) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <EvaluationsTable rows={data.recent_evaluations} />
       )}
+
     </div>
   );
 }
@@ -342,7 +311,14 @@ function GwpSection({
                 ))}
               </select>
             </Field>
+            <GiftStockWarning
+              variants={variants}
+              pinnedId={form.gift_variant_id ?? null}
+              rotation={form.gift_variant_rotation ?? []}
+              orderIdSeedHint={form.id ?? ""}
+            />
           </>
+
         ) : (
           <Field label="Barakah contribution (cents)">
             <Input
@@ -681,3 +657,180 @@ function bannerDefaults(b: any) {
 
 // keep imports in one place for readability
 void useQueryClient;
+
+/**
+ * Admin warning UI — surfaces when the pinned free-gift variant is out of
+ * stock and shows the rotation candidate that checkout will fall back to
+ * (deterministic pool[seed % pool.length]; here we show the first in-stock
+ * pool member as an example fallback so admins can act before customers hit
+ * checkout).
+ */
+/**
+ * Filterable + sortable recent-evaluations audit table. All filtering is
+ * client-side over the rows returned by the server; the server already
+ * guards reads with has_role(admin) + RESTRICTIVE RLS.
+ */
+function EvaluationsTable({ rows }: { rows: any[] }) {
+  const [offerId, setOfferId] = useState("");
+  const [orderId, setOrderId] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [outcome, setOutcome] = useState<"any" | "gift_hit" | "barakah" | "volume">("any");
+  const [sortKey, setSortKey] = useState<"created_at" | "subtotal_cents" | "barakah_cents" | "volume_discount_cents">("created_at");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+
+  const filtered = useMemo(() => {
+    const fromMs = from ? new Date(from).getTime() : -Infinity;
+    const toMs = to ? new Date(to).getTime() + 86_400_000 : Infinity;
+    const list = rows.filter((e: any) => {
+      if (offerId && !(e.gwp_offer_id ?? "").includes(offerId.trim())) return false;
+      if (orderId && !(e.order_id ?? "").includes(orderId.trim())) return false;
+      const t = new Date(e.created_at).getTime();
+      if (t < fromMs || t > toMs) return false;
+      if (outcome === "gift_hit" && !e.gwp_reached) return false;
+      if (outcome === "barakah" && !(Number(e.barakah_cents) > 0)) return false;
+      if (outcome === "volume" && !(Number(e.volume_discount_cents) > 0)) return false;
+      return true;
+    });
+    list.sort((a: any, b: any) => {
+      const av = sortKey === "created_at" ? new Date(a.created_at).getTime() : Number(a[sortKey] ?? 0);
+      const bv = sortKey === "created_at" ? new Date(b.created_at).getTime() : Number(b[sortKey] ?? 0);
+      return sortDir === "asc" ? av - bv : bv - av;
+    });
+    return list;
+  }, [rows, offerId, orderId, from, to, outcome, sortKey, sortDir]);
+
+  const th = (key: typeof sortKey, label: string, align: "left" | "right" | "center" = "left") => (
+    <th
+      className={`p-1 text-${align} cursor-pointer select-none hover:text-pearl`}
+      onClick={() => {
+        if (sortKey === key) setSortDir(sortDir === "asc" ? "desc" : "asc");
+        else { setSortKey(key); setSortDir("desc"); }
+      }}
+    >
+      {label}{sortKey === key ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
+    </th>
+  );
+
+  return (
+    <div className="mt-6">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
+        Recent offer evaluations (audit) — {filtered.length}/{rows.length}
+      </p>
+      <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-5">
+        <Input placeholder="Offer id contains…" value={offerId} onChange={(e) => setOfferId(e.target.value)} />
+        <Input placeholder="Order id contains…" value={orderId} onChange={(e) => setOrderId(e.target.value)} />
+        <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <select
+          className="rounded-md border border-emerald-900/40 bg-black/60 px-2 py-1 text-xs text-pearl"
+          value={outcome}
+          onChange={(e) => setOutcome(e.target.value as any)}
+        >
+          <option value="any">Any outcome</option>
+          <option value="gift_hit">GWP hit only</option>
+          <option value="barakah">Barakah &gt; 0</option>
+          <option value="volume">Volume disc. &gt; 0</option>
+        </select>
+      </div>
+      <div className="mt-2 max-h-64 overflow-y-auto">
+        <table className="w-full text-xs">
+          <thead className="text-mist">
+            <tr>
+              {th("created_at", "When")}
+              <th className="p-1 text-left">Src</th>
+              {th("subtotal_cents", "Subtotal", "right")}
+              <th className="p-1 text-center">GWP hit</th>
+              {th("barakah_cents", "Barakah", "right")}
+              {th("volume_discount_cents", "Volume disc.", "right")}
+              <th className="p-1 text-left">Gift variant</th>
+              <th className="p-1 text-left">Order</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((e: any) => (
+              <tr key={e.id} className="border-t border-white/5">
+                <td className="p-1">{new Date(e.created_at).toLocaleString()}</td>
+                <td className="p-1">{e.source}</td>
+                <td className="p-1 text-right font-mono">{formatMoney(e.subtotal_cents)}</td>
+                <td className="p-1 text-center">{e.gwp_reached ? "✓" : "—"}</td>
+                <td className="p-1 text-right font-mono">{formatMoney(e.barakah_cents)}</td>
+                <td className="p-1 text-right font-mono">{formatMoney(e.volume_discount_cents)}</td>
+                <td className="p-1 font-mono text-[10px] text-mist">{e.gwp_gift_variant_id ? e.gwp_gift_variant_id.slice(0, 8) : "—"}</td>
+                <td className="p-1 font-mono text-[10px] text-mist">{e.order_id ? e.order_id.slice(0, 8) : "—"}</td>
+              </tr>
+            ))}
+            {filtered.length === 0 && (
+              <tr><td colSpan={8} className="p-3 text-center text-mist">No rows match the filters.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function GiftStockWarning({
+
+  variants,
+  pinnedId,
+  rotation,
+  orderIdSeedHint,
+}: {
+  variants: any[];
+  pinnedId: string | null;
+  rotation: string[];
+  orderIdSeedHint?: string;
+}) {
+  if (!variants.length) return null;
+  const byId = new Map(variants.map((v) => [v.id, v]));
+  const pinned = pinnedId ? byId.get(pinnedId) : null;
+  const pinnedOOS = !!pinned && (pinned.stock ?? 0) <= 0;
+  const rotationInStock = rotation
+    .map((id) => byId.get(id))
+    .filter((v) => v && (v.stock ?? 0) > 0) as any[];
+  const cheapestInStock = variants
+    .filter((v) => (v.stock ?? 0) > 0)
+    .sort((a, b) => (a.price_cents ?? 0) - (b.price_cents ?? 0))[0];
+
+  if (!pinnedOOS && rotation.length === 0) return null;
+  const fallback =
+    (rotationInStock[0] && {
+      label: `rotation → ${[rotationInStock[0].size, rotationInStock[0].color].filter(Boolean).join(" / ") || rotationInStock[0].id.slice(0, 8)}`,
+      source: "rotation",
+    }) ||
+    (cheapestInStock && {
+      label: `cheapest in-stock → ${[cheapestInStock.size, cheapestInStock.color].filter(Boolean).join(" / ") || cheapestInStock.id.slice(0, 8)}`,
+      source: "auto",
+    }) ||
+    null;
+
+  if (!pinnedOOS && rotation.length > 0 && rotationInStock.length === rotation.length) {
+    return (
+      <div className="md:col-span-2 rounded-lg border border-emerald-900/30 bg-emerald-900/10 p-3 text-[11px] text-emerald-200">
+        Rotation pool healthy · {rotationInStock.length} variants in stock.
+      </div>
+    );
+  }
+
+  return (
+    <div className="md:col-span-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-[12px] text-amber-100">
+      <p className="font-semibold">
+        {pinnedOOS
+          ? "⚠ Pinned free-gift variant is out of stock"
+          : "⚠ Some rotation variants are out of stock"}
+      </p>
+      <p className="mt-1 text-amber-100/80">
+        Checkout will fall back to:{" "}
+        <b>{fallback ? fallback.label : "no in-stock candidate — free gift will NOT be added"}</b>
+        {orderIdSeedHint ? " (rotation pick is deterministic per order id)." : "."}
+      </p>
+      {rotation.length > 0 && (
+        <p className="mt-1 text-[11px] text-amber-100/70">
+          In stock in rotation: {rotationInStock.length} / {rotation.length}
+        </p>
+      )}
+    </div>
+  );
+}
+

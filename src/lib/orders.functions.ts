@@ -440,7 +440,11 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
             }
           }
           if (variantId) {
-            await supabase.from("order_items").insert({
+            // Idempotent: unique partial index on order_items
+            // (order_id, variant_id) WHERE unit_price_cents=0 AND
+            // product_title LIKE '🎁 Free gift:%' prevents duplicate rows
+            // when checkout is retried for the same order+gift variant.
+            const { error: giftErr } = await supabase.from("order_items").insert({
               order_id: order.id,
               variant_id: variantId,
               quantity: 1,
@@ -448,12 +452,16 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
               product_title: `🎁 Free gift: ${variantTitle}`,
               variant_label: variantLabel,
             });
+            if (giftErr && !/duplicate key|unique/i.test(giftErr.message)) {
+              throw new Error(giftErr.message);
+            }
             await supabase
               .from("orders")
               .update({ gwp_offer_id: offer.id })
               .eq("id", order.id);
             evalRow.gwp_gift_variant_id = variantId;
           }
+
         } else if (offer.reward_type === "barakah") {
           const amount = Number(offer.barakah_amount_cents ?? 0);
           if (amount > 0) {
@@ -487,12 +495,21 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       evalRow.context = { ...evalRow.context, error: (e as Error).message };
     }
 
-    // Best-effort audit row for admin troubleshooting.
+    // Best-effort audit row for admin troubleshooting. Idempotent on
+    // (order_id, idempotency_key) so a checkout replay for the same order
+    // never appends a duplicate audit row.
     try {
-      await supabaseAdmin.from("store_offer_evaluations").insert(evalRow);
+      evalRow.idempotency_key = `checkout:${order.id}`;
+      await supabaseAdmin
+        .from("store_offer_evaluations")
+        .upsert(evalRow, {
+          onConflict: "order_id,idempotency_key",
+          ignoreDuplicates: true,
+        });
     } catch {
       /* audit failures never block checkout */
     }
+
 
 
     // Clear cart
