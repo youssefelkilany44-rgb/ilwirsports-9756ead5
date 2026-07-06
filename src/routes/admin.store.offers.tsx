@@ -342,7 +342,14 @@ function GwpSection({
                 ))}
               </select>
             </Field>
+            <GiftStockWarning
+              variants={variants}
+              pinnedId={form.gift_variant_id ?? null}
+              rotation={form.gift_variant_rotation ?? []}
+              orderIdSeedHint={form.id ?? ""}
+            />
           </>
+
         ) : (
           <Field label="Barakah contribution (cents)">
             <Input
