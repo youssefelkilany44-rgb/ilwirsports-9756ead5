@@ -145,7 +145,7 @@ export const setArenaConfig = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     const isPro = hostHasProArena(meta, data.session_id);
     await ensureStateRow(supabase, data.session_id, userId);
@@ -213,7 +213,7 @@ export const startClock = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await ensureStateRow(supabase, data.session_id, userId);
     const { data: cur } = await supabase
       .from("session_match_state")
@@ -254,7 +254,7 @@ export const pauseClock = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await ensureStateRow(supabase, data.session_id, userId);
     const { data: cur } = await supabase
       .from("session_match_state")
@@ -299,7 +299,7 @@ export const resumeClock = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const { data: cur } = await supabase
       .from("session_match_state")
       .select("started_at_ms,accumulated_paused_ms,status")
@@ -333,7 +333,7 @@ export const resetClock = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const { error } = await supabase
       .from("session_match_state")
       .update({
@@ -361,7 +361,7 @@ export const adjustScore = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const col = data.side === "left" ? "left_score" : "right_score";
     const { data: cur } = await supabase
       .from("session_match_state")
@@ -395,7 +395,7 @@ export const endGameAndRotate = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await ensureStateRow(supabase, data.session_id, userId);
     const { data: cur } = await supabase
       .from("session_match_state")
@@ -506,7 +506,7 @@ export const appointScorekeeper = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
     if (!hostHasProArena(meta, data.session_id)) {
@@ -554,7 +554,7 @@ export const removeScorekeeper = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
     const { error } = await supabase
@@ -573,7 +573,7 @@ export const getArenaState = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     const isHost = meta.host_id === userId;
 
@@ -722,7 +722,7 @@ export const startProArenaTrial = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
     if (hasPerk(meta.host_tier, "arena.proMode")) {
@@ -764,7 +764,7 @@ export const recordGoal = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await ensureStateRow(supabase, data.session_id, userId);
     const meta = await loadSessionMeta(supabase, data.session_id);
     const isPro = hostHasProArena(meta, data.session_id);
@@ -816,7 +816,7 @@ export const undoLastGoal = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await ensureStateRow(supabase, data.session_id, userId);
     const { data: cur } = await supabase
       .from("session_match_state")
@@ -861,7 +861,7 @@ export const setGameMvp = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase } = context as any;
+    const { supabase } = context;
     const { error } = await supabase
       .from("session_game_log")
       .update({ mvp_user_id: data.mvp_user_id })
@@ -882,7 +882,7 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
 
@@ -1252,7 +1252,7 @@ export const getArenaMatchRecords = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase } = context as any;
+    const { supabase } = context;
 
     const [{ data: games }, { data: goals }, { data: state }, { data: members }, { data: teams }] = await Promise.all([
       supabase
@@ -1402,7 +1402,7 @@ export const editGameRecord = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
     const { data: state } = await supabase
@@ -1490,7 +1490,7 @@ export const reopenGame = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
     const { data: state } = await supabase
