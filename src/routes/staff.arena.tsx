@@ -310,8 +310,23 @@ function StaffArenaPage() {
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-[60] flex flex-col bg-black text-white select-none"
+      className="relative fixed inset-0 z-[60] flex flex-col bg-black text-white select-none"
     >
+      {/* PASS 2 — shared motion styles + luxe mesh backdrop + one-shot
+          ignition wipe on Start (deduped by game count). */}
+      <ArenaMotionStyles />
+      <ArenaMeshBackdrop
+        leftColor={s.leftColor}
+        rightColor={s.rightColor}
+        reducedMotion={false}
+      />
+      <ArenaIgnitionWipe
+        triggerKey={running ? s.game : null}
+        color={s.leftColor}
+        reducedMotion={false}
+        soundOn={s.soundOn}
+        volume={s.volume}
+      />
       {/* Header */}
       <header className="flex items-center gap-2 px-3 py-2 sm:px-5">
         <Link
