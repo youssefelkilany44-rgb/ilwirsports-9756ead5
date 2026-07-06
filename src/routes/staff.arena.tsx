@@ -20,7 +20,15 @@ import {
   RotateCcw, Megaphone, MicOff, Bell,
 } from "lucide-react";
 import { requireStaffClient } from "@/lib/require-staff-client";
-import { fmt, ensureAC, fireBuzzer, ArenaDigits, type BuzzerKind } from "@/lib/arena-engine";
+import {
+  fmt,
+  ensureAC,
+  fireBuzzer,
+  ArenaDigits,
+  ArenaTeamName,
+  ArenaScoreNumber,
+  type BuzzerKind,
+} from "@/lib/arena-engine";
 import {
   useArenaAnnouncer,
   loadAnnouncerEnabled,
