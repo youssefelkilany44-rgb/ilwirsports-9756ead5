@@ -112,6 +112,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 /* ─────────────────────────────── component ─────────────────────────────── */
 function StaffArenaPage() {
   const [s, setS] = useState<StaffArenaState>(() => loadState());
+  const { reduced: reducedMotion } = useMotionPreference();
   useEffect(() => { saveState(s); }, [s]);
 
   const patch = useCallback((p: Partial<StaffArenaState>) => setS((cur) => ({ ...cur, ...p })), []);
