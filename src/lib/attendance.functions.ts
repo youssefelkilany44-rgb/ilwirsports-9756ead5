@@ -170,11 +170,11 @@ async function runScan(
     };
   }
 
-  const { data: sess } = await supabase
-    .from("sessions")
-    .select("host_id, title, start_at, end_at, status")
-    .eq("id", sessionId)
-    .single();
+  const sess = await readSessionForAuthz(
+    sessionId,
+    "host_id, title, start_at, end_at, status",
+  );
+
   if (!sess || sess.host_id !== userId) {
     return {
       ok: false,
@@ -279,12 +279,12 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: sess } = await supabase
-      .from("sessions")
-      .select("id, fee_cents, host_id, start_at, end_at")
-      .eq("id", data.session_id)
-      .single();
+    const sess = await readSessionForAuthz(
+      data.session_id,
+      "id, fee_cents, host_id, start_at, end_at",
+    );
     if (!sess) throw new Error("Session not found");
+
 
     const { data: part } = await supabase
       .from("session_participants")
@@ -459,11 +459,11 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
       };
     }
 
-    const { data: sess } = await supabase
-      .from("sessions")
-      .select("host_id, status, end_at")
-      .eq("id", data.session_id)
-      .single();
+    const sess = await readSessionForAuthz(
+      data.session_id,
+      "host_id, status, end_at",
+    );
+
     if (!sess || sess.host_id !== userId) {
       return {
         ok: false as const,
@@ -647,12 +647,12 @@ export const listAttendance = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: sess } = await supabase
-      .from("sessions")
-      .select("host_id, capacity")
-      .eq("id", data.session_id)
-      .single();
+    const sess = await readSessionForAuthz(
+      data.session_id,
+      "host_id, capacity",
+    );
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+
 
     const { data: parts } = await supabase
       .from("session_participants")
@@ -699,12 +699,12 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: sess } = await supabase
-      .from("sessions")
-      .select("host_id, title, start_at")
-      .eq("id", data.session_id)
-      .single();
+    const sess = await readSessionForAuthz(
+      data.session_id,
+      "host_id, title, start_at",
+    );
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+
 
     const { data: parts } = await supabase
       .from("session_participants")
