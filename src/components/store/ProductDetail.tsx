@@ -554,6 +554,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           {/* === CH2: real early-access countdown === */}
           <EarlyAccessCountdown untilIso={(product as any).early_access_until ?? null} />
 
+          {/* CH2: volume tier ladder — server-computed at checkout */}
+          <VolumeTierLadder productId={product.id} currency={product.currency ?? "MYR"} />
+
+
+
 
 
           {variants.length > 0 && (
