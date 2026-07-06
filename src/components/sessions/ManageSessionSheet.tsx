@@ -1194,9 +1194,10 @@ function VenueView({
       onDone();
     },
     onError: (e: any) => {
-      const msg = e?.message ?? "Couldn't save venue — try again";
-      setSaveError(msg);
-      toast.error(msg);
+      console.error("[manage-session] venue save error", e);
+      const f = friendlyError(e, "save the venue");
+      setSaveError(f.description);
+      toast.error(f.title, { description: f.description });
     },
 
   });
