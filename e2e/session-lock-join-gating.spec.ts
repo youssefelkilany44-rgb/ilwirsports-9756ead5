@@ -17,7 +17,7 @@
  * Skips when either fixture set is missing.
  */
 import { test, expect, type Page } from "@playwright/test";
-import { LOCK_REASONS } from "../src/lib/session-lock-copy";
+const LOCKED_JOIN_COPY = /session is locked|joins are locked|joins? locked/i;
 
 const HOST_EMAIL = process.env.TEST_HOST_EMAIL;
 const HOST_PASSWORD = process.env.TEST_HOST_PASSWORD;
