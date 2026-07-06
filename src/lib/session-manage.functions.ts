@@ -12,6 +12,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { LOCK_REASONS } from "@/lib/session-lock-copy";
 
 
+const HOST_SESSION_SELECT =
+  "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_id, venue_name, venue_address, venue_city, venue_type, lat, lng, description, min_skill, joins_locked, status, game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access";
+
 type Priority = "low" | "medium" | "high";
 type Change = {
   field: string;
@@ -21,17 +24,49 @@ type Change = {
   priority: Priority;
 };
 
+function hostGuardMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (message === "NOT_HOST") return "Only the session host can manage joins.";
+  if (message === "SESSION_NOT_FOUND") return "This session is no longer available.";
+  return message || "Could not verify host access.";
+}
+
 async function assertHost(supabase: any, userId: string, sessionId: string) {
   const { data, error } = await supabase
     .from("sessions")
-    .select(
-      "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_id, venue_name, venue_address, venue_city, venue_type, lat, lng, description, min_skill, joins_locked, status, game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access",
-    )
+    .select(HOST_SESSION_SELECT)
     .eq("id", sessionId)
-    .single();
-  if (error || !data) throw new Error("Session not found");
-  if (data.host_id !== userId) throw new Error("Not the host");
-  return data;
+    .maybeSingle();
+
+  let row = data;
+
+  // Host actions must not fail closed just because the caller-scoped read hit
+  // a transient RLS/session visibility race. Re-read with the trusted server
+  // client, then still enforce `host_id === userId` before returning anything.
+  if (error || !row) {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: adminRow, error: adminError } = await supabaseAdmin
+        .from("sessions")
+        .select(HOST_SESSION_SELECT)
+        .eq("id", sessionId)
+        .maybeSingle();
+      if (adminError) throw adminError;
+      row = adminRow as typeof data;
+    } catch (fallbackError) {
+      console.error("[session-manage] host assertion fallback failed", {
+        sessionId,
+        userId,
+        scopedError: error?.message ?? null,
+        fallbackError:
+          fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
+      });
+    }
+  }
+
+  if (!row) throw new Error("SESSION_NOT_FOUND");
+  if (row.host_id !== userId) throw new Error("NOT_HOST");
+  return row;
 }
 
 function fmtTime(iso: string | null | undefined) {
