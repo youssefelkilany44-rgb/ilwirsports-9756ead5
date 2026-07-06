@@ -985,7 +985,7 @@ export function SessionInvitesSection({
             Couldn't load your invites
           </p>
           <p className="mt-1 text-[10px] text-mist line-clamp-2">
-            {error instanceof Error ? error.message : "Network or server hiccup. Try again."}
+            Something went wrong. Please try again.
           </p>
           <button
             type="button"
