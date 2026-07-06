@@ -379,8 +379,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     meta.benefits === undefined
       ? DEFAULT_BENEFITS.map((b) => ({ icon: b.icon, label: b.label }))
       : authoredBenefits.map((label) => ({ icon: iconFor(label), label }));
-  const isLimited =
-    Boolean(meta?.limited) || (product.status ?? "").toLowerCase() === "limited";
+  // (Legacy `isLimited` removed — the storefront now uses honest, server-
+  // computed badges from `product.badges` (see @/lib/store-badges).)
   const reveal = reduced
     ? { initial: false, animate: { opacity: 1, y: 0 } }
     : {
