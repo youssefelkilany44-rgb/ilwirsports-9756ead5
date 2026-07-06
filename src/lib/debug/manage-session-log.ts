@@ -95,10 +95,14 @@ export function installManageSessionHydrationProbe(source: string) {
     }).join(" ");
 
     const isHydrationWarning = /hydration|hydrated|server rendered HTML/i.test(text);
+    const diffLines = text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => /^[+-]\s/.test(line));
     const isDevSourceOnlyMismatch =
       isHydrationWarning &&
-      /data-tsd-source/i.test(text) &&
-      !/className|style=|children|text content|aria-|href=|src=|disabled=|data-session-lock-button/i.test(text);
+      diffLines.length > 0 &&
+      diffLines.every((line) => /^[-+]\s+data-tsd-source=/.test(line) || /^[-+]\s+data-?$/.test(line));
 
     if (isDevSourceOnlyMismatch) {
       const route = window.location.pathname;
