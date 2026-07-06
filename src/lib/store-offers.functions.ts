@@ -491,6 +491,60 @@ export const getOffersPerformance = createServerFn({ method: "GET" })
       : 0;
     const gwpAboveRate = orders > 0 && threshold ? above / orders : 0;
     const barakahRows = (ledgerRes.data ?? []) as any[];
+
+    // Banner performance (windowed by each banner's own dates).
+    const { data: banners } = await supabaseAdmin
+      .from("store_promo_banners")
+      .select("id, headline, starts_at, ends_at, active")
+      .order("starts_at", { ascending: false })
+      .limit(10);
+    const bannerPerf: any[] = [];
+    for (const b of (banners ?? []) as any[]) {
+      const [impRes, clickRes, ordRes] = await Promise.all([
+        supabaseAdmin
+          .from("store_banner_events")
+          .select("id", { count: "exact", head: true })
+          .eq("banner_id", b.id)
+          .eq("event", "impression"),
+        supabaseAdmin
+          .from("store_banner_events")
+          .select("id", { count: "exact", head: true })
+          .eq("banner_id", b.id)
+          .eq("event", "click"),
+        supabaseAdmin
+          .from("store_events")
+          .select("amount_cents")
+          .eq("event", "payment_success")
+          .gte("created_at", b.starts_at)
+          .lte("created_at", b.ends_at),
+      ]);
+      const winRows = (ordRes.data ?? []) as any[];
+      const winOrders = winRows.length;
+      const winRevenue = winRows.reduce((a, r) => a + (Number(r.amount_cents) || 0), 0);
+      const winAov = winOrders > 0 ? Math.round(winRevenue / winOrders) : 0;
+      bannerPerf.push({
+        id: b.id,
+        headline: b.headline,
+        starts_at: b.starts_at,
+        ends_at: b.ends_at,
+        active: b.active,
+        impressions: impRes.count ?? 0,
+        clicks: clickRes.count ?? 0,
+        ctr: (impRes.count ?? 0) > 0 ? (clickRes.count ?? 0) / (impRes.count ?? 1) : 0,
+        orders_in_window: winOrders,
+        revenue_in_window_cents: winRevenue,
+        aov_in_window_cents: winAov,
+        aov_lift_vs_baseline: aov > 0 ? (winAov - aov) / aov : 0,
+      });
+    }
+
+    // Recent evaluation audit (last 25).
+    const { data: evals } = await supabaseAdmin
+      .from("store_offer_evaluations")
+      .select("id, created_at, source, subtotal_cents, gwp_offer_id, gwp_reached, gwp_gift_variant_id, barakah_cents, volume_discount_cents, applied_tiers, order_id, cart_id")
+      .order("created_at", { ascending: false })
+      .limit(25);
+
     return {
       window_days: 60,
       orders,
@@ -502,5 +556,7 @@ export const getOffersPerformance = createServerFn({ method: "GET" })
       barakah_contributions: barakahRows.length,
       barakah_total_cents: barakahRows.reduce((a, r) => a + (Number(r.amount_cents) || 0), 0),
       recent_barakah: barakahRows.slice(0, 20),
+      banner_performance: bannerPerf,
+      recent_evaluations: evals ?? [],
     };
   });
