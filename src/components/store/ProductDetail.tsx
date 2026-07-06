@@ -42,6 +42,8 @@ import { WishlistButton } from "./WishlistButton";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
+import { BADGE_CLASS, BADGE_LABEL, type ProductBadge } from "@/lib/store-badges";
+import { Link } from "@tanstack/react-router";
 
 // Free-shipping threshold in cents (mirrors the fallback in Cart.tsx).
 // Server-side shipping_rates still govern the actual cart math; this is
