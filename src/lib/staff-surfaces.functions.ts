@@ -94,7 +94,7 @@ export const getStaffUserDetail = createServerFn({ method: "POST" })
       suspendReason: (suspRes.data as any)?.reason ?? null,
       tier: (memRes.data as any)?.tier ?? "free",
       tierStatus: (memRes.data as any)?.status ?? null,
-      tierExpiresAt: (memRes.data as any)?.current_period_end ?? null,
+      tierExpiresAt: (memRes.data as any)?.period_end ?? null,
       isVerified: !!(profRes.data as any)?.is_verified,
       canOrganize: !!(profRes.data as any)?.can_organize,
       organizerApprovedAt: (profRes.data as any)?.organizer_approved_at ?? null,
