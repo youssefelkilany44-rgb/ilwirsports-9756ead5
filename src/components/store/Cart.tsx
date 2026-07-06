@@ -178,6 +178,24 @@ export function Cart({ source, mode }: CartProps) {
   })();
   const level = rewards.data?.level ?? 0;
 
+  // STORE PASS H — GWP + volume tier offers, evaluated purely from the
+  // current cart. The order-creation server fn re-computes authoritatively.
+  const fetchOffers = useServerFn(getStoreOffersPublic);
+  const offers = useQuery({
+    queryKey: ["store-offers"],
+    queryFn: () => fetchOffers(),
+    staleTime: 60_000,
+  });
+  const cartLinesForOffers = (data?.items ?? []).map((it) => ({
+    product_id: it.product.id,
+    product_title: it.product.title,
+    quantity: it.quantity,
+    line_cents: it.line_cents,
+  }));
+  const gwpState = computeGwpState(data?.subtotal_cents ?? 0, offers.data?.gwp ?? null);
+  const volumeState = computeVolumeDiscount(cartLinesForOffers, offers.data?.tiers ?? []);
+
+
   const updateMut = useMutation({
     mutationFn: async (v: { id: string; quantity: number }) => {
       if (source === "preview") return previewUpdate({ data: v });
