@@ -56,20 +56,14 @@ export function useBadgeSettings() {
   });
 
   useEffect(() => {
-    const ch = createSafeChannel("badge-settings");
-    if (!ch) return;
-    ch.on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "feature_flags" },
-      () => qc.invalidateQueries({ queryKey: ["badge-settings"] }),
-    ).subscribe();
-    return () => {
-      try {
-        supabase.removeChannel(ch);
-      } catch {
-        /* noop */
-      }
-    };
+    const cleanup = createSafeChannel("badge-settings", (ch) =>
+      ch.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "feature_flags" },
+        () => qc.invalidateQueries({ queryKey: ["badge-settings"] }),
+      ),
+    );
+    return cleanup;
   }, [qc]);
 
   return query.data ?? DEFAULTS;
