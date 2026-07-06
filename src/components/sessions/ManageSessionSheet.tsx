@@ -486,6 +486,8 @@ function MenuView({
 
   return (
     <>
+      <LatestUpdateSummary session={session} />
+
       {(session.venue_name || venueCity.city) && (
         <div className="mb-2 flex items-center gap-2 rounded-2xl border border-border/60 bg-card/40 px-3 py-2 text-[12px] text-mist">
           <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-glow" />
