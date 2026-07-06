@@ -129,10 +129,12 @@ function scanFile(path, tables) {
     if (!cols) continue; // unknown table (view, RPC target, dynamic) — skip
 
     const check = (col, kind) => {
-      if (!cols.has(col)) {
-        const lineNo = src.slice(0, start).split("\n").length;
-        findings.push({ file: relative(ROOT, path), line: lineNo, table, column: col, kind });
-      }
+      if (cols.has(col)) return;
+      // Skip if `col` is itself a known public table — that's a FK-relationship
+      // expansion in a select (e.g. `sessions(*)`), not a column on `table`.
+      if (kind === "select" && tables.has(col)) return;
+      const lineNo = src.slice(0, start).split("\n").length;
+      findings.push({ file: relative(ROOT, path), line: lineNo, table, column: col, kind });
     };
 
     for (const sm of chunk.matchAll(SELECT_RE)) {
