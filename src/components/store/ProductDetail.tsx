@@ -1475,14 +1475,6 @@ function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
 // CH2 — Volume tier ladder (PDP)
 // ============================================================
 function VolumeTierLadder({ productId, currency }: { productId: string; currency: string }) {
-  // Local imports keep this component tree-shakable when unused.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { useQuery } = require("@tanstack/react-query") as typeof import("@tanstack/react-query");
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { useServerFn } = require("@tanstack/react-start") as typeof import("@tanstack/react-start");
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { getVolumeTiersForProduct } = require("@/lib/store-offers.functions") as typeof import("@/lib/store-offers.functions");
-
   const fetchTiers = useServerFn(getVolumeTiersForProduct);
   const { data } = useQuery({
     queryKey: ["volume-tiers", productId],
