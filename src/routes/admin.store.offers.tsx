@@ -301,13 +301,48 @@ function GwpSection({
         </Field>
 
         {form.reward_type === "product" ? (
-          <Field label="Gift product ID (uuid)">
-            <Input
-              value={form.gift_product_id ?? ""}
-              onChange={(e) => setForm({ ...form, gift_product_id: e.target.value })}
-              placeholder="Product uuid"
-            />
-          </Field>
+          <>
+            <Field label="Gift product ID (uuid)">
+              <Input
+                value={form.gift_product_id ?? ""}
+                onChange={(e) => setForm({ ...form, gift_product_id: e.target.value })}
+                placeholder="Product uuid"
+              />
+            </Field>
+            <Field label="Pin specific variant (optional)">
+              <select
+                className="w-full rounded-md border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-pearl disabled:opacity-50"
+                value={form.gift_variant_id ?? ""}
+                onChange={(e) => setForm({ ...form, gift_variant_id: e.target.value || null })}
+                disabled={variants.length === 0}
+              >
+                <option value="">Auto — cheapest in-stock variant</option>
+                {variants.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {[v.size, v.color].filter(Boolean).join(" / ") || v.id.slice(0, 8)} · stock {v.stock}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Rotation pool (hold ⌘/Ctrl to multi-select)">
+              <select
+                multiple
+                className="h-28 w-full rounded-md border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-pearl disabled:opacity-50"
+                value={form.gift_variant_rotation ?? []}
+                onChange={(e) => {
+                  const picks = Array.from(e.target.selectedOptions).map((o) => o.value);
+                  setForm({ ...form, gift_variant_rotation: picks });
+                }}
+                disabled={variants.length === 0}
+              >
+                {variants.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {[v.size, v.color].filter(Boolean).join(" / ") || v.id.slice(0, 8)} · stock {v.stock}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </>
         ) : (
           <Field label="Barakah contribution (cents)">
             <Input
