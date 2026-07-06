@@ -573,7 +573,7 @@ export const getStaffClubDetail = createServerFn({ method: "POST" })
         .maybeSingle(),
       supabaseAdmin
         .from("club_membership_plans")
-        .select("id, price_cents, is_active")
+        .select("id, fee_cents, active")
         .eq("club_id", data.clubId),
       supabaseAdmin
         .from("club_members")
