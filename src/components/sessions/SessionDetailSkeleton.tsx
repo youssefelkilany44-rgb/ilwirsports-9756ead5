@@ -16,7 +16,7 @@ function ShimmerBlock({
   delay?: number;
 }) {
   return (
-    <div className={`relative overflow-hidden rounded-2xl bg-muted/60 ${className ?? ""}`}>
+    <div suppressHydrationWarning className={`relative overflow-hidden rounded-2xl bg-muted/60 ${className ?? ""}`}>
       <Shimmer delay={delay} tint={14} />
     </div>
   );
@@ -36,7 +36,7 @@ export function SessionDetailSkeleton() {
         <div className="relative mt-5 overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant">
           <div className="flex flex-wrap gap-1.5">
             {[52, 44, 60, 40].map((w) => (
-              <div key={w} className="h-5 rounded-full bg-muted/60" style={{ width: w }} />
+              <div key={w} suppressHydrationWarning className="h-5 rounded-full bg-muted/60" style={{ width: w }} />
             ))}
           </div>
           <ShimmerBlock className="mt-3 h-7 w-3/4 rounded-full" delay={0.05} />
@@ -52,7 +52,7 @@ export function SessionDetailSkeleton() {
           {/* meta rows */}
           <div className="mt-5 space-y-3">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="flex items-center gap-3">
+              <div key={i} suppressHydrationWarning className="flex items-center gap-3">
                 <ShimmerBlock className="h-8 w-8 rounded-2xl" delay={0.18 + i * 0.04} />
                 <ShimmerBlock className="h-3 w-2/3 rounded-full" delay={0.2 + i * 0.04} />
               </div>
@@ -71,10 +71,11 @@ export function SessionDetailSkeleton() {
             {[72, 88, 64, 96, 76, 84, 68, 92].map((w, i) => (
               <div
                 key={i}
+                suppressHydrationWarning
                 className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5"
               >
-                <div className="h-6 w-6 rounded-full bg-muted/70" />
-                <div className="h-2.5 rounded-full bg-muted/60" style={{ width: w }} />
+                <div suppressHydrationWarning className="h-6 w-6 rounded-full bg-muted/70" />
+                <div suppressHydrationWarning className="h-2.5 rounded-full bg-muted/60" style={{ width: w }} />
               </div>
             ))}
           </div>
