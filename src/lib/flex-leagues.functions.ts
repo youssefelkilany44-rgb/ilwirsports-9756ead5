@@ -179,13 +179,12 @@ async function pickSmartDivision(
   userId: string,
 ): Promise<string | null> {
   // Look at user's level: prefer profiles_private.level when present, else XP heuristic.
-  let level = 0;
-  const { data: priv } = await supabase
-    .from("profiles_private")
-    .select("level")
-    .eq("id", userId)
-    .maybeSingle();
-  if (priv && typeof priv.level === "number") level = priv.level;
+  // profiles_private no longer stores a numeric level column; skill selection
+  // falls back to the XP-neutral middle division. Callers can refine by
+  // reading flex_standings or league_seasons when a signal exists.
+  const level = 0;
+  void supabase;
+  void userId;
 
   const code = level >= 12 ? "A" : level >= 6 ? "B" : "C";
   const { data: div } = await supabase
