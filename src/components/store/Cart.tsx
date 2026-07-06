@@ -82,6 +82,7 @@ function normalizeLive(raw: any): NormalizedCart {
         title: p?.title ?? "Item",
         image_url: p?.product_images?.[0]?.url ?? null,
         currency: p?.currency ?? "MYR",
+        id: p?.id ?? null,
       },
       variant: { size: v?.size, color: v?.color },
     };
