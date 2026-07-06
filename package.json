@@ -31,6 +31,7 @@
     "e2e:seven-tabs:trend:report": "node scripts/seven-tabs-trend-report.mjs",
     "e2e:seven-tabs:trend:all": "node scripts/seven-tabs-retry-trend.mjs .trend --out .trend/trend.json && node scripts/validate-trend-json.mjs .trend/trend.json && node scripts/seven-tabs-local-ci-check.mjs && node scripts/seven-tabs-trend-report.mjs .trend/trend.json",
     "e2e:seven-tabs:preci": "node scripts/seven-tabs-preci.mjs",
+    "check:hydration": "node scripts/hydration-regression.mjs",
     "e2e:seven-tabs:preci:dry": "node scripts/seven-tabs-preci.mjs --dry-run --strict",
     "e2e:seven-tabs:preci:clear-cache": "node -e \"const f=require('node:fs');for(const p of ['.trend/.cache.json','.trend/trend.json']){try{f.rmSync(p,{force:true});console.log('removed',p)}catch{}}\"",
     "prepush": "npm run e2e:seven-tabs:ci-check",
