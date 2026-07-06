@@ -784,7 +784,7 @@ export const listRecentAiCalls = createServerFn({ method: "GET" })
         .limit(50),
       supabaseAdmin
         .from("session_call_attempts")
-        .select("id, session_id, user_id, try_number, status, answer, bland_call_id, summary, transcript, error, duration_seconds, created_at")
+        .select("id, session_id, user_id, try_number, status, answer, bland_call_id, summary, created_at")
         .order("created_at", { ascending: false })
         .limit(50),
       supabaseAdmin
