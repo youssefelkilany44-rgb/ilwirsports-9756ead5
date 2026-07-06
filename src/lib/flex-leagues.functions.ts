@@ -289,7 +289,7 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId, claims } = context as any;
+    const { supabase, userId, claims } = context;
 
     const { data: season } = await supabase
       .from("league_seasons")
