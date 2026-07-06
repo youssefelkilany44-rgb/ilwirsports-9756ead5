@@ -22,12 +22,14 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import type { Database } from "@/integrations/supabase/types";
 
 import { getArenaSportConfig } from "@/lib/arena-sport-config";
 
-type Sb = any;
+type Sb = SupabaseClient<Database>;
 
 async function loadSessionMeta(
   supabase: Sb,
