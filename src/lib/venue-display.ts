@@ -57,3 +57,36 @@ export function normalizeVenueMeta(input: {
     social: normalizeVenueSocial(input.venue_social),
   };
 }
+
+/**
+ * Client-side venue city resolver.
+ *
+ * `sessions.venue_city` no longer exists as a column; the canonical city
+ * lives on `venues.city` (joined) or must be inferred from the address.
+ * This returns a display string plus a `source` marker so surfaces can
+ * badge fallbacks ("From address" / "Venue name") instead of silently
+ * showing an inferred value.
+ */
+export type VenueCityResolved = {
+  city: string | null;
+  source: "city" | "address" | "name" | "none";
+};
+
+export function resolveVenueCity(input: {
+  venue_city?: string | null;
+  venues?: { city?: string | null } | null;
+  venue_address?: string | null;
+  venue_name?: string | null;
+}): VenueCityResolved {
+  const direct = (input.venues?.city ?? input.venue_city ?? "").toString().trim();
+  if (direct) return { city: direct, source: "city" };
+  const addr = (input.venue_address ?? "").toString();
+  if (addr.includes(",")) {
+    const parts = addr.split(",").map((s) => s.trim()).filter(Boolean);
+    const guess = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
+    if (guess) return { city: guess, source: "address" };
+  }
+  const name = (input.venue_name ?? "").toString().trim();
+  if (name) return { city: name, source: "name" };
+  return { city: null, source: "none" };
+}
