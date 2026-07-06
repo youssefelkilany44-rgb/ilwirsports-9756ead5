@@ -98,7 +98,7 @@ export function installManageSessionHydrationProbe(source: string) {
     const diffLines = text
       .split("\n")
       .map((line) => line.trim())
-      .filter((line) => /^[+-]\s/.test(line));
+      .filter((line) => /^[-+]\s{2,}/.test(line));
     const isDevSourceOnlyMismatch =
       isHydrationWarning &&
       diffLines.length > 0 &&
