@@ -246,6 +246,10 @@ function MenuView({
   const locked = Boolean((cachedSession?.joins_locked ?? session.joins_locked) === true);
   const lockCopy = sessionLockCopy({ ...(session as any), joins_locked: locked }, "host");
   const targetLocked = !locked;
+  // Track the action the host actually took (locking vs unlocking) so the
+  // pending label reflects the intent, not the optimistically-flipped state.
+  const pendingActionRef = useRef<"lock" | "unlock" | null>(null);
+  const [pendingAction, setPendingAction] = useState<"lock" | "unlock" | null>(null);
 
   // Lock/unlock must stay inside this sheet. We patch the current session
   // cache from the server-confirmed result and never refetch the detail route,
