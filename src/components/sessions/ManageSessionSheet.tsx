@@ -312,6 +312,9 @@ function MenuView({
       ];
       logManageSession(session.id, "cache:invalidate", { keys });
       await Promise.all(keys.map((k) => qc.invalidateQueries({ queryKey: k as any })));
+      // Refetch canonical session detail so any stale venue_city / status /
+      // joins_locked value derived from the server join updates immediately.
+      await qc.refetchQueries({ queryKey: ["session", session.id] });
       await qc.refetchQueries({ queryKey: ["host-dashboard", session.id] });
     },
     onError: (e: any, _vars, ctx) => {
