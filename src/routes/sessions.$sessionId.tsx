@@ -240,7 +240,11 @@ function SessionDetailPageInner() {
           qc.invalidateQueries({ queryKey: ["session", sessionId] });
         }
       } catch (e: any) {
-        if (!cancel) toast.error(e.message ?? "Invalid invite");
+        console.error("[session-detail] redeem invite failed", e);
+        if (!cancel) {
+          const f = friendlyError(e, "accept this invite");
+          toast.error(f.title, { description: f.description });
+        }
       }
     })();
     return () => {
