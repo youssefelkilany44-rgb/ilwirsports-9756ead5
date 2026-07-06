@@ -117,6 +117,7 @@ export const evaluateCartOffers = createServerFn({ method: "POST" })
     (d: {
       lines: Array<{ product_id: string | null; product_title?: string | null; quantity: number; line_cents: number }>;
       subtotal_cents: number;
+      cart_id?: string | null;
     }) =>
       z
         .object({
@@ -129,6 +130,7 @@ export const evaluateCartOffers = createServerFn({ method: "POST" })
             }),
           ),
           subtotal_cents: z.number().int().min(0),
+          cart_id: z.string().uuid().nullable().optional(),
         })
         .parse(d),
   )
@@ -145,6 +147,26 @@ export const evaluateCartOffers = createServerFn({ method: "POST" })
       tiers,
     );
     const gwp_state = computeGwpState(data.subtotal_cents, gwp);
+    // Best-effort audit write (admin-only readable).
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.from("store_offer_evaluations").insert({
+        cart_id: data.cart_id ?? null,
+        source: "cart_preview",
+        subtotal_cents: data.subtotal_cents,
+        gwp_offer_id: gwp_state.active ? gwp_state.offer.id : null,
+        gwp_reached: gwp_state.active ? gwp_state.reached : false,
+        barakah_cents:
+          gwp_state.active && gwp_state.reached && gwp_state.offer.reward_type === "barakah"
+            ? Number(gwp_state.offer.barakah_amount_cents ?? 0)
+            : 0,
+        volume_discount_cents: volume.discount_cents,
+        applied_tiers: volume.applied as any,
+        context: { line_count: data.lines.length } as any,
+      } as any);
+    } catch {
+      /* audit failures never block cart preview */
+    }
     return { gwp: gwp_state, volume };
   });
 
