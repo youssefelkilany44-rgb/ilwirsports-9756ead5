@@ -1339,7 +1339,10 @@ function NoteView({
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't send"),
+    onError: (e: any) => {
+      console.error("[manage-session] send note error", e);
+      toast.error("Couldn't send the note", { description: "Please try again." });
+    },
   });
 
 
