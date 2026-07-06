@@ -849,7 +849,7 @@ export const undoLastGoal = createServerFn({ method: "POST" })
     const next = Math.max(0, Number((cur as any)[col] ?? 0) - 1);
     const { error } = await supabase
       .from("session_match_state")
-      .update({ [col]: next, updated_by: userId, updated_at: new Date().toISOString() })
+      .update({ [col]: next, updated_by: userId, updated_at: new Date().toISOString() } as MatchStateUpdate)
       .eq("session_id", data.session_id);
     if (error) throw error;
     return { ok: true, score: next };
