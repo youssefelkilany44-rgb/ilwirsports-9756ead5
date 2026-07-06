@@ -9,7 +9,6 @@
 import { useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-void supabase;
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import type { ProductBadge } from "@/lib/store-badges";
 
