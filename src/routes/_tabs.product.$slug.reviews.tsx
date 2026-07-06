@@ -3,11 +3,24 @@
 // (only when there are REAL reviews; never fabricate a rating).
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { Star, ImageIcon, BadgeCheck, ArrowLeft } from "lucide-react";
 import { getProduct } from "@/lib/store.functions";
 
+// Cache reviews for 60s per product slug so filter toggles are instant on
+// mobile — no refetch, no layout jump. Loader primes the cache; component
+// subscribes via useSuspenseQuery.
+const productReviewsQuery = (slug: string) =>
+  queryOptions({
+    queryKey: ["product-reviews", slug],
+    queryFn: () => getProduct({ data: { slug } }),
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+  });
+
 export const Route = createFileRoute("/_tabs/product/$slug/reviews")({
-  loader: ({ params }) => getProduct({ data: { slug: params.slug } }),
+  loader: ({ params, context }) =>
+    (context as any).queryClient.ensureQueryData(productReviewsQuery(params.slug)),
   head: ({ params, loaderData }) => {
     const url = `https://ilwirsports.app/product/${params.slug}/reviews`;
     const product: any = (loaderData as any)?.product;
