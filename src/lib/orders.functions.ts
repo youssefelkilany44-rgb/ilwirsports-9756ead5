@@ -300,19 +300,33 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     // ============================================================
     // STORE PASS H — apply automated AOV boosters server-side
     // (volume tier discount, GWP free-gift item, Barakah contribution).
+    // Values are RE-COMPUTED here from DB rows; client-sent hints are
+    // never trusted.
     // ============================================================
+    let evalRow: any = {
+      user_id: userId,
+      order_id: order.id,
+      cart_id: cart.id,
+      source: "checkout",
+      subtotal_cents: 0,
+      gwp_offer_id: null,
+      gwp_reached: false,
+      gwp_gift_variant_id: null,
+      barakah_cents: 0,
+      volume_discount_cents: 0,
+      applied_tiers: [] as any,
+      context: {} as any,
+    };
     try {
       const { computeVolumeDiscount, computeGwpState } = await import(
         "@/lib/store-offers"
       );
 
-      // Fetch active offers via admin client (bypasses RLS but reads
-      // exactly the same rows that the public policy exposes).
       const [gwpRes, tiersRes] = await Promise.all([
         supabaseAdmin
           .from("store_gwp_offers")
           .select(
-            "id, active, title, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, barakah_amount_cents, copy_progress, copy_unlocked",
+            "id, active, title, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, gift_variant_rotation, barakah_amount_cents, copy_progress, copy_unlocked",
           )
           .eq("active", true)
           .order("updated_at", { ascending: false })
@@ -324,13 +338,10 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
           .eq("active", true),
       ]);
 
-      // Lines shape for shared computeVolumeDiscount()
       const linesForVolume = Array.from(lineByProduct.entries()).map(
         ([pid, cents]) => {
           const qty = (items as any[])
-            .filter(
-              (it) => it.product_variants?.products?.id === pid,
-            )
+            .filter((it) => it.product_variants?.products?.id === pid)
             .reduce((a, it) => a + it.quantity, 0);
           return {
             product_id: pid,
@@ -351,9 +362,9 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
           .update({ volume_discount_cents: volume.discount_cents })
           .eq("id", order.id);
       }
+      evalRow.volume_discount_cents = volume.discount_cents;
+      evalRow.applied_tiers = volume.applied as any;
 
-      // GWP: evaluate against the pre-discount subtotal (mirrors what
-      // the cart shows).
       const subtotalPreview = (items as any[]).reduce(
         (a, it) =>
           a +
@@ -363,18 +374,56 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
             it.quantity,
         0,
       );
+      evalRow.subtotal_cents = subtotalPreview;
+
       const gwpState = computeGwpState(
         subtotalPreview,
         (gwpRes.data as any) ?? null,
       );
+      if (gwpState.active) {
+        evalRow.gwp_offer_id = gwpState.offer.id;
+        evalRow.gwp_reached = gwpState.reached;
+      }
       if (gwpState.active && gwpState.reached) {
-        const offer = gwpState.offer;
+        const offer: any = gwpState.offer;
         if (offer.reward_type === "product" && offer.gift_product_id) {
-          // Pick a variant: explicit gift_variant_id, or the cheapest
+          // Priority: rotation list (pick first in-stock; deterministic
+          // per order via id hash) → pinned gift_variant_id → cheapest
           // in-stock variant of the gift product.
-          let variantId = offer.gift_variant_id ?? null;
+          let variantId: string | null = null;
           let variantTitle = "ILWIR gift";
           let variantLabel: string | null = null;
+          const rotation: string[] = Array.isArray(offer.gift_variant_rotation)
+            ? offer.gift_variant_rotation
+            : [];
+          if (rotation.length > 0) {
+            const { data: rv } = await supabaseAdmin
+              .from("product_variants")
+              .select("id, size, color, stock, products:product_id(title)")
+              .in("id", rotation)
+              .gt("stock", 0);
+            const pool = (rv ?? []) as any[];
+            if (pool.length > 0) {
+              // Deterministic rotation: hash order.id chars mod pool.length
+              const seed = String(order.id).split("").reduce((a, c) => a + c.charCodeAt(0), 0);
+              const pick = pool[seed % pool.length];
+              variantId = pick.id;
+              variantTitle = pick.products?.title ?? variantTitle;
+              variantLabel = [pick.size, pick.color].filter(Boolean).join(" / ") || null;
+            }
+          }
+          if (!variantId && offer.gift_variant_id) {
+            const { data: v } = await supabaseAdmin
+              .from("product_variants")
+              .select("id, size, color, stock, products:product_id(title)")
+              .eq("id", offer.gift_variant_id)
+              .maybeSingle();
+            if (v && (v as any).stock > 0) {
+              variantId = (v as any).id;
+              variantTitle = (v as any).products?.title ?? variantTitle;
+              variantLabel = [(v as any).size, (v as any).color].filter(Boolean).join(" / ") || null;
+            }
+          }
           if (!variantId) {
             const { data: v } = await supabaseAdmin
               .from("product_variants")
@@ -385,21 +434,9 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
               .limit(1)
               .maybeSingle();
             if (v) {
-              variantId = v.id;
-              variantTitle = (v as any).products?.title ?? "ILWIR gift";
-              variantLabel =
-                [(v as any).size, (v as any).color].filter(Boolean).join(" / ") || null;
-            }
-          } else {
-            const { data: v } = await supabaseAdmin
-              .from("product_variants")
-              .select("size, color, products:product_id(title)")
-              .eq("id", variantId)
-              .maybeSingle();
-            if (v) {
+              variantId = (v as any).id;
               variantTitle = (v as any).products?.title ?? variantTitle;
-              variantLabel =
-                [(v as any).size, (v as any).color].filter(Boolean).join(" / ") || null;
+              variantLabel = [(v as any).size, (v as any).color].filter(Boolean).join(" / ") || null;
             }
           }
           if (variantId) {
@@ -415,6 +452,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
               .from("orders")
               .update({ gwp_offer_id: offer.id })
               .eq("id", order.id);
+            evalRow.gwp_gift_variant_id = variantId;
           }
         } else if (offer.reward_type === "barakah") {
           const amount = Number(offer.barakah_amount_cents ?? 0);
@@ -426,7 +464,6 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
                 barakah_contribution_cents: amount,
               })
               .eq("id", order.id);
-            // Ledger insert via admin (no client INSERT policy on purpose)
             await supabaseAdmin
               .from("barakah_fund_ledger")
               .insert({
@@ -439,16 +476,24 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
               })
               .then(
                 () => {},
-                () => {}, // idempotent via UNIQUE(order_id, offer_id)
+                () => {},
               );
+            evalRow.barakah_cents = amount;
           }
         }
       }
     } catch (e) {
-      // Never block checkout on offer application; the base order stands.
-      // eslint-disable-next-line no-console
       console.warn("[STORE PASS H] applying offers failed:", (e as Error).message);
+      evalRow.context = { ...evalRow.context, error: (e as Error).message };
     }
+
+    // Best-effort audit row for admin troubleshooting.
+    try {
+      await supabaseAdmin.from("store_offer_evaluations").insert(evalRow);
+    } catch {
+      /* audit failures never block checkout */
+    }
+
 
     // Clear cart
     await supabase.from("cart_items").delete().eq("cart_id", cart.id);

@@ -8033,6 +8033,41 @@ export type Database = {
         }
         Relationships: []
       }
+      store_banner_events: {
+        Row: {
+          banner_id: string
+          created_at: string
+          event: string
+          id: string
+          session_key: string | null
+          user_id: string | null
+        }
+        Insert: {
+          banner_id: string
+          created_at?: string
+          event: string
+          id?: string
+          session_key?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          banner_id?: string
+          created_at?: string
+          event?: string
+          id?: string
+          session_key?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_banner_events_banner_id_fkey"
+            columns: ["banner_id"]
+            isOneToOne: false
+            referencedRelation: "store_promo_banners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_best_sellers: {
         Row: {
           product_id: string
@@ -8203,6 +8238,7 @@ export type Database = {
           currency: string
           gift_product_id: string | null
           gift_variant_id: string | null
+          gift_variant_rotation: string[]
           id: string
           reward_type: string
           threshold_cents: number
@@ -8219,6 +8255,7 @@ export type Database = {
           currency?: string
           gift_product_id?: string | null
           gift_variant_id?: string | null
+          gift_variant_rotation?: string[]
           id?: string
           reward_type: string
           threshold_cents: number
@@ -8235,6 +8272,7 @@ export type Database = {
           currency?: string
           gift_product_id?: string | null
           gift_variant_id?: string | null
+          gift_variant_rotation?: string[]
           id?: string
           reward_type?: string
           threshold_cents?: number
@@ -8307,6 +8345,86 @@ export type Database = {
             columns: ["draft_of"]
             isOneToOne: false
             referencedRelation: "store_homepage_sections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_offer_evaluations: {
+        Row: {
+          applied_tiers: Json
+          barakah_cents: number
+          cart_id: string | null
+          context: Json
+          created_at: string
+          gwp_gift_variant_id: string | null
+          gwp_offer_id: string | null
+          gwp_reached: boolean
+          id: string
+          order_id: string | null
+          source: string
+          subtotal_cents: number
+          user_id: string | null
+          volume_discount_cents: number
+        }
+        Insert: {
+          applied_tiers?: Json
+          barakah_cents?: number
+          cart_id?: string | null
+          context?: Json
+          created_at?: string
+          gwp_gift_variant_id?: string | null
+          gwp_offer_id?: string | null
+          gwp_reached?: boolean
+          id?: string
+          order_id?: string | null
+          source: string
+          subtotal_cents?: number
+          user_id?: string | null
+          volume_discount_cents?: number
+        }
+        Update: {
+          applied_tiers?: Json
+          barakah_cents?: number
+          cart_id?: string | null
+          context?: Json
+          created_at?: string
+          gwp_gift_variant_id?: string | null
+          gwp_offer_id?: string | null
+          gwp_reached?: boolean
+          id?: string
+          order_id?: string | null
+          source?: string
+          subtotal_cents?: number
+          user_id?: string | null
+          volume_discount_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_offer_evaluations_cart_id_fkey"
+            columns: ["cart_id"]
+            isOneToOne: false
+            referencedRelation: "carts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_offer_evaluations_gwp_gift_variant_id_fkey"
+            columns: ["gwp_gift_variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_offer_evaluations_gwp_offer_id_fkey"
+            columns: ["gwp_offer_id"]
+            isOneToOne: false
+            referencedRelation: "store_gwp_offers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_offer_evaluations_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
             referencedColumns: ["id"]
           },
         ]

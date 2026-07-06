@@ -117,6 +117,7 @@ export const evaluateCartOffers = createServerFn({ method: "POST" })
     (d: {
       lines: Array<{ product_id: string | null; product_title?: string | null; quantity: number; line_cents: number }>;
       subtotal_cents: number;
+      cart_id?: string | null;
     }) =>
       z
         .object({
@@ -129,6 +130,7 @@ export const evaluateCartOffers = createServerFn({ method: "POST" })
             }),
           ),
           subtotal_cents: z.number().int().min(0),
+          cart_id: z.string().uuid().nullable().optional(),
         })
         .parse(d),
   )
@@ -145,6 +147,26 @@ export const evaluateCartOffers = createServerFn({ method: "POST" })
       tiers,
     );
     const gwp_state = computeGwpState(data.subtotal_cents, gwp);
+    // Best-effort audit write (admin-only readable).
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.from("store_offer_evaluations").insert({
+        cart_id: data.cart_id ?? null,
+        source: "cart_preview",
+        subtotal_cents: data.subtotal_cents,
+        gwp_offer_id: gwp_state.active ? gwp_state.offer.id : null,
+        gwp_reached: gwp_state.active ? gwp_state.reached : false,
+        barakah_cents:
+          gwp_state.active && gwp_state.reached && gwp_state.offer.reward_type === "barakah"
+            ? Number(gwp_state.offer.barakah_amount_cents ?? 0)
+            : 0,
+        volume_discount_cents: volume.discount_cents,
+        applied_tiers: volume.applied as any,
+        context: { line_count: data.lines.length } as any,
+      } as any);
+    } catch {
+      /* audit failures never block cart preview */
+    }
     return { gwp: gwp_state, volume };
   });
 
@@ -204,6 +226,7 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
       currency?: string;
       gift_product_id?: string | null;
       gift_variant_id?: string | null;
+      gift_variant_rotation?: string[] | null;
       barakah_amount_cents?: number | null;
       copy_progress?: string | null;
       copy_unlocked?: string | null;
@@ -218,6 +241,7 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
           currency: z.string().default("MYR"),
           gift_product_id: z.string().uuid().nullable().optional(),
           gift_variant_id: z.string().uuid().nullable().optional(),
+          gift_variant_rotation: z.array(z.string().uuid()).max(20).nullable().optional(),
           barakah_amount_cents: z.number().int().min(100).nullable().optional(),
           copy_progress: z.string().max(200).nullable().optional(),
           copy_unlocked: z.string().max(200).nullable().optional(),
@@ -234,7 +258,6 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Only one offer active at a time — flip others off first for clarity.
     if (data.active) {
       await supabaseAdmin.from("store_gwp_offers").update({ active: false }).neq("id", data.id ?? "00000000-0000-0000-0000-000000000000");
     }
@@ -247,6 +270,7 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
       currency: data.currency ?? "MYR",
       gift_product_id: data.gift_product_id ?? null,
       gift_variant_id: data.gift_variant_id ?? null,
+      gift_variant_rotation: data.gift_variant_rotation ?? [],
       barakah_amount_cents: data.barakah_amount_cents ?? null,
       copy_progress: data.copy_progress ?? null,
       copy_unlocked: data.copy_unlocked ?? null,
@@ -254,11 +278,51 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
     };
     const { data: saved, error } = await supabaseAdmin
       .from("store_gwp_offers")
-      .upsert(row, { onConflict: "id" })
+      .upsert(row as any, { onConflict: "id" })
       .select()
       .single();
     if (error) throw new Error(error.message);
     return { offer: saved };
+  });
+
+export const listGiftProductVariants = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { product_id: string }) =>
+    z.object({ product_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows } = await supabaseAdmin
+      .from("product_variants")
+      .select("id, size, color, stock, price_cents, products:product_id(title)")
+      .eq("product_id", data.product_id)
+      .order("price_cents", { ascending: true });
+    return { variants: rows ?? [] };
+  });
+
+export const logPromoBannerEvent = createServerFn({ method: "POST" })
+  .inputValidator((d: { banner_id: string; event: "impression" | "click"; session_key?: string | null }) =>
+    z
+      .object({
+        banner_id: z.string().uuid(),
+        event: z.enum(["impression", "click"]),
+        session_key: z.string().max(80).nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.from("store_banner_events").insert({
+        banner_id: data.banner_id,
+        event: data.event,
+        session_key: data.session_key ?? null,
+      } as any);
+    } catch {
+      /* analytics is best-effort */
+    }
+    return { ok: true };
   });
 
 export const deleteGwpOffer = createServerFn({ method: "POST" })
@@ -427,6 +491,60 @@ export const getOffersPerformance = createServerFn({ method: "GET" })
       : 0;
     const gwpAboveRate = orders > 0 && threshold ? above / orders : 0;
     const barakahRows = (ledgerRes.data ?? []) as any[];
+
+    // Banner performance (windowed by each banner's own dates).
+    const { data: banners } = await supabaseAdmin
+      .from("store_promo_banners")
+      .select("id, headline, starts_at, ends_at, active")
+      .order("starts_at", { ascending: false })
+      .limit(10);
+    const bannerPerf: any[] = [];
+    for (const b of (banners ?? []) as any[]) {
+      const [impRes, clickRes, ordRes] = await Promise.all([
+        supabaseAdmin
+          .from("store_banner_events")
+          .select("id", { count: "exact", head: true })
+          .eq("banner_id", b.id)
+          .eq("event", "impression"),
+        supabaseAdmin
+          .from("store_banner_events")
+          .select("id", { count: "exact", head: true })
+          .eq("banner_id", b.id)
+          .eq("event", "click"),
+        supabaseAdmin
+          .from("store_events")
+          .select("amount_cents")
+          .eq("event", "payment_success")
+          .gte("created_at", b.starts_at)
+          .lte("created_at", b.ends_at),
+      ]);
+      const winRows = (ordRes.data ?? []) as any[];
+      const winOrders = winRows.length;
+      const winRevenue = winRows.reduce((a, r) => a + (Number(r.amount_cents) || 0), 0);
+      const winAov = winOrders > 0 ? Math.round(winRevenue / winOrders) : 0;
+      bannerPerf.push({
+        id: b.id,
+        headline: b.headline,
+        starts_at: b.starts_at,
+        ends_at: b.ends_at,
+        active: b.active,
+        impressions: impRes.count ?? 0,
+        clicks: clickRes.count ?? 0,
+        ctr: (impRes.count ?? 0) > 0 ? (clickRes.count ?? 0) / (impRes.count ?? 1) : 0,
+        orders_in_window: winOrders,
+        revenue_in_window_cents: winRevenue,
+        aov_in_window_cents: winAov,
+        aov_lift_vs_baseline: aov > 0 ? (winAov - aov) / aov : 0,
+      });
+    }
+
+    // Recent evaluation audit (last 25).
+    const { data: evals } = await supabaseAdmin
+      .from("store_offer_evaluations")
+      .select("id, created_at, source, subtotal_cents, gwp_offer_id, gwp_reached, gwp_gift_variant_id, barakah_cents, volume_discount_cents, applied_tiers, order_id, cart_id")
+      .order("created_at", { ascending: false })
+      .limit(25);
+
     return {
       window_days: 60,
       orders,
@@ -438,5 +556,7 @@ export const getOffersPerformance = createServerFn({ method: "GET" })
       barakah_contributions: barakahRows.length,
       barakah_total_cents: barakahRows.reduce((a, r) => a + (Number(r.amount_cents) || 0), 0),
       recent_barakah: barakahRows.slice(0, 20),
+      banner_performance: bannerPerf,
+      recent_evaluations: evals ?? [],
     };
   });

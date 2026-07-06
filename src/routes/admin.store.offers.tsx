@@ -20,6 +20,7 @@ import {
   upsertPromoBanner,
   deletePromoBanner,
   getOffersPerformance,
+  listGiftProductVariants,
 } from "@/lib/store-offers.functions";
 import { formatMoney } from "@/lib/store-offers";
 
@@ -107,6 +108,82 @@ function PerformanceCard({ data, loading }: { data: any; loading: boolean }) {
           </ul>
         </div>
       )}
+
+      {data.banner_performance?.length > 0 && (
+        <div className="mt-6">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
+            Promo banner performance
+          </p>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-mist">
+                <tr>
+                  <th className="p-1 text-left">Headline</th>
+                  <th className="p-1 text-right">Impr.</th>
+                  <th className="p-1 text-right">Clicks</th>
+                  <th className="p-1 text-right">CTR</th>
+                  <th className="p-1 text-right">Orders (win.)</th>
+                  <th className="p-1 text-right">AOV (win.)</th>
+                  <th className="p-1 text-right">Lift vs 60d</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.banner_performance.map((b: any) => (
+                  <tr key={b.id} className="border-t border-white/5">
+                    <td className="p-1">
+                      <span className={b.active ? "text-pearl" : "text-mist"}>{b.headline}</span>
+                    </td>
+                    <td className="p-1 text-right font-mono">{b.impressions}</td>
+                    <td className="p-1 text-right font-mono">{b.clicks}</td>
+                    <td className="p-1 text-right font-mono">{(b.ctr * 100).toFixed(1)}%</td>
+                    <td className="p-1 text-right font-mono">{b.orders_in_window}</td>
+                    <td className="p-1 text-right font-mono">{formatMoney(b.aov_in_window_cents)}</td>
+                    <td className={`p-1 text-right font-mono ${b.aov_lift_vs_baseline > 0 ? "text-emerald-300" : "text-mist"}`}>
+                      {(b.aov_lift_vs_baseline * 100).toFixed(1)}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {data.recent_evaluations?.length > 0 && (
+        <div className="mt-6">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
+            Recent offer evaluations (audit)
+          </p>
+          <div className="mt-2 max-h-64 overflow-y-auto">
+            <table className="w-full text-xs">
+              <thead className="text-mist">
+                <tr>
+                  <th className="p-1 text-left">When</th>
+                  <th className="p-1 text-left">Src</th>
+                  <th className="p-1 text-right">Subtotal</th>
+                  <th className="p-1 text-center">GWP hit</th>
+                  <th className="p-1 text-right">Barakah</th>
+                  <th className="p-1 text-right">Volume disc.</th>
+                  <th className="p-1 text-left">Gift variant</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.recent_evaluations.map((e: any) => (
+                  <tr key={e.id} className="border-t border-white/5">
+                    <td className="p-1">{new Date(e.created_at).toLocaleString()}</td>
+                    <td className="p-1">{e.source}</td>
+                    <td className="p-1 text-right font-mono">{formatMoney(e.subtotal_cents)}</td>
+                    <td className="p-1 text-center">{e.gwp_reached ? "✓" : "—"}</td>
+                    <td className="p-1 text-right font-mono">{formatMoney(e.barakah_cents)}</td>
+                    <td className="p-1 text-right font-mono">{formatMoney(e.volume_discount_cents)}</td>
+                    <td className="p-1 font-mono text-[10px] text-mist">{e.gwp_gift_variant_id ? e.gwp_gift_variant_id.slice(0, 8) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -140,6 +217,9 @@ function GwpSection({
 
   const saveMut = useMutation({
     mutationFn: async () => {
+      const rotation = (form.gift_variant_rotation ?? []).filter(
+        (v: string) => /^[0-9a-f-]{36}$/i.test(v),
+      );
       const payload: any = {
         id: form.id || undefined,
         active: !!form.active,
@@ -148,7 +228,9 @@ function GwpSection({
         threshold_cents: Number(form.threshold_cents),
         currency: form.currency,
         gift_product_id: form.reward_type === "product" ? (form.gift_product_id || null) : null,
-        gift_variant_id: null,
+        gift_variant_id:
+          form.reward_type === "product" && form.gift_variant_id ? form.gift_variant_id : null,
+        gift_variant_rotation: form.reward_type === "product" ? rotation : [],
         barakah_amount_cents:
           form.reward_type === "barakah" ? Number(form.barakah_amount_cents) : null,
         copy_progress: form.copy_progress || null,
@@ -162,6 +244,17 @@ function GwpSection({
     },
     onError: (e: any) => toast.error(e?.message ?? "Save failed"),
   });
+
+  // Load variants for the currently selected gift product so admins can
+  // pin a specific variant or build a rotation list from a picker.
+  const listVariants = useServerFn(listGiftProductVariants);
+  const variantsQ = useQuery({
+    queryKey: ["gift-variants", form.gift_product_id],
+    queryFn: () => listVariants({ data: { product_id: form.gift_product_id } }),
+    enabled: form.reward_type === "product" && !!form.gift_product_id && /^[0-9a-f-]{36}$/i.test(form.gift_product_id),
+    staleTime: 30_000,
+  });
+  const variants: any[] = variantsQ.data?.variants ?? [];
 
   const delMut = useMutation({
     mutationFn: (id: string) => del({ data: { id } }),
@@ -208,13 +301,48 @@ function GwpSection({
         </Field>
 
         {form.reward_type === "product" ? (
-          <Field label="Gift product ID (uuid)">
-            <Input
-              value={form.gift_product_id ?? ""}
-              onChange={(e) => setForm({ ...form, gift_product_id: e.target.value })}
-              placeholder="Product uuid"
-            />
-          </Field>
+          <>
+            <Field label="Gift product ID (uuid)">
+              <Input
+                value={form.gift_product_id ?? ""}
+                onChange={(e) => setForm({ ...form, gift_product_id: e.target.value })}
+                placeholder="Product uuid"
+              />
+            </Field>
+            <Field label="Pin specific variant (optional)">
+              <select
+                className="w-full rounded-md border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-pearl disabled:opacity-50"
+                value={form.gift_variant_id ?? ""}
+                onChange={(e) => setForm({ ...form, gift_variant_id: e.target.value || null })}
+                disabled={variants.length === 0}
+              >
+                <option value="">Auto — cheapest in-stock variant</option>
+                {variants.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {[v.size, v.color].filter(Boolean).join(" / ") || v.id.slice(0, 8)} · stock {v.stock}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Rotation pool (hold ⌘/Ctrl to multi-select)">
+              <select
+                multiple
+                className="h-28 w-full rounded-md border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-pearl disabled:opacity-50"
+                value={form.gift_variant_rotation ?? []}
+                onChange={(e) => {
+                  const picks = Array.from(e.target.selectedOptions).map((o) => o.value);
+                  setForm({ ...form, gift_variant_rotation: picks });
+                }}
+                disabled={variants.length === 0}
+              >
+                {variants.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {[v.size, v.color].filter(Boolean).join(" / ") || v.id.slice(0, 8)} · stock {v.stock}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </>
         ) : (
           <Field label="Barakah contribution (cents)">
             <Input
@@ -271,7 +399,13 @@ function GwpSection({
 
 function defaultsFrom(offer: any, suggested?: { threshold_cents: number }) {
   return offer
-    ? { ...offer }
+    ? {
+        ...offer,
+        gift_variant_id: offer.gift_variant_id ?? null,
+        gift_variant_rotation: Array.isArray(offer.gift_variant_rotation)
+          ? offer.gift_variant_rotation
+          : [],
+      }
     : {
         id: "",
         active: false,
@@ -280,6 +414,8 @@ function defaultsFrom(offer: any, suggested?: { threshold_cents: number }) {
         threshold_cents: suggested?.threshold_cents ?? 25000,
         currency: "MYR",
         gift_product_id: "",
+        gift_variant_id: null,
+        gift_variant_rotation: [],
         barakah_amount_cents: 2500,
         copy_progress: "",
         copy_unlocked: "",

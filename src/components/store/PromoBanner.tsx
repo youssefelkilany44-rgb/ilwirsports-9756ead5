@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { X, ArrowRight, Megaphone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { getStoreOffersPublic } from "@/lib/store-offers.functions";
+import { getStoreOffersPublic, logPromoBannerEvent } from "@/lib/store-offers.functions";
 import { isBannerLive, type PromoBanner as PromoBannerT } from "@/lib/store-offers";
 
 const FLAG_KEY = "store_promo_banner";
@@ -19,8 +19,10 @@ const DISMISS_PREFIX = "ilwir.promo.dismissed.";
 
 export function PromoBanner() {
   const fetchOffers = useServerFn(getStoreOffersPublic);
+  const logEvent = useServerFn(logPromoBannerEvent);
   const [flagOn, setFlagOn] = useState(true);
   const [dismissed, setDismissed] = useState<string | null>(null);
+  const [loggedImpressionFor, setLoggedImpressionFor] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,6 +58,16 @@ export function PromoBanner() {
       /* noop */
     }
   }, [banner]);
+
+  // Fire one impression per banner per mount (best-effort).
+  useEffect(() => {
+    if (!banner || !live || dismissed === "1") return;
+    if (loggedImpressionFor === banner.id) return;
+    setLoggedImpressionFor(banner.id);
+    try {
+      logEvent({ data: { banner_id: banner.id, event: "impression" } });
+    } catch { /* noop */ }
+  }, [banner, live, dismissed, loggedImpressionFor, logEvent]);
 
   if (!flagOn || !banner || !live || dismissed === "1") return null;
 
@@ -93,6 +105,11 @@ export function PromoBanner() {
         {banner.link_url && (
           <a
             href={banner.link_url}
+            onClick={() => {
+              try {
+                logEvent({ data: { banner_id: banner.id, event: "click" } });
+              } catch { /* noop */ }
+            }}
             className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
           >
             {banner.link_label ?? "See more"}
