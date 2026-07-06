@@ -578,7 +578,18 @@ function SessionDetailPageInner() {
     const reason = (data as any)?.error === "NOT_FOUND"
       ? "This session may be private, cancelled, or no longer available."
       : "We couldn't load this session right now. Please return to sessions and try again.";
-    return <SessionDetailUnavailable message={reason} onRetry={() => refetch()} />;
+    return (
+      <SessionDetailUnavailable
+        message={reason}
+        onRetry={() => {
+          toast.info("Retrying…");
+          refetch().then((r) => {
+            if ((r.data as any)?.session) toast.success("Session loaded");
+            else toast.error("Still couldn't load the session");
+          });
+        }}
+      />
+    );
   }
 
   async function doJoin() {
