@@ -227,7 +227,7 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
     if (profileIds.length) {
       const { data: profs } = await supabase
         .from("profiles")
-        .select("id,display_name,avatar_url,level,tier")
+        .select("id,display_name,avatar_url,level,display_tier")
         .in("id", profileIds);
       pmap = new Map(((profs ?? []) as any[]).map((p) => [p.id, p]));
     }
