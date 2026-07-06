@@ -14,7 +14,7 @@
  * every other staff-only route). Non-staff are redirected to /.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Maximize2, Minimize2, Volume2, VolumeX, X, Minus, Plus,
   RotateCcw, Megaphone, MicOff, Bell,
