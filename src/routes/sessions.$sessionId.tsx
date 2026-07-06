@@ -226,6 +226,7 @@ function SessionDetailPageInner() {
   const [joinedScene, setJoinedScene] = useState<"joined-free" | "waitlist" | null>(null);
   const [paymentHighlight, setPaymentHighlight] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [justLeft, setJustLeft] = useState(false);
   const paymentSectionRef = useRef<HTMLElement | null>(null);
   
 
