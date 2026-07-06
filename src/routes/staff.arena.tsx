@@ -317,7 +317,7 @@ function StaffArenaPage() {
   return (
     <div
       ref={rootRef}
-      className="relative fixed inset-0 z-[60] flex flex-col bg-black text-white select-none"
+      className="fixed inset-0 z-[60] flex flex-col bg-black text-white select-none"
     >
       {/* PASS 2 — shared motion styles + luxe mesh backdrop + one-shot
           ignition wipe on Start (deduped by game count). */}
