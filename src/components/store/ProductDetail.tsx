@@ -133,6 +133,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const bundleFn = useServerFn(getBundleForProduct);
   const addBundle = useServerFn(addBundleToCart);
   const { reduced } = useMotionPreference();
+  const badgeEnabled = useBadgeSettings();
+  const badgeDebug = useBadgeDebug();
 
   const [variantId, setVariantId] = useState<string | null>(null);
   const [activeImage, setActiveImage] = useState<string | null>(null);
