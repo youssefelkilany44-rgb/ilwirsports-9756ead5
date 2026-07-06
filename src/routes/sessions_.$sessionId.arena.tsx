@@ -1490,6 +1490,16 @@ function ArenaInner({
                     </div>
                   )}
                 </div>
+              ) : state?.status === "running" && remaining >= 1 && remaining <= 10 ? (
+                <>
+                  <ArenaCountdown seconds={remaining} reducedMotion={reducedMotion} />
+                  {/* Coarse SR cue at entry only — the visual numeral is
+                      aria-hidden so screen readers aren't spammed once per
+                      second. Buzzer at 0 is the audible punctuation. */}
+                  <span className="sr-only" aria-live="polite" aria-atomic="true">
+                    {remaining === 10 ? "10 seconds remaining" : ""}
+                  </span>
+                </>
               ) : (
                 <ArenaDigits seconds={remaining} />
               )}
