@@ -3,6 +3,24 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { fetchProfilesByIds } from "@/lib/profile-cache.server";
 
+/**
+ * Load a session row through the service-role client for HOST AUTHORIZATION.
+ * Never depend on RLS row visibility for authz — a transient auth.uid() gap
+ * would masquerade as "Session not found". Import inside the handler so the
+ * server-only module never leaks into the client bundle.
+ */
+async function readSessionForAuthz(sessionId: string, columns: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await (supabaseAdmin as any)
+    .from("sessions")
+    .select(columns)
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as any;
+}
+
+
 async function attachProfile(supabase: any, part: any) {
   if (!part?.user_id) return part;
   const map = await fetchProfilesByIds(supabase, [part.user_id]);
