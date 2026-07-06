@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { Star, ImageIcon, BadgeCheck, ArrowLeft } from "lucide-react";
 import { getProduct } from "@/lib/store.functions";
 
-export const Route = createFileRoute("/product/$slug/reviews")({
+export const Route = createFileRoute("/_tabs/product/$slug/reviews")({
   loader: ({ params }) => getProduct({ data: { slug: params.slug } }),
   head: ({ params, loaderData }) => {
     const url = `https://ilwirsports.app/product/${params.slug}/reviews`;
