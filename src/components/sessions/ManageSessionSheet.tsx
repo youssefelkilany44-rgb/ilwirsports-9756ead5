@@ -245,20 +245,9 @@ function MenuView({
   const lockCopy = sessionLockCopy({ ...(session as any), joins_locked: locked }, "host");
   const targetLocked = !locked;
 
-  // Server-truth only: no optimistic flip. The persisted joins_locked value
-  // stays as-is until the server confirms and we invalidate related queries.
-  //
-  // BUG-FIX (lock ejects host to "Session not found"): previously this
-  // onSuccess called `invalidateQueries(["session", session.id])`, which
-  // triggered a background refetch of the session detail. Under some
-  // conditions that refetch returned `{ session: null, error: "NOT_FOUND" }`
-  // (transient RLS/token race after the sessions row UPDATE), which blanked
-  // the parent route with the red "Session not ready / Session not found"
-  // fallback and ejected the host from this sheet. The route loader is now
-  // resilient (retry + last-good preserve), and here we surgically PATCH the
-  // cached session row instead of invalidating it — no refetch, no navigation,
-  // and the Open ↔ Locked chip flips in place immediately. The realtime
-  // subscriber on `sessions` UPDATE keeps every other viewer in sync.
+  // Lock/unlock must stay inside this sheet. We patch the current session
+  // cache from the server-confirmed result and never refetch the detail route,
+  // avoiding the transient null-state that previously ejected hosts.
   const lockMut = useMutation({
     mutationFn: async () => {
       if (!authReady || !user?.id) {
@@ -286,7 +275,7 @@ function MenuView({
         return { ...prev, session: { ...prev.session, joins_locked: targetLocked } };
       });
       logManageSession(session.id, "cache:patch", { key: ["session", session.id], joins_locked: targetLocked });
-      toast.loading(locked ? "Reopening joins…" : "Locking joins…", {
+      toast.loading(locked ? "Unlocking joins…" : "Locking joins…", {
         id: `lock-${session.id}`,
       });
       return { previous };
@@ -336,7 +325,7 @@ function MenuView({
         logManageSession(session.id, "cache:patch", { key: ["session", session.id], rollback: true });
       }
       toast.dismiss(`lock-${session.id}`);
-      // Session no longer exists (or is invisible to this host after retry) —
+      // Session no longer exists —
       // give an explicit expired/not-found state with a one-tap return path.
       if (e?.code === "SESSION_NOT_FOUND" || /session not found|no longer available/i.test(String(e?.message ?? ""))) {
         toast.error("This session is no longer available.", {
