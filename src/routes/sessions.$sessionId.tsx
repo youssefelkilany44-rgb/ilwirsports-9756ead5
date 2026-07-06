@@ -1907,7 +1907,11 @@ function ReliabilityLegend() {
  */
 function AdminManageSessionDebug({ sessionId }: { sessionId: string }) {
   const { isAdmin } = useStaffPermissions();
+  // Dev-gated: this drawer surfaces raw event names / JSON / query keys and
+  // is a debugging aid only. Never render in the normal founder/staff view;
+  // require dev build OR an explicit `?debug=1` URL flag.
   if (!isAdmin) return null;
+  if (!isDebugSurfaceVisible()) return null;
   return <ManageSessionDebugDrawer sessionId={sessionId} />;
 }
 
