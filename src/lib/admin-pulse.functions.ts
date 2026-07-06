@@ -252,7 +252,7 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
     if (canSeeReports) {
       reportsRes = await supabaseAdmin
         .from("reports")
-        .select("id, reported_user_id, reporter_id, reason, created_at, status, target_type")
+        .select("id, reported_user_id:target_id, reporter_id, reason, created_at, status, target_type")
         .gte("created_at", windowStart)
         .order("created_at", { ascending: false })
         .limit(limit);
