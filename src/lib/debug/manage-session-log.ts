@@ -88,14 +88,32 @@ export function installManageSessionHydrationProbe(source: string) {
 
   const originalError = console.error.bind(console);
   console.error = (...args: unknown[]) => {
-    originalError(...args);
     const text = args.map((arg) => {
       if (typeof arg === "string") return arg;
       if (arg instanceof Error) return arg.message;
       try { return JSON.stringify(arg); } catch { return String(arg); }
     }).join(" ");
 
-    if (!/hydration|hydrated|server rendered HTML/i.test(text)) return;
+    const isHydrationWarning = /hydration|hydrated|server rendered HTML/i.test(text);
+    const isDevSourceOnlyMismatch =
+      isHydrationWarning &&
+      /data-tsd-source/i.test(text) &&
+      !/className|style=|children|text content|aria-|href=|src=|disabled=|data-session-lock-button/i.test(text);
+
+    if (isDevSourceOnlyMismatch) {
+      const route = window.location.pathname;
+      if (route.startsWith("/sessions")) {
+        console.warn("[sessions-admin-hydration] ignored dev source-location attr mismatch", {
+          source,
+          route,
+        });
+        return;
+      }
+    }
+
+    originalError(...args);
+
+    if (!isHydrationWarning) return;
     const route = window.location.pathname;
     if (!route.startsWith("/sessions")) return;
 
