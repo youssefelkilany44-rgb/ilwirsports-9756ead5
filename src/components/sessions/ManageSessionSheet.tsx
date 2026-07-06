@@ -273,6 +273,9 @@ function MenuView({
       return result;
     },
     onMutate: async () => {
+      const action: "lock" | "unlock" = targetLocked ? "lock" : "unlock";
+      pendingActionRef.current = action;
+      setPendingAction(action);
       logManageSession(session.id, "lock:mutate", { from: locked, to: targetLocked });
       await qc.cancelQueries({ queryKey: ["session", session.id] });
       const previous = qc.getQueryData<any>(["session", session.id]);
@@ -281,7 +284,7 @@ function MenuView({
         return { ...prev, session: { ...prev.session, joins_locked: targetLocked } };
       });
       logManageSession(session.id, "cache:patch", { key: ["session", session.id], joins_locked: targetLocked });
-      toast.loading(locked ? "Unlocking joins…" : "Locking joins…", {
+      toast.loading(action === "lock" ? "Locking joins…" : "Reopening joins…", {
         id: `lock-${session.id}`,
       });
       return { previous };
