@@ -998,10 +998,10 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
     for (const p of seeded) {
       const { data: profile } = await supabase
         .from("profiles")
-        .select("display_name, full_name")
+        .select("display_name")
         .eq("id", (p as any).user_id)
         .maybeSingle();
-      const name = (profile as any)?.display_name ?? (profile as any)?.full_name ?? "Player";
+      const name = (profile as any)?.display_name ?? "Player";
       const { data: team } = await supabase
         .from("tournament_teams")
         .insert({
