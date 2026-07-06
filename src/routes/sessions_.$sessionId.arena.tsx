@@ -1405,7 +1405,13 @@ function ArenaInner({
               side-by-side scores via fluid clamp() — never clips. */}
           <main
             aria-label="Live arena — timer, scores and controls"
-            className="relative grid flex-1 grid-rows-[1fr_auto_auto] gap-2 px-2 pb-2 sm:gap-3 sm:px-6 sm:pb-4 xl:gap-6 xl:px-10 xl:pb-6 2xl:gap-8 2xl:px-14 [@media(max-width:360px)]:gap-1.5 [@media(max-width:360px)]:px-1.5 [@media(min-aspect-ratio:5/4)]:grid-rows-[1fr_auto] [@media(min-aspect-ratio:5/4)]:[grid-template-columns:1fr_1.4fr_1fr] [@media(min-aspect-ratio:5/4)]:grid-flow-col [@media(min-aspect-ratio:5/4)]:items-center">
+            className="relative grid flex-1 grid-rows-[1fr_auto_auto] gap-2 px-2 pb-2 sm:gap-3 sm:px-6 sm:pb-4 xl:gap-6 xl:px-10 xl:pb-6 2xl:gap-8 2xl:px-14 [@media(max-width:360px)]:gap-1.5 [@media(max-width:360px)]:px-1.5 [@media(min-aspect-ratio:5/4)]:grid-rows-[1fr_auto] [@media(min-aspect-ratio:5/4)]:[grid-template-columns:minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] [@media(min-aspect-ratio:5/4)]:grid-flow-col [@media(min-aspect-ratio:5/4)]:items-center [@media(min-aspect-ratio:5/4)]:[column-gap:clamp(16px,3vw,64px)]"
+            style={{
+              paddingLeft: "max(env(safe-area-inset-left), 0px)",
+              paddingRight: "max(env(safe-area-inset-right), 0px)",
+              paddingBottom: "max(env(safe-area-inset-bottom), 0px)",
+            }}
+          >
 
             {/* TIMER */}
             {/* Completed-games recap strip (banks history immediately) */}
