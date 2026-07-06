@@ -1776,7 +1776,7 @@ export const broadcastAnnouncement = createServerFn({ method: "POST" })
     const { data: count, error } = await supabase.rpc("admin_broadcast_notification", {
       _title: data.title,
       _body: data.body,
-      _link: data.link ?? null,
+      _link: data.link ?? undefined,
     });
     if (error) throw new Error(error.message);
     await auditSafe({
