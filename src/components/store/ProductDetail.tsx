@@ -32,6 +32,7 @@ import {
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
 import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions";
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
+import { getVolumeTiersForProduct } from "@/lib/store-offers.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
 import { track } from "@/lib/analytics";
 import { ProductSpinViewer } from "./ProductSpinViewer";
