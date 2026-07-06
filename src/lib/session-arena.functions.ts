@@ -1425,7 +1425,7 @@ export const editGameRecord = createServerFn({ method: "POST" })
       .eq("game_number", data.game_number)
       .maybeSingle();
     if (!existing) throw new Error("GAME_NOT_FOUND");
-    const patch: MatchStateUpdate = {};
+    const patch: GameLogUpdate = {};
     if (data.left_score !== undefined) patch.left_score = data.left_score;
     if (data.right_score !== undefined) patch.right_score = data.right_score;
     if (data.winner_side !== undefined) {
