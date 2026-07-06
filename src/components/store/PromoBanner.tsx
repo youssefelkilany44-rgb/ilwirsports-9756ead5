@@ -19,8 +19,10 @@ const DISMISS_PREFIX = "ilwir.promo.dismissed.";
 
 export function PromoBanner() {
   const fetchOffers = useServerFn(getStoreOffersPublic);
+  const logEvent = useServerFn(logPromoBannerEvent);
   const [flagOn, setFlagOn] = useState(true);
   const [dismissed, setDismissed] = useState<string | null>(null);
+  const [loggedImpressionFor, setLoggedImpressionFor] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
