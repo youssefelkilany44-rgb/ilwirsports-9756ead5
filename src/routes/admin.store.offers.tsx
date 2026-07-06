@@ -670,37 +670,71 @@ void useQueryClient;
  * client-side over the rows returned by the server; the server already
  * guards reads with has_role(admin) + RESTRICTIVE RLS.
  */
-function EvaluationsTable({ rows }: { rows: any[] }) {
+type EvalSortKey = "created_at" | "subtotal_cents" | "barakah_cents" | "volume_discount_cents";
+type EvalCursor = { v: number | string; id: string } | null;
+
+function EvaluationsTable() {
+  const listEvalsFn = useServerFn(listOfferEvaluations);
   const [offerId, setOfferId] = useState("");
   const [orderId, setOrderId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [outcome, setOutcome] = useState<"any" | "gift_hit" | "barakah" | "volume">("any");
-  const [sortKey, setSortKey] = useState<"created_at" | "subtotal_cents" | "barakah_cents" | "volume_discount_cents">("created_at");
+  const [sortKey, setSortKey] = useState<EvalSortKey>("created_at");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [pages, setPages] = useState<any[][]>([]);
+  const [cursor, setCursor] = useState<EvalCursor>(null);
+  const [nextCursor, setNextCursor] = useState<EvalCursor>(null);
+  const [loading, setLoading] = useState(false);
 
-  const filtered = useMemo(() => {
-    const fromMs = from ? new Date(from).getTime() : -Infinity;
-    const toMs = to ? new Date(to).getTime() + 86_400_000 : Infinity;
-    const list = rows.filter((e: any) => {
-      if (offerId && !(e.gwp_offer_id ?? "").includes(offerId.trim())) return false;
-      if (orderId && !(e.order_id ?? "").includes(orderId.trim())) return false;
-      const t = new Date(e.created_at).getTime();
-      if (t < fromMs || t > toMs) return false;
-      if (outcome === "gift_hit" && !e.gwp_reached) return false;
-      if (outcome === "barakah" && !(Number(e.barakah_cents) > 0)) return false;
-      if (outcome === "volume" && !(Number(e.volume_discount_cents) > 0)) return false;
-      return true;
-    });
-    list.sort((a: any, b: any) => {
-      const av = sortKey === "created_at" ? new Date(a.created_at).getTime() : Number(a[sortKey] ?? 0);
-      const bv = sortKey === "created_at" ? new Date(b.created_at).getTime() : Number(b[sortKey] ?? 0);
-      return sortDir === "asc" ? av - bv : bv - av;
-    });
-    return list;
-  }, [rows, offerId, orderId, from, to, outcome, sortKey, sortDir]);
+  // Debounced filter signature — resets pagination on change.
+  const filterSig = useMemo(
+    () => JSON.stringify({ offerId, orderId, from, to, outcome, sortKey, sortDir }),
+    [offerId, orderId, from, to, outcome, sortKey, sortDir],
+  );
 
-  const th = (key: typeof sortKey, label: string, align: "left" | "right" | "center" = "left") => (
+  useEffect(() => {
+    setPages([]);
+    setCursor(null);
+    setNextCursor(null);
+  }, [filterSig]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res: any = await listEvalsFn({
+          data: {
+            limit: 25,
+            sort_key: sortKey,
+            sort_dir: sortDir,
+            offer_id: offerId.trim() || null,
+            order_id: orderId.trim() || null,
+            from: from || null,
+            to: to || null,
+            outcome,
+            cursor,
+          },
+        });
+        if (cancelled) return;
+        setPages((prev) => (cursor ? [...prev, res.items ?? []] : [res.items ?? []]));
+        setNextCursor(res.next_cursor ?? null);
+      } catch (e: any) {
+        if (!cancelled) toast.error(e?.message ?? "Failed to load evaluations");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [filterSig, cursor, listEvalsFn, sortKey, sortDir, offerId, orderId, from, to, outcome]);
+
+  const rows = useMemo(() => pages.flat(), [pages]);
+
+  const th = (key: EvalSortKey, label: string, align: "left" | "right" | "center" = "left") => (
     <th
       className={`p-1 text-${align} cursor-pointer select-none hover:text-pearl`}
       onClick={() => {
@@ -715,7 +749,7 @@ function EvaluationsTable({ rows }: { rows: any[] }) {
   return (
     <div className="mt-6">
       <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
-        Recent offer evaluations (audit) — {filtered.length}/{rows.length}
+        Offer evaluations (audit) — {rows.length} loaded{nextCursor ? " · more available" : ""}
       </p>
       <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-5">
         <Input placeholder="Offer id contains…" value={offerId} onChange={(e) => setOfferId(e.target.value)} />
@@ -733,7 +767,7 @@ function EvaluationsTable({ rows }: { rows: any[] }) {
           <option value="volume">Volume disc. &gt; 0</option>
         </select>
       </div>
-      <div className="mt-2 max-h-64 overflow-y-auto">
+      <div className="mt-2 max-h-96 overflow-y-auto">
         <table className="w-full text-xs">
           <thead className="text-mist">
             <tr>
@@ -748,7 +782,7 @@ function EvaluationsTable({ rows }: { rows: any[] }) {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((e: any) => (
+            {rows.map((e: any) => (
               <tr key={e.id} className="border-t border-white/5">
                 <td className="p-1">{new Date(e.created_at).toLocaleString()}</td>
                 <td className="p-1">{e.source}</td>
@@ -760,11 +794,23 @@ function EvaluationsTable({ rows }: { rows: any[] }) {
                 <td className="p-1 font-mono text-[10px] text-mist">{e.order_id ? e.order_id.slice(0, 8) : "—"}</td>
               </tr>
             ))}
-            {filtered.length === 0 && (
+            {rows.length === 0 && !loading && (
               <tr><td colSpan={8} className="p-3 text-center text-mist">No rows match the filters.</td></tr>
             )}
           </tbody>
         </table>
+      </div>
+      <div className="mt-2 flex items-center justify-between">
+        <span className="text-[10px] text-mist">{loading ? "Loading…" : ""}</span>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={!nextCursor || loading}
+          onClick={() => setCursor(nextCursor)}
+        >
+          {nextCursor ? "Load more" : "End of results"}
+        </Button>
       </div>
     </div>
   );
