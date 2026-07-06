@@ -399,7 +399,13 @@ function GwpSection({
 
 function defaultsFrom(offer: any, suggested?: { threshold_cents: number }) {
   return offer
-    ? { ...offer }
+    ? {
+        ...offer,
+        gift_variant_id: offer.gift_variant_id ?? null,
+        gift_variant_rotation: Array.isArray(offer.gift_variant_rotation)
+          ? offer.gift_variant_rotation
+          : [],
+      }
     : {
         id: "",
         active: false,
@@ -408,6 +414,8 @@ function defaultsFrom(offer: any, suggested?: { threshold_cents: number }) {
         threshold_cents: suggested?.threshold_cents ?? 25000,
         currency: "MYR",
         gift_product_id: "",
+        gift_variant_id: null,
+        gift_variant_rotation: [],
         barakah_amount_cents: 2500,
         copy_progress: "",
         copy_unlocked: "",
