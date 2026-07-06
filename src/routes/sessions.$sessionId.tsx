@@ -758,8 +758,8 @@ function SessionDetailPageInner() {
     try {
       await leave({ data: { id: sessionId } });
       toast.success("Left the session");
+      setJustLeft(true);
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
-      navigate({ to: "/sessions" });
     } catch (e: any) {
       console.error("[session-detail] leave failed", e);
       if (prev) qc.setQueryData(["session", sessionId], prev);
