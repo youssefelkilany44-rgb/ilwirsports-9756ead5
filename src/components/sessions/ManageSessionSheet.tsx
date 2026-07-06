@@ -326,22 +326,25 @@ function MenuView({
       await qc.refetchQueries({ queryKey: ["host-dashboard", session.id] });
     },
     onError: (e: any, _vars, ctx) => {
+      // Real error kept in telemetry + console for debugging.
       logManageSession(session.id, "lock:error", {
         message: e?.message ?? String(e),
         code: e?.code ?? null,
         correlation_id: e?.correlation_id ?? null,
         exhaustedRetry: !!e?.exhaustedRetry,
       });
+      console.error("[manage-session] lock error", e);
       if (ctx?.previous !== undefined) {
         qc.setQueryData(["session", session.id], ctx.previous);
         logManageSession(session.id, "cache:patch", { key: ["session", session.id], rollback: true });
       }
       toast.dismiss(`lock-${session.id}`);
-      // Session no longer exists —
-      // give an explicit expired/not-found state with a one-tap return path.
-      if (e?.code === "SESSION_NOT_FOUND" || /session not found|no longer available/i.test(String(e?.message ?? ""))) {
-        toast.error("This session is no longer available.", {
-          description: e?.correlation_id ? `Ref: ${String(e.correlation_id).slice(0, 8)}` : undefined,
+      const f = friendlyError(e, "update joins");
+      // Session no longer exists — keep the host-facing copy safe & offer a
+      // one-tap return path; NEVER surface raw server strings.
+      if (f.kind === "not_found") {
+        toast.error(f.title, {
+          description: f.description,
           action: {
             label: "Back to sessions",
             onClick: () => {
@@ -351,12 +354,10 @@ function MenuView({
         });
         return;
       }
-      // Transient auth read failure (token near expiry / brief JWT gap).
-      // Keep the host on the Manage sheet, refresh the session in the
-      // background, and let them retry with one tap.
-      const msg = String(e?.message ?? "");
-      if (/unauthorized|jwt|token|expired|no authorization/i.test(msg)) {
-        logManageSession(session.id, "lock:auth-retry", { message: msg });
+      // Transient auth read failure — keep host on the Manage sheet, refresh
+      // the session in the background, and let them retry with one tap.
+      if (f.kind === "auth") {
+        logManageSession(session.id, "lock:auth-retry", { message: String(e?.message ?? "") });
         toast.message("Reconnecting your session…", {
           id: `lock-${session.id}`,
           description: "Stay here — we're refreshing your access.",
@@ -377,7 +378,13 @@ function MenuView({
         })();
         return;
       }
-      toast.error(e?.message ?? "Couldn't update joins — reverted");
+      toast.error("Couldn't update the session", {
+        description: "Please try again.",
+      });
+    },
+    onSettled: () => {
+      pendingActionRef.current = null;
+      setPendingAction(null);
     },
   });
 
