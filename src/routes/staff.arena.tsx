@@ -255,7 +255,7 @@ function StaffArenaPage() {
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className="flex min-w-0 flex-col items-center justify-center gap-2 rounded-3xl p-3 sm:p-5 xl:p-7 ring-1 ring-white/10"
+      className="relative flex min-w-0 flex-col items-center justify-center gap-2 rounded-3xl p-3 sm:p-5 xl:p-7 ring-1 ring-white/10 overflow-hidden"
       style={{
         background: `linear-gradient(180deg, ${color}22, ${color}0a)`,
         // Container query context: the shared ArenaScoreNumber sizes itself
@@ -264,6 +264,8 @@ function StaffArenaPage() {
         containerType: "inline-size",
       }}
     >
+      {/* Ambient breathing team-color accent bar (reduced-motion safe). */}
+      <ArenaAccentBar color={color} reducedMotion={false} />
       {/* Name row — editable input on top, degraded display below matches
           the session Arena for pixel-parity between the two arenas. */}
       <input
@@ -276,7 +278,10 @@ function StaffArenaPage() {
         maxLength={16}
       />
       <ArenaTeamName name={name} color={color} />
-      <ArenaScoreNumber value={score} />
+      <div className="relative w-full">
+        <ArenaScoreGlow color={color} scoreKey={score} reducedMotion={false} />
+        <ArenaScoreNumber value={score} />
+      </div>
       <div role="group" aria-label={`${name} score controls`} className="flex items-center gap-2">
         <button
           type="button"
