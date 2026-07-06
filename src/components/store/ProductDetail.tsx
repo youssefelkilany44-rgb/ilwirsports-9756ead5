@@ -1223,8 +1223,17 @@ function fmtMYR(cents: number, currency: string) {
  * RatingSummary — CH3: prominent rating chip near the title.
  * Uses REAL review data only. If none exist, renders an honest "be the first" prompt.
  */
-function RatingSummary({ reviews }: { reviews: StorefrontReview[] }) {
+function RatingSummary({
+  reviews,
+  productSlug,
+  source,
+}: {
+  reviews: StorefrontReview[];
+  productSlug?: string;
+  source?: StorefrontSource;
+}) {
   const count = reviews?.length ?? 0;
+  const canLink = !!productSlug && source !== "preview";
   if (count === 0) {
     return (
       <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-mist">
@@ -1234,8 +1243,8 @@ function RatingSummary({ reviews }: { reviews: StorefrontReview[] }) {
   }
   const sum = reviews.reduce((acc, r) => acc + (r.rating || 0), 0);
   const avg = sum / count;
-  return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-mist">
+  const inner = (
+    <>
       <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1">
         {[1, 2, 3, 4, 5].map((n) => (
           <Star
@@ -1247,7 +1256,25 @@ function RatingSummary({ reviews }: { reviews: StorefrontReview[] }) {
           {avg.toFixed(1)}
         </span>
       </span>
-      <span className="text-[11px]">{count} verified review{count === 1 ? "" : "s"}</span>
+      <span className="text-[11px]">
+        {count} verified review{count === 1 ? "" : "s"}
+        {canLink && <span className="ml-1 text-amber-300 underline-offset-2 hover:underline">· read all</span>}
+      </span>
+    </>
+  );
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-mist">
+      {canLink ? (
+        <Link
+          to={"/product/$slug/reviews" as any}
+          params={{ slug: productSlug! } as any}
+          className="flex flex-wrap items-center gap-2"
+        >
+          {inner}
+        </Link>
+      ) : (
+        inner
+      )}
     </div>
   );
 }
