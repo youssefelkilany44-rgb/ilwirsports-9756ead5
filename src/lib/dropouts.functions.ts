@@ -29,7 +29,7 @@ export const listMyDropoutSessions = createServerFn({ method: "POST" })
       .from("session_participants")
       .select("status, joined_at, moderated_at, session:session_id(id,title,status,start_at,end_at,sports(name,slug))")
       .eq("user_id", userId)
-      .in("status", ["left", "kicked", "cancelled"]);
+      .in("status", ["left", "kicked"]);
     if (error) throw error;
     type Row = {
       status: "left" | "kicked" | "cancelled" | string;
