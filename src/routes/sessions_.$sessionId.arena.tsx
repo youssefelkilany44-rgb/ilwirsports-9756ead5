@@ -1462,14 +1462,28 @@ function ArenaInner({
               }}
             >
 
+              {/* Static ghosted ILWIR monogram behind the clock — brand
+                  every screenshot without competing with the numerals. */}
+              <ArenaMonogram tint={isGolden ? "#facc15" : "#ffffff"} />
+              {/* Brief "vs" flourish in the moat on new game (one-shot,
+                  ~900ms). Reduced-motion → not rendered. */}
+              <ArenaVsFlourish
+                gameKey={Number(state?.game_number ?? 1)}
+                reducedMotion={reducedMotion}
+              />
               {remaining === 0 && state?.status !== "idle" ? (
-                <div className="flex flex-col items-center gap-3 text-center">
-                  <span
-                    className={`${reducedMotion ? "" : "motion-safe:animate-pulse"}`}
-                    style={{ fontSize: "clamp(38px, 9vw, 140px)" }}
+                <div className="relative flex flex-col items-center gap-3 text-center">
+                  <ArenaShineText
+                    reducedMotion={reducedMotion}
+                    trigger={`ft-${state?.game_number ?? 0}`}
                   >
-                    FULL TIME
-                  </span>
+                    <span
+                      className={`${reducedMotion ? "" : "motion-safe:animate-pulse"}`}
+                      style={{ fontSize: "clamp(38px, 9vw, 140px)" }}
+                    >
+                      FULL TIME
+                    </span>
+                  </ArenaShineText>
                   {prestigeLine && (
                     <span
                       className="font-display text-white/85"
@@ -1478,6 +1492,15 @@ function ArenaInner({
                       {prestigeLine}
                     </span>
                   )}
+                  {/* Trophy-plate final engraving — static bevel card. */}
+                  <ArenaFinalEngraving
+                    leftLabel={state?.left_label ?? "Team A"}
+                    rightLabel={state?.right_label ?? "Team B"}
+                    leftScore={Number(state?.left_score ?? 0)}
+                    rightScore={Number(state?.right_score ?? 0)}
+                    prestige={prestigeLine ?? null}
+                    isGolden={isGolden}
+                  />
                   {canControl && !finalized && (
                     <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
                       <button
