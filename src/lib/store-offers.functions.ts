@@ -226,6 +226,7 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
       currency?: string;
       gift_product_id?: string | null;
       gift_variant_id?: string | null;
+      gift_variant_rotation?: string[] | null;
       barakah_amount_cents?: number | null;
       copy_progress?: string | null;
       copy_unlocked?: string | null;
@@ -240,6 +241,7 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
           currency: z.string().default("MYR"),
           gift_product_id: z.string().uuid().nullable().optional(),
           gift_variant_id: z.string().uuid().nullable().optional(),
+          gift_variant_rotation: z.array(z.string().uuid()).max(20).nullable().optional(),
           barakah_amount_cents: z.number().int().min(100).nullable().optional(),
           copy_progress: z.string().max(200).nullable().optional(),
           copy_unlocked: z.string().max(200).nullable().optional(),
@@ -256,7 +258,6 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Only one offer active at a time — flip others off first for clarity.
     if (data.active) {
       await supabaseAdmin.from("store_gwp_offers").update({ active: false }).neq("id", data.id ?? "00000000-0000-0000-0000-000000000000");
     }
@@ -269,6 +270,7 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
       currency: data.currency ?? "MYR",
       gift_product_id: data.gift_product_id ?? null,
       gift_variant_id: data.gift_variant_id ?? null,
+      gift_variant_rotation: data.gift_variant_rotation ?? [],
       barakah_amount_cents: data.barakah_amount_cents ?? null,
       copy_progress: data.copy_progress ?? null,
       copy_unlocked: data.copy_unlocked ?? null,
@@ -276,11 +278,51 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
     };
     const { data: saved, error } = await supabaseAdmin
       .from("store_gwp_offers")
-      .upsert(row, { onConflict: "id" })
+      .upsert(row as any, { onConflict: "id" })
       .select()
       .single();
     if (error) throw new Error(error.message);
     return { offer: saved };
+  });
+
+export const listGiftProductVariants = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { product_id: string }) =>
+    z.object({ product_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows } = await supabaseAdmin
+      .from("product_variants")
+      .select("id, size, color, stock, price_cents, products:product_id(title)")
+      .eq("product_id", data.product_id)
+      .order("price_cents", { ascending: true });
+    return { variants: rows ?? [] };
+  });
+
+export const logPromoBannerEvent = createServerFn({ method: "POST" })
+  .inputValidator((d: { banner_id: string; event: "impression" | "click"; session_key?: string | null }) =>
+    z
+      .object({
+        banner_id: z.string().uuid(),
+        event: z.enum(["impression", "click"]),
+        session_key: z.string().max(80).nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.from("store_banner_events").insert({
+        banner_id: data.banner_id,
+        event: data.event,
+        session_key: data.session_key ?? null,
+      } as any);
+    } catch {
+      /* analytics is best-effort */
+    }
+    return { ok: true };
   });
 
 export const deleteGwpOffer = createServerFn({ method: "POST" })
