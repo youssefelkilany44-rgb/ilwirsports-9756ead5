@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "audit:db-access": "node scripts/audit-db-rls-grants.mjs",
+    "audit:schema-refs": "node scripts/audit-schema-column-refs.mjs",
     "audit:secdef": "bash scripts/audit-secdef-local.sh",
     "audit:report": "node scripts/regen-audit-report.mjs",
     "check:tanstack": "node scripts/check-tanstack-alignment.mjs",
