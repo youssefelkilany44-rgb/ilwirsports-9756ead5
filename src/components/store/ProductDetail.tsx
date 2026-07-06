@@ -500,22 +500,34 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             <span className="inline-block rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.28em] text-amber-300 ring-1 ring-amber-400/40">
               ILWIR Edition
             </span>
-            {isLimited && (
-              <span className="inline-block rounded-full bg-gradient-to-r from-amber-400 to-amber-300 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.28em] text-onyx shadow-[0_0_18px_rgba(212,175,55,0.45)]">
-                Limited
+            {/* CH1: honest, server-computed badges (best_seller/sale/new/low_stock/limited). */}
+            {(((product as any).badges ?? []) as ProductBadge[]).map((b) => (
+              <span
+                key={b}
+                className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.28em] ${BADGE_CLASS[b]}`}
+              >
+                {BADGE_LABEL[b]}
               </span>
-            )}
+            ))}
           </div>
           <h1 className="mt-3 font-display text-3xl font-black leading-tight text-pearl md:text-5xl">
             {product.title}
           </h1>
 
           {/* === CH3: reviews summary near the title === */}
-          <RatingSummary reviews={reviews} />
+          <RatingSummary reviews={reviews} productSlug={product.slug} source={source} />
 
-          <div className="mt-3">
+          <div className="mt-3 flex items-baseline gap-3">
             <MemberPrice priceCents={price} currency={product.currency} />
+            {typeof (product as any).compare_at_price_cents === "number" &&
+              (product as any).compare_at_price_cents > price && (
+                <span className="text-sm text-mist line-through">
+                  {(product.currency ?? "MYR").toUpperCase()}{" "}
+                  {((product as any).compare_at_price_cents / 100).toFixed(2)}
+                </span>
+              )}
           </div>
+
 
           {/* === CH2: real early-access countdown === */}
           <EarlyAccessCountdown untilIso={(product as any).early_access_until ?? null} />
