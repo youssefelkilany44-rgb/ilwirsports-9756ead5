@@ -805,7 +805,7 @@ export const recordGoal = createServerFn({ method: "POST" })
     const next = Number((cur as any)[col] ?? 0) + 1;
     const { error: updErr } = await supabase
       .from("session_match_state")
-      .update({ [col]: next, updated_by: userId, updated_at: new Date().toISOString() })
+      .update({ [col]: next, updated_by: userId, updated_at: new Date().toISOString() } as MatchStateUpdate)
       .eq("session_id", data.session_id);
     if (updErr) throw updErr;
     return { ok: true, score: next, isPro };
