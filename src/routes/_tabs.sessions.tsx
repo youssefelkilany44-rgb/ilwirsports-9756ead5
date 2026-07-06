@@ -589,6 +589,58 @@ function SessionsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.length]);
 
+  // List-level realtime: reflect host lock/unlock (joins_locked) and
+  // status changes on every visible card — no manual refresh needed.
+  useEffect(() => {
+    if (typeof window === "undefined" || list.length === 0) return;
+    const ids = new Set(list.map((s: any) => s.id));
+    const ch = supabase
+      .channel("sessions-list-updates")
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "sessions" },
+        (payload: any) => {
+          const fresh = payload?.new;
+          if (!fresh?.id || !ids.has(fresh.id)) return;
+          const patch = (prev: any) => {
+            if (!prev?.pages) return prev;
+            return {
+              ...prev,
+              pages: prev.pages.map((p: any) => ({
+                ...p,
+                items: (p.items ?? []).map((it: any) =>
+                  it.id === fresh.id
+                    ? { ...it, joins_locked: fresh.joins_locked, status: fresh.status }
+                    : it,
+                ),
+              })),
+            };
+          };
+          qc.setQueriesData<any>({ queryKey: ["nearby-sessions"] }, patch);
+          qc.setQueriesData<any>({ queryKey: ["my-sessions-grouped"] }, (prev: any) => {
+            if (!prev || typeof prev !== "object") return prev;
+            const out: any = {};
+            for (const k of Object.keys(prev)) {
+              const arr = prev[k];
+              out[k] = Array.isArray(arr)
+                ? arr.map((it: any) =>
+                    it?.id === fresh.id
+                      ? { ...it, joins_locked: fresh.joins_locked, status: fresh.status }
+                      : it,
+                  )
+                : arr;
+            }
+            return out;
+          });
+        },
+      );
+    safeSubscribe(ch);
+    return () => {
+      safeRemoveChannel(ch);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.length]);
+
   // Sentinel-based infinite scroll.
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
