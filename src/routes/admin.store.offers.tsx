@@ -665,7 +665,113 @@ void useQueryClient;
  * pool member as an example fallback so admins can act before customers hit
  * checkout).
  */
+/**
+ * Filterable + sortable recent-evaluations audit table. All filtering is
+ * client-side over the rows returned by the server; the server already
+ * guards reads with has_role(admin) + RESTRICTIVE RLS.
+ */
+function EvaluationsTable({ rows }: { rows: any[] }) {
+  const [offerId, setOfferId] = useState("");
+  const [orderId, setOrderId] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [outcome, setOutcome] = useState<"any" | "gift_hit" | "barakah" | "volume">("any");
+  const [sortKey, setSortKey] = useState<"created_at" | "subtotal_cents" | "barakah_cents" | "volume_discount_cents">("created_at");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+
+  const filtered = useMemo(() => {
+    const fromMs = from ? new Date(from).getTime() : -Infinity;
+    const toMs = to ? new Date(to).getTime() + 86_400_000 : Infinity;
+    const list = rows.filter((e: any) => {
+      if (offerId && !(e.gwp_offer_id ?? "").includes(offerId.trim())) return false;
+      if (orderId && !(e.order_id ?? "").includes(orderId.trim())) return false;
+      const t = new Date(e.created_at).getTime();
+      if (t < fromMs || t > toMs) return false;
+      if (outcome === "gift_hit" && !e.gwp_reached) return false;
+      if (outcome === "barakah" && !(Number(e.barakah_cents) > 0)) return false;
+      if (outcome === "volume" && !(Number(e.volume_discount_cents) > 0)) return false;
+      return true;
+    });
+    list.sort((a: any, b: any) => {
+      const av = sortKey === "created_at" ? new Date(a.created_at).getTime() : Number(a[sortKey] ?? 0);
+      const bv = sortKey === "created_at" ? new Date(b.created_at).getTime() : Number(b[sortKey] ?? 0);
+      return sortDir === "asc" ? av - bv : bv - av;
+    });
+    return list;
+  }, [rows, offerId, orderId, from, to, outcome, sortKey, sortDir]);
+
+  const th = (key: typeof sortKey, label: string, align: "left" | "right" | "center" = "left") => (
+    <th
+      className={`p-1 text-${align} cursor-pointer select-none hover:text-pearl`}
+      onClick={() => {
+        if (sortKey === key) setSortDir(sortDir === "asc" ? "desc" : "asc");
+        else { setSortKey(key); setSortDir("desc"); }
+      }}
+    >
+      {label}{sortKey === key ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
+    </th>
+  );
+
+  return (
+    <div className="mt-6">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
+        Recent offer evaluations (audit) — {filtered.length}/{rows.length}
+      </p>
+      <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-5">
+        <Input placeholder="Offer id contains…" value={offerId} onChange={(e) => setOfferId(e.target.value)} />
+        <Input placeholder="Order id contains…" value={orderId} onChange={(e) => setOrderId(e.target.value)} />
+        <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <select
+          className="rounded-md border border-emerald-900/40 bg-black/60 px-2 py-1 text-xs text-pearl"
+          value={outcome}
+          onChange={(e) => setOutcome(e.target.value as any)}
+        >
+          <option value="any">Any outcome</option>
+          <option value="gift_hit">GWP hit only</option>
+          <option value="barakah">Barakah &gt; 0</option>
+          <option value="volume">Volume disc. &gt; 0</option>
+        </select>
+      </div>
+      <div className="mt-2 max-h-64 overflow-y-auto">
+        <table className="w-full text-xs">
+          <thead className="text-mist">
+            <tr>
+              {th("created_at", "When")}
+              <th className="p-1 text-left">Src</th>
+              {th("subtotal_cents", "Subtotal", "right")}
+              <th className="p-1 text-center">GWP hit</th>
+              {th("barakah_cents", "Barakah", "right")}
+              {th("volume_discount_cents", "Volume disc.", "right")}
+              <th className="p-1 text-left">Gift variant</th>
+              <th className="p-1 text-left">Order</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((e: any) => (
+              <tr key={e.id} className="border-t border-white/5">
+                <td className="p-1">{new Date(e.created_at).toLocaleString()}</td>
+                <td className="p-1">{e.source}</td>
+                <td className="p-1 text-right font-mono">{formatMoney(e.subtotal_cents)}</td>
+                <td className="p-1 text-center">{e.gwp_reached ? "✓" : "—"}</td>
+                <td className="p-1 text-right font-mono">{formatMoney(e.barakah_cents)}</td>
+                <td className="p-1 text-right font-mono">{formatMoney(e.volume_discount_cents)}</td>
+                <td className="p-1 font-mono text-[10px] text-mist">{e.gwp_gift_variant_id ? e.gwp_gift_variant_id.slice(0, 8) : "—"}</td>
+                <td className="p-1 font-mono text-[10px] text-mist">{e.order_id ? e.order_id.slice(0, 8) : "—"}</td>
+              </tr>
+            ))}
+            {filtered.length === 0 && (
+              <tr><td colSpan={8} className="p-3 text-center text-mist">No rows match the filters.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function GiftStockWarning({
+
   variants,
   pinnedId,
   rotation,
