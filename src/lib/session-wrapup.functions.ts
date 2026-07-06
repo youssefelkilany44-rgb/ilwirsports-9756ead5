@@ -227,7 +227,7 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
     if (profileIds.length) {
       const { data: profs } = await supabase
         .from("profiles")
-        .select("id,display_name,avatar_url,level,tier")
+        .select("id,display_name,avatar_url,level,display_tier")
         .in("id", profileIds);
       pmap = new Map(((profs ?? []) as any[]).map((p) => [p.id, p]));
     }
@@ -238,7 +238,7 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
         count,
         display_name: pmap.get(uid)?.display_name ?? "Player",
         avatar_url: pmap.get(uid)?.avatar_url ?? null,
-        tier: pmap.get(uid)?.tier ?? null,
+        tier: pmap.get(uid)?.display_tier ?? null,
       }))
       .sort((a, b) => b.count - a.count);
 
@@ -248,7 +248,7 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
         user_id: id,
         display_name: pmap.get(id)?.display_name ?? "Player",
         avatar_url: pmap.get(id)?.avatar_url ?? null,
-        tier: pmap.get(id)?.tier ?? null,
+        tier: pmap.get(id)?.display_tier ?? null,
       }));
 
     const iAmAttended = attended.includes(userId);
@@ -273,7 +273,7 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
             user_id: s.mvp_user_id,
             display_name: pmap.get(s.mvp_user_id)?.display_name ?? "Player",
             avatar_url: pmap.get(s.mvp_user_id)?.avatar_url ?? null,
-            tier: pmap.get(s.mvp_user_id)?.tier ?? null,
+            tier: pmap.get(s.mvp_user_id)?.display_tier ?? null,
           }
         : null,
       my_vote: myVote,
