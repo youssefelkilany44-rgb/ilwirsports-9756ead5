@@ -59,6 +59,16 @@ export function PromoBanner() {
     }
   }, [banner]);
 
+  // Fire one impression per banner per mount (best-effort).
+  useEffect(() => {
+    if (!banner || !live || dismissed === "1") return;
+    if (loggedImpressionFor === banner.id) return;
+    setLoggedImpressionFor(banner.id);
+    try {
+      logEvent({ data: { banner_id: banner.id, event: "impression" } });
+    } catch { /* noop */ }
+  }, [banner, live, dismissed, loggedImpressionFor, logEvent]);
+
   if (!flagOn || !banner || !live || dismissed === "1") return null;
 
   const palette =
