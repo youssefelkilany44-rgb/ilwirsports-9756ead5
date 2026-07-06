@@ -77,9 +77,9 @@ test.describe("session lock — join gating", () => {
           await joinCta.click({ trial: false }).catch(() => {});
         }
       }
-      await expect(
-        joinerPage.getByText(new RegExp(LOCK_REASONS.locked.join.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i")),
-      ).toBeVisible({ timeout: 8_000 });
+      await expect(joinerPage.getByText(LOCKED_JOIN_COPY).first()).toBeVisible({
+        timeout: 8_000,
+      });
 
       // 3) Host reopens.
       await setLock(hostPage, false);
