@@ -937,6 +937,24 @@ function ArenaInner({
       className="fixed inset-0 flex flex-col overflow-hidden"
       style={{ background: themeTokens.bg }}
     >
+      {/* PASS 2 — global keyframe styles + luxe mesh backdrop. Backdrop
+          is aria-hidden and z-0 so it never intercepts pointer events
+          nor competes with score/clock. Ignition wipe is one-shot on
+          transitions to running (deduped by game_number). */}
+      <ArenaMotionStyles />
+      <ArenaMeshBackdrop
+        leftColor={state?.left_color ?? "#10b981"}
+        rightColor={state?.right_color ?? "#f43f5e"}
+        reducedMotion={reducedMotion}
+        golden={isGolden}
+      />
+      <ArenaIgnitionWipe
+        triggerKey={state?.status === "running" ? Number(state?.game_number ?? 0) : null}
+        color={isGolden ? "#facc15" : themeTokens.accent}
+        reducedMotion={reducedMotion}
+        soundOn={soundOn}
+        volume={volume}
+      />
       <span className="sr-only" role="status" aria-live="polite">
         {isResyncing ? "Resyncing live state" : srMessage}
       </span>
