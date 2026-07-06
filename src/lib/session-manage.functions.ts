@@ -13,7 +13,7 @@ import { LOCK_REASONS } from "@/lib/session-lock-copy";
 
 
 const HOST_SESSION_SELECT =
-  "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_id, venue_name, venue_address, venue_city, venue_type, lat, lng, description, min_skill, joins_locked, status, game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access";
+  "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_id, venue_name, venue_address, venue_type, lat, lng, description, min_skill, joins_locked, status, game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access";
 
 type Priority = "low" | "medium" | "high";
 type Change = {
@@ -512,7 +512,6 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       "venue_id",
       "venue_name",
       "venue_address",
-      "venue_city",
       "venue_type",
       "lat",
       "lng",
