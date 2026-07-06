@@ -226,6 +226,7 @@ function SessionDetailPageInner() {
   const [joinedScene, setJoinedScene] = useState<"joined-free" | "waitlist" | null>(null);
   const [paymentHighlight, setPaymentHighlight] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [justLeft, setJustLeft] = useState(false);
   const paymentSectionRef = useRef<HTMLElement | null>(null);
   
 
@@ -757,8 +758,8 @@ function SessionDetailPageInner() {
     try {
       await leave({ data: { id: sessionId } });
       toast.success("Left the session");
+      setJustLeft(true);
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
-      navigate({ to: "/sessions" });
     } catch (e: any) {
       console.error("[session-detail] leave failed", e);
       if (prev) qc.setQueryData(["session", sessionId], prev);
@@ -892,6 +893,25 @@ function SessionDetailPageInner() {
       />
 
       <ArenaLiveStrip sessionId={sessionId} />
+
+      {justLeft ? (
+        <section className="px-5 pt-4" data-testid="left-session-banner">
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-amber-300/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100"
+          >
+            <span className="font-medium">You left this session</span>
+            <button
+              type="button"
+              onClick={() => navigate({ to: "/sessions" })}
+              className="rounded-full border border-amber-300/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-100 hover:bg-amber-500/20"
+            >
+              Back to sessions
+            </button>
+          </div>
+        </section>
+      ) : null}
 
 
 
