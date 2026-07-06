@@ -922,7 +922,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
 
       const { data: session, error } = await supabase
         .from("sessions")
-        .select("*, sports(name,slug)")
+        .select("*, sports(name,slug), venues(city)")
         .eq("id", data.id)
         .maybeSingle();
       if (error) {
@@ -930,6 +930,18 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         return { session: null, participants: [], host: null, error: "QUERY_FAILED" };
       }
       if (!session) return { session: null, participants: [], host: null, error: "NOT_FOUND" };
+
+      // Derive a display-friendly city: prefer the joined venues.city, then
+      // parse the first token of venue_address, else fall back to venue_name.
+      // The sessions table no longer stores venue_city — this keeps UIs stable.
+      {
+        const s: any = session;
+        const joined = s.venues?.city ?? null;
+        const fromAddress = typeof s.venue_address === "string" && s.venue_address.includes(",")
+          ? s.venue_address.split(",").slice(-2, -1)[0]?.trim() || null
+          : null;
+        s.venue_city = joined || fromAddress || s.venue_name || null;
+      }
 
       if (auth) {
         try {
