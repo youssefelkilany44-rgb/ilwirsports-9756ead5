@@ -8360,6 +8360,7 @@ export type Database = {
           gwp_offer_id: string | null
           gwp_reached: boolean
           id: string
+          idempotency_key: string | null
           order_id: string | null
           source: string
           subtotal_cents: number
@@ -8376,6 +8377,7 @@ export type Database = {
           gwp_offer_id?: string | null
           gwp_reached?: boolean
           id?: string
+          idempotency_key?: string | null
           order_id?: string | null
           source: string
           subtotal_cents?: number
@@ -8392,6 +8394,7 @@ export type Database = {
           gwp_offer_id?: string | null
           gwp_reached?: boolean
           id?: string
+          idempotency_key?: string | null
           order_id?: string | null
           source?: string
           subtotal_cents?: number
