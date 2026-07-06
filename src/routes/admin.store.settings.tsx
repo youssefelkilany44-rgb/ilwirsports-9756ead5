@@ -6,10 +6,18 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { supabase } from "@/integrations/supabase/client";
 import {
   getStoreWhatsappNumber,
   setStoreWhatsappNumber,
 } from "@/lib/store-settings.functions";
+import {
+  BADGE_TYPES,
+  BADGE_FLAG_KEY,
+  useBadgeSettings,
+} from "@/lib/store-badge-settings";
+import { BADGE_LABEL } from "@/lib/store-badges";
 
 export const Route = createFileRoute("/admin/store/settings")({
   component: StoreSettingsPage,
