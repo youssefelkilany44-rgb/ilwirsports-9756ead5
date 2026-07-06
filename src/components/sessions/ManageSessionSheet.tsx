@@ -1793,7 +1793,10 @@ function FormatView({
       }
       await invalidateAll();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't save format"),
+    onError: (e: any) => {
+      console.error("[manage-session] format save error", e);
+      toast.error("Couldn't save the format", { description: "Please try again." });
+    },
   });
 
   if (extrasQ.isLoading) {
