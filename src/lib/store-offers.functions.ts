@@ -560,3 +560,95 @@ export const getOffersPerformance = createServerFn({ method: "GET" })
       recent_evaluations: evals ?? [],
     };
   });
+
+// ============================================================================
+// Admin: cursor-paginated evaluations audit (server-side sorting + filtering).
+// Cursor is opaque `{ v: number|string; id: string }` on the current sort key.
+// Sort keys are whitelisted; direction defaults to desc. Requires admin role.
+// ============================================================================
+const EvalSortKey = z.enum([
+  "created_at",
+  "subtotal_cents",
+  "barakah_cents",
+  "volume_discount_cents",
+]);
+
+const ListEvalsInput = z.object({
+  limit: z.number().int().min(1).max(100).optional(),
+  sort_key: EvalSortKey.optional(),
+  sort_dir: z.enum(["asc", "desc"]).optional(),
+  offer_id: z.string().trim().max(64).optional().nullable(),
+  order_id: z.string().trim().max(64).optional().nullable(),
+  from: z.string().optional().nullable(),
+  to: z.string().optional().nullable(),
+  outcome: z.enum(["any", "gift_hit", "barakah", "volume"]).optional(),
+  cursor: z
+    .object({ v: z.union([z.number(), z.string()]), id: z.string() })
+    .nullable()
+    .optional(),
+});
+
+export const listOfferEvaluations = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.input<typeof ListEvalsInput>) => ListEvalsInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    // Admin guard — mirrors the RESTRICTIVE RLS on store_offer_evaluations.
+    const { data: isAdmin, error: roleErr } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
+    if (roleErr) throw new Error(roleErr.message);
+    if (!isAdmin) throw new Error("Forbidden");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const sortKey = data.sort_key ?? "created_at";
+    const sortDir = data.sort_dir ?? "desc";
+    const limit = Math.min(data.limit ?? 25, 100);
+    const asc = sortDir === "asc";
+
+    let q = supabaseAdmin
+      .from("store_offer_evaluations")
+      .select(
+        "id, created_at, source, subtotal_cents, gwp_offer_id, gwp_reached, gwp_gift_variant_id, barakah_cents, volume_discount_cents, applied_tiers, order_id, cart_id",
+      )
+      .order(sortKey, { ascending: asc })
+      .order("id", { ascending: asc })
+      .limit(limit + 1);
+
+    if (data.offer_id) q = q.ilike("gwp_offer_id", `%${data.offer_id}%`);
+    if (data.order_id) q = q.ilike("order_id", `%${data.order_id}%`);
+    if (data.from) q = q.gte("created_at", new Date(data.from).toISOString());
+    if (data.to) {
+      const toDate = new Date(data.to);
+      toDate.setUTCDate(toDate.getUTCDate() + 1);
+      q = q.lt("created_at", toDate.toISOString());
+    }
+    if (data.outcome === "gift_hit") q = q.eq("gwp_reached", true);
+    if (data.outcome === "barakah") q = q.gt("barakah_cents", 0);
+    if (data.outcome === "volume") q = q.gt("volume_discount_cents", 0);
+
+    if (data.cursor) {
+      // Keyset pagination on (sortKey, id) — matches ORDER BY above.
+      const cv = data.cursor.v;
+      const cid = data.cursor.id;
+      const cmp = asc ? "gt" : "lt";
+      // (sortKey, id) > (cv, cid) ⇔ sortKey > cv OR (sortKey = cv AND id > cid)
+      q = q.or(
+        `${sortKey}.${cmp}.${cv},and(${sortKey}.eq.${cv},id.${cmp}.${cid})`,
+      );
+    }
+
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    const list = (rows ?? []) as any[];
+    const hasMore = list.length > limit;
+    const items = hasMore ? list.slice(0, limit) : list;
+    const last = items[items.length - 1];
+    const nextCursor =
+      hasMore && last
+        ? { v: sortKey === "created_at" ? last.created_at : Number(last[sortKey] ?? 0), id: last.id }
+        : null;
+
+    return { items, next_cursor: nextCursor, sort_key: sortKey, sort_dir: sortDir, limit };
+  });
