@@ -260,7 +260,19 @@ function MenuView({
       if (!authReady || !user?.id) {
         throw new Error("Sign in required before managing joins.");
       }
-      const result = await toggleLock({ data: { session_id: session.id, locked: !locked } });
+      if (!session?.id) {
+        throw new Error("Session not loaded yet — try again in a moment.");
+      }
+      const call = () => toggleLock({ data: { session_id: session.id, locked: !locked } });
+      let result: any = await call();
+      // One-shot recovery: if the server briefly can't see the session (RLS/
+      // token race right after an update), refresh cache and retry once.
+      if ((result as any)?.ok === false && /session not found/i.test(String((result as any)?.message ?? ""))) {
+        logManageSession(session.id, "lock:retry-after-not-found", {});
+        await qc.invalidateQueries({ queryKey: ["session", session.id] });
+        await qc.refetchQueries({ queryKey: ["session", session.id] });
+        result = await call();
+      }
       if ((result as any)?.ok === false) {
         throw new Error((result as any)?.message ?? "Couldn't update joins.");
       }

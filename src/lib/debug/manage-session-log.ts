@@ -18,7 +18,8 @@ export type ManageSessionLogKind =
   | "lock:error"
   | "realtime:sessions"
   | "cache:patch"
-  | "cache:invalidate";
+  | "cache:invalidate"
+  | "lock:retry-after-not-found";
 
 export type ManageSessionLogEntry = {
   id: string;
