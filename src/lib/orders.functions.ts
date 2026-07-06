@@ -297,6 +297,158 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     const { error: oiErr } = await supabase.from("order_items").insert(rows);
     if (oiErr) throw new Error(oiErr.message);
 
+    // ============================================================
+    // STORE PASS H — apply automated AOV boosters server-side
+    // (volume tier discount, GWP free-gift item, Barakah contribution).
+    // ============================================================
+    try {
+      const { computeVolumeDiscount, computeGwpState } = await import(
+        "@/lib/store-offers"
+      );
+
+      // Fetch active offers via admin client (bypasses RLS but reads
+      // exactly the same rows that the public policy exposes).
+      const [gwpRes, tiersRes] = await Promise.all([
+        supabaseAdmin
+          .from("store_gwp_offers")
+          .select(
+            "id, active, title, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, barakah_amount_cents, copy_progress, copy_unlocked",
+          )
+          .eq("active", true)
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabaseAdmin
+          .from("store_volume_tiers")
+          .select("id, product_id, min_qty, discount_pct, active")
+          .eq("active", true),
+      ]);
+
+      // Lines shape for shared computeVolumeDiscount()
+      const linesForVolume = Array.from(lineByProduct.entries()).map(
+        ([pid, cents]) => {
+          const qty = (items as any[])
+            .filter(
+              (it) => it.product_variants?.products?.id === pid,
+            )
+            .reduce((a, it) => a + it.quantity, 0);
+          return {
+            product_id: pid,
+            product_title:
+              (items as any[]).find(
+                (it) => it.product_variants?.products?.id === pid,
+              )?.product_variants?.products?.title ?? null,
+            quantity: qty,
+            line_cents: cents,
+          };
+        },
+      );
+
+      const volume = computeVolumeDiscount(linesForVolume, tiersRes.data ?? []);
+      if (volume.discount_cents > 0) {
+        await supabase
+          .from("orders")
+          .update({ volume_discount_cents: volume.discount_cents })
+          .eq("id", order.id);
+      }
+
+      // GWP: evaluate against the pre-discount subtotal (mirrors what
+      // the cart shows).
+      const subtotalPreview = (items as any[]).reduce(
+        (a, it) =>
+          a +
+          (it.product_variants?.price_cents ??
+            it.product_variants?.products?.price_cents ??
+            0) *
+            it.quantity,
+        0,
+      );
+      const gwpState = computeGwpState(
+        subtotalPreview,
+        (gwpRes.data as any) ?? null,
+      );
+      if (gwpState.active && gwpState.reached) {
+        const offer = gwpState.offer;
+        if (offer.reward_type === "product" && offer.gift_product_id) {
+          // Pick a variant: explicit gift_variant_id, or the cheapest
+          // in-stock variant of the gift product.
+          let variantId = offer.gift_variant_id ?? null;
+          let variantTitle = "ILWIR gift";
+          let variantLabel: string | null = null;
+          if (!variantId) {
+            const { data: v } = await supabaseAdmin
+              .from("product_variants")
+              .select("id, size, color, stock, products:product_id(title)")
+              .eq("product_id", offer.gift_product_id)
+              .gt("stock", 0)
+              .order("price_cents", { ascending: true })
+              .limit(1)
+              .maybeSingle();
+            if (v) {
+              variantId = v.id;
+              variantTitle = (v as any).products?.title ?? "ILWIR gift";
+              variantLabel =
+                [(v as any).size, (v as any).color].filter(Boolean).join(" / ") || null;
+            }
+          } else {
+            const { data: v } = await supabaseAdmin
+              .from("product_variants")
+              .select("size, color, products:product_id(title)")
+              .eq("id", variantId)
+              .maybeSingle();
+            if (v) {
+              variantTitle = (v as any).products?.title ?? variantTitle;
+              variantLabel =
+                [(v as any).size, (v as any).color].filter(Boolean).join(" / ") || null;
+            }
+          }
+          if (variantId) {
+            await supabase.from("order_items").insert({
+              order_id: order.id,
+              variant_id: variantId,
+              quantity: 1,
+              unit_price_cents: 0,
+              product_title: `🎁 Free gift: ${variantTitle}`,
+              variant_label: variantLabel,
+            });
+            await supabase
+              .from("orders")
+              .update({ gwp_offer_id: offer.id })
+              .eq("id", order.id);
+          }
+        } else if (offer.reward_type === "barakah") {
+          const amount = Number(offer.barakah_amount_cents ?? 0);
+          if (amount > 0) {
+            await supabase
+              .from("orders")
+              .update({
+                gwp_offer_id: offer.id,
+                barakah_contribution_cents: amount,
+              })
+              .eq("id", order.id);
+            // Ledger insert via admin (no client INSERT policy on purpose)
+            await supabaseAdmin
+              .from("barakah_fund_ledger")
+              .insert({
+                user_id: userId,
+                order_id: order.id,
+                offer_id: offer.id,
+                amount_cents: amount,
+                currency: offer.currency ?? "MYR",
+                source: "gwp_offer",
+              })
+              .then(
+                () => {},
+                () => {}, // idempotent via UNIQUE(order_id, offer_id)
+              );
+          }
+        }
+      }
+    } catch (e) {
+      // Never block checkout on offer application; the base order stands.
+      // eslint-disable-next-line no-console
+      console.warn("[STORE PASS H] applying offers failed:", (e as Error).message);
+    }
 
     // Clear cart
     await supabase.from("cart_items").delete().eq("cart_id", cart.id);
