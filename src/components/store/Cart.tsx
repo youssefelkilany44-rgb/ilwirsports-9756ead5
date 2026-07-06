@@ -36,7 +36,7 @@ type NormalizedCartItem = {
   quantity: number;
   unit_price_cents: number;
   line_cents: number;
-  product: { title: string; image_url: string | null; currency: string };
+  product: { title: string; image_url: string | null; currency: string; id: string | null };
   variant: { size?: string | null; color?: string | null };
 };
 
