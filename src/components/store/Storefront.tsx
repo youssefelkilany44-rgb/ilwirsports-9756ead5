@@ -739,6 +739,14 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
             {BADGE_LABEL[primary]}
           </span>
         )}
+        {debug && (
+          <span
+            className="absolute bottom-2 left-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[9px] text-emerald-300 ring-1 ring-emerald-500/40"
+            title="Badge rule that won (debug)"
+          >
+            won:{primary ?? "none"} • all:{(p.badges ?? []).join(",") || "—"}
+          </span>
+        )}
         <div className="absolute right-2 top-2 z-10">
           <WishlistButton productId={p.id} variant="overlay" />
         </div>
