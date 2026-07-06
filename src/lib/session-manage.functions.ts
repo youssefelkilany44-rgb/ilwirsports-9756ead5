@@ -512,7 +512,6 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       "venue_id",
       "venue_name",
       "venue_address",
-      "venue_city",
       "venue_type",
       "lat",
       "lng",
