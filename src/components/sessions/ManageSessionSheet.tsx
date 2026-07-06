@@ -1389,7 +1389,11 @@ function HistoryView({
                   }`}
                 />
                 <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                  {e.priority}
+                  {e.field === "joins_locked"
+                    ? "Lock"
+                    : e.field === "sport_settings"
+                      ? "Format"
+                      : e.priority}
                 </p>
                 <p className="ml-auto text-[10px] text-mist">
                   {new Date(e.created_at).toLocaleString(undefined, {
@@ -1401,6 +1405,9 @@ function HistoryView({
                 </p>
               </div>
               <p className="mt-1 text-[13px] text-pearl">{e.summary}</p>
+              {e.actor_name ? (
+                <p className="mt-1 text-[11px] text-mist">by {e.actor_name}</p>
+              ) : null}
             </li>
           ))}
         </ol>
