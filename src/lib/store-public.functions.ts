@@ -4,11 +4,18 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+export type ProductSeoReview = {
+  rating: number;
+  body: string | null;
+  author: string;
+  created_at: string;
+};
 export type ProductSeo = {
   slug: string;
   title: string;
   description: string | null;
   price_cents: number;
+  compare_at_price_cents: number | null;
   currency: string;
   image_url: string | null;
   status: string | null;
@@ -21,6 +28,9 @@ export type ProductSeo = {
   video_width: number | null;
   video_height: number | null;
   primary_media: "image" | "video";
+  rating_average: number | null;
+  rating_count: number;
+  reviews_sample: ProductSeoReview[];
 } | null;
 
 /** Public SEO read for a live product — used by the route loader to emit
@@ -34,7 +44,7 @@ export const getProductSeo = createServerFn({ method: "GET" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: row } = await supabaseAdmin
         .from("products")
-        .select("slug, title, description, price_cents, currency, status, metadata, faq, video_url, video_poster_url, video_width, video_height, primary_media, product_images(url, position)")
+        .select("id, slug, title, description, price_cents, compare_at_price_cents, currency, status, metadata, faq, video_url, video_poster_url, video_width, video_height, primary_media, product_images(url, position)")
         .eq("slug", data.slug)
         .eq("is_active", true)
         .maybeSingle();
