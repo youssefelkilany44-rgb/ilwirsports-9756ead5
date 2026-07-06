@@ -31,113 +31,48 @@ function hostGuardMessage(error: unknown) {
   return message || "Could not verify host access.";
 }
 
-async function assertHost(supabase: any, userId: string, sessionId: string) {
-  const { data, error } = await supabase
+async function getSessionAdminClient() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin as any;
+}
+
+async function assertHost(_supabase: any, userId: string, sessionId: string, correlationId?: string) {
+  const supabaseAdmin = await getSessionAdminClient();
+  const { data: row, error } = await supabaseAdmin
     .from("sessions")
     .select(HOST_SESSION_SELECT)
     .eq("id", sessionId)
     .maybeSingle();
 
-  let row = data;
-
-  // Host actions must not fail closed just because the caller-scoped read hit
-  // a transient RLS/session visibility race. Re-read with the trusted server
-  // client, then still enforce `host_id === userId` before returning anything.
-  if (error || !row) {
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: adminRow, error: adminError } = await supabaseAdmin
-        .from("sessions")
-        .select(HOST_SESSION_SELECT)
-        .eq("id", sessionId)
-        .maybeSingle();
-      if (adminError) throw adminError;
-      row = adminRow as typeof data;
-    } catch (fallbackError) {
-      console.error("[session-manage] host assertion fallback failed", {
-        sessionId,
-        userId,
-        scopedError: error?.message ?? null,
-        fallbackError:
-          fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
-      });
-    }
+  if (error) {
+    console.error("[session-manage] host assertion admin read failed", {
+      correlationId: correlationId ?? null,
+      sessionId,
+      userId,
+      error: error.message,
+    });
+    throw new Error(error.message);
   }
 
   if (!row) {
     console.error("[session-manage] session not found for host action", {
+      correlationId: correlationId ?? null,
       sessionId,
       userId,
-      scopedError: error?.message ?? null,
     });
     throw new Error("Session not found");
   }
-  if (row.host_id !== userId) throw new Error("Not the host");
-  return row;
-}
-
-async function findHostSessionForLock(
-  supabase: any,
-  userId: string,
-  sessionId: string,
-  correlationId: string,
-) {
-  const { data, error } = await supabase
-    .from("sessions")
-    .select(HOST_SESSION_SELECT)
-    .eq("id", sessionId)
-    .maybeSingle();
-
-  let row = data;
-  if (error || !row) {
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: adminRow, error: adminError } = await supabaseAdmin
-        .from("sessions")
-        .select(HOST_SESSION_SELECT)
-        .eq("id", sessionId)
-        .maybeSingle();
-      if (adminError) throw adminError;
-      row = adminRow as typeof data;
-    } catch (fallbackError) {
-      console.error("[session-lock] host lookup fallback failed", {
-        correlationId,
-        sessionId,
-        userId,
-        scopedError: error?.message ?? null,
-        fallbackError:
-          fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
-      });
-    }
-  }
-
-  if (!row) {
-    console.warn("[session-lock] session not found", {
-      correlationId,
+  const sessionRow = row as any;
+  if (sessionRow.host_id !== userId) {
+    console.warn("[session-manage] non-host blocked from host action", {
+      correlationId: correlationId ?? null,
       sessionId,
       userId,
-      scopedError: error?.message ?? null,
+      hostId: sessionRow.host_id,
     });
-    return {
-      ok: false as const,
-      error: "SESSION_NOT_FOUND" as const,
-      message: "This session is no longer available.",
-    };
+    throw new Error("Not the host");
   }
-  if (row.host_id !== userId) {
-    console.warn("[session-lock] non-host blocked", {
-      correlationId,
-      sessionId,
-      userId,
-      hostId: row.host_id,
-    });
-    return {
-      ok: false as const,
-      error: "HOST_GUARD_FAILED" as const,
-      message: "Only the session host can manage joins.",
-    };
-  }
-  return { ok: true as const, row };
+  return sessionRow;
 }
 
 function fmtTime(iso: string | null | undefined) {
@@ -270,6 +205,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const current = await assertHost(supabase, userId, data.session_id);
+    const supabaseAdmin = await getSessionAdminClient();
     if (current.status === "cancelled") {
       throw new Error("This session has been cancelled and can't be edited.");
     }
@@ -594,9 +530,9 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       if ((p as any)[k] !== undefined) dbPatch[k] = (p as any)[k];
     }
     if (Object.keys(dbPatch).length) {
-      const { error } = await supabase
+      const { error } = await supabaseAdmin
         .from("sessions")
-        .update(dbPatch)
+        .update(dbPatch as any)
         .eq("id", data.session_id);
       if (error) throw new Error(error.message);
     }
@@ -617,7 +553,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
           ? "Session details updated"
           : "Note from host";
     await postSystemMessage(
-      supabase,
+      supabaseAdmin,
       data.session_id,
       userId,
       `${heading}\n${summaryLines}`,
@@ -633,14 +569,14 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       summary: c.summary,
       priority: c.priority,
     }));
-    await supabase.from("session_change_log").insert(logRows);
+    await supabaseAdmin.from("session_change_log").insert(logRows);
 
     // Notifications — only for medium/high
     if (maxPriority !== "low") {
       const headline =
         changes.find((c) => c.priority === maxPriority)?.summary ??
         "Session details were updated.";
-      await notifyParticipants(supabase, data.session_id, userId, {
+      await notifyParticipants(supabaseAdmin, data.session_id, userId, {
         type:
           maxPriority === "high"
             ? "session_rescheduled"
@@ -723,11 +659,12 @@ export const cancelSessionWithBroadcast = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const current = await assertHost(supabase, userId, data.session_id);
+    const supabaseAdmin = await getSessionAdminClient();
     if (current.status === "cancelled") {
       return { ok: true, alreadyCancelled: true };
     }
 
-    const { error } = await supabase
+    const { error } = await supabaseAdmin
       .from("sessions")
       .update({
         status: "cancelled",
@@ -747,9 +684,9 @@ export const cancelSessionWithBroadcast = createServerFn({ method: "POST" })
             : "Thank you for your understanding.";
 
     const body = `SESSION CANCELLED\n${current.title} has been cancelled by the host.\n${reasonCopy}`;
-    await postSystemMessage(supabase, data.session_id, userId, body);
+    await postSystemMessage(supabaseAdmin, data.session_id, userId, body);
 
-    await supabase.from("session_change_log").insert({
+    await supabaseAdmin.from("session_change_log").insert({
       session_id: data.session_id,
       actor_id: userId,
       field: "status",
@@ -759,7 +696,7 @@ export const cancelSessionWithBroadcast = createServerFn({ method: "POST" })
       priority: "high",
     });
 
-    await notifyParticipants(supabase, data.session_id, userId, {
+    await notifyParticipants(supabaseAdmin, data.session_id, userId, {
       type: "session_cancelled",
       title: `${current.title} cancelled`,
       body: reasonCopy,
@@ -807,23 +744,26 @@ export const toggleSessionJoinLock = createServerFn({ method: "POST" })
     const correlationId =
       (globalThis as any).crypto?.randomUUID?.() ??
       `lock-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const hostLookup = await findHostSessionForLock(supabase, userId, data.session_id, correlationId);
-    if (!hostLookup.ok) {
+    const supabaseAdmin = await getSessionAdminClient();
+    let current: any;
+    try {
+      current = await assertHost(supabase, userId, data.session_id, correlationId);
+    } catch (error) {
+      const message = hostGuardMessage(error);
       return {
         ok: false,
-        error: hostLookup.error,
-        message: hostLookup.message,
+        error: message === "This session is no longer available." ? "SESSION_NOT_FOUND" : "HOST_GUARD_FAILED",
+        message,
         locked: null as boolean | null,
         correlation_id: correlationId,
       };
     }
-    const current = hostLookup.row;
     if (current.joins_locked === data.locked) {
       return { ok: true, unchanged: true, locked: current.joins_locked as boolean, correlation_id: correlationId };
     }
-    const { error } = await supabase
+    const { error } = await supabaseAdmin
       .from("sessions")
-      .update({ joins_locked: data.locked })
+      .update({ joins_locked: data.locked } as any)
       .eq("id", data.session_id)
       .eq("host_id", userId);
     if (error) {
@@ -848,13 +788,13 @@ export const toggleSessionJoinLock = createServerFn({ method: "POST" })
     const heading = data.locked ? "SQUAD LOCKED" : "JOINS REOPENED";
     try {
       await postSystemMessage(
-        supabase,
+        supabaseAdmin,
         data.session_id,
         userId,
         `${heading}\n${summary}`,
       );
 
-      await supabase.from("session_change_log").insert({
+      await supabaseAdmin.from("session_change_log").insert({
         session_id: data.session_id,
         actor_id: userId,
         field: "joins_locked",
@@ -864,7 +804,7 @@ export const toggleSessionJoinLock = createServerFn({ method: "POST" })
         priority: "medium",
       });
 
-      await notifyParticipants(supabase, data.session_id, userId, {
+      await notifyParticipants(supabaseAdmin, data.session_id, userId, {
         type: data.locked ? "session_locked" : "session_reopened",
         title: `${current.title}`,
         body: summary,
@@ -934,36 +874,72 @@ export const sendSessionPlayerUpdate = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    const supabaseAdmin = await getSessionAdminClient();
 
     // Server-side lock gate — mirrors UI eligibility exactly. Only the host
     // may broadcast, and only while the session is not locked and not
     // cancelled. This is the source of truth; UI disables are advisory.
-    const { data: sess, error: sessErr } = await supabase
-      .from("sessions")
-      .select("host_id, joins_locked, status")
-      .eq("id", data.session_id)
-      .maybeSingle();
-    if (sessErr) throw new Error(sessErr.message);
-    if (!sess) throw new Error("Session not found");
-    if (sess.host_id !== userId) throw new Error("Only the host can post a player note");
+    const sess = await assertHost(supabase, userId, data.session_id);
     if (sess.status === "cancelled") throw new Error(LOCK_REASONS.cancelled.postNote);
     if (sess.joins_locked) throw new Error(LOCK_REASONS.locked.postNote);
 
-    // Atomic durable writes (change log + system chat card) inside one txn.
-    const { data: result, error } = await supabase.rpc(
-      "send_session_player_update_atomic",
-      {
-        p_session_id: data.session_id,
-        p_message: data.message,
-        p_client_request_id: data.client_request_id,
-      },
-    );
-    if (error) throw new Error(error.message);
-    const row = result as {
+    const { data: existingUpdate, error: existingErr } = await supabaseAdmin
+      .from("session_change_log")
+      .select("id")
+      .eq("session_id", data.session_id)
+      .eq("client_request_id", data.client_request_id)
+      .maybeSingle();
+    if (existingErr) throw new Error(existingErr.message);
+
+    let row: {
       update_id: string;
       chat_message_id: string | null;
       idempotent: boolean;
     };
+
+    if (existingUpdate?.id) {
+      const { data: existingChat } = await supabaseAdmin
+        .from("session_chat_messages")
+        .select("id")
+        .eq("session_id", data.session_id)
+        .eq("user_id", userId)
+        .eq("kind", "system")
+        .eq("body", data.message)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      row = { update_id: existingUpdate.id, chat_message_id: existingChat?.id ?? null, idempotent: true };
+    } else {
+      const { data: insertedUpdate, error: insertUpdateErr } = await supabaseAdmin
+        .from("session_change_log")
+        .insert({
+          session_id: data.session_id,
+          actor_id: userId,
+          field: "player_note",
+          prev_value: null,
+          new_value: data.message,
+          summary: data.message,
+          priority: "medium",
+          client_request_id: data.client_request_id,
+        })
+        .select("id")
+        .single();
+      if (insertUpdateErr) throw new Error(insertUpdateErr.message);
+
+      const { data: insertedChat, error: insertChatErr } = await supabaseAdmin
+        .from("session_chat_messages")
+        .insert({
+          session_id: data.session_id,
+          user_id: userId,
+          kind: "system",
+          body: data.message,
+        })
+        .select("id")
+        .single();
+      if (insertChatErr) throw new Error(insertChatErr.message);
+
+      row = { update_id: insertedUpdate.id, chat_message_id: insertedChat.id, idempotent: false };
+    }
 
     // Post-commit best-effort notification. Dedupe on update_id so a retried
     // idempotent call cannot re-enqueue. Per-user dedupe is enforced in
@@ -972,15 +948,10 @@ export const sendSessionPlayerUpdate = createServerFn({ method: "POST" })
       try {
         // Session title for the notification title. Best-effort — a lookup
         // failure must not roll back the committed update.
-        const { data: sess } = await supabase
-          .from("sessions")
-          .select("title")
-          .eq("id", data.session_id)
-          .maybeSingle();
         const title = (sess?.title as string | undefined) ?? "Session update";
 
         // Recipient scope: joined | attended | waitlist, host excluded.
-        const { data: parts } = await supabase
+        const { data: parts } = await supabaseAdmin
           .from("session_participants")
           .select("user_id, status")
           .eq("session_id", data.session_id)
@@ -1036,6 +1007,7 @@ export const updateSessionAccess = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const current = await assertHost(supabase, userId, data.session_id);
+    const supabaseAdmin = await getSessionAdminClient();
     if (current.status === "cancelled") {
       throw new Error("This session has been cancelled and can't be edited.");
     }
@@ -1043,9 +1015,9 @@ export const updateSessionAccess = createServerFn({ method: "POST" })
       return { ok: true, unchanged: true };
     }
 
-    const { error } = await supabase
+    const { error } = await supabaseAdmin
       .from("sessions")
-      .update({ access: data.access })
+      .update({ access: data.access } as any)
       .eq("id", data.session_id);
     if (error) throw new Error(error.message);
 
@@ -1055,13 +1027,13 @@ export const updateSessionAccess = createServerFn({ method: "POST" })
         : "Session is now open — anyone can join instantly.";
     const heading = data.access === "private" ? "ACCESS PRIVATE" : "ACCESS OPEN";
     await postSystemMessage(
-      supabase,
+      supabaseAdmin,
       data.session_id,
       userId,
       `${heading}\n${summary}`,
     );
 
-    await supabase.from("session_change_log").insert({
+    await supabaseAdmin.from("session_change_log").insert({
       session_id: data.session_id,
       actor_id: userId,
       field: "access",
@@ -1071,7 +1043,7 @@ export const updateSessionAccess = createServerFn({ method: "POST" })
       priority: "medium",
     });
 
-    await notifyParticipants(supabase, data.session_id, userId, {
+    await notifyParticipants(supabaseAdmin, data.session_id, userId, {
       type: data.access === "private" ? "session_access_private" : "session_access_open",
       title: `${current.title}`,
       body: summary,
@@ -1094,18 +1066,18 @@ export const getSessionEditableExtras = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: row, error } = await supabase
+    await assertHost(supabase, userId, data.session_id);
+    const supabaseAdmin = await getSessionAdminClient();
+    const { data: row, error } = await supabaseAdmin
       .from("sessions")
       .select(
-        "host_id, game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access, visibility, club_id, sport_settings, fee_cents, currency, payment_qr_url, payment_qr_verified, payment_verification_enabled",
+        "game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access, visibility, club_id, sport_settings, fee_cents, currency, payment_qr_url, payment_qr_verified, payment_verification_enabled",
       )
       .eq("id", data.session_id)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!row) throw new Error("Session not found");
-    if ((row as any).host_id !== userId) throw new Error("Only the host can read edit settings");
-    const { host_id: _hid, ...rest } = row as any;
-    return rest as Record<string, any>;
+    return row as Record<string, any>;
   });
 
 // ============================================================================
@@ -1169,12 +1141,13 @@ export const updateSessionPaymentQr = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const current = await assertHost(supabase, userId, data.session_id);
+    const supabaseAdmin = await getSessionAdminClient();
     if (current.status === "cancelled") {
       throw new Error("This session has been cancelled and can't be edited.");
     }
 
     // Fetch the current QR-related columns (not on assertHost's select).
-    const { data: cur } = await supabase
+    const { data: cur } = await supabaseAdmin
       .from("sessions")
       .select("payment_qr_url, payment_qr_verified, fee_cents, currency")
       .eq("id", data.session_id)
@@ -1234,14 +1207,14 @@ export const updateSessionPaymentQr = createServerFn({ method: "POST" })
 
     if (!Object.keys(patch).length) return { ok: true, unchanged: true };
 
-    const { error: upErr } = await supabase
+    const { error: upErr } = await supabaseAdmin
       .from("sessions")
-      .update(patch)
+      .update(patch as any)
       .eq("id", data.session_id);
     if (upErr) throw new Error(upErr.message);
 
     for (const a of audits) {
-      await supabase.from("session_change_log").insert({
+      await supabaseAdmin.from("session_change_log").insert({
         session_id: data.session_id,
         actor_id: userId,
         field: a.field,
@@ -1261,11 +1234,12 @@ export const updateSessionPaymentQr = createServerFn({ method: "POST" })
 // so we never trust a client-supplied UUID.
 // ============================================================================
 export async function assertHostCanPostToClub(
-  supabase: any,
+  _supabase: any,
   userId: string,
   clubId: string,
 ): Promise<void> {
-  const { data, error } = await supabase
+  const supabaseAdmin = await getSessionAdminClient();
+  const { data, error } = await supabaseAdmin
     .from("club_members")
     .select("role")
     .eq("club_id", clubId)
@@ -1293,22 +1267,30 @@ export const updateSessionClub = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const current = await assertHost(supabase, userId, data.session_id);
+    const supabaseAdmin = await getSessionAdminClient();
     if (current.status === "cancelled") {
       throw new Error("This session has been cancelled and can't be edited.");
     }
     if (data.club_id) {
       await assertHostCanPostToClub(supabase, userId, data.club_id);
     }
-    const { data: rpcRes, error: rpcErr } = await supabase.rpc(
-      "update_session_privacy_with_audit",
-      {
-        _session_id: data.session_id,
-        _visibility: null,
-        _club_id: data.club_id,
-        _set_visibility: false,
-        _set_club_id: true,
-      },
-    );
-    if (rpcErr) throw new Error(rpcErr.message);
-    return { ok: true, changed: (rpcRes as any)?.changed === true };
+    if (((current as any).club_id ?? null) === (data.club_id ?? null)) {
+      return { ok: true, changed: false };
+    }
+    const { error: updateErr } = await supabaseAdmin
+      .from("sessions")
+      .update({ club_id: data.club_id } as any)
+      .eq("id", data.session_id);
+    if (updateErr) throw new Error(updateErr.message);
+    const { error: logErr } = await supabaseAdmin.from("session_change_log").insert({
+      session_id: data.session_id,
+      actor_id: userId,
+      field: "club_id",
+      prev_value: ((current as any).club_id ?? null) as any,
+      new_value: (data.club_id ?? null) as any,
+      summary: data.club_id ? "Session linked to a club." : "Session unlinked from club.",
+      priority: "medium",
+    });
+    if (logErr) throw new Error(logErr.message);
+    return { ok: true, changed: true };
   });
