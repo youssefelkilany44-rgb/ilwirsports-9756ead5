@@ -417,6 +417,41 @@ function ArenaInner({
     }
   }, [arenaCfg, state, soundOn, volume]);
 
+  /* ── Final-10-seconds countdown drama.
+     Trigger window: running && 1 <= remaining <= 10. Reuses the computed
+     `remaining` so pause/reset are automatically correct — we only ever
+     fire on a change to a NEW integer second, guarded by lastBeepSecond +
+     lastCountdownGame (so a reset-to-idle or a game_number change never
+     replays a stray beep). Buzzer at 0 stays with the existing full-time
+     effect above; countdown never fires at 0. */
+  const lastCountdownGame = useRef<number | null>(null);
+  const lastBeepSecond = useRef<number | null>(null);
+  useEffect(() => {
+    const gameNo = Number(state?.game_number ?? 0);
+    // Reset per-game state whenever the game changes or status leaves running.
+    if (state?.status !== "running") {
+      lastBeepSecond.current = null;
+      lastCountdownGame.current = null;
+      return;
+    }
+    if (lastCountdownGame.current !== gameNo) {
+      lastCountdownGame.current = gameNo;
+      lastBeepSecond.current = null;
+    }
+    const s = Math.floor(remaining);
+    if (s < 1 || s > 10) return;
+    if (lastBeepSecond.current === s) return;
+    lastBeepSecond.current = s;
+    if (soundOn) {
+      try { fireCountdownBeep(s, volume); } catch {/* */}
+    }
+    if (announcerOn && soundOn && announcer.ready) {
+      announcer.speak(String(s), { priority: "high", dedupeKey: `cd-${gameNo}-${s}` });
+    }
+  }, [remaining, state?.status, state?.game_number, soundOn, volume, announcerOn, announcer]);
+
+
+
 
   // Persisted resync/queue state — survives backgrounding & app reopen.
   const RESYNC_KEY = `arena:resync:${sessionId}`;
