@@ -74,7 +74,7 @@ async function loadSessionMeta(
       .from("memberships")
       .select("tier,status")
       .eq("user_id", (s as any).host_id)
-      .in("status", ["active", "trialing", "grace"])
+      .in("status", ["active"] as const satisfies readonly MembershipStatus[])
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -657,7 +657,7 @@ export const getArenaState = createServerFn({ method: "POST" })
         .from("memberships")
         .select("tier,status")
         .eq("user_id", userId)
-        .in("status", ["active", "trialing", "grace"])
+        .in("status", ["active"] as const satisfies readonly MembershipStatus[])
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
