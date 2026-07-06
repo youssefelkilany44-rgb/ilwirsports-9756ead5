@@ -496,3 +496,55 @@ function FreeShipBar({
     </div>
   );
 }
+
+function GwpProgress({
+  state,
+  currency,
+}: {
+  state: ReturnType<typeof computeGwpState>;
+  currency: string;
+}) {
+  if (!state.active) return null;
+  const { offer, progress_pct, reached, remaining_cents, message } = state;
+  const isBarakah = offer.reward_type === "barakah";
+  return (
+    <div
+      className={`mt-5 rounded-2xl border p-3 ${
+        reached
+          ? "border-emerald-400/40 bg-gradient-to-r from-emerald-500/10 via-gold/5 to-transparent"
+          : "border-gold/30 bg-gradient-to-r from-gold/10 via-gold/5 to-transparent"
+      }`}
+      aria-live="polite"
+    >
+      <div className="flex items-start gap-3 text-pearl">
+        {isBarakah ? (
+          <Sparkles className="mt-0.5 h-4 w-4 text-gold" />
+        ) : (
+          <Gift className="mt-0.5 h-4 w-4 text-gold" />
+        )}
+        <div className="flex-1">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold/80">
+            {isBarakah ? "Barakah gift" : "Free gift with purchase"}
+          </p>
+          <p className="mt-0.5 text-[12px] leading-snug">{message}</p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-onyx">
+            <div
+              className={`h-full rounded-full transition-[width] duration-500 ${
+                reached
+                  ? "bg-gradient-to-r from-emerald-400 to-gold"
+                  : "bg-gradient-to-r from-gold to-amber-400"
+              }`}
+              style={{ width: `${progress_pct}%` }}
+            />
+          </div>
+          {!reached && (
+            <p className="mt-1 text-right font-mono text-[10px] text-mist">
+              {formatMoney(remaining_cents, currency)} to go
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
