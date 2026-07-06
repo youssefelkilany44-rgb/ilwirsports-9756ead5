@@ -486,6 +486,8 @@ function MenuView({
 
   return (
     <>
+      <LatestUpdateSummary session={session} />
+
       {(session.venue_name || venueCity.city) && (
         <div className="mb-2 flex items-center gap-2 rounded-2xl border border-border/60 bg-card/40 px-3 py-2 text-[12px] text-mist">
           <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-glow" />
@@ -1436,6 +1438,37 @@ const HISTORY_FIELD_LABEL: Record<string, string> = {
   visibility: "Visibility",
 };
 
+// Category → matching change-log fields. Used by the filter chips and by
+// the "Latest update" summary on the Manage sheet header.
+const HISTORY_CATEGORIES: Record<
+  "all" | "lock" | "reschedule" | "venue" | "access" | "cancel",
+  { label: string; fields: string[] }
+> = {
+  all: { label: "All", fields: [] },
+  lock: { label: "Lock", fields: ["joins_locked"] },
+  reschedule: { label: "Reschedule", fields: ["start_at", "end_at"] },
+  venue: {
+    label: "Venue",
+    fields: ["venue", "venue_name", "venue_address", "venue_city", "venue_id", "venue_type", "venue_pin", "map_pin"],
+  },
+  access: {
+    label: "Access",
+    fields: ["access", "visibility", "gender", "club_id"],
+  },
+  cancel: { label: "Cancel", fields: ["cancelled", "status"] },
+};
+
+type HistoryFilter = keyof typeof HISTORY_CATEGORIES;
+
+function categorizeHistoryEntry(field: string | null | undefined): HistoryFilter | null {
+  if (!field) return null;
+  for (const key of Object.keys(HISTORY_CATEGORIES) as HistoryFilter[]) {
+    if (key === "all") continue;
+    if (HISTORY_CATEGORIES[key].fields.includes(field)) return key;
+  }
+  return null;
+}
+
 function HistoryView({
   session,
   onBack,
@@ -1444,25 +1477,67 @@ function HistoryView({
   onBack: () => void;
 }) {
   const fn = useServerFn(getSessionChangeHistory);
-  const { data, isLoading } = useQuery({
+  const query = useQuery({
     queryKey: ["session-change-history", session.id],
-    queryFn: () => fn({ data: { session_id: session.id, limit: 20 } }),
+    queryFn: () => fn({ data: { session_id: session.id, limit: 50 } }),
     staleTime: 30_000,
   });
+  const { data, isLoading, isError, refetch, isFetching } = query;
+  const [filter, setFilter] = useState<HistoryFilter>("all");
+
+  const entries = (data?.entries ?? []) as Array<any>;
+  const filtered = filter === "all"
+    ? entries
+    : entries.filter((e) => categorizeHistoryEntry(e.field) === filter);
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap gap-1.5">
+        {(Object.keys(HISTORY_CATEGORIES) as HistoryFilter[]).map((key) => {
+          const active = filter === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setFilter(key)}
+              className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                active
+                  ? "border-emerald-glow bg-emerald-core/20 text-pearl"
+                  : "border-border bg-card/60 text-mist hover:text-pearl"
+              }`}
+            >
+              {HISTORY_CATEGORIES[key].label}
+            </button>
+          );
+        })}
+      </div>
+
       {isLoading ? (
         <div className="flex h-24 items-center justify-center text-mist">
           <Loader2 className="h-4 w-4 animate-spin" />
         </div>
-      ) : !data?.entries.length ? (
+      ) : isError ? (
+        <div className="rounded-xl border border-border bg-card/50 p-4 text-center">
+          <p className="text-[13px] text-pearl">We couldn't load updates right now.</p>
+          <p className="mt-1 text-[11px] text-mist">Check your connection and try again.</p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+            className="mt-3 rounded-full border border-emerald-glow bg-emerald-core/20 px-4 py-1.5 text-[12px] font-semibold text-pearl disabled:opacity-60"
+          >
+            {isFetching ? "Retrying…" : "Retry"}
+          </button>
+        </div>
+      ) : !filtered.length ? (
         <p className="rounded-xl border border-border bg-card/50 p-4 text-center text-[12px] text-mist">
-          No changes yet.
+          {entries.length === 0
+            ? "No session updates yet."
+            : "No updates in this filter yet."}
         </p>
       ) : (
         <ol className="space-y-2">
-          {data.entries.map((e: any) => (
+          {filtered.map((e: any) => (
             <li
               key={e.id}
               className="rounded-xl border border-border bg-card/60 p-3"
@@ -1479,11 +1554,7 @@ function HistoryView({
                 />
                 <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
                   {HISTORY_FIELD_LABEL[e.field as string] ??
-                    (e.priority === "high"
-                      ? "Update"
-                      : e.priority === "medium"
-                        ? "Update"
-                        : "Note")}
+                    (e.priority === "high" ? "Update" : e.priority === "medium" ? "Update" : "Note")}
                 </p>
                 <p className="ml-auto text-[10px] text-mist">
                   {new Date(e.created_at).toLocaleString(undefined, {
@@ -1509,6 +1580,35 @@ function HistoryView({
       >
         Back
       </button>
+    </div>
+  );
+}
+
+/**
+ * Compact "Latest update" summary shown on the Manage sheet header — reads
+ * the most recent change-history entry from the same cached query. Silent
+ * on loading/error so the menu never shows raw failures.
+ */
+function LatestUpdateSummary({ session }: { session: SessionLite }) {
+  const fn = useServerFn(getSessionChangeHistory);
+  const { data } = useQuery({
+    queryKey: ["session-change-history", session.id],
+    queryFn: () => fn({ data: { session_id: session.id, limit: 50 } }),
+    staleTime: 30_000,
+  });
+  const latest = (data?.entries ?? [])[0] as any | undefined;
+  if (!latest) return null;
+  const label = HISTORY_FIELD_LABEL[latest.field as string] ?? "Update";
+  const when = new Date(latest.created_at).toLocaleString(undefined, {
+    day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true,
+  });
+  return (
+    <div className="mb-2 rounded-2xl border border-border/60 bg-card/40 px-3 py-2">
+      <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+        Latest update · {label}
+      </p>
+      <p className="mt-0.5 truncate text-[12px] text-pearl">{latest.summary}</p>
+      <p className="text-[10px] text-mist">{when}{latest.actor_name ? ` · ${latest.actor_name}` : ""}</p>
     </div>
   );
 }
