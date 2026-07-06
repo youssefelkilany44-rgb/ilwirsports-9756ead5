@@ -691,9 +691,9 @@ function SessionDetailPageInner() {
             "This is a private session. Ask the host for an invite link to join.",
         });
       } else {
-        toast.error("Could not join session", {
-          description: e?.message || "Something went wrong while joining. Please try again.",
-        });
+        console.error("[session-detail] join failed", e);
+        const f = friendlyError(e, "join this session");
+        toast.error(f.title, { description: f.description });
       }
     } finally {
       setActing(false);
