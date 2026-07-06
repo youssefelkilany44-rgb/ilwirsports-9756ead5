@@ -688,3 +688,74 @@ function bannerDefaults(b: any) {
 
 // keep imports in one place for readability
 void useQueryClient;
+
+/**
+ * Admin warning UI — surfaces when the pinned free-gift variant is out of
+ * stock and shows the rotation candidate that checkout will fall back to
+ * (deterministic pool[seed % pool.length]; here we show the first in-stock
+ * pool member as an example fallback so admins can act before customers hit
+ * checkout).
+ */
+function GiftStockWarning({
+  variants,
+  pinnedId,
+  rotation,
+  orderIdSeedHint,
+}: {
+  variants: any[];
+  pinnedId: string | null;
+  rotation: string[];
+  orderIdSeedHint?: string;
+}) {
+  if (!variants.length) return null;
+  const byId = new Map(variants.map((v) => [v.id, v]));
+  const pinned = pinnedId ? byId.get(pinnedId) : null;
+  const pinnedOOS = !!pinned && (pinned.stock ?? 0) <= 0;
+  const rotationInStock = rotation
+    .map((id) => byId.get(id))
+    .filter((v) => v && (v.stock ?? 0) > 0) as any[];
+  const cheapestInStock = variants
+    .filter((v) => (v.stock ?? 0) > 0)
+    .sort((a, b) => (a.price_cents ?? 0) - (b.price_cents ?? 0))[0];
+
+  if (!pinnedOOS && rotation.length === 0) return null;
+  const fallback =
+    (rotationInStock[0] && {
+      label: `rotation → ${[rotationInStock[0].size, rotationInStock[0].color].filter(Boolean).join(" / ") || rotationInStock[0].id.slice(0, 8)}`,
+      source: "rotation",
+    }) ||
+    (cheapestInStock && {
+      label: `cheapest in-stock → ${[cheapestInStock.size, cheapestInStock.color].filter(Boolean).join(" / ") || cheapestInStock.id.slice(0, 8)}`,
+      source: "auto",
+    }) ||
+    null;
+
+  if (!pinnedOOS && rotation.length > 0 && rotationInStock.length === rotation.length) {
+    return (
+      <div className="md:col-span-2 rounded-lg border border-emerald-900/30 bg-emerald-900/10 p-3 text-[11px] text-emerald-200">
+        Rotation pool healthy · {rotationInStock.length} variants in stock.
+      </div>
+    );
+  }
+
+  return (
+    <div className="md:col-span-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-[12px] text-amber-100">
+      <p className="font-semibold">
+        {pinnedOOS
+          ? "⚠ Pinned free-gift variant is out of stock"
+          : "⚠ Some rotation variants are out of stock"}
+      </p>
+      <p className="mt-1 text-amber-100/80">
+        Checkout will fall back to:{" "}
+        <b>{fallback ? fallback.label : "no in-stock candidate — free gift will NOT be added"}</b>
+        {orderIdSeedHint ? " (rotation pick is deterministic per order id)." : "."}
+      </p>
+      {rotation.length > 0 && (
+        <p className="mt-1 text-[11px] text-amber-100/70">
+          In stock in rotation: {rotationInStock.length} / {rotation.length}
+        </p>
+      )}
+    </div>
+  );
+}
+
