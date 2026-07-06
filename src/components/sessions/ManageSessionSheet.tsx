@@ -431,10 +431,13 @@ function MenuView({
 
     {
       icon: locked ? LockOpen : Lock,
-      label: lockMut.isPending
-        ? locked
-          ? "Unlocking joins…"
-          : "Locking joins…"
+      // Pending label is derived from the ACTION the host took (captured in
+      // onMutate), not the optimistically-flipped `locked` state — otherwise
+      // clicking "Lock joins" would flash "Reopening joins…".
+      label: lockMut.isPending && pendingAction
+        ? pendingAction === "lock"
+          ? "Locking joins…"
+          : "Reopening joins…"
         : locked
           ? "Unlock joins"
           : "Lock joins",
