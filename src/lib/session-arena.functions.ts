@@ -1012,7 +1012,6 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
               .from("flex_matches")
               .update({
                 status: "completed",
-                completed_at: new Date().toISOString(),
               })
               .eq("id", meta.flex_match_id);
           }
