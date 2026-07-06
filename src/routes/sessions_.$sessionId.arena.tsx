@@ -1536,43 +1536,47 @@ function ArenaInner({
                       background: `linear-gradient(180deg, ${color ?? "#10b981"}22 0%, rgba(0,0,0,0.55) 55%, rgba(0,0,0,0.65) 100%)`,
                       borderColor: pulsing ? (color ?? "#10b981") : "rgba(255,255,255,0.10)",
                       boxShadow: pulsing ? `0 0 0 2px ${color ?? "#10b981"}, 0 0 60px ${color ?? "#10b981"}66 inset` : undefined,
+                      // container-type gates the cqw score sizing so the
+                      // number sizes against THIS column's width — a big
+                      // 3-digit score can never exceed 42cqw of its own
+                      // cell and can never collide with the center clock.
+                      containerType: "inline-size",
                     }}
                   >
 
                     <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: color }} />
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className="truncate font-display font-black uppercase tracking-[0.14em] text-white"
-                        style={{ color, fontSize: "clamp(14px, 3.4vw, 34px)", textShadow: `0 0 24px ${color ?? "#10b981"}55` }}
-                      >
-                        {label ?? (side === "left" ? "Team A" : "Team B")}
-                      </span>
+                    <div className="flex min-w-0 items-center justify-center gap-2">
+                      <ArenaTeamName
+                        name={label ?? (side === "left" ? "Team A" : "Team B")}
+                        short={(state as any)?.[side === "left" ? "left_short" : "right_short"] ?? null}
+                        color={color}
+                      />
                     </div>
                     <div
-                      className="my-1 select-none text-center font-mono font-black tabular-nums leading-none text-white"
-                      style={{ fontSize: "clamp(64px, 18vw, 320px)", textShadow: "0 4px 32px rgba(0,0,0,0.6)" }}
+                      className="my-1 min-w-0"
                       role="status"
                       aria-live="polite"
                       aria-atomic="true"
                       aria-label={`${label ?? side} score: ${score}`}
                     >
-
-                      {reducedMotion ? (
-                        displayScore
-                      ) : (
-                        <AnimatePresence mode="popLayout" initial={false}>
-                          <motion.span
-                            key={String(displayScore)}
-                            initial={{ scale: 0.72, opacity: 0.4 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            exit={{ scale: 0.9, opacity: 0 }}
-                            transition={transitions.spring}
-                            className="inline-block"
-                          >
-                            {displayScore}
-                          </motion.span>
-                        </AnimatePresence>
-                      )}
+                      <ArenaScoreNumber>
+                        {reducedMotion ? (
+                          displayScore
+                        ) : (
+                          <AnimatePresence mode="popLayout" initial={false}>
+                            <motion.span
+                              key={String(displayScore)}
+                              initial={{ scale: 0.72, opacity: 0.4 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              exit={{ scale: 0.9, opacity: 0 }}
+                              transition={transitions.spring}
+                              className="inline-block"
+                            >
+                              {displayScore}
+                            </motion.span>
+                          </AnimatePresence>
+                        )}
+                      </ArenaScoreNumber>
                     </div>
                     {canControl && (
                       <div
