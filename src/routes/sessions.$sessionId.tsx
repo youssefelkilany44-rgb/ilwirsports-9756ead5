@@ -189,16 +189,21 @@ export function SessionDetailPage() {
   return (
     <ReportingErrorBoundary
       source="session-detail"
-      fallback={({ error, reset }) => (
-        <SessionDetailUnavailable
-          message={
-            error?.message
-              ? `Something went wrong loading this session: ${error.message}`
-              : "Something went wrong loading this session. Please try again."
-          }
-          onRetry={reset}
-        />
-      )}
+      fallback={({ error, reset }) => {
+        // Log real error for debugging; NEVER show raw error.message to user.
+        console.error("[session-detail] boundary caught", error);
+        const f = friendlyError(error, "load this session");
+        return (
+          <SessionDetailUnavailable
+            message={
+              f.kind === "not_found"
+                ? "This session isn't available."
+                : "We couldn't load this session right now. Please try again."
+            }
+            onRetry={f.kind === "not_found" ? undefined : reset}
+          />
+        );
+      }}
     >
       <SessionDetailPageInner />
     </ReportingErrorBoundary>
