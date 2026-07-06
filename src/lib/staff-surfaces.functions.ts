@@ -126,17 +126,17 @@ export const getStaffLeagueDetail = createServerFn({ method: "POST" })
     if (seasonIds.length) {
       const { data: regs } = await supabaseAdmin
         .from("league_teams")
-        .select("id, season_id, payment_status")
+        .select("id, season_id, status, payment_ref")
         .in("season_id", seasonIds);
       entries = (regs ?? []).length;
+      const isPaid = (r: any) =>
+        r.status === "approved" || r.status === "active" || !!r.payment_ref;
       const paidIds = new Set(
-        (regs ?? [])
-          .filter((r: any) => r.payment_status === "paid")
-          .map((r: any) => r.season_id),
+        (regs ?? []).filter(isPaid).map((r: any) => r.season_id),
       );
       revenueCents = (seasons ?? []).reduce((sum: number, s: any) => {
         const paidInSeason = (regs ?? []).filter(
-          (r: any) => r.season_id === s.id && r.payment_status === "paid",
+          (r: any) => r.season_id === s.id && isPaid(r),
         ).length;
         return sum + paidInSeason * (s.entry_fee_cents ?? 0);
       }, 0);
