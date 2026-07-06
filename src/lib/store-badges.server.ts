@@ -39,7 +39,7 @@ export async function computeBestSellerIds(
       .from("orders")
       .select("id, status, created_at")
       .gte("created_at", since)
-      .in("status", ["paid", "shipped", "delivered", "completed"]);
+      .in("status", ["paid", "shipped", "delivered", "packed"]);
     const orderIds = (orders ?? []).map((o: any) => o.id);
     if (orderIds.length === 0) {
       const empty = new Set<string>();
