@@ -20,6 +20,7 @@ export type ManageSessionLogKind =
   | "cache:patch"
   | "cache:invalidate"
   | "lock:retry-after-not-found"
+  | "lock:auth-retry"
   | "hydration:mismatch";
 
 export type ManageSessionLogEntry = {

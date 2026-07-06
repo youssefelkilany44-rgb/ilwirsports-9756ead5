@@ -193,7 +193,7 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
   // A host-locked session takes precedence over Open/Private so both list
   // and card surfaces reflect the true join-eligibility at a glance.
   if (input.joins_locked) {
-    push({ key: "access:locked", label: "Locked", group: "access", tone: "rose", icon: Lock });
+    push({ key: "access:locked", label: "Squad locked", group: "access", tone: "rose", icon: Lock });
   } else if (input.access === "private") {
     push({ key: "access:private", label: "Private", group: "access", tone: "gold", icon: Lock });
   } else {

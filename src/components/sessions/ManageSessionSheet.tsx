@@ -339,6 +339,32 @@ function MenuView({
         });
         return;
       }
+      // Transient auth read failure (token near expiry / brief JWT gap).
+      // Keep the host on the Manage sheet, refresh the session in the
+      // background, and let them retry with one tap.
+      const msg = String(e?.message ?? "");
+      if (/unauthorized|jwt|token|expired|no authorization/i.test(msg)) {
+        logManageSession(session.id, "lock:auth-retry", { message: msg });
+        toast.message("Reconnecting your session…", {
+          id: `lock-${session.id}`,
+          description: "Stay here — we're refreshing your access.",
+        });
+        (async () => {
+          try {
+            await supabase.auth.refreshSession();
+          } catch {
+            /* noop */
+          }
+          toast.dismiss(`lock-${session.id}`);
+          toast.message("Ready to try again", {
+            action: {
+              label: "Retry",
+              onClick: () => lockMut.mutate(),
+            },
+          });
+        })();
+        return;
+      }
       toast.error(e?.message ?? "Couldn't update joins — reverted");
     },
   });
@@ -1363,7 +1389,11 @@ function HistoryView({
                   }`}
                 />
                 <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                  {e.priority}
+                  {e.field === "joins_locked"
+                    ? "Lock"
+                    : e.field === "sport_settings"
+                      ? "Format"
+                      : e.priority}
                 </p>
                 <p className="ml-auto text-[10px] text-mist">
                   {new Date(e.created_at).toLocaleString(undefined, {
@@ -1375,6 +1405,9 @@ function HistoryView({
                 </p>
               </div>
               <p className="mt-1 text-[13px] text-pearl">{e.summary}</p>
+              {e.actor_name ? (
+                <p className="mt-1 text-[11px] text-mist">by {e.actor_name}</p>
+              ) : null}
             </li>
           ))}
         </ol>

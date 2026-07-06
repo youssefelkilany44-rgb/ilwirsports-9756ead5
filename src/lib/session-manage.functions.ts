@@ -851,7 +851,28 @@ export const getSessionChangeHistory = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(data.limit ?? 20);
     if (error) throw new Error(error.message);
-    return { entries: rows ?? [] };
+    const entries = rows ?? [];
+    // Resolve actor display names in one round-trip so hosts see who
+    // performed each lock/unlock or format save action.
+    const actorIds = Array.from(
+      new Set(entries.map((r: any) => r.actor_id).filter(Boolean)),
+    ) as string[];
+    let nameById: Record<string, string> = {};
+    if (actorIds.length) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id, display_name, username")
+        .in("id", actorIds);
+      for (const p of (profs ?? []) as any[]) {
+        nameById[p.id] = p.display_name || p.username || "Host";
+      }
+    }
+    return {
+      entries: entries.map((r: any) => ({
+        ...r,
+        actor_name: r.actor_id ? nameById[r.actor_id] ?? null : null,
+      })),
+    };
   });
 
 // ============================================================================
