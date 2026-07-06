@@ -628,6 +628,54 @@ export type Database = {
         }
         Relationships: []
       }
+      barakah_fund_ledger: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          currency: string
+          id: string
+          offer_id: string | null
+          order_id: string | null
+          source: string
+          user_id: string | null
+        }
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          currency?: string
+          id?: string
+          offer_id?: string | null
+          order_id?: string | null
+          source?: string
+          user_id?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          offer_id?: string | null
+          order_id?: string | null
+          source?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "barakah_fund_ledger_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "store_gwp_offers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barakah_fund_ledger_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       branding_assets: {
         Row: {
           active: boolean
@@ -8128,6 +8176,72 @@ export type Database = {
         }
         Relationships: []
       }
+      store_gwp_offers: {
+        Row: {
+          active: boolean
+          barakah_amount_cents: number | null
+          copy_progress: string | null
+          copy_unlocked: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          gift_product_id: string | null
+          gift_variant_id: string | null
+          id: string
+          reward_type: string
+          threshold_cents: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          barakah_amount_cents?: number | null
+          copy_progress?: string | null
+          copy_unlocked?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          gift_product_id?: string | null
+          gift_variant_id?: string | null
+          id?: string
+          reward_type: string
+          threshold_cents: number
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          barakah_amount_cents?: number | null
+          copy_progress?: string | null
+          copy_unlocked?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          gift_product_id?: string | null
+          gift_variant_id?: string | null
+          id?: string
+          reward_type?: string
+          threshold_cents?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_gwp_offers_gift_product_id_fkey"
+            columns: ["gift_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_gwp_offers_gift_variant_id_fkey"
+            columns: ["gift_variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_homepage_sections: {
         Row: {
           created_at: string
@@ -8181,6 +8295,54 @@ export type Database = {
           },
         ]
       }
+      store_promo_banners: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string | null
+          dismissible: boolean
+          ends_at: string
+          headline: string
+          id: string
+          link_label: string | null
+          link_url: string | null
+          starts_at: string
+          subtext: string | null
+          updated_at: string
+          variant: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          dismissible?: boolean
+          ends_at: string
+          headline: string
+          id?: string
+          link_label?: string | null
+          link_url?: string | null
+          starts_at: string
+          subtext?: string | null
+          updated_at?: string
+          variant?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          dismissible?: boolean
+          ends_at?: string
+          headline?: string
+          id?: string
+          link_label?: string | null
+          link_url?: string | null
+          starts_at?: string
+          subtext?: string | null
+          updated_at?: string
+          variant?: string
+        }
+        Relationships: []
+      }
       store_versions: {
         Row: {
           created_at: string
@@ -8207,6 +8369,44 @@ export type Database = {
           snapshot?: Json
         }
         Relationships: []
+      }
+      store_volume_tiers: {
+        Row: {
+          active: boolean
+          created_at: string
+          discount_pct: number
+          id: string
+          min_qty: number
+          product_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          discount_pct: number
+          id?: string
+          min_qty: number
+          product_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          discount_pct?: number
+          id?: string
+          min_qty?: number
+          product_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_volume_tiers_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       support_messages: {
         Row: {
@@ -10526,6 +10726,11 @@ export type Database = {
       storage_mark_purged: {
         Args: { _error?: string; _id: string }
         Returns: undefined
+      }
+      store_recent_aov_cents: { Args: { _days?: number }; Returns: number }
+      store_suggested_gwp_threshold_cents: {
+        Args: { _days?: number }
+        Returns: number
       }
       suggest_mvp_candidates: {
         Args: { _session_id: string }
