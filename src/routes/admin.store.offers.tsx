@@ -108,6 +108,82 @@ function PerformanceCard({ data, loading }: { data: any; loading: boolean }) {
           </ul>
         </div>
       )}
+
+      {data.banner_performance?.length > 0 && (
+        <div className="mt-6">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
+            Promo banner performance
+          </p>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-mist">
+                <tr>
+                  <th className="p-1 text-left">Headline</th>
+                  <th className="p-1 text-right">Impr.</th>
+                  <th className="p-1 text-right">Clicks</th>
+                  <th className="p-1 text-right">CTR</th>
+                  <th className="p-1 text-right">Orders (win.)</th>
+                  <th className="p-1 text-right">AOV (win.)</th>
+                  <th className="p-1 text-right">Lift vs 60d</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.banner_performance.map((b: any) => (
+                  <tr key={b.id} className="border-t border-white/5">
+                    <td className="p-1">
+                      <span className={b.active ? "text-pearl" : "text-mist"}>{b.headline}</span>
+                    </td>
+                    <td className="p-1 text-right font-mono">{b.impressions}</td>
+                    <td className="p-1 text-right font-mono">{b.clicks}</td>
+                    <td className="p-1 text-right font-mono">{(b.ctr * 100).toFixed(1)}%</td>
+                    <td className="p-1 text-right font-mono">{b.orders_in_window}</td>
+                    <td className="p-1 text-right font-mono">{formatMoney(b.aov_in_window_cents)}</td>
+                    <td className={`p-1 text-right font-mono ${b.aov_lift_vs_baseline > 0 ? "text-emerald-300" : "text-mist"}`}>
+                      {(b.aov_lift_vs_baseline * 100).toFixed(1)}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {data.recent_evaluations?.length > 0 && (
+        <div className="mt-6">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
+            Recent offer evaluations (audit)
+          </p>
+          <div className="mt-2 max-h-64 overflow-y-auto">
+            <table className="w-full text-xs">
+              <thead className="text-mist">
+                <tr>
+                  <th className="p-1 text-left">When</th>
+                  <th className="p-1 text-left">Src</th>
+                  <th className="p-1 text-right">Subtotal</th>
+                  <th className="p-1 text-center">GWP hit</th>
+                  <th className="p-1 text-right">Barakah</th>
+                  <th className="p-1 text-right">Volume disc.</th>
+                  <th className="p-1 text-left">Gift variant</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.recent_evaluations.map((e: any) => (
+                  <tr key={e.id} className="border-t border-white/5">
+                    <td className="p-1">{new Date(e.created_at).toLocaleString()}</td>
+                    <td className="p-1">{e.source}</td>
+                    <td className="p-1 text-right font-mono">{formatMoney(e.subtotal_cents)}</td>
+                    <td className="p-1 text-center">{e.gwp_reached ? "✓" : "—"}</td>
+                    <td className="p-1 text-right font-mono">{formatMoney(e.barakah_cents)}</td>
+                    <td className="p-1 text-right font-mono">{formatMoney(e.volume_discount_cents)}</td>
+                    <td className="p-1 font-mono text-[10px] text-mist">{e.gwp_gift_variant_id ? e.gwp_gift_variant_id.slice(0, 8) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
