@@ -122,7 +122,7 @@ type Filter = "recent" | "highest" | "photos";
 
 function ReviewsPage() {
   const { slug } = Route.useParams();
-  const data = Route.useLoaderData() as any;
+  const { data } = useSuspenseQuery(productReviewsQuery(slug));
   const product = data?.product;
   const reviews: any[] = data?.reviews ?? [];
   const [filter, setFilter] = useState<Filter>("recent");
