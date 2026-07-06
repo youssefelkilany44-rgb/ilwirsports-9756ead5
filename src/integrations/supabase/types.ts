@@ -4917,6 +4917,7 @@ export type Database = {
           archived_at: string | null
           club_id: string | null
           collection_id: string | null
+          compare_at_price_cents: number | null
           created_at: string
           currency: string
           description: string | null
@@ -4951,6 +4952,7 @@ export type Database = {
           archived_at?: string | null
           club_id?: string | null
           collection_id?: string | null
+          compare_at_price_cents?: number | null
           created_at?: string
           currency?: string
           description?: string | null
@@ -4985,6 +4987,7 @@ export type Database = {
           archived_at?: string | null
           club_id?: string | null
           collection_id?: string | null
+          compare_at_price_cents?: number | null
           created_at?: string
           currency?: string
           description?: string | null
