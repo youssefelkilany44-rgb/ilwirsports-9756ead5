@@ -155,7 +155,7 @@ export const setArenaConfig = createServerFn({ method: "POST" })
     const isPro = hostHasProArena(meta, data.session_id);
     await ensureStateRow(supabase, data.session_id, userId);
 
-    const patch: Record<string, any> = { updated_by: userId, updated_at: new Date().toISOString() };
+    const patch: MatchStateUpdate = { updated_by: userId, updated_at: new Date().toISOString() };
 
     if (typeof data.duration_seconds === "number") patch.duration_seconds = data.duration_seconds;
 
@@ -226,7 +226,7 @@ export const startClock = createServerFn({ method: "POST" })
       .eq("session_id", data.session_id)
       .maybeSingle();
     const fromIdle = !cur || cur.status === "idle" || cur.status === "ended";
-    const patch: Record<string, any> = {
+    const patch: MatchStateUpdate = {
       status: "running",
       started_at_ms: data.clientNowMs,
       updated_by: userId,
@@ -444,7 +444,7 @@ export const endGameAndRotate = createServerFn({ method: "POST" })
     // Resolve next teams (King Stay default: winner stays its side).
     const meta = await loadSessionMeta(supabase, data.session_id);
     const isPro = hostHasProArena(meta, data.session_id);
-    const patch: Record<string, any> = {
+    const patch: MatchStateUpdate = {
       status: "idle",
       started_at_ms: null,
       accumulated_paused_ms: 0,
@@ -1425,7 +1425,7 @@ export const editGameRecord = createServerFn({ method: "POST" })
       .eq("game_number", data.game_number)
       .maybeSingle();
     if (!existing) throw new Error("GAME_NOT_FOUND");
-    const patch: Record<string, any> = {};
+    const patch: MatchStateUpdate = {};
     if (data.left_score !== undefined) patch.left_score = data.left_score;
     if (data.right_score !== undefined) patch.right_score = data.right_score;
     if (data.winner_side !== undefined) {
@@ -1519,7 +1519,7 @@ export const reopenGame = createServerFn({ method: "POST" })
     // Prefer the most-recent row's labels/teams as the source of truth.
     const log = rows[rows.length - 1];
     const restore = !!data.restore_scores;
-    const patch: Record<string, any> = {
+    const patch: MatchStateUpdate = {
       status: "idle",
       started_at_ms: null,
       accumulated_paused_ms: 0,
