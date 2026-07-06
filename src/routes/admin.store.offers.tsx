@@ -150,9 +150,8 @@ function PerformanceCard({ data, loading }: { data: any; loading: boolean }) {
         </div>
       )}
 
-      {data.recent_evaluations?.length > 0 && (
-        <EvaluationsTable rows={data.recent_evaluations} />
-      )}
+      <EvaluationsTable />
+
 
     </div>
   );
