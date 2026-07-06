@@ -27,6 +27,13 @@ import {
   ArenaDigits,
   ArenaTeamName,
   ArenaScoreNumber,
+  ArenaMotionStyles,
+  ArenaMeshBackdrop,
+  ArenaMonogram,
+  ArenaAccentBar,
+  ArenaScoreGlow,
+  ArenaIgnitionWipe,
+  ArenaPillarQuote,
   type BuzzerKind,
 } from "@/lib/arena-engine";
 import {
@@ -35,6 +42,7 @@ import {
   saveAnnouncerEnabled,
 } from "@/hooks/use-arena-announcer";
 import { ArenaOfflineReadiness } from "@/components/arena/ArenaOfflineReadiness";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 export const Route = createFileRoute("/staff/arena")({
   beforeLoad: () => requireStaffClient(),
@@ -104,6 +112,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 /* ─────────────────────────────── component ─────────────────────────────── */
 function StaffArenaPage() {
   const [s, setS] = useState<StaffArenaState>(() => loadState());
+  const { reduced: reducedMotion } = useMotionPreference();
   useEffect(() => { saveState(s); }, [s]);
 
   const patch = useCallback((p: Partial<StaffArenaState>) => setS((cur) => ({ ...cur, ...p })), []);
@@ -248,7 +257,7 @@ function StaffArenaPage() {
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className="flex min-w-0 flex-col items-center justify-center gap-2 rounded-3xl p-3 sm:p-5 xl:p-7 ring-1 ring-white/10"
+      className="relative flex min-w-0 flex-col items-center justify-center gap-2 rounded-3xl p-3 sm:p-5 xl:p-7 ring-1 ring-white/10 overflow-hidden"
       style={{
         background: `linear-gradient(180deg, ${color}22, ${color}0a)`,
         // Container query context: the shared ArenaScoreNumber sizes itself
@@ -257,6 +266,8 @@ function StaffArenaPage() {
         containerType: "inline-size",
       }}
     >
+      {/* Ambient breathing team-color accent bar (reduced-motion safe). */}
+      <ArenaAccentBar color={color} reducedMotion={reducedMotion} />
       {/* Name row — editable input on top, degraded display below matches
           the session Arena for pixel-parity between the two arenas. */}
       <input
@@ -269,7 +280,10 @@ function StaffArenaPage() {
         maxLength={16}
       />
       <ArenaTeamName name={name} color={color} />
-      <ArenaScoreNumber value={score} />
+      <div className="relative w-full">
+        <ArenaScoreGlow color={color} scoreKey={score} reducedMotion={reducedMotion} />
+        <ArenaScoreNumber value={score} />
+      </div>
       <div role="group" aria-label={`${name} score controls`} className="flex items-center gap-2">
         <button
           type="button"
@@ -305,6 +319,21 @@ function StaffArenaPage() {
       ref={rootRef}
       className="fixed inset-0 z-[60] flex flex-col bg-black text-white select-none"
     >
+      {/* PASS 2 — shared motion styles + luxe mesh backdrop + one-shot
+          ignition wipe on Start (deduped by game count). */}
+      <ArenaMotionStyles />
+      <ArenaMeshBackdrop
+        leftColor={s.leftColor}
+        rightColor={s.rightColor}
+        reducedMotion={reducedMotion}
+      />
+      <ArenaIgnitionWipe
+        triggerKey={running ? s.game : null}
+        color={s.leftColor}
+        reducedMotion={reducedMotion}
+        soundOn={s.soundOn}
+        volume={s.volume}
+      />
       {/* Header */}
       <header className="flex items-center gap-2 px-3 py-2 sm:px-5">
         <Link
@@ -382,9 +411,20 @@ function StaffArenaPage() {
           role="timer"
           aria-atomic="true"
           aria-label={`Time remaining ${fmt(remaining)}`}
-          className="flex flex-col items-center justify-center gap-3 font-black tabular-nums leading-none tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 rounded-3xl px-4 py-2"
+          className="relative flex flex-col items-center justify-center gap-3 font-black tabular-nums leading-none tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 rounded-3xl px-4 py-2"
         >
+          {/* Static ghosted ILWIR monogram behind the clock. */}
+          <ArenaMonogram />
           <ArenaDigits seconds={remaining} />
+          {/* Pillar-tagged rotator — only when NOT running (HARD RULE:
+              nothing rotates during live play). Seeded by game number. */}
+          {!running && (
+            <ArenaPillarQuote
+              gameNumber={s.game}
+              status="idle"
+              reducedMotion={reducedMotion}
+            />
+          )}
           <div className="flex items-center gap-2">
             {running ? (
               <button

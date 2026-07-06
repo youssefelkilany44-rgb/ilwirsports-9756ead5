@@ -49,7 +49,6 @@ import { getArenaSportConfig, type ArenaSportConfig } from "@/lib/arena-sport-co
 import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
 import { brandedUrl } from "@/lib/routes";
 import { ShareLinkPreviewModal } from "@/components/share/ShareLinkPreviewModal";
-import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
 import {
   fmt,
   ensureAC,
@@ -59,6 +58,17 @@ import {
   ArenaCountdown,
   ArenaTeamName,
   ArenaScoreNumber,
+  ArenaMotionStyles,
+  ArenaMeshBackdrop,
+  ArenaMonogram,
+  ArenaAccentBar,
+  ArenaScoreGlow,
+  ArenaTeamEntrance,
+  ArenaVsFlourish,
+  ArenaShineText,
+  ArenaIgnitionWipe,
+  ArenaFinalEngraving,
+  ArenaPillarQuote,
 } from "@/lib/arena-engine";
 import { ArenaOfflineReadiness } from "@/components/arena/ArenaOfflineReadiness";
 
@@ -927,6 +937,24 @@ function ArenaInner({
       className="fixed inset-0 flex flex-col overflow-hidden"
       style={{ background: themeTokens.bg }}
     >
+      {/* PASS 2 — global keyframe styles + luxe mesh backdrop. Backdrop
+          is aria-hidden and z-0 so it never intercepts pointer events
+          nor competes with score/clock. Ignition wipe is one-shot on
+          transitions to running (deduped by game_number). */}
+      <ArenaMotionStyles />
+      <ArenaMeshBackdrop
+        leftColor={state?.left_color ?? "#10b981"}
+        rightColor={state?.right_color ?? "#f43f5e"}
+        reducedMotion={reducedMotion}
+        golden={isGolden}
+      />
+      <ArenaIgnitionWipe
+        triggerKey={state?.status === "running" ? Number(state?.game_number ?? 0) : null}
+        color={isGolden ? "#facc15" : themeTokens.accent}
+        reducedMotion={reducedMotion}
+        soundOn={soundOn}
+        volume={volume}
+      />
       <span className="sr-only" role="status" aria-live="polite">
         {isResyncing ? "Resyncing live state" : srMessage}
       </span>
@@ -1426,7 +1454,7 @@ function ArenaInner({
               aria-atomic="true"
               aria-live="off"
               aria-label={`Game clock ${Math.floor(Math.max(0, remaining) / 60)} minutes ${Math.max(0, remaining) % 60} seconds remaining`}
-              className="flex select-none items-center justify-center rounded-2xl font-mono font-black tabular-nums leading-none outline-none focus-visible:ring-2 focus-visible:ring-white/60 [@media(min-aspect-ratio:5/4)]:row-span-2"
+              className="relative flex select-none items-center justify-center rounded-2xl font-mono font-black tabular-nums leading-none outline-none focus-visible:ring-2 focus-visible:ring-white/60 [@media(min-aspect-ratio:5/4)]:row-span-2"
               style={{
                 color: timerColor,
                 textShadow: `0 0 60px ${timerColor}55`,
@@ -1434,14 +1462,28 @@ function ArenaInner({
               }}
             >
 
+              {/* Static ghosted ILWIR monogram behind the clock — brand
+                  every screenshot without competing with the numerals. */}
+              <ArenaMonogram tint={isGolden ? "#facc15" : "#ffffff"} />
+              {/* Brief "vs" flourish in the moat on new game (one-shot,
+                  ~900ms). Reduced-motion → not rendered. */}
+              <ArenaVsFlourish
+                gameKey={Number(state?.game_number ?? 1)}
+                reducedMotion={reducedMotion}
+              />
               {remaining === 0 && state?.status !== "idle" ? (
-                <div className="flex flex-col items-center gap-3 text-center">
-                  <span
-                    className={`${reducedMotion ? "" : "motion-safe:animate-pulse"}`}
-                    style={{ fontSize: "clamp(38px, 9vw, 140px)" }}
+                <div className="relative flex flex-col items-center gap-3 text-center">
+                  <ArenaShineText
+                    reducedMotion={reducedMotion}
+                    trigger={`ft-${state?.game_number ?? 0}`}
                   >
-                    FULL TIME
-                  </span>
+                    <span
+                      className={`${reducedMotion ? "" : "motion-safe:animate-pulse"}`}
+                      style={{ fontSize: "clamp(38px, 9vw, 140px)" }}
+                    >
+                      FULL TIME
+                    </span>
+                  </ArenaShineText>
                   {prestigeLine && (
                     <span
                       className="font-display text-white/85"
@@ -1450,6 +1492,15 @@ function ArenaInner({
                       {prestigeLine}
                     </span>
                   )}
+                  {/* Trophy-plate final engraving — static bevel card. */}
+                  <ArenaFinalEngraving
+                    leftLabel={state?.left_label ?? "Team A"}
+                    rightLabel={state?.right_label ?? "Team B"}
+                    leftScore={Number(state?.left_score ?? 0)}
+                    rightScore={Number(state?.right_score ?? 0)}
+                    prestige={prestigeLine ?? null}
+                    isGolden={isGolden}
+                  />
                   {canControl && !finalized && (
                     <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
                       <button
@@ -1544,7 +1595,9 @@ function ArenaInner({
                     }}
                   >
 
-                    <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: color }} />
+                    {/* Ambient breathing team-color accent bar. Reduced-
+                        motion → static. Numerals stay untouched. */}
+                    <ArenaAccentBar color={color} reducedMotion={reducedMotion} />
                     <div className="flex min-w-0 items-center justify-center gap-2">
                       <ArenaTeamName
                         name={label ?? (side === "left" ? "Team A" : "Team B")}
@@ -1553,12 +1606,19 @@ function ArenaInner({
                       />
                     </div>
                     <div
-                      className="my-1 min-w-0"
+                      className="relative my-1 min-w-0"
                       role="status"
                       aria-live="polite"
                       aria-atomic="true"
                       aria-label={`${label ?? side} score: ${score}`}
                     >
+                      {/* One-shot team-color glow on score change (~350ms).
+                          Reduced-motion → not rendered. */}
+                      <ArenaScoreGlow
+                        color={color}
+                        scoreKey={String(displayScore)}
+                        reducedMotion={reducedMotion}
+                      />
                       <ArenaScoreNumber>
                         {reducedMotion ? (
                           displayScore
@@ -1779,19 +1839,14 @@ function ArenaInner({
                 />
               </div>
             )}
-            {/* Rotating ILWIR quote — idle + between games. Reduced-motion:
-                only changes on game/state transitions, never animates. */}
-            {(state?.status === "idle" || state?.status === "ended") && (
-              <div className="col-span-full flex flex-col items-center gap-1 [@media(min-aspect-ratio:5/4)]:col-span-3">
-                <p
-                  className="max-w-2xl text-center font-display text-sm italic text-white/70 sm:text-base"
-                  aria-live="polite"
-                >
-                  "{pickArenaQuote(Number(state?.game_number ?? 1))}"
-                </p>
-                {/* /play hero mark removed — Arena stays ad-free. */}
-              </div>
-            )}
+            {/* Pillar-tagged rotator — idle / paused / ended ONLY. Never
+                during live play (HARD RULE). Seeded by game_number for
+                mirrored-display sync; cross-fade only, no ticker. */}
+            <ArenaPillarQuote
+              gameNumber={Number(state?.game_number ?? 1)}
+              status={String(state?.status ?? "idle")}
+              reducedMotion={reducedMotion}
+            />
           </main>
 
           {/* Control bar */}
