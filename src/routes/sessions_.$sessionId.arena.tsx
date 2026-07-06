@@ -1595,7 +1595,9 @@ function ArenaInner({
                     }}
                   >
 
-                    <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: color }} />
+                    {/* Ambient breathing team-color accent bar. Reduced-
+                        motion → static. Numerals stay untouched. */}
+                    <ArenaAccentBar color={color} reducedMotion={reducedMotion} />
                     <div className="flex min-w-0 items-center justify-center gap-2">
                       <ArenaTeamName
                         name={label ?? (side === "left" ? "Team A" : "Team B")}
@@ -1604,12 +1606,19 @@ function ArenaInner({
                       />
                     </div>
                     <div
-                      className="my-1 min-w-0"
+                      className="relative my-1 min-w-0"
                       role="status"
                       aria-live="polite"
                       aria-atomic="true"
                       aria-label={`${label ?? side} score: ${score}`}
                     >
+                      {/* One-shot team-color glow on score change (~350ms).
+                          Reduced-motion → not rendered. */}
+                      <ArenaScoreGlow
+                        color={color}
+                        scoreKey={String(displayScore)}
+                        reducedMotion={reducedMotion}
+                      />
                       <ArenaScoreNumber>
                         {reducedMotion ? (
                           displayScore
