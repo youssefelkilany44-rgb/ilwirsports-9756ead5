@@ -150,40 +150,9 @@ function PerformanceCard({ data, loading }: { data: any; loading: boolean }) {
       )}
 
       {data.recent_evaluations?.length > 0 && (
-        <div className="mt-6">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
-            Recent offer evaluations (audit)
-          </p>
-          <div className="mt-2 max-h-64 overflow-y-auto">
-            <table className="w-full text-xs">
-              <thead className="text-mist">
-                <tr>
-                  <th className="p-1 text-left">When</th>
-                  <th className="p-1 text-left">Src</th>
-                  <th className="p-1 text-right">Subtotal</th>
-                  <th className="p-1 text-center">GWP hit</th>
-                  <th className="p-1 text-right">Barakah</th>
-                  <th className="p-1 text-right">Volume disc.</th>
-                  <th className="p-1 text-left">Gift variant</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.recent_evaluations.map((e: any) => (
-                  <tr key={e.id} className="border-t border-white/5">
-                    <td className="p-1">{new Date(e.created_at).toLocaleString()}</td>
-                    <td className="p-1">{e.source}</td>
-                    <td className="p-1 text-right font-mono">{formatMoney(e.subtotal_cents)}</td>
-                    <td className="p-1 text-center">{e.gwp_reached ? "✓" : "—"}</td>
-                    <td className="p-1 text-right font-mono">{formatMoney(e.barakah_cents)}</td>
-                    <td className="p-1 text-right font-mono">{formatMoney(e.volume_discount_cents)}</td>
-                    <td className="p-1 font-mono text-[10px] text-mist">{e.gwp_gift_variant_id ? e.gwp_gift_variant_id.slice(0, 8) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <EvaluationsTable rows={data.recent_evaluations} />
       )}
+
     </div>
   );
 }
