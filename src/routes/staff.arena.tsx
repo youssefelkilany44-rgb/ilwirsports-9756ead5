@@ -267,7 +267,7 @@ function StaffArenaPage() {
       }}
     >
       {/* Ambient breathing team-color accent bar (reduced-motion safe). */}
-      <ArenaAccentBar color={color} reducedMotion={false} />
+      <ArenaAccentBar color={color} reducedMotion={reducedMotion} />
       {/* Name row — editable input on top, degraded display below matches
           the session Arena for pixel-parity between the two arenas. */}
       <input
@@ -281,7 +281,7 @@ function StaffArenaPage() {
       />
       <ArenaTeamName name={name} color={color} />
       <div className="relative w-full">
-        <ArenaScoreGlow color={color} scoreKey={score} reducedMotion={false} />
+        <ArenaScoreGlow color={color} scoreKey={score} reducedMotion={reducedMotion} />
         <ArenaScoreNumber value={score} />
       </div>
       <div role="group" aria-label={`${name} score controls`} className="flex items-center gap-2">
@@ -325,12 +325,12 @@ function StaffArenaPage() {
       <ArenaMeshBackdrop
         leftColor={s.leftColor}
         rightColor={s.rightColor}
-        reducedMotion={false}
+        reducedMotion={reducedMotion}
       />
       <ArenaIgnitionWipe
         triggerKey={running ? s.game : null}
         color={s.leftColor}
-        reducedMotion={false}
+        reducedMotion={reducedMotion}
         soundOn={s.soundOn}
         volume={s.volume}
       />
@@ -422,7 +422,7 @@ function StaffArenaPage() {
             <ArenaPillarQuote
               gameNumber={s.game}
               status="idle"
-              reducedMotion={false}
+              reducedMotion={reducedMotion}
             />
           )}
           <div className="flex items-center gap-2">
