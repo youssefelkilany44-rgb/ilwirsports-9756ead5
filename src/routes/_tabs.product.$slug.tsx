@@ -30,6 +30,20 @@ type LdOffer = {
   price: string;
   availability: `https://schema.org/${"InStock" | "OutOfStock"}`;
 };
+type LdAggregateRating = {
+  "@type": "AggregateRating";
+  ratingValue: string;
+  reviewCount: number;
+  bestRating: "5";
+  worstRating: "1";
+};
+type LdReview = {
+  "@type": "Review";
+  reviewRating: { "@type": "Rating"; ratingValue: string; bestRating: "5"; worstRating: "1" };
+  author: { "@type": "Person"; name: string };
+  datePublished: string;
+  reviewBody?: string;
+};
 type LdProduct = {
   "@type": "Product";
   "@id": string;
@@ -40,6 +54,8 @@ type LdProduct = {
   sku?: string;
   brand: { "@type": "Brand"; name: string };
   offers: LdOffer;
+  aggregateRating?: LdAggregateRating;
+  review?: LdReview[];
 };
 type LdListItem = { "@type": "ListItem"; position: number; name: string; item: string };
 type LdBreadcrumb = { "@type": "BreadcrumbList"; "@id": string; itemListElement: LdListItem[] };
@@ -51,7 +67,7 @@ type LdQuestion = {
 type LdFaq = { "@type": "FAQPage"; "@id": string; mainEntity: LdQuestion[] };
 type LdGraph = {
   "@context": "https://schema.org";
-  "@graph": [LdProduct, LdBreadcrumb, LdFaq];
+  "@graph": Array<LdProduct | LdBreadcrumb | LdFaq>;
 };
 
 export const Route = createFileRoute("/_tabs/product/$slug")({
@@ -92,28 +108,56 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     // back to the generic set only when the admin hasn't authored any yet.
     const faqList = seo.faq && seo.faq.length > 0 ? seo.faq : DEFAULT_FAQS;
 
+    const productNode: LdProduct = {
+      "@type": "Product",
+      "@id": `${url}#product`,
+      name: seo.title,
+      url,
+      description: seo.description ?? undefined,
+      image: seo.image_url ?? undefined,
+      sku: seo.slug,
+      brand: { "@type": "Brand", name: "ILWIR" },
+      offers: {
+        "@type": "Offer",
+        url,
+        priceCurrency: seo.currency,
+        price,
+        availability: inStock
+          ? "https://schema.org/InStock"
+          : "https://schema.org/OutOfStock",
+      },
+    };
+
+    // CH2: honest AggregateRating + Review nodes — ONLY when real reviews exist.
+    // Uses the true average (no rounding up), so Google shows what players said.
+    if (seo.rating_count > 0 && seo.rating_average != null) {
+      productNode.aggregateRating = {
+        "@type": "AggregateRating",
+        ratingValue: seo.rating_average.toFixed(1),
+        reviewCount: seo.rating_count,
+        bestRating: "5",
+        worstRating: "1",
+      };
+      if (seo.reviews_sample.length > 0) {
+        productNode.review = seo.reviews_sample.map((r) => ({
+          "@type": "Review",
+          reviewRating: {
+            "@type": "Rating",
+            ratingValue: String(r.rating),
+            bestRating: "5",
+            worstRating: "1",
+          },
+          author: { "@type": "Person", name: r.author },
+          datePublished: r.created_at,
+          ...(r.body ? { reviewBody: r.body } : {}),
+        }));
+      }
+    }
+
     const graph = {
       "@context": "https://schema.org",
       "@graph": [
-        {
-          "@type": "Product",
-          "@id": `${url}#product`,
-          name: seo.title,
-          url,
-          description: seo.description ?? undefined,
-          image: seo.image_url ?? undefined,
-          sku: seo.slug,
-          brand: { "@type": "Brand", name: "ILWIR" },
-          offers: {
-            "@type": "Offer",
-            url,
-            priceCurrency: seo.currency,
-            price,
-            availability: inStock
-              ? "https://schema.org/InStock"
-              : "https://schema.org/OutOfStock",
-          },
-        },
+        productNode,
         {
           "@type": "BreadcrumbList",
           "@id": `${url}#crumbs`,
@@ -133,7 +177,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
           })),
         },
       ],
-    } as const satisfies LdGraph;
+    } satisfies LdGraph;
 
     const videoMime = (() => {
       if (!seo.video_url) return null;
