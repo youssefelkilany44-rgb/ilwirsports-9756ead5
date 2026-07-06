@@ -36,6 +36,7 @@ import type { StorefrontProduct, StorefrontSource, StorefrontMode } from "./type
 import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
+import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { RewardLadder } from "./RewardLadder";
 
 export interface StorefrontProps {
@@ -683,10 +684,15 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
   const secondImg = sortedImages[1]?.url ?? null;
   const meta: any = (p as any).metadata ?? {};
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
+  const enabledBadges = useBadgeSettings();
+  const debug = useBadgeDebug();
   // Prefer honest server-computed badges; fall back to legacy "Limited"
-  // metadata only when badges are absent (backwards compat).
+  // metadata only when badges are absent (backwards compat). Filter by
+  // admin-enabled types so toggling off hides the badge immediately.
+  const visible = filterEnabledBadges(p.badges, enabledBadges);
+  const legacyLimited = isLimited && enabledBadges.limited !== false;
   const primary: ProductBadge | null =
-    topBadge(p.badges) ?? (isLimited ? "limited" : null);
+    topBadge(visible) ?? (legacyLimited ? "limited" : null);
   const compareAt = p.compare_at_price_cents ?? null;
   const hasSale = typeof compareAt === "number" && compareAt > p.price_cents;
   const videoCover =
@@ -731,6 +737,14 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
             className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${BADGE_CLASS[primary]}`}
           >
             {BADGE_LABEL[primary]}
+          </span>
+        )}
+        {debug && (
+          <span
+            className="absolute bottom-2 left-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[9px] text-emerald-300 ring-1 ring-emerald-500/40"
+            title="Badge rule that won (debug)"
+          >
+            won:{primary ?? "none"} • all:{(p.badges ?? []).join(",") || "—"}
           </span>
         )}
         <div className="absolute right-2 top-2 z-10">

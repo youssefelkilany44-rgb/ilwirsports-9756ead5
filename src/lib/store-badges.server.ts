@@ -17,6 +17,21 @@ export async function computeBestSellerIds(
 
   if (cache && Date.now() - cache.at < TTL_MS) return cache.ids;
 
+  // Prefer the scheduled cache table (refreshed hourly by pg_cron).
+  try {
+    const { data: cached } = await supabaseAdmin
+      .from("store_best_sellers")
+      .select("product_id, updated_at")
+      .limit(500);
+    if (cached && cached.length > 0) {
+      const ids = new Set<string>((cached as any[]).map((r) => r.product_id));
+      cache = { at: Date.now(), ids };
+      return ids;
+    }
+  } catch (e) {
+    console.warn("[store-badges] cache table read failed:", (e as Error).message);
+  }
+
   try {
     const since = new Date(Date.now() - sinceDays * 24 * 3600 * 1000).toISOString();
     // Real paid orders in window.
@@ -24,7 +39,7 @@ export async function computeBestSellerIds(
       .from("orders")
       .select("id, status, created_at")
       .gte("created_at", since)
-      .in("status", ["paid", "shipped", "delivered", "completed"]);
+      .in("status", ["paid", "shipped", "delivered", "packed"]);
     const orderIds = (orders ?? []).map((o: any) => o.id);
     if (orderIds.length === 0) {
       const empty = new Set<string>();

@@ -7969,6 +7969,38 @@ export type Database = {
         }
         Relationships: []
       }
+      store_best_sellers: {
+        Row: {
+          product_id: string
+          rank: number
+          sales_qty: number
+          updated_at: string
+          window_days: number
+        }
+        Insert: {
+          product_id: string
+          rank?: number
+          sales_qty?: number
+          updated_at?: string
+          window_days?: number
+        }
+        Update: {
+          product_id?: string
+          rank?: number
+          sales_qty?: number
+          updated_at?: string
+          window_days?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_best_sellers_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_collections: {
         Row: {
           created_at: string
@@ -10410,6 +10442,14 @@ export type Database = {
       redeem_session_invite: { Args: { _token: string }; Returns: string }
       refresh_achievement_rarity: { Args: never; Returns: undefined }
       refresh_leaderboards: { Args: never; Returns: undefined }
+      refresh_store_best_sellers: {
+        Args: {
+          _min_products?: number
+          _top_percent?: number
+          _window_days?: number
+        }
+        Returns: number
+      }
       refresh_venue_signals:
         | { Args: never; Returns: number }
         | { Args: { _triggered_by?: string }; Returns: number }

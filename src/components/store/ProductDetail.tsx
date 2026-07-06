@@ -42,7 +42,8 @@ import { WishlistButton } from "./WishlistButton";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
-import { BADGE_CLASS, BADGE_LABEL, type ProductBadge } from "@/lib/store-badges";
+import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
+import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 
 
 // Free-shipping threshold in cents (mirrors the fallback in Cart.tsx).
@@ -132,6 +133,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const bundleFn = useServerFn(getBundleForProduct);
   const addBundle = useServerFn(addBundleToCart);
   const { reduced } = useMotionPreference();
+  const badgeEnabled = useBadgeSettings();
+  const badgeDebug = useBadgeDebug();
 
   const [variantId, setVariantId] = useState<string | null>(null);
   const [activeImage, setActiveImage] = useState<string | null>(null);
@@ -502,15 +505,32 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             <span className="inline-block rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.28em] text-amber-300 ring-1 ring-amber-400/40">
               ILWIR Edition
             </span>
-            {/* CH1: honest, server-computed badges (best_seller/sale/new/low_stock/limited). */}
-            {(((product as any).badges ?? []) as ProductBadge[]).map((b) => (
-              <span
-                key={b}
-                className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.28em] ${BADGE_CLASS[b]}`}
-              >
-                {BADGE_LABEL[b]}
-              </span>
-            ))}
+            {/* CH1: honest, server-computed badges. Filter by admin-enabled types. */}
+            {(() => {
+              const raw = ((product as any).badges ?? []) as ProductBadge[];
+              const visible = filterEnabledBadges(raw, badgeEnabled);
+              const won = topBadge(visible);
+              return (
+                <>
+                  {visible.map((b) => (
+                    <span
+                      key={b}
+                      className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.28em] ${BADGE_CLASS[b]}${
+                        badgeDebug && b === won ? " ring-2 ring-emerald-400" : ""
+                      }`}
+                      title={badgeDebug ? `rule: ${b}${b === won ? " (winner)" : ""}` : undefined}
+                    >
+                      {BADGE_LABEL[b]}
+                    </span>
+                  ))}
+                  {badgeDebug && (
+                    <span className="rounded bg-black/80 px-2 py-0.5 font-mono text-[10px] text-emerald-300 ring-1 ring-emerald-500/40">
+                      won:{won ?? "none"} • all:{raw.join(",") || "—"}
+                    </span>
+                  )}
+                </>
+              );
+            })()}
           </div>
           <h1 className="mt-3 font-display text-3xl font-black leading-tight text-pearl md:text-5xl">
             {product.title}
