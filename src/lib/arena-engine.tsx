@@ -8,7 +8,8 @@
  * DO NOT duplicate these anywhere else — import from here.
  * Pure client-side, no network, no session dependency → safe offline.
  */
-import { memo, useMemo } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { pickIlwirPillarQuote, type IlwirPillar } from "@/lib/ilwir-quotes";
 
 export function fmt(sec: number): string {
   const s = Math.max(0, sec | 0);
