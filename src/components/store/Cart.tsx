@@ -369,8 +369,24 @@ export function Cart({ source, mode }: CartProps) {
                 value={`− ${fmt(data!.signup_discount!, currency)}`}
               />
             )}
+            {volumeState.discount_cents > 0 && (
+              <Row
+                label={`Volume savings (${volumeState.applied[0]?.discount_pct ?? 0}%)`}
+                value={`− ${fmt(volumeState.discount_cents, currency)}`}
+              />
+            )}
             <div className="my-2 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
-            <Row label="Total" value={fmt(data?.total_cents ?? 0, currency)} bold />
+            <Row
+              label="Total"
+              value={fmt(
+                Math.max(
+                  0,
+                  (data?.total_cents ?? 0) - volumeState.discount_cents,
+                ),
+                currency,
+              )}
+              bold
+            />
 
             <Button
               className="mt-3 w-full bg-gradient-to-r from-gold to-amber-400 text-emerald-950 hover:from-amber-300 hover:to-gold"
