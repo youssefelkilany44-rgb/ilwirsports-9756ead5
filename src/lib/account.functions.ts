@@ -29,7 +29,7 @@ export const exportMyData = createServerFn({ method: "POST" })
         supabase.from("user_blocks").select("blocked_id, reason, created_at"),
         supabase
           .from("reports")
-          .select("id, kind, status, created_at")
+          .select("id, target_type, status, created_at")
           .eq("reporter_id", userId),
       ]);
 
