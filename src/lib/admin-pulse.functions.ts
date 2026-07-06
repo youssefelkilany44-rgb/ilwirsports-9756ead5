@@ -514,7 +514,9 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
     }
     if (canSeeReports) {
       for (const r of (reportsRes.data ?? []) as any[]) {
-        if (!r.reported_user_id) continue;
+        // Only report events targeting a user carry a valid user_id — other
+        // target_types (session, message, thread) don't populate the alias.
+        if (r.target_type !== "user" || !r.reported_user_id) continue;
         const profile = profileMap.get(r.reported_user_id) ?? { display_name: null, username: null, city: null };
         push({
           id: `rep:${r.id}`,
