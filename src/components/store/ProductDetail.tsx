@@ -32,6 +32,7 @@ import {
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
 import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions";
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
+import { getVolumeTiersForProduct } from "@/lib/store-offers.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
 import { track } from "@/lib/analytics";
 import { ProductSpinViewer } from "./ProductSpinViewer";
@@ -553,6 +554,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
           {/* === CH2: real early-access countdown === */}
           <EarlyAccessCountdown untilIso={(product as any).early_access_until ?? null} />
+
+          {/* CH2: volume tier ladder — server-computed at checkout */}
+          <VolumeTierLadder productId={product.id} currency={product.currency ?? "MYR"} />
+
+
 
 
 
@@ -1464,4 +1470,41 @@ function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
     </p>
   );
 }
+
+// ============================================================
+// CH2 — Volume tier ladder (PDP)
+// ============================================================
+function VolumeTierLadder({ productId, currency }: { productId: string; currency: string }) {
+  const fetchTiers = useServerFn(getVolumeTiersForProduct);
+  const { data } = useQuery({
+    queryKey: ["volume-tiers", productId],
+    queryFn: () => fetchTiers({ data: { product_id: productId } }),
+    staleTime: 60_000,
+  });
+  const tiers = (data?.tiers ?? []).filter((t: any) => t.active).sort((a: any, b: any) => a.min_qty - b.min_qty);
+  if (!tiers.length) return null;
+  void currency; // reserved for future per-tier savings preview
+  return (
+    <div className="mt-4 rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-3">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-300">
+        Squad savings — automatic at checkout
+      </p>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {tiers.map((t: any) => (
+          <li
+            key={t.id}
+            className="rounded-full border border-emerald-400/30 bg-black/30 px-3 py-1 text-[11px] text-emerald-100"
+          >
+            Buy {t.min_qty}
+            {t.product_id ? "" : "+ items"} · save {t.discount_pct}%
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[10px] text-mist">
+        Discount is computed and applied server-side — no code needed.
+      </p>
+    </div>
+  );
+}
+
 

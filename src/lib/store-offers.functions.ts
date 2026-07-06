@@ -1,0 +1,442 @@
+/**
+ * Server functions for STORE PASS H — GWP + Barakah, volume tiers,
+ * promo banner, and admin performance view. Public reads use the
+ * anon-safe policies on the tables above; admin writes are gated by
+ * `has_role(admin)` policies. All money math is server-computed.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { createClient } from "@supabase/supabase-js";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type {
+  GwpOffer,
+  PromoBanner,
+  VolumeTier,
+} from "@/lib/store-offers";
+import {
+  computeGwpState,
+  computeVolumeDiscount,
+  isBannerLive,
+} from "@/lib/store-offers";
+
+function serverPublicClient() {
+  return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+  });
+}
+
+async function fetchActiveGwp(sb: any): Promise<GwpOffer | null> {
+  const { data } = await sb
+    .from("store_gwp_offers")
+    .select(
+      "id, active, title, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, barakah_amount_cents, copy_progress, copy_unlocked",
+    )
+    .eq("active", true)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!data) return null;
+  let gift_product: GwpOffer["gift_product"] = null;
+  if (data.gift_product_id) {
+    const { data: p } = await sb
+      .from("products")
+      .select("slug, title, product_images(url, position)")
+      .eq("id", data.gift_product_id)
+      .maybeSingle();
+    if (p) {
+      const img = (p.product_images ?? [])
+        .slice()
+        .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null;
+      gift_product = { slug: p.slug, title: p.title, image_url: img };
+    }
+  }
+  return { ...(data as any), gift_product };
+}
+
+async function fetchActiveTiers(sb: any, productId?: string): Promise<VolumeTier[]> {
+  let q = sb
+    .from("store_volume_tiers")
+    .select("id, product_id, min_qty, discount_pct, active")
+    .eq("active", true)
+    .order("min_qty", { ascending: true });
+  if (productId) {
+    // Return tiers for this product OR store-wide (product_id NULL)
+    q = q.or(`product_id.eq.${productId},product_id.is.null`);
+  }
+  const { data } = await q;
+  return (data ?? []) as VolumeTier[];
+}
+
+async function fetchLiveBanner(sb: any): Promise<PromoBanner | null> {
+  const { data } = await sb
+    .from("store_promo_banners")
+    .select("*")
+    .eq("active", true)
+    .order("starts_at", { ascending: false })
+    .limit(5);
+  const now = Date.now();
+  const live = (data ?? []).find((b: any) => isBannerLive(b, now));
+  return (live as PromoBanner) ?? null;
+}
+
+/**
+ * Public offers snapshot for the storefront. Feature-flag gate for the
+ * banner is applied on the client (feature_flags.store_promo_banner) so
+ * this fn stays cache-friendly.
+ */
+export const getStoreOffersPublic = createServerFn({ method: "GET" }).handler(async () => {
+  const sb = serverPublicClient();
+  const [gwp, tiers, banner] = await Promise.all([
+    fetchActiveGwp(sb),
+    fetchActiveTiers(sb),
+    fetchLiveBanner(sb),
+  ]);
+  return { gwp, tiers, banner };
+});
+
+/**
+ * Volume tiers for a single product's PDP (ladder rendering).
+ */
+export const getVolumeTiersForProduct = createServerFn({ method: "GET" })
+  .inputValidator((d: { product_id: string }) =>
+    z.object({ product_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const sb = serverPublicClient();
+    const tiers = await fetchActiveTiers(sb, data.product_id);
+    return { tiers };
+  });
+
+/**
+ * Evaluate offers against a hypothetical cart (used for the sandbox
+ * preview cart, since it has no server-side row). Money math stays
+ * here, never on the client.
+ */
+export const evaluateCartOffers = createServerFn({ method: "POST" })
+  .inputValidator(
+    (d: {
+      lines: Array<{ product_id: string | null; product_title?: string | null; quantity: number; line_cents: number }>;
+      subtotal_cents: number;
+    }) =>
+      z
+        .object({
+          lines: z.array(
+            z.object({
+              product_id: z.string().uuid().nullable(),
+              product_title: z.string().nullable().optional(),
+              quantity: z.number().int().min(0),
+              line_cents: z.number().int().min(0),
+            }),
+          ),
+          subtotal_cents: z.number().int().min(0),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const sb = serverPublicClient();
+    const [gwp, tiers] = await Promise.all([fetchActiveGwp(sb), fetchActiveTiers(sb)]);
+    const volume = computeVolumeDiscount(
+      data.lines.map((l) => ({
+        product_id: l.product_id,
+        product_title: l.product_title ?? null,
+        quantity: l.quantity,
+        line_cents: l.line_cents,
+      })),
+      tiers,
+    );
+    const gwp_state = computeGwpState(data.subtotal_cents, gwp);
+    return { gwp: gwp_state, volume };
+  });
+
+// ============================================================
+// ADMIN — CRUD + performance view
+// ============================================================
+
+async function assertAdmin(context: any) {
+  const { data } = await context.supabase.rpc("has_role", {
+    _user_id: context.userId,
+    _role: "admin",
+  });
+  if (!data) throw new Error("Admin only");
+}
+
+export const getStoreOffersAdmin = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [gwpRes, tiersRes, bannersRes, aovRes, thresholdRes] = await Promise.all([
+      supabaseAdmin
+        .from("store_gwp_offers")
+        .select("*")
+        .order("updated_at", { ascending: false }),
+      supabaseAdmin
+        .from("store_volume_tiers")
+        .select("*, products:product_id(slug, title)")
+        .order("min_qty", { ascending: true }),
+      supabaseAdmin
+        .from("store_promo_banners")
+        .select("*")
+        .order("starts_at", { ascending: false }),
+      supabaseAdmin.rpc("store_recent_aov_cents", { _days: 60 }),
+      supabaseAdmin.rpc("store_suggested_gwp_threshold_cents", { _days: 60 }),
+    ]);
+    return {
+      gwp_offers: gwpRes.data ?? [],
+      tiers: tiersRes.data ?? [],
+      banners: bannersRes.data ?? [],
+      suggested: {
+        aov_cents: Number(aovRes.data ?? 0),
+        threshold_cents: Number(thresholdRes.data ?? 25000),
+      },
+    };
+  });
+
+export const upsertGwpOffer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      id?: string;
+      active: boolean;
+      title: string;
+      reward_type: "product" | "barakah";
+      threshold_cents: number;
+      currency?: string;
+      gift_product_id?: string | null;
+      gift_variant_id?: string | null;
+      barakah_amount_cents?: number | null;
+      copy_progress?: string | null;
+      copy_unlocked?: string | null;
+    }) =>
+      z
+        .object({
+          id: z.string().uuid().optional(),
+          active: z.boolean(),
+          title: z.string().min(2).max(120),
+          reward_type: z.enum(["product", "barakah"]),
+          threshold_cents: z.number().int().min(500),
+          currency: z.string().default("MYR"),
+          gift_product_id: z.string().uuid().nullable().optional(),
+          gift_variant_id: z.string().uuid().nullable().optional(),
+          barakah_amount_cents: z.number().int().min(100).nullable().optional(),
+          copy_progress: z.string().max(200).nullable().optional(),
+          copy_unlocked: z.string().max(200).nullable().optional(),
+        })
+        .refine(
+          (v) =>
+            v.reward_type === "barakah"
+              ? typeof v.barakah_amount_cents === "number" && v.barakah_amount_cents > 0
+              : !!v.gift_product_id,
+          { message: "Product gift needs a gift_product_id; Barakah gift needs barakah_amount_cents." },
+        )
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Only one offer active at a time — flip others off first for clarity.
+    if (data.active) {
+      await supabaseAdmin.from("store_gwp_offers").update({ active: false }).neq("id", data.id ?? "00000000-0000-0000-0000-000000000000");
+    }
+    const row = {
+      ...(data.id ? { id: data.id } : {}),
+      active: data.active,
+      title: data.title,
+      reward_type: data.reward_type,
+      threshold_cents: data.threshold_cents,
+      currency: data.currency ?? "MYR",
+      gift_product_id: data.gift_product_id ?? null,
+      gift_variant_id: data.gift_variant_id ?? null,
+      barakah_amount_cents: data.barakah_amount_cents ?? null,
+      copy_progress: data.copy_progress ?? null,
+      copy_unlocked: data.copy_unlocked ?? null,
+      created_by: (context as any).userId,
+    };
+    const { data: saved, error } = await supabaseAdmin
+      .from("store_gwp_offers")
+      .upsert(row, { onConflict: "id" })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return { offer: saved };
+  });
+
+export const deleteGwpOffer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("store_gwp_offers").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const upsertVolumeTier = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      id?: string;
+      product_id?: string | null;
+      min_qty: number;
+      discount_pct: number;
+      active?: boolean;
+    }) =>
+      z
+        .object({
+          id: z.string().uuid().optional(),
+          product_id: z.string().uuid().nullable().optional(),
+          min_qty: z.number().int().min(2).max(50),
+          discount_pct: z.number().int().min(1).max(40),
+          active: z.boolean().default(true),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const row = {
+      ...(data.id ? { id: data.id } : {}),
+      product_id: data.product_id ?? null,
+      min_qty: data.min_qty,
+      discount_pct: data.discount_pct,
+      active: data.active,
+    };
+    const { data: saved, error } = await supabaseAdmin
+      .from("store_volume_tiers")
+      .upsert(row, { onConflict: "id" })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return { tier: saved };
+  });
+
+export const deleteVolumeTier = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("store_volume_tiers").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const upsertPromoBanner = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      id?: string;
+      headline: string;
+      subtext?: string | null;
+      link_url?: string | null;
+      link_label?: string | null;
+      starts_at: string;
+      ends_at: string;
+      active: boolean;
+      dismissible?: boolean;
+      variant?: "obsidian" | "gold" | "emerald";
+    }) =>
+      z
+        .object({
+          id: z.string().uuid().optional(),
+          headline: z.string().min(3).max(140),
+          subtext: z.string().max(200).nullable().optional(),
+          link_url: z.string().url().nullable().optional().or(z.literal("")),
+          link_label: z.string().max(40).nullable().optional(),
+          starts_at: z.string(),
+          ends_at: z.string(),
+          active: z.boolean(),
+          dismissible: z.boolean().default(true),
+          variant: z.enum(["obsidian", "gold", "emerald"]).default("obsidian"),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const row = {
+      ...(data.id ? { id: data.id } : {}),
+      headline: data.headline,
+      subtext: data.subtext ?? null,
+      link_url: data.link_url && data.link_url.length > 0 ? data.link_url : null,
+      link_label: data.link_label ?? null,
+      starts_at: data.starts_at,
+      ends_at: data.ends_at,
+      active: data.active,
+      dismissible: data.dismissible ?? true,
+      variant: data.variant ?? "obsidian",
+      created_by: (context as any).userId,
+    };
+    const { data: saved, error } = await supabaseAdmin
+      .from("store_promo_banners")
+      .upsert(row, { onConflict: "id" })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return { banner: saved };
+  });
+
+export const deletePromoBanner = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("store_promo_banners").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/**
+ * Real performance view — from store_events (payment_success) and the
+ * Barakah ledger. Uses / AOV lift are honest; no hardcoded numbers.
+ */
+export const getOffersPerformance = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const since = new Date(Date.now() - 60 * 24 * 3600 * 1000).toISOString();
+    const [payRes, ledgerRes, aovRes] = await Promise.all([
+      supabaseAdmin
+        .from("store_events")
+        .select("amount_cents, currency, created_at")
+        .eq("event", "payment_success")
+        .gte("created_at", since),
+      supabaseAdmin
+        .from("barakah_fund_ledger")
+        .select("id, amount_cents, currency, created_at, offer_id")
+        .gte("created_at", since)
+        .order("created_at", { ascending: false }),
+      supabaseAdmin.rpc("store_recent_aov_cents", { _days: 60 }),
+    ]);
+    const rows = (payRes.data ?? []) as any[];
+    const orders = rows.length;
+    const revenue = rows.reduce((a, r) => a + (Number(r.amount_cents) || 0), 0);
+    const aov = Number(aovRes.data ?? 0);
+    // Above-threshold rate (share of orders that hit whatever active GWP threshold currently is)
+    const { data: activeGwp } = await supabaseAdmin
+      .from("store_gwp_offers")
+      .select("threshold_cents")
+      .eq("active", true)
+      .maybeSingle();
+    const threshold = activeGwp?.threshold_cents ?? null;
+    const above = threshold
+      ? rows.filter((r) => Number(r.amount_cents ?? 0) >= threshold).length
+      : 0;
+    const gwpAboveRate = orders > 0 && threshold ? above / orders : 0;
+    const barakahRows = (ledgerRes.data ?? []) as any[];
+    return {
+      window_days: 60,
+      orders,
+      revenue_cents: revenue,
+      aov_cents: aov,
+      gwp_threshold_cents: threshold,
+      gwp_orders_above_threshold: above,
+      gwp_above_rate: gwpAboveRate,
+      barakah_contributions: barakahRows.length,
+      barakah_total_cents: barakahRows.reduce((a, r) => a + (Number(r.amount_cents) || 0), 0),
+      recent_barakah: barakahRows.slice(0, 20),
+    };
+  });

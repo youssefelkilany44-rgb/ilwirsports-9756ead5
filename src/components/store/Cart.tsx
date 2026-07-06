@@ -22,6 +22,9 @@ import type { StorefrontSource, StorefrontMode } from "./types";
 import { useMembership } from "@/hooks/use-membership";
 import { applyMemberPrice, memberDiscountPct, formatPriceCents, eliteGetsFreeShipping } from "@/lib/store-pricing";
 import { TIER_LABEL } from "@/lib/membership-perks";
+import { getStoreOffersPublic } from "@/lib/store-offers.functions";
+import { computeGwpState, computeVolumeDiscount, formatMoney } from "@/lib/store-offers";
+import { Sparkles } from "lucide-react";
 
 export interface CartProps {
   source: StorefrontSource;
@@ -33,7 +36,7 @@ type NormalizedCartItem = {
   quantity: number;
   unit_price_cents: number;
   line_cents: number;
-  product: { title: string; image_url: string | null; currency: string };
+  product: { title: string; image_url: string | null; currency: string; id: string | null };
   variant: { size?: string | null; color?: string | null };
 };
 
@@ -79,6 +82,7 @@ function normalizeLive(raw: any): NormalizedCart {
         title: p?.title ?? "Item",
         image_url: p?.product_images?.[0]?.url ?? null,
         currency: p?.currency ?? "MYR",
+        id: p?.id ?? null,
       },
       variant: { size: v?.size, color: v?.color },
     };
@@ -108,6 +112,7 @@ function normalizePreview(raw: any): NormalizedCart {
       title: it.product?.title ?? "Item",
       image_url: it.product?.image_url ?? null,
       currency: it.product?.currency ?? "MYR",
+      id: it.product?.id ?? null,
     },
     variant: { size: it.variant?.size, color: it.variant?.color },
   }));
@@ -172,6 +177,24 @@ export function Cart({ source, mode }: CartProps) {
     return active.reduce((a, b) => (b.percent > a.percent ? b : a));
   })();
   const level = rewards.data?.level ?? 0;
+
+  // STORE PASS H — GWP + volume tier offers, evaluated purely from the
+  // current cart. The order-creation server fn re-computes authoritatively.
+  const fetchOffers = useServerFn(getStoreOffersPublic);
+  const offers = useQuery({
+    queryKey: ["store-offers"],
+    queryFn: () => fetchOffers(),
+    staleTime: 60_000,
+  });
+  const cartLinesForOffers = (data?.items ?? []).map((it) => ({
+    product_id: it.product.id,
+    product_title: it.product.title,
+    quantity: it.quantity,
+    line_cents: it.line_cents,
+  }));
+  const gwpState = computeGwpState(data?.subtotal_cents ?? 0, offers.data?.gwp ?? null);
+  const volumeState = computeVolumeDiscount(cartLinesForOffers, offers.data?.tiers ?? []);
+
 
   const updateMut = useMutation({
     mutationFn: async (v: { id: string; quantity: number }) => {
@@ -312,6 +335,9 @@ export function Cart({ source, mode }: CartProps) {
             </div>
           )}
 
+          {/* CH1: GWP / Barakah progress — server-computed offer, honest thresholds */}
+          <GwpProgress state={gwpState} currency={currency} />
+
           <div className="sticky bottom-[calc(var(--bottom-nav-h)+0.75rem)] mt-5 space-y-2 rounded-2xl border border-gold/20 bg-gradient-to-b from-card to-[#02080a]/90 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md">
             {/* Free-shipping progress bar — threshold read from shipping_rates server-side */}
             <FreeShipBar
@@ -343,8 +369,24 @@ export function Cart({ source, mode }: CartProps) {
                 value={`− ${fmt(data!.signup_discount!, currency)}`}
               />
             )}
+            {volumeState.discount_cents > 0 && (
+              <Row
+                label={`Volume savings (${volumeState.applied[0]?.discount_pct ?? 0}%)`}
+                value={`− ${fmt(volumeState.discount_cents, currency)}`}
+              />
+            )}
             <div className="my-2 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
-            <Row label="Total" value={fmt(data?.total_cents ?? 0, currency)} bold />
+            <Row
+              label="Total"
+              value={fmt(
+                Math.max(
+                  0,
+                  (data?.total_cents ?? 0) - volumeState.discount_cents,
+                ),
+                currency,
+              )}
+              bold
+            />
 
             <Button
               className="mt-3 w-full bg-gradient-to-r from-gold to-amber-400 text-emerald-950 hover:from-amber-300 hover:to-gold"
@@ -454,3 +496,55 @@ function FreeShipBar({
     </div>
   );
 }
+
+function GwpProgress({
+  state,
+  currency,
+}: {
+  state: ReturnType<typeof computeGwpState>;
+  currency: string;
+}) {
+  if (!state.active) return null;
+  const { offer, progress_pct, reached, remaining_cents, message } = state;
+  const isBarakah = offer.reward_type === "barakah";
+  return (
+    <div
+      className={`mt-5 rounded-2xl border p-3 ${
+        reached
+          ? "border-emerald-400/40 bg-gradient-to-r from-emerald-500/10 via-gold/5 to-transparent"
+          : "border-gold/30 bg-gradient-to-r from-gold/10 via-gold/5 to-transparent"
+      }`}
+      aria-live="polite"
+    >
+      <div className="flex items-start gap-3 text-pearl">
+        {isBarakah ? (
+          <Sparkles className="mt-0.5 h-4 w-4 text-gold" />
+        ) : (
+          <Gift className="mt-0.5 h-4 w-4 text-gold" />
+        )}
+        <div className="flex-1">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold/80">
+            {isBarakah ? "Barakah gift" : "Free gift with purchase"}
+          </p>
+          <p className="mt-0.5 text-[12px] leading-snug">{message}</p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-onyx">
+            <div
+              className={`h-full rounded-full transition-[width] duration-500 ${
+                reached
+                  ? "bg-gradient-to-r from-emerald-400 to-gold"
+                  : "bg-gradient-to-r from-gold to-amber-400"
+              }`}
+              style={{ width: `${progress_pct}%` }}
+            />
+          </div>
+          {!reached && (
+            <p className="mt-1 text-right font-mono text-[10px] text-mist">
+              {formatMoney(remaining_cents, currency)} to go
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+

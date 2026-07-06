@@ -39,6 +39,7 @@ const TABS = [
   { to: "/admin/store/collections", label: "Collections", icon: LayoutGrid },
   { to: "/admin/store/homepage", label: "Homepage", icon: Home },
   { to: "/admin/store/preview", label: "Preview", icon: Sparkles },
+  { to: "/admin/store/offers", label: "Offers", icon: Zap },
   { to: "/admin/store/analytics", label: "Analytics", icon: LineChart },
   { to: "/admin/store/versions", label: "Versions", icon: History },
   { to: "/admin/store/audit", label: "Audit", icon: ScrollText },
