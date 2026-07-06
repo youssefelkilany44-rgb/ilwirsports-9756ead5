@@ -89,7 +89,7 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId: actorId } = context as any;
+    const { supabase, userId: actorId } = context;
     const role = await assertStaffRole(supabase, actorId);
     const canSeeReports = role === "admin" || role === "moderator";
     const canSeePayments = role === "admin" || role === "moderator";
@@ -601,7 +601,7 @@ export const getGrowthAtlasCityDrill = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId: actorId } = context as any;
+    const { supabase, userId: actorId } = context;
     const role = await assertStaffRole(supabase, actorId);
     const canSeeSupport = role === "admin" || role === "moderator";
     const includeInternalTest = !!data.includeInternalTest;

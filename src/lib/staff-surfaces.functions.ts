@@ -56,7 +56,7 @@ export const getStaffUserDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { userId: string }) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     if (!(await isStaff(supabase, userId))) return null;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -110,7 +110,7 @@ export const getStaffLeagueDetail = createServerFn({ method: "POST" })
     z.object({ leagueId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     if (!(await isStaff(supabase, userId))) return null;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -158,7 +158,7 @@ export const voidFlexMatch = createServerFn({ method: "POST" })
     z.object({ matchId: z.string().uuid(), reason: z.string().min(3).max(500) }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertPermission(supabase, userId, "canVoidMatch");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -221,7 +221,7 @@ export const forceConfirmFlexMatch = createServerFn({ method: "POST" })
     z.object({ matchId: z.string().uuid(), reason: z.string().min(3).max(500) }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertPermission(supabase, userId, "canForceConfirm");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -271,7 +271,7 @@ export const getStaffOrderDetail = createServerFn({ method: "POST" })
     z.object({ orderId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     if (!(await isStaff(supabase, userId))) return null;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -315,7 +315,7 @@ export const initiateOrderRefund = createServerFn({ method: "POST" })
     z.object({ orderId: z.string().uuid(), reason: z.string().min(3).max(500) }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertPermission(supabase, userId, "canRefund");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -361,7 +361,7 @@ export const getStaffSessionDetail = createServerFn({ method: "POST" })
     z.object({ sessionId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     if (!(await isStaff(supabase, userId))) return null;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -445,7 +445,7 @@ export const cancelStaffSession = createServerFn({ method: "POST" })
     z.object({ sessionId: z.string().uuid(), reason: z.string().min(3).max(500) }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertPermission(supabase, userId, "canSuspend");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -511,7 +511,7 @@ export const kickStaffSessionParticipant = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertPermission(supabase, userId, "canDeleteContent");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -554,7 +554,7 @@ export const getStaffClubDetail = createServerFn({ method: "POST" })
     z.object({ clubId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     if (!(await isStaff(supabase, userId))) return null;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -615,7 +615,7 @@ export const featureStaffClub = createServerFn({ method: "POST" })
     z.object({ clubId: z.string().uuid(), featured: z.boolean() }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertPermission(supabase, userId, "canFeatureContent");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -660,7 +660,7 @@ export const suspendStaffClub = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertPermission(supabase, userId, "canSuspend");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -719,7 +719,7 @@ export const transferStaffClubOwnership = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertPermission(supabase, userId, "canTransferOwnership");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

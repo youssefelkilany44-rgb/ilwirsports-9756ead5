@@ -59,7 +59,7 @@ async function assertAdmin(supabase: any, userId: string) {
 export const getStaffRole = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const roles = await getRoles(supabase, userId);
     const staff = roles.filter((r) => (STAFF_ROLES as readonly string[]).includes(r));
     return { roles: staff, isStaff: staff.length > 0 };
@@ -89,7 +89,7 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const since = new Date(Date.now() - (data.since_hours ?? 24 * 7) * 60 * 60_000).toISOString();
     const authTemplates = ["recovery", "signup", "otp"];
@@ -175,7 +175,7 @@ function computePermissions(roles: string[]): string[] {
 export const getStaffDiagnostics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { userId } = context as any;
+    const { userId } = context;
     const { data: userRow } = await supabaseAdmin.auth.admin.getUserById(userId);
     const email = userRow?.user?.email ?? null;
     const provider =
@@ -204,7 +204,7 @@ export const getStaffDiagnostics = createServerFn({ method: "GET" })
 export const verifyAdminAccess = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { userId } = context as any;
+    const { userId } = context;
     const steps: { name: string; pass: boolean; detail: string }[] = [];
 
     const { data: userRow, error: userErr } = await supabaseAdmin.auth.admin.getUserById(userId);
@@ -351,7 +351,7 @@ export const getDataAccessChecks = createServerFn({ method: "GET" })
 export const listPendingManualPayments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "moderator"]);
 
     const { data: payments, error } = await supabaseAdmin
@@ -385,7 +385,7 @@ export const approveManualPayment = createServerFn({ method: "POST" })
     z.object({ payment_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
 
     const { data: payment } = await supabaseAdmin
@@ -436,7 +436,7 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
     z.object({ payment_id: z.string().uuid(), reason: z.string().max(300).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
 
     const { data: payment } = await supabaseAdmin
@@ -497,7 +497,7 @@ export const getDuitnowQrUrl = createServerFn({ method: "GET" }).handler(async (
 export const getDuitnowQrUploadUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const { data, error } = await supabaseAdmin.storage
       .from("store-assets")
@@ -516,7 +516,7 @@ export const listReports = createServerFn({ method: "GET" })
       .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "moderator"]);
     let q = supabaseAdmin
       .from("reports")
@@ -550,7 +550,7 @@ export const resolveReport = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "moderator"]);
     const { data: before } = await supabaseAdmin
       .from("reports").select("*").eq("id", data.id).maybeSingle();
@@ -584,7 +584,7 @@ export const listUsers = createServerFn({ method: "GET" })
     z.object({ search: z.string().max(80).optional() }).parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "moderator"]);
     let q = supabaseAdmin
       .from("profiles")
@@ -638,7 +638,7 @@ export const setUserRole = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const { data: before } = await supabaseAdmin
       .from("user_roles").select("*").eq("user_id", data.user_id).eq("role", data.role as any);
@@ -681,7 +681,7 @@ export const suspendUser = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     // Lift any current suspension first
     await supabaseAdmin
@@ -722,7 +722,7 @@ export const liftSuspension = createServerFn({ method: "POST" })
     z.object({ user_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const { data: before } = await supabaseAdmin
       .from("user_suspensions").select("*").eq("user_id", data.user_id).is("lifted_at", null).maybeSingle();
@@ -817,7 +817,7 @@ export function parseSponsorInput(d: unknown) {
 export const listSponsors = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId);
     const { data, error } = await supabaseAdmin
       .from("sponsors")
@@ -874,7 +874,7 @@ export const upsertSponsor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) => parseSponsorInput(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const payload: any = { ...data };
     if (!payload.id) delete payload.id;
@@ -909,7 +909,7 @@ export const deleteSponsor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const { data: before } = await supabaseAdmin.from("sponsors").select("*").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin.from("sponsors").delete().eq("id", data.id);
@@ -936,7 +936,7 @@ export const getSponsorAssetUploadUrl = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const path = `sponsors/${data.kind}-${crypto.randomUUID()}.${data.ext}`;
     const { data: signed, error } = await supabaseAdmin.storage
@@ -992,7 +992,7 @@ export const CANONICAL_PILLAR_KEYS = ["iman","leadership","workrate","ikhlas","r
 export const listProducts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { data, error } = await supabaseAdmin
       .from("products")
@@ -1006,7 +1006,7 @@ export const upsertProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) => productSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const payload: any = { ...data };
     if (!payload.id) delete payload.id;
@@ -1077,7 +1077,7 @@ export const ensureProductPoster = createServerFn({ method: "POST" })
     z.object({ productId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { data: p } = await supabaseAdmin
       .from("products")
@@ -1112,7 +1112,7 @@ export const pingSocialScrapers = createServerFn({ method: "POST" })
     z.object({ url: z.string().url() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const fbEndpoint = `https://graph.facebook.com/?id=${encodeURIComponent(data.url)}&scrape=true`;
     let facebook: { ok: boolean; status: number; message?: string } = { ok: false, status: 0 };
@@ -1150,7 +1150,7 @@ export const upsertProductDraftContent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) => draftContentSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     // Empty draft → clear the row entirely (nothing pending).
     const empty = !data.faq && !data.pillars;
@@ -1174,7 +1174,7 @@ export const getProductDraftContent = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { product_id: string }) => z.object({ product_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { data: row } = await supabaseAdmin
       .from("product_seo_drafts").select("*").eq("product_id", data.product_id).maybeSingle();
@@ -1185,7 +1185,7 @@ export const getProductDraftContent = createServerFn({ method: "GET" })
 export const listPendingDraftProductIds = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { data } = await supabaseAdmin.from("product_seo_drafts").select("product_id");
     return (data ?? []).map((r: any) => r.product_id as string);
@@ -1197,7 +1197,7 @@ export const publishProductContent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { data: row } = await supabaseAdmin
       .from("products").select("*").eq("id", data.id).maybeSingle();
@@ -1236,7 +1236,7 @@ export const validateProductImage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { url: string }) => z.object({ url: z.string().url() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const warnings: string[] = [];
     const errors: string[] = [];
@@ -1304,7 +1304,7 @@ export const auditProductSeo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { data: p } = await supabaseAdmin.from("products")
       .select("*, product_images(url)").eq("id", data.id).maybeSingle();
@@ -1351,7 +1351,7 @@ export const deleteProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { data: before } = await supabaseAdmin.from("products").select("*").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin.from("products").delete().eq("id", data.id);
@@ -1381,7 +1381,7 @@ export const upsertVariant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) => variantSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const payload: any = { ...data };
     if (!payload.id) delete payload.id;
@@ -1398,7 +1398,7 @@ export const deleteVariant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { error } = await supabaseAdmin.from("product_variants").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
@@ -1418,7 +1418,7 @@ export const addProductImage = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { error } = await supabaseAdmin.from("product_images").insert(data);
     if (error) throw new Error(error.message);
@@ -1429,7 +1429,7 @@ export const removeProductImage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { error } = await supabaseAdmin.from("product_images").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
@@ -1442,7 +1442,7 @@ export const getProductImageUploadUrl = createServerFn({ method: "POST" })
     z.object({ ext: z.string().regex(/^[a-z0-9]{2,5}$/) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const path = `products/img-${crypto.randomUUID()}.${data.ext}`;
     const { data: signed, error } = await supabaseAdmin.storage
@@ -1465,7 +1465,7 @@ export const updateProductImage = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { id, ...patch } = data;
     const { error } = await supabaseAdmin.from("product_images").update(patch).eq("id", id);
@@ -1505,7 +1505,7 @@ export const getStoreAssetUploadUrl = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const policy = STORE_ASSET_POLICY[data.folder] ?? DEFAULT_ASSET_POLICY;
     if (data.contentType && !policy.mimes.includes(data.contentType.toLowerCase())) {
@@ -1533,7 +1533,7 @@ export const listOrders = createServerFn({ method: "GET" })
     z.object({ status: z.string().optional() }).parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     let q = supabaseAdmin
       .from("orders")
@@ -1559,7 +1559,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
 
     const { data: prev } = await supabaseAdmin
@@ -1668,7 +1668,7 @@ export const getMyOrderTimeline = createServerFn({ method: "GET" })
     z.object({ order_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const { data: order } = await supabase
       .from("orders")
       .select("id, user_id, status, created_at, tracking_number")
@@ -1713,7 +1713,7 @@ export const setFeatured = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const table =
       data.type === "club" ? "clubs" : data.type === "session" ? "sessions" : "tournaments";
@@ -1737,7 +1737,7 @@ export const listFeaturedCandidates = createServerFn({ method: "GET" })
     z.object({ type: z.enum(["club", "session", "tournament"]) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId);
     const table =
       data.type === "club" ? "clubs" : data.type === "session" ? "sessions" : "tournaments";
@@ -1770,7 +1770,7 @@ export const broadcastAnnouncement = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     // call SECURITY DEFINER fn, but use authenticated supabase so auth.uid() is set
     const { data: count, error } = await supabase.rpc("admin_broadcast_notification", {
@@ -1803,7 +1803,7 @@ export type AnalyticsCardStat = {
 export const getAdminAnalytics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId);
     const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
     const today = new Date(Date.now() - 86400000).toISOString();
@@ -1894,7 +1894,7 @@ export type AdminActivityItem = {
 export const getRecentActivity = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId);
 
     const [orders, payments, reports, sessions, profiles, audit] = await Promise.all([
@@ -2025,7 +2025,7 @@ export const getRecentActivity = createServerFn({ method: "GET" })
 export const getOnboardingFunnelHealth = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId);
 
     const [completed, pfc, onboardedProfiles] = await Promise.all([
@@ -2083,7 +2083,7 @@ export const getOnboardingFunnelHealth = createServerFn({ method: "GET" })
 export const runOnboardingBackfill = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin"]);
     throw new Error(
       "runOnboardingBackfill is retired. Use getAdminAccountsTruth (profiles.created_at / profiles.onboarded) for real numbers; do not create synthetic onboarding_completed events.",
@@ -2101,7 +2101,7 @@ export const debugUserOnboarding = createServerFn({ method: "GET" })
     z.object({ userId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId);
 
     const { data: events, error } = await supabaseAdmin
@@ -2149,7 +2149,7 @@ export const debugUserOnboarding = createServerFn({ method: "GET" })
 export const listShippingRates = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { data, error } = await supabaseAdmin
       .from("shipping_rates")
@@ -2181,7 +2181,7 @@ export const upsertShippingRate = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const row: any = {
       region: data.region.toUpperCase(),
@@ -2204,7 +2204,7 @@ export const deleteShippingRate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { error } = await supabaseAdmin.from("shipping_rates").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
@@ -2222,7 +2222,7 @@ export const assignOrderShipping = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
 
     const { data: order, error: oErr } = await supabaseAdmin
@@ -2278,7 +2278,7 @@ export const listOrderPayments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { order_id: string }) => z.object({ order_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { data: rows, error } = await supabaseAdmin
       .from("payments")
@@ -2301,7 +2301,7 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const update: any = { status: data.status };
     if (data.provider_ref !== undefined) update.provider_ref = data.provider_ref;
@@ -2449,7 +2449,7 @@ export const adjustVariantStock = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     let next = data.set;
     if (next === undefined) {
@@ -2494,7 +2494,7 @@ function genToken() {
 export const listAdmins = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
 
     const { data: rows, error } = await supabaseAdmin
@@ -2527,7 +2527,7 @@ export const listAdmins = createServerFn({ method: "GET" })
 export const listAdminInvites = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const { data, error } = await supabaseAdmin
       .from("admin_invites")
@@ -2549,7 +2549,7 @@ export const createAdminInvite = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const email = data.email.trim().toLowerCase();
     const role = data.role ?? "admin";
@@ -2569,7 +2569,7 @@ export const revokeAdminInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const { error } = await supabaseAdmin
       .from("admin_invites")
@@ -2586,7 +2586,7 @@ export const acceptAdminInvite = createServerFn({ method: "POST" })
     z.object({ token: z.string().min(8).max(128) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { userId } = context as any;
+    const { userId } = context;
 
     // Typed error codes so the UI can render category-specific messaging
     // and the E2E spec can assert on the exact failure mode rather than a
@@ -2644,7 +2644,7 @@ export const revokeAdminRole = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     if (data.role === "admin") {
       await assertAdmin(supabase, userId);
     } else {
@@ -2671,7 +2671,7 @@ export const grantAdminByEmail = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const role = data.role ?? "admin";
     await assertAdmin(supabase, userId);
     const email = data.email.trim().toLowerCase();
@@ -2727,7 +2727,7 @@ export const listAdminUsers = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
 
     const limit = data.limit ?? 25;
@@ -2820,7 +2820,7 @@ export const getAdminUserDetail = createServerFn({ method: "POST" })
     z.object({ userId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
 
     const target = data.userId;
@@ -2896,7 +2896,7 @@ export const setUserSuspension = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
 
     if (data.action === "suspend") {
@@ -2946,7 +2946,7 @@ export const setSessionGolden = createServerFn({ method: "POST" })
     z.object({ sessionId: z.string().uuid(), golden: z.boolean() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "moderator"]);
 
     const { data: before, error: bErr } = await supabaseAdmin
