@@ -894,6 +894,25 @@ function SessionDetailPageInner() {
 
       <ArenaLiveStrip sessionId={sessionId} />
 
+      {justLeft ? (
+        <section className="px-5 pt-4" data-testid="left-session-banner">
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-amber-300/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100"
+          >
+            <span className="font-medium">You left this session</span>
+            <button
+              type="button"
+              onClick={() => navigate({ to: "/sessions" })}
+              className="rounded-full border border-amber-300/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-100 hover:bg-amber-500/20"
+            >
+              Back to sessions
+            </button>
+          </div>
+        </section>
+      ) : null}
+
 
 
       <section className="px-5 pt-4">
