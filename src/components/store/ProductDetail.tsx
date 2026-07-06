@@ -42,7 +42,8 @@ import { WishlistButton } from "./WishlistButton";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
-import { BADGE_CLASS, BADGE_LABEL, type ProductBadge } from "@/lib/store-badges";
+import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
+import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 
 
 // Free-shipping threshold in cents (mirrors the fallback in Cart.tsx).
