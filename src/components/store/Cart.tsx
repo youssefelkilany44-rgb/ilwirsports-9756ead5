@@ -22,6 +22,9 @@ import type { StorefrontSource, StorefrontMode } from "./types";
 import { useMembership } from "@/hooks/use-membership";
 import { applyMemberPrice, memberDiscountPct, formatPriceCents, eliteGetsFreeShipping } from "@/lib/store-pricing";
 import { TIER_LABEL } from "@/lib/membership-perks";
+import { getStoreOffersPublic } from "@/lib/store-offers.functions";
+import { computeGwpState, computeVolumeDiscount, formatMoney } from "@/lib/store-offers";
+import { Sparkles } from "lucide-react";
 
 export interface CartProps {
   source: StorefrontSource;
