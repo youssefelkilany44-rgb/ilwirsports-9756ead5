@@ -64,7 +64,14 @@ async function assertHost(supabase: any, userId: string, sessionId: string) {
     }
   }
 
-  if (!row) throw new Error("Session not found");
+  if (!row) {
+    console.error("[session-manage] session not found for host action", {
+      sessionId,
+      userId,
+      scopedError: error?.message ?? null,
+    });
+    throw new Error("Session not found");
+  }
   if (row.host_id !== userId) throw new Error("Not the host");
   return row;
 }
