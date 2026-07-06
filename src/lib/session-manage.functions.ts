@@ -740,24 +740,30 @@ export const toggleSessionJoinLock = createServerFn({ method: "POST" })
   .inputValidator((d: z.infer<typeof LockInput>) => LockInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    const correlationId =
+      (globalThis as any).crypto?.randomUUID?.() ??
+      `lock-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     let current: Awaited<ReturnType<typeof assertHost>>;
     try {
       current = await assertHost(supabase, userId, data.session_id);
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
       console.warn("[session-lock] host guard blocked toggle", {
+        correlationId,
         sessionId: data.session_id,
         userId,
-        error: error instanceof Error ? error.message : String(error),
+        error: message,
       });
       return {
         ok: false,
-        error: "HOST_GUARD_FAILED",
+        error: /session not found/i.test(message) ? "SESSION_NOT_FOUND" : "HOST_GUARD_FAILED",
         message: hostGuardMessage(error),
         locked: null as boolean | null,
+        correlation_id: correlationId,
       };
     }
     if (current.joins_locked === data.locked) {
-      return { ok: true, unchanged: true, locked: current.joins_locked as boolean };
+      return { ok: true, unchanged: true, locked: current.joins_locked as boolean, correlation_id: correlationId };
     }
     const { error } = await supabase
       .from("sessions")
@@ -766,6 +772,7 @@ export const toggleSessionJoinLock = createServerFn({ method: "POST" })
       .eq("host_id", userId);
     if (error) {
       console.error("[session-lock] update failed", {
+        correlationId,
         sessionId: data.session_id,
         userId,
         error: error.message,
@@ -775,6 +782,7 @@ export const toggleSessionJoinLock = createServerFn({ method: "POST" })
         error: "UPDATE_FAILED",
         message: "Couldn't update joins. Please try again.",
         locked: current.joins_locked as boolean,
+        correlation_id: correlationId,
       };
     }
 
