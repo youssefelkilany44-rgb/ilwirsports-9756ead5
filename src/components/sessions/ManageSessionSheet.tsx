@@ -880,7 +880,7 @@ function UnifiedEditorView({
         >
           <p className="font-semibold text-destructive">Couldn't save your changes</p>
           <p className="mt-1 text-mist">
-            {(mut.error as any)?.message ?? "The server didn't accept the update."}
+            {friendlyError(mut.error, "save your changes").description}
             {" "}Your draft is preserved.
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
