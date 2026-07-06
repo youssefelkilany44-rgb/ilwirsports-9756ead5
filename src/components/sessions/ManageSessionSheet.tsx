@@ -1403,6 +1403,39 @@ function NoteView({
 /* Change history                                                             */
 /* -------------------------------------------------------------------------- */
 
+// Plain-language labels for every change-log field the server writes.
+// Never surface the raw column name to the founder — fall back to
+// "Update" / "Note" instead of dumping identifiers.
+const HISTORY_FIELD_LABEL: Record<string, string> = {
+  title: "Renamed",
+  description: "Description",
+  start_at: "Rescheduled",
+  end_at: "End time",
+  venue_name: "Venue",
+  venue: "Venue",
+  venue_city: "Venue city",
+  venue_address: "Venue address",
+  map_pin: "Map pin",
+  joins_locked: "Squad lock",
+  sport_settings: "Format",
+  play_format: "Format",
+  game_template: "Game template",
+  min_skill: "Skill level",
+  min_games_per_team: "Min games / team",
+  include_host: "Host counts in squad",
+  gender: "Gender rule",
+  photographer: "Photographer",
+  recurrence_rule: "Recurrence",
+  cancelled: "Cancelled",
+  player_note: "Player update",
+  payment_qr: "Payment QR",
+  fee_cents: "Fee",
+  currency: "Currency",
+  club_id: "Club link",
+  access: "Access",
+  visibility: "Visibility",
+};
+
 function HistoryView({
   session,
   onBack,
@@ -1445,11 +1478,12 @@ function HistoryView({
                   }`}
                 />
                 <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                  {e.field === "joins_locked"
-                    ? "Lock"
-                    : e.field === "sport_settings"
-                      ? "Format"
-                      : e.priority}
+                  {HISTORY_FIELD_LABEL[e.field as string] ??
+                    (e.priority === "high"
+                      ? "Update"
+                      : e.priority === "medium"
+                        ? "Update"
+                        : "Note")}
                 </p>
                 <p className="ml-auto text-[10px] text-mist">
                   {new Date(e.created_at).toLocaleString(undefined, {
