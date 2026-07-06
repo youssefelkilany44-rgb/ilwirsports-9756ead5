@@ -684,10 +684,15 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
   const secondImg = sortedImages[1]?.url ?? null;
   const meta: any = (p as any).metadata ?? {};
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
+  const enabledBadges = useBadgeSettings();
+  const debug = useBadgeDebug();
   // Prefer honest server-computed badges; fall back to legacy "Limited"
-  // metadata only when badges are absent (backwards compat).
+  // metadata only when badges are absent (backwards compat). Filter by
+  // admin-enabled types so toggling off hides the badge immediately.
+  const visible = filterEnabledBadges(p.badges, enabledBadges);
+  const legacyLimited = isLimited && enabledBadges.limited !== false;
   const primary: ProductBadge | null =
-    topBadge(p.badges) ?? (isLimited ? "limited" : null);
+    topBadge(visible) ?? (legacyLimited ? "limited" : null);
   const compareAt = p.compare_at_price_cents ?? null;
   const hasSale = typeof compareAt === "number" && compareAt > p.price_cents;
   const videoCover =
