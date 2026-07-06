@@ -32,7 +32,7 @@ async function runChecks(): Promise<Check[]> {
   // The query must be cheap AND must reference every "sensitive" column
   // on the target table so a phantom-column or missing-grant regression
   // surfaces immediately.
-  const probes: Array<[string, () => Promise<{ error: { message: string } | null }>]> = [
+  const probes: Array<[string, () => PromiseLike<{ error: { message: string } | null }>]> = [
     // Home store carousel → products (missing anon GRANT SELECT)
     ["products.anon_select", () => sb.from("products").select("id,slug,name,price_cents").limit(1)],
     // Home MVP count → tournament_matches (missing anon GRANT SELECT)

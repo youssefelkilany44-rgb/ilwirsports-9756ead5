@@ -264,6 +264,7 @@ import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public
 import { Route as ApiPublicSeoDispatchRouteImport } from './routes/api/public/seo-dispatch'
 import { Route as ApiPublicSeoCoverageRouteImport } from './routes/api/public/seo-coverage'
 import { Route as ApiPublicSeedSmokeRouteImport } from './routes/api/public/seed-smoke'
+import { Route as ApiPublicSchemaSmokeRouteImport } from './routes/api/public/schema-smoke'
 import { Route as ApiPublicPushTrackRouteImport } from './routes/api.public.push-track'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api.public.push-dispatch'
 import { Route as ApiPublicLogErrorRouteImport } from './routes/api.public.log-error'
@@ -1651,6 +1652,11 @@ const ApiPublicSeedSmokeRoute = ApiPublicSeedSmokeRouteImport.update({
   path: '/api/public/seed-smoke',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSchemaSmokeRoute = ApiPublicSchemaSmokeRouteImport.update({
+  id: '/api/public/schema-smoke',
+  path: '/api/public/schema-smoke',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPushTrackRoute = ApiPublicPushTrackRouteImport.update({
   id: '/api/public/push-track',
   path: '/api/public/push-track',
@@ -2366,6 +2372,7 @@ export interface FileRoutesByFullPath {
   '/api/public/log-error': typeof ApiPublicLogErrorRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
+  '/api/public/schema-smoke': typeof ApiPublicSchemaSmokeRoute
   '/api/public/seed-smoke': typeof ApiPublicSeedSmokeRoute
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
@@ -2701,6 +2708,7 @@ export interface FileRoutesByTo {
   '/api/public/log-error': typeof ApiPublicLogErrorRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
+  '/api/public/schema-smoke': typeof ApiPublicSchemaSmokeRoute
   '/api/public/seed-smoke': typeof ApiPublicSeedSmokeRoute
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
@@ -3043,6 +3051,7 @@ export interface FileRoutesById {
   '/api/public/log-error': typeof ApiPublicLogErrorRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
+  '/api/public/schema-smoke': typeof ApiPublicSchemaSmokeRoute
   '/api/public/seed-smoke': typeof ApiPublicSeedSmokeRoute
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
@@ -3384,6 +3393,7 @@ export interface FileRouteTypes {
     | '/api/public/log-error'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
+    | '/api/public/schema-smoke'
     | '/api/public/seed-smoke'
     | '/api/public/seo-coverage'
     | '/api/public/seo-dispatch'
@@ -3719,6 +3729,7 @@ export interface FileRouteTypes {
     | '/api/public/log-error'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
+    | '/api/public/schema-smoke'
     | '/api/public/seed-smoke'
     | '/api/public/seo-coverage'
     | '/api/public/seo-dispatch'
@@ -4060,6 +4071,7 @@ export interface FileRouteTypes {
     | '/api/public/log-error'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
+    | '/api/public/schema-smoke'
     | '/api/public/seed-smoke'
     | '/api/public/seo-coverage'
     | '/api/public/seo-dispatch'
@@ -4258,6 +4270,7 @@ export interface RootRouteChildren {
   ApiPublicLogErrorRoute: typeof ApiPublicLogErrorRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
   ApiPublicPushTrackRoute: typeof ApiPublicPushTrackRoute
+  ApiPublicSchemaSmokeRoute: typeof ApiPublicSchemaSmokeRoute
   ApiPublicSeedSmokeRoute: typeof ApiPublicSeedSmokeRoute
   ApiPublicSeoCoverageRoute: typeof ApiPublicSeoCoverageRoute
   ApiPublicSeoDispatchRoute: typeof ApiPublicSeoDispatchRoute
@@ -6106,6 +6119,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSeedSmokeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/schema-smoke': {
+      id: '/api/public/schema-smoke'
+      path: '/api/public/schema-smoke'
+      fullPath: '/api/public/schema-smoke'
+      preLoaderRoute: typeof ApiPublicSchemaSmokeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/push-track': {
       id: '/api/public/push-track'
       path: '/api/public/push-track'
@@ -7424,6 +7444,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicLogErrorRoute: ApiPublicLogErrorRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
   ApiPublicPushTrackRoute: ApiPublicPushTrackRoute,
+  ApiPublicSchemaSmokeRoute: ApiPublicSchemaSmokeRoute,
   ApiPublicSeedSmokeRoute: ApiPublicSeedSmokeRoute,
   ApiPublicSeoCoverageRoute: ApiPublicSeoCoverageRoute,
   ApiPublicSeoDispatchRoute: ApiPublicSeoDispatchRoute,
