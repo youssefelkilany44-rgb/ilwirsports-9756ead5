@@ -77,6 +77,75 @@ function StoreSettingsPage() {
           {save.isPending ? "Saving…" : "Save"}
         </Button>
       </div>
+
+      <BadgeSettingsPanel />
+    </div>
+  );
+}
+
+function BadgeSettingsPanel() {
+  const enabled = useBadgeSettings();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const toggle = async (type: (typeof BADGE_TYPES)[number], next: boolean) => {
+    setBusy(type);
+    try {
+      const key = BADGE_FLAG_KEY(type);
+      const { error } = await supabase
+        .from("feature_flags")
+        .upsert(
+          {
+            key,
+            enabled: next,
+            status: "coming_soon",
+            title: `Badge: ${BADGE_LABEL[type]}`,
+            message: null,
+          },
+          { onConflict: "key" },
+        );
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ["badge-settings"] });
+      toast.success(`${BADGE_LABEL[type]} badge ${next ? "enabled" : "hidden"}`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not update badge");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="mt-6 rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
+      <h2 className="font-display text-lg font-bold text-emerald-50">
+        Product badges
+      </h2>
+      <p className="mt-1 text-xs text-emerald-100/60">
+        Toggle any badge off to hide it globally across the storefront and
+        product pages. Changes apply within seconds via realtime.
+      </p>
+      <div className="mt-4 space-y-3">
+        {BADGE_TYPES.map((b) => (
+          <div
+            key={b}
+            className="flex items-center justify-between rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2"
+          >
+            <div>
+              <div className="text-sm font-semibold text-emerald-50">
+                {BADGE_LABEL[b]}
+              </div>
+              <div className="text-[11px] text-emerald-100/50">
+                Rule key: <code>{b}</code>
+              </div>
+            </div>
+            <Switch
+              checked={enabled[b] !== false}
+              disabled={busy === b}
+              onCheckedChange={(v) => toggle(b, !!v)}
+              aria-label={`Toggle ${BADGE_LABEL[b]}`}
+            />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
