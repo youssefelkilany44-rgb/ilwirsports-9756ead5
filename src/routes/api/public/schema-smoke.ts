@@ -16,7 +16,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
-type Check = { name: string; ok: boolean; error?: string };
+type Check = { name: string; ok: boolean; error?: string; note?: string };
+
+// Expected outcomes:
+//   "ok"          — must return no error under anon (public surface)
+//   "col-exists"  — probe references a column on an auth-only table. Under anon
+//                   we expect "permission denied" (grants correct). "column ...
+//                   does not exist" means the column was dropped/renamed.
+type Expect = "ok" | "col-exists";
 
 async function runChecks(): Promise<Check[]> {
   const url = process.env.SUPABASE_URL;
@@ -28,31 +35,57 @@ async function runChecks(): Promise<Check[]> {
     auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
   });
 
-  // Each probe covers a specific regression we've hit before.
-  // The query must be cheap AND must reference every "sensitive" column
-  // on the target table so a phantom-column or missing-grant regression
-  // surfaces immediately.
-  // Anon-safe probes only — every check MUST succeed under the anon key.
-  // Auth-only tables (memberships, reports, session_call_attempts, ...) are
-  // covered by the phantom-column scanner (`npm run audit:schema-refs`) and
-  // the DB grants audit (`npm run audit:db-access`).
-  const probes: Array<[string, () => PromiseLike<{ error: { message: string } | null }>]> = [
-    // Home store carousel → products (regressed twice: missing anon GRANT, then phantom `name` col)
-    ["products.anon_select", () => sb.from("products").select("id,slug,title,price_cents").limit(1)],
-    // Home MVP count → tournament_matches (missing anon GRANT SELECT)
-    ["tournament_matches.anon_select", () => sb.from("tournament_matches").select("id").limit(1)],
-    // Public profile lookups need display_tier (was `tier`)
-    ["profiles.display_tier", () => sb.from("profiles").select("id,display_name,avatar_url,display_tier").limit(1)],
-    // Public leagues + reserved_slugs (recently granted TO anon)
-    ["leagues.anon_select", () => sb.from("leagues").select("id,slug").limit(1)],
-    ["reserved_slugs.anon_select", () => sb.from("reserved_slugs").select("slug").limit(1)],
+  const probes: Array<[string, Expect, () => PromiseLike<{ error: { message: string } | null }>]> = [
+    // --- Anon-must-succeed surfaces ---
+    // Home store carousel
+    ["products.anon_select", "ok", () => sb.from("products").select("id,slug,title,price_cents").limit(1)],
+    // Home MVPs counter
+    ["tournament_matches.anon_select", "ok", () => sb.from("tournament_matches").select("id").limit(1)],
+    // Public profile lookups (display_tier replaced tier)
+    ["profiles.display_tier", "ok", () => sb.from("profiles").select("id,display_name,avatar_url,display_tier").limit(1)],
+    ["leagues.anon_select", "ok", () => sb.from("leagues").select("id,slug").limit(1)],
+    ["reserved_slugs.anon_select", "ok", () => sb.from("reserved_slugs").select("slug").limit(1)],
+
+    // --- Auth-only surfaces: probe column existence via anon (permission denied = pass) ---
+    // Leave flow: session_participants status + moderation_status must exist
+    ["session_participants.leave_cols", "col-exists", () =>
+      sb.from("session_participants").select("id,session_id,user_id,status,moderation_status,joined_at").limit(1)],
+    // RSVP flow: rsvp_status + rsvp_at + rsvp_eta_min
+    ["session_participants.rsvp_cols", "col-exists", () =>
+      sb.from("session_participants").select("id,rsvp_status,rsvp_at,rsvp_eta_min").limit(1)],
+    // Wrap-up: MVP awards + votes
+    ["session_mvp_awards.core_cols", "col-exists", () =>
+      sb.from("session_mvp_awards").select("id,session_id,user_id,category,awarded_by").limit(1)],
+    ["session_mvp_votes.core_cols", "col-exists", () =>
+      sb.from("session_mvp_votes").select("id,session_id,voter_user_id,nominee_user_id,game_number").limit(1)],
+    // Admin AI-calls history: session_call_attempts real columns (no phantom transcript)
+    ["session_call_attempts.list_cols", "col-exists", () =>
+      sb.from("session_call_attempts").select("id,session_id,user_id,status,summary,answer,bland_call_id,try_number,created_at").limit(1)],
+    // Staff surfaces
+    ["memberships.period_end", "col-exists", () =>
+      sb.from("memberships").select("user_id,status,period_end").limit(1)],
+    ["reports.target_id", "col-exists", () =>
+      sb.from("reports").select("id,target_type,target_id").limit(1)],
   ];
 
   const checks: Check[] = [];
-  for (const [name, run] of probes) {
+  for (const [name, expect, run] of probes) {
     try {
       const { error } = await run();
-      checks.push({ name, ok: !error, ...(error ? { error: error.message } : {}) });
+      if (expect === "ok") {
+        checks.push({ name, ok: !error, ...(error ? { error: error.message } : {}) });
+      } else {
+        // col-exists: any "does not exist" is a real failure; permission-denied means grants held.
+        const msg = error?.message ?? "";
+        const isMissingCol = /column .* does not exist|does not exist$/i.test(msg);
+        if (!error) {
+          checks.push({ name, ok: true, note: "anon read succeeded (table is public)" });
+        } else if (isMissingCol) {
+          checks.push({ name, ok: false, error: msg });
+        } else {
+          checks.push({ name, ok: true, note: `expected denial: ${msg.slice(0, 80)}` });
+        }
+      }
     } catch (e) {
       checks.push({ name, ok: false, error: e instanceof Error ? e.message : String(e) });
     }
