@@ -49,6 +49,9 @@ import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { navLog } from "@/lib/nav-log";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
+import { installManageSessionHydrationProbe } from "@/lib/debug/manage-session-log";
+
+installManageSessionHydrationProbe("route:_tabs.sessions");
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>): {

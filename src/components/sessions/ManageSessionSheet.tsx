@@ -62,7 +62,7 @@ import {
 } from "@/lib/venue-model";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
-import { logManageSession } from "@/lib/debug/manage-session-log";
+import { logManageSession, installManageSessionHydrationProbe } from "@/lib/debug/manage-session-log";
 import { useAuthReady } from "@/hooks/use-user-id";
 
 import type { SessionLite } from "@/components/sessions/manage-session-types";
@@ -83,6 +83,8 @@ type Props = {
   onClose: () => void;
   session: SessionLite;
 };
+
+installManageSessionHydrationProbe("ManageSessionSheet");
 
 type EditorSection = "essentials" | "schedule" | "communication";
 
@@ -238,8 +240,10 @@ function MenuView({
   const qc = useQueryClient();
   const toggleLock = useServerFn(toggleSessionJoinLock);
   const { user, isReady: authReady } = useAuthReady();
-  const locked = !!session.joins_locked;
-  const lockCopy = sessionLockCopy(session as any, "host");
+  const cachedSession = qc.getQueryData<any>(["session", session.id])?.session;
+  const locked = Boolean((cachedSession?.joins_locked ?? session.joins_locked) === true);
+  const lockCopy = sessionLockCopy({ ...(session as any), joins_locked: locked }, "host");
+  const targetLocked = !locked;
 
   // Server-truth only: no optimistic flip. The persisted joins_locked value
   // stays as-is until the server confirms and we invalidate related queries.
@@ -263,7 +267,7 @@ function MenuView({
       if (!session?.id) {
         throw new Error("Session not loaded yet — try again in a moment.");
       }
-      const call = () => toggleLock({ data: { session_id: session.id, locked: !locked } });
+      const call = () => toggleLock({ data: { session_id: session.id, locked: targetLocked } });
       let result: any = await call();
       let retried = false;
       // Capped one-shot recovery: if the server briefly can't see the session
@@ -274,6 +278,10 @@ function MenuView({
         });
         await qc.invalidateQueries({ queryKey: ["session", session.id] });
         await qc.refetchQueries({ queryKey: ["session", session.id] });
+        logManageSession(session.id, "cache:patch", {
+          key: ["session", session.id],
+          retryRefreshed: true,
+        });
         result = await call();
         retried = true;
       }
@@ -287,14 +295,14 @@ function MenuView({
       return result;
     },
     onMutate: async () => {
-      logManageSession(session.id, "lock:mutate", { from: locked, to: !locked });
+      logManageSession(session.id, "lock:mutate", { from: locked, to: targetLocked });
       await qc.cancelQueries({ queryKey: ["session", session.id] });
       const previous = qc.getQueryData<any>(["session", session.id]);
       qc.setQueryData(["session", session.id], (prev: any) => {
         if (!prev?.session) return prev;
-        return { ...prev, session: { ...prev.session, joins_locked: !locked } };
+        return { ...prev, session: { ...prev.session, joins_locked: targetLocked } };
       });
-      logManageSession(session.id, "cache:patch", { key: ["session", session.id], joins_locked: !locked });
+      logManageSession(session.id, "cache:patch", { key: ["session", session.id], joins_locked: targetLocked });
       toast.loading(locked ? "Reopening joins…" : "Locking joins…", {
         id: `lock-${session.id}`,
       });
@@ -302,7 +310,7 @@ function MenuView({
     },
     onSuccess: async (res: any) => {
       const noop = !!res?.unchanged;
-      const serverLocked = typeof res?.locked === "boolean" ? res.locked : !locked;
+      const serverLocked = typeof res?.locked === "boolean" ? res.locked : targetLocked;
       qc.setQueryData(["session", session.id], (prev: any) => {
         if (!prev?.session) return prev;
         return { ...prev, session: { ...prev.session, joins_locked: serverLocked } };
@@ -464,7 +472,9 @@ function MenuView({
             <button
               type="button"
               onClick={item.onClick}
-              disabled={item.label.includes("joins") && (lockMut.isPending || !authReady)}
+              disabled={item.label.includes("joins") && (lockMut.isPending || !authReady || !session?.id)}
+              data-session-lock-button={item.label.includes("joins") ? "true" : undefined}
+              data-session-id={item.label.includes("joins") ? session.id : undefined}
               className={`group flex w-full items-center gap-3 rounded-2xl border bg-card/60 p-3 text-left transition active:scale-[0.99] ${
                 danger
                   ? "border-destructive/30 hover:border-destructive/60"

@@ -474,6 +474,10 @@
     0%   { transform: translateX(-120%); }
     100% { transform: translateX(220%); }
   }
+  @keyframes motivation-sweep {
+    0%   { transform: translateX(-120%); }
+    100% { transform: translateX(120%); }
+  }
   .sweep::after {
     content: "";
     position: absolute; inset: 0;

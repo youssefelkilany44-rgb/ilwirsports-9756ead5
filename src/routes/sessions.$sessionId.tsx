@@ -71,7 +71,7 @@ import { trackShareEvent } from "@/lib/share-analytics";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
 import { ManageSessionDebugDrawer } from "@/components/sessions/ManageSessionDebugDrawer";
-import { logManageSession } from "@/lib/debug/manage-session-log";
+import { installManageSessionHydrationProbe, logManageSession } from "@/lib/debug/manage-session-log";
 import { useStaffPermissions } from "@/hooks/use-staff-permissions";
 import { SessionFullMoment } from "@/components/sessions/SessionGrowthMoments";
 import { StickyBottomLayout } from "@/components/layout/StickyBottomLayout";
@@ -109,6 +109,8 @@ import { track } from "@/lib/analytics";
 import { Sparkles as SparklesIcon } from "lucide-react";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+installManageSessionHydrationProbe("route:sessions.$sessionId");
 
 function SessionDetailUnavailable({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
@@ -216,6 +218,7 @@ function SessionDetailPageInner() {
   const [manageOpen, setManageOpen] = useState(false);
   const [joinedScene, setJoinedScene] = useState<"joined-free" | "waitlist" | null>(null);
   const [paymentHighlight, setPaymentHighlight] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const paymentSectionRef = useRef<HTMLElement | null>(null);
   
 
@@ -243,6 +246,8 @@ function SessionDetailPageInner() {
   const join = useServerFn(joinSession);
   const leave = useServerFn(leaveSession);
   const cancelFn = useServerFn(cancelSession);
+
+  useEffect(() => setMounted(true), []);
 
   const { data: rawData, isLoading, refetch } = useQuery({
     queryKey: ["session", sessionId],
@@ -778,10 +783,10 @@ function SessionDetailPageInner() {
   const isPastSession =
     s.status === "cancelled" ||
     s.status === "completed" ||
-    (end ? Date.now() > end.getTime() : Date.now() > start.getTime() + 3 * 60 * 60 * 1000);
+    (mounted && (end ? Date.now() > end.getTime() : Date.now() > start.getTime() + 3 * 60 * 60 * 1000));
 
   return (
-    <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+    <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]" data-session-detail-root data-session-id={sessionId}>
       {servingStale ? (
         <div
           role="status"
@@ -1319,33 +1324,35 @@ function SessionDetailPageInner() {
       )}
 
       {isHost && s && (
-        <ManageSessionSheet
-          open={manageOpen}
-          onClose={() => setManageOpen(false)}
-          session={{
-            id: s.id,
-            title: s.title,
-            description: s.description ?? null,
-            start_at: s.start_at,
-            end_at: s.end_at ?? null,
-            venue_id: (s as any).venue_id ?? null,
-            venue_name: s.venue_name ?? null,
-            venue_address: s.venue_address ?? null,
-            venue_city: (s as any).venue_city ?? null,
-            venue_type: s.venue_type ?? "outdoor",
-            lat: s.lat ?? null,
-            lng: s.lng ?? null,
-            sport_id: (s as any).sport_id ?? null,
-            sport_name: s.sports?.name ?? null,
-            sport_slug: (s.sports as any)?.slug ?? null,
-            capacity: s.capacity ?? 0,
-            fee_cents: s.fee_cents ?? 0,
-            currency: s.currency ?? "MYR",
-            min_skill: s.min_skill ?? null,
-            joins_locked: (s as any).joins_locked ?? false,
-            status: s.status ?? "scheduled",
-          }}
-        />
+        <div data-session-admin-ui data-session-id={sessionId}>
+          <ManageSessionSheet
+            open={manageOpen}
+            onClose={() => setManageOpen(false)}
+            session={{
+              id: s.id,
+              title: s.title,
+              description: s.description ?? null,
+              start_at: s.start_at,
+              end_at: s.end_at ?? null,
+              venue_id: (s as any).venue_id ?? null,
+              venue_name: s.venue_name ?? null,
+              venue_address: s.venue_address ?? null,
+              venue_city: (s as any).venue_city ?? null,
+              venue_type: s.venue_type ?? "outdoor",
+              lat: s.lat ?? null,
+              lng: s.lng ?? null,
+              sport_id: (s as any).sport_id ?? null,
+              sport_name: s.sports?.name ?? null,
+              sport_slug: (s.sports as any)?.slug ?? null,
+              capacity: s.capacity ?? 0,
+              fee_cents: s.fee_cents ?? 0,
+              currency: s.currency ?? "MYR",
+              min_skill: s.min_skill ?? null,
+              joins_locked: (s as any).joins_locked ?? false,
+              status: s.status ?? "scheduled",
+            }}
+          />
+        </div>
       )}
 
       {isHost && (

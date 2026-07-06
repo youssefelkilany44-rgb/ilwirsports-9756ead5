@@ -76,6 +76,70 @@ async function assertHost(supabase: any, userId: string, sessionId: string) {
   return row;
 }
 
+async function findHostSessionForLock(
+  supabase: any,
+  userId: string,
+  sessionId: string,
+  correlationId: string,
+) {
+  const { data, error } = await supabase
+    .from("sessions")
+    .select(HOST_SESSION_SELECT)
+    .eq("id", sessionId)
+    .maybeSingle();
+
+  let row = data;
+  if (error || !row) {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: adminRow, error: adminError } = await supabaseAdmin
+        .from("sessions")
+        .select(HOST_SESSION_SELECT)
+        .eq("id", sessionId)
+        .maybeSingle();
+      if (adminError) throw adminError;
+      row = adminRow as typeof data;
+    } catch (fallbackError) {
+      console.error("[session-lock] host lookup fallback failed", {
+        correlationId,
+        sessionId,
+        userId,
+        scopedError: error?.message ?? null,
+        fallbackError:
+          fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
+      });
+    }
+  }
+
+  if (!row) {
+    console.warn("[session-lock] session not found", {
+      correlationId,
+      sessionId,
+      userId,
+      scopedError: error?.message ?? null,
+    });
+    return {
+      ok: false as const,
+      error: "SESSION_NOT_FOUND" as const,
+      message: "This session is no longer available.",
+    };
+  }
+  if (row.host_id !== userId) {
+    console.warn("[session-lock] non-host blocked", {
+      correlationId,
+      sessionId,
+      userId,
+      hostId: row.host_id,
+    });
+    return {
+      ok: false as const,
+      error: "HOST_GUARD_FAILED" as const,
+      message: "Only the session host can manage joins.",
+    };
+  }
+  return { ok: true as const, row };
+}
+
 function fmtTime(iso: string | null | undefined) {
   if (!iso) return "—";
   try {
@@ -743,25 +807,17 @@ export const toggleSessionJoinLock = createServerFn({ method: "POST" })
     const correlationId =
       (globalThis as any).crypto?.randomUUID?.() ??
       `lock-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    let current: Awaited<ReturnType<typeof assertHost>>;
-    try {
-      current = await assertHost(supabase, userId, data.session_id);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.warn("[session-lock] host guard blocked toggle", {
-        correlationId,
-        sessionId: data.session_id,
-        userId,
-        error: message,
-      });
+    const hostLookup = await findHostSessionForLock(supabase, userId, data.session_id, correlationId);
+    if (!hostLookup.ok) {
       return {
         ok: false,
-        error: /session not found/i.test(message) ? "SESSION_NOT_FOUND" : "HOST_GUARD_FAILED",
-        message: hostGuardMessage(error),
+        error: hostLookup.error,
+        message: hostLookup.message,
         locked: null as boolean | null,
         correlation_id: correlationId,
       };
     }
+    const current = hostLookup.row;
     if (current.joins_locked === data.locked) {
       return { ok: true, unchanged: true, locked: current.joins_locked as boolean, correlation_id: correlationId };
     }

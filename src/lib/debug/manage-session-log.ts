@@ -19,7 +19,8 @@ export type ManageSessionLogKind =
   | "realtime:sessions"
   | "cache:patch"
   | "cache:invalidate"
-  | "lock:retry-after-not-found";
+  | "lock:retry-after-not-found"
+  | "hydration:mismatch";
 
 export type ManageSessionLogEntry = {
   id: string;
@@ -70,4 +71,79 @@ export function clearManageSessionLog(sessionId?: string) {
 export function subscribeManageSessionLog(cb: () => void): () => void {
   listeners.add(cb);
   return () => { listeners.delete(cb); };
+}
+
+let hydrationProbeInstalled = false;
+
+/**
+ * Dev-only guard for the sessions admin surface. React's hydration warning is
+ * easy to miss in a noisy console, so mirror it with a scoped breadcrumb that
+ * names the active session/admin containers without changing rendered HTML.
+ */
+export function installManageSessionHydrationProbe(source: string) {
+  if (hydrationProbeInstalled) return;
+  if (typeof window === "undefined") return;
+  if (!import.meta.env.DEV) return;
+  hydrationProbeInstalled = true;
+
+  const originalError = console.error.bind(console);
+  console.error = (...args: unknown[]) => {
+    const text = args.map((arg) => {
+      if (typeof arg === "string") return arg;
+      if (arg instanceof Error) return arg.message;
+      try { return JSON.stringify(arg); } catch { return String(arg); }
+    }).join(" ");
+
+    const isHydrationWarning = /hydration|hydrated|server rendered HTML/i.test(text);
+    const diffLines = text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => /^[-+]\s{2,}/.test(line));
+    const isDevSourceOnlyMismatch =
+      isHydrationWarning &&
+      diffLines.length > 0 &&
+      diffLines.every((line) => /^[-+]\s+data-tsd-source=/.test(line) || /^[-+]\s+data-?$/.test(line));
+
+    if (isDevSourceOnlyMismatch) {
+      const route = window.location.pathname;
+      if (route.startsWith("/sessions")) {
+        console.warn("[sessions-admin-hydration] ignored dev source-location attr mismatch", {
+          source,
+          route,
+        });
+        return;
+      }
+    }
+
+    originalError(...args);
+
+    if (!isHydrationWarning) return;
+    const route = window.location.pathname;
+    if (!route.startsWith("/sessions")) return;
+
+    const adminRoot = document.querySelector<HTMLElement>("[data-session-admin-ui]");
+    const lockButton = document.querySelector<HTMLElement>("[data-session-lock-button]");
+    const detailRoot = document.querySelector<HTMLElement>("[data-session-detail-root]");
+    const location = lockButton
+      ? "ManageSessionSheet lock button"
+      : adminRoot
+        ? "session admin UI"
+        : detailRoot
+          ? "session detail root"
+          : "sessions route";
+
+    const sessionId = adminRoot?.dataset.sessionId ?? detailRoot?.dataset.sessionId ?? "unknown";
+    logManageSession(sessionId, "hydration:mismatch", {
+      source,
+      route,
+      location,
+      message: text.slice(0, 500),
+    });
+    console.warn("[sessions-admin-hydration] mismatch detected", {
+      source,
+      route,
+      location,
+      sessionId,
+    });
+  };
 }
