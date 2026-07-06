@@ -30,6 +30,9 @@ import type { Database } from "@/integrations/supabase/types";
 import { getArenaSportConfig } from "@/lib/arena-sport-config";
 
 type Sb = SupabaseClient<Database>;
+type MatchStateUpdate = Database["public"]["Tables"]["session_match_state"]["Update"];
+type GameLogUpdate = Database["public"]["Tables"]["session_game_log"]["Update"];
+type MembershipStatus = Database["public"]["Enums"]["membership_status"];
 
 async function loadSessionMeta(
   supabase: Sb,
