@@ -17,8 +17,10 @@ export type StorefrontProduct = {
   title: string;
   description?: string | null;
   price_cents: number;
+  compare_at_price_cents?: number | null;
   currency: string;
   status?: string | null;
+  created_at?: string | null;
   product_images: StorefrontImage[];
   product_variants?: StorefrontVariant[];
   spin_frames?: string[] | null;
@@ -27,6 +29,10 @@ export type StorefrontProduct = {
   video_aspect?: number | null;
   primary_media?: "image" | "video" | null;
   metadata?: Record<string, any> | null;
+  /** Server-computed badges (from real data only). */
+  badges?: import("@/lib/store-badges").ProductBadge[] | null;
+  /** Sum of real variant.stock (nullable when unknown). */
+  total_stock?: number | null;
 };
 
 

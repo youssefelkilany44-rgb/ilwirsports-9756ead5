@@ -4,11 +4,18 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+export type ProductSeoReview = {
+  rating: number;
+  body: string | null;
+  author: string;
+  created_at: string;
+};
 export type ProductSeo = {
   slug: string;
   title: string;
   description: string | null;
   price_cents: number;
+  compare_at_price_cents: number | null;
   currency: string;
   image_url: string | null;
   status: string | null;
@@ -21,6 +28,9 @@ export type ProductSeo = {
   video_width: number | null;
   video_height: number | null;
   primary_media: "image" | "video";
+  rating_average: number | null;
+  rating_count: number;
+  reviews_sample: ProductSeoReview[];
 } | null;
 
 /** Public SEO read for a live product — used by the route loader to emit
@@ -34,7 +44,7 @@ export const getProductSeo = createServerFn({ method: "GET" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: row } = await supabaseAdmin
         .from("products")
-        .select("slug, title, description, price_cents, currency, status, metadata, faq, video_url, video_poster_url, video_width, video_height, primary_media, product_images(url, position)")
+        .select("id, slug, title, description, price_cents, compare_at_price_cents, currency, status, metadata, faq, video_url, video_poster_url, video_width, video_height, primary_media, product_images(url, position)")
         .eq("slug", data.slug)
         .eq("is_active", true)
         .maybeSingle();
@@ -62,11 +72,32 @@ export const getProductSeo = createServerFn({ method: "GET" })
         primaryMedia === "video"
           ? videoPoster ?? imgs[0]?.url ?? null
           : imgs[0]?.url ?? videoPoster ?? null;
+      // Reviews aggregate — REAL data only. Never fake a rating.
+      const { data: reviewRows } = await supabaseAdmin
+        .from("reviews")
+        .select("rating, body, created_at, profiles:user_id(display_name)")
+        .eq("product_id", (row as any).id)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      const reviews = (reviewRows ?? []) as any[];
+      const rating_count = reviews.length;
+      const rating_average =
+        rating_count > 0
+          ? Math.round((reviews.reduce((a, r) => a + (Number(r.rating) || 0), 0) / rating_count) * 10) / 10
+          : null;
+      const reviews_sample: ProductSeoReview[] = reviews.slice(0, 5).map((r) => ({
+        rating: Number(r.rating) || 0,
+        body: r.body ?? null,
+        author: r.profiles?.display_name ?? "ILWIR player",
+        created_at: r.created_at,
+      }));
+
       return {
         slug: row.slug,
         title: row.title,
         description: row.description ?? null,
         price_cents: row.price_cents ?? 0,
+        compare_at_price_cents: (row as any).compare_at_price_cents ?? null,
         currency: (row.currency ?? "MYR").toUpperCase(),
         image_url: shareImage,
         status: row.status ?? null,
@@ -79,6 +110,9 @@ export const getProductSeo = createServerFn({ method: "GET" })
         video_width: (row as any).video_width ?? null,
         video_height: (row as any).video_height ?? null,
         primary_media: primaryMedia,
+        rating_average,
+        rating_count,
+        reviews_sample,
       };
     } catch {
       return null;

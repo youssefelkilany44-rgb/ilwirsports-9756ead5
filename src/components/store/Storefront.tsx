@@ -35,6 +35,7 @@ import {
 import type { StorefrontProduct, StorefrontSource, StorefrontMode } from "./types";
 import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
+import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { RewardLadder } from "./RewardLadder";
 
 export interface StorefrontProps {
@@ -682,6 +683,12 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
   const secondImg = sortedImages[1]?.url ?? null;
   const meta: any = (p as any).metadata ?? {};
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
+  // Prefer honest server-computed badges; fall back to legacy "Limited"
+  // metadata only when badges are absent (backwards compat).
+  const primary: ProductBadge | null =
+    topBadge(p.badges) ?? (isLimited ? "limited" : null);
+  const compareAt = p.compare_at_price_cents ?? null;
+  const hasSale = typeof compareAt === "number" && compareAt > p.price_cents;
   const videoCover =
     p.primary_media === "video" && typeof p.video_url === "string" && p.video_url.length > 0
       ? { src: p.video_url, poster: p.video_poster_url ?? img ?? null }
@@ -719,9 +726,11 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
           <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-onyx/70 via-transparent to-transparent" />
-        {isLimited && (
-          <span className="absolute left-2 top-2 rounded-full bg-gradient-gold px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-onyx glow-gold-sm">
-            Limited
+        {primary && (
+          <span
+            className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${BADGE_CLASS[primary]}`}
+          >
+            {BADGE_LABEL[primary]}
           </span>
         )}
         <div className="absolute right-2 top-2 z-10">
@@ -733,6 +742,11 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
         <div className="min-w-0">
           <p className="truncate font-display text-[13px] font-semibold text-pearl">{p.title}</p>
           <MemberPrice priceCents={p.price_cents} currency={p.currency} compact />
+          {hasSale && (
+            <p className="mt-0.5 text-[10px] text-mist line-through">
+              {(p.currency ?? "MYR").toUpperCase()} {(compareAt! / 100).toFixed(2)}
+            </p>
+          )}
         </div>
         <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-gold text-onyx glow-gold-sm transition-transform duration-300 group-hover:scale-110">
           +

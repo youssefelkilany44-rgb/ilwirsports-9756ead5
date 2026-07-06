@@ -334,6 +334,7 @@ import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
+import { Route as TabsProductSlugReviewsRouteImport } from './routes/_tabs.product.$slug.reviews'
 import { Route as AuthenticatedMeOrganizingPayoutsRouteImport } from './routes/_authenticated/me.organizing.payouts'
 import { Route as AuthenticatedAdminStoreBundlesRouteImport } from './routes/_authenticated/admin.store.bundles'
 import { Route as AuthenticatedAdminNotificationsHitpaySimulatorRouteImport } from './routes/_authenticated/admin.notifications.hitpay-simulator'
@@ -2038,6 +2039,11 @@ const AdminNotificationsCampaignsCampaignIdRoute =
     path: '/$campaignId',
     getParentRoute: () => AdminNotificationsCampaignsRoute,
   } as any)
+const TabsProductSlugReviewsRoute = TabsProductSlugReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
+  getParentRoute: () => TabsProductSlugRoute,
+} as any)
 const AuthenticatedMeOrganizingPayoutsRoute =
   AuthenticatedMeOrganizingPayoutsRouteImport.update({
     id: '/payouts',
@@ -2330,7 +2336,7 @@ export interface FileRoutesByFullPath {
   '/admin/uk-seo': typeof AuthenticatedAdminUkSeoRoute
   '/me/organizing': typeof AuthenticatedMeOrganizingRouteWithChildren
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
-  '/product/$slug': typeof TabsProductSlugRoute
+  '/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -2397,6 +2403,7 @@ export interface FileRoutesByFullPath {
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
   '/admin/store/bundles': typeof AuthenticatedAdminStoreBundlesRoute
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
+  '/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -2664,7 +2671,7 @@ export interface FileRoutesByTo {
   '/admin/uk-seo': typeof AuthenticatedAdminUkSeoRoute
   '/me/organizing': typeof AuthenticatedMeOrganizingRouteWithChildren
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
-  '/product/$slug': typeof TabsProductSlugRoute
+  '/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -2730,6 +2737,7 @@ export interface FileRoutesByTo {
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
   '/admin/store/bundles': typeof AuthenticatedAdminStoreBundlesRoute
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
+  '/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -3003,7 +3011,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/uk-seo': typeof AuthenticatedAdminUkSeoRoute
   '/_authenticated/me/organizing': typeof AuthenticatedMeOrganizingRouteWithChildren
   '/_tabs/chats_/admin-support': typeof TabsChatsAdminSupportRoute
-  '/_tabs/product/$slug': typeof TabsProductSlugRoute
+  '/_tabs/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -3070,6 +3078,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
   '/_authenticated/admin/store/bundles': typeof AuthenticatedAdminStoreBundlesRoute
   '/_authenticated/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
+  '/_tabs/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -3409,6 +3418,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/hitpay-simulator'
     | '/admin/store/bundles'
     | '/me/organizing/payouts'
+    | '/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -3742,6 +3752,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/hitpay-simulator'
     | '/admin/store/bundles'
     | '/me/organizing/payouts'
+    | '/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -4081,6 +4092,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/notifications/hitpay-simulator'
     | '/_authenticated/admin/store/bundles'
     | '/_authenticated/me/organizing/payouts'
+    | '/_tabs/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -6572,6 +6584,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminNotificationsCampaignsCampaignIdRouteImport
       parentRoute: typeof AdminNotificationsCampaignsRoute
     }
+    '/_tabs/product/$slug/reviews': {
+      id: '/_tabs/product/$slug/reviews'
+      path: '/reviews'
+      fullPath: '/product/$slug/reviews'
+      preLoaderRoute: typeof TabsProductSlugReviewsRouteImport
+      parentRoute: typeof TabsProductSlugRoute
+    }
     '/_authenticated/me/organizing/payouts': {
       id: '/_authenticated/me/organizing/payouts'
       path: '/payouts'
@@ -6725,6 +6744,18 @@ const LocaleRouteChildren: LocaleRouteChildren = {
 const LocaleRouteWithChildren =
   LocaleRoute._addFileChildren(LocaleRouteChildren)
 
+interface TabsProductSlugRouteChildren {
+  TabsProductSlugReviewsRoute: typeof TabsProductSlugReviewsRoute
+}
+
+const TabsProductSlugRouteChildren: TabsProductSlugRouteChildren = {
+  TabsProductSlugReviewsRoute: TabsProductSlugReviewsRoute,
+}
+
+const TabsProductSlugRouteWithChildren = TabsProductSlugRoute._addFileChildren(
+  TabsProductSlugRouteChildren,
+)
+
 interface TabsRouteChildren {
   TabsChatsRoute: typeof TabsChatsRoute
   TabsClubsRoute: typeof TabsClubsRoute
@@ -6734,7 +6765,7 @@ interface TabsRouteChildren {
   TabsStoreRoute: typeof TabsStoreRoute
   TabsIndexRoute: typeof TabsIndexRoute
   TabsChatsAdminSupportRoute: typeof TabsChatsAdminSupportRoute
-  TabsProductSlugRoute: typeof TabsProductSlugRoute
+  TabsProductSlugRoute: typeof TabsProductSlugRouteWithChildren
 }
 
 const TabsRouteChildren: TabsRouteChildren = {
@@ -6746,7 +6777,7 @@ const TabsRouteChildren: TabsRouteChildren = {
   TabsStoreRoute: TabsStoreRoute,
   TabsIndexRoute: TabsIndexRoute,
   TabsChatsAdminSupportRoute: TabsChatsAdminSupportRoute,
-  TabsProductSlugRoute: TabsProductSlugRoute,
+  TabsProductSlugRoute: TabsProductSlugRouteWithChildren,
 }
 
 const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)

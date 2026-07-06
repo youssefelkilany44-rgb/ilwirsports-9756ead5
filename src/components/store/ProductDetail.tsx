@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Sparkles,
@@ -42,6 +42,8 @@ import { WishlistButton } from "./WishlistButton";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
+import { BADGE_CLASS, BADGE_LABEL, type ProductBadge } from "@/lib/store-badges";
+
 
 // Free-shipping threshold in cents (mirrors the fallback in Cart.tsx).
 // Server-side shipping_rates still govern the actual cart math; this is
@@ -377,8 +379,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     meta.benefits === undefined
       ? DEFAULT_BENEFITS.map((b) => ({ icon: b.icon, label: b.label }))
       : authoredBenefits.map((label) => ({ icon: iconFor(label), label }));
-  const isLimited =
-    Boolean(meta?.limited) || (product.status ?? "").toLowerCase() === "limited";
+  // (Legacy `isLimited` removed — the storefront now uses honest, server-
+  // computed badges from `product.badges` (see @/lib/store-badges).)
   const reveal = reduced
     ? { initial: false, animate: { opacity: 1, y: 0 } }
     : {
@@ -500,22 +502,34 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             <span className="inline-block rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.28em] text-amber-300 ring-1 ring-amber-400/40">
               ILWIR Edition
             </span>
-            {isLimited && (
-              <span className="inline-block rounded-full bg-gradient-to-r from-amber-400 to-amber-300 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.28em] text-onyx shadow-[0_0_18px_rgba(212,175,55,0.45)]">
-                Limited
+            {/* CH1: honest, server-computed badges (best_seller/sale/new/low_stock/limited). */}
+            {(((product as any).badges ?? []) as ProductBadge[]).map((b) => (
+              <span
+                key={b}
+                className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.28em] ${BADGE_CLASS[b]}`}
+              >
+                {BADGE_LABEL[b]}
               </span>
-            )}
+            ))}
           </div>
           <h1 className="mt-3 font-display text-3xl font-black leading-tight text-pearl md:text-5xl">
             {product.title}
           </h1>
 
           {/* === CH3: reviews summary near the title === */}
-          <RatingSummary reviews={reviews} />
+          <RatingSummary reviews={reviews} productSlug={product.slug} source={source} />
 
-          <div className="mt-3">
+          <div className="mt-3 flex items-baseline gap-3">
             <MemberPrice priceCents={price} currency={product.currency} />
+            {typeof (product as any).compare_at_price_cents === "number" &&
+              (product as any).compare_at_price_cents > price && (
+                <span className="text-sm text-mist line-through">
+                  {(product.currency ?? "MYR").toUpperCase()}{" "}
+                  {((product as any).compare_at_price_cents / 100).toFixed(2)}
+                </span>
+              )}
           </div>
+
 
           {/* === CH2: real early-access countdown === */}
           <EarlyAccessCountdown untilIso={(product as any).early_access_until ?? null} />
@@ -1209,8 +1223,17 @@ function fmtMYR(cents: number, currency: string) {
  * RatingSummary — CH3: prominent rating chip near the title.
  * Uses REAL review data only. If none exist, renders an honest "be the first" prompt.
  */
-function RatingSummary({ reviews }: { reviews: StorefrontReview[] }) {
+function RatingSummary({
+  reviews,
+  productSlug,
+  source,
+}: {
+  reviews: StorefrontReview[];
+  productSlug?: string;
+  source?: StorefrontSource;
+}) {
   const count = reviews?.length ?? 0;
+  const canLink = !!productSlug && source !== "preview";
   if (count === 0) {
     return (
       <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-mist">
@@ -1220,8 +1243,8 @@ function RatingSummary({ reviews }: { reviews: StorefrontReview[] }) {
   }
   const sum = reviews.reduce((acc, r) => acc + (r.rating || 0), 0);
   const avg = sum / count;
-  return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-mist">
+  const inner = (
+    <>
       <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1">
         {[1, 2, 3, 4, 5].map((n) => (
           <Star
@@ -1233,7 +1256,25 @@ function RatingSummary({ reviews }: { reviews: StorefrontReview[] }) {
           {avg.toFixed(1)}
         </span>
       </span>
-      <span className="text-[11px]">{count} verified review{count === 1 ? "" : "s"}</span>
+      <span className="text-[11px]">
+        {count} verified review{count === 1 ? "" : "s"}
+        {canLink && <span className="ml-1 text-amber-300 underline-offset-2 hover:underline">· read all</span>}
+      </span>
+    </>
+  );
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-mist">
+      {canLink ? (
+        <Link
+          to={"/product/$slug/reviews" as any}
+          params={{ slug: productSlug! } as any}
+          className="flex flex-wrap items-center gap-2"
+        >
+          {inner}
+        </Link>
+      ) : (
+        inner
+      )}
     </div>
   );
 }
