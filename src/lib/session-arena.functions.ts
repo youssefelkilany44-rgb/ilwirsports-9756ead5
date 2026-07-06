@@ -992,6 +992,7 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
           session_id: data.session_id,
           user_id: uid,
           awarded_by: userId,
+          category: "mvp",
         });
       } catch {/* unique conflict ok */}
     }
