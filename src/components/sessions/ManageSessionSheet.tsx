@@ -265,22 +265,27 @@ function MenuView({
       }
       const call = () => toggleLock({ data: { session_id: session.id, locked: !locked } });
       let result: any = await call();
-      // One-shot recovery: if the server briefly can't see the session (RLS/
-      // token race right after an update), refresh cache and retry once.
+      let retried = false;
+      // Capped one-shot recovery: if the server briefly can't see the session
+      // (RLS/token race right after an update), refresh cache and retry once.
       if ((result as any)?.ok === false && /session not found/i.test(String((result as any)?.message ?? ""))) {
-        logManageSession(session.id, "lock:retry-after-not-found", {});
+        logManageSession(session.id, "lock:retry-after-not-found", {
+          correlation_id: (result as any)?.correlation_id ?? null,
+        });
         await qc.invalidateQueries({ queryKey: ["session", session.id] });
         await qc.refetchQueries({ queryKey: ["session", session.id] });
         result = await call();
+        retried = true;
       }
       if ((result as any)?.ok === false) {
-        throw new Error((result as any)?.message ?? "Couldn't update joins.");
+        const err: any = new Error((result as any)?.message ?? "Couldn't update joins.");
+        err.code = (result as any)?.error;
+        err.correlation_id = (result as any)?.correlation_id;
+        err.exhaustedRetry = retried;
+        throw err;
       }
       return result;
     },
-    // Optimistic flip with snapshot for rollback on error. The Lock ↔ Unlock
-    // chip flips instantly in the sheet and on the underlying route; if the
-    // server rejects, we restore the previous joins_locked value verbatim.
     onMutate: async () => {
       logManageSession(session.id, "lock:mutate", { from: locked, to: !locked });
       await qc.cancelQueries({ queryKey: ["session", session.id] });
@@ -302,7 +307,11 @@ function MenuView({
         if (!prev?.session) return prev;
         return { ...prev, session: { ...prev.session, joins_locked: serverLocked } };
       });
-      logManageSession(session.id, "lock:success", { unchanged: noop, locked: serverLocked });
+      logManageSession(session.id, "lock:success", {
+        unchanged: noop,
+        locked: serverLocked,
+        correlation_id: res?.correlation_id ?? null,
+      });
       toast.dismiss(`lock-${session.id}`);
       if (noop) {
         toast.message(serverLocked ? "Joins are already locked" : "Joins are already open");
@@ -325,13 +334,31 @@ function MenuView({
       await qc.refetchQueries({ queryKey: ["host-dashboard", session.id] });
     },
     onError: (e: any, _vars, ctx) => {
-      logManageSession(session.id, "lock:error", { message: e?.message ?? String(e) });
-      // Rollback the optimistic flip to the exact prior cache snapshot.
+      logManageSession(session.id, "lock:error", {
+        message: e?.message ?? String(e),
+        code: e?.code ?? null,
+        correlation_id: e?.correlation_id ?? null,
+        exhaustedRetry: !!e?.exhaustedRetry,
+      });
       if (ctx?.previous !== undefined) {
         qc.setQueryData(["session", session.id], ctx.previous);
         logManageSession(session.id, "cache:patch", { key: ["session", session.id], rollback: true });
       }
       toast.dismiss(`lock-${session.id}`);
+      // Session no longer exists (or is invisible to this host after retry) —
+      // give an explicit expired/not-found state with a one-tap return path.
+      if (e?.code === "SESSION_NOT_FOUND" || /session not found|no longer available/i.test(String(e?.message ?? ""))) {
+        toast.error("This session is no longer available.", {
+          description: e?.correlation_id ? `Ref: ${String(e.correlation_id).slice(0, 8)}` : undefined,
+          action: {
+            label: "Back to sessions",
+            onClick: () => {
+              try { window.location.assign("/sessions"); } catch { /* noop */ }
+            },
+          },
+        });
+        return;
+      }
       toast.error(e?.message ?? "Couldn't update joins — reverted");
     },
   });
