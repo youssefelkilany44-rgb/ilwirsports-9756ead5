@@ -266,9 +266,10 @@ export function ArenaTeamName({
   const alignClass =
     align === "start" ? "text-left items-start" : align === "end" ? "text-right items-end" : "text-center items-center";
   return (
-    <div className={`flex min-w-0 max-w-full flex-col ${alignClass}`}>
+    <div className={`flex min-w-0 max-w-full flex-col ${alignClass}`} role="group" aria-label={label}>
       <span
         className="font-display font-black uppercase leading-[1.05]"
+        aria-hidden={needsAbbrev ? true : undefined}
         style={{
           color: color ?? "#fff",
           textShadow: color ? `0 0 24px ${color}55` : undefined,
@@ -288,6 +289,7 @@ export function ArenaTeamName({
       </span>
       {showCaption ? (
         <span
+          aria-hidden="true"
           className="mt-1 max-w-full font-display font-semibold uppercase text-white/60"
           style={{
             fontSize: "clamp(9px, 1.6cqw, 14px)",
