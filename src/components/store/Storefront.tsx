@@ -36,6 +36,7 @@ import type { StorefrontProduct, StorefrontSource, StorefrontMode } from "./type
 import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
+import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { RewardLadder } from "./RewardLadder";
 
 export interface StorefrontProps {
