@@ -275,6 +275,7 @@ import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.ver
 import { Route as AdminStoreSettingsRouteImport } from './routes/admin.store.settings'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
 import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
+import { Route as AdminStoreOffersRouteImport } from './routes/admin.store.offers'
 import { Route as AdminStoreHomepageRouteImport } from './routes/admin.store.homepage'
 import { Route as AdminStoreCollectionsRouteImport } from './routes/admin.store.collections'
 import { Route as AdminStoreAuditRouteImport } from './routes/admin.store.audit'
@@ -1705,6 +1706,11 @@ const AdminStorePreviewRoute = AdminStorePreviewRouteImport.update({
   path: '/preview',
   getParentRoute: () => AdminStoreRoute,
 } as any)
+const AdminStoreOffersRoute = AdminStoreOffersRouteImport.update({
+  id: '/offers',
+  path: '/offers',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
 const AdminStoreHomepageRoute = AdminStoreHomepageRouteImport.update({
   id: '/homepage',
   path: '/homepage',
@@ -2348,6 +2354,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/audit': typeof AdminStoreAuditRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
+  '/admin/store/offers': typeof AdminStoreOffersRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/settings': typeof AdminStoreSettingsRoute
@@ -2683,6 +2690,7 @@ export interface FileRoutesByTo {
   '/admin/store/audit': typeof AdminStoreAuditRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
+  '/admin/store/offers': typeof AdminStoreOffersRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/settings': typeof AdminStoreSettingsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
@@ -3023,6 +3031,7 @@ export interface FileRoutesById {
   '/admin/store/audit': typeof AdminStoreAuditRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
+  '/admin/store/offers': typeof AdminStoreOffersRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/settings': typeof AdminStoreSettingsRoute
@@ -3363,6 +3372,7 @@ export interface FileRouteTypes {
     | '/admin/store/audit'
     | '/admin/store/collections'
     | '/admin/store/homepage'
+    | '/admin/store/offers'
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/settings'
@@ -3698,6 +3708,7 @@ export interface FileRouteTypes {
     | '/admin/store/audit'
     | '/admin/store/collections'
     | '/admin/store/homepage'
+    | '/admin/store/offers'
     | '/admin/store/products'
     | '/admin/store/settings'
     | '/admin/store/versions'
@@ -4037,6 +4048,7 @@ export interface FileRouteTypes {
     | '/admin/store/audit'
     | '/admin/store/collections'
     | '/admin/store/homepage'
+    | '/admin/store/offers'
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/settings'
@@ -6171,6 +6183,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStorePreviewRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/store/offers': {
+      id: '/admin/store/offers'
+      path: '/offers'
+      fullPath: '/admin/store/offers'
+      preLoaderRoute: typeof AdminStoreOffersRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
     '/admin/store/homepage': {
       id: '/admin/store/homepage'
       path: '/homepage'
@@ -6863,6 +6882,7 @@ interface AdminStoreRouteChildren {
   AdminStoreAuditRoute: typeof AdminStoreAuditRoute
   AdminStoreCollectionsRoute: typeof AdminStoreCollectionsRoute
   AdminStoreHomepageRoute: typeof AdminStoreHomepageRoute
+  AdminStoreOffersRoute: typeof AdminStoreOffersRoute
   AdminStorePreviewRoute: typeof AdminStorePreviewRouteWithChildren
   AdminStoreProductsRoute: typeof AdminStoreProductsRoute
   AdminStoreSettingsRoute: typeof AdminStoreSettingsRoute
@@ -6875,6 +6895,7 @@ const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreAuditRoute: AdminStoreAuditRoute,
   AdminStoreCollectionsRoute: AdminStoreCollectionsRoute,
   AdminStoreHomepageRoute: AdminStoreHomepageRoute,
+  AdminStoreOffersRoute: AdminStoreOffersRoute,
   AdminStorePreviewRoute: AdminStorePreviewRouteWithChildren,
   AdminStoreProductsRoute: AdminStoreProductsRoute,
   AdminStoreSettingsRoute: AdminStoreSettingsRoute,
