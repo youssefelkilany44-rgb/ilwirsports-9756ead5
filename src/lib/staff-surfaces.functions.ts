@@ -593,7 +593,7 @@ export const getStaffClubDetail = createServerFn({ method: "POST" })
           .eq("status", "active" as any);
         for (const m of mems ?? []) {
           const plan = (planRes.data ?? []).find((p: any) => p.id === (m as any).plan_id);
-          revenueCents += (plan as any)?.price_cents ?? 0;
+          revenueCents += (plan as any)?.fee_cents ?? 0;
         }
       }
     } catch {
