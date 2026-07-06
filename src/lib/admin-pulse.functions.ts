@@ -347,19 +347,9 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
         city: profile.city,
         severity: "info",
       });
-      if (p.deletion_requested_at) {
-        push({
-          id: `del:${p.id}`,
-          ts: p.deletion_requested_at,
-          source: "profiles.deletion_requested_at",
-          action: "Account closure requested",
-          user_id: p.id,
-          display_name: profile.display_name,
-          username: profile.username,
-          city: profile.city,
-          severity: "warn",
-        });
-      }
+      // Account closure requests moved to profiles_private.deletion_requested_at
+      // and are emitted from a separate rail; nothing to push here.
+
     }
 
     // Onboarding completed — immutable source, per-player one-shot.
