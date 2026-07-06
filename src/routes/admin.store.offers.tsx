@@ -217,6 +217,9 @@ function GwpSection({
 
   const saveMut = useMutation({
     mutationFn: async () => {
+      const rotation = (form.gift_variant_rotation ?? []).filter(
+        (v: string) => /^[0-9a-f-]{36}$/i.test(v),
+      );
       const payload: any = {
         id: form.id || undefined,
         active: !!form.active,
@@ -225,7 +228,9 @@ function GwpSection({
         threshold_cents: Number(form.threshold_cents),
         currency: form.currency,
         gift_product_id: form.reward_type === "product" ? (form.gift_product_id || null) : null,
-        gift_variant_id: null,
+        gift_variant_id:
+          form.reward_type === "product" && form.gift_variant_id ? form.gift_variant_id : null,
+        gift_variant_rotation: form.reward_type === "product" ? rotation : [],
         barakah_amount_cents:
           form.reward_type === "barakah" ? Number(form.barakah_amount_cents) : null,
         copy_progress: form.copy_progress || null,
@@ -239,6 +244,17 @@ function GwpSection({
     },
     onError: (e: any) => toast.error(e?.message ?? "Save failed"),
   });
+
+  // Load variants for the currently selected gift product so admins can
+  // pin a specific variant or build a rotation list from a picker.
+  const listVariants = useServerFn(listGiftProductVariants);
+  const variantsQ = useQuery({
+    queryKey: ["gift-variants", form.gift_product_id],
+    queryFn: () => listVariants({ data: { product_id: form.gift_product_id } }),
+    enabled: form.reward_type === "product" && !!form.gift_product_id && /^[0-9a-f-]{36}$/i.test(form.gift_product_id),
+    staleTime: 30_000,
+  });
+  const variants: any[] = variantsQ.data?.variants ?? [];
 
   const delMut = useMutation({
     mutationFn: (id: string) => del({ data: { id } }),
