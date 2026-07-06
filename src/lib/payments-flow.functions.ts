@@ -43,12 +43,14 @@ export const createSamplePayment = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: sess } = await supabase
+    const { data: sess, error: sessErr } = await (supabaseAdmin as any)
       .from("sessions")
       .select("host_id, fee_cents")
       .eq("id", data.session_id)
-      .single();
-    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+      .maybeSingle();
+    if (sessErr) throw new Error(sessErr.message);
+    if (!sess) throw new Error("Session not found");
+    if (sess.host_id !== userId) throw new Error("Not the host");
     const method = data.method ?? "venue";
     const targetUser = data.participant_id ?? userId;
     const isUpload = method === "upload";
@@ -80,12 +82,14 @@ export const clearDemoPayments = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: sess } = await supabase
+    const { data: sess, error: sessErr } = await (supabaseAdmin as any)
       .from("sessions")
       .select("host_id")
       .eq("id", data.session_id)
-      .single();
-    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+      .maybeSingle();
+    if (sessErr) throw new Error(sessErr.message);
+    if (!sess) throw new Error("Session not found");
+    if (sess.host_id !== userId) throw new Error("Not the host");
     const { data: removed, error } = await supabase
       .from("participant_payments")
       .delete()
@@ -104,12 +108,14 @@ export const listJoinedParticipants = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: sess } = await supabase
+    const { data: sess, error: sessErr } = await (supabaseAdmin as any)
       .from("sessions")
       .select("host_id")
       .eq("id", data.session_id)
-      .single();
-    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+      .maybeSingle();
+    if (sessErr) throw new Error(sessErr.message);
+    if (!sess) throw new Error("Session not found");
+    if (sess.host_id !== userId) throw new Error("Not the host");
     const { data: rows, error } = await supabase
       .from("session_participants")
       .select("user_id")
@@ -697,12 +703,14 @@ export const listSessionPayments = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: sess } = await supabase
+    const { data: sess, error: sessErr } = await (supabaseAdmin as any)
       .from("sessions")
       .select("host_id")
       .eq("id", data.session_id)
-      .single();
-    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+      .maybeSingle();
+    if (sessErr) throw new Error(sessErr.message);
+    if (!sess) throw new Error("Session not found");
+    if (sess.host_id !== userId) throw new Error("Not the host");
     const { data: rows, error } = await supabase
       .from("participant_payments")
       .select("*")
@@ -902,12 +910,14 @@ export const listPaymentAuditLogs = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: sess } = await supabase
+    const { data: sess, error: sessErr } = await (supabaseAdmin as any)
       .from("sessions")
       .select("host_id")
       .eq("id", data.session_id)
-      .single();
-    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+      .maybeSingle();
+    if (sessErr) throw new Error(sessErr.message);
+    if (!sess) throw new Error("Session not found");
+    if (sess.host_id !== userId) throw new Error("Not the host");
     const { data: rows, error } = await supabase
       .from("payment_audit_logs")
       .select("*")
@@ -1256,12 +1266,14 @@ export const setSessionPaymentVerification = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: sess } = await supabase
+    const { data: sess, error: sessErr } = await (supabaseAdmin as any)
       .from("sessions")
       .select("host_id")
       .eq("id", data.session_id)
-      .single();
-    if (!sess || sess.host_id !== userId) throw new Error("Not the host");
+      .maybeSingle();
+    if (sessErr) throw new Error(sessErr.message);
+    if (!sess) throw new Error("Session not found");
+    if (sess.host_id !== userId) throw new Error("Not the host");
     const { error } = await supabase
       .from("sessions")
       .update({ payment_verification_enabled: data.enabled })
