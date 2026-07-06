@@ -33,7 +33,7 @@ function hostGuardMessage(error: unknown) {
 
 async function getSessionAdminClient() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return supabaseAdmin;
+  return supabaseAdmin as any;
 }
 
 async function assertHost(_supabase: any, userId: string, sessionId: string, correlationId?: string) {
@@ -62,16 +62,17 @@ async function assertHost(_supabase: any, userId: string, sessionId: string, cor
     });
     throw new Error("Session not found");
   }
-  if (row.host_id !== userId) {
+  const sessionRow = row as any;
+  if (sessionRow.host_id !== userId) {
     console.warn("[session-manage] non-host blocked from host action", {
       correlationId: correlationId ?? null,
       sessionId,
       userId,
-      hostId: row.host_id,
+      hostId: sessionRow.host_id,
     });
     throw new Error("Not the host");
   }
-  return row;
+  return sessionRow;
 }
 
 function fmtTime(iso: string | null | undefined) {
@@ -531,7 +532,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
     if (Object.keys(dbPatch).length) {
       const { error } = await supabaseAdmin
         .from("sessions")
-        .update(dbPatch)
+        .update(dbPatch as any)
         .eq("id", data.session_id);
       if (error) throw new Error(error.message);
     }
@@ -762,7 +763,7 @@ export const toggleSessionJoinLock = createServerFn({ method: "POST" })
     }
     const { error } = await supabaseAdmin
       .from("sessions")
-      .update({ joins_locked: data.locked })
+      .update({ joins_locked: data.locked } as any)
       .eq("id", data.session_id)
       .eq("host_id", userId);
     if (error) {
@@ -1016,7 +1017,7 @@ export const updateSessionAccess = createServerFn({ method: "POST" })
 
     const { error } = await supabaseAdmin
       .from("sessions")
-      .update({ access: data.access })
+      .update({ access: data.access } as any)
       .eq("id", data.session_id);
     if (error) throw new Error(error.message);
 
@@ -1208,7 +1209,7 @@ export const updateSessionPaymentQr = createServerFn({ method: "POST" })
 
     const { error: upErr } = await supabaseAdmin
       .from("sessions")
-      .update(patch)
+      .update(patch as any)
       .eq("id", data.session_id);
     if (upErr) throw new Error(upErr.message);
 
@@ -1278,7 +1279,7 @@ export const updateSessionClub = createServerFn({ method: "POST" })
     }
     const { error: updateErr } = await supabaseAdmin
       .from("sessions")
-      .update({ club_id: data.club_id })
+      .update({ club_id: data.club_id } as any)
       .eq("id", data.session_id);
     if (updateErr) throw new Error(updateErr.message);
     const { error: logErr } = await supabaseAdmin.from("session_change_log").insert({

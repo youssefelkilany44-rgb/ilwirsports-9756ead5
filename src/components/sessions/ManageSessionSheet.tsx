@@ -268,28 +268,11 @@ function MenuView({
         throw new Error("Session not loaded yet — try again in a moment.");
       }
       const call = () => toggleLock({ data: { session_id: session.id, locked: targetLocked } });
-      let result: any = await call();
-      let retried = false;
-      // Capped one-shot recovery: if the server briefly can't see the session
-      // (RLS/token race right after an update), refresh cache and retry once.
-      if ((result as any)?.ok === false && /session not found/i.test(String((result as any)?.message ?? ""))) {
-        logManageSession(session.id, "lock:retry-after-not-found", {
-          correlation_id: (result as any)?.correlation_id ?? null,
-        });
-        await qc.invalidateQueries({ queryKey: ["session", session.id] });
-        await qc.refetchQueries({ queryKey: ["session", session.id] });
-        logManageSession(session.id, "cache:patch", {
-          key: ["session", session.id],
-          retryRefreshed: true,
-        });
-        result = await call();
-        retried = true;
-      }
+      const result: any = await call();
       if ((result as any)?.ok === false) {
         const err: any = new Error((result as any)?.message ?? "Couldn't update joins.");
         err.code = (result as any)?.error;
         err.correlation_id = (result as any)?.correlation_id;
-        err.exhaustedRetry = retried;
         throw err;
       }
       return result;
@@ -324,7 +307,7 @@ function MenuView({
       if (noop) {
         toast.message(serverLocked ? "Joins are already locked" : "Joins are already open");
       } else {
-        toast.success(serverLocked ? "Joins locked" : "Joins reopened");
+        toast.success(serverLocked ? "Squad locked" : "Joins unlocked");
       }
       const keys = [
         ["host-dashboard", session.id],
@@ -340,22 +323,6 @@ function MenuView({
       logManageSession(session.id, "cache:invalidate", { keys });
       await Promise.all(keys.map((k) => qc.invalidateQueries({ queryKey: k as any })));
       await qc.refetchQueries({ queryKey: ["host-dashboard", session.id] });
-      // Task 3: reconcile the session detail with server truth without
-      // ejecting the host if the transient RLS/token race returns
-      // { session: null }. We refetch in the background and re-apply the
-      // authoritative joins_locked bit; on failure the optimistic patch stays.
-      try {
-        await qc.refetchQueries({ queryKey: ["session", session.id], type: "active" });
-        const fresh = qc.getQueryData<any>(["session", session.id]);
-        if (fresh?.session) {
-          qc.setQueryData(["session", session.id], (prev: any) => ({
-            ...(prev ?? {}),
-            session: { ...fresh.session, joins_locked: serverLocked },
-          }));
-        }
-      } catch {
-        /* keep optimistic patch on transient refetch failure */
-      }
     },
     onError: (e: any, _vars, ctx) => {
       logManageSession(session.id, "lock:error", {
@@ -432,13 +399,13 @@ function MenuView({
       icon: locked ? LockOpen : Lock,
       label: lockMut.isPending
         ? locked
-          ? "Reopening joins…"
+          ? "Unlocking joins…"
           : "Locking joins…"
         : locked
-          ? "Reopen joins"
+          ? "Unlock joins"
           : "Lock joins",
       hint: locked
-        ? "Open new spots for the squad"
+        ? "Squad locked"
         : !authReady
           ? "Checking host access…"
           : "Close the squad after lineup is set",

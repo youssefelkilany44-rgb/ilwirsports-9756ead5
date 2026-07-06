@@ -1117,9 +1117,11 @@ export const updateSessionSportSettings = createServerFn({ method: "POST" })
   .inputValidator((d: z.infer<typeof SportSettingsInput>) => SportSettingsInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
 
     // Resolve sport name for validation/sanitization (read-only, non-audited).
-    const { data: sess, error: sErr } = await supabase
+    const { data: sess, error: sErr } = await admin
       .from("sessions")
       .select("host_id, sport_id")
       .eq("id", data.id)
@@ -1130,7 +1132,7 @@ export const updateSessionSportSettings = createServerFn({ method: "POST" })
 
     let sportName: string | null = null;
     if (sess.sport_id) {
-      const { data: sportRow } = await supabase
+      const { data: sportRow } = await admin
         .from("sports")
         .select("name")
         .eq("id", sess.sport_id)
@@ -1146,15 +1148,37 @@ export const updateSessionSportSettings = createServerFn({ method: "POST" })
     }
     const cleaned = sanitizeSportSettings(sportName, data.sport_settings);
 
-    // Atomic: RPC does auth.uid() actor + host check + no-op diff + update
-    // + session_change_log insert in one transaction. Audit failure rolls back.
-    const { data: rpcRes, error: rpcErr } = await supabase.rpc(
-      "update_session_sport_settings_with_audit",
-      { _session_id: data.id, _sport_settings: cleaned },
-    );
-    if (rpcErr) throw new Error(rpcErr.message);
-    const changed = (rpcRes as any)?.changed === true;
-    return { ok: true, sport_settings: cleaned, changed };
+    const { data: prevRow, error: prevErr } = await admin
+      .from("sessions")
+      .select("sport_settings")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (prevErr) throw new Error(prevErr.message);
+    const prevSettings = (prevRow?.sport_settings ?? {}) as Record<string, unknown>;
+    const changed = JSON.stringify(prevSettings) !== JSON.stringify(cleaned);
+    if (!changed) return { ok: true, sport_settings: cleaned, changed: false };
+
+    const { error: updateErr } = await admin
+      .from("sessions")
+      .update({ sport_settings: cleaned } as any)
+      .eq("id", data.id)
+      .eq("host_id", userId);
+    if (updateErr) throw new Error(updateErr.message);
+
+    const changedKeys = Array.from(
+      new Set([...Object.keys(prevSettings), ...Object.keys(cleaned)]),
+    ).filter((key) => JSON.stringify(prevSettings[key]) !== JSON.stringify(cleaned[key]));
+    const { error: logErr } = await admin.from("session_change_log").insert({
+      session_id: data.id,
+      actor_id: userId,
+      field: "sport_settings",
+      prev_value: changedKeys.join(",") || null,
+      new_value: changedKeys.join(",") || null,
+      summary: `Sport settings updated (${changedKeys.length} field${changedKeys.length === 1 ? "" : "s"}).`,
+      priority: "low",
+    });
+    if (logErr) throw new Error(logErr.message);
+    return { ok: true, sport_settings: cleaned, changed: true };
   });
 
 
