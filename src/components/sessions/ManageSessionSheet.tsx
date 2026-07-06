@@ -62,6 +62,7 @@ import {
 } from "@/lib/venue-model";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
+import { friendlyError } from "@/lib/friendly-error";
 import { logManageSession, installManageSessionHydrationProbe } from "@/lib/debug/manage-session-log";
 import { useAuthReady } from "@/hooks/use-user-id";
 
@@ -245,6 +246,10 @@ function MenuView({
   const locked = Boolean((cachedSession?.joins_locked ?? session.joins_locked) === true);
   const lockCopy = sessionLockCopy({ ...(session as any), joins_locked: locked }, "host");
   const targetLocked = !locked;
+  // Track the action the host actually took (locking vs unlocking) so the
+  // pending label reflects the intent, not the optimistically-flipped state.
+  const pendingActionRef = useRef<"lock" | "unlock" | null>(null);
+  const [pendingAction, setPendingAction] = useState<"lock" | "unlock" | null>(null);
 
   // Lock/unlock must stay inside this sheet. We patch the current session
   // cache from the server-confirmed result and never refetch the detail route,
@@ -268,6 +273,9 @@ function MenuView({
       return result;
     },
     onMutate: async () => {
+      const action: "lock" | "unlock" = targetLocked ? "lock" : "unlock";
+      pendingActionRef.current = action;
+      setPendingAction(action);
       logManageSession(session.id, "lock:mutate", { from: locked, to: targetLocked });
       await qc.cancelQueries({ queryKey: ["session", session.id] });
       const previous = qc.getQueryData<any>(["session", session.id]);
@@ -276,7 +284,7 @@ function MenuView({
         return { ...prev, session: { ...prev.session, joins_locked: targetLocked } };
       });
       logManageSession(session.id, "cache:patch", { key: ["session", session.id], joins_locked: targetLocked });
-      toast.loading(locked ? "Unlocking joins…" : "Locking joins…", {
+      toast.loading(action === "lock" ? "Locking joins…" : "Reopening joins…", {
         id: `lock-${session.id}`,
       });
       return { previous };
@@ -318,22 +326,25 @@ function MenuView({
       await qc.refetchQueries({ queryKey: ["host-dashboard", session.id] });
     },
     onError: (e: any, _vars, ctx) => {
+      // Real error kept in telemetry + console for debugging.
       logManageSession(session.id, "lock:error", {
         message: e?.message ?? String(e),
         code: e?.code ?? null,
         correlation_id: e?.correlation_id ?? null,
         exhaustedRetry: !!e?.exhaustedRetry,
       });
+      console.error("[manage-session] lock error", e);
       if (ctx?.previous !== undefined) {
         qc.setQueryData(["session", session.id], ctx.previous);
         logManageSession(session.id, "cache:patch", { key: ["session", session.id], rollback: true });
       }
       toast.dismiss(`lock-${session.id}`);
-      // Session no longer exists —
-      // give an explicit expired/not-found state with a one-tap return path.
-      if (e?.code === "SESSION_NOT_FOUND" || /session not found|no longer available/i.test(String(e?.message ?? ""))) {
-        toast.error("This session is no longer available.", {
-          description: e?.correlation_id ? `Ref: ${String(e.correlation_id).slice(0, 8)}` : undefined,
+      const f = friendlyError(e, "update joins");
+      // Session no longer exists — keep the host-facing copy safe & offer a
+      // one-tap return path; NEVER surface raw server strings.
+      if (f.kind === "not_found") {
+        toast.error(f.title, {
+          description: f.description,
           action: {
             label: "Back to sessions",
             onClick: () => {
@@ -343,12 +354,10 @@ function MenuView({
         });
         return;
       }
-      // Transient auth read failure (token near expiry / brief JWT gap).
-      // Keep the host on the Manage sheet, refresh the session in the
-      // background, and let them retry with one tap.
-      const msg = String(e?.message ?? "");
-      if (/unauthorized|jwt|token|expired|no authorization/i.test(msg)) {
-        logManageSession(session.id, "lock:auth-retry", { message: msg });
+      // Transient auth read failure — keep host on the Manage sheet, refresh
+      // the session in the background, and let them retry with one tap.
+      if (f.kind === "auth") {
+        logManageSession(session.id, "lock:auth-retry", { message: String(e?.message ?? "") });
         toast.message("Reconnecting your session…", {
           id: `lock-${session.id}`,
           description: "Stay here — we're refreshing your access.",
@@ -369,7 +378,13 @@ function MenuView({
         })();
         return;
       }
-      toast.error(e?.message ?? "Couldn't update joins — reverted");
+      toast.error("Couldn't update the session", {
+        description: "Please try again.",
+      });
+    },
+    onSettled: () => {
+      pendingActionRef.current = null;
+      setPendingAction(null);
     },
   });
 
@@ -416,10 +431,13 @@ function MenuView({
 
     {
       icon: locked ? LockOpen : Lock,
-      label: lockMut.isPending
-        ? locked
-          ? "Unlocking joins…"
-          : "Locking joins…"
+      // Pending label is derived from the ACTION the host took (captured in
+      // onMutate), not the optimistically-flipped `locked` state — otherwise
+      // clicking "Lock joins" would flash "Reopening joins…".
+      label: lockMut.isPending && pendingAction
+        ? pendingAction === "lock"
+          ? "Locking joins…"
+          : "Reopening joins…"
         : locked
           ? "Unlock joins"
           : "Lock joins",
@@ -698,7 +716,10 @@ function UnifiedEditorView({
       ]);
       onDone();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
+    onError: (e: any) => {
+      console.error("[manage-session] save error", e);
+      toast.error("Couldn't update the session", { description: "Please try again." });
+    },
   });
 
   // Field-level validation — kept scoped to what the server actually enforces
@@ -1173,9 +1194,10 @@ function VenueView({
       onDone();
     },
     onError: (e: any) => {
-      const msg = e?.message ?? "Couldn't save venue — try again";
-      setSaveError(msg);
-      toast.error(msg);
+      console.error("[manage-session] venue save error", e);
+      const f = friendlyError(e, "save the venue");
+      setSaveError(f.description);
+      toast.error(f.title, { description: f.description });
     },
 
   });
@@ -1317,7 +1339,10 @@ function NoteView({
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't send"),
+    onError: (e: any) => {
+      console.error("[manage-session] send note error", e);
+      toast.error("Couldn't send the note", { description: "Please try again." });
+    },
   });
 
 
@@ -1490,7 +1515,10 @@ function CancelView({
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't cancel"),
+    onError: (e: any) => {
+      console.error("[manage-session] cancel error", e);
+      toast.error("Couldn't cancel the session", { description: "Please try again." });
+    },
   });
 
   const reasons = useMemo(
@@ -1765,7 +1793,10 @@ function FormatView({
       }
       await invalidateAll();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't save format"),
+    onError: (e: any) => {
+      console.error("[manage-session] format save error", e);
+      toast.error("Couldn't save the format", { description: "Please try again." });
+    },
   });
 
   if (extrasQ.isLoading) {

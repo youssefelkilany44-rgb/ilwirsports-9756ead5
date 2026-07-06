@@ -21,6 +21,7 @@ import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
+import { friendlyError } from "@/lib/friendly-error";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -189,16 +190,21 @@ export function SessionDetailPage() {
   return (
     <ReportingErrorBoundary
       source="session-detail"
-      fallback={({ error, reset }) => (
-        <SessionDetailUnavailable
-          message={
-            error?.message
-              ? `Something went wrong loading this session: ${error.message}`
-              : "Something went wrong loading this session. Please try again."
-          }
-          onRetry={reset}
-        />
-      )}
+      fallback={({ error, reset }) => {
+        // Log real error for debugging; NEVER show raw error.message to user.
+        console.error("[session-detail] boundary caught", error);
+        const f = friendlyError(error, "load this session");
+        return (
+          <SessionDetailUnavailable
+            message={
+              f.kind === "not_found"
+                ? "This session isn't available."
+                : "We couldn't load this session right now. Please try again."
+            }
+            onRetry={f.kind === "not_found" ? undefined : reset}
+          />
+        );
+      }}
     >
       <SessionDetailPageInner />
     </ReportingErrorBoundary>
@@ -576,32 +582,30 @@ function SessionDetailPageInner() {
       return <SessionDetailSkeleton />;
     }
     const errCode = (data as any)?.error;
-    const cause =
-      errCode === "NOT_FOUND"
-        ? "Session not found"
-        : errCode === "CONFIG_MISSING"
-          ? "Backend unavailable"
-          : errCode === "QUERY_FAILED"
-            ? "Couldn't load session — try again"
-            : "Session unavailable";
-    const reason =
-      errCode === "NOT_FOUND"
-        ? "This session may be private, cancelled, or no longer available."
-        : "We couldn't load this session right now. Please return to sessions and try again.";
+    // Log real error for debugging; never surface raw internals to user.
+    console.error("[session-detail] unavailable", { errCode, data });
+    const isNotFound = errCode === "NOT_FOUND";
+    const reason = isNotFound
+      ? "This session isn't available."
+      : "We couldn't load this session right now. Please try again.";
     return (
       <SessionDetailUnavailable
         message={reason}
-        onRetry={() => {
-          toast.info("Retrying…", { description: cause });
-          refetch().then((r) => {
-            if ((r.data as any)?.session) toast.success("Session loaded");
-            else
-              toast.error(cause, {
-                description: "Tap Retry to try again.",
-                action: { label: "Retry", onClick: () => refetch() },
-              });
-          });
-        }}
+        onRetry={
+          isNotFound
+            ? undefined
+            : () => {
+                toast.info("Retrying…");
+                refetch().then((r) => {
+                  if ((r.data as any)?.session) toast.success("Session loaded");
+                  else
+                    toast.error("We couldn't load this session", {
+                      description: "Please try again.",
+                      action: { label: "Retry", onClick: () => refetch() },
+                    });
+                });
+              }
+        }
       />
     );
   }
