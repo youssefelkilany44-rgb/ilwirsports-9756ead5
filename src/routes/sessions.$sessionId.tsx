@@ -582,32 +582,30 @@ function SessionDetailPageInner() {
       return <SessionDetailSkeleton />;
     }
     const errCode = (data as any)?.error;
-    const cause =
-      errCode === "NOT_FOUND"
-        ? "Session not found"
-        : errCode === "CONFIG_MISSING"
-          ? "Backend unavailable"
-          : errCode === "QUERY_FAILED"
-            ? "Couldn't load session — try again"
-            : "Session unavailable";
-    const reason =
-      errCode === "NOT_FOUND"
-        ? "This session may be private, cancelled, or no longer available."
-        : "We couldn't load this session right now. Please return to sessions and try again.";
+    // Log real error for debugging; never surface raw internals to user.
+    console.error("[session-detail] unavailable", { errCode, data });
+    const isNotFound = errCode === "NOT_FOUND";
+    const reason = isNotFound
+      ? "This session isn't available."
+      : "We couldn't load this session right now. Please try again.";
     return (
       <SessionDetailUnavailable
         message={reason}
-        onRetry={() => {
-          toast.info("Retrying…", { description: cause });
-          refetch().then((r) => {
-            if ((r.data as any)?.session) toast.success("Session loaded");
-            else
-              toast.error(cause, {
-                description: "Tap Retry to try again.",
-                action: { label: "Retry", onClick: () => refetch() },
-              });
-          });
-        }}
+        onRetry={
+          isNotFound
+            ? undefined
+            : () => {
+                toast.info("Retrying…");
+                refetch().then((r) => {
+                  if ((r.data as any)?.session) toast.success("Session loaded");
+                  else
+                    toast.error("We couldn't load this session", {
+                      description: "Please try again.",
+                      action: { label: "Retry", onClick: () => refetch() },
+                    });
+                });
+              }
+        }
       />
     );
   }
