@@ -710,7 +710,9 @@ function SessionDetailPageInner() {
       });
       qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
     } catch (e: any) {
-      toast.error(e.message ?? "Could not send request");
+      console.error("[session-detail] request access failed", e);
+      const f = friendlyError(e, "send this request");
+      toast.error(f.title, { description: f.description });
     } finally {
       setActing(false);
     }
