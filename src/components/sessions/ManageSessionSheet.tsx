@@ -66,6 +66,7 @@ import { logManageSession, installManageSessionHydrationProbe } from "@/lib/debu
 import { useAuthReady } from "@/hooks/use-user-id";
 
 import type { SessionLite } from "@/components/sessions/manage-session-types";
+import { resolveVenueCity } from "@/lib/venue-display";
 import {
   type SessionDraft,
   type SessionDraftSnapshot,
