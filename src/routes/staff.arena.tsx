@@ -42,6 +42,7 @@ import {
   saveAnnouncerEnabled,
 } from "@/hooks/use-arena-announcer";
 import { ArenaOfflineReadiness } from "@/components/arena/ArenaOfflineReadiness";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 export const Route = createFileRoute("/staff/arena")({
   beforeLoad: () => requireStaffClient(),
