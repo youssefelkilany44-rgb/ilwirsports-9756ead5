@@ -1470,3 +1470,48 @@ function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
   );
 }
 
+// ============================================================
+// CH2 — Volume tier ladder (PDP)
+// ============================================================
+function VolumeTierLadder({ productId, currency }: { productId: string; currency: string }) {
+  // Local imports keep this component tree-shakable when unused.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { useQuery } = require("@tanstack/react-query") as typeof import("@tanstack/react-query");
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { useServerFn } = require("@tanstack/react-start") as typeof import("@tanstack/react-start");
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { getVolumeTiersForProduct } = require("@/lib/store-offers.functions") as typeof import("@/lib/store-offers.functions");
+
+  const fetchTiers = useServerFn(getVolumeTiersForProduct);
+  const { data } = useQuery({
+    queryKey: ["volume-tiers", productId],
+    queryFn: () => fetchTiers({ data: { product_id: productId } }),
+    staleTime: 60_000,
+  });
+  const tiers = (data?.tiers ?? []).filter((t: any) => t.active).sort((a: any, b: any) => a.min_qty - b.min_qty);
+  if (!tiers.length) return null;
+  void currency; // reserved for future per-tier savings preview
+  return (
+    <div className="mt-4 rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-3">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-300">
+        Squad savings — automatic at checkout
+      </p>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {tiers.map((t: any) => (
+          <li
+            key={t.id}
+            className="rounded-full border border-emerald-400/30 bg-black/30 px-3 py-1 text-[11px] text-emerald-100"
+          >
+            Buy {t.min_qty}
+            {t.product_id ? "" : "+ items"} · save {t.discount_pct}%
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[10px] text-mist">
+        Discount is computed and applied server-side — no code needed.
+      </p>
+    </div>
+  );
+}
+
+
