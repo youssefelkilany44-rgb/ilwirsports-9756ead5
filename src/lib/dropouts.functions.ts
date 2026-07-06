@@ -13,7 +13,7 @@ export const listMyDropoutSessions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({}).optional().parse(d ?? {}))
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
 
     // Staff-only: verify admin or moderator role before returning any data.
     const [adminRes, modRes] = await Promise.all([
@@ -31,8 +31,21 @@ export const listMyDropoutSessions = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .in("status", ["left", "kicked", "cancelled"]);
     if (error) throw error;
-    const rows = ((data ?? []) as any[])
-      .filter((r) => r.session && r.session.id)
+    type Row = {
+      status: "left" | "kicked" | "cancelled" | string;
+      joined_at: string | null;
+      moderated_at: string | null;
+      session: {
+        id: string;
+        title: string | null;
+        status: string | null;
+        start_at: string | null;
+        end_at: string | null;
+        sports: { name: string | null; slug: string | null } | null;
+      } | null;
+    };
+    const rows = ((data ?? []) as unknown as Row[])
+      .filter((r): r is Row & { session: NonNullable<Row["session"]> } => !!r.session && !!r.session.id)
       .map((r) => ({
         session_id: r.session.id,
         title: r.session.title ?? "Untitled session",
