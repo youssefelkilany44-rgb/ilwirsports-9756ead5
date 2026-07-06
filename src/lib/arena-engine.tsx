@@ -288,7 +288,16 @@ export function ArenaTeamName({
       </span>
       {showCaption ? (
         <span
-          className="mt-1 max-w-full truncate font-display text-[10px] font-semibold uppercase tracking-[0.22em] text-white/60"
+          className="mt-1 max-w-full font-display font-semibold uppercase text-white/60"
+          style={{
+            fontSize: "clamp(9px, 1.6cqw, 14px)",
+            letterSpacing: "0.22em",
+            lineHeight: 1.2,
+            overflowWrap: "break-word",
+            wordBreak: "break-word",
+            textWrap: "balance",
+            whiteSpace: "normal",
+          }}
           title={label}
         >
           {label}
