@@ -339,6 +339,32 @@ function MenuView({
         });
         return;
       }
+      // Transient auth read failure (token near expiry / brief JWT gap).
+      // Keep the host on the Manage sheet, refresh the session in the
+      // background, and let them retry with one tap.
+      const msg = String(e?.message ?? "");
+      if (/unauthorized|jwt|token|expired|no authorization/i.test(msg)) {
+        logManageSession(session.id, "lock:auth-retry", { message: msg });
+        toast.message("Reconnecting your session…", {
+          id: `lock-${session.id}`,
+          description: "Stay here — we're refreshing your access.",
+        });
+        (async () => {
+          try {
+            await supabase.auth.refreshSession();
+          } catch {
+            /* noop */
+          }
+          toast.dismiss(`lock-${session.id}`);
+          toast.message("Ready to try again", {
+            action: {
+              label: "Retry",
+              onClick: () => lockMut.mutate(),
+            },
+          });
+        })();
+        return;
+      }
       toast.error(e?.message ?? "Couldn't update joins — reverted");
     },
   });
