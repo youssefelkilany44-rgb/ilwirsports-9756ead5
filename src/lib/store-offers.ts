@@ -1,0 +1,206 @@
+/**
+ * Pure helpers shared between server and client for the STORE PASS H
+ * AOV boosters (GWP + volume tiers + promo banner). All money math is
+ * ALSO re-computed server-side; these helpers exist only so the client
+ * can mirror the display without re-hitting the network on every tick.
+ */
+
+export type GwpRewardType = "product" | "barakah";
+
+export type GwpOffer = {
+  id: string;
+  active: boolean;
+  title: string;
+  reward_type: GwpRewardType;
+  threshold_cents: number;
+  currency: string;
+  gift_product_id: string | null;
+  gift_variant_id: string | null;
+  gift_product?: {
+    slug: string;
+    title: string;
+    image_url: string | null;
+  } | null;
+  barakah_amount_cents: number | null;
+  copy_progress: string | null;
+  copy_unlocked: string | null;
+};
+
+export type VolumeTier = {
+  id: string;
+  product_id: string | null; // null = store-wide
+  min_qty: number;
+  discount_pct: number;
+  active: boolean;
+};
+
+export type PromoBanner = {
+  id: string;
+  headline: string;
+  subtext: string | null;
+  link_url: string | null;
+  link_label: string | null;
+  starts_at: string;
+  ends_at: string;
+  active: boolean;
+  dismissible: boolean;
+  variant: "obsidian" | "gold" | "emerald";
+};
+
+export type GwpState =
+  | { active: false }
+  | {
+      active: true;
+      offer: GwpOffer;
+      subtotal_cents: number;
+      threshold_cents: number;
+      remaining_cents: number;
+      reached: boolean;
+      progress_pct: number;
+      message: string;
+    };
+
+export type VolumeAppliedTier = {
+  product_id: string | null;
+  product_title: string | null;
+  matched_qty: number;
+  min_qty: number;
+  discount_pct: number;
+  discount_cents: number;
+};
+
+export type VolumeState = {
+  discount_cents: number;
+  applied: VolumeAppliedTier[];
+};
+
+/**
+ * Compute the best volume discount for a cart. Per-product tiers apply
+ * to that product's line-cents; store-wide tiers apply to overall
+ * quantity across the cart. Highest single tier per product wins;
+ * highest store-wide tier applies once to the remaining subtotal (never
+ * stacked with per-product on the same product's lines).
+ */
+export function computeVolumeDiscount(
+  lines: Array<{ product_id: string | null; product_title: string | null; quantity: number; line_cents: number }>,
+  tiers: VolumeTier[],
+): VolumeState {
+  if (!tiers.length || !lines.length) return { discount_cents: 0, applied: [] };
+  const active = tiers.filter((t) => t.active);
+  const applied: VolumeAppliedTier[] = [];
+  let total = 0;
+
+  // Per-product first
+  const perProduct = new Map<string, VolumeTier[]>();
+  const storeWide: VolumeTier[] = [];
+  for (const t of active) {
+    if (t.product_id) {
+      const arr = perProduct.get(t.product_id) ?? [];
+      arr.push(t);
+      perProduct.set(t.product_id, arr);
+    } else {
+      storeWide.push(t);
+    }
+  }
+
+  const productMatched = new Set<string>();
+  for (const line of lines) {
+    if (!line.product_id) continue;
+    const tiers = perProduct.get(line.product_id);
+    if (!tiers?.length) continue;
+    const eligible = tiers.filter((t) => line.quantity >= t.min_qty);
+    if (!eligible.length) continue;
+    const best = eligible.reduce((a, b) => (b.discount_pct > a.discount_pct ? b : a));
+    const disc = Math.floor((line.line_cents * best.discount_pct) / 100);
+    if (disc > 0) {
+      total += disc;
+      applied.push({
+        product_id: line.product_id,
+        product_title: line.product_title,
+        matched_qty: line.quantity,
+        min_qty: best.min_qty,
+        discount_pct: best.discount_pct,
+        discount_cents: disc,
+      });
+      productMatched.add(line.product_id);
+    }
+  }
+
+  // Store-wide, applied once to the remainder (lines that did not match
+  // a per-product tier). Prevents stacking two discounts on the same
+  // lines.
+  if (storeWide.length) {
+    const remainder = lines.filter((l) => !l.product_id || !productMatched.has(l.product_id));
+    const remainderQty = remainder.reduce((a, l) => a + l.quantity, 0);
+    const remainderCents = remainder.reduce((a, l) => a + l.line_cents, 0);
+    const eligible = storeWide.filter((t) => remainderQty >= t.min_qty);
+    if (eligible.length && remainderCents > 0) {
+      const best = eligible.reduce((a, b) => (b.discount_pct > a.discount_pct ? b : a));
+      const disc = Math.floor((remainderCents * best.discount_pct) / 100);
+      if (disc > 0) {
+        total += disc;
+        applied.push({
+          product_id: null,
+          product_title: null,
+          matched_qty: remainderQty,
+          min_qty: best.min_qty,
+          discount_pct: best.discount_pct,
+          discount_cents: disc,
+        });
+      }
+    }
+  }
+
+  return { discount_cents: total, applied };
+}
+
+export function computeGwpState(
+  subtotalCents: number,
+  offer: GwpOffer | null,
+): GwpState {
+  if (!offer || !offer.active) return { active: false };
+  const threshold = offer.threshold_cents;
+  const reached = subtotalCents >= threshold;
+  const remaining = Math.max(0, threshold - subtotalCents);
+  const pct = threshold > 0 ? Math.min(100, Math.round((subtotalCents / threshold) * 100)) : 0;
+  const giftLabel =
+    offer.reward_type === "barakah"
+      ? "fund a newcomer's free session in your name"
+      : offer.gift_product?.title
+        ? `your free ${offer.gift_product.title}`
+        : "your free gift";
+  const message = reached
+    ? offer.copy_unlocked ??
+      (offer.reward_type === "barakah"
+        ? "Unlocked — a newcomer's session will be funded in your name at checkout."
+        : `Unlocked — ${giftLabel} is in your bag.`)
+    : offer.copy_progress ??
+      `Add ${formatMoney(remaining, offer.currency)} more to unlock ${giftLabel}.`;
+  return {
+    active: true,
+    offer,
+    subtotal_cents: subtotalCents,
+    threshold_cents: threshold,
+    remaining_cents: remaining,
+    reached,
+    progress_pct: pct,
+    message,
+  };
+}
+
+export function formatMoney(cents: number, currency = "MYR"): string {
+  const cur = (currency || "MYR").toUpperCase();
+  try {
+    return new Intl.NumberFormat("en-MY", { style: "currency", currency: cur }).format(cents / 100);
+  } catch {
+    return `${cur} ${(cents / 100).toFixed(2)}`;
+  }
+}
+
+export function isBannerLive(b: Pick<PromoBanner, "active" | "starts_at" | "ends_at">, now = Date.now()): boolean {
+  if (!b.active) return false;
+  const s = new Date(b.starts_at).getTime();
+  const e = new Date(b.ends_at).getTime();
+  if (Number.isNaN(s) || Number.isNaN(e)) return false;
+  return now >= s && now <= e;
+}
