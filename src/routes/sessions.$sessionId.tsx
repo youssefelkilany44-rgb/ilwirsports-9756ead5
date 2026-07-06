@@ -1778,9 +1778,14 @@ function KickoffHero({
   const timeEndLabel = endIso ? formatTime(endIso) : null;
   const tz = formatTimeZone(startIso ?? null);
 
+  const rangeLabel = timeEndLabel
+    ? `${dateLabel} from ${timeLabel} to ${timeEndLabel}${tz ? ` ${tz}` : ""}`
+    : `${dateLabel} at ${timeLabel}${tz ? ` ${tz}` : ""}`;
+
   return (
     <section
-      aria-label="Session kickoff time"
+      role="group"
+      aria-label={`Session kickoff — ${rangeLabel}. ${countdownLabel}.`}
       className="mt-5 rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-500/10 via-white/[0.02] to-transparent p-4"
     >
       <div className="flex items-start gap-3">
@@ -1792,9 +1797,12 @@ function KickoffHero({
             Kickoff
           </p>
           <p className="mt-0.5 font-display text-2xl font-bold leading-tight text-pearl sm:text-3xl">
-            {timeLabel}
-            {timeEndLabel ? (
-              <span className="text-mist/80"> – {timeEndLabel}</span>
+            <time dateTime={startIso ?? undefined}>{timeLabel}</time>
+            {timeEndLabel && endIso ? (
+              <>
+                <span aria-hidden className="text-mist/80"> – </span>
+                <time dateTime={endIso} className="text-mist/80">{timeEndLabel}</time>
+              </>
             ) : null}
           </p>
           <p className="mt-1 text-xs text-mist">
@@ -1804,11 +1812,12 @@ function KickoffHero({
           <p
             role="status"
             aria-live="polite"
+            aria-label={`Time until kickoff: ${countdownLabel}`}
             className={`mt-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${countdownTone}`}
           >
             <span
               aria-hidden
-              className={`h-1.5 w-1.5 rounded-full ${isLive ? "bg-emerald-300" : isEnded ? "bg-mist/60" : "bg-emerald-300"}`}
+              className={`h-1.5 w-1.5 rounded-full ${isEnded ? "bg-mist/60" : "bg-emerald-300"}`}
             />
             {countdownLabel}
           </p>
