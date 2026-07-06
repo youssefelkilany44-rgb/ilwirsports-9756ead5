@@ -830,7 +830,7 @@ export const toggleSessionJoinLock = createServerFn({ method: "POST" })
       });
     }
 
-    return { ok: true, locked: data.locked };
+    return { ok: true, locked: data.locked, correlation_id: correlationId };
   });
 
 // ============================================================================
