@@ -1,5 +1,4 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { motion } from "framer-motion";
 import { Sparkles, ChevronRight, RefreshCw, Gift, Loader2, LogIn } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -135,17 +134,15 @@ export function PersonalMotivation({
       )}
     >
       {/* ambient sweep */}
-      {!reduced && (
-        <motion.span
+      {mounted && !reduced && (
+        <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-40"
+          className="pointer-events-none absolute inset-0 opacity-40 motion-safe:animate-[motivation-sweep_6s_linear_infinite]"
           style={{
             background:
               "linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--emerald-glow) 22%, transparent) 50%, transparent 70%)",
+            transform: "translateX(-120%)",
           }}
-          initial={{ x: "-120%" }}
-          animate={{ x: "120%" }}
-          transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
         />
       )}
 
@@ -237,7 +234,7 @@ export function PersonalMotivation({
           className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-2xl bg-onyx/55 backdrop-blur-[2px]"
         >
           <span className="inline-flex items-center gap-2 rounded-full border border-emerald-glow/40 bg-onyx/80 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-            <Loader2 className="h-3 w-3 animate-spin" />
+            <Loader2 className={cn("h-3 w-3", mounted && "animate-spin")} />
             Opening rewards…
           </span>
         </div>
