@@ -258,7 +258,7 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
         .limit(limit);
       const extraIds: string[] = [];
       for (const r of (reportsRes.data ?? []) as any[]) {
-        if (r.reported_user_id && eligible(r.reported_user_id) && !profileMap.has(r.reported_user_id)) {
+        if (r.target_type === "user" && r.reported_user_id && eligible(r.reported_user_id) && !profileMap.has(r.reported_user_id)) {
           extraIds.push(r.reported_user_id);
         }
       }
