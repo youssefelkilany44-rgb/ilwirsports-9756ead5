@@ -355,7 +355,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
 
     const { data: sess } = await admin
       .from("sessions")
-      .select("start_at, lat, lng, venue_id")
+      .select("start_at, lat, lng, venue_id, venue_name, venue_address")
       .eq("id", data.session_id)
       .maybeSingle();
 
@@ -373,17 +373,29 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
     let lat: number | null = (sess as any).lat ?? null;
     let lng: number | null = (sess as any).lng ?? null;
     let venueName: string | null = null;
+    let venueCity: string | null = null;
     if (sess.venue_id) {
       const { data: v } = await admin
         .from("venues")
-        .select("name, lat, lng")
+        .select("name, lat, lng, city")
         .eq("id", sess.venue_id)
         .maybeSingle();
       if (v) {
         venueName = v.name ?? null;
+        venueCity = v.city ?? null;
         if (lat == null && typeof v.lat === "number") lat = v.lat;
         if (lng == null && typeof v.lng === "number") lng = v.lng;
       }
+    }
+    // Fall back to the session's own venue snapshot (venue_name, then city
+    // inferred from address) so the prayer panel shows a real venue label
+    // whenever the session has one — matching the rest of the detail page.
+    if (!venueName) {
+      const sessName = (sess as any).venue_name as string | null | undefined;
+      const sessAddr = (sess as any).venue_address as string | null | undefined;
+      if (sessName && sessName.trim()) venueName = sessName.trim();
+      else if (venueCity) venueName = venueCity;
+      else if (sessAddr && sessAddr.trim()) venueName = sessAddr.trim();
     }
     if (typeof lat !== "number" || typeof lng !== "number") {
       return {
