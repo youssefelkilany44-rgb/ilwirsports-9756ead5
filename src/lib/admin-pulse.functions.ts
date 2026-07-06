@@ -161,9 +161,9 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
           .limit(limit * 4),
         supabaseAdmin
           .from("user_suspensions")
-          .select("id, user_id, reason, created_at, lifted_at")
-          .gte("created_at", windowStart)
-          .order("created_at", { ascending: false })
+          .select("id, user_id, reason, suspended_at, lifted_at")
+          .gte("suspended_at", windowStart)
+          .order("suspended_at", { ascending: false })
           .limit(limit),
       ]);
 
