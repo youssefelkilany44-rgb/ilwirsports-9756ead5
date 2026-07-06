@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { X, ArrowRight, Megaphone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { getStoreOffersPublic } from "@/lib/store-offers.functions";
+import { getStoreOffersPublic, logPromoBannerEvent } from "@/lib/store-offers.functions";
 import { isBannerLive, type PromoBanner as PromoBannerT } from "@/lib/store-offers";
 
 const FLAG_KEY = "store_promo_banner";
