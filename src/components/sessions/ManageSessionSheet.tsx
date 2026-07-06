@@ -716,7 +716,10 @@ function UnifiedEditorView({
       ]);
       onDone();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
+    onError: (e: any) => {
+      console.error("[manage-session] save error", e);
+      toast.error("Couldn't update the session", { description: "Please try again." });
+    },
   });
 
   // Field-level validation — kept scoped to what the server actually enforces
