@@ -340,6 +340,22 @@ function MenuView({
       logManageSession(session.id, "cache:invalidate", { keys });
       await Promise.all(keys.map((k) => qc.invalidateQueries({ queryKey: k as any })));
       await qc.refetchQueries({ queryKey: ["host-dashboard", session.id] });
+      // Task 3: reconcile the session detail with server truth without
+      // ejecting the host if the transient RLS/token race returns
+      // { session: null }. We refetch in the background and re-apply the
+      // authoritative joins_locked bit; on failure the optimistic patch stays.
+      try {
+        await qc.refetchQueries({ queryKey: ["session", session.id], type: "active" });
+        const fresh = qc.getQueryData<any>(["session", session.id]);
+        if (fresh?.session) {
+          qc.setQueryData(["session", session.id], (prev: any) => ({
+            ...(prev ?? {}),
+            session: { ...fresh.session, joins_locked: serverLocked },
+          }));
+        }
+      } catch {
+        /* keep optimistic patch on transient refetch failure */
+      }
     },
     onError: (e: any, _vars, ctx) => {
       logManageSession(session.id, "lock:error", {
