@@ -380,7 +380,7 @@ export const adjustScore = createServerFn({ method: "POST" })
         [col]: next,
         updated_by: userId,
         updated_at: new Date().toISOString(),
-      })
+      } as MatchStateUpdate)
       .eq("session_id", data.session_id);
     if (error) throw error;
     return { ok: true, score: next };
