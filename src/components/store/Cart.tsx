@@ -112,6 +112,7 @@ function normalizePreview(raw: any): NormalizedCart {
       title: it.product?.title ?? "Item",
       image_url: it.product?.image_url ?? null,
       currency: it.product?.currency ?? "MYR",
+      id: it.product?.id ?? null,
     },
     variant: { size: it.variant?.size, color: it.variant?.color },
   }));
