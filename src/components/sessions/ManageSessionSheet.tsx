@@ -63,6 +63,7 @@ import {
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { logManageSession } from "@/lib/debug/manage-session-log";
+import { useAuthReady } from "@/hooks/use-user-id";
 
 import type { SessionLite } from "@/components/sessions/manage-session-types";
 import {
@@ -236,6 +237,7 @@ function MenuView({
 }) {
   const qc = useQueryClient();
   const toggleLock = useServerFn(toggleSessionJoinLock);
+  const { user, isReady: authReady } = useAuthReady();
   const locked = !!session.joins_locked;
   const lockCopy = sessionLockCopy(session as any, "host");
 
@@ -254,8 +256,16 @@ function MenuView({
   // and the Open ↔ Locked chip flips in place immediately. The realtime
   // subscriber on `sessions` UPDATE keeps every other viewer in sync.
   const lockMut = useMutation({
-    mutationFn: () =>
-      toggleLock({ data: { session_id: session.id, locked: !locked } }),
+    mutationFn: async () => {
+      if (!authReady || !user?.id) {
+        throw new Error("Sign in required before managing joins.");
+      }
+      const result = await toggleLock({ data: { session_id: session.id, locked: !locked } });
+      if ((result as any)?.ok === false) {
+        throw new Error((result as any)?.message ?? "Couldn't update joins.");
+      }
+      return result;
+    },
     // Optimistic flip with snapshot for rollback on error. The Lock ↔ Unlock
     // chip flips instantly in the sheet and on the underlying route; if the
     // server rejects, we restore the previous joins_locked value verbatim.
@@ -275,12 +285,17 @@ function MenuView({
     },
     onSuccess: async (res: any) => {
       const noop = !!res?.unchanged;
-      logManageSession(session.id, "lock:success", { unchanged: noop, locked: !locked });
+      const serverLocked = typeof res?.locked === "boolean" ? res.locked : !locked;
+      qc.setQueryData(["session", session.id], (prev: any) => {
+        if (!prev?.session) return prev;
+        return { ...prev, session: { ...prev.session, joins_locked: serverLocked } };
+      });
+      logManageSession(session.id, "lock:success", { unchanged: noop, locked: serverLocked });
       toast.dismiss(`lock-${session.id}`);
       if (noop) {
-        toast.message(locked ? "Joins are already locked" : "Joins are already open");
+        toast.message(serverLocked ? "Joins are already locked" : "Joins are already open");
       } else {
-        toast.success(locked ? "Joins reopened" : "Joins locked");
+        toast.success(serverLocked ? "Joins locked" : "Joins reopened");
       }
       const keys = [
         ["host-dashboard", session.id],
@@ -361,9 +376,15 @@ function MenuView({
           : "Lock joins",
       hint: locked
         ? "Open new spots for the squad"
-        : "Close the squad after lineup is set",
+        : !authReady
+          ? "Checking host access…"
+          : "Close the squad after lineup is set",
       onClick: () => {
         if (lockMut.isPending) return;
+        if (!authReady || !user?.id) {
+          toast.message("Checking your host access — try again in a moment.");
+          return;
+        }
         lockMut.mutate();
       },
     },
@@ -404,7 +425,7 @@ function MenuView({
             <button
               type="button"
               onClick={item.onClick}
-              disabled={lockMut.isPending && item.label.includes("joins")}
+              disabled={item.label.includes("joins") && (lockMut.isPending || !authReady)}
               className={`group flex w-full items-center gap-3 rounded-2xl border bg-card/60 p-3 text-left transition active:scale-[0.99] ${
                 danger
                   ? "border-destructive/30 hover:border-destructive/60"
