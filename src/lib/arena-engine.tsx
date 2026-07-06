@@ -337,3 +337,476 @@ export const ArenaScoreNumber = memo(function ArenaScoreNumber({
     </div>
   );
 });
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ARENA PASS 2 — presentation primitives.
+   HARD RULE: during live play (status === "running") ONLY the score-pop
+   and final-10-countdown may animate. Every primitive below either fires
+   at a state boundary (game_number change, status transition, buzzer)
+   OR is a sub-perceptual ambient (breathe/drift ≥ 6s loop).
+   All are additive, compositor-safe, reduced-motion + muted respecting.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/** One-shot keyframes injector (idempotent — de-duped by <style id>). */
+export function ArenaMotionStyles() {
+  return (
+    <style
+      // eslint-disable-next-line react/no-unknown-property
+      id="ilwir-arena-motion"
+      dangerouslySetInnerHTML={{
+        __html: `
+          @keyframes ilwirAccentBreathe {
+            0%,100% { box-shadow: 0 0 0 0 rgba(255,255,255,0), 0 0 24px var(--ilwir-accent-glow, transparent); }
+            50%     { box-shadow: 0 0 0 0 rgba(255,255,255,0), 0 0 44px var(--ilwir-accent-glow, transparent); }
+          }
+          @keyframes ilwirMeshDriftA {
+            0%,100% { transform: translate3d(-6%, -4%, 0) scale(1); }
+            50%     { transform: translate3d(6%, 4%, 0) scale(1.08); }
+          }
+          @keyframes ilwirMeshDriftB {
+            0%,100% { transform: translate3d(6%, 4%, 0) scale(1.05); }
+            50%     { transform: translate3d(-6%, -4%, 0) scale(0.98); }
+          }
+          @keyframes ilwirScorePopGlow {
+            0%   { opacity: 0.55; transform: scale(0.85); }
+            60%  { opacity: 0.25; transform: scale(1.18); }
+            100% { opacity: 0;    transform: scale(1.32); }
+          }
+          @keyframes ilwirTeamEntranceLeft {
+            0% { opacity: 0; transform: translate3d(-6%, 0, 0); }
+            100% { opacity: 1; transform: translate3d(0, 0, 0); }
+          }
+          @keyframes ilwirTeamEntranceRight {
+            0% { opacity: 0; transform: translate3d(6%, 0, 0); }
+            100% { opacity: 1; transform: translate3d(0, 0, 0); }
+          }
+          @keyframes ilwirVsFlourish {
+            0%   { opacity: 0; transform: scale(0.6); }
+            30%  { opacity: 1; transform: scale(1); }
+            80%  { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(1.1); }
+          }
+          @keyframes ilwirShineSweep {
+            0%   { transform: translateX(-120%); }
+            100% { transform: translateX(120%); }
+          }
+          @keyframes ilwirIgnitionIris {
+            0%   { clip-path: circle(0% at 50% 50%); opacity: 0.9; }
+            100% { clip-path: circle(140% at 50% 50%); opacity: 0; }
+          }
+          @keyframes ilwirAccentBarWipe {
+            0%   { transform: scaleX(0); }
+            100% { transform: scaleX(1); }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .ilwir-anim-off, .ilwir-anim-off * { animation: none !important; transition: none !important; }
+          }
+        `,
+      }}
+    />
+  );
+}
+
+/** Luxe radial mesh backdrop — two slow-drifting accent blobs, one per
+ *  team. Reduced-motion → static gradient (no drift). Golden → warmer gold
+ *  wash on top of the team tints. Absolute inset-0, aria-hidden, z-0. */
+export function ArenaMeshBackdrop({
+  leftColor,
+  rightColor,
+  reducedMotion,
+  golden = false,
+}: {
+  leftColor: string;
+  rightColor: string;
+  reducedMotion: boolean;
+  golden?: boolean;
+}) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-0 overflow-hidden">
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(120% 90% at 50% 40%, rgba(15,23,42,0.65) 0%, rgba(0,0,0,0.92) 70%, #000 100%)",
+        }}
+      />
+      <div
+        className="absolute -left-[15%] top-[5%] h-[60vmin] w-[60vmin] rounded-full blur-3xl"
+        style={{
+          background: `radial-gradient(circle, ${leftColor}33 0%, ${leftColor}00 65%)`,
+          animation: reducedMotion ? undefined : "ilwirMeshDriftA 26s ease-in-out infinite",
+          willChange: reducedMotion ? undefined : "transform",
+        }}
+      />
+      <div
+        className="absolute -right-[15%] bottom-[5%] h-[60vmin] w-[60vmin] rounded-full blur-3xl"
+        style={{
+          background: `radial-gradient(circle, ${rightColor}33 0%, ${rightColor}00 65%)`,
+          animation: reducedMotion ? undefined : "ilwirMeshDriftB 24s ease-in-out infinite",
+          willChange: reducedMotion ? undefined : "transform",
+        }}
+      />
+      {golden && (
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(90% 60% at 50% 90%, rgba(250,204,21,0.10) 0%, rgba(250,204,21,0) 70%)",
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Static ghosted "ILWIR" monogram behind the clock. 2–4% opacity, never
+ *  animated. Aria-hidden. Sits absolute in the timer cell. */
+export function ArenaMonogram({ tint = "#ffffff" }: { tint?: string }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 grid place-items-center">
+      <span
+        className="font-display font-black uppercase leading-none tracking-[0.32em] select-none"
+        style={{
+          fontSize: "min(28vw, 24vh)",
+          color: tint,
+          opacity: 0.03,
+          letterSpacing: "0.36em",
+        }}
+      >
+        ILWIR
+      </span>
+    </div>
+  );
+}
+
+/** Team-color accent bar — ambient sub-perceptual breathe on the SHADOW
+ *  only (never the bar itself). Reduced-motion → static bar, no glow. */
+export function ArenaAccentBar({
+  color,
+  reducedMotion,
+}: {
+  color?: string | null;
+  reducedMotion: boolean;
+}) {
+  const c = color ?? "#10b981";
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-x-0 top-0 h-1.5"
+      style={
+        {
+          background: c,
+          transformOrigin: "left center",
+          animation: reducedMotion ? undefined : "ilwirAccentBreathe 7s ease-in-out infinite",
+          // consumed by the breathe keyframes
+          ["--ilwir-accent-glow" as any]: `${c}55`,
+        } as React.CSSProperties
+      }
+    />
+  );
+}
+
+/** Score-pop color glow. Renders a one-shot radial glow keyed on
+ *  `scoreKey` (usually the current score). Reduced-motion → renders
+ *  nothing. Layer this ABSOLUTELY inside the score cell, behind the
+ *  numeral. Compositor-only (transform/opacity), ~350ms. */
+export function ArenaScoreGlow({
+  color,
+  scoreKey,
+  reducedMotion,
+}: {
+  color?: string | null;
+  scoreKey: number | string;
+  reducedMotion: boolean;
+}) {
+  if (reducedMotion) return null;
+  const c = color ?? "#10b981";
+  return (
+    <span
+      aria-hidden
+      key={`sg-${scoreKey}`}
+      className="pointer-events-none absolute inset-0 -z-10 m-auto block rounded-full"
+      style={{
+        background: `radial-gradient(circle at 50% 50%, ${c}55 0%, ${c}00 60%)`,
+        animation: "ilwirScorePopGlow 350ms ease-out forwards",
+        willChange: "opacity, transform",
+      }}
+    />
+  );
+}
+
+/** Team-card entrance on new game. Slides + fades in from its side. */
+export function ArenaTeamEntrance({
+  gameKey,
+  side,
+  reducedMotion,
+  children,
+  delayMs = 0,
+}: {
+  gameKey: number | string;
+  side: "left" | "right";
+  reducedMotion: boolean;
+  children: React.ReactNode;
+  delayMs?: number;
+}) {
+  if (reducedMotion) return <>{children}</>;
+  return (
+    <div
+      key={`te-${side}-${gameKey}`}
+      style={{
+        animation: `${side === "left" ? "ilwirTeamEntranceLeft" : "ilwirTeamEntranceRight"} 250ms ease-out both`,
+        animationDelay: `${delayMs}ms`,
+        willChange: "transform, opacity",
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Brief center-moat "vs" flourish on new game — 900ms one-shot. */
+export function ArenaVsFlourish({
+  gameKey,
+  reducedMotion,
+}: {
+  gameKey: number | string;
+  reducedMotion: boolean;
+}) {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    setVisible(true);
+    const t = window.setTimeout(() => setVisible(false), 1100);
+    return () => window.clearTimeout(t);
+  }, [gameKey]);
+  if (!visible || reducedMotion) return null;
+  return (
+    <span
+      aria-hidden
+      key={`vs-${gameKey}`}
+      className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 font-display font-black uppercase text-white/80"
+      style={{
+        fontSize: "clamp(20px, 3vw, 44px)",
+        letterSpacing: "0.32em",
+        textShadow: "0 4px 24px rgba(0,0,0,0.6)",
+        animation: "ilwirVsFlourish 900ms ease-out forwards",
+      }}
+    >
+      vs
+    </span>
+  );
+}
+
+/** Static shine sweep over children (e.g. FULL TIME). One-shot, keyed
+ *  by `trigger`. Reduced-motion → children only, no sweep. */
+export function ArenaShineText({
+  children,
+  reducedMotion,
+  trigger,
+}: {
+  children: React.ReactNode;
+  reducedMotion: boolean;
+  trigger: number | string;
+}) {
+  return (
+    <span className="relative inline-block overflow-hidden">
+      {children}
+      {!reducedMotion && (
+        <span
+          aria-hidden
+          key={`shine-${trigger}`}
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.65) 50%, transparent 70%)",
+            mixBlendMode: "overlay",
+            animation: "ilwirShineSweep 1200ms ease-out 120ms forwards",
+          }}
+        />
+      )}
+    </span>
+  );
+}
+
+/** One-shot rising "whoosh" for the MATCH ON ignition. Silent if
+ *  volume <= 0. ~380ms. */
+export function fireIgnitionWhoosh(volume = 0.5): void {
+  const ac = ensureAC();
+  if (!ac || volume <= 0) return;
+  const now = ac.currentTime;
+  const dur = 0.38;
+  // Noise buffer for the whoosh body.
+  const buf = ac.createBuffer(1, Math.max(1, Math.floor(ac.sampleRate * dur)), ac.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  const bp = ac.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(300, now);
+  bp.frequency.exponentialRampToValueAtTime(2400, now + dur);
+  bp.Q.value = 0.9;
+  const g = ac.createGain();
+  const peak = Math.max(0, Math.min(1, volume)) * 0.45;
+  g.gain.setValueAtTime(0, now);
+  g.gain.linearRampToValueAtTime(peak, now + 0.05);
+  g.gain.linearRampToValueAtTime(0, now + dur);
+  src.connect(bp).connect(g).connect(ac.destination);
+  src.start(now);
+  src.stop(now + dur + 0.02);
+}
+
+/** MATCH ON ignition — accent-color iris/wipe from center, one-shot on
+ *  transitions to running. Fires whoosh once via Web Audio. Reduced-
+ *  motion → no wipe. Muted / soundOn=false → silent. */
+export function ArenaIgnitionWipe({
+  triggerKey,
+  color,
+  reducedMotion,
+  soundOn,
+  volume,
+}: {
+  /** Any stable value that changes exactly once per ignition (e.g. game_number when transitioning to running). */
+  triggerKey: number | string | null;
+  color: string;
+  reducedMotion: boolean;
+  soundOn: boolean;
+  volume: number;
+}) {
+  const firedRef = useRef<string | number | null>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (triggerKey == null) return;
+    if (firedRef.current === triggerKey) return;
+    firedRef.current = triggerKey;
+    if (soundOn && volume > 0) {
+      try { fireIgnitionWhoosh(volume); } catch { /* */ }
+    }
+    if (reducedMotion) return;
+    setVisible(true);
+    const t = window.setTimeout(() => setVisible(false), 460);
+    return () => window.clearTimeout(t);
+  }, [triggerKey, soundOn, volume, reducedMotion]);
+  if (!visible) return null;
+  return (
+    <div
+      aria-hidden
+      key={`ign-${triggerKey}`}
+      className="pointer-events-none fixed inset-0 z-[70]"
+      style={{
+        background: `radial-gradient(circle at 50% 50%, ${color}66 0%, ${color}22 30%, ${color}00 65%)`,
+        animation: "ilwirIgnitionIris 420ms ease-out forwards",
+      }}
+    />
+  );
+}
+
+/** Static engraved final-score trophy plate. Renders on FULL TIME.
+ *  No animation. Golden sessions get a warmer gradient + ring. */
+export function ArenaFinalEngraving({
+  leftLabel,
+  rightLabel,
+  leftScore,
+  rightScore,
+  prestige,
+  isGolden = false,
+}: {
+  leftLabel: string;
+  rightLabel: string;
+  leftScore: number | string;
+  rightScore: number | string;
+  prestige?: string | null;
+  isGolden?: boolean;
+}) {
+  const gold = isGolden;
+  return (
+    <div
+      role="group"
+      aria-label={`Final score. ${leftLabel} ${leftScore}, ${rightLabel} ${rightScore}.`}
+      className="mx-auto mt-3 max-w-[min(92vw,720px)] rounded-2xl px-6 py-5 text-center"
+      style={{
+        background: gold
+          ? "linear-gradient(180deg, rgba(250,204,21,0.18) 0%, rgba(0,0,0,0.55) 100%)"
+          : "linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(0,0,0,0.55) 100%)",
+        boxShadow: gold
+          ? "inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -1px 0 rgba(0,0,0,0.55), 0 0 0 1px rgba(250,204,21,0.45)"
+          : "inset 0 1px 0 rgba(255,255,255,0.15), inset 0 -1px 0 rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.10)",
+      }}
+    >
+      <div className="text-[10px] font-bold uppercase tracking-[0.32em] text-white/60">
+        {gold ? "Golden Session · Full Time" : "Full Time"}
+      </div>
+      <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-baseline gap-3">
+        <div className="truncate text-right font-display text-sm font-bold uppercase tracking-[0.22em] text-white/85">
+          {leftLabel}
+        </div>
+        <div
+          className="font-mono font-black tabular-nums leading-none text-white"
+          style={{
+            fontSize: "clamp(28px, 5vw, 56px)",
+            textShadow: gold
+              ? "0 2px 0 rgba(0,0,0,0.6), 0 0 24px rgba(250,204,21,0.55)"
+              : "0 2px 0 rgba(0,0,0,0.6)",
+          }}
+        >
+          {leftScore} <span className="mx-1 text-white/50">–</span> {rightScore}
+        </div>
+        <div className="truncate text-left font-display text-sm font-bold uppercase tracking-[0.22em] text-white/85">
+          {rightLabel}
+        </div>
+      </div>
+      {prestige ? (
+        <div className="mt-2 font-display text-xs italic text-white/70">{prestige}</div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Pillar-tagged between-games rotator. Only shown when status is
+ *  idle/ended — NEVER during live play. Rotates by game_number (seeded)
+ *  so mirrored displays stay in sync. Cross-fade only, never a ticker. */
+export function ArenaPillarQuote({
+  gameNumber,
+  status,
+  reducedMotion,
+}: {
+  gameNumber: number;
+  status: string;
+  reducedMotion: boolean;
+}) {
+  const show = status === "idle" || status === "ended" || status === "paused";
+  const lastPillarRef = useRef<IlwirPillar | null>(null);
+  const q = useMemo(() => {
+    const picked = pickIlwirPillarQuote(gameNumber, lastPillarRef.current);
+    lastPillarRef.current = picked.pillar;
+    return picked;
+  }, [gameNumber]);
+  if (!show) return null;
+  return (
+    <div
+      key={`pq-${gameNumber}-${q.pillar}`}
+      className="col-span-full flex flex-col items-center gap-1.5"
+      role="status"
+      aria-live="polite"
+      style={{
+        animation: reducedMotion ? undefined : "ilwirTeamEntranceLeft 300ms ease-out both",
+      }}
+    >
+      <span
+        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-white/75"
+        aria-label={`ILWIR pillar: ${q.pillar}`}
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-white/70" aria-hidden />
+        {q.pillar}
+      </span>
+      <p className="max-w-2xl text-center font-display text-sm font-semibold text-white/85 sm:text-base">
+        {q.line}
+      </p>
+      {q.sub ? (
+        <p className="max-w-2xl text-center font-display text-[11px] italic text-white/55 sm:text-xs">
+          {q.sub}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
