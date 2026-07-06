@@ -1515,7 +1515,10 @@ function CancelView({
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't cancel"),
+    onError: (e: any) => {
+      console.error("[manage-session] cancel error", e);
+      toast.error("Couldn't cancel the session", { description: "Please try again." });
+    },
   });
 
   const reasons = useMemo(
