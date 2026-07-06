@@ -252,6 +252,7 @@ import { Route as SessionsSessionIdArenaRouteImport } from './routes/sessions_.$
 import { Route as SessionsNewPinRouteImport } from './routes/sessions.new.pin'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
+import { Route as ProductSlugReviewsRouteImport } from './routes/product.$slug.reviews'
 import { Route as MatchMatchIdVerifyRouteImport } from './routes/match.$matchId.verify'
 import { Route as MatchMatchIdScanAuditRouteImport } from './routes/match.$matchId.scan-audit'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
@@ -1588,6 +1589,11 @@ const SessionsSessionIdCheckinRoute =
     path: '/checkin',
     getParentRoute: () => SessionsSessionIdRoute,
   } as any)
+const ProductSlugReviewsRoute = ProductSlugReviewsRouteImport.update({
+  id: '/product/$slug/reviews',
+  path: '/product/$slug/reviews',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MatchMatchIdVerifyRoute = MatchMatchIdVerifyRouteImport.update({
   id: '/match/$matchId/verify',
   path: '/match/$matchId/verify',
@@ -2365,6 +2371,7 @@ export interface FileRoutesByFullPath {
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
+  '/product/$slug/reviews': typeof ProductSlugReviewsRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
@@ -2698,6 +2705,7 @@ export interface FileRoutesByTo {
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
+  '/product/$slug/reviews': typeof ProductSlugReviewsRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
@@ -3038,6 +3046,7 @@ export interface FileRoutesById {
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
+  '/product/$slug/reviews': typeof ProductSlugReviewsRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
@@ -3377,6 +3386,7 @@ export interface FileRouteTypes {
     | '/lovable/email/suppression'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
+    | '/product/$slug/reviews'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
     | '/sessions/new/pin'
@@ -3710,6 +3720,7 @@ export interface FileRouteTypes {
     | '/lovable/email/suppression'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
+    | '/product/$slug/reviews'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
     | '/sessions/new/pin'
@@ -4049,6 +4060,7 @@ export interface FileRouteTypes {
     | '/lovable/email/suppression'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
+    | '/product/$slug/reviews'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
     | '/sessions/new/pin'
@@ -4245,6 +4257,7 @@ export interface RootRouteChildren {
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   MatchMatchIdScanAuditRoute: typeof MatchMatchIdScanAuditRoute
   MatchMatchIdVerifyRoute: typeof MatchMatchIdVerifyRoute
+  ProductSlugReviewsRoute: typeof ProductSlugReviewsRoute
   SessionsSessionIdArenaRoute: typeof SessionsSessionIdArenaRoute
   SessionsSessionIdChatRoute: typeof SessionsSessionIdChatRoute
   SessionsSessionIdHostRoute: typeof SessionsSessionIdHostRoute
@@ -5998,6 +6011,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdCheckinRouteImport
       parentRoute: typeof SessionsSessionIdRoute
     }
+    '/product/$slug/reviews': {
+      id: '/product/$slug/reviews'
+      path: '/product/$slug/reviews'
+      fullPath: '/product/$slug/reviews'
+      preLoaderRoute: typeof ProductSlugReviewsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/match/$matchId/verify': {
       id: '/match/$matchId/verify'
       path: '/match/$matchId/verify'
@@ -7383,6 +7403,7 @@ const rootRouteChildren: RootRouteChildren = {
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   MatchMatchIdScanAuditRoute: MatchMatchIdScanAuditRoute,
   MatchMatchIdVerifyRoute: MatchMatchIdVerifyRoute,
+  ProductSlugReviewsRoute: ProductSlugReviewsRoute,
   SessionsSessionIdArenaRoute: SessionsSessionIdArenaRoute,
   SessionsSessionIdChatRoute: SessionsSessionIdChatRoute,
   SessionsSessionIdHostRoute: SessionsSessionIdHostRoute,
