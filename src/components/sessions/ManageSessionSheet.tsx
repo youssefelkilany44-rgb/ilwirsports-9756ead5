@@ -880,7 +880,7 @@ function UnifiedEditorView({
         >
           <p className="font-semibold text-destructive">Couldn't save your changes</p>
           <p className="mt-1 text-mist">
-            {(mut.error as any)?.message ?? "The server didn't accept the update."}
+            {friendlyError(mut.error, "save your changes").description}
             {" "}Your draft is preserved.
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -1985,17 +1985,24 @@ function AccessView({
 
   function humanizeError(e: any): string {
     const raw = String(e?.message ?? e ?? "").trim();
-    if (!raw) return "Something went wrong.";
+    console.error("[manage-session] humanizeError raw:", raw, e);
+    if (!raw) return friendlyError(e).description;
     if (/row-level security|violates row-level|permission denied|not authorized|Forbidden/i.test(raw)) {
       if (/club/i.test(raw)) return "You don't have permission to post to that club (owner or admin required).";
       if (/manual-payments|payment_qr|storage/i.test(raw)) return "Payment QR upload was rejected. Only images uploaded here are accepted.";
       return "You don't have permission to perform this action.";
     }
-    if (/only clubs you own or admin/i.test(raw)) return raw;
-    if (/currency .* not supported/i.test(raw)) return raw;
-    if (/Payment QR must be uploaded/i.test(raw)) return raw;
-    return raw;
+    // Only the following curated messages are safe to surface verbatim.
+    if (/^only clubs you own or admin/i.test(raw)) return raw;
+    if (/^currency .* not supported/i.test(raw)) return raw;
+    if (/^Payment QR must be uploaded/i.test(raw)) return raw;
+    if (/^Pick a club/i.test(raw)) return raw;
+    if (/^Sign in required/i.test(raw)) return raw;
+    if (/^Could not sign upload/i.test(raw)) return raw;
+    // Anything else — hide raw DB/server text behind friendly copy.
+    return friendlyError(e).description;
   }
+
 
   async function uploadQr(file: File) {
     setQrError(null);

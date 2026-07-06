@@ -240,7 +240,11 @@ function SessionDetailPageInner() {
           qc.invalidateQueries({ queryKey: ["session", sessionId] });
         }
       } catch (e: any) {
-        if (!cancel) toast.error(e.message ?? "Invalid invite");
+        console.error("[session-detail] redeem invite failed", e);
+        if (!cancel) {
+          const f = friendlyError(e, "accept this invite");
+          toast.error(f.title, { description: f.description });
+        }
       }
     })();
     return () => {
@@ -687,9 +691,9 @@ function SessionDetailPageInner() {
             "This is a private session. Ask the host for an invite link to join.",
         });
       } else {
-        toast.error("Could not join session", {
-          description: e?.message || "Something went wrong while joining. Please try again.",
-        });
+        console.error("[session-detail] join failed", e);
+        const f = friendlyError(e, "join this session");
+        toast.error(f.title, { description: f.description });
       }
     } finally {
       setActing(false);
@@ -706,7 +710,9 @@ function SessionDetailPageInner() {
       });
       qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
     } catch (e: any) {
-      toast.error(e.message ?? "Could not send request");
+      console.error("[session-detail] request access failed", e);
+      const f = friendlyError(e, "send this request");
+      toast.error(f.title, { description: f.description });
     } finally {
       setActing(false);
     }
@@ -726,11 +732,13 @@ function SessionDetailPageInner() {
       qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
       qc.invalidateQueries({ queryKey: ["my-access-requests"] });
     } catch (e: any) {
+      console.error("[session-detail] cancel access request failed", e);
       // Rollback on failure.
       if (prev !== undefined) {
         qc.setQueryData(["my-access-request", sessionId, me?.id], prev);
       }
-      toast.error(e.message ?? "Could not withdraw request");
+      const f = friendlyError(e, "withdraw this request");
+      toast.error(f.title, { description: f.description });
     } finally {
       setActing(false);
     }
@@ -751,8 +759,10 @@ function SessionDetailPageInner() {
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
       navigate({ to: "/sessions" });
     } catch (e: any) {
+      console.error("[session-detail] leave failed", e);
       if (prev) qc.setQueryData(["session", sessionId], prev);
-      toast.error(e.message);
+      const f = friendlyError(e, "leave this session");
+      toast.error(f.title, { description: f.description });
     } finally {
       setActing(false);
     }
@@ -766,7 +776,9 @@ function SessionDetailPageInner() {
       toast.success("Session cancelled");
       navigate({ to: "/sessions" });
     } catch (e: any) {
-      toast.error(e.message);
+      console.error("[session-detail] cancel session failed", e);
+      const f = friendlyError(e, "cancel this session");
+      toast.error(f.title, { description: f.description });
     } finally {
       setActing(false);
     }
