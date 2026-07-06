@@ -277,11 +277,22 @@ export const getStaffOrderDetail = createServerFn({ method: "POST" })
 
     const { data: order } = await supabaseAdmin
       .from("orders")
-      .select("id, status, total_cents, currency, user_id, provider_ref, created_at")
+      .select("id, status, total_cents, currency, user_id, created_at")
       .eq("id", data.orderId)
       .maybeSingle();
 
-    const providerRef = (order as any)?.provider_ref ?? null;
+    // orders no longer stores provider_ref directly. Fall back to the
+    // associated payments row (created for this order) to look up the
+    // provider reference used by HitPay webhook events.
+    let providerRef: string | null = null;
+    const { data: pay } = await supabaseAdmin
+      .from("payments")
+      .select("provider_ref")
+      .eq("order_id", data.orderId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    providerRef = ((pay as any)?.provider_ref as string | null) ?? null;
     let events: any[] = [];
     if (providerRef) {
       const { data: ev } = await supabaseAdmin
