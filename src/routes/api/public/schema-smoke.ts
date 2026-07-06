@@ -32,19 +32,17 @@ async function runChecks(): Promise<Check[]> {
   // The query must be cheap AND must reference every "sensitive" column
   // on the target table so a phantom-column or missing-grant regression
   // surfaces immediately.
+  // Anon-safe probes only — every check MUST succeed under the anon key.
+  // Auth-only tables (memberships, reports, session_call_attempts, ...) are
+  // covered by the phantom-column scanner (`npm run audit:schema-refs`) and
+  // the DB grants audit (`npm run audit:db-access`).
   const probes: Array<[string, () => PromiseLike<{ error: { message: string } | null }>]> = [
-    // Home store carousel → products (missing anon GRANT SELECT)
-    ["products.anon_select", () => sb.from("products").select("id,slug,name,price_cents").limit(1)],
+    // Home store carousel → products (regressed twice: missing anon GRANT, then phantom `name` col)
+    ["products.anon_select", () => sb.from("products").select("id,slug,title,price_cents").limit(1)],
     // Home MVP count → tournament_matches (missing anon GRANT SELECT)
     ["tournament_matches.anon_select", () => sb.from("tournament_matches").select("id").limit(1)],
-    // Session RSVP + wrap-up need display_tier on profiles
+    // Public profile lookups need display_tier (was `tier`)
     ["profiles.display_tier", () => sb.from("profiles").select("id,display_name,avatar_url,display_tier").limit(1)],
-    // Admin AI Calls history — was querying phantom `transcript`
-    ["session_call_attempts.core_cols", () => sb.from("session_call_attempts").select("id,session_id,status,created_at").limit(1)],
-    // Staff surface — memberships.period_end (previously called current_period_end)
-    ["memberships.period_end", () => sb.from("memberships").select("user_id,status,period_end").limit(1)],
-    // Reports.target_id (previously reported_user_id)
-    ["reports.target_id", () => sb.from("reports").select("id,target_type,target_id").limit(1)],
     // Public leagues + reserved_slugs (recently granted TO anon)
     ["leagues.anon_select", () => sb.from("leagues").select("id,slug").limit(1)],
     ["reserved_slugs.anon_select", () => sb.from("reserved_slugs").select("slug").limit(1)],
