@@ -409,9 +409,20 @@ function StaffArenaPage() {
           role="timer"
           aria-atomic="true"
           aria-label={`Time remaining ${fmt(remaining)}`}
-          className="flex flex-col items-center justify-center gap-3 font-black tabular-nums leading-none tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 rounded-3xl px-4 py-2"
+          className="relative flex flex-col items-center justify-center gap-3 font-black tabular-nums leading-none tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 rounded-3xl px-4 py-2"
         >
+          {/* Static ghosted ILWIR monogram behind the clock. */}
+          <ArenaMonogram />
           <ArenaDigits seconds={remaining} />
+          {/* Pillar-tagged rotator — only when NOT running (HARD RULE:
+              nothing rotates during live play). Seeded by game number. */}
+          {!running && (
+            <ArenaPillarQuote
+              gameNumber={s.game}
+              status="idle"
+              reducedMotion={false}
+            />
+          )}
           <div className="flex items-center gap-2">
             {running ? (
               <button
