@@ -53,14 +53,13 @@ export const listMyDropoutSessions = createServerFn({ method: "POST" })
         session_status: r.session.status,
         start_at: r.session.start_at,
         end_at: r.session.end_at,
-        my_status: r.status as "left" | "kicked" | "cancelled",
+        my_status: r.status as "left" | "kicked",
         updated_at: r.moderated_at ?? r.joined_at,
       }));
 
     const counts = {
       left: rows.filter((r) => r.my_status === "left").length,
       kicked: rows.filter((r) => r.my_status === "kicked").length,
-      cancelled: rows.filter((r) => r.my_status === "cancelled").length,
       total: rows.length,
     };
     return { rows, counts };
