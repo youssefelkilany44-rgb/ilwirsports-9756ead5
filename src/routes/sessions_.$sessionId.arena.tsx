@@ -50,7 +50,16 @@ import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
 import { brandedUrl } from "@/lib/routes";
 import { ShareLinkPreviewModal } from "@/components/share/ShareLinkPreviewModal";
 import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
-import { fmt, ensureAC, fireBuzzer, ArenaDigits } from "@/lib/arena-engine";
+import {
+  fmt,
+  ensureAC,
+  fireBuzzer,
+  fireCountdownBeep,
+  ArenaDigits,
+  ArenaCountdown,
+  ArenaTeamName,
+  ArenaScoreNumber,
+} from "@/lib/arena-engine";
 import { ArenaOfflineReadiness } from "@/components/arena/ArenaOfflineReadiness";
 
 /** Short relative label ("3s ago" / "2m ago" / "1h ago") for offline UX. */
