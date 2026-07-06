@@ -248,9 +248,17 @@ function StaffArenaPage() {
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-3xl p-3 sm:p-5 xl:p-7 ring-1 ring-white/10"
-      style={{ background: `linear-gradient(180deg, ${color}22, ${color}0a)` }}
+      className="flex min-w-0 flex-col items-center justify-center gap-2 rounded-3xl p-3 sm:p-5 xl:p-7 ring-1 ring-white/10"
+      style={{
+        background: `linear-gradient(180deg, ${color}22, ${color}0a)`,
+        // Container query context: the shared ArenaScoreNumber sizes itself
+        // against THIS column so a 3-digit score can never overflow into
+        // the center clock — no matter how narrow the cell gets.
+        containerType: "inline-size",
+      }}
     >
+      {/* Name row — editable input on top, degraded display below matches
+          the session Arena for pixel-parity between the two arenas. */}
       <input
         aria-label={`${side} team name`}
         value={name}
@@ -260,12 +268,8 @@ function StaffArenaPage() {
         className="w-full bg-transparent text-center text-[clamp(14px,2.2vw,22px)] font-bold uppercase tracking-[0.24em] text-white/90 outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-md"
         maxLength={16}
       />
-      <div
-        className="tabular-nums font-black text-white"
-        style={{ fontSize: "clamp(48px, min(16vw, 24vh), 320px)", color, textShadow: "0 6px 40px rgba(0,0,0,.6)" }}
-      >
-        {score}
-      </div>
+      <ArenaTeamName name={name} color={color} />
+      <ArenaScoreNumber value={score} />
       <div role="group" aria-label={`${name} score controls`} className="flex items-center gap-2">
         <button
           type="button"
@@ -294,6 +298,7 @@ function StaffArenaPage() {
       </div>
     </div>
   );
+
 
   return (
     <div
