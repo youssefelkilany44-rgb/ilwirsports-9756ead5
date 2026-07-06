@@ -66,6 +66,7 @@ import { logManageSession, installManageSessionHydrationProbe } from "@/lib/debu
 import { useAuthReady } from "@/hooks/use-user-id";
 
 import type { SessionLite } from "@/components/sessions/manage-session-types";
+import { resolveVenueCity } from "@/lib/venue-display";
 import {
   type SessionDraft,
   type SessionDraftSnapshot,
@@ -311,6 +312,9 @@ function MenuView({
       ];
       logManageSession(session.id, "cache:invalidate", { keys });
       await Promise.all(keys.map((k) => qc.invalidateQueries({ queryKey: k as any })));
+      // Refetch canonical session detail so any stale venue_city / status /
+      // joins_locked value derived from the server join updates immediately.
+      await qc.refetchQueries({ queryKey: ["session", session.id] });
       await qc.refetchQueries({ queryKey: ["host-dashboard", session.id] });
     },
     onError: (e: any, _vars, ctx) => {
@@ -460,8 +464,34 @@ function MenuView({
     },
   ];
 
+  const venueCity = resolveVenueCity(session as any);
+
   return (
-    <ul className="space-y-2">
+    <>
+      {(session.venue_name || venueCity.city) && (
+        <div className="mb-2 flex items-center gap-2 rounded-2xl border border-border/60 bg-card/40 px-3 py-2 text-[12px] text-mist">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-glow" />
+          <span className="min-w-0 flex-1 truncate">
+            <span className="text-pearl">{session.venue_name || "Venue TBD"}</span>
+            {venueCity.city && venueCity.city !== session.venue_name ? (
+              <span className="text-mist"> · {venueCity.city}</span>
+            ) : null}
+          </span>
+          {venueCity.source === "address" || venueCity.source === "name" ? (
+            <span
+              className="rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200"
+              title={
+                venueCity.source === "address"
+                  ? "City inferred from address — link a venue to set the exact city."
+                  : "City unavailable — showing venue name."
+              }
+            >
+              {venueCity.source === "address" ? "From address" : "No city"}
+            </span>
+          ) : null}
+        </div>
+      )}
+      <ul className="space-y-2">
       {items.map((item) => {
         const Icon = item.icon;
         const danger = item.tone === "danger";
@@ -509,6 +539,7 @@ function MenuView({
         );
       })}
     </ul>
+    </>
   );
 }
 
