@@ -95,6 +95,11 @@ export function PromoBanner() {
         {banner.link_url && (
           <a
             href={banner.link_url}
+            onClick={() => {
+              try {
+                logEvent({ data: { banner_id: banner.id, event: "click" } });
+              } catch { /* noop */ }
+            }}
             className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
           >
             {banner.link_label ?? "See more"}
