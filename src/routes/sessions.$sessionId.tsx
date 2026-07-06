@@ -732,11 +732,13 @@ function SessionDetailPageInner() {
       qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
       qc.invalidateQueries({ queryKey: ["my-access-requests"] });
     } catch (e: any) {
+      console.error("[session-detail] cancel access request failed", e);
       // Rollback on failure.
       if (prev !== undefined) {
         qc.setQueryData(["my-access-request", sessionId, me?.id], prev);
       }
-      toast.error(e.message ?? "Could not withdraw request");
+      const f = friendlyError(e, "withdraw this request");
+      toast.error(f.title, { description: f.description });
     } finally {
       setActing(false);
     }
