@@ -501,7 +501,7 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       const profile = profileMap.get(s.user_id) ?? { display_name: null, username: null, city: null };
       push({
         id: `sus:${s.id}`,
-        ts: s.created_at,
+        ts: s.suspended_at,
         source: "user_suspensions",
         action: s.lifted_at ? "Suspension lifted" : "Suspension applied",
         user_id: s.user_id,
