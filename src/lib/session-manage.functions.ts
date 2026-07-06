@@ -12,6 +12,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { LOCK_REASONS } from "@/lib/session-lock-copy";
 
 
+const HOST_SESSION_SELECT =
+  "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_id, venue_name, venue_address, venue_city, venue_type, lat, lng, description, min_skill, joins_locked, status, game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access";
+
 type Priority = "low" | "medium" | "high";
 type Change = {
   field: string;
@@ -21,17 +24,49 @@ type Change = {
   priority: Priority;
 };
 
+function hostGuardMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (message === "Not the host") return "Only the session host can manage joins.";
+  if (message === "Session not found") return "This session is no longer available.";
+  return message || "Could not verify host access.";
+}
+
 async function assertHost(supabase: any, userId: string, sessionId: string) {
   const { data, error } = await supabase
     .from("sessions")
-    .select(
-      "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_id, venue_name, venue_address, venue_city, venue_type, lat, lng, description, min_skill, joins_locked, status, game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access",
-    )
+    .select(HOST_SESSION_SELECT)
     .eq("id", sessionId)
-    .single();
-  if (error || !data) throw new Error("Session not found");
-  if (data.host_id !== userId) throw new Error("Not the host");
-  return data;
+    .maybeSingle();
+
+  let row = data;
+
+  // Host actions must not fail closed just because the caller-scoped read hit
+  // a transient RLS/session visibility race. Re-read with the trusted server
+  // client, then still enforce `host_id === userId` before returning anything.
+  if (error || !row) {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: adminRow, error: adminError } = await supabaseAdmin
+        .from("sessions")
+        .select(HOST_SESSION_SELECT)
+        .eq("id", sessionId)
+        .maybeSingle();
+      if (adminError) throw adminError;
+      row = adminRow as typeof data;
+    } catch (fallbackError) {
+      console.error("[session-manage] host assertion fallback failed", {
+        sessionId,
+        userId,
+        scopedError: error?.message ?? null,
+        fallbackError:
+          fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
+      });
+    }
+  }
+
+  if (!row) throw new Error("Session not found");
+  if (row.host_id !== userId) throw new Error("Not the host");
+  return row;
 }
 
 function fmtTime(iso: string | null | undefined) {
@@ -698,46 +733,89 @@ export const toggleSessionJoinLock = createServerFn({ method: "POST" })
   .inputValidator((d: z.infer<typeof LockInput>) => LockInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const current = await assertHost(supabase, userId, data.session_id);
+    let current: Awaited<ReturnType<typeof assertHost>>;
+    try {
+      current = await assertHost(supabase, userId, data.session_id);
+    } catch (error) {
+      console.warn("[session-lock] host guard blocked toggle", {
+        sessionId: data.session_id,
+        userId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return {
+        ok: false,
+        error: "HOST_GUARD_FAILED",
+        message: hostGuardMessage(error),
+        locked: null as boolean | null,
+      };
+    }
     if (current.joins_locked === data.locked) {
-      return { ok: true, unchanged: true };
+      return { ok: true, unchanged: true, locked: current.joins_locked as boolean };
     }
     const { error } = await supabase
       .from("sessions")
       .update({ joins_locked: data.locked })
-      .eq("id", data.session_id);
-    if (error) throw new Error(error.message);
+      .eq("id", data.session_id)
+      .eq("host_id", userId);
+    if (error) {
+      console.error("[session-lock] update failed", {
+        sessionId: data.session_id,
+        userId,
+        error: error.message,
+      });
+      return {
+        ok: false,
+        error: "UPDATE_FAILED",
+        message: "Couldn't update joins. Please try again.",
+        locked: current.joins_locked as boolean,
+      };
+    }
 
     const summary = data.locked
       ? "Joins are now closed. Squad finalized."
       : "New spots just opened.";
     const heading = data.locked ? "SQUAD LOCKED" : "JOINS REOPENED";
-    await postSystemMessage(
-      supabase,
-      data.session_id,
-      userId,
-      `${heading}\n${summary}`,
-    );
+    try {
+      await postSystemMessage(
+        supabase,
+        data.session_id,
+        userId,
+        `${heading}\n${summary}`,
+      );
 
-    await supabase.from("session_change_log").insert({
-      session_id: data.session_id,
-      actor_id: userId,
-      field: "joins_locked",
-      prev_value: String(current.joins_locked),
-      new_value: String(data.locked),
-      summary,
-      priority: "medium",
-    });
+      await supabase.from("session_change_log").insert({
+        session_id: data.session_id,
+        actor_id: userId,
+        field: "joins_locked",
+        prev_value: String(current.joins_locked),
+        new_value: String(data.locked),
+        summary,
+        priority: "medium",
+      });
 
-    await notifyParticipants(supabase, data.session_id, userId, {
-      type: data.locked ? "session_locked" : "session_reopened",
-      title: `${current.title}`,
-      body: summary,
-      priority: 6,
-      dedupKey: `session-lock:${data.session_id}:${data.locked ? "lock" : "open"}`,
-    });
+      await notifyParticipants(supabase, data.session_id, userId, {
+        type: data.locked ? "session_locked" : "session_reopened",
+        title: `${current.title}`,
+        body: summary,
+        priority: 6,
+        dedupKey: `session-lock:${data.session_id}:${data.locked ? "lock" : "open"}`,
+      });
+    } catch (sideEffectError) {
+      // The server-applied output is the sessions.joins_locked update above.
+      // Chat/history/notification side-effects must not turn a successful
+      // lock into a client rollback or blank-screen error.
+      console.error("[session-lock] side effects failed after lock update", {
+        sessionId: data.session_id,
+        userId,
+        locked: data.locked,
+        error:
+          sideEffectError instanceof Error
+            ? sideEffectError.message
+            : String(sideEffectError),
+      });
+    }
 
-    return { ok: true };
+    return { ok: true, locked: data.locked };
   });
 
 // ============================================================================
