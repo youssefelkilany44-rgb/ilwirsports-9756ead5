@@ -22,12 +22,17 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import type { Database } from "@/integrations/supabase/types";
 
 import { getArenaSportConfig } from "@/lib/arena-sport-config";
 
-type Sb = any;
+type Sb = SupabaseClient<Database>;
+type MatchStateUpdate = Database["public"]["Tables"]["session_match_state"]["Update"];
+type GameLogUpdate = Database["public"]["Tables"]["session_game_log"]["Update"];
+type MembershipStatus = Database["public"]["Enums"]["membership_status"];
 
 async function loadSessionMeta(
   supabase: Sb,
@@ -69,7 +74,7 @@ async function loadSessionMeta(
       .from("memberships")
       .select("tier,status")
       .eq("user_id", (s as any).host_id)
-      .in("status", ["active", "trialing", "grace"])
+      .in("status", ["active"] as const satisfies readonly MembershipStatus[])
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -145,12 +150,12 @@ export const setArenaConfig = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     const isPro = hostHasProArena(meta, data.session_id);
     await ensureStateRow(supabase, data.session_id, userId);
 
-    const patch: Record<string, any> = { updated_by: userId, updated_at: new Date().toISOString() };
+    const patch: MatchStateUpdate = { updated_by: userId, updated_at: new Date().toISOString() };
 
     if (typeof data.duration_seconds === "number") patch.duration_seconds = data.duration_seconds;
 
@@ -213,7 +218,7 @@ export const startClock = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await ensureStateRow(supabase, data.session_id, userId);
     const { data: cur } = await supabase
       .from("session_match_state")
@@ -221,7 +226,7 @@ export const startClock = createServerFn({ method: "POST" })
       .eq("session_id", data.session_id)
       .maybeSingle();
     const fromIdle = !cur || cur.status === "idle" || cur.status === "ended";
-    const patch: Record<string, any> = {
+    const patch: MatchStateUpdate = {
       status: "running",
       started_at_ms: data.clientNowMs,
       updated_by: userId,
@@ -254,7 +259,7 @@ export const pauseClock = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await ensureStateRow(supabase, data.session_id, userId);
     const { data: cur } = await supabase
       .from("session_match_state")
@@ -299,7 +304,7 @@ export const resumeClock = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const { data: cur } = await supabase
       .from("session_match_state")
       .select("started_at_ms,accumulated_paused_ms,status")
@@ -333,7 +338,7 @@ export const resetClock = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const { error } = await supabase
       .from("session_match_state")
       .update({
@@ -361,7 +366,7 @@ export const adjustScore = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const col = data.side === "left" ? "left_score" : "right_score";
     const { data: cur } = await supabase
       .from("session_match_state")
@@ -375,7 +380,7 @@ export const adjustScore = createServerFn({ method: "POST" })
         [col]: next,
         updated_by: userId,
         updated_at: new Date().toISOString(),
-      })
+      } as MatchStateUpdate)
       .eq("session_id", data.session_id);
     if (error) throw error;
     return { ok: true, score: next };
@@ -395,7 +400,7 @@ export const endGameAndRotate = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await ensureStateRow(supabase, data.session_id, userId);
     const { data: cur } = await supabase
       .from("session_match_state")
@@ -439,7 +444,7 @@ export const endGameAndRotate = createServerFn({ method: "POST" })
     // Resolve next teams (King Stay default: winner stays its side).
     const meta = await loadSessionMeta(supabase, data.session_id);
     const isPro = hostHasProArena(meta, data.session_id);
-    const patch: Record<string, any> = {
+    const patch: MatchStateUpdate = {
       status: "idle",
       started_at_ms: null,
       accumulated_paused_ms: 0,
@@ -506,7 +511,7 @@ export const appointScorekeeper = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
     if (!hostHasProArena(meta, data.session_id)) {
@@ -554,7 +559,7 @@ export const removeScorekeeper = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
     const { error } = await supabase
@@ -573,7 +578,7 @@ export const getArenaState = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     const isHost = meta.host_id === userId;
 
@@ -652,7 +657,7 @@ export const getArenaState = createServerFn({ method: "POST" })
         .from("memberships")
         .select("tier,status")
         .eq("user_id", userId)
-        .in("status", ["active", "trialing", "grace"])
+        .in("status", ["active"] as const satisfies readonly MembershipStatus[])
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -722,7 +727,7 @@ export const startProArenaTrial = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
     if (hasPerk(meta.host_tier, "arena.proMode")) {
@@ -764,7 +769,7 @@ export const recordGoal = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await ensureStateRow(supabase, data.session_id, userId);
     const meta = await loadSessionMeta(supabase, data.session_id);
     const isPro = hostHasProArena(meta, data.session_id);
@@ -800,7 +805,7 @@ export const recordGoal = createServerFn({ method: "POST" })
     const next = Number((cur as any)[col] ?? 0) + 1;
     const { error: updErr } = await supabase
       .from("session_match_state")
-      .update({ [col]: next, updated_by: userId, updated_at: new Date().toISOString() })
+      .update({ [col]: next, updated_by: userId, updated_at: new Date().toISOString() } as MatchStateUpdate)
       .eq("session_id", data.session_id);
     if (updErr) throw updErr;
     return { ok: true, score: next, isPro };
@@ -816,7 +821,7 @@ export const undoLastGoal = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     await ensureStateRow(supabase, data.session_id, userId);
     const { data: cur } = await supabase
       .from("session_match_state")
@@ -844,7 +849,7 @@ export const undoLastGoal = createServerFn({ method: "POST" })
     const next = Math.max(0, Number((cur as any)[col] ?? 0) - 1);
     const { error } = await supabase
       .from("session_match_state")
-      .update({ [col]: next, updated_by: userId, updated_at: new Date().toISOString() })
+      .update({ [col]: next, updated_by: userId, updated_at: new Date().toISOString() } as MatchStateUpdate)
       .eq("session_id", data.session_id);
     if (error) throw error;
     return { ok: true, score: next };
@@ -861,7 +866,7 @@ export const setGameMvp = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase } = context as any;
+    const { supabase } = context;
     const { error } = await supabase
       .from("session_game_log")
       .update({ mvp_user_id: data.mvp_user_id })
@@ -882,7 +887,7 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
 
@@ -987,6 +992,7 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
           session_id: data.session_id,
           user_id: uid,
           awarded_by: userId,
+          category: "mvp",
         });
       } catch {/* unique conflict ok */}
     }
@@ -1006,7 +1012,6 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
               .from("flex_matches")
               .update({
                 status: "completed",
-                completed_at: new Date().toISOString(),
               })
               .eq("id", meta.flex_match_id);
           }
@@ -1252,7 +1257,7 @@ export const getArenaMatchRecords = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase } = context as any;
+    const { supabase } = context;
 
     const [{ data: games }, { data: goals }, { data: state }, { data: members }, { data: teams }] = await Promise.all([
       supabase
@@ -1402,7 +1407,7 @@ export const editGameRecord = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
     const { data: state } = await supabase
@@ -1420,7 +1425,7 @@ export const editGameRecord = createServerFn({ method: "POST" })
       .eq("game_number", data.game_number)
       .maybeSingle();
     if (!existing) throw new Error("GAME_NOT_FOUND");
-    const patch: Record<string, any> = {};
+    const patch: GameLogUpdate = {};
     if (data.left_score !== undefined) patch.left_score = data.left_score;
     if (data.right_score !== undefined) patch.right_score = data.right_score;
     if (data.winner_side !== undefined) {
@@ -1490,7 +1495,7 @@ export const reopenGame = createServerFn({ method: "POST" })
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
     const { data: state } = await supabase
@@ -1514,7 +1519,7 @@ export const reopenGame = createServerFn({ method: "POST" })
     // Prefer the most-recent row's labels/teams as the source of truth.
     const log = rows[rows.length - 1];
     const restore = !!data.restore_scores;
-    const patch: Record<string, any> = {
+    const patch: MatchStateUpdate = {
       status: "idle",
       started_at_ms: null,
       accumulated_paused_ms: 0,
