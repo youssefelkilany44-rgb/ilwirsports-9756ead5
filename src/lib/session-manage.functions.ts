@@ -26,8 +26,8 @@ type Change = {
 
 function hostGuardMessage(error: unknown) {
   const message = error instanceof Error ? error.message : String(error ?? "");
-  if (message === "NOT_HOST") return "Only the session host can manage joins.";
-  if (message === "SESSION_NOT_FOUND") return "This session is no longer available.";
+  if (message === "Not the host") return "Only the session host can manage joins.";
+  if (message === "Session not found") return "This session is no longer available.";
   return message || "Could not verify host access.";
 }
 
@@ -64,8 +64,8 @@ async function assertHost(supabase: any, userId: string, sessionId: string) {
     }
   }
 
-  if (!row) throw new Error("SESSION_NOT_FOUND");
-  if (row.host_id !== userId) throw new Error("NOT_HOST");
+  if (!row) throw new Error("Session not found");
+  if (row.host_id !== userId) throw new Error("Not the host");
   return row;
 }
 
