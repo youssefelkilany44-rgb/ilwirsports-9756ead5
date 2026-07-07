@@ -388,23 +388,35 @@ function StaffArenaPage() {
               <Bell className="h-4 w-4" aria-hidden />
             </button>
           </div>
-          {/* Mobile overflow — native <details> for zero-dep popover. */}
-          <details className="relative sm:hidden">
+          {/* Mobile overflow — native <details> for zero-dep popover.
+              Keyboard: Enter/Space on <summary> toggles; Esc closes when open. */}
+          <details
+            className="relative sm:hidden"
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && (e.currentTarget as HTMLDetailsElement).open) {
+                (e.currentTarget as HTMLDetailsElement).open = false;
+              }
+            }}
+          >
             <summary
               aria-label="More controls"
+              aria-haspopup="menu"
+              aria-controls="staff-arena-overflow-menu"
               className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 [&::-webkit-details-marker]:hidden"
             >
               <MoreHorizontal className="h-4 w-4" aria-hidden />
             </summary>
             <div
+              id="staff-arena-overflow-menu"
               role="menu"
+              aria-label="More arena controls"
               className="absolute right-0 z-50 mt-2 flex w-56 flex-col gap-1 rounded-2xl border border-white/15 bg-black/85 p-2 shadow-2xl backdrop-blur-md"
             >
               <button
                 type="button"
                 onClick={toggleAnnouncer}
                 aria-pressed={announcerOn}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10"
+                role="menuitem" className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
                 {announcerOn ? <Megaphone className="h-4 w-4" aria-hidden /> : <MicOff className="h-4 w-4" aria-hidden />}
                 {announcerOn ? "Announcer on" : "Announcer off"}
@@ -413,7 +425,7 @@ function StaffArenaPage() {
                 type="button"
                 onClick={() => patch({ soundOn: !s.soundOn })}
                 aria-pressed={s.soundOn}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10"
+                role="menuitem" className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
                 {s.soundOn ? <Volume2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
                 {s.soundOn ? "Mute sound" : "Unmute sound"}
@@ -421,7 +433,7 @@ function StaffArenaPage() {
               <button
                 type="button"
                 onClick={() => { ensureAC(); fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0); }}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10"
+                role="menuitem" className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
                 <Bell className="h-4 w-4" aria-hidden /> Test buzzer
               </button>
@@ -443,7 +455,7 @@ function StaffArenaPage() {
       <Link
         to="/"
         aria-label="Back to home"
-        className="fixed bottom-3 left-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-white backdrop-blur-md shadow-lg sm:hidden"
+        className="fixed bottom-3 left-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-white backdrop-blur-md shadow-lg sm:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
       >
         <ChevronLeft className="h-4 w-4" aria-hidden /> Back
       </Link>

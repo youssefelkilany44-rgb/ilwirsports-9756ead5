@@ -814,8 +814,18 @@ function ArenaInner({
   );
   // Last time the DB `state` was successfully re-fetched (arena-state query).
   // Not counting local ticks — this is the "we heard from the server" clock.
-  const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
-  useEffect(() => { if (state) setLastSyncAt(Date.now()); }, [state]);
+  // Persisted per-session so "Synced Xs ago" survives page refresh / nav.
+  const LAST_SYNC_KEY = `ilwir.arena.lastSyncAt:${sessionId}`;
+  const [lastSyncAt, setLastSyncAt] = useState<number | null>(() => {
+    if (typeof window === "undefined") return null;
+    try { const raw = window.localStorage.getItem(LAST_SYNC_KEY); return raw ? Number(raw) || null : null; } catch { return null; }
+  });
+  useEffect(() => {
+    if (!state) return;
+    const ts = Date.now();
+    setLastSyncAt(ts);
+    try { window.localStorage.setItem(LAST_SYNC_KEY, String(ts)); } catch {/* */}
+  }, [state, LAST_SYNC_KEY]);
   // Transient "Sync restored" chip when the connection comes back.
   const [justRestored, setJustRestored] = useState(false);
   useEffect(() => {
@@ -1236,8 +1246,10 @@ function ArenaInner({
                         : `Live sync active · last synced ${lastSyncLabel}`
                   }
                 >
-                  {isOnline && !queued ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
-                  {!isOnline ? "Offline — running locally" : queued ? "Syncing" : "Live sync"}
+                  {isResyncing ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                  ) : isOnline && !queued ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
+                  {!isOnline ? "Offline — running locally" : isResyncing ? "Updating…" : queued ? "Syncing" : "Live sync"}
                   <span className="ml-1 hidden md:inline text-white/60 normal-case tracking-normal">· {lastSyncLabel}</span>
                   {queued && (
                     <span
@@ -1411,12 +1423,14 @@ function ArenaInner({
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white sm:hidden"
+            className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white sm:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             aria-label="More arena controls"
             aria-haspopup="dialog"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="arena-mobile-controls"
             title="More controls"
           >
-            <MoreHorizontal className="h-5 w-5" />
+            <MoreHorizontal className="h-5 w-5" aria-hidden />
           </button>
           <button
             onClick={toggleFs}
@@ -1439,7 +1453,7 @@ function ArenaInner({
       {/* FIX 5 — mobile overflow sheet: everything hidden from the top bar on
           narrow screens (Resync/Finalize/QR/audit/announcer/volume). */}
       <Dialog open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-        <DialogContent className="z-[110] max-w-[92vw] border-white/10 bg-background p-4 sm:hidden">
+        <DialogContent id="arena-mobile-controls" className="z-[110] max-w-[92vw] border-white/10 bg-background p-4 sm:hidden">
           <DialogHeader>
             <DialogTitle>Arena controls</DialogTitle>
             <DialogDescription>Secondary tools — kept out of the way while you score.</DialogDescription>
@@ -1530,7 +1544,7 @@ function ArenaInner({
         to="/sessions/$sessionId"
         params={{ sessionId }}
         aria-label="Back to session"
-        className="fixed bottom-3 left-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-white backdrop-blur-md shadow-lg sm:hidden"
+        className="fixed bottom-3 left-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-white backdrop-blur-md shadow-lg sm:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
       >
         <ChevronLeft className="h-4 w-4" aria-hidden /> Back
       </Link>
