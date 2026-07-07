@@ -1,13 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   renderWishlistAlertPreview,
   sendWishlistAlertPreview,
+  listWishlistAlertPreviewAudit,
+  listInvalidProductUrlBlocks,
+  type AuditRow,
+  type BlockRow,
   type PreviewResult,
   type WishlistAlertKind,
 } from "@/lib/admin/wishlist-alert-preview.functions";
+
 
 export const Route = createFileRoute("/admin/wishlist-alerts-preview")({
   head: () => ({
@@ -28,6 +33,8 @@ const KINDS: { value: WishlistAlertKind; label: string }[] = [
 function WishlistAlertsPreviewPage() {
   const renderFn = useServerFn(renderWishlistAlertPreview);
   const sendFn = useServerFn(sendWishlistAlertPreview);
+  const listAuditFn = useServerFn(listWishlistAlertPreviewAudit);
+  const listBlocksFn = useServerFn(listInvalidProductUrlBlocks);
 
   const [slug, setSlug] = useState("sample-product");
   const [title, setTitle] = useState("Sample product");
@@ -38,12 +45,30 @@ function WishlistAlertsPreviewPage() {
     low_stock: null,
   });
   const [busy, setBusy] = useState<WishlistAlertKind | "all" | null>(null);
+  const [audit, setAudit] = useState<AuditRow[]>([]);
+  const [blocks, setBlocks] = useState<BlockRow[]>([]);
+
+  const refreshLogs = useCallback(async () => {
+    try {
+      const [a, b] = await Promise.all([listAuditFn({}), listBlocksFn({})]);
+      setAudit(a);
+      setBlocks(b);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to load logs");
+    }
+  }, [listAuditFn, listBlocksFn]);
+
+  useEffect(() => {
+    void refreshLogs();
+  }, [refreshLogs]);
+
 
   async function loadPreview(kind: WishlistAlertKind) {
     setBusy(kind);
     try {
       const res = await renderFn({ data: { kind, slug, title } });
       setPreviews((prev) => ({ ...prev, [kind]: res }));
+      void refreshLogs();
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to render preview");
     } finally {
@@ -62,6 +87,7 @@ function WishlistAlertsPreviewPage() {
         price_drop: results[1]!,
         low_stock: results[2]!,
       });
+      void refreshLogs();
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to render previews");
     } finally {
@@ -79,12 +105,14 @@ function WishlistAlertsPreviewPage() {
       const res = await sendFn({ data: { kind, recipientEmail: recipient, slug, title } });
       if (res.sent) toast.success(`Sent ${kind} to ${recipient}`);
       else toast.error(`Not sent: ${res.reason}`);
+      void refreshLogs();
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to send");
     } finally {
       setBusy(null);
     }
   }
+
 
   return (
     <div className="min-h-dvh bg-[#02080a] text-emerald-50">
@@ -201,6 +229,91 @@ function WishlistAlertsPreviewPage() {
           );
         })}
       </div>
+
+      <section className="border-t border-emerald-900/30 px-6 py-6">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-base font-semibold">Blocked sends (invalid product URL)</h2>
+          <button
+            type="button"
+            onClick={() => void refreshLogs()}
+            className="rounded-md border border-emerald-500/40 px-3 py-1 text-xs text-emerald-100"
+          >
+            Refresh
+          </button>
+        </div>
+        {blocks.length === 0 ? (
+          <p className="text-sm text-emerald-200/60">No blocked sends. ✅</p>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border border-emerald-900/30">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-black/40 text-emerald-200/70">
+                <tr>
+                  <th className="px-3 py-2">When</th>
+                  <th className="px-3 py-2">Template</th>
+                  <th className="px-3 py-2">Recipient</th>
+                  <th className="px-3 py-2">Offending value</th>
+                </tr>
+              </thead>
+              <tbody>
+                {blocks.map((b) => (
+                  <tr key={b.id} className="border-t border-emerald-900/20">
+                    <td className="px-3 py-2 whitespace-nowrap">{new Date(b.created_at).toLocaleString()}</td>
+                    <td className="px-3 py-2">{b.template_name}</td>
+                    <td className="px-3 py-2">{b.recipient_email ?? "—"}</td>
+                    <td className="px-3 py-2 font-mono text-amber-300">{b.offending_value ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="border-t border-emerald-900/30 px-6 py-6">
+        <h2 className="mb-3 text-base font-semibold">Preview / resend audit trail</h2>
+        {audit.length === 0 ? (
+          <p className="text-sm text-emerald-200/60">No audit entries yet.</p>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border border-emerald-900/30">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-black/40 text-emerald-200/70">
+                <tr>
+                  <th className="px-3 py-2">When</th>
+                  <th className="px-3 py-2">Action</th>
+                  <th className="px-3 py-2">Kind</th>
+                  <th className="px-3 py-2">Slug</th>
+                  <th className="px-3 py-2">Product URL</th>
+                  <th className="px-3 py-2">Recipient</th>
+                  <th className="px-3 py-2">Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                {audit.map((a) => (
+                  <tr key={a.id} className="border-t border-emerald-900/20">
+                    <td className="px-3 py-2 whitespace-nowrap">{new Date(a.created_at).toLocaleString()}</td>
+                    <td className="px-3 py-2">{a.action}</td>
+                    <td className="px-3 py-2">{a.kind}</td>
+                    <td className="px-3 py-2 font-mono">{a.product_slug}</td>
+                    <td className="px-3 py-2">
+                      <a href={a.product_url} target="_blank" rel="noreferrer" className="text-amber-300 underline">
+                        {a.product_url}
+                      </a>
+                    </td>
+                    <td className="px-3 py-2">{a.recipient_email ?? "—"}</td>
+                    <td className="px-3 py-2">
+                      <span className={a.result === "sent" || a.result === "rendered" ? "text-emerald-300" : "text-rose-300"}>
+                        {a.result}
+                      </span>
+                      {a.reason ? <span className="ml-1 text-emerald-200/60">({a.reason})</span> : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
+

@@ -1661,6 +1661,36 @@ export type Database = {
         }
         Relationships: []
       }
+      email_send_blocks: {
+        Row: {
+          context: Json
+          created_at: string
+          id: string
+          offending_value: string | null
+          reason: string
+          recipient_email: string | null
+          template_name: string
+        }
+        Insert: {
+          context?: Json
+          created_at?: string
+          id?: string
+          offending_value?: string | null
+          reason: string
+          recipient_email?: string | null
+          template_name: string
+        }
+        Update: {
+          context?: Json
+          created_at?: string
+          id?: string
+          offending_value?: string | null
+          reason?: string
+          recipient_email?: string | null
+          template_name?: string
+        }
+        Relationships: []
+      }
       email_send_log: {
         Row: {
           created_at: string
@@ -9998,6 +10028,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      wishlist_alert_preview_audit: {
+        Row: {
+          action: string
+          actor_user_id: string | null
+          created_at: string
+          id: string
+          kind: string
+          message_id: string | null
+          product_slug: string
+          product_url: string
+          reason: string | null
+          recipient_email: string | null
+          result: string
+          template_name: string
+        }
+        Insert: {
+          action: string
+          actor_user_id?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          message_id?: string | null
+          product_slug: string
+          product_url: string
+          reason?: string | null
+          recipient_email?: string | null
+          result: string
+          template_name: string
+        }
+        Update: {
+          action?: string
+          actor_user_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          message_id?: string | null
+          product_slug?: string
+          product_url?: string
+          reason?: string | null
+          recipient_email?: string | null
+          result?: string
+          template_name?: string
+        }
+        Relationships: []
       }
       wishlists: {
         Row: {
