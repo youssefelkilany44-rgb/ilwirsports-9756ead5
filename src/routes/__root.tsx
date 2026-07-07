@@ -6,8 +6,6 @@ import {
   createRootRouteWithContext,
   useRouter,
   useRouterState,
-  HeadContent,
-  Scripts,
 } from "@tanstack/react-router";
 import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
@@ -27,10 +25,11 @@ import { IntroSplash } from "@/components/intro/IntroSplash";
 import { FeatureFlagsProvider } from "@/lib/feature-flags";
 import { RegionProvider } from "@/lib/region-context";
 import { useThemePrefsStore, applyThemeMode } from "@/lib/theme-prefs";
+import { RootShell } from "@/components/root/RootShell";
 import "@/lib/haptics-prefs";
 import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
-import { I18nDirEffect } from "@/lib/i18n";
+import { I18nDirEffect, useLocaleStore } from "@/lib/i18n";
 import { LegalConsentGate } from "@/components/legal/LegalConsentGate";
 import { BarakahAmbience } from "@/components/BarakahAmbience";
 import { PwaInstallSheet } from "@/components/PwaInstallSheet";
@@ -273,21 +272,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
-function RootShell({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="en" dir="ltr" suppressHydrationWarning>
-      <head>
-        <HeadContent />
-      </head>
-      <body suppressHydrationWarning>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  );
-}
-
-
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
@@ -296,6 +280,10 @@ function RootComponent() {
 
   useEffect(() => installDynamicImportRecovery(), []);
   useEffect(() => installServerFnBreadcrumbs(), []);
+  useEffect(() => {
+    useLocaleStore.persist.rehydrate();
+    useThemePrefsStore.persist.rehydrate();
+  }, []);
   useEffect(() => {
     const search = typeof window !== "undefined" ? window.location.search : "";
     const full = `${pathname}${search}`;
@@ -654,7 +642,7 @@ function SiteFooterLinks() {
       </h2>
       <ul className="mt-3 flex flex-wrap gap-2 text-[12px]">
         {hubs.map((h) => (
-          <li key={h.href} suppressHydrationWarning>
+          <li key={h.href}>
             <a
               href={h.href}
               className="inline-flex items-center rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl transition hover:border-gold/40"
