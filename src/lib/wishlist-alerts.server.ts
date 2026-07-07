@@ -13,6 +13,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
+import { productUrl } from "@/lib/product-urls";
 
 type Kind = "back_in_stock" | "price_drop" | "low_stock";
 const TEMPLATE_BY_KIND: Record<Kind, string> = {
@@ -139,7 +140,7 @@ export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
         const templateData = {
           productTitle: (product as any).title,
           productSlug: (product as any).slug,
-          productUrl: `https://ilwirsports.app/product/${(product as any).slug}`,
+          productUrl: productUrl((product as any).slug),
           currency: (product as any).currency ?? "MYR",
           oldPrice: ev.kind === "price_drop" ? formatPrice(ev.old_value, (product as any).currency) : undefined,
           newPrice:

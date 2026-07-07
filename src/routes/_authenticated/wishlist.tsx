@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { listWishlist, toggleWishlist } from "@/lib/store.functions";
 import { Link } from "@tanstack/react-router";
 import { Heart } from "lucide-react";
+import { productLinkProps } from "@/lib/product-urls";
 
 export const Route = createFileRoute("/_authenticated/wishlist")({
   head: () => ({
@@ -66,8 +67,7 @@ function WishlistView() {
               )}
               <div className="flex min-w-0 flex-1 flex-col">
                 <Link
-                  to="/product/$slug"
-                  params={{ slug: p.slug }}
+                  {...productLinkProps(p.slug)}
                   className="truncate font-medium text-pearl hover:text-amber-300"
                 >
                   {p.title}
@@ -78,8 +78,7 @@ function WishlistView() {
                 </p>
                 <div className="mt-auto flex items-center gap-2 pt-2">
                   <Link
-                    to="/product/$slug"
-                    params={{ slug: p.slug }}
+                    {...productLinkProps(p.slug)}
                     className="rounded-full bg-amber-400 px-3 py-1.5 text-xs font-semibold text-onyx hover:bg-amber-300"
                   >
                     Shop
