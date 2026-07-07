@@ -93,6 +93,16 @@ export const renderWishlistAlertPreview = createServerFn({ method: "POST" })
     const subject =
       typeof entry.subject === "function" ? entry.subject(templateData) : entry.subject;
     const html = await render(React.createElement(entry.component, templateData));
+    await supabaseAdmin.from("wishlist_alert_preview_audit").insert({
+      actor_user_id: userId,
+      action: "preview",
+      kind: data.kind,
+      template_name: templateName,
+      product_slug: slug,
+      product_url: templateData.productUrl,
+      recipient_email: null,
+      result: "rendered",
+    });
     return {
       kind: data.kind,
       templateName,
@@ -101,6 +111,7 @@ export const renderWishlistAlertPreview = createServerFn({ method: "POST" })
       productUrl: templateData.productUrl,
     };
   });
+
 
 export interface ResendResult {
   sent: boolean;
