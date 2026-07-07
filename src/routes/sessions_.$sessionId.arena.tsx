@@ -1154,6 +1154,11 @@ function ArenaInner({
               announce sync state without spam. Local clock keeps ticking
               offline; controller writes optimistic + retry on reconnect. */}
           {(() => {
+            // FIX 4 — do NOT count optimisticScore as "pending" (that made
+            // every normal tap flash "Syncing"). Only count real in-flight
+            // network writes, and only mark the pill "Syncing" once a write
+            // has been in-flight >400ms (slowPending) so fast round-trips
+            // never flicker.
             const pendingCount =
               (scoreM.isPending ? 1 : 0) +
               (durationM.isPending ? 1 : 0) +
@@ -1162,8 +1167,9 @@ function ArenaInner({
               (resumeM.isPending ? 1 : 0) +
               (resetM.isPending ? 1 : 0) +
               (endM.isPending ? 1 : 0) +
-              (optimisticScore ? 1 : 0);
-            const queued = pendingCount > 0;
+              (goalM.isPending ? 1 : 0) +
+              (undoM.isPending ? 1 : 0);
+            const queued = pendingCount > 0 && slowPending;
             const showResync = !isOnline || queued;
             return (
               <>
