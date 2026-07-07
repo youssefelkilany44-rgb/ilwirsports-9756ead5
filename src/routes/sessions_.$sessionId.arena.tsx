@@ -814,8 +814,18 @@ function ArenaInner({
   );
   // Last time the DB `state` was successfully re-fetched (arena-state query).
   // Not counting local ticks — this is the "we heard from the server" clock.
-  const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
-  useEffect(() => { if (state) setLastSyncAt(Date.now()); }, [state]);
+  // Persisted per-session so "Synced Xs ago" survives page refresh / nav.
+  const LAST_SYNC_KEY = `ilwir.arena.lastSyncAt:${sessionId}`;
+  const [lastSyncAt, setLastSyncAt] = useState<number | null>(() => {
+    if (typeof window === "undefined") return null;
+    try { const raw = window.localStorage.getItem(LAST_SYNC_KEY); return raw ? Number(raw) || null : null; } catch { return null; }
+  });
+  useEffect(() => {
+    if (!state) return;
+    const ts = Date.now();
+    setLastSyncAt(ts);
+    try { window.localStorage.setItem(LAST_SYNC_KEY, String(ts)); } catch {/* */}
+  }, [state, LAST_SYNC_KEY]);
   // Transient "Sync restored" chip when the connection comes back.
   const [justRestored, setJustRestored] = useState(false);
   useEffect(() => {
