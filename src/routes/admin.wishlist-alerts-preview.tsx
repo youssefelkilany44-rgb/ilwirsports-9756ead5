@@ -33,6 +33,8 @@ const KINDS: { value: WishlistAlertKind; label: string }[] = [
 function WishlistAlertsPreviewPage() {
   const renderFn = useServerFn(renderWishlistAlertPreview);
   const sendFn = useServerFn(sendWishlistAlertPreview);
+  const listAuditFn = useServerFn(listWishlistAlertPreviewAudit);
+  const listBlocksFn = useServerFn(listInvalidProductUrlBlocks);
 
   const [slug, setSlug] = useState("sample-product");
   const [title, setTitle] = useState("Sample product");
@@ -43,6 +45,23 @@ function WishlistAlertsPreviewPage() {
     low_stock: null,
   });
   const [busy, setBusy] = useState<WishlistAlertKind | "all" | null>(null);
+  const [audit, setAudit] = useState<AuditRow[]>([]);
+  const [blocks, setBlocks] = useState<BlockRow[]>([]);
+
+  const refreshLogs = useCallback(async () => {
+    try {
+      const [a, b] = await Promise.all([listAuditFn({}), listBlocksFn({})]);
+      setAudit(a);
+      setBlocks(b);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to load logs");
+    }
+  }, [listAuditFn, listBlocksFn]);
+
+  useEffect(() => {
+    void refreshLogs();
+  }, [refreshLogs]);
+
 
   async function loadPreview(kind: WishlistAlertKind) {
     setBusy(kind);
