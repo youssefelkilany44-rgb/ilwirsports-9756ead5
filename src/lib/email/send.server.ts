@@ -71,11 +71,38 @@ export async function sendTransactionalEmailServer(
   // the canonical origin. Prevents regressions to /store/{slug}.
   const providedProductUrl = args.templateData?.productUrl;
   if (providedProductUrl != null && !isValidProductUrl(providedProductUrl)) {
+    const offending =
+      typeof providedProductUrl === "string"
+        ? providedProductUrl
+        : JSON.stringify(providedProductUrl);
+    // Structured log — greppable, single-line JSON.
     console.error(
-      `[email] refusing to send ${args.templateName}: invalid productUrl ${JSON.stringify(providedProductUrl)}`,
+      JSON.stringify({
+        evt: "email.block",
+        reason: "invalid_product_url",
+        template: args.templateName,
+        recipient: redactEmail(args.recipientEmail),
+        offending_value: offending,
+      }),
     );
+    // Persist to admin-visible list.
+    try {
+      await supabaseAdmin.from("email_send_blocks").insert({
+        template_name: args.templateName,
+        recipient_email: args.recipientEmail ?? null,
+        reason: "invalid_product_url",
+        offending_value: offending.slice(0, 1000),
+        context: {
+          idempotency_key: args.idempotencyKey ?? null,
+          template_data_keys: Object.keys(args.templateData ?? {}),
+        },
+      });
+    } catch (e) {
+      console.error("[email] failed to persist email_send_blocks row", e);
+    }
     return { sent: false, reason: "invalid_product_url" };
   }
+
 
   const recipient = (template.to || args.recipientEmail)?.trim();
   if (!recipient) return { sent: false, reason: "missing_recipient" };
