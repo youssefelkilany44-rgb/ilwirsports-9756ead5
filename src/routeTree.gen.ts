@@ -140,6 +140,7 @@ import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as AuthorsSlugRouteImport } from './routes/authors.$slug'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AdminXpAuditRouteImport } from './routes/admin.xp-audit'
+import { Route as AdminWishlistAlertsPreviewRouteImport } from './routes/admin.wishlist-alerts-preview'
 import { Route as AdminWebhookLogsRouteImport } from './routes/admin.webhook-logs'
 import { Route as AdminVenuesRouteImport } from './routes/admin.venues'
 import { Route as AdminVenueSignalsRouteImport } from './routes/admin.venue-signals'
@@ -1012,6 +1013,12 @@ const AdminXpAuditRoute = AdminXpAuditRouteImport.update({
   path: '/xp-audit',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminWishlistAlertsPreviewRoute =
+  AdminWishlistAlertsPreviewRouteImport.update({
+    id: '/wishlist-alerts-preview',
+    path: '/wishlist-alerts-preview',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminWebhookLogsRoute = AdminWebhookLogsRouteImport.update({
   id: '/webhook-logs',
   path: '/webhook-logs',
@@ -2265,6 +2272,7 @@ export interface FileRoutesByFullPath {
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/webhook-logs': typeof AdminWebhookLogsRoute
+  '/admin/wishlist-alerts-preview': typeof AdminWishlistAlertsPreviewRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
@@ -2602,6 +2610,7 @@ export interface FileRoutesByTo {
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/webhook-logs': typeof AdminWebhookLogsRoute
+  '/admin/wishlist-alerts-preview': typeof AdminWishlistAlertsPreviewRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
@@ -2943,6 +2952,7 @@ export interface FileRoutesById {
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/webhook-logs': typeof AdminWebhookLogsRoute
+  '/admin/wishlist-alerts-preview': typeof AdminWishlistAlertsPreviewRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
@@ -3286,6 +3296,7 @@ export interface FileRouteTypes {
     | '/admin/venue-signals'
     | '/admin/venues'
     | '/admin/webhook-logs'
+    | '/admin/wishlist-alerts-preview'
     | '/admin/xp-audit'
     | '/auth/callback'
     | '/authors/$slug'
@@ -3623,6 +3634,7 @@ export interface FileRouteTypes {
     | '/admin/venue-signals'
     | '/admin/venues'
     | '/admin/webhook-logs'
+    | '/admin/wishlist-alerts-preview'
     | '/admin/xp-audit'
     | '/auth/callback'
     | '/authors/$slug'
@@ -3963,6 +3975,7 @@ export interface FileRouteTypes {
     | '/admin/venue-signals'
     | '/admin/venues'
     | '/admin/webhook-logs'
+    | '/admin/wishlist-alerts-preview'
     | '/admin/xp-audit'
     | '/auth/callback'
     | '/authors/$slug'
@@ -5249,6 +5262,13 @@ declare module '@tanstack/react-router' {
       path: '/xp-audit'
       fullPath: '/admin/xp-audit'
       preLoaderRoute: typeof AdminXpAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/wishlist-alerts-preview': {
+      id: '/admin/wishlist-alerts-preview'
+      path: '/wishlist-alerts-preview'
+      fullPath: '/admin/wishlist-alerts-preview'
+      preLoaderRoute: typeof AdminWishlistAlertsPreviewRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/webhook-logs': {
@@ -7000,6 +7020,7 @@ interface AdminRouteChildren {
   AdminVenueSignalsRoute: typeof AdminVenueSignalsRoute
   AdminVenuesRoute: typeof AdminVenuesRoute
   AdminWebhookLogsRoute: typeof AdminWebhookLogsRoute
+  AdminWishlistAlertsPreviewRoute: typeof AdminWishlistAlertsPreviewRoute
   AdminXpAuditRoute: typeof AdminXpAuditRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminFlexDisputesMatchIdRoute: typeof AdminFlexDisputesMatchIdRoute
@@ -7079,6 +7100,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminVenueSignalsRoute: AdminVenueSignalsRoute,
   AdminVenuesRoute: AdminVenuesRoute,
   AdminWebhookLogsRoute: AdminWebhookLogsRoute,
+  AdminWishlistAlertsPreviewRoute: AdminWishlistAlertsPreviewRoute,
   AdminXpAuditRoute: AdminXpAuditRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminFlexDisputesMatchIdRoute: AdminFlexDisputesMatchIdRoute,

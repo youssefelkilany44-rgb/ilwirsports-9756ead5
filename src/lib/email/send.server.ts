@@ -18,6 +18,7 @@ import { render } from "@react-email/components";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { TEMPLATES } from "@/lib/email-templates/registry";
 import { MAIL_DOMAIN, assertRouting, fromAddressFor, categoryFor } from "@/lib/email/router";
+import { isValidProductUrl } from "@/lib/product-urls";
 
 const SITE_NAME = "ILWIR";
 // Single-domain policy: ALL email (auth + transactional) is sent from
@@ -65,6 +66,16 @@ export async function sendTransactionalEmailServer(
     fromAddress: fromAddressFor(categoryFor(args.templateName)),
     provider: "lovable",
   });
+
+  // Guard: any templateData.productUrl must point at /product/{slug} on
+  // the canonical origin. Prevents regressions to /store/{slug}.
+  const providedProductUrl = args.templateData?.productUrl;
+  if (providedProductUrl != null && !isValidProductUrl(providedProductUrl)) {
+    console.error(
+      `[email] refusing to send ${args.templateName}: invalid productUrl ${JSON.stringify(providedProductUrl)}`,
+    );
+    return { sent: false, reason: "invalid_product_url" };
+  }
 
   const recipient = (template.to || args.recipientEmail)?.trim();
   if (!recipient) return { sent: false, reason: "missing_recipient" };
