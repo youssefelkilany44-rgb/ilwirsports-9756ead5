@@ -1345,7 +1345,7 @@ function ArenaInner({
           {canControl && (
             <button
               onClick={() => setQrOpen(true)}
-              className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
+              className="hidden sm:grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
               aria-label="Show QR code (live mirror or /play)"
               title="QR code — toggle between live mirror and /play"
             >
@@ -1355,13 +1355,26 @@ function ArenaInner({
           {canControl && (
             <button
               onClick={() => setAuditOpen(true)}
-              className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
+              className="hidden sm:grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
               aria-label="Show host audit (edits and reopens)"
               title="Host audit"
             >
               <ListChecks className="h-5 w-5" />
             </button>
           )}
+          {/* FIX 5 — mobile overflow menu: collapses secondary controls
+              (Resync/Finalize/QR/audit/volume/announcer) behind "⋯" on narrow
+              screens so GAME + fullscreen + exit stay accessible. */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white sm:hidden"
+            aria-label="More arena controls"
+            aria-haspopup="dialog"
+            title="More controls"
+          >
+            <MoreHorizontal className="h-5 w-5" />
+          </button>
           <button
             onClick={toggleFs}
             className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
