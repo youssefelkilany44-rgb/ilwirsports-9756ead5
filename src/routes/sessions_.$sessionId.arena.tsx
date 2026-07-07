@@ -1255,7 +1255,7 @@ function ArenaInner({
           </span>
 
           <div
-            className="flex items-center gap-2 rounded-full border border-white/15 px-2 py-1"
+            className="hidden sm:flex items-center gap-2 rounded-full border border-white/15 px-2 py-1"
             role="group"
             aria-label="Buzzer audio controls"
           >
