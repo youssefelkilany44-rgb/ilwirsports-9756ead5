@@ -153,6 +153,18 @@ export const sendWishlistAlertPreview = createServerFn({ method: "POST" })
       idempotencyKey: `wishlist-preview:${data.kind}:${slug}:${Date.now()}`,
       templateData,
     });
+    await supabaseAdmin.from("wishlist_alert_preview_audit").insert({
+      actor_user_id: userId,
+      action: "resend",
+      kind: data.kind,
+      template_name: templateName,
+      product_slug: slug,
+      product_url: templateData.productUrl,
+      recipient_email: data.recipientEmail,
+      result: result.sent ? "sent" : "blocked",
+      reason: result.sent ? null : result.reason,
+      message_id: result.sent ? result.messageId : null,
+    });
     return {
       sent: result.sent,
       reason: result.sent ? undefined : result.reason,
@@ -161,3 +173,58 @@ export const sendWishlistAlertPreview = createServerFn({ method: "POST" })
       templateName,
     };
   });
+
+export interface AuditRow {
+  id: string;
+  action: "preview" | "resend";
+  kind: string;
+  template_name: string;
+  product_slug: string;
+  product_url: string;
+  recipient_email: string | null;
+  result: string;
+  reason: string | null;
+  message_id: string | null;
+  created_at: string;
+}
+
+export const listWishlistAlertPreviewAudit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AuditRow[]> => {
+    const { userId } = context as { userId: string };
+    await assertAdmin(userId);
+    const { data, error } = await supabaseAdmin
+      .from("wishlist_alert_preview_audit")
+      .select(
+        "id, action, kind, template_name, product_slug, product_url, recipient_email, result, reason, message_id, created_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(error.message);
+    return (data ?? []) as AuditRow[];
+  });
+
+export interface BlockRow {
+  id: string;
+  template_name: string;
+  recipient_email: string | null;
+  reason: string;
+  offending_value: string | null;
+  created_at: string;
+}
+
+export const listInvalidProductUrlBlocks = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<BlockRow[]> => {
+    const { userId } = context as { userId: string };
+    await assertAdmin(userId);
+    const { data, error } = await supabaseAdmin
+      .from("email_send_blocks")
+      .select("id, template_name, recipient_email, reason, offending_value, created_at")
+      .eq("reason", "invalid_product_url")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(error.message);
+    return (data ?? []) as BlockRow[];
+  });
+
