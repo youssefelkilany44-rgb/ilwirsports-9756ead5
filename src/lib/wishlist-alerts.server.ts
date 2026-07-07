@@ -139,7 +139,7 @@ export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
         const templateData = {
           productTitle: (product as any).title,
           productSlug: (product as any).slug,
-          productUrl: `https://ilwirsports.app/store/${(product as any).slug}`,
+          productUrl: `https://ilwirsports.app/product/${(product as any).slug}`,
           currency: (product as any).currency ?? "MYR",
           oldPrice: ev.kind === "price_drop" ? formatPrice(ev.old_value, (product as any).currency) : undefined,
           newPrice:
