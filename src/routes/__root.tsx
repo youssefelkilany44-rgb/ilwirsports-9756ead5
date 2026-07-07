@@ -1,7 +1,5 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createIsomorphicFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import {
   Outlet,
   Link,
@@ -29,10 +27,7 @@ import { IntroSplash } from "@/components/intro/IntroSplash";
 import { FeatureFlagsProvider } from "@/lib/feature-flags";
 import { RegionProvider } from "@/lib/region-context";
 import { useThemePrefsStore, applyThemeMode } from "@/lib/theme-prefs";
-import {
-  getRootDocumentAttributesFromCookieHeader,
-  type RootDocumentAttributes,
-} from "@/lib/root-document-attrs";
+import { RootShell } from "@/components/root/RootShell";
 import "@/lib/haptics-prefs";
 import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
@@ -278,50 +273,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
 });
-
-const getRootDocumentCookieHeader = createIsomorphicFn()
-  .server(() => {
-    try {
-      return getRequest().headers.get("cookie") ?? "";
-    } catch {
-      return "";
-    }
-  })
-  .client(() => (typeof document === "undefined" ? "" : document.cookie));
-
-function getInitialRootDocumentAttributes(): RootDocumentAttributes {
-  return getRootDocumentAttributesFromCookieHeader(getRootDocumentCookieHeader());
-}
-
-export function RootShell({
-  children,
-  documentAttributes = getInitialRootDocumentAttributes(),
-  headContent,
-  scripts,
-}: {
-  children: ReactNode;
-  documentAttributes?: RootDocumentAttributes;
-  headContent?: ReactNode;
-  scripts?: ReactNode;
-}) {
-  return (
-    <html
-      lang={documentAttributes.lang}
-      dir={documentAttributes.dir}
-      className={documentAttributes.className}
-      style={documentAttributes.style}
-    >
-      <head>
-        {headContent === undefined ? <HeadContent /> : headContent}
-      </head>
-      <body>
-        {children}
-        {scripts === undefined ? <Scripts /> : scripts}
-      </body>
-    </html>
-  );
-}
-
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
