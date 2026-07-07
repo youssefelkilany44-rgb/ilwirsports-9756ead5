@@ -1820,7 +1820,7 @@ function ArenaInner({
                     <div
                       role="toolbar"
                       aria-label="Adjust game length"
-                      className="flex items-center justify-center gap-1.5 sm:gap-3 xl:gap-4"
+                      className="flex flex-wrap items-center justify-center gap-1.5 overflow-x-auto sm:flex-nowrap sm:gap-3 xl:gap-4"
                     >
 
                       <div className="flex gap-2">
