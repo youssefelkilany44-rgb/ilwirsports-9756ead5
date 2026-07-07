@@ -17,7 +17,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Maximize2, Minimize2, Volume2, VolumeX, X, Minus, Plus,
-  RotateCcw, Megaphone, MicOff, Bell,
+  RotateCcw, Megaphone, MicOff, Bell, MoreHorizontal, ChevronLeft,
 } from "lucide-react";
 import { requireStaffClient } from "@/lib/require-staff-client";
 import {
