@@ -388,16 +388,28 @@ function StaffArenaPage() {
               <Bell className="h-4 w-4" aria-hidden />
             </button>
           </div>
-          {/* Mobile overflow — native <details> for zero-dep popover. */}
-          <details className="relative sm:hidden">
+          {/* Mobile overflow — native <details> for zero-dep popover.
+              Keyboard: Enter/Space on <summary> toggles; Esc closes when open. */}
+          <details
+            className="relative sm:hidden"
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && (e.currentTarget as HTMLDetailsElement).open) {
+                (e.currentTarget as HTMLDetailsElement).open = false;
+              }
+            }}
+          >
             <summary
               aria-label="More controls"
+              aria-haspopup="menu"
+              aria-controls="staff-arena-overflow-menu"
               className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 [&::-webkit-details-marker]:hidden"
             >
               <MoreHorizontal className="h-4 w-4" aria-hidden />
             </summary>
             <div
+              id="staff-arena-overflow-menu"
               role="menu"
+              aria-label="More arena controls"
               className="absolute right-0 z-50 mt-2 flex w-56 flex-col gap-1 rounded-2xl border border-white/15 bg-black/85 p-2 shadow-2xl backdrop-blur-md"
             >
               <button
