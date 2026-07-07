@@ -781,6 +781,20 @@ function ArenaInner({
     onError: onErr,
   });
 
+  // FIX 4 — "Syncing" pill debounce: only flip on after any network mutation
+  // has actually been in-flight for >400ms. Fast round-trips never flash.
+  const anyNetworkPending =
+    scoreM.isPending || durationM.isPending || startM.isPending ||
+    pauseM.isPending || resumeM.isPending || resetM.isPending ||
+    endM.isPending || goalM.isPending || undoM.isPending;
+  const [slowPending, setSlowPending] = useState(false);
+  useEffect(() => {
+    if (!anyNetworkPending) { setSlowPending(false); return; }
+    const t = window.setTimeout(() => setSlowPending(true), 400);
+    return () => window.clearTimeout(t);
+  }, [anyNetworkPending]);
+
+
   // Goal-attribution sheet state
   const [goalSheet, setGoalSheet] = useState<{ side: "left" | "right"; scorer?: string | null } | null>(null);
   const [mvpSheetGame, setMvpSheetGame] = useState<number | null>(null);
