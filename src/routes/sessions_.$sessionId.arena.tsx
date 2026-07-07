@@ -1791,7 +1791,7 @@ function ArenaInner({
                 Presentation-only wrapper around bumpDuration/setPresetDuration;
                 underlying 30s–3600s clamp is unchanged. */}
             {canControl && (state?.status === "idle" || state?.status === "paused") && (() => {
-              const dur = Math.min(3600, Math.max(30, Number(state?.duration_seconds ?? 420)));
+              const dur = Math.min(3600, Math.max(30, optimisticDuration ?? Number(state?.duration_seconds ?? 420)));
               const mm = Math.floor(dur / 60);
               const ss = dur % 60;
               const durLabel = `${mm}:${String(ss).padStart(2, "0")}`;
