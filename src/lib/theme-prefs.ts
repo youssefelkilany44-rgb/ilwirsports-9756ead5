@@ -18,6 +18,17 @@ export const THEME_PREFS_COOKIE_NAME = "ilwir_theme";
 
 const THEME_PREFS_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
+function readThemeModeCookie(): ThemeMode | null {
+  if (typeof document === "undefined") return null;
+  const prefix = `${THEME_PREFS_COOKIE_NAME}=`;
+  for (const part of document.cookie.split(";")) {
+    const trimmed = part.trim();
+    if (!trimmed.startsWith(prefix)) continue;
+    return normalizeThemeMode(trimmed.slice(prefix.length));
+  }
+  return null;
+}
+
 interface State {
   mode: ThemeMode;
   setMode: (mode: ThemeMode) => void;
@@ -26,13 +37,13 @@ interface State {
 export const useThemePrefsStore = create<State>()(
   persist(
     (set) => ({
-      mode: "night",
+      mode: readThemeModeCookie() ?? "night",
       setMode: (mode) => {
         persistThemeModeCookie(mode);
         set({ mode });
       },
     }),
-    { name: THEME_PREFS_STORAGE_KEY },
+    { name: THEME_PREFS_STORAGE_KEY, skipHydration: true },
   ),
 );
 

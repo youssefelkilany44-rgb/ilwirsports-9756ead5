@@ -14,6 +14,7 @@
 import * as React from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { parseLocale as parseRouteLocale } from "@/lib/locales";
 
 export const LOCALES = ["en", "ms", "ar", "id", "tr", "ur", "fr"] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -22,6 +23,21 @@ export const LOCALE_STORAGE_KEY = "ilwir.locale";
 export const LOCALE_COOKIE_NAME = "ilwir_locale";
 
 const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+function readLocaleCookie(): Locale | null {
+  if (typeof document === "undefined") return null;
+  const prefix = `${LOCALE_COOKIE_NAME}=`;
+  for (const part of document.cookie.split(";")) {
+    const trimmed = part.trim();
+    if (!trimmed.startsWith(prefix)) continue;
+    try {
+      return normalizeLocale(decodeURIComponent(trimmed.slice(prefix.length)));
+    } catch {
+      return normalizeLocale(trimmed.slice(prefix.length));
+    }
+  }
+  return null;
+}
 
 export const LOCALE_META: Record<
   Locale,
@@ -426,13 +442,13 @@ interface State {
 export const useLocaleStore = create<State>()(
   persist(
     (set) => ({
-      locale: "en",
+      locale: readLocaleCookie() ?? "en",
       setLocale: (locale) => {
         persistLocaleCookie(locale);
         set({ locale });
       },
     }),
-    { name: LOCALE_STORAGE_KEY },
+    { name: LOCALE_STORAGE_KEY, skipHydration: true },
   ),
 );
 
@@ -509,6 +525,12 @@ export function I18nDirEffect() {
   const { locale, dir } = useI18n();
   React.useEffect(() => {
     if (typeof document === "undefined") return;
+    const routeLocale = parseRouteLocale(window.location.pathname.split("/").filter(Boolean)[0]);
+    if (routeLocale) {
+      document.documentElement.setAttribute("lang", routeLocale.code);
+      document.documentElement.setAttribute("dir", routeLocale.dir);
+      return;
+    }
     persistLocaleCookie(locale);
     document.documentElement.setAttribute("lang", locale);
     document.documentElement.setAttribute("dir", dir);
