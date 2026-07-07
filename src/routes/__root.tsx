@@ -6,8 +6,6 @@ import {
   createRootRouteWithContext,
   useRouter,
   useRouterState,
-  HeadContent,
-  Scripts,
 } from "@tanstack/react-router";
 import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
@@ -640,7 +638,7 @@ function SiteFooterLinks() {
       </h2>
       <ul className="mt-3 flex flex-wrap gap-2 text-[12px]">
         {hubs.map((h) => (
-          <li key={h.href} suppressHydrationWarning>
+          <li key={h.href}>
             <a
               href={h.href}
               className="inline-flex items-center rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl transition hover:border-gold/40"
