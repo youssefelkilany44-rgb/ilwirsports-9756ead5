@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -12,6 +13,11 @@ import { persist } from "zustand/middleware";
  */
 export type ThemeMode = "night" | "day";
 
+export const THEME_PREFS_STORAGE_KEY = "ilwir.theme.prefs";
+export const THEME_PREFS_COOKIE_NAME = "ilwir_theme";
+
+const THEME_PREFS_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
 interface State {
   mode: ThemeMode;
   setMode: (mode: ThemeMode) => void;
@@ -21,15 +27,48 @@ export const useThemePrefsStore = create<State>()(
   persist(
     (set) => ({
       mode: "night",
-      setMode: (mode) => set({ mode }),
+      setMode: (mode) => {
+        persistThemeModeCookie(mode);
+        set({ mode });
+      },
     }),
-    { name: "ilwir.theme.prefs" },
+    { name: THEME_PREFS_STORAGE_KEY },
   ),
 );
+
+export function normalizeThemeMode(value: unknown): ThemeMode | null {
+  return value === "day" || value === "night" ? value : null;
+}
+
+export function parsePersistedThemeMode(raw: string | null | undefined): ThemeMode | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { state?: { mode?: unknown }; mode?: unknown };
+    return normalizeThemeMode(parsed?.state?.mode) ?? normalizeThemeMode(parsed?.mode);
+  } catch {
+    return normalizeThemeMode(raw);
+  }
+}
+
+export function getThemeDocumentAttributes(mode: ThemeMode): {
+  className?: string;
+  style: CSSProperties;
+} {
+  return {
+    className: mode === "day" ? "light" : undefined,
+    style: { colorScheme: mode === "day" ? "light" : "dark" },
+  };
+}
+
+export function persistThemeModeCookie(mode: ThemeMode) {
+  if (typeof document === "undefined") return;
+  document.cookie = `${THEME_PREFS_COOKIE_NAME}=${mode}; Path=/; Max-Age=${THEME_PREFS_COOKIE_MAX_AGE}; SameSite=Lax`;
+}
 
 /** Imperatively apply a theme mode to the document. SSR-safe. */
 export function applyThemeMode(mode: ThemeMode) {
   if (typeof document === "undefined") return;
+  persistThemeModeCookie(mode);
   const root = document.documentElement;
   root.classList.toggle("light", mode === "day");
   root.style.colorScheme = mode === "day" ? "light" : "dark";

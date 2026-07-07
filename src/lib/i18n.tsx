@@ -18,6 +18,11 @@ import { persist } from "zustand/middleware";
 export const LOCALES = ["en", "ms", "ar", "id", "tr", "ur", "fr"] as const;
 export type Locale = (typeof LOCALES)[number];
 
+export const LOCALE_STORAGE_KEY = "ilwir.locale";
+export const LOCALE_COOKIE_NAME = "ilwir_locale";
+
+const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
 export const LOCALE_META: Record<
   Locale,
   { label: string; native: string; dir: "ltr" | "rtl"; flag: string }
@@ -422,11 +427,37 @@ export const useLocaleStore = create<State>()(
   persist(
     (set) => ({
       locale: "en",
-      setLocale: (locale) => set({ locale }),
+      setLocale: (locale) => {
+        persistLocaleCookie(locale);
+        set({ locale });
+      },
     }),
-    { name: "ilwir.locale" },
+    { name: LOCALE_STORAGE_KEY },
   ),
 );
+
+export function normalizeLocale(value: unknown): Locale | null {
+  return typeof value === "string" && LOCALES.includes(value as Locale) ? (value as Locale) : null;
+}
+
+export function parsePersistedLocale(raw: string | null | undefined): Locale | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { state?: { locale?: unknown }; locale?: unknown };
+    return normalizeLocale(parsed?.state?.locale) ?? normalizeLocale(parsed?.locale);
+  } catch {
+    return normalizeLocale(raw);
+  }
+}
+
+export function getLocaleDocumentAttributes(locale: Locale): { lang: Locale; dir: "ltr" | "rtl" } {
+  return { lang: locale, dir: LOCALE_META[locale].dir };
+}
+
+export function persistLocaleCookie(locale: Locale) {
+  if (typeof document === "undefined") return;
+  document.cookie = `${LOCALE_COOKIE_NAME}=${locale}; Path=/; Max-Age=${LOCALE_COOKIE_MAX_AGE}; SameSite=Lax`;
+}
 
 /**
  * Pure: infer a preferred locale from device hints. Decoupled from GPS.
@@ -478,6 +509,7 @@ export function I18nDirEffect() {
   const { locale, dir } = useI18n();
   React.useEffect(() => {
     if (typeof document === "undefined") return;
+    persistLocaleCookie(locale);
     document.documentElement.setAttribute("lang", locale);
     document.documentElement.setAttribute("dir", dir);
   }, [locale, dir]);
