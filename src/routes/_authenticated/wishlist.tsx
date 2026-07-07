@@ -78,8 +78,8 @@ function WishlistView() {
                 </p>
                 <div className="mt-auto flex items-center gap-2 pt-2">
                   <Link
-                    to={"/store/$slug" as any}
-                    params={{ slug: p.slug } as any}
+                    to="/product/$slug"
+                    params={{ slug: p.slug }}
                     className="rounded-full bg-amber-400 px-3 py-1.5 text-xs font-semibold text-onyx hover:bg-amber-300"
                   >
                     Shop
