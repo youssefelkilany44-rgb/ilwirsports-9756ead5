@@ -1316,7 +1316,7 @@ function ArenaInner({
                     : "Announcer off",
                 );
               }}
-              className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white focus-visible:outline-none focus-visible:ring-2"
+              className="hidden sm:grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white focus-visible:outline-none focus-visible:ring-2"
               style={{ ['--tw-ring-color' as any]: themeTokens.accent }}
               aria-label={announcerOn ? "Turn ILWIR announcer voice off" : "Turn ILWIR announcer voice on"}
               aria-pressed={announcerOn}
