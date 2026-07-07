@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { listWishlist, toggleWishlist } from "@/lib/store.functions";
 import { Link } from "@tanstack/react-router";
 import { Heart } from "lucide-react";
+import { productLinkProps } from "@/lib/product-urls";
 
 export const Route = createFileRoute("/_authenticated/wishlist")({
   head: () => ({
