@@ -1393,7 +1393,107 @@ function ArenaInner({
         </div>
       </header>
 
+      {/* FIX 5 — mobile overflow sheet: everything hidden from the top bar on
+          narrow screens (Resync/Finalize/QR/audit/announcer/volume). */}
+      <Dialog open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+        <DialogContent className="z-[110] max-w-[92vw] border-white/10 bg-background p-4 sm:hidden">
+          <DialogHeader>
+            <DialogTitle>Arena controls</DialogTitle>
+            <DialogDescription>Secondary tools — kept out of the way while you score.</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-2 pt-2">
+            {(!isOnline || (slowPending && (scoreM.isPending || durationM.isPending || startM.isPending || pauseM.isPending || resumeM.isPending || resetM.isPending || endM.isPending || goalM.isPending || undoM.isPending))) && (
+              <button
+                type="button"
+                onClick={() => { setMobileMenuOpen(false); safeHaptic(15); void resyncNow(true); }}
+                className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-3 text-sm font-bold uppercase tracking-[0.18em] text-amber-100"
+              >
+                <RefreshCw className="h-4 w-4" /> Resync now
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => { const next = !soundOn; setSoundOn(next); toast.success(next ? "Buzzer unmuted" : "Buzzer muted on this device"); }}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
+              aria-pressed={!soundOn}
+            >
+              {soundOn && volume > 0 ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              {soundOn ? "Mute" : "Unmute"}
+            </button>
+            {announcer.supported && (
+              <button
+                type="button"
+                onClick={() => { const next = !announcerOn; setAnnouncerOn(next); if (!next) announcer.cancel(); }}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
+                aria-pressed={announcerOn}
+              >
+                {announcerOn ? <Megaphone className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
+                Announcer
+              </button>
+            )}
+            {canControl && (
+              <button
+                type="button"
+                onClick={() => { setMobileMenuOpen(false); setQrOpen(true); }}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
+              >
+                <QrCode className="h-4 w-4" /> QR
+              </button>
+            )}
+            {canControl && (
+              <button
+                type="button"
+                onClick={() => { setMobileMenuOpen(false); setAuditOpen(true); }}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
+              >
+                <ListChecks className="h-4 w-4" /> Audit
+              </button>
+            )}
+            {canControl && !finalized && (
+              <button
+                type="button"
+                onClick={() => { setMobileMenuOpen(false); setFinalizeOpen(true); }}
+                className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold uppercase tracking-[0.18em] text-yellow-200"
+                style={{ borderColor: "#facc1566", background: "linear-gradient(180deg,#3a2e07,#1a1404)" }}
+              >
+                🏁 Finalize
+              </button>
+            )}
+            <label className="col-span-2 flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3">
+              <span className="text-xs font-bold uppercase tracking-[0.18em] text-white/70">Volume</span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={soundOn ? volume : 0}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setVolume(v);
+                  if (v > 0 && !soundOn) setSoundOn(true);
+                }}
+                aria-label="Buzzer volume"
+                className="h-2 flex-1 cursor-pointer accent-white"
+              />
+            </label>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* FIX 5 — always-visible "Back" affordance for portrait phones. Sits
+          bottom-left, out of the score column. The tiny top-right X remains
+          for landscape / desktop. */}
+      <Link
+        to="/sessions/$sessionId"
+        params={{ sessionId }}
+        aria-label="Back to session"
+        className="fixed bottom-3 left-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-white backdrop-blur-md shadow-lg sm:hidden"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden /> Back
+      </Link>
+
       {/* /play corner mark removed — Arena is a pro tool, not an ad surface. */}
+
 
       {/* Live "moments" strip — score changes + buzzer moments. Renders as
           a single-row horizontal marquee under the top bar so it can never
