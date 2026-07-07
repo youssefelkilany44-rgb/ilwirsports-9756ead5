@@ -67,8 +67,7 @@ function WishlistView() {
               )}
               <div className="flex min-w-0 flex-1 flex-col">
                 <Link
-                  to="/product/$slug"
-                  params={{ slug: p.slug }}
+                  {...productLinkProps(p.slug)}
                   className="truncate font-medium text-pearl hover:text-amber-300"
                 >
                   {p.title}
