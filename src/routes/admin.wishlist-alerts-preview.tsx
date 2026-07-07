@@ -68,6 +68,7 @@ function WishlistAlertsPreviewPage() {
     try {
       const res = await renderFn({ data: { kind, slug, title } });
       setPreviews((prev) => ({ ...prev, [kind]: res }));
+      void refreshLogs();
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to render preview");
     } finally {
@@ -86,6 +87,7 @@ function WishlistAlertsPreviewPage() {
         price_drop: results[1]!,
         low_stock: results[2]!,
       });
+      void refreshLogs();
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to render previews");
     } finally {
@@ -103,12 +105,14 @@ function WishlistAlertsPreviewPage() {
       const res = await sendFn({ data: { kind, recipientEmail: recipient, slug, title } });
       if (res.sent) toast.success(`Sent ${kind} to ${recipient}`);
       else toast.error(`Not sent: ${res.reason}`);
+      void refreshLogs();
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to send");
     } finally {
       setBusy(null);
     }
   }
+
 
   return (
     <div className="min-h-dvh bg-[#02080a] text-emerald-50">
