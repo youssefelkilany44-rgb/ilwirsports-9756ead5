@@ -13,7 +13,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2, ListChecks, Info, Megaphone, MicOff } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2, ListChecks, Info, Megaphone, MicOff, MoreHorizontal, ChevronLeft } from "lucide-react";
 import { useArenaAnnouncer, announcerScoreWord, loadAnnouncerEnabled, saveAnnouncerEnabled } from "@/hooks/use-arena-announcer";
 import { ArenaAuditList } from "@/components/sessions/ArenaAuditList";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
@@ -140,48 +140,6 @@ function ArenaPage() {
     queryFn: () => fnGet({ data: { session_id: sessionId } }),
   });
 
-  // Realtime — re-anchor on every transition.
-  useEffect(() => {
-    const ch = supabase
-      .channel(`arena-room:${sessionId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "session_match_state",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] }),
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "session_game_log",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] }),
-      )
-      // Live golden-session flag: admin can flip sessions.is_golden / golden_source
-      // mid-match; reflect it without a manual refetch.
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "sessions",
-          filter: `id=eq.${sessionId}`,
-        },
-        () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] }),
-      );
-
-    safeSubscribe(ch);
-    return () => {
-      safeRemoveChannel(ch);
-    };
-  }, [sessionId, qc]);
 
   if (!data) {
     return (
@@ -464,8 +422,12 @@ function ArenaInner({
 
 
   // Persisted resync/queue state — survives backgrounding & app reopen.
+  // FIX 4 — split "user-initiated" resync (shows the centered pill) from
+  // silent focus/visibility/reconnect resyncs (never show the pill). The
+  // pill has a min-visible duration so a fast success can't flash it.
   const RESYNC_KEY = `arena:resync:${sessionId}`;
   const [isResyncing, setIsResyncing] = useState(false);
+  const resyncStartedAtRef = useRef(0);
   const [lastResyncAt, setLastResyncAt] = useState<number | null>(() => {
     if (typeof window === "undefined") return null;
     const v = Number(window.localStorage.getItem(`${RESYNC_KEY}:last`));
@@ -475,38 +437,45 @@ function ArenaInner({
     if (typeof window === "undefined" || !lastResyncAt) return;
     try { window.localStorage.setItem(`${RESYNC_KEY}:last`, String(lastResyncAt)); } catch {/* */}
   }, [lastResyncAt, RESYNC_KEY]);
-  const resyncNow = useCallback(async (announce = false) => {
-    setIsResyncing(true);
+  const silentResync = useCallback(async () => {
+    try { await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] }); } catch {/* */}
+  }, [qc, sessionId]);
+  const resyncNow = useCallback(async (userInitiated = false) => {
+    if (userInitiated) {
+      resyncStartedAtRef.current = Date.now();
+      setIsResyncing(true);
+    }
     try {
       await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
       const ts = Date.now();
       setLastResyncAt(ts);
-      if (announce) toast.success("Resynced — timer & scores recovered");
+      if (userInitiated) toast.success("Resynced — timer & scores recovered");
     } catch (e: any) {
-      if (announce) toast.error(e?.message ?? "Resync failed — will retry");
+      if (userInitiated) toast.error(e?.message ?? "Resync failed — will retry");
     } finally {
-      window.setTimeout(() => setIsResyncing(false), 350);
+      if (userInitiated) {
+        // Minimum-visible: 900ms so the pill never flashes on a fast success.
+        const elapsed = Date.now() - resyncStartedAtRef.current;
+        const wait = Math.max(0, 900 - elapsed);
+        window.setTimeout(() => setIsResyncing(false), wait);
+      }
     }
   }, [qc, sessionId]);
   useEffect(() => {
-    const onOnline = () => { void resyncNow(false); };
-    const onFocus = () => { void resyncNow(false); };
-    const onVis = () => { if (document.visibilityState === "visible") void resyncNow(false); };
+    const onOnline = () => { void silentResync(); };
+    const onFocus = () => { void silentResync(); };
+    const onVis = () => { if (document.visibilityState === "visible") void silentResync(); };
     window.addEventListener("online", onOnline);
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVis);
-    const poll = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        void qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-      }
-    }, 30000);
+    // FIX 4 — 30s poll removed; realtime channel + focus/visibility silent
+    // resync + reconnect handler are sufficient for cross-device sync.
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVis);
-      window.clearInterval(poll);
     };
-  }, [qc, sessionId, resyncNow]);
+  }, [silentResync]);
 
 
   // QR modal for live mirror / marketing.
@@ -628,30 +597,100 @@ function ArenaInner({
   }, []);
 
   // Mutations
+  // FIX 2 — ignore-our-own-echoes: local writes stamp `lastLocalWriteAt`;
+  // realtime handlers skip refetches within 1200ms of a local write and
+  // otherwise debounce cross-device invalidations to a single 500ms burst.
+  const lastLocalWriteAt = useRef(0);
+  const noteLocalWrite = useCallback(() => { lastLocalWriteAt.current = Date.now(); }, []);
+  const stateDebounceRef = useRef<number | null>(null);
+  const recordsDebounceRef = useRef<number | null>(null);
+  const scheduleStateSync = useCallback(() => {
+    if (Date.now() - lastLocalWriteAt.current < 1200) return;
+    if (stateDebounceRef.current) window.clearTimeout(stateDebounceRef.current);
+    stateDebounceRef.current = window.setTimeout(() => {
+      stateDebounceRef.current = null;
+      if (Date.now() - lastLocalWriteAt.current < 1200) return;
+      void qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+    }, 500);
+  }, [qc, sessionId]);
+  const scheduleRecordsSync = useCallback(() => {
+    if (Date.now() - lastLocalWriteAt.current < 1200) return;
+    if (recordsDebounceRef.current) window.clearTimeout(recordsDebounceRef.current);
+    recordsDebounceRef.current = window.setTimeout(() => {
+      recordsDebounceRef.current = null;
+      if (Date.now() - lastLocalWriteAt.current < 1200) return;
+      void qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+    }, 500);
+  }, [qc, sessionId]);
+
+  // FIX 1 — cache-patch helpers: write server truth directly, never refetch.
+  const patchArenaScore = useCallback((side: "left" | "right", nextScore: number) => {
+    qc.setQueryData(["arena-state", sessionId], (prev: any) => {
+      if (!prev?.state) return prev;
+      const col = side === "left" ? "left_score" : "right_score";
+      return { ...prev, state: { ...prev.state, [col]: nextScore } };
+    });
+  }, [qc, sessionId]);
+  const patchArenaDuration = useCallback((next: number) => {
+    qc.setQueryData(["arena-state", sessionId], (prev: any) => {
+      if (!prev?.state) return prev;
+      return { ...prev, state: { ...prev.state, duration_seconds: next } };
+    });
+  }, [qc, sessionId]);
+
+  // Realtime — cross-device safety net for match state / game log. Local
+  // writes are already applied via setQueryData above; this only catches
+  // OTHER devices' changes, and even then only via debounced sync.
+  useEffect(() => {
+    const ch = supabase
+      .channel(`arena-room:${sessionId}`)
+      .on("postgres_changes",
+        { event: "*", schema: "public", table: "session_match_state", filter: `session_id=eq.${sessionId}` },
+        () => scheduleStateSync())
+      .on("postgres_changes",
+        { event: "*", schema: "public", table: "session_game_log", filter: `session_id=eq.${sessionId}` },
+        () => scheduleStateSync())
+      .on("postgres_changes",
+        { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
+        () => scheduleStateSync());
+    safeSubscribe(ch);
+    return () => {
+      safeRemoveChannel(ch);
+      if (stateDebounceRef.current) { window.clearTimeout(stateDebounceRef.current); stateDebounceRef.current = null; }
+    };
+  }, [sessionId, scheduleStateSync]);
+
   const invalidate = () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
   const onErr = (e: any) => {
     // Never white-screen on a transient socket / network drop.
     try { toast.error(e?.message ?? "Action failed"); } catch {/* */}
   };
 
-  const startM = useMutation({ mutationFn: () => mutators.fnStart({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
-  const pauseM = useMutation({ mutationFn: () => mutators.fnPause({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
-  const resumeM = useMutation({ mutationFn: () => mutators.fnResume({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
-  const resetM = useMutation({ mutationFn: () => mutators.fnReset({ data: { session_id: sessionId } }), onSuccess: () => { invalidate(); toast.success("Game reset — scores cleared, clock restarted"); }, onError: onErr });
+  const startM = useMutation({ mutationFn: () => { noteLocalWrite(); return mutators.fnStart({ data: { session_id: sessionId, clientNowMs: Date.now() } }); }, onSuccess: invalidate, onError: onErr });
+  const pauseM = useMutation({ mutationFn: () => { noteLocalWrite(); return mutators.fnPause({ data: { session_id: sessionId, clientNowMs: Date.now() } }); }, onSuccess: invalidate, onError: onErr });
+  const resumeM = useMutation({ mutationFn: () => { noteLocalWrite(); return mutators.fnResume({ data: { session_id: sessionId, clientNowMs: Date.now() } }); }, onSuccess: invalidate, onError: onErr });
+  const resetM = useMutation({ mutationFn: () => { noteLocalWrite(); return mutators.fnReset({ data: { session_id: sessionId } }); }, onSuccess: () => { invalidate(); toast.success("Game reset — scores cleared, clock restarted"); }, onError: onErr });
+  // FIX 1 — score: no invalidate on success. Patch cache from server-returned score.
   const scoreM = useMutation({
-    mutationFn: (v: { side: "left" | "right"; delta: number }) =>
-      mutators.fnScore({ data: { session_id: sessionId, ...v } }),
-    onSuccess: invalidate, onError: onErr,
+    mutationFn: (v: { side: "left" | "right"; delta: number }) => {
+      noteLocalWrite();
+      return mutators.fnScore({ data: { session_id: sessionId, ...v } });
+    },
+    onSuccess: (r: any, v) => { if (typeof r?.score === "number") patchArenaScore(v.side, r.score); },
+    onError: onErr,
   });
   const endM = useMutation({
-    mutationFn: (winner_side: "left" | "right" | "draw") =>
-      mutators.fnEnd({ data: { session_id: sessionId, winner_side } }),
+    mutationFn: (winner_side: "left" | "right" | "draw") => { noteLocalWrite(); return mutators.fnEnd({ data: { session_id: sessionId, winner_side } }); },
     onSuccess: invalidate, onError: onErr,
   });
+  // FIX 3 — duration writes are fire-and-forget: bump/preset already patched the cache.
   const durationM = useMutation({
-    mutationFn: (duration_seconds: number) =>
-      mutators.fnCfg({ data: { session_id: sessionId, duration_seconds } }),
-    onSuccess: invalidate, onError: onErr,
+    mutationFn: (duration_seconds: number) => {
+      noteLocalWrite();
+      return mutators.fnCfg({ data: { session_id: sessionId, duration_seconds } });
+    },
+    onSuccess: (_r, duration_seconds) => { patchArenaDuration(duration_seconds); },
+    onError: onErr,
   });
 
   // Records — completed games, goals, MVPs, finalize state. Independent
@@ -666,33 +705,35 @@ function ArenaInner({
       .channel(`arena-records:${sessionId}`)
       .on("postgres_changes",
         { event: "*", schema: "public", table: "session_goals", filter: `session_id=eq.${sessionId}` },
-        () => qc.invalidateQueries({ queryKey: ["arena-records", sessionId] }))
+        () => scheduleRecordsSync())
       .on("postgres_changes",
         { event: "*", schema: "public", table: "session_game_log", filter: `session_id=eq.${sessionId}` },
-        () => qc.invalidateQueries({ queryKey: ["arena-records", sessionId] }));
+        () => scheduleRecordsSync());
     safeSubscribe(ch);
-    return () => { safeRemoveChannel(ch); };
-  }, [sessionId, qc]);
+    return () => {
+      safeRemoveChannel(ch);
+      if (recordsDebounceRef.current) { window.clearTimeout(recordsDebounceRef.current); recordsDebounceRef.current = null; }
+    };
+  }, [sessionId, scheduleRecordsSync]);
+
 
   const fnGoal = useServerFn(recordGoal);
   const fnUndo = useServerFn(undoLastGoal);
   const fnMvp = useServerFn(setGameMvp);
   const fnFinalize = useServerFn(finalizeSessionArena);
+  // FIX 1 — goal/undo: no invalidate on success. Patch the arena-state cache
+  // from the returned score; records are refreshed only via debounced realtime.
   const goalM = useMutation({
-    mutationFn: (v: { side: "left" | "right"; scorer_user_id?: string | null; assist_user_id?: string | null }) =>
-      fnGoal({ data: { session_id: sessionId, ...v } }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+    mutationFn: (v: { side: "left" | "right"; scorer_user_id?: string | null; assist_user_id?: string | null }) => {
+      noteLocalWrite();
+      return fnGoal({ data: { session_id: sessionId, ...v } });
     },
+    onSuccess: (r: any, v) => { if (typeof r?.score === "number") patchArenaScore(v.side, r.score); },
     onError: onErr,
   });
   const undoM = useMutation({
-    mutationFn: (side: "left" | "right") => fnUndo({ data: { session_id: sessionId, side } }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
-    },
+    mutationFn: (side: "left" | "right") => { noteLocalWrite(); return fnUndo({ data: { session_id: sessionId, side } }); },
+    onSuccess: (r: any, side) => { if (typeof r?.score === "number") patchArenaScore(side, r.score); },
     onError: onErr,
   });
   const mvpM = useMutation({
@@ -740,11 +781,27 @@ function ArenaInner({
     onError: onErr,
   });
 
+  // FIX 4 — "Syncing" pill debounce: only flip on after any network mutation
+  // has actually been in-flight for >400ms. Fast round-trips never flash.
+  const anyNetworkPending =
+    scoreM.isPending || durationM.isPending || startM.isPending ||
+    pauseM.isPending || resumeM.isPending || resetM.isPending ||
+    endM.isPending || goalM.isPending || undoM.isPending;
+  const [slowPending, setSlowPending] = useState(false);
+  useEffect(() => {
+    if (!anyNetworkPending) { setSlowPending(false); return; }
+    const t = window.setTimeout(() => setSlowPending(true), 400);
+    return () => window.clearTimeout(t);
+  }, [anyNetworkPending]);
+
+
   // Goal-attribution sheet state
   const [goalSheet, setGoalSheet] = useState<{ side: "left" | "right"; scorer?: string | null } | null>(null);
   const [mvpSheetGame, setMvpSheetGame] = useState<number | null>(null);
   const [gameDetailNum, setGameDetailNum] = useState<number | null>(null);
   const [arenaGuideOpen, setArenaGuideOpen] = useState(false);
+  // FIX 5 — mobile overflow menu for secondary controls (Resync/Finalize/QR/audit/volume/announcer).
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const finalized = !!records?.finalized;
 
   // ── Offline awareness + optimistic-write queue ──────────────────────────
@@ -789,9 +846,31 @@ function ArenaInner({
     ? relativeShort(Date.now() - lastSyncAt)
     : "never";
 
-  // Local-optimistic score (in case adjustScore round-trip is slow / offline).
+  // FIX 1 — Local-optimistic score. Cleared ONLY when the server value matches
+  // (reconciled) or after a defensive settle timeout — never mid-flight, so it
+  // never flips back to a stale value.
   const [optimisticScore, setOptimisticScore] = useState<{ left: number; right: number } | null>(null);
-  useEffect(() => { setOptimisticScore(null); }, [state?.left_score, state?.right_score]);
+  const optimisticSettleRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!optimisticScore) return;
+    const serverLeft = Number(state?.left_score ?? 0);
+    const serverRight = Number(state?.right_score ?? 0);
+    if (serverLeft === optimisticScore.left && serverRight === optimisticScore.right) {
+      if (optimisticSettleRef.current) { window.clearTimeout(optimisticSettleRef.current); optimisticSettleRef.current = null; }
+      setOptimisticScore(null);
+    }
+  }, [optimisticScore, state?.left_score, state?.right_score]);
+
+  // FIX 3 — Local-optimistic duration. Same reconciliation contract.
+  const [optimisticDuration, setOptimisticDuration] = useState<number | null>(null);
+  const optDurationSettleRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (optimisticDuration == null) return;
+    if (Number(state?.duration_seconds ?? 0) === optimisticDuration) {
+      if (optDurationSettleRef.current) { window.clearTimeout(optDurationSettleRef.current); optDurationSettleRef.current = null; }
+      setOptimisticDuration(null);
+    }
+  }, [optimisticDuration, state?.duration_seconds]);
 
   // Presentation-only: detect which side just scored so we can pop that
   // column briefly. Does NOT touch scoring logic — reads the same values.
@@ -848,6 +927,14 @@ function ArenaInner({
     const nextLeft = Math.max(0, side === "left" ? baseLeft + delta : baseLeft);
     const nextRight = Math.max(0, side === "right" ? baseRight + delta : baseRight);
     setOptimisticScore({ left: nextLeft, right: nextRight });
+    // Defensive settle: even if the server never reconciles (offline / dropped
+    // realtime), release the optimistic overlay after 8s so a later true value
+    // can surface. Never mid-flight — only long after the tap.
+    if (optimisticSettleRef.current) window.clearTimeout(optimisticSettleRef.current);
+    optimisticSettleRef.current = window.setTimeout(() => {
+      optimisticSettleRef.current = null;
+      setOptimisticScore(null);
+    }, 8000);
     if (delta > 0) {
       // Pro host with a roster → open attribution sheet (1-tap "Skip" available).
       const roster = side === "left" ? (records?.leftRoster ?? []) : (records?.rightRoster ?? []);
@@ -865,15 +952,33 @@ function ArenaInner({
     }
   }
 
+  // FIX 3 — bumpDuration/setPresetDuration: instant local via optimisticDuration
+  // AND a cache patch (so `state.duration_seconds` reads flip immediately for
+  // clock/remaining/label). Server write is fire-and-forget.
   function bumpDuration(deltaSec: number) {
     safeHaptic(15);
-    const current = Number(state?.duration_seconds ?? 420);
+    const current = optimisticDuration ?? Number(state?.duration_seconds ?? 420);
     const next = Math.min(3600, Math.max(30, current + deltaSec));
+    setOptimisticDuration(next);
+    patchArenaDuration(next);
+    if (optDurationSettleRef.current) window.clearTimeout(optDurationSettleRef.current);
+    optDurationSettleRef.current = window.setTimeout(() => {
+      optDurationSettleRef.current = null;
+      setOptimisticDuration(null);
+    }, 8000);
     durationM.mutate(next);
   }
   function setPresetDuration(sec: number) {
     safeHaptic(15);
-    durationM.mutate(Math.min(3600, Math.max(30, sec)));
+    const next = Math.min(3600, Math.max(30, sec));
+    setOptimisticDuration(next);
+    patchArenaDuration(next);
+    if (optDurationSettleRef.current) window.clearTimeout(optDurationSettleRef.current);
+    optDurationSettleRef.current = window.setTimeout(() => {
+      optDurationSettleRef.current = null;
+      setOptimisticDuration(null);
+    }, 8000);
+    durationM.mutate(next);
   }
 
   // First user gesture also unlocks AudioContext.
@@ -1051,6 +1156,11 @@ function ArenaInner({
               announce sync state without spam. Local clock keeps ticking
               offline; controller writes optimistic + retry on reconnect. */}
           {(() => {
+            // FIX 4 — do NOT count optimisticScore as "pending" (that made
+            // every normal tap flash "Syncing"). Only count real in-flight
+            // network writes, and only mark the pill "Syncing" once a write
+            // has been in-flight >400ms (slowPending) so fast round-trips
+            // never flicker.
             const pendingCount =
               (scoreM.isPending ? 1 : 0) +
               (durationM.isPending ? 1 : 0) +
@@ -1059,8 +1169,9 @@ function ArenaInner({
               (resumeM.isPending ? 1 : 0) +
               (resetM.isPending ? 1 : 0) +
               (endM.isPending ? 1 : 0) +
-              (optimisticScore ? 1 : 0);
-            const queued = pendingCount > 0;
+              (goalM.isPending ? 1 : 0) +
+              (undoM.isPending ? 1 : 0);
+            const queued = pendingCount > 0 && slowPending;
             const showResync = !isOnline || queued;
             return (
               <>
@@ -1111,7 +1222,7 @@ function ArenaInner({
                     type="button"
                     onClick={() => { safeHaptic(15); void resyncNow(true); }}
                     disabled={isResyncing}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-100 hover:bg-amber-500/25 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-100 hover:bg-amber-500/25 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
                     aria-label="Resync now"
                     title="Resync now"
 
@@ -1144,7 +1255,7 @@ function ArenaInner({
           </span>
 
           <div
-            className="flex items-center gap-2 rounded-full border border-white/15 px-2 py-1"
+            className="hidden sm:flex items-center gap-2 rounded-full border border-white/15 px-2 py-1"
             role="group"
             aria-label="Buzzer audio controls"
           >
@@ -1205,7 +1316,7 @@ function ArenaInner({
                     : "Announcer off",
                 );
               }}
-              className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white focus-visible:outline-none focus-visible:ring-2"
+              className="hidden sm:grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white focus-visible:outline-none focus-visible:ring-2"
               style={{ ['--tw-ring-color' as any]: themeTokens.accent }}
               aria-label={announcerOn ? "Turn ILWIR announcer voice off" : "Turn ILWIR announcer voice on"}
               aria-pressed={announcerOn}
@@ -1234,7 +1345,7 @@ function ArenaInner({
           {canControl && (
             <button
               onClick={() => setQrOpen(true)}
-              className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
+              className="hidden sm:grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
               aria-label="Show QR code (live mirror or /play)"
               title="QR code — toggle between live mirror and /play"
             >
@@ -1244,13 +1355,26 @@ function ArenaInner({
           {canControl && (
             <button
               onClick={() => setAuditOpen(true)}
-              className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
+              className="hidden sm:grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
               aria-label="Show host audit (edits and reopens)"
               title="Host audit"
             >
               <ListChecks className="h-5 w-5" />
             </button>
           )}
+          {/* FIX 5 — mobile overflow menu: collapses secondary controls
+              (Resync/Finalize/QR/audit/volume/announcer) behind "⋯" on narrow
+              screens so GAME + fullscreen + exit stay accessible. */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white sm:hidden"
+            aria-label="More arena controls"
+            aria-haspopup="dialog"
+            title="More controls"
+          >
+            <MoreHorizontal className="h-5 w-5" />
+          </button>
           <button
             onClick={toggleFs}
             className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
@@ -1269,7 +1393,107 @@ function ArenaInner({
         </div>
       </header>
 
+      {/* FIX 5 — mobile overflow sheet: everything hidden from the top bar on
+          narrow screens (Resync/Finalize/QR/audit/announcer/volume). */}
+      <Dialog open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+        <DialogContent className="z-[110] max-w-[92vw] border-white/10 bg-background p-4 sm:hidden">
+          <DialogHeader>
+            <DialogTitle>Arena controls</DialogTitle>
+            <DialogDescription>Secondary tools — kept out of the way while you score.</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-2 pt-2">
+            {(!isOnline || (slowPending && (scoreM.isPending || durationM.isPending || startM.isPending || pauseM.isPending || resumeM.isPending || resetM.isPending || endM.isPending || goalM.isPending || undoM.isPending))) && (
+              <button
+                type="button"
+                onClick={() => { setMobileMenuOpen(false); safeHaptic(15); void resyncNow(true); }}
+                className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-3 text-sm font-bold uppercase tracking-[0.18em] text-amber-100"
+              >
+                <RefreshCw className="h-4 w-4" /> Resync now
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => { const next = !soundOn; setSoundOn(next); toast.success(next ? "Buzzer unmuted" : "Buzzer muted on this device"); }}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
+              aria-pressed={!soundOn}
+            >
+              {soundOn && volume > 0 ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              {soundOn ? "Mute" : "Unmute"}
+            </button>
+            {announcer.supported && (
+              <button
+                type="button"
+                onClick={() => { const next = !announcerOn; setAnnouncerOn(next); if (!next) announcer.cancel(); }}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
+                aria-pressed={announcerOn}
+              >
+                {announcerOn ? <Megaphone className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
+                Announcer
+              </button>
+            )}
+            {canControl && (
+              <button
+                type="button"
+                onClick={() => { setMobileMenuOpen(false); setQrOpen(true); }}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
+              >
+                <QrCode className="h-4 w-4" /> QR
+              </button>
+            )}
+            {canControl && (
+              <button
+                type="button"
+                onClick={() => { setMobileMenuOpen(false); setAuditOpen(true); }}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
+              >
+                <ListChecks className="h-4 w-4" /> Audit
+              </button>
+            )}
+            {canControl && !finalized && (
+              <button
+                type="button"
+                onClick={() => { setMobileMenuOpen(false); setFinalizeOpen(true); }}
+                className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold uppercase tracking-[0.18em] text-yellow-200"
+                style={{ borderColor: "#facc1566", background: "linear-gradient(180deg,#3a2e07,#1a1404)" }}
+              >
+                🏁 Finalize
+              </button>
+            )}
+            <label className="col-span-2 flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3">
+              <span className="text-xs font-bold uppercase tracking-[0.18em] text-white/70">Volume</span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={soundOn ? volume : 0}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setVolume(v);
+                  if (v > 0 && !soundOn) setSoundOn(true);
+                }}
+                aria-label="Buzzer volume"
+                className="h-2 flex-1 cursor-pointer accent-white"
+              />
+            </label>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* FIX 5 — always-visible "Back" affordance for portrait phones. Sits
+          bottom-left, out of the score column. The tiny top-right X remains
+          for landscape / desktop. */}
+      <Link
+        to="/sessions/$sessionId"
+        params={{ sessionId }}
+        aria-label="Back to session"
+        className="fixed bottom-3 left-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-white backdrop-blur-md shadow-lg sm:hidden"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden /> Back
+      </Link>
+
       {/* /play corner mark removed — Arena is a pro tool, not an ad surface. */}
+
 
       {/* Live "moments" strip — score changes + buzzer moments. Renders as
           a single-row horizontal marquee under the top bar so it can never
@@ -1682,7 +1906,7 @@ function ArenaInner({
                 Presentation-only wrapper around bumpDuration/setPresetDuration;
                 underlying 30s–3600s clamp is unchanged. */}
             {canControl && (state?.status === "idle" || state?.status === "paused") && (() => {
-              const dur = Math.min(3600, Math.max(30, Number(state?.duration_seconds ?? 420)));
+              const dur = Math.min(3600, Math.max(30, optimisticDuration ?? Number(state?.duration_seconds ?? 420)));
               const mm = Math.floor(dur / 60);
               const ss = dur % 60;
               const durLabel = `${mm}:${String(ss).padStart(2, "0")}`;
@@ -1711,7 +1935,7 @@ function ArenaInner({
                     <div
                       role="toolbar"
                       aria-label="Adjust game length"
-                      className="flex items-center justify-center gap-1.5 sm:gap-3 xl:gap-4"
+                      className="flex flex-wrap items-center justify-center gap-1.5 overflow-x-auto sm:flex-nowrap sm:gap-3 xl:gap-4"
                     >
 
                       <div className="flex gap-2">
