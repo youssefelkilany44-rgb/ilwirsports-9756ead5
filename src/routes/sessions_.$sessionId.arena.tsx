@@ -1423,12 +1423,14 @@ function ArenaInner({
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white sm:hidden"
+            className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white sm:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             aria-label="More arena controls"
             aria-haspopup="dialog"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="arena-mobile-controls"
             title="More controls"
           >
-            <MoreHorizontal className="h-5 w-5" />
+            <MoreHorizontal className="h-5 w-5" aria-hidden />
           </button>
           <button
             onClick={toggleFs}
