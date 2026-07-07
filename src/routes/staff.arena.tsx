@@ -356,34 +356,77 @@ function StaffArenaPage() {
             Local only
           </span>
           <ArenaOfflineReadiness />
-          <button
-            type="button"
-            onClick={toggleAnnouncer}
-            aria-pressed={announcerOn}
-            aria-label={announcerOn ? "Turn announcer off" : "Turn announcer on"}
-            className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-            title={announcerOn ? "Announcer on" : "Announcer off"}
-          >
-            {announcerOn ? <Megaphone className="h-4 w-4" aria-hidden /> : <MicOff className="h-4 w-4" aria-hidden />}
-          </button>
-          <button
-            type="button"
-            onClick={() => patch({ soundOn: !s.soundOn })}
-            aria-pressed={s.soundOn}
-            aria-label={s.soundOn ? "Mute sound" : "Unmute sound"}
-            className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-          >
-            {s.soundOn ? <Volume2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
-          </button>
-          <button
-            type="button"
-            onClick={() => { ensureAC(); fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0); }}
-            className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-            aria-label="Test buzzer"
-            title="Test buzzer"
-          >
-            <Bell className="h-4 w-4" aria-hidden />
-          </button>
+          {/* Secondary controls — collapse behind ⋯ on portrait mobile to
+              match /sessions/$id/arena. Fullscreen stays visible. */}
+          <div className="hidden sm:flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleAnnouncer}
+              aria-pressed={announcerOn}
+              aria-label={announcerOn ? "Turn announcer off" : "Turn announcer on"}
+              className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              title={announcerOn ? "Announcer on" : "Announcer off"}
+            >
+              {announcerOn ? <Megaphone className="h-4 w-4" aria-hidden /> : <MicOff className="h-4 w-4" aria-hidden />}
+            </button>
+            <button
+              type="button"
+              onClick={() => patch({ soundOn: !s.soundOn })}
+              aria-pressed={s.soundOn}
+              aria-label={s.soundOn ? "Mute sound" : "Unmute sound"}
+              className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            >
+              {s.soundOn ? <Volume2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
+            </button>
+            <button
+              type="button"
+              onClick={() => { ensureAC(); fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0); }}
+              className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              aria-label="Test buzzer"
+              title="Test buzzer"
+            >
+              <Bell className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+          {/* Mobile overflow — native <details> for zero-dep popover. */}
+          <details className="relative sm:hidden">
+            <summary
+              aria-label="More controls"
+              className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 [&::-webkit-details-marker]:hidden"
+            >
+              <MoreHorizontal className="h-4 w-4" aria-hidden />
+            </summary>
+            <div
+              role="menu"
+              className="absolute right-0 z-50 mt-2 flex w-56 flex-col gap-1 rounded-2xl border border-white/15 bg-black/85 p-2 shadow-2xl backdrop-blur-md"
+            >
+              <button
+                type="button"
+                onClick={toggleAnnouncer}
+                aria-pressed={announcerOn}
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10"
+              >
+                {announcerOn ? <Megaphone className="h-4 w-4" aria-hidden /> : <MicOff className="h-4 w-4" aria-hidden />}
+                {announcerOn ? "Announcer on" : "Announcer off"}
+              </button>
+              <button
+                type="button"
+                onClick={() => patch({ soundOn: !s.soundOn })}
+                aria-pressed={s.soundOn}
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10"
+              >
+                {s.soundOn ? <Volume2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
+                {s.soundOn ? "Mute sound" : "Unmute sound"}
+              </button>
+              <button
+                type="button"
+                onClick={() => { ensureAC(); fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0); }}
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10"
+              >
+                <Bell className="h-4 w-4" aria-hidden /> Test buzzer
+              </button>
+            </div>
+          </details>
           <button
             type="button"
             onClick={toggleFs}
@@ -394,6 +437,16 @@ function StaffArenaPage() {
           </button>
         </div>
       </header>
+
+      {/* Portrait-mobile floating Back — mirrors /sessions/$id/arena so the
+          exit affordance is always thumb-reachable, not hidden in the header. */}
+      <Link
+        to="/"
+        aria-label="Back to home"
+        className="fixed bottom-3 left-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-white backdrop-blur-md shadow-lg sm:hidden"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden /> Back
+      </Link>
 
       {/* Main grid: clock centered, score columns flanking */}
       <main
