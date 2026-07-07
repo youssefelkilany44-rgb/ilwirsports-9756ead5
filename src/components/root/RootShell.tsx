@@ -7,18 +7,26 @@ import {
   type RootDocumentAttributes,
 } from "@/lib/root-document-attrs";
 
-const getRootDocumentCookieHeader = createIsomorphicFn()
+const getRootDocumentRequestHints = createIsomorphicFn()
   .server(() => {
     try {
-      return getRequest().headers.get("cookie") ?? "";
+      const request = getRequest();
+      return {
+        cookieHeader: request.headers.get("cookie") ?? "",
+        pathname: new URL(request.url).pathname,
+      };
     } catch {
-      return "";
+      return { cookieHeader: "", pathname: "/" };
     }
   })
-  .client(() => (typeof document === "undefined" ? "" : document.cookie));
+  .client(() => ({
+    cookieHeader: typeof document === "undefined" ? "" : document.cookie,
+    pathname: typeof location === "undefined" ? "/" : location.pathname,
+  }));
 
 function getInitialRootDocumentAttributes(): RootDocumentAttributes {
-  return getRootDocumentAttributesFromCookieHeader(getRootDocumentCookieHeader());
+  const { cookieHeader, pathname } = getRootDocumentRequestHints();
+  return getRootDocumentAttributesFromCookieHeader(cookieHeader, { pathname });
 }
 
 export function RootShell({
