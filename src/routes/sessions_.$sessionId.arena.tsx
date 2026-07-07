@@ -1135,6 +1135,49 @@ function ArenaInner({
         </div>
       )}
 
+      {/* Offline / reconnect banner — visible on ALL screens so users know
+          why realtime pauses; reconnect message auto-dismisses in ~4s. */}
+      {!isOnline && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
+          style={{ top: "calc(env(safe-area-inset-top, 0px) + 4px)" }}
+        >
+          <div className="pointer-events-auto mx-3 flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-100 shadow-lg backdrop-blur-md">
+            <WifiOff className="h-3.5 w-3.5" aria-hidden />
+            Offline — reconnect will resync quietly
+            <span className="ml-1 hidden sm:inline normal-case tracking-normal text-amber-200/80">· last synced {lastSyncLabel}</span>
+          </div>
+        </div>
+      )}
+      {isOnline && justRestored && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none absolute inset-x-0 z-30 flex justify-center"
+          style={{ top: "calc(env(safe-area-inset-top, 0px) + 4px)" }}
+        >
+          <div className="pointer-events-auto mx-3 flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-100 shadow-lg backdrop-blur-md">
+            <Wifi className="h-3.5 w-3.5" aria-hidden />
+            Back online — resyncing quietly
+          </div>
+        </div>
+      )}
+      {/* Mobile-only "Last synced" chip — so phone users always see when
+          realtime updates were last applied (desktop pill covers md+). */}
+      {isOnline && !justRestored && (
+        <div
+          className="pointer-events-none absolute inset-x-0 z-20 flex justify-center sm:hidden"
+          style={{ top: "calc(env(safe-area-inset-top, 0px) + 4px)" }}
+          aria-hidden
+        >
+          <span className="rounded-full border border-white/15 bg-black/50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/70 backdrop-blur">
+            Synced {lastSyncLabel}
+          </span>
+        </div>
+      )}
+
       {/* Top bar */}
       <header ref={headerRef} className="relative z-10 flex items-center gap-3 px-4 py-3">
         <img src="/icon-512.png" alt="" aria-hidden className="h-9 w-9 rounded-xl" />
