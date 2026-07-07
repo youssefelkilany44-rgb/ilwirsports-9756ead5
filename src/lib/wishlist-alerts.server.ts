@@ -13,6 +13,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
+import { productUrl } from "@/lib/product-urls";
 
 type Kind = "back_in_stock" | "price_drop" | "low_stock";
 const TEMPLATE_BY_KIND: Record<Kind, string> = {
