@@ -800,6 +800,8 @@ function ArenaInner({
   const [mvpSheetGame, setMvpSheetGame] = useState<number | null>(null);
   const [gameDetailNum, setGameDetailNum] = useState<number | null>(null);
   const [arenaGuideOpen, setArenaGuideOpen] = useState(false);
+  // FIX 5 — mobile overflow menu for secondary controls (Resync/Finalize/QR/audit/volume/announcer).
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const finalized = !!records?.finalized;
 
   // ── Offline awareness + optimistic-write queue ──────────────────────────
