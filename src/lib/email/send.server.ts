@@ -18,6 +18,7 @@ import { render } from "@react-email/components";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { TEMPLATES } from "@/lib/email-templates/registry";
 import { MAIL_DOMAIN, assertRouting, fromAddressFor, categoryFor } from "@/lib/email/router";
+import { isValidProductUrl } from "@/lib/product-urls";
 
 const SITE_NAME = "ILWIR";
 // Single-domain policy: ALL email (auth + transactional) is sent from
