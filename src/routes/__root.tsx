@@ -29,7 +29,7 @@ import { RootShell } from "@/components/root/RootShell";
 import "@/lib/haptics-prefs";
 import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
-import { I18nDirEffect } from "@/lib/i18n";
+import { I18nDirEffect, useLocaleStore } from "@/lib/i18n";
 import { LegalConsentGate } from "@/components/legal/LegalConsentGate";
 import { BarakahAmbience } from "@/components/BarakahAmbience";
 import { PwaInstallSheet } from "@/components/PwaInstallSheet";
@@ -280,6 +280,10 @@ function RootComponent() {
 
   useEffect(() => installDynamicImportRecovery(), []);
   useEffect(() => installServerFnBreadcrumbs(), []);
+  useEffect(() => {
+    useLocaleStore.persist.rehydrate();
+    useThemePrefsStore.persist.rehydrate();
+  }, []);
   useEffect(() => {
     const search = typeof window !== "undefined" ? window.location.search : "";
     const full = `${pathname}${search}`;
