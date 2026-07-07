@@ -416,7 +416,7 @@ function StaffArenaPage() {
                 type="button"
                 onClick={toggleAnnouncer}
                 aria-pressed={announcerOn}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10"
+                role="menuitem" className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
                 {announcerOn ? <Megaphone className="h-4 w-4" aria-hidden /> : <MicOff className="h-4 w-4" aria-hidden />}
                 {announcerOn ? "Announcer on" : "Announcer off"}
@@ -425,7 +425,7 @@ function StaffArenaPage() {
                 type="button"
                 onClick={() => patch({ soundOn: !s.soundOn })}
                 aria-pressed={s.soundOn}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10"
+                role="menuitem" className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
                 {s.soundOn ? <Volume2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
                 {s.soundOn ? "Mute sound" : "Unmute sound"}
@@ -433,7 +433,7 @@ function StaffArenaPage() {
               <button
                 type="button"
                 onClick={() => { ensureAC(); fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0); }}
-                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10"
+                role="menuitem" className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
                 <Bell className="h-4 w-4" aria-hidden /> Test buzzer
               </button>
