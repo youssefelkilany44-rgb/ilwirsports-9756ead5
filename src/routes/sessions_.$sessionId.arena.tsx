@@ -1246,8 +1246,10 @@ function ArenaInner({
                         : `Live sync active · last synced ${lastSyncLabel}`
                   }
                 >
-                  {isOnline && !queued ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
-                  {!isOnline ? "Offline — running locally" : queued ? "Syncing" : "Live sync"}
+                  {isResyncing ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                  ) : isOnline && !queued ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
+                  {!isOnline ? "Offline — running locally" : isResyncing ? "Updating…" : queued ? "Syncing" : "Live sync"}
                   <span className="ml-1 hidden md:inline text-white/60 normal-case tracking-normal">· {lastSyncLabel}</span>
                   {queued && (
                     <span
