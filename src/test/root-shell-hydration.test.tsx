@@ -34,7 +34,9 @@ function currentDocumentAttrs() {
 describe("RootShell SSR document attributes", () => {
   for (const testCase of CASES) {
     it(`hydrates without changing html attrs for ${testCase.name}`, async () => {
-      const attrs = getRootDocumentAttributesFromCookieHeader(testCase.cookie, { pathname: testCase.pathname });
+      const attrs = getRootDocumentAttributesFromCookieHeader(testCase.cookie, {
+        pathname: "pathname" in testCase ? testCase.pathname : undefined,
+      });
       const serverHtml = `<!doctype html>${renderToString(shell(attrs))}`;
       document.open();
       document.write(serverHtml);
