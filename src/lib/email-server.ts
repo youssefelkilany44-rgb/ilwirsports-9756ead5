@@ -14,8 +14,8 @@ import { render } from "@react-email/components";
 import { TEMPLATES } from "@/lib/email-templates/registry";
 
 const SITE_NAME = "ilwirsports";
-const SENDER_DOMAIN = "mail.ilwirsports.app";
-const FROM_DOMAIN = "mail.ilwirsports.app";
+const SENDER_DOMAIN = "system.ilwirsports.app";
+const FROM_DOMAIN = "system.ilwirsports.app";
 
 function generateToken(): string {
   const bytes = new Uint8Array(32);
