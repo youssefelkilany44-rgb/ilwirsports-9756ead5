@@ -1453,7 +1453,7 @@ function ArenaInner({
       {/* FIX 5 — mobile overflow sheet: everything hidden from the top bar on
           narrow screens (Resync/Finalize/QR/audit/announcer/volume). */}
       <Dialog open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-        <DialogContent className="z-[110] max-w-[92vw] border-white/10 bg-background p-4 sm:hidden">
+        <DialogContent id="arena-mobile-controls" className="z-[110] max-w-[92vw] border-white/10 bg-background p-4 sm:hidden">
           <DialogHeader>
             <DialogTitle>Arena controls</DialogTitle>
             <DialogDescription>Secondary tools — kept out of the way while you score.</DialogDescription>
