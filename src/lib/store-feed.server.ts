@@ -81,7 +81,7 @@ export async function loadFeedItems(): Promise<{
       .filter(Boolean);
     const primaryImage = images[0] ?? p.video_poster_url ?? "";
     if (!primaryImage) {
-      skipped.push({ id: p.id, reason: "no image" });
+      skipped.push({ id: p.id, slug: p.slug, title: p.title, reason: "no image" });
       continue;
     }
     const link = productUrl(p.slug);
