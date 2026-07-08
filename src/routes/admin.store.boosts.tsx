@@ -362,7 +362,7 @@ function OrderDetailsModal({ orderId, onClose }: { orderId: string; onClose: () 
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-emerald-900/30">
-                    {data.items.map((i) => (
+                    {data.items.map((i: any) => (
                       <tr key={i.id}>
                         <td className="px-3 py-2">{i.productTitle ?? "—"}</td>
                         <td className="px-3 py-2 text-emerald-100/70">{i.variantLabel ?? "—"}</td>
