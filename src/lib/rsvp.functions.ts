@@ -387,14 +387,14 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       .maybeSingle();
 
     if (!sess?.start_at) {
-      return {
+      return remember({
         prayer: null,
         label: null,
         time: null,
         before_kickoff: false,
         venue_name: null,
         reason: "no_venue",
-      };
+      });
     }
 
     let lat: number | null = (sess as any).lat ?? null;
