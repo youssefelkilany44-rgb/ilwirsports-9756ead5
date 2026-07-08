@@ -7,6 +7,7 @@ import {
   installModalLock,
 } from "@/lib/leaflet-resize";
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
+import { listNearbyMosques } from "@/lib/nearest-mosque.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import type { PrayerMethod } from "@/lib/prayer-reference";
 import { getCanonicalPrayerTimes } from "@/lib/prayer-canonical";
@@ -403,6 +404,8 @@ export function PremiumSessionMap(props: Props) {
     | null
   >(null);
   const [mosque, setMosque] = useState<{ name: string; lat: number; lng: number; km: number } | null>(null);
+  const [mosques, setMosques] = useState<Array<{ name: string; lat: number; lng: number; km: number; osm_url: string; address: string | null }>>([]);
+  const mosqueLayerRef = useRef<any>(null);
 
   // Device heading (for live compass). Falls back to bearing-from-north.
   const [heading, setHeading] = useState<number | null>(null);
@@ -546,35 +549,95 @@ export function PremiumSessionMap(props: Props) {
 
 
 
-  // Nearest mosque
+  // Nearby mosques — via cached/rate-limited server fn (Overpass source)
   useEffect(() => {
-    const ctrl = new AbortController();
+    let cancelled = false;
     (async () => {
       try {
-        const radius = 5000;
-        const query = `[out:json][timeout:8];(node["amenity"="place_of_worship"]["religion"="muslim"](around:${radius},${lat},${lng}););out 8;`;
-        const r = await fetch("https://overpass-api.de/api/interpreter", {
-          method: "POST",
-          body: query,
-          signal: ctrl.signal,
+        const res = await listNearbyMosques({
+          data: { lat, lng, radius_m: 3000, limit: 12 },
         });
-        if (!r.ok) return;
-        const j = await r.json();
-        const items: any[] = j?.elements ?? [];
-        if (!items.length) return;
-        const ranked = items
-          .map((it) => ({
-            name: it.tags?.name ?? "Local mosque",
-            lat: it.lat,
-            lng: it.lon,
-            km: haversineKm({ lat, lng }, { lat: it.lat, lng: it.lon }),
-          }))
-          .sort((a, b) => a.km - b.km);
-        setMosque(ranked[0] ?? null);
-      } catch { /* silent */ }
+        if (cancelled) return;
+        const mapped = (res?.mosques ?? []).map((m) => ({
+          name: m.name,
+          lat: m.lat,
+          lng: m.lng,
+          km: m.distance_m / 1000,
+          osm_url: m.osm_url,
+          address: m.address,
+        }));
+        setMosques(mapped);
+        setMosque(mapped[0] ?? null);
+      } catch {
+        if (!cancelled) {
+          setMosques([]);
+          setMosque(null);
+        }
+      }
     })();
-    return () => ctrl.abort();
+    return () => {
+      cancelled = true;
+    };
   }, [lat, lng]);
+
+  // Render mosque markers as a distinct layer on the map
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const map = mapRef.current;
+      if (!map) return;
+      const L = (await import("leaflet")).default;
+      if (cancelled || !mapRef.current) return;
+      if (mosqueLayerRef.current) {
+        mosqueLayerRef.current.remove();
+        mosqueLayerRef.current = null;
+      }
+      if (!mosques.length) return;
+      const group = L.layerGroup().addTo(mapRef.current);
+      for (const m of mosques) {
+        const icon = L.divIcon({
+          className: "psm-mosque-divicon",
+          html:
+            `<div style="width:26px;height:26px;border-radius:50%;` +
+            `background:radial-gradient(circle at 30% 30%, rgba(212,175,55,0.95), rgba(120,90,20,0.9));` +
+            `border:2px solid rgba(255,255,255,0.85);box-shadow:0 2px 6px rgba(0,0,0,0.5);` +
+            `display:grid;place-items:center;color:#0b0b0b;font-size:14px;font-weight:900;">☪</div>`,
+          iconSize: [26, 26],
+          iconAnchor: [13, 13],
+        });
+        const distanceLabel =
+          m.km < 1
+            ? `${Math.round(m.km * 1000)} m away`
+            : `${m.km.toFixed(1)} km away`;
+        const dirUrl =
+          buildVenueDirectionsUrl({
+            latitude: m.lat,
+            longitude: m.lng,
+            venueName: m.name,
+          }) ?? m.osm_url;
+        const safeName = m.name.replace(/[<>&"]/g, (c) =>
+          ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c] as string),
+        );
+        const popup =
+          `<div style="min-width:180px;max-width:220px;font-family:inherit;">` +
+          `<div style="font-weight:700;color:#0b0b0b;font-size:13px;line-height:1.2;">${safeName}</div>` +
+          `<div style="color:#444;font-size:11px;margin-top:2px;">${distanceLabel}</div>` +
+          `<a href="${dirUrl}" target="_blank" rel="noopener noreferrer" ` +
+          `style="display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:#0a6b3b;text-decoration:underline;">Directions</a>` +
+          `<div style="margin-top:6px;font-size:10px;color:#666;">Data © OpenStreetMap contributors</div>` +
+          `</div>`;
+        L.marker([m.lat, m.lng], { icon })
+          .addTo(group)
+          .bindPopup(popup, { closeButton: true, autoPan: true });
+      }
+      mosqueLayerRef.current = group;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [mosques]);
+
+
 
   // Device orientation (smoothed) for Qibla compass
   useEffect(() => {
@@ -1081,6 +1144,11 @@ export function PremiumSessionMap(props: Props) {
             </div>
             <div className="text-[11px] text-mist">{mosque.km.toFixed(1)} km away</div>
           </a>
+        )}
+        {!mosque && (
+          <div className="rounded-2xl border border-white/5 bg-black/30 p-3 text-[11px] text-mist/70">
+            No nearby mosque markers found yet.
+          </div>
         )}
 
         {/* Qibla compass — premium */}

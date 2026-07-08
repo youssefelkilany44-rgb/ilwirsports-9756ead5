@@ -299,4 +299,217 @@ async function runLookup(
     return value;
 }
 
+// ─── listNearbyMosques ────────────────────────────────────────────────────
+// Returns up to `limit` nearby mosques (nearest first) for map markers.
+// Reuses the same Overpass rate-limiter/backoff and shares the persistent
+// `nearest_mosque_cache` table under a `list:` cache-key prefix so it can
+// never collide with the single-nearest cache.
+export type NearbyMosque = {
+  name: string;
+  lat: number;
+  lng: number;
+  distance_m: number;
+  osm_url: string;
+  address: string | null;
+};
+export type NearbyMosquesResult = {
+  mosques: NearbyMosque[];
+  attribution: "OpenStreetMap";
+  cache_source: "memory" | "db" | "overpass";
+  overpass_latency_ms: number | null;
+};
+
+const listCache = new Map<
+  string,
+  { at: number; ttl: number; value: NearbyMosquesResult }
+>();
+const listInflight = new Map<string, Promise<NearbyMosquesResult>>();
+
+export const listNearbyMosques = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        lat: z.number().finite().min(-90).max(90),
+        lng: z.number().finite().min(-180).max(180),
+        radius_m: z.number().int().min(200).max(10000).optional(),
+        limit: z.number().int().min(1).max(25).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }): Promise<NearbyMosquesResult> => {
+    const radius = data.radius_m ?? 3000;
+    const limit = data.limit ?? 12;
+    const key = `list:${cacheKey(data.lat, data.lng, radius)}:${limit}`;
+    const now = Date.now();
+
+    const mem = listCache.get(key);
+    if (mem && now - mem.at < mem.ttl) {
+      return { ...mem.value, cache_source: "memory", overpass_latency_ms: null };
+    }
+    const pending = listInflight.get(key);
+    if (pending) return pending;
+    const p = runList(data.lat, data.lng, radius, limit, key, now).finally(() =>
+      listInflight.delete(key),
+    );
+    listInflight.set(key, p);
+    return p;
+  });
+
+async function runList(
+  lat: number,
+  lng: number,
+  radius: number,
+  limit: number,
+  key: string,
+  now: number,
+): Promise<NearbyMosquesResult> {
+  let admin:
+    | Awaited<
+        typeof import("@/integrations/supabase/client.server")
+      >["supabaseAdmin"]
+    | null = null;
+  try {
+    const mod = await import("@/integrations/supabase/client.server");
+    admin = mod.supabaseAdmin;
+    const { data: row } = await (admin as any)
+      .from("nearest_mosque_cache")
+      .select("payload, fetched_at, ttl_ms")
+      .eq("cache_key", key)
+      .maybeSingle();
+    if (row) {
+      const ageMs = now - new Date(row.fetched_at as string).getTime();
+      if (ageMs < Number(row.ttl_ms)) {
+        const value = row.payload as NearbyMosquesResult;
+        listCache.set(key, {
+          at: now,
+          ttl: Number(row.ttl_ms) - ageMs,
+          value,
+        });
+        return { ...value, cache_source: "db", overpass_latency_ms: null };
+      }
+    }
+  } catch {
+    /* fall through */
+  }
+
+  const query = `
+    [out:json][timeout:10];
+    (
+      node["amenity"="place_of_worship"]["religion"~"^(muslim|islam)$",i](around:${radius},${lat},${lng});
+      way["amenity"="place_of_worship"]["religion"~"^(muslim|islam)$",i](around:${radius},${lat},${lng});
+    );
+    out center tags 25;
+  `.trim();
+
+  const startedAt = Date.now();
+  let latencyMs = 0;
+  let json: { elements?: OverpassElement[] } | null = null;
+  try {
+    json = await scheduleOverpass(async () => {
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+        const controller = new AbortController();
+        const t = setTimeout(() => controller.abort(), 8000);
+        try {
+          const res = await fetch("https://overpass-api.de/api/interpreter", {
+            method: "POST",
+            headers: {
+              "content-type": "application/x-www-form-urlencoded",
+              "user-agent": "ilwir-sports/1.0 (mosque list)",
+            },
+            body: `data=${encodeURIComponent(query)}`,
+            signal: controller.signal,
+          });
+          clearTimeout(t);
+          if (res.status === 429 || res.status === 503 || res.status === 504) {
+            throw new Error(`overpass ${res.status}`);
+          }
+          if (!res.ok) throw new Error(`overpass ${res.status}`);
+          return (await res.json()) as { elements?: OverpassElement[] };
+        } catch (err) {
+          clearTimeout(t);
+          lastErr = err;
+          if (attempt < MAX_RETRIES) {
+            const backoff = 800 * Math.pow(2, attempt) + Math.random() * 400;
+            await new Promise((r) => setTimeout(r, backoff));
+            continue;
+          }
+        }
+      }
+      throw lastErr ?? new Error("overpass failed");
+    });
+    latencyMs = Date.now() - startedAt;
+  } catch {
+    latencyMs = Date.now() - startedAt;
+    const miss: NearbyMosquesResult = {
+      mosques: [],
+      attribution: "OpenStreetMap",
+      cache_source: "overpass",
+      overpass_latency_ms: latencyMs,
+    };
+    listCache.set(key, { at: now, ttl: MISS_TTL_MS, value: miss });
+    if (admin) {
+      await (admin as any)
+        .from("nearest_mosque_cache")
+        .upsert(
+          {
+            cache_key: key,
+            found: false,
+            payload: miss,
+            fetched_at: new Date(now).toISOString(),
+            ttl_ms: MISS_TTL_MS,
+          },
+          { onConflict: "cache_key" },
+        )
+        .then(() => undefined, () => undefined);
+    }
+    return miss;
+  }
+
+  const elements = json?.elements ?? [];
+  const mosques: NearbyMosque[] = [];
+  for (const el of elements) {
+    const mlat = el.lat ?? el.center?.lat;
+    const mlng = el.lon ?? el.center?.lon;
+    if (typeof mlat !== "number" || typeof mlng !== "number") continue;
+    const name = el.tags?.name?.trim() || "Mosque";
+    mosques.push({
+      name,
+      lat: mlat,
+      lng: mlng,
+      distance_m: Math.round(haversineMeters(lat, lng, mlat, mlng)),
+      osm_url: `https://www.openstreetmap.org/${el.type}/${el.id}`,
+      address: buildAddress(el.tags),
+    });
+  }
+  mosques.sort((a, b) => a.distance_m - b.distance_m);
+  const trimmed = mosques.slice(0, limit);
+
+  const value: NearbyMosquesResult = {
+    mosques: trimmed,
+    attribution: "OpenStreetMap",
+    cache_source: "overpass",
+    overpass_latency_ms: latencyMs,
+  };
+  const ttl = trimmed.length > 0 ? HIT_TTL_MS : MISS_TTL_MS;
+  listCache.set(key, { at: now, ttl, value });
+  if (admin) {
+    await (admin as any)
+      .from("nearest_mosque_cache")
+      .upsert(
+        {
+          cache_key: key,
+          found: trimmed.length > 0,
+          payload: value,
+          fetched_at: new Date(now).toISOString(),
+          ttl_ms: ttl,
+        },
+        { onConflict: "cache_key" },
+      )
+      .then(() => undefined, () => undefined);
+  }
+  return value;
+}
+
+
 
