@@ -1145,6 +1145,11 @@ export function PremiumSessionMap(props: Props) {
             <div className="text-[11px] text-mist">{mosque.km.toFixed(1)} km away</div>
           </a>
         )}
+        {!mosque && (
+          <div className="rounded-2xl border border-white/5 bg-black/30 p-3 text-[11px] text-mist/70">
+            No nearby mosque markers found yet.
+          </div>
+        )}
 
         {/* Qibla compass — premium */}
         <div className="rounded-2xl border border-emerald-core/20 bg-gradient-to-br from-black/40 to-black/10 p-3">
