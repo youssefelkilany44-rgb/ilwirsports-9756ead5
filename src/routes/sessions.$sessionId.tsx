@@ -9,6 +9,7 @@ import { HostAttendanceOverview } from "@/components/sessions/HostAttendanceOver
 import { AiConfirmCallsPanel } from "@/components/sessions/AiConfirmCallsPanel";
 import { PrayerContextPanel } from "@/components/sessions/PrayerContextPanel";
 import { PlayerPrayerCard } from "@/components/sessions/PlayerPrayerCard";
+import { PrayerAwareCallout } from "@/components/sessions/PrayerAwareCallout";
 import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
 import { getRosterReliability } from "@/lib/session-attendance.functions";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
@@ -1228,6 +1229,12 @@ function SessionDetailPageInner() {
             joinsLocked={!!s.joins_locked}
             height={320}
           />
+        </section>
+      )}
+
+      {s.start_at && (
+        <section className="mt-4 px-5">
+          <PrayerAwareCallout sessionId={sessionId} isHost={isHost} />
         </section>
       )}
 
