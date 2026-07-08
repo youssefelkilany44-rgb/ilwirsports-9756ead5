@@ -403,6 +403,8 @@ export function PremiumSessionMap(props: Props) {
     | null
   >(null);
   const [mosque, setMosque] = useState<{ name: string; lat: number; lng: number; km: number } | null>(null);
+  const [mosques, setMosques] = useState<Array<{ name: string; lat: number; lng: number; km: number; osm_url: string; address: string | null }>>([]);
+  const mosqueLayerRef = useRef<any>(null);
 
   // Device heading (for live compass). Falls back to bearing-from-north.
   const [heading, setHeading] = useState<number | null>(null);
