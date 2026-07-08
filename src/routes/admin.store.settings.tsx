@@ -18,6 +18,8 @@ import {
   useBadgeSettings,
 } from "@/lib/store-badge-settings";
 import { BADGE_LABEL } from "@/lib/store-badges";
+import { getStoreFeedPreview } from "@/lib/store-feed.functions";
+
 
 export const Route = createFileRoute("/admin/store/settings")({
   component: StoreSettingsPage,
