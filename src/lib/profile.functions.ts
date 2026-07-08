@@ -76,10 +76,37 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
   const totalPoints = (rankingRes.data ?? []).reduce((a: number, r: any) => a + (r.points ?? 0), 0);
   const wins = (rankingRes.data ?? []).reduce((a: number, r: any) => a + (r.wins ?? 0), 0);
 
+  // Validated hosted sessions: only sessions this user hosted (not cancelled)
+  // where at least one NON-HOST participant genuinely attended. This is the
+  // fair, spam-proof host-count used across the app.
+  let hostedValidatedCount = 0;
+  {
+    const { data: hostedRows } = await supabase
+      .from("sessions")
+      .select("id, status")
+      .eq("host_id", userId)
+      .neq("status", "cancelled")
+      .limit(2000);
+    const hostedIds = (hostedRows ?? []).map((r: any) => r.id);
+    if (hostedIds.length > 0) {
+      const { data: attendedRows } = await supabase
+        .from("session_participants")
+        .select("session_id, user_id")
+        .in("session_id", hostedIds)
+        .eq("status", "attended")
+        .neq("user_id", userId);
+      const validSet = new Set<string>();
+      for (const r of (attendedRows ?? []) as any[]) {
+        if (r?.session_id) validSet.add(r.session_id);
+      }
+      hostedValidatedCount = validSet.size;
+    }
+  }
+
   return {
     profile: profileRes.data ? { ...profileRes.data, ...(profilePrivateRes.data ?? {}) } : null,
     identity: { level, xp, xpIntoLevel, xpForNext, tier, consistency: Math.round((dates.size / 30) * 100) },
-    stats: { sessions: sessionsCount, hosted: hostedCount, mvps: mvpCount, wins, streak, prayerDays30: dates.size, clubPoints: totalPoints },
+    stats: { sessions: sessionsCount, hosted: hostedCount, hostedValidated: hostedValidatedCount, mvps: mvpCount, wins, streak, prayerDays30: dates.size, clubPoints: totalPoints },
     clubs: clubsRes.data ?? [],
     achievements: [
       { key: "first-session", label: "First Whistle", tone: "emerald" as const, unlocked: sessionsCount >= 1 },
