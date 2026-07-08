@@ -82,6 +82,17 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
             <MapPin className="h-3 w-3 shrink-0 text-emerald-core" />
             <span className="truncate">{s.venue.split(",")[0]}</span>
             <VenueMeta
+          <span
+            className="flex min-w-0 items-start gap-1.5 min-h-[1.25rem]"
+            title={location.title}
+            aria-label={location.ariaLabel}
+          >
+            <MapPin className="mt-[2px] h-3 w-3 shrink-0 text-emerald-core" />
+            <span className={cn("min-w-0 line-clamp-2 break-words", location.hasLocation ? "" : "italic text-mist/70")}>
+              {location.primary}
+              {location.secondary ? <span className="text-mist/70"> · {location.secondary}</span> : null}
+            </span>
+            <VenueMeta
               venue_badge={s.venue_badge}
               venue_social={undefined}
               sessionId={s.id}
