@@ -1211,7 +1211,8 @@ function SessionDetailPageInner() {
       </section>
 
       {s.lat != null && s.lng != null && (
-        <section className="mt-4 px-5">
+        <section id="session-map" className="mt-4 px-5 scroll-mt-24">
+
           <PremiumSessionMap
             sessionId={s.id}
             lat={s.lat}

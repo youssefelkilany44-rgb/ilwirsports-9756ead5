@@ -753,6 +753,22 @@ export function PremiumSessionMap(props: Props) {
   const driveMin: number | null = null;
   const qibla = useMemo(() => qiblaBearing({ lat, lng }), [lat, lng]);
   const qiblaRound = Math.round(qibla);
+  // Great-circle surface distance to the Kaaba (km) using the same
+  // haversine helper already in this file — no new math library.
+  const kaabaKm = useMemo(
+    () => haversineKm({ lat, lng }, MECCA),
+    [lat, lng],
+  );
+  // Human-friendly D°M'S" for the initial bearing.
+  const qiblaDMS = useMemo(() => {
+    const total = qibla;
+    const d = Math.floor(total);
+    const mFloat = (total - d) * 60;
+    const m = Math.floor(mFloat);
+    const s = Math.round((mFloat - m) * 60);
+    return `${d}° ${m}′ ${s}″`;
+  }, [qibla]);
+
 
   // Arrow rotation: when we have heading, arrow points to actual Qibla from current facing
   const arrowDeg = heading != null ? (qibla - heading + 360) % 360 : qibla;
@@ -1331,11 +1347,28 @@ export function PremiumSessionMap(props: Props) {
                   ? `Bearing ${qiblaRound}° · phone heading ${Math.round(heading)}°`
                   : `${qiblaRound}° from true north · ${cardinal}`}
               </div>
+              <div className="mt-0.5 text-[10.5px] text-mist/80">
+                {qiblaDMS} · {Math.round(kaabaKm).toLocaleString()} km to the Kaaba
+              </div>
               {!orientReady && (
                 <div className="mt-1 text-[10px] leading-snug text-mist/80">
                   Approximate direction — face {cardinal}, or tap “Enable compass” for live guidance. Compass accuracy varies by device.
                 </div>
               )}
+              <p className="mt-1 text-[10px] leading-snug text-mist/70">
+                Uses the venue's coordinates only. Enabling the compass reads your phone's
+                orientation on this page — nothing is uploaded.
+              </p>
+              {hasVenueCoords && mosques.length > 0 && (
+                <a
+                  href="#session-map"
+                  className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-semibold text-gold underline-offset-2 hover:underline focus:outline-none focus-visible:underline"
+                >
+                  <MoonStar className="h-3 w-3" aria-hidden />
+                  See {mosques.length} nearby mosque{mosques.length === 1 ? "" : "s"} on the map
+                </a>
+              )}
+
             </div>
           </div>
         </div>
