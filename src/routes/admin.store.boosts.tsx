@@ -56,13 +56,19 @@ function fmtRemaining(iso: string) {
 
 function BoostsAdminPage() {
   const list = useServerFn(adminListBoosts);
-  const [status, setStatus] = useState<"all" | "active" | "expired">("all");
-  const [source, setSource] = useState<"all" | "store" | "membership">("all");
-  const [q, setQ] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("createdAt");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
-  const [page, setPage] = useState(0);
-  const [openOrderId, setOpenOrderId] = useState<string | null>(null);
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+
+  const status = (search.status as "all" | "active" | "expired") ?? "all";
+  const source = (search.source as "all" | "store" | "membership") ?? "all";
+  const q = search.q ?? "";
+  const sortKey = (search.sortKey as SortKey) ?? "createdAt";
+  const sortDir = (search.sortDir as SortDir) ?? "desc";
+  const page = search.page ?? 0;
+  const openOrderId = search.orderId || null;
+
+  const setSearch = (patch: Record<string, unknown>) =>
+    navigate({ search: (prev: any) => ({ ...prev, ...patch }), replace: true });
 
   const { data, isLoading, error, refetch, isFetching } = useQuery<Row[]>({
     queryKey: ["admin-xp-boosts"],
@@ -85,8 +91,8 @@ function BoostsAdminPage() {
     }
     const dir = sortDir === "asc" ? 1 : -1;
     r = [...r].sort((a, b) => {
-      const av: any = a[sortKey];
-      const bv: any = b[sortKey];
+      const av = a[sortKey] as unknown as string | number | boolean;
+      const bv = b[sortKey] as unknown as string | number | boolean;
       if (av === bv) return 0;
       return av > bv ? dir : -dir;
     });
@@ -101,32 +107,38 @@ function BoostsAdminPage() {
   const expiredCount = (data ?? []).filter((r) => !r.active).length;
 
   const toggleSort = (k: SortKey) => {
-    if (sortKey === k) setSortDir(sortDir === "asc" ? "desc" : "asc");
-    else {
-      setSortKey(k);
-      setSortDir("desc");
-    }
-    setPage(0);
+    if (sortKey === k) setSearch({ sortDir: sortDir === "asc" ? "desc" : "asc", page: 0 });
+    else setSearch({ sortKey: k, sortDir: "desc", page: 0 });
   };
 
   const exportCsv = () => {
-    const header = ["id", "status", "multiplier", "source", "user_id", "order_id", "expires_at", "created_at"];
-    const rows: (string | number)[][] = [header];
-    for (const r of filtered) {
-      rows.push([
-        r.id,
-        r.active ? "active" : "expired",
-        r.multiplier,
-        r.source,
-        r.userId,
-        r.orderId ?? "",
-        r.expiresAt,
-        r.createdAt,
-      ]);
+    if (filtered.length === 0) {
+      toast.error("Nothing to export for the current filters");
+      return;
     }
-    const stamp = new Date().toISOString().slice(0, 10);
-    downloadCSV(`xp-boosts-${status}-${source}-${stamp}.csv`, rows);
+    try {
+      const header = ["id", "status", "multiplier", "source", "user_id", "order_id", "expires_at", "created_at"];
+      const rows: (string | number)[][] = [header];
+      for (const r of paged) {
+        rows.push([
+          r.id,
+          r.active ? "active" : "expired",
+          r.multiplier,
+          r.source,
+          r.userId,
+          r.orderId ?? "",
+          r.expiresAt,
+          r.createdAt,
+        ]);
+      }
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadCSV(`xp-boosts-${status}-${source}-p${currentPage + 1}-${stamp}.csv`, rows);
+      toast.success(`Exported ${paged.length} row${paged.length === 1 ? "" : "s"} (current page)`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Export failed");
+    }
   };
+
 
   return (
     <div className="p-4 md:p-8">
