@@ -22,14 +22,25 @@ export type NearestMosqueHit = {
   lng: number;
   address: string | null;
   osm_url: string;
+  /** Where this response was served from — useful for reliability dashboards. */
+  cache_source?: "memory" | "db" | "overpass";
+  /** Overpass round-trip time in ms (null when served from cache). */
+  overpass_latency_ms?: number | null;
 };
-export type NearestMosqueMiss = { found: false; reason: "no_results" | "unavailable" };
+export type NearestMosqueMiss = {
+  found: false;
+  reason: "no_results" | "unavailable";
+  cache_source?: "memory" | "db" | "overpass";
+  overpass_latency_ms?: number | null;
+};
 export type NearestMosqueResult = NearestMosqueHit | NearestMosqueMiss;
 
-// Simple in-process cache keyed by rounded coords. Overpass is public and
-// rate-limited; hits are stable (mosques rarely move) so we cache them for
-// 30 days. Misses / failures use a shorter TTL so a transient Overpass
-// outage doesn't wedge the UI at "no nearby mosque" for long.
+// Two-layer cache:
+//  1. In-process Map (per-worker, ms-fast). Wiped on restart.
+//  2. Postgres table `nearest_mosque_cache` — persists across server
+//     restarts and is shared across worker instances. Mosques rarely
+//     move, so hits are cached for 30 days; misses / failures use a
+//     shorter TTL so a transient Overpass outage clears quickly.
 const HIT_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const MISS_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const cache = new Map<string, { at: number; ttl: number; value: NearestMosqueResult }>();
