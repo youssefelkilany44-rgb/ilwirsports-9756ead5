@@ -1412,6 +1412,48 @@ export function PremiumSessionMap(props: Props) {
               <div className="mt-0.5 text-[10.5px] text-mist/80">
                 {qiblaDMS} · {Math.round(kaabaKm).toLocaleString()} km to the Kaaba
               </div>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`rounded-full border px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wider ${
+                    qiblaFromGps
+                      ? "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow"
+                      : "border-mist/30 bg-mist/10 text-mist"
+                  }`}
+                  aria-live="polite"
+                >
+                  {qiblaFromGps ? "From your current location" : "From session venue"}
+                </span>
+                {!qiblaFromGps && qiblaGpsStatus !== "unsupported" && (
+                  <button
+                    type="button"
+                    onClick={requestQiblaGps}
+                    disabled={qiblaGpsStatus === "requesting"}
+                    aria-label="Use my current location for Qibla direction"
+                    title="Reads your device GPS on this page only. Nothing is uploaded."
+                    className="min-h-7 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-[2px] text-[9.5px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:opacity-60"
+                  >
+                    {qiblaGpsStatus === "requesting" ? "Locating…" : "Use my location"}
+                  </button>
+                )}
+                {qiblaFromGps && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQiblaGpsPos(null);
+                      setQiblaGpsStatus("idle");
+                    }}
+                    aria-label="Use session venue coordinates for Qibla instead"
+                    className="min-h-7 rounded-full border border-mist/30 bg-transparent px-2 py-[2px] text-[9.5px] font-bold uppercase tracking-wider text-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-mist focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                  >
+                    Use venue
+                  </button>
+                )}
+              </div>
+              {qiblaGpsStatus === "denied" && (
+                <div className="mt-1 text-[10px] leading-snug text-amber-100/80">
+                  Location permission denied — showing Qibla from the session venue instead.
+                </div>
+              )}
               {!orientReady && (
                 <div className="mt-1 text-[10px] leading-snug text-mist/80">
                   {compassStatus === "denied"
@@ -1424,9 +1466,11 @@ export function PremiumSessionMap(props: Props) {
                 </div>
               )}
               <p className="mt-1 text-[10px] leading-snug text-mist/70">
-                Uses the venue's coordinates only. Enabling the compass reads your phone's
-                orientation on this page — nothing is uploaded.
+                {qiblaFromGps
+                  ? "Uses your device GPS on this page only for Qibla direction — nothing is uploaded."
+                  : "Uses the session venue's coordinates. Tap “Use my location” for a Qibla direction from where you are — read on this page only, nothing uploaded."}
               </p>
+
               {hasVenueCoords && (
                 <a
                   href="#session-map"
