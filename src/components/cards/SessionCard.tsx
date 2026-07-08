@@ -78,10 +78,6 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
           {s.title}
         </h3>
         <div className="grid grid-cols-2 gap-y-1.5 text-[11px] text-mist">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <MapPin className="h-3 w-3 shrink-0 text-emerald-core" />
-            <span className="truncate">{s.venue.split(",")[0]}</span>
-            <VenueMeta
           <span
             className="flex min-w-0 items-start gap-1.5 min-h-[1.25rem]"
             title={location.title}
