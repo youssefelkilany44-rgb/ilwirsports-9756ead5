@@ -726,17 +726,29 @@ export function PremiumSessionMap(props: Props) {
 
   const enableCompass = async () => {
     try {
-      const anyDOE = (typeof DeviceOrientationEvent !== "undefined" ? (DeviceOrientationEvent as any) : null);
-      if (anyDOE && typeof anyDOE.requestPermission === "function") {
-        const res = await anyDOE.requestPermission();
-        if (res !== "granted") return;
+      const anyDOE =
+        typeof DeviceOrientationEvent !== "undefined"
+          ? (DeviceOrientationEvent as any)
+          : null;
+      if (!anyDOE || typeof window === "undefined") {
+        setCompassStatus("unsupported");
+        return;
       }
+      if (typeof anyDOE.requestPermission === "function") {
+        const res = await anyDOE.requestPermission();
+        if (res !== "granted") {
+          setCompassStatus("denied");
+          return;
+        }
+      }
+      let receivedAny = false;
       const handler = (ev: DeviceOrientationEvent) => {
         const anyEv = ev as any;
         let h: number | null = null;
         if (typeof anyEv.webkitCompassHeading === "number") h = anyEv.webkitCompassHeading;
         else if (typeof ev.alpha === "number") h = 360 - ev.alpha;
         if (h == null || Number.isNaN(h)) return;
+        receivedAny = true;
         h = ((h % 360) + 360) % 360;
         setHeading((prev) => {
           if (prev == null) return h!;
@@ -746,10 +758,18 @@ export function PremiumSessionMap(props: Props) {
           return ((prev + delta * 0.18) + 360) % 360;
         });
         setOrientReady(true);
+        setCompassStatus("idle");
       };
       window.addEventListener("deviceorientationabsolute" as any, handler as any, true);
       window.addEventListener("deviceorientation", handler as any, true);
-    } catch { /* silent */ }
+      // If we never receive an orientation event, mark unavailable so the
+      // Approximate rationale explains why the arrow isn't live.
+      window.setTimeout(() => {
+        if (!receivedAny) setCompassStatus("unavailable");
+      }, 2500);
+    } catch {
+      setCompassStatus("denied");
+    }
   };
 
   // Derived
