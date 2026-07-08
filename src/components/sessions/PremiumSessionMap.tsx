@@ -1248,27 +1248,47 @@ export function PremiumSessionMap(props: Props) {
           </div>
         )}
 
-        {/* Qibla compass — premium */}
-        <div className="rounded-2xl border border-emerald-core/20 bg-gradient-to-br from-black/40 to-black/10 p-3">
-          <div className="flex items-center justify-between">
+        {/* Qibla compass — great-circle initial bearing from venue → Kaaba
+            (φ1=venue lat, φ2=Mecca lat, Δλ=Mecca lng − venue lng).
+            Formula is exact; device compass may still be approximate.  */}
+        <div
+          className="rounded-2xl border border-emerald-core/20 bg-gradient-to-br from-black/40 to-black/10 p-3"
+          aria-label={`Qibla direction ${qiblaRound} degrees from true north, ${cardinal}`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
-              <Compass className="h-3 w-3" />
+              <Compass className="h-3 w-3" aria-hidden />
               Qibla
+              {!orientReady && (
+                <span className="ml-1 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-wider text-amber-100">
+                  Approximate
+                </span>
+              )}
             </div>
             {!orientReady && typeof window !== "undefined" && (
               <button
                 type="button"
                 onClick={enableCompass}
-                className="rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-glow"
+                aria-label="Enable device compass for live Qibla direction"
+                title="Uses your phone's compass on this page only. Location and orientation stay on your device."
+                className="min-h-8 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-black"
               >
-                Enable
+                Enable compass
               </button>
             )}
           </div>
 
-          <div className="mt-2 flex items-center gap-3">
+          <div className="mt-2 flex flex-wrap items-center gap-3">
             <div className="psm-compass-ring shrink-0">
-              <div className="psm-compass-face relative grid h-20 w-20 place-items-center">
+              <div
+                className="psm-compass-face relative grid h-20 w-20 place-items-center"
+                role="img"
+                aria-label={
+                  orientReady
+                    ? `Live Qibla bearing ${qiblaRound} degrees, phone heading ${Math.round(heading ?? 0)} degrees`
+                    : `Qibla ${qiblaRound} degrees from true north, ${cardinal}. Approximate — compass not enabled.`
+                }
+              >
                 {/* Cardinal markers */}
                 <span className="absolute top-1 text-[8px] font-bold text-mist">N</span>
                 <span className="absolute bottom-1 text-[8px] font-bold text-mist/70">S</span>
@@ -1302,21 +1322,24 @@ export function PremiumSessionMap(props: Props) {
               </div>
             </div>
 
-            <div className="min-w-0">
-              <div className="text-[12px] font-semibold text-pearl">{guidance}</div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[12px] font-semibold text-pearl" aria-live="polite">
+                {guidance}
+              </div>
               <div className="mt-0.5 text-[10.5px] text-mist">
                 {heading != null
-                  ? `Bearing ${qiblaRound}° · heading ${Math.round(heading)}°`
+                  ? `Bearing ${qiblaRound}° · phone heading ${Math.round(heading)}°`
                   : `${qiblaRound}° from true north · ${cardinal}`}
               </div>
               {!orientReady && (
-                <div className="mt-1 text-[10px] text-mist/80">
-                  No compass — face {cardinal}, or tap Enable for live guidance.
+                <div className="mt-1 text-[10px] leading-snug text-mist/80">
+                  Approximate direction — face {cardinal}, or tap “Enable compass” for live guidance. Compass accuracy varies by device.
                 </div>
               )}
             </div>
           </div>
         </div>
+
       </div>
     </div>
   );
