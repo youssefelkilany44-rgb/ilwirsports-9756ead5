@@ -549,8 +549,22 @@ export function PremiumSessionMap(props: Props) {
 
 
 
-  // Nearby mosques — via cached/rate-limited server fn (Overpass source)
+  // User toggle for the mosque layer (venue marker is always visible)
+  const [showMosques, setShowMosques] = useState(true);
+
+  // Nearby mosques — via cached/rate-limited server fn (Overpass source).
+  // Guard: only run when venue lat/lng are valid finite numbers.
+  const hasVenueCoords =
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    !(lat === 0 && lng === 0);
+
   useEffect(() => {
+    if (!hasVenueCoords) {
+      setMosques([]);
+      setMosque(null);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
@@ -578,7 +592,7 @@ export function PremiumSessionMap(props: Props) {
     return () => {
       cancelled = true;
     };
-  }, [lat, lng]);
+  }, [lat, lng, hasVenueCoords]);
 
   // Render mosque markers as a distinct layer on the map
   useEffect(() => {
@@ -592,18 +606,19 @@ export function PremiumSessionMap(props: Props) {
         mosqueLayerRef.current.remove();
         mosqueLayerRef.current = null;
       }
-      if (!mosques.length) return;
+      if (!hasVenueCoords || !showMosques || !mosques.length) return;
       const group = L.layerGroup().addTo(mapRef.current);
       for (const m of mosques) {
         const icon = L.divIcon({
           className: "psm-mosque-divicon",
           html:
-            `<div style="width:26px;height:26px;border-radius:50%;` +
+            `<div style="width:28px;height:28px;border-radius:50%;` +
             `background:radial-gradient(circle at 30% 30%, rgba(212,175,55,0.95), rgba(120,90,20,0.9));` +
             `border:2px solid rgba(255,255,255,0.85);box-shadow:0 2px 6px rgba(0,0,0,0.5);` +
-            `display:grid;place-items:center;color:#0b0b0b;font-size:14px;font-weight:900;">☪</div>`,
-          iconSize: [26, 26],
-          iconAnchor: [13, 13],
+            `display:grid;place-items:center;color:#0b0b0b;font-size:14px;font-weight:900;` +
+            `cursor:pointer;touch-action:manipulation;">☪</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
         });
         const distanceLabel =
           m.km < 1
@@ -619,23 +634,34 @@ export function PremiumSessionMap(props: Props) {
           ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c] as string),
         );
         const popup =
-          `<div style="min-width:180px;max-width:220px;font-family:inherit;">` +
-          `<div style="font-weight:700;color:#0b0b0b;font-size:13px;line-height:1.2;">${safeName}</div>` +
+          `<div style="min-width:200px;max-width:240px;font-family:inherit;white-space:normal;word-break:break-word;">` +
+          `<div style="font-weight:700;color:#0b0b0b;font-size:13px;line-height:1.25;">${safeName}</div>` +
           `<div style="color:#444;font-size:11px;margin-top:2px;">${distanceLabel}</div>` +
           `<a href="${dirUrl}" target="_blank" rel="noopener noreferrer" ` +
-          `style="display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:#0a6b3b;text-decoration:underline;">Directions</a>` +
+          `style="display:block;margin-top:8px;padding:8px 10px;background:#0a6b3b;color:#fff;text-align:center;` +
+          `border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;min-height:36px;line-height:20px;">Directions</a>` +
           `<div style="margin-top:6px;font-size:10px;color:#666;">Data © OpenStreetMap contributors</div>` +
           `</div>`;
         L.marker([m.lat, m.lng], { icon })
           .addTo(group)
-          .bindPopup(popup, { closeButton: true, autoPan: true });
+          .bindPopup(popup, {
+            closeButton: true,
+            autoPan: true,
+            autoPanPadding: [24, 80],
+            keepInView: true,
+            maxWidth: 260,
+            minWidth: 200,
+            className: "psm-mosque-popup",
+          });
       }
       mosqueLayerRef.current = group;
     })();
     return () => {
       cancelled = true;
     };
-  }, [mosques]);
+  }, [mosques, showMosques, hasVenueCoords]);
+
+
 
 
 
@@ -915,6 +941,25 @@ export function PremiumSessionMap(props: Props) {
       >
         <div ref={ref} style={{ height: "100%", width: "100%" }} role="region" aria-label={`Live map for ${title}`} />
         <div className="psm-ambient" aria-hidden />
+
+        {/* Mosque layer toggle (venue marker always visible) */}
+        {hasVenueCoords && mosques.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowMosques((v) => !v)}
+            aria-pressed={showMosques}
+            aria-label={showMosques ? "Hide mosque markers" : "Show mosque markers"}
+            className={`absolute left-3 bottom-3 z-[500] pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] backdrop-blur-md transition active:scale-[0.98] ${
+              showMosques
+                ? "border-gold/40 bg-gold/15 text-gold"
+                : "border-white/15 bg-black/50 text-mist"
+            }`}
+          >
+            <MoonStar className="h-3 w-3" />
+            {showMosques ? "Mosques on" : "Mosques off"}
+          </button>
+        )}
+
 
         {/* Top-right chips */}
         <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-end gap-2">
