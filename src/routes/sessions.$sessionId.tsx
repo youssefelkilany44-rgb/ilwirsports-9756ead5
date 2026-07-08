@@ -263,6 +263,7 @@ function SessionDetailPageInner() {
   const join = useServerFn(joinSession);
   const leave = useServerFn(leaveSession);
   const cancelFn = useServerFn(cancelSession);
+  const markCelebrationSeen = useServerFn(markSessionValidationCelebrationSeen);
 
   useEffect(() => setMounted(true), []);
 
