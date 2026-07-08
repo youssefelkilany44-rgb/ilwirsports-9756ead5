@@ -61,6 +61,7 @@ import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
 import { VenueSocialProof } from "@/components/sessions/VenueSocialProof";
 import { PlayerChip } from "@/components/identity/PlayerChip";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
+import { formatSessionLocation } from "@/lib/venue-display";
 
 export type PremiumSession = {
   id: string;
