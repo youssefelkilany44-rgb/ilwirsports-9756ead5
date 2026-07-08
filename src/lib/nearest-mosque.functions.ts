@@ -119,7 +119,7 @@ export const getNearestMosque = createServerFn({ method: "GET" })
     } catch {
       const miss: NearestMosqueMiss = { found: false, reason: "unavailable" };
       // Cache misses for a short window so we don't hammer Overpass.
-      cache.set(key, { at: now, value: miss });
+      cache.set(key, { at: now, ttl: MISS_TTL_MS, value: miss });
       return miss;
     }
 
