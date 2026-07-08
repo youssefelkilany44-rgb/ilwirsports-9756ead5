@@ -107,21 +107,27 @@ function ChannelFeedsPanel() {
           return (
             <div
               key={f.path}
-              className="flex items-center justify-between gap-3 rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2"
+              className="flex flex-col gap-2 rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
             >
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold text-emerald-50">{f.label}</div>
-                <div className="truncate text-[11px] text-emerald-100/50">{url}</div>
+                <div className="mt-0.5 break-all text-[11px] text-emerald-100/60">
+                  <a href={url} target="_blank" rel="noreferrer" className="hover:text-emerald-200">
+                    {url}
+                  </a>
+                </div>
               </div>
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  navigator.clipboard?.writeText(url);
-                  toast.success("Feed URL copied");
+                className="shrink-0"
+                onClick={async () => {
+                  const ok = await copyTextWithFallback(url);
+                  if (ok) toast.success(`${f.label} URL copied`);
+                  else toast.error("Copy failed — select and copy manually");
                 }}
               >
-                Copy
+                Copy URL
               </Button>
             </div>
           );
