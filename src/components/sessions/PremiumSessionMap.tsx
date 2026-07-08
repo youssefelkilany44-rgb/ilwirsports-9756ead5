@@ -957,23 +957,60 @@ export function PremiumSessionMap(props: Props) {
         <div ref={ref} style={{ height: "100%", width: "100%" }} role="region" aria-label={`Live map for ${title}`} />
         <div className="psm-ambient" aria-hidden />
 
+        {/* Loading pill — appears while nearby mosques are being fetched */}
+        {hasVenueCoords && mosquesLoading && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none absolute left-3 bottom-3 z-[500] inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/60 px-3 py-1.5 text-[11px] font-medium text-mist backdrop-blur-md"
+          >
+            <span
+              aria-hidden
+              className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-gold/40 border-t-gold"
+            />
+            <span>Loading nearby mosques…</span>
+          </div>
+        )}
+
+        {/* Screen-reader-only status for mosque layer state */}
+        <span className="sr-only" role="status" aria-live="polite">
+          {mosquesStatus}
+        </span>
+
         {/* Mosque layer toggle (venue marker always visible) */}
-        {hasVenueCoords && mosques.length > 0 && (
+        {hasVenueCoords && !mosquesLoading && mosques.length > 0 && (
           <button
             type="button"
-            onClick={() => setShowMosques((v) => !v)}
-            aria-pressed={showMosques}
-            aria-label={showMosques ? "Hide mosque markers" : "Show mosque markers"}
-            className={`absolute left-3 bottom-3 z-[500] pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] backdrop-blur-md transition active:scale-[0.98] ${
+            onClick={() => {
+              setShowMosques((v) => {
+                const next = !v;
+                setMosquesStatus(
+                  next
+                    ? `Showing ${mosques.length} mosque marker${mosques.length === 1 ? "" : "s"}.`
+                    : "Mosque markers hidden.",
+                );
+                return next;
+              });
+            }}
+            role="switch"
+            aria-checked={showMosques}
+            aria-label={
+              showMosques
+                ? `Hide ${mosques.length} nearby mosque markers`
+                : `Show ${mosques.length} nearby mosque markers`
+            }
+            title={showMosques ? "Hide mosque markers" : "Show mosque markers"}
+            className={`absolute left-3 bottom-3 z-[500] pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] backdrop-blur-md transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-black ${
               showMosques
                 ? "border-gold/40 bg-gold/15 text-gold"
                 : "border-white/15 bg-black/50 text-mist"
             }`}
           >
-            <MoonStar className="h-3 w-3" />
-            {showMosques ? "Mosques on" : "Mosques off"}
+            <MoonStar className="h-3 w-3" aria-hidden />
+            <span>{showMosques ? "Mosques on" : "Mosques off"}</span>
           </button>
         )}
+
 
 
         {/* Top-right chips */}
