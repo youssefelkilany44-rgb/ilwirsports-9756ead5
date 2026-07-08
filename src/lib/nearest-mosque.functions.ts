@@ -27,9 +27,12 @@ export type NearestMosqueMiss = { found: false; reason: "no_results" | "unavaila
 export type NearestMosqueResult = NearestMosqueHit | NearestMosqueMiss;
 
 // Simple in-process cache keyed by rounded coords. Overpass is public and
-// rate-limited; caching by ~110m grid keeps repeat session views cheap.
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
-const cache = new Map<string, { at: number; value: NearestMosqueResult }>();
+// rate-limited; hits are stable (mosques rarely move) so we cache them for
+// 30 days. Misses / failures use a shorter TTL so a transient Overpass
+// outage doesn't wedge the UI at "no nearby mosque" for long.
+const HIT_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const MISS_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const cache = new Map<string, { at: number; ttl: number; value: NearestMosqueResult }>();
 
 function cacheKey(lat: number, lng: number, radiusM: number): string {
   return `${lat.toFixed(3)}:${lng.toFixed(3)}:${radiusM}`;
