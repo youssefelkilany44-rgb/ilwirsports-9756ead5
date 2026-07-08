@@ -1176,6 +1176,18 @@ function SessionDetailPageInner() {
         </section>
       )}
 
+      {s.start_at && (
+        <section className="mt-4 px-5">
+          <PlayerPrayerCard
+            sessionId={sessionId}
+            lat={s.lat ?? null}
+            lng={s.lng ?? null}
+          />
+        </section>
+      )}
+
+
+
       {isJoinedPlayer && (
         <section className="mt-6 px-5 space-y-4">
           <RsvpCard
