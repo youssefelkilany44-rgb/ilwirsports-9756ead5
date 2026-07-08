@@ -325,7 +325,7 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
 export interface VenuePrayerContext {
   prayer: PrayerName | null;
   label: string | null;
-  time: string | null; // HH:mm
+  time: string | null; // HH:mm — wall-clock in venue tz
   before_kickoff: boolean;
   venue_name: string | null;
   reason?: "no_venue" | "no_coords" | "unavailable" | null;
@@ -335,6 +335,8 @@ export interface VenuePrayerContext {
   matched_reminder_window?: "T-90m" | "T-60m" | "T-45m" | null;
   /** Minutes from now until kickoff (negative = already started). */
   minutes_until_kickoff?: number | null;
+  /** Venue IANA timezone, when the provider returned one. */
+  tz?: string | null;
 }
 
 /**
@@ -544,6 +546,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
         minutes_before_kickoff: null,
         matched_reminder_window: matchedWindow,
         minutes_until_kickoff: minsUntilKickoff,
+        tz: resultDay?.timezone ?? null,
       };
     }
     return {
@@ -555,6 +558,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       minutes_before_kickoff: Math.round((kickoff - preferred.dt) / 60_000),
       matched_reminder_window: matchedWindow,
       minutes_until_kickoff: minsUntilKickoff,
+      tz: resultDay?.timezone ?? null,
     };
   });
 
