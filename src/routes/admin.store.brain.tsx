@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Brain, Sparkles, RefreshCw, AlertCircle, TrendingUp, TrendingDown, Heart, PackageX, ExternalLink, Download, Copy, FileText } from "lucide-react";
+import { Brain, Sparkles, RefreshCw, AlertCircle, TrendingUp, TrendingDown, Heart, PackageX, ExternalLink, Download, Copy, FileText, Eye, Loader2, X } from "lucide-react";
 import { getStoreBrainInsights } from "@/lib/store-brain.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
 
@@ -28,6 +28,8 @@ function StoreBrainPanel() {
   const fn = useServerFn(getStoreBrainInsights);
   const qc = useQueryClient();
   const [weeksAgo, setWeeksAgo] = useState(0);
+  const [exporting, setExporting] = useState<null | "json" | "pdf">(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["store-brain-insights", weeksAgo],
     queryFn: () => fn({ data: { weeksAgo } }),
@@ -109,25 +111,43 @@ function StoreBrainPanel() {
     URL.revokeObjectURL(url);
   }
 
-  function exportJson() {
+  async function exportJson() {
     const payload = buildPayload();
     if (!payload) return;
-    const slug = weekLabel.replace(/\s+/g, "-").toLowerCase();
-    download(
-      `store-brain-${slug}-${new Date().toISOString().slice(0, 10)}.json`,
-      new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
-    );
-    toast.success(`Exported JSON for ${weekLabel}`);
+    setExporting("json");
+    try {
+      const slug = weekLabel.replace(/\s+/g, "-").toLowerCase();
+      download(
+        `store-brain-${slug}-${new Date().toISOString().slice(0, 10)}.json`,
+        new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
+      );
+      toast.success(`Exported JSON for ${weekLabel}`);
+    } catch (e: any) {
+      toast.error("Couldn't export JSON", { description: e?.message ?? String(e) });
+    } finally {
+      setExporting(null);
+    }
   }
 
   async function exportPdf() {
     if (!data) return;
+    setExporting("pdf");
+    let jsPDF: any;
+    let autoTable: any;
     try {
-      const [{ default: jsPDF }, autoTableMod] = await Promise.all([
+      const [pdfMod, autoTableMod] = await Promise.all([
         import("jspdf"),
         import("jspdf-autotable"),
       ]);
-      const autoTable = (autoTableMod as any).default ?? autoTableMod;
+      jsPDF = (pdfMod as any).default ?? (pdfMod as any).jsPDF;
+      autoTable = (autoTableMod as any).default ?? autoTableMod;
+      if (!jsPDF) throw new Error("jsPDF module failed to load");
+    } catch (e: any) {
+      toast.error("Couldn't load PDF library", { description: e?.message ?? String(e) });
+      setExporting(null);
+      return;
+    }
+    try {
       const doc = new jsPDF({ unit: "pt", format: "a4" });
       doc.setFontSize(16);
       doc.text(`Store Brain — ${weekLabel}`, 40, 40);
@@ -165,6 +185,8 @@ function StoreBrainPanel() {
       toast.success(`Exported PDF for ${weekLabel}`);
     } catch (e: any) {
       toast.error("Couldn't export PDF", { description: e?.message ?? String(e) });
+    } finally {
+      setExporting(null);
     }
   }
 
@@ -219,20 +241,28 @@ function StoreBrainPanel() {
             ))}
           </select>
           <button
-            onClick={exportJson}
+            onClick={() => setPreviewOpen(true)}
             disabled={!data || isFetching}
             className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-black/60 disabled:opacity-50"
           >
-            <Download className="h-3.5 w-3.5" />
-            Export JSON
+            <Eye className="h-3.5 w-3.5" />
+            Preview
+          </button>
+          <button
+            onClick={exportJson}
+            disabled={!data || isFetching || exporting !== null}
+            className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-black/60 disabled:opacity-50"
+          >
+            {exporting === "json" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+            {exporting === "json" ? "Preparing…" : "Export JSON"}
           </button>
           <button
             onClick={exportPdf}
-            disabled={!data || isFetching}
+            disabled={!data || isFetching || exporting !== null}
             className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-black/60 disabled:opacity-50"
           >
-            <FileText className="h-3.5 w-3.5" />
-            Export PDF
+            {exporting === "pdf" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+            {exporting === "pdf" ? "Generating PDF…" : "Export PDF"}
           </button>
           <button
             onClick={copySummary}
@@ -272,6 +302,14 @@ function StoreBrainPanel() {
       {isLoading && !data && (
         <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-6 text-sm text-emerald-100/60">
           Reading your store data…
+        </div>
+      )}
+
+      {!isLoading && !data && !error && (
+        <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-6 text-sm text-emerald-100/70">
+          <strong className="text-emerald-100">Export not available for {weekLabel}.</strong>{" "}
+          Generate an improvement plan first — Preview, Copy summary, Export JSON and Export PDF
+          all need Store Brain data for the selected week.
         </div>
       )}
 
@@ -481,6 +519,68 @@ function StoreBrainPanel() {
             {new Date(data.generatedAt).toLocaleString()}
           </footer>
         </>
+      )}
+
+      {previewOpen && data && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Store Brain preview"
+          onClick={() => setPreviewOpen(false)}
+        >
+          <div
+            className="relative max-h-[85vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-emerald-900/60 bg-[#0a0f0d] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-emerald-900/40 px-5 py-3">
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-emerald-200/60">
+                  Preview · {weekLabel}
+                </div>
+                <div className="font-display text-sm font-semibold text-emerald-50">
+                  Store Brain summary & experiments
+                </div>
+              </div>
+              <button
+                onClick={() => setPreviewOpen(false)}
+                aria-label="Close preview"
+                className="rounded-full p-1.5 text-emerald-100/70 hover:bg-emerald-900/30 hover:text-emerald-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="max-h-[60vh] overflow-y-auto px-5 py-4">
+              <pre className="whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-emerald-100/90">
+                {buildSummaryText()}
+              </pre>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-emerald-900/40 bg-black/40 px-5 py-3">
+              <button
+                onClick={copySummary}
+                className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:bg-black/60"
+              >
+                <Copy className="h-3.5 w-3.5" /> Copy summary
+              </button>
+              <button
+                onClick={exportJson}
+                disabled={exporting !== null}
+                className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:bg-black/60 disabled:opacity-50"
+              >
+                {exporting === "json" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                {exporting === "json" ? "Preparing…" : "Download JSON"}
+              </button>
+              <button
+                onClick={exportPdf}
+                disabled={exporting !== null}
+                className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
+              >
+                {exporting === "pdf" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+                {exporting === "pdf" ? "Generating…" : "Download PDF"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
