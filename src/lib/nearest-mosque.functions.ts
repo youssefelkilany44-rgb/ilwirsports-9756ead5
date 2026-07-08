@@ -45,6 +45,30 @@ const HIT_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const MISS_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const cache = new Map<string, { at: number; ttl: number; value: NearestMosqueResult }>();
 
+// --- Rate limiting + backoff for Overpass ---------------------------------
+// Overpass is a shared free API; hammering it triggers 429/504. We use a
+// simple token bucket (max 1 concurrent request, 1 req / 1.5s sustained)
+// plus in-flight de-duplication so bursts of identical lookups collapse.
+const RATE_INTERVAL_MS = 1500;
+const MAX_RETRIES = 2;
+let lastOverpassAt = 0;
+let overpassChain: Promise<unknown> = Promise.resolve();
+const inflight = new Map<string, Promise<NearestMosqueResult>>();
+
+function scheduleOverpass<T>(fn: () => Promise<T>): Promise<T> {
+  const run = overpassChain.then(async () => {
+    const wait = Math.max(0, RATE_INTERVAL_MS - (Date.now() - lastOverpassAt));
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try {
+      return await fn();
+    } finally {
+      lastOverpassAt = Date.now();
+    }
+  });
+  overpassChain = run.catch(() => undefined);
+  return run;
+}
+
 function cacheKey(lat: number, lng: number, radiusM: number): string {
   return `${lat.toFixed(3)}:${lng.toFixed(3)}:${radiusM}`;
 }
