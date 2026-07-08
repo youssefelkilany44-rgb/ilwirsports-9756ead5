@@ -1163,7 +1163,35 @@ export const listMySessions = createServerFn({ method: "POST" })
         const now = Date.now();
         return data.scope === "past" ? t < now : t >= now;
       });
-    return { hosting: hosting ?? [], joined };
+
+    // Attach fair validation flags (≥1 non-host attended) to every session
+    // so cards render the Validated chip consistently.
+    const allSessions = [...(hosting ?? []), ...joined] as any[];
+    const sessionIds = Array.from(new Set(allSessions.map((s) => s?.id).filter(Boolean)));
+    const hostBySession = new Map<string, string>(
+      allSessions.map((s) => [s.id, s.host_id]),
+    );
+    const validatedCount = new Map<string, number>();
+    if (sessionIds.length > 0) {
+      const { data: attended } = await supabase
+        .from("session_participants")
+        .select("session_id, user_id")
+        .in("session_id", sessionIds)
+        .eq("status", "attended");
+      for (const row of (attended ?? []) as any[]) {
+        const host = hostBySession.get(row.session_id);
+        if (!row.user_id || row.user_id === host) continue;
+        validatedCount.set(row.session_id, (validatedCount.get(row.session_id) ?? 0) + 1);
+      }
+    }
+    const withFlags = (s: any) => {
+      const count = s?.status === "cancelled" ? 0 : validatedCount.get(s?.id) ?? 0;
+      return { ...s, validated_attendance_count: count, is_validated_session: count >= 1 };
+    };
+    return {
+      hosting: (hosting ?? []).map(withFlags),
+      joined: joined.map(withFlags),
+    };
   });
 
 function haversine(lat1: number, lng1: number, lat2: number, lng2: number) {
