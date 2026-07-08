@@ -335,11 +335,26 @@ export function PlayerPrayerCard({
                 <button
                   type="button"
                   onClick={retryMosque}
-                  className="inline-flex items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10"
+                  disabled={mosqueLoading}
+                  aria-busy={mosqueLoading}
+                  aria-label={
+                    mosqueAttemptAt
+                      ? `Retry nearest mosque lookup. Last attempted at ${formatAttempt(mosqueAttemptAt)}.`
+                      : "Retry nearest mosque lookup"
+                  }
+                  className="inline-flex items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <RefreshCw className="h-3 w-3" aria-hidden />
-                  Retry
+                  <RefreshCw
+                    className={`h-3 w-3 ${mosqueLoading ? "animate-spin motion-reduce:animate-none" : ""}`}
+                    aria-hidden
+                  />
+                  {mosqueLoading ? "Retrying…" : "Retry"}
                 </button>
+                {mosqueAttemptAt ? (
+                  <span className="text-[10px] text-indigo-200/70">
+                    Last tried {formatAttempt(mosqueAttemptAt)}
+                  </span>
+                ) : null}
               </div>
             ) : mosque && mosque.found ? (
               <a
