@@ -60,6 +60,15 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
             {s.sport}
           </span>
           {s.is_golden && <GoldenBadge showTooltip />}
+          {s.is_validated_session && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-core/40 bg-emerald-core/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow"
+              title="Validated · a real player scanned in"
+              aria-label="Validated session"
+            >
+              <BadgeCheck className="h-3 w-3" /> Validated
+            </span>
+          )}
           {s.live && (
             <span className="flex items-center gap-1 rounded-full bg-emerald-core/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow">
               <span className="relative inline-block h-1.5 w-1.5">
