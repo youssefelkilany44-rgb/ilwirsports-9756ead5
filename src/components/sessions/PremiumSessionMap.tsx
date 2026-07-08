@@ -7,6 +7,7 @@ import {
   installModalLock,
 } from "@/lib/leaflet-resize";
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
+import { listNearbyMosques } from "@/lib/nearest-mosque.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import type { PrayerMethod } from "@/lib/prayer-reference";
 import { getCanonicalPrayerTimes } from "@/lib/prayer-canonical";
