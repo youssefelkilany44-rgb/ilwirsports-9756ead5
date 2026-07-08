@@ -30,6 +30,7 @@ import {
   CalendarClock,
   Zap,
   Settings,
+  Brain,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
@@ -41,6 +42,7 @@ const TABS = [
   { to: "/admin/store/preview", label: "Preview", icon: Sparkles },
   { to: "/admin/store/offers", label: "Offers", icon: Zap },
   { to: "/admin/store/analytics", label: "Analytics", icon: LineChart },
+  { to: "/admin/store/brain", label: "Brain", icon: Brain },
   { to: "/admin/store/versions", label: "Versions", icon: History },
   { to: "/admin/store/audit", label: "Audit", icon: ScrollText },
   { to: "/admin/store/settings", label: "Settings", icon: Settings },
@@ -102,6 +104,8 @@ const SUB_TAB_NOTE: Record<string, string> = {
   "/admin/store/preview":
     "Preview shows the staged DRAFT — what customers WILL see after the next Deploy live. The current live site is unchanged.",
   "/admin/store/analytics": "Analytics reflect the live store only — drafts don't generate traffic.",
+  "/admin/store/brain":
+    "Plain-language weekly read of your store data. Suggestions here are drafts — nothing changes until you act.",
   "/admin/store/versions":
     "Each deploy creates an immutable snapshot here. Rollback restores the full catalog snapshot from that version to the live store — products, variants, images, collections, and homepage sections.",
   "/admin/store/audit": "Read-only trail of every store change — products, prices, deploys, rollbacks, order transitions.",

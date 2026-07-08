@@ -1,0 +1,277 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Brain, Sparkles, RefreshCw, AlertCircle, TrendingUp, TrendingDown, Heart, PackageX, ExternalLink } from "lucide-react";
+import { getStoreBrainInsights } from "@/lib/store-brain.functions";
+
+export const Route = createFileRoute("/admin/store/brain")({ component: StoreBrainPanel });
+
+function money(cents: number, currency: string) {
+  return `${(cents / 100).toFixed(2)} ${currency}`;
+}
+function pct(v: number | null, digits = 1) {
+  if (v === null || Number.isNaN(v)) return "—";
+  return `${(v * 100).toFixed(digits)}%`;
+}
+
+function StoreBrainPanel() {
+  const fn = useServerFn(getStoreBrainInsights);
+  const qc = useQueryClient();
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: ["store-brain-insights"],
+    queryFn: () => fn(),
+    staleTime: 60_000,
+  });
+
+  return (
+    <div className="mx-4 my-6 md:mx-10 md:my-8 space-y-6">
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <Brain className="h-5 w-5 text-emerald-300" />
+            <h1 className="font-display text-2xl font-bold text-emerald-50">Store Brain</h1>
+          </div>
+          <p className="mt-1 text-sm text-emerald-100/60">
+            Plain-language weekly read of your store from real first-party data. Suggestions are
+            drafts only — nothing publishes automatically.
+          </p>
+        </div>
+        <button
+          onClick={() => {
+            qc.invalidateQueries({ queryKey: ["store-brain-insights"] });
+            refetch();
+          }}
+          disabled={isFetching}
+          className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-4 py-2 text-xs font-semibold text-emerald-950 shadow-[0_0_24px_rgba(52,211,153,0.35)] hover:bg-emerald-400 disabled:opacity-50"
+        >
+          {isFetching ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+          {isFetching ? "Thinking…" : "Generate improvement plan"}
+        </button>
+      </header>
+
+      {error && (
+        <div className="rounded-2xl border border-rose-900/50 bg-rose-500/10 p-4 text-sm text-rose-200">
+          {(error as Error).message}
+        </div>
+      )}
+
+      {isLoading && !data && (
+        <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-6 text-sm text-emerald-100/60">
+          Reading your store data…
+        </div>
+      )}
+
+      {data && (
+        <>
+          {data.dataIsLimited && (
+            <div className="flex items-start gap-2 rounded-2xl border border-amber-900/40 bg-amber-500/5 p-4 text-sm text-amber-100/90">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <strong>Data is limited.</strong> Insights below are directional — the more real
+                orders, checkouts, and product views you accumulate, the sharper this gets.
+              </div>
+            </div>
+          )}
+
+          {/* KPI grid */}
+          <section>
+            <h2 className="mb-3 text-xs uppercase tracking-widest text-emerald-200/60">
+              Last 7 days
+            </h2>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Kpi label="Product views" value={data.kpi.views.toLocaleString()} />
+              <Kpi label="Add to cart" value={data.kpi.addToCart.toLocaleString()} />
+              <Kpi label="Checkouts started" value={data.kpi.checkoutStarts.toLocaleString()} />
+              <Kpi label="Paid orders" value={data.kpi.paidOrders.toLocaleString()} />
+              <Kpi
+                label="Revenue"
+                value={money(data.kpi.revenueCents, data.kpi.currency)}
+                hint={
+                  data.revenueDeltaPct !== null ? (
+                    <span
+                      className={
+                        data.revenueDeltaPct >= 0 ? "text-emerald-300" : "text-rose-300"
+                      }
+                    >
+                      {data.revenueDeltaPct >= 0 ? (
+                        <TrendingUp className="mr-1 inline h-3 w-3" />
+                      ) : (
+                        <TrendingDown className="mr-1 inline h-3 w-3" />
+                      )}
+                      {pct(data.revenueDeltaPct, 0)} vs prev 7d
+                    </span>
+                  ) : null
+                }
+              />
+              <Kpi
+                label="AOV"
+                value={data.kpi.aovCents !== null ? money(data.kpi.aovCents, data.kpi.currency) : "—"}
+              />
+              <Kpi label="View → paid" value={pct(data.kpi.conversionRate)} />
+              <Kpi label="Cart → paid" value={pct(data.kpi.cartConversion)} />
+            </div>
+          </section>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <Panel title="Top products (revenue, 7d)" icon={<TrendingUp className="h-4 w-4" />}>
+              {data.topProducts.length === 0 ? (
+                <Empty>No paid orders in the last 7 days.</Empty>
+              ) : (
+                <ul className="space-y-2 text-sm text-emerald-100">
+                  {data.topProducts.map((p) => (
+                    <li key={p.id} className="flex items-center justify-between gap-3">
+                      <span className="truncate">{p.title}</span>
+                      <span className="shrink-0 font-mono text-xs text-emerald-300">
+                        {p.units}× · {money(p.revenueCents, data.kpi.currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel title="Cold products (no sales, 7d)" icon={<PackageX className="h-4 w-4" />}>
+              {data.lowPerformers.length === 0 ? (
+                <Empty>Every active product had at least one sale — nice.</Empty>
+              ) : (
+                <ul className="space-y-2 text-sm text-emerald-100">
+                  {data.lowPerformers.map((p) => (
+                    <li key={p.id} className="flex items-center justify-between gap-3">
+                      <span className="truncate">{p.title}</span>
+                      {p.slug && (
+                        <a
+                          href={`/admin/store/products?edit=${encodeURIComponent(p.id)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="shrink-0 text-xs text-emerald-300 hover:underline"
+                        >
+                          Edit <ExternalLink className="inline h-3 w-3" />
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel title="Wishlist demand" icon={<Heart className="h-4 w-4" />}>
+              {data.wishlistDemand.length === 0 ? (
+                <Empty>No wishlist saves yet.</Empty>
+              ) : (
+                <ul className="space-y-2 text-sm text-emerald-100">
+                  {data.wishlistDemand.map((p) => (
+                    <li key={p.id} className="flex items-center justify-between gap-3">
+                      <span className="truncate">{p.title}</span>
+                      <span className="shrink-0 font-mono text-xs text-emerald-300">
+                        {p.saves} saved
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel title="Ad-feed issues" icon={<AlertCircle className="h-4 w-4" />}>
+              <div className="mb-2 text-xs text-emerald-100/60">
+                {data.feed.included} products included in Google / Meta / TikTok feeds.
+              </div>
+              {data.feed.skipped.length === 0 ? (
+                <Empty>No products are being skipped.</Empty>
+              ) : (
+                <ul className="space-y-2 text-sm text-emerald-100">
+                  {data.feed.skipped.map((s, i) => (
+                    <li key={i} className="flex items-center justify-between gap-3">
+                      <span className="truncate">{s.title ?? s.slug ?? "Untitled"}</span>
+                      <span className="shrink-0 text-xs text-amber-300">{s.reason}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          </div>
+
+          {/* Experiments */}
+          <section>
+            <h2 className="mb-3 text-xs uppercase tracking-widest text-emerald-200/60">
+              Suggested experiments · drafts for human review
+            </h2>
+            <div className="grid gap-3 md:grid-cols-3">
+              {data.experiments.map((x, i) => (
+                <div
+                  key={i}
+                  className="rounded-2xl border border-emerald-900/40 bg-gradient-to-b from-emerald-500/5 to-black/40 p-4"
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="font-display text-sm font-semibold text-emerald-50">
+                      {x.title}
+                    </h3>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ${
+                        x.risk === "low"
+                          ? "bg-emerald-500/15 text-emerald-200"
+                          : x.risk === "medium"
+                            ? "bg-amber-500/15 text-amber-200"
+                            : "bg-rose-500/15 text-rose-200"
+                      }`}
+                    >
+                      {x.risk} risk
+                    </span>
+                  </div>
+                  <p className="text-xs text-emerald-100/70">{x.reason}</p>
+                  <p className="mt-2 text-xs text-emerald-100/90">
+                    <span className="text-emerald-200/50">Expected impact:</span>{" "}
+                    {x.expectedImpact}
+                  </p>
+                  <div className="mt-3 rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1 font-mono text-[11px] text-emerald-300">
+                    flag: {x.featureFlagKey}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-[11px] text-emerald-100/40">
+              These are drafts. Nothing is enabled until you review and act.
+            </p>
+          </section>
+
+          <footer className="text-[11px] text-emerald-100/40">
+            Sources: {data.dataSources.join(" · ")} · generated{" "}
+            {new Date(data.generatedAt).toLocaleString()}
+          </footer>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Kpi({ label, value, hint }: { label: string; value: string; hint?: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-4">
+      <div className="text-[11px] uppercase tracking-widest text-emerald-200/60">{label}</div>
+      <div className="mt-1 font-display text-xl font-bold text-emerald-50">{value}</div>
+      {hint && <div className="mt-1 text-[11px]">{hint}</div>}
+    </div>
+  );
+}
+
+function Panel({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-4">
+      <div className="mb-3 flex items-center gap-2 text-xs uppercase tracking-widest text-emerald-200/70">
+        {icon} {title}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs text-emerald-100/50">{children}</p>;
+}
