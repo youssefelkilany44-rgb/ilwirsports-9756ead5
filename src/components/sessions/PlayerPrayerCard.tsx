@@ -244,16 +244,31 @@ export function PlayerPrayerCard({
               <Skeleton className="h-3 w-1/2" />
             </div>
           ) : prayerError ? (
-            <div className="flex flex-wrap items-center gap-2 text-mist">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-mist">
               <span>Prayer times unavailable right now.</span>
               <button
                 type="button"
                 onClick={retryPrayer}
-                className="inline-flex items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10"
+                disabled={prayerLoading}
+                aria-busy={prayerLoading}
+                aria-label={
+                  prayerAttemptAt
+                    ? `Retry loading prayer times. Last attempted at ${formatAttempt(prayerAttemptAt)}.`
+                    : "Retry loading prayer times"
+                }
+                className="inline-flex items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <RefreshCw className="h-3 w-3" aria-hidden />
-                Retry
+                <RefreshCw
+                  className={`h-3 w-3 ${prayerLoading ? "animate-spin motion-reduce:animate-none" : ""}`}
+                  aria-hidden
+                />
+                {prayerLoading ? "Retrying…" : "Retry"}
               </button>
+              {prayerAttemptAt ? (
+                <span className="text-[10px] text-indigo-200/70">
+                  Last tried {formatAttempt(prayerAttemptAt)}
+                </span>
+              ) : null}
             </div>
           ) : hasPrayerLine ? (
             <p
