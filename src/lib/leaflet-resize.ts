@@ -46,6 +46,10 @@ export function installModalLock(getMap: () => LeafletNS.Map | null) {
   const apply = () => {
     const map = getMap();
     if (!map) return;
+    const activeContainer = (map as unknown as { getContainer?: () => HTMLElement }).getContainer?.();
+    // Foreground maps in a nested-over-PremiumSheet flow opt out of the
+    // freeze by carrying `.leaflet-active` (see styles.css z-scale).
+    if (activeContainer?.classList.contains("leaflet-active")) return;
     const locked = document.body.classList.contains("modal-open");
     for (const h of HANDLERS) {
       const handler = (map as unknown as Record<string, { enable?: () => void; disable?: () => void } | undefined>)[h];

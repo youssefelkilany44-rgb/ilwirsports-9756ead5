@@ -956,8 +956,9 @@ export function VenuePickerSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
+        overlayClassName="z-[120]"
         className={cn(
-          "p-0 border-emerald-core/30 bg-gradient-onyx",
+          "z-[120] p-0 border-emerald-core/30 bg-gradient-onyx",
           "rounded-t-[28px] max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] overflow-hidden flex flex-col",
         )}
       >
