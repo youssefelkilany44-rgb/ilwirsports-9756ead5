@@ -551,6 +551,8 @@ export function PremiumSessionMap(props: Props) {
 
   // User toggle for the mosque layer (venue marker is always visible)
   const [showMosques, setShowMosques] = useState(true);
+  const [mosquesLoading, setMosquesLoading] = useState(false);
+  const [mosquesStatus, setMosquesStatus] = useState<string>("");
 
   // Nearby mosques — via cached/rate-limited server fn (Overpass source).
   // Guard: only run when venue lat/lng are valid finite numbers.
@@ -563,9 +565,13 @@ export function PremiumSessionMap(props: Props) {
     if (!hasVenueCoords) {
       setMosques([]);
       setMosque(null);
+      setMosquesLoading(false);
+      setMosquesStatus("");
       return;
     }
     let cancelled = false;
+    setMosquesLoading(true);
+    setMosquesStatus("Loading nearby mosques…");
     (async () => {
       try {
         const res = await listNearbyMosques({
@@ -582,17 +588,26 @@ export function PremiumSessionMap(props: Props) {
         }));
         setMosques(mapped);
         setMosque(mapped[0] ?? null);
+        setMosquesStatus(
+          mapped.length
+            ? `${mapped.length} nearby mosque${mapped.length === 1 ? "" : "s"} loaded.`
+            : "No nearby mosque markers found.",
+        );
       } catch {
         if (!cancelled) {
           setMosques([]);
           setMosque(null);
+          setMosquesStatus("Could not load nearby mosques.");
         }
+      } finally {
+        if (!cancelled) setMosquesLoading(false);
       }
     })();
     return () => {
       cancelled = true;
     };
   }, [lat, lng, hasVenueCoords]);
+
 
   // Render mosque markers as a distinct layer on the map
   useEffect(() => {
