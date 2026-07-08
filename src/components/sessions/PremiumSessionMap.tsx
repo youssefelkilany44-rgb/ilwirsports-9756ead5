@@ -410,6 +410,13 @@ export function PremiumSessionMap(props: Props) {
   // Device heading (for live compass). Falls back to bearing-from-north.
   const [heading, setHeading] = useState<number | null>(null);
   const [orientReady, setOrientReady] = useState(false);
+  const [compassStatus, setCompassStatus] = useState<
+    "idle" | "unsupported" | "denied" | "unavailable"
+  >(() =>
+    typeof window === "undefined" || typeof DeviceOrientationEvent === "undefined"
+      ? "unsupported"
+      : "idle",
+  );
 
   // Lazy-mount map
   useEffect(() => {
