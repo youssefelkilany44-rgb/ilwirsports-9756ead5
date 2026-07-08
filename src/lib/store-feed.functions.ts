@@ -42,5 +42,6 @@ export const getStoreFeedPreview = createServerFn({ method: "GET" })
         color: i.color ?? null,
       })),
       skippedSample: skipped.slice(0, 10),
+      skippedAll: skipped,
     };
   });
