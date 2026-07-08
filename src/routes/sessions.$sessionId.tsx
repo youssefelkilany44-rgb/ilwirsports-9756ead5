@@ -45,7 +45,9 @@ import {
   LayoutDashboard,
   ArrowRight,
   Lock,
+  BadgeCheck,
 } from "lucide-react";
+import { ChampionCelebration } from "@/components/celebrate/ChampionCelebration";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
@@ -869,6 +871,16 @@ function SessionDetailPageInner() {
         <h1 className="flex-1 truncate font-display text-base font-bold text-pearl flex items-center gap-2 min-w-0">
           <span className="truncate">{s.title}</span>
           {(s as any).is_golden && <GoldenBadge showTooltip />}
+          {(s as any).is_validated_session && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-core/40 bg-emerald-core/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow"
+              title="At least one non-host player scanned in"
+              aria-label="Validated session"
+            >
+              <BadgeCheck className="h-3 w-3" />
+              Validated
+            </span>
+          )}
         </h1>
         <GoldenStaffToggle
           sessionId={sessionId}
@@ -894,7 +906,30 @@ function SessionDetailPageInner() {
         onChanged={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
       />
 
+      <ChampionCelebration
+        when={isHost && !!(s as any).is_validated_session}
+        storageKey={`session-validated:${sessionId}`}
+        title="Session validated ✓"
+        subtitle="A real player scanned in. Nice hosting."
+      />
+
+      {isHost && s.status !== "cancelled" && !(s as any).is_validated_session && (
+        <section className="px-5 pt-4">
+          <div
+            role="note"
+            className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-mist"
+          >
+            <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />
+            <p className="leading-snug">
+              <span className="font-semibold text-pearl">Not validated yet.</span>{" "}
+              Get 1 real player scan to validate this session.
+            </p>
+          </div>
+        </section>
+      )}
+
       <ArenaLiveStrip sessionId={sessionId} />
+
 
       {justLeft ? (
         <section className="px-5 pt-4" data-testid="left-session-banner">

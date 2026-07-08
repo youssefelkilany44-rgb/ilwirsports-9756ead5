@@ -1055,7 +1055,30 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       } catch (badgeErr: any) {
         log("warn", "venue badge attach failed", { message: badgeErr?.message ?? String(badgeErr) });
       }
-      return { session: { ...(session as any), venue_badge, venue_social }, participants, host: hostError ? null : host };
+      // Fair host-count validation: a session is "validated" only after at
+      // least one NON-HOST participant has genuinely attended (attendance
+      // truth = session_participants.status === 'attended', which the QR
+      // scan flow sets). Host self-scans, RSVP-only, and cancelled sessions
+      // never count.
+      const hostId = (session as any).host_id;
+      const validated_attendance_count =
+        (session as any).status === "cancelled"
+          ? 0
+          : (participants ?? []).filter(
+              (p: any) => p?.status === "attended" && p?.user_id && p.user_id !== hostId,
+            ).length;
+      const is_validated_session = validated_attendance_count >= 1;
+      return {
+        session: {
+          ...(session as any),
+          venue_badge,
+          venue_social,
+          validated_attendance_count,
+          is_validated_session,
+        },
+        participants,
+        host: hostError ? null : host,
+      };
     } catch (err: any) {
       log("error", "unhandled", { message: err?.message ?? String(err), name: err?.name });
       return { session: null, participants: [], host: null, error: "SERVICE_FAILED" };
