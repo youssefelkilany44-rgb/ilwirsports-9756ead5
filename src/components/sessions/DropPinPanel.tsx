@@ -846,7 +846,7 @@ export function DropPinPanel({
           retryKey={mapRetryKey}
           chromeless
           className="relative h-full w-full overflow-hidden"
-          mapClassName="absolute inset-0 z-0 h-full w-full"
+          mapClassName="leaflet-active absolute inset-0 z-0 h-full w-full"
           hintClassName="sr-only"
           value={{ lat: pin.lat, lng: pin.lng, address: pin.address }}
           onChange={(v) => selectCoordinates(v.lat, v.lng, "map", v.address ?? null)}
