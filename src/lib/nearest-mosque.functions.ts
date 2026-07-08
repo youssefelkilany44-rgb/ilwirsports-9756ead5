@@ -297,6 +297,6 @@ async function runLookup(
         .then(() => undefined, () => undefined);
     }
     return value;
-  });
 }
+
 
