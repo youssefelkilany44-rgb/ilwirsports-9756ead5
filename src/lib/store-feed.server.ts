@@ -121,7 +121,7 @@ export async function loadFeedItems(): Promise<{
           updatedAt: p.updated_at ?? undefined,
         });
       }
-      if (!any) skipped.push({ id: p.id, reason: "no variants" });
+      if (!any) skipped.push({ id: p.id, slug: p.slug, title: p.title, reason: "no variants" });
     } else {
       items.push({
         id: p.id,
