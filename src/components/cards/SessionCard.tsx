@@ -31,6 +31,11 @@ type Session = {
 
 function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean }) {
   const pct = (s.spots.taken / s.spots.total) * 100;
+  const location = formatSessionLocation({
+    venue_address: s.venue_address ?? s.venue,
+    venue_name: s.venue,
+    city: s.city,
+  });
   return (
     <Link
       to="/sessions"
