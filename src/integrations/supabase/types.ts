@@ -3575,6 +3575,30 @@ export type Database = {
           },
         ]
       }
+      nearest_mosque_cache: {
+        Row: {
+          cache_key: string
+          fetched_at: string
+          found: boolean
+          payload: Json
+          ttl_ms: number
+        }
+        Insert: {
+          cache_key: string
+          fetched_at?: string
+          found: boolean
+          payload: Json
+          ttl_ms: number
+        }
+        Update: {
+          cache_key?: string
+          fetched_at?: string
+          found?: boolean
+          payload?: Json
+          ttl_ms?: number
+        }
+        Relationships: []
+      }
       notification_campaigns: {
         Row: {
           audience: Json
