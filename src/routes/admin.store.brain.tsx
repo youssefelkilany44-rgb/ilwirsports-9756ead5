@@ -3,8 +3,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Brain, Sparkles, RefreshCw, AlertCircle, TrendingUp, TrendingDown, Heart, PackageX, ExternalLink, Download } from "lucide-react";
+import { Brain, Sparkles, RefreshCw, AlertCircle, TrendingUp, TrendingDown, Heart, PackageX, ExternalLink, Download, Copy, FileText } from "lucide-react";
 import { getStoreBrainInsights } from "@/lib/store-brain.functions";
+import { copyTextWithFallback } from "@/lib/clipboard";
 
 export const Route = createFileRoute("/admin/store/brain")({ component: StoreBrainPanel });
 
