@@ -27,6 +27,7 @@ import {
   type NearestMosqueResult,
 } from "@/lib/nearest-mosque.functions";
 import { to12h, tzShortName } from "@/lib/prayer-next";
+import { track } from "@/lib/analytics";
 
 function formatDistance(m: number): string {
   if (m < 950) return `${m} m away`;
@@ -82,12 +83,23 @@ export function PlayerPrayerCard({
       .then((c) => {
         if (cancelled) return;
         setPrayer(c);
-        if (c?.reason === "unavailable") setPrayerError(true);
+        const err = c?.reason === "unavailable";
+        if (err) setPrayerError(true);
+        track("prayer_context_load", {
+          session_id: sessionId,
+          outcome: err ? "error" : c?.before_kickoff ? "success" : "empty",
+          reason: c?.reason ?? null,
+        });
       })
       .catch(() => {
         if (cancelled) return;
         setPrayer(null);
         setPrayerError(true);
+        track("prayer_context_load", {
+          session_id: sessionId,
+          outcome: "error",
+          reason: "exception",
+        });
       })
       .finally(() => !cancelled && setPrayerLoading(false));
     return () => {
@@ -107,21 +119,44 @@ export function PlayerPrayerCard({
       .then((r) => {
         if (cancelled) return;
         setMosque(r);
-        if (!r.found && r.reason === "unavailable") setMosqueError(true);
+        const err = !r.found && r.reason === "unavailable";
+        if (err) setMosqueError(true);
+        track("nearest_mosque_load", {
+          session_id: sessionId,
+          outcome: err ? "error" : r.found ? "hit" : "miss",
+          distance_m: r.found ? r.distance_m : null,
+        });
       })
       .catch(() => {
         if (cancelled) return;
         setMosque({ found: false, reason: "unavailable" });
         setMosqueError(true);
+        track("nearest_mosque_load", {
+          session_id: sessionId,
+          outcome: "error",
+          distance_m: null,
+        });
       })
       .finally(() => !cancelled && setMosqueLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [fetchMosque, lat, lng, hasCoords, mosqueNonce]);
+  }, [fetchMosque, lat, lng, hasCoords, mosqueNonce, sessionId]);
 
-  const retryPrayer = useCallback(() => setPrayerNonce((n) => n + 1), []);
-  const retryMosque = useCallback(() => setMosqueNonce((n) => n + 1), []);
+  const retryPrayer = useCallback(() => {
+    setPrayerNonce((n) => {
+      const next = n + 1;
+      track("prayer_context_retry", { session_id: sessionId, attempt: next });
+      return next;
+    });
+  }, [sessionId]);
+  const retryMosque = useCallback(() => {
+    setMosqueNonce((n) => {
+      const next = n + 1;
+      track("nearest_mosque_retry", { session_id: sessionId, attempt: next });
+      return next;
+    });
+  }, [sessionId]);
 
   const hasPrayerLine =
     !!prayer?.before_kickoff && !!prayer?.label && !!prayer?.time;

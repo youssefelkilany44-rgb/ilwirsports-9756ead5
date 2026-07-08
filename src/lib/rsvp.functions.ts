@@ -346,12 +346,37 @@ export interface VenuePrayerContext {
  * falls within the 6h window BEFORE kickoff at the session's venue. Used
  * for prayer-aware reminder copy and the session-detail prayer banner.
  */
+// In-process cache for venue prayer context. The upstream provider
+// (Aladhan / JAKIM / MUIS composer) is deterministic per (lat,lng,day),
+// so repeat views of the same session within a short window can reuse
+// the previous computation. Separate TTLs so a transient provider
+// outage clears quickly while good data stays warm.
+const PRAYER_HIT_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const PRAYER_MISS_TTL_MS = 60 * 1000; // 60 seconds
+const prayerCache = new Map<
+  string,
+  { at: number; ttl: number; value: VenuePrayerContext }
+>();
+
 export const getVenuePrayerContext = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { session_id: string }) =>
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }): Promise<VenuePrayerContext> => {
+    const cacheKey = data.session_id;
+    const now = Date.now();
+    const cached = prayerCache.get(cacheKey);
+    if (cached && now - cached.at < cached.ttl) return cached.value;
+    const remember = (v: VenuePrayerContext): VenuePrayerContext => {
+      const good = v.before_kickoff && !!v.time && !v.reason;
+      prayerCache.set(cacheKey, {
+        at: now,
+        ttl: good ? PRAYER_HIT_TTL_MS : PRAYER_MISS_TTL_MS,
+        value: v,
+      });
+      return v;
+    };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
 
@@ -362,14 +387,14 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       .maybeSingle();
 
     if (!sess?.start_at) {
-      return {
+      return remember({
         prayer: null,
         label: null,
         time: null,
         before_kickoff: false,
         venue_name: null,
         reason: "no_venue",
-      };
+      });
     }
 
     let lat: number | null = (sess as any).lat ?? null;
@@ -400,14 +425,14 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       else if (sessAddr && sessAddr.trim()) venueName = sessAddr.trim();
     }
     if (typeof lat !== "number" || typeof lng !== "number") {
-      return {
+      return remember({
         prayer: null,
         label: null,
         time: null,
         before_kickoff: false,
         venue_name: venueName,
         reason: "no_coords",
-      };
+      });
     }
 
     const start = new Date(sess.start_at);
@@ -441,14 +466,14 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
         resultPrev = null;
       }
     } catch {
-      return {
+      return remember({
         prayer: null,
         label: null,
         time: null,
         before_kickoff: false,
         venue_name: venueName,
         reason: "unavailable",
-      };
+      });
     }
 
     // Convert a venue-local (YYYY-MM-DD, HH:mm) into an absolute UTC ms
@@ -537,7 +562,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
             : null;
 
     if (!preferred) {
-      return {
+      return remember({
         prayer: null,
         label: null,
         time: null,
@@ -547,9 +572,9 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
         matched_reminder_window: matchedWindow,
         minutes_until_kickoff: minsUntilKickoff,
         tz: resultDay?.timezone ?? null,
-      };
+      });
     }
-    return {
+    return remember({
       prayer: preferred.key,
       label: preferred.label,
       time: preferred.time,
@@ -559,6 +584,6 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       matched_reminder_window: matchedWindow,
       minutes_until_kickoff: minsUntilKickoff,
       tz: resultDay?.timezone ?? null,
-    };
+    });
   });
 
