@@ -9,6 +9,7 @@ import { HostAttendanceOverview } from "@/components/sessions/HostAttendanceOver
 import { AiConfirmCallsPanel } from "@/components/sessions/AiConfirmCallsPanel";
 import { PrayerContextPanel } from "@/components/sessions/PrayerContextPanel";
 import { PlayerPrayerCard } from "@/components/sessions/PlayerPrayerCard";
+import { PrayerAwareCallout } from "@/components/sessions/PrayerAwareCallout";
 import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
 import { getRosterReliability } from "@/lib/session-attendance.functions";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
