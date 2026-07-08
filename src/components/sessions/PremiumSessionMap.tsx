@@ -426,6 +426,7 @@ export function PremiumSessionMap(props: Props) {
   // the source label ("From your current location" vs "From session venue")
   // reflects a conscious choice and no silent GPS prompt is issued for Qibla.
   const [qiblaGpsPos, setQiblaGpsPos] = useState<{ lat: number; lng: number } | null>(null);
+  const [qiblaGpsAccuracy, setQiblaGpsAccuracy] = useState<number | null>(null);
   const [qiblaGpsStatus, setQiblaGpsStatus] = useState<
     "idle" | "requesting" | "granted" | "denied" | "unsupported"
   >(() =>
@@ -441,12 +442,17 @@ export function PremiumSessionMap(props: Props) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setQiblaGpsPos({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setQiblaGpsAccuracy(
+          typeof pos.coords.accuracy === "number" ? pos.coords.accuracy : null,
+        );
         setQiblaGpsStatus("granted");
       },
       () => setQiblaGpsStatus("denied"),
       { enableHighAccuracy: true, maximumAge: 60 * 1000, timeout: 8000 },
     );
   };
+
+
 
 
 
