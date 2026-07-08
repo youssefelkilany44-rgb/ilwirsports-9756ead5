@@ -42,7 +42,7 @@ function stripHtml(s: string | null | undefined): string {
 
 export async function loadFeedItems(): Promise<{
   items: FeedItem[];
-  skipped: Array<{ id: string; reason: string }>;
+  skipped: Array<{ id: string; slug: string | null; title: string | null; reason: string }>;
 }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin
@@ -57,21 +57,21 @@ export async function loadFeedItems(): Promise<{
     .limit(5000);
 
   const items: FeedItem[] = [];
-  const skipped: Array<{ id: string; reason: string }> = [];
+  const skipped: Array<{ id: string; slug: string | null; title: string | null; reason: string }> = [];
   if (error || !data) return { items, skipped };
 
   const now = Date.now();
   for (const p of data as any[]) {
     if (!p.slug || !p.title) {
-      skipped.push({ id: p.id, reason: "missing slug/title" });
+      skipped.push({ id: p.id, slug: p.slug ?? null, title: p.title ?? null, reason: "missing slug/title" });
       continue;
     }
     if (p.status && p.status !== "active") {
-      skipped.push({ id: p.id, reason: `status=${p.status}` });
+      skipped.push({ id: p.id, slug: p.slug, title: p.title, reason: `status=${p.status}` });
       continue;
     }
     if (p.publish_at && new Date(p.publish_at).getTime() > now) {
-      skipped.push({ id: p.id, reason: "not yet published" });
+      skipped.push({ id: p.id, slug: p.slug, title: p.title, reason: "not yet published" });
       continue;
     }
     const images = ((p.product_images ?? []) as Array<{ url: string; position: number }>)
@@ -81,7 +81,7 @@ export async function loadFeedItems(): Promise<{
       .filter(Boolean);
     const primaryImage = images[0] ?? p.video_poster_url ?? "";
     if (!primaryImage) {
-      skipped.push({ id: p.id, reason: "no image" });
+      skipped.push({ id: p.id, slug: p.slug, title: p.title, reason: "no image" });
       continue;
     }
     const link = productUrl(p.slug);
@@ -121,7 +121,7 @@ export async function loadFeedItems(): Promise<{
           updatedAt: p.updated_at ?? undefined,
         });
       }
-      if (!any) skipped.push({ id: p.id, reason: "no variants" });
+      if (!any) skipped.push({ id: p.id, slug: p.slug, title: p.title, reason: "no variants" });
     } else {
       items.push({
         id: p.id,

@@ -88,6 +88,84 @@ function StoreSettingsPage() {
   );
 }
 
+function useFeedHead(url: string) {
+  return useQuery({
+    queryKey: ["feed-head", url],
+    queryFn: async () => {
+      const r = await fetch(url, { method: "HEAD", cache: "no-store" });
+      return {
+        status: r.status,
+        etag: r.headers.get("etag"),
+        lastModified: r.headers.get("last-modified"),
+        date: r.headers.get("date"),
+      };
+    },
+    staleTime: 30_000,
+  });
+}
+
+function FeedRow({ label, url }: { label: string; url: string }) {
+  const head = useFeedHead(url);
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-semibold text-emerald-50">{label}</div>
+        <div className="mt-0.5 break-all text-[11px] text-emerald-100/60">
+          <a href={url} target="_blank" rel="noreferrer" className="hover:text-emerald-200">
+            {url}
+          </a>
+        </div>
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-emerald-100/50">
+          {head.isLoading ? (
+            <span>Checking headers…</span>
+          ) : head.error ? (
+            <span className="text-red-300">HEAD failed: {(head.error as any)?.message}</span>
+          ) : head.data ? (
+            <>
+              <span>
+                Last generated:{" "}
+                <b className="text-emerald-100/80">
+                  {head.data.lastModified
+                    ? new Date(head.data.lastModified).toLocaleString()
+                    : "—"}
+                </b>
+              </span>
+              <span className="truncate">
+                ETag: <code>{head.data.etag ?? "—"}</code>
+              </span>
+              <span>HTTP {head.data.status}</span>
+            </>
+          ) : null}
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={async () => {
+            const ok = await copyTextWithFallback(url);
+            if (ok) toast.success(`${label} URL copied`);
+            else toast.error("Copy failed — select and copy manually");
+          }}
+        >
+          Copy URL
+        </Button>
+        <Button size="sm" variant="outline" asChild>
+          <a href={url} target="_blank" rel="noreferrer">Download feed</a>
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={head.isFetching}
+          onClick={() => head.refetch()}
+        >
+          {head.isFetching ? "…" : "Refresh"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function ChannelFeedsPanel() {
   const origin =
     typeof window !== "undefined" ? window.location.origin : "https://ilwirsports.app";
@@ -104,44 +182,9 @@ function ChannelFeedsPanel() {
         active, published products with real stock are included.
       </p>
       <div className="mt-4 space-y-2">
-        {feeds.map((f) => {
-          const url = `${origin}${f.path}`;
-          return (
-            <div
-              key={f.path}
-              className="flex flex-col gap-2 rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-emerald-50">{f.label}</div>
-                <div className="mt-0.5 break-all text-[11px] text-emerald-100/60">
-                  <a href={url} target="_blank" rel="noreferrer" className="hover:text-emerald-200">
-                    {url}
-                  </a>
-                </div>
-              </div>
-              <div className="flex shrink-0 gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={async () => {
-                    const ok = await copyTextWithFallback(url);
-                    if (ok) toast.success(`${f.label} URL copied`);
-                    else toast.error("Copy failed — select and copy manually");
-                  }}
-                >
-                  Copy URL
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  asChild
-                >
-                  <a href={url} target="_blank" rel="noreferrer">Download feed</a>
-                </Button>
-              </div>
-            </div>
-          );
-        })}
+        {feeds.map((f) => (
+          <FeedRow key={f.path} label={f.label} url={`${origin}${f.path}`} />
+        ))}
       </div>
       <FeedPreview />
     </div>
@@ -166,6 +209,33 @@ function labelForReason(reason: string) {
   return reason;
 }
 
+type SkippedRow = { id: string; slug: string | null; title: string | null; reason: string };
+
+function csvEscape(v: string) {
+  if (/[",\n]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
+  return v;
+}
+
+function downloadSkippedCsv(rows: SkippedRow[]) {
+  const header = "id,slug,title,reason\n";
+  const body = rows
+    .map((r) =>
+      [r.id, r.slug ?? "", r.title ?? "", labelForReason(r.reason)]
+        .map((v) => csvEscape(String(v)))
+        .join(","),
+    )
+    .join("\n");
+  const blob = new Blob([header + body], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `store-feed-skipped-${new Date().toISOString().slice(0, 19)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 function FeedPreview() {
   const previewFn = useServerFn(getStoreFeedPreview);
   const qc = useQueryClient();
@@ -177,11 +247,40 @@ function FeedPreview() {
   });
 
   const [regenerating, setRegenerating] = useState(false);
-  const regenerate = async () => {
+  const [lastRun, setLastRun] = useState<{
+    at: number;
+    status: "ok" | "error";
+    httpStatus: number;
+    code?: string;
+    message?: string;
+  } | null>(null);
+  const [skippedOpen, setSkippedOpen] = useState(false);
+
+  const doRegenerate = async () => {
     setRegenerating(true);
     try {
       await qc.invalidateQueries({ queryKey: ["store-feed-preview"] });
       const res = await refetch();
+      const err: any = res.error;
+      if (err) {
+        const httpStatus = Number(err?.status ?? err?.response?.status ?? 500);
+        const code = err?.code ?? err?.name ?? "SERVER_FN_ERROR";
+        const message = err?.message ?? "unknown error";
+        setLastRun({ at: Date.now(), status: "error", httpStatus, code, message });
+        toast.error("Feed regenerate failed", {
+          description: `${SERVER_ENDPOINT} — HTTP ${httpStatus} · ${code} · ${message}`,
+          action: { label: "Retry", onClick: () => doRegenerate() },
+        });
+      } else {
+        setLastRun({ at: Date.now(), status: "ok", httpStatus: 200 });
+        // refresh per-feed HEAD headers
+        qc.invalidateQueries({ queryKey: ["feed-head"] });
+        if (res.data) {
+          toast.success(
+            `Feed refreshed · ${res.data.included} included · ${res.data.skipped} skipped`,
+          );
+        }
+      }
       if (import.meta.env.DEV) {
         console.log("[store-feed-preview] regenerated", {
           endpoint: SERVER_ENDPOINT,
@@ -192,27 +291,29 @@ function FeedPreview() {
           error: res.error,
         });
       }
-      if (res.error) {
-        toast.error("Feed regenerate failed", {
-          description: `${SERVER_ENDPOINT} — ${(res.error as any)?.message ?? "unknown error"}`,
-        });
-      } else if (res.data) {
-        toast.success(`Feed refreshed · ${res.data.included} included · ${res.data.skipped} skipped`);
-      }
     } catch (e: any) {
+      const httpStatus = Number(e?.status ?? 500);
+      const message = e?.message ?? String(e);
+      setLastRun({
+        at: Date.now(),
+        status: "error",
+        httpStatus,
+        code: e?.name ?? "EXCEPTION",
+        message,
+      });
       toast.error("Feed regenerate failed", {
-        description: `${SERVER_ENDPOINT} — ${e?.message ?? String(e)}`,
+        description: `${SERVER_ENDPOINT} — HTTP ${httpStatus} · ${message}`,
+        action: { label: "Retry", onClick: () => doRegenerate() },
       });
     } finally {
       setRegenerating(false);
     }
   };
 
+  const skippedAll = ((data as any)?.skippedAll ?? []) as SkippedRow[];
   const skipBreakdown = (() => {
     const counts = new Map<string, number>();
-    for (const s of (data?.skippedSample ?? []) as Array<{ reason: string }>) {
-      counts.set(s.reason, (counts.get(s.reason) ?? 0) + 1);
-    }
+    for (const s of skippedAll) counts.set(s.reason, (counts.get(s.reason) ?? 0) + 1);
     return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
   })();
 
@@ -232,7 +333,7 @@ function FeedPreview() {
             Endpoint: <code>{SERVER_ENDPOINT}</code>
           </div>
         </div>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={regenerate}>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={doRegenerate}>
           {busy ? (
             <span className="inline-flex items-center gap-1.5">
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -243,6 +344,24 @@ function FeedPreview() {
           )}
         </Button>
       </div>
+
+      {lastRun && (
+        <div
+          className={`mt-2 rounded border px-2 py-1 text-[11px] ${
+            lastRun.status === "ok"
+              ? "border-emerald-900/40 bg-emerald-900/10 text-emerald-100/80"
+              : "border-red-900/40 bg-red-900/10 text-red-200"
+          }`}
+        >
+          Last regenerate: HTTP <b>{lastRun.httpStatus}</b>
+          {lastRun.code ? <> · <code>{lastRun.code}</code></> : null}
+          {lastRun.message ? <> — {lastRun.message}</> : null}
+          <span className="ml-2 text-emerald-100/40">
+            {new Date(lastRun.at).toLocaleTimeString()}
+          </span>
+        </div>
+      )}
+
       {isLoading ? (
         <div className="mt-2 text-xs text-emerald-100/50">Loading…</div>
       ) : error ? (
@@ -298,21 +417,71 @@ function FeedPreview() {
               <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-100/60">
                 Why products were skipped
               </div>
-              {skipBreakdown.length > 0 ? (
+              {skipBreakdown.length > 0 && (
                 <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-emerald-100/70">
                   {skipBreakdown.map(([reason, count]) => (
                     <li key={reason} className="rounded bg-emerald-900/20 px-2 py-0.5">
                       {labelForReason(reason)}: <b className="text-emerald-50">{count}</b>
                     </li>
                   ))}
-                  {data.skipped > (data.skippedSample?.length ?? 0) && (
-                    <li className="text-emerald-100/40">
-                      + {data.skipped - (data.skippedSample?.length ?? 0)} more (sample of {data.skippedSample.length} shown)
-                    </li>
-                  )}
                 </ul>
-              ) : (
-                <div className="mt-1 text-[11px] text-emerald-100/50">No sample available.</div>
+              )}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setSkippedOpen((v) => !v)}
+                >
+                  {skippedOpen ? "Hide" : "Show"} skipped products ({skippedAll.length})
+                </Button>
+                {skippedAll.length > 0 && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={async () => {
+                        const ok = await copyTextWithFallback(
+                          JSON.stringify(skippedAll, null, 2),
+                        );
+                        if (ok) toast.success("Skipped list copied as JSON");
+                        else toast.error("Copy failed");
+                      }}
+                    >
+                      Copy JSON
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => downloadSkippedCsv(skippedAll)}
+                    >
+                      Export CSV
+                    </Button>
+                  </>
+                )}
+              </div>
+              {skippedOpen && skippedAll.length > 0 && (
+                <div className="mt-2 max-h-72 overflow-auto rounded border border-emerald-900/20">
+                  <table className="w-full text-[11px] text-emerald-100/80">
+                    <thead className="sticky top-0 bg-black/60 text-emerald-100/50">
+                      <tr>
+                        <th className="px-2 py-1 text-left">Slug</th>
+                        <th className="px-2 py-1 text-left">Name</th>
+                        <th className="px-2 py-1 text-left">Reason</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {skippedAll.map((s) => (
+                        <tr key={s.id} className="border-t border-emerald-900/20">
+                          <td className="px-2 py-1 font-mono text-emerald-100/70">
+                            {s.slug ?? "—"}
+                          </td>
+                          <td className="px-2 py-1">{s.title ?? "—"}</td>
+                          <td className="px-2 py-1">{labelForReason(s.reason)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           )}
