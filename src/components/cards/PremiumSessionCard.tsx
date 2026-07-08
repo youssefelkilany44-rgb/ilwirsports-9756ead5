@@ -409,7 +409,9 @@ function PremiumSessionCardImpl({
   const fee = (s.fee_cents ?? 0) > 0
     ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)}`
     : "Free";
-  const venueName = s.venue_name?.trim() || s.venue_address?.split(",")[0]?.trim() || "Venue TBD";
+  const rawVenueName = s.venue_name?.trim() || s.venue_address?.split(",")[0]?.trim() || "";
+  const hasAnyLocation = Boolean(rawVenueName || s.city?.trim());
+  const venueName = rawVenueName || (s.city?.trim() ? (s.city as string).trim() : "Location not available");
 
   // Slots-left pill tone shifts as the session fills.
   const slotsTone = full
