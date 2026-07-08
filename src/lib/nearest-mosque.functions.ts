@@ -188,22 +188,42 @@ async function runLookup(
     const startedAt = Date.now();
     let latencyMs = 0;
     try {
-      const controller = new AbortController();
-      const t = setTimeout(() => controller.abort(), 8000);
-      const res = await fetch("https://overpass-api.de/api/interpreter", {
-        method: "POST",
-        headers: {
-          "content-type": "application/x-www-form-urlencoded",
-          "user-agent": "ilwir-sports/1.0 (mosque lookup)",
-        },
-        body: `data=${encodeURIComponent(query)}`,
-        signal: controller.signal,
+      json = await scheduleOverpass(async () => {
+        let lastErr: unknown = null;
+        for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+          const controller = new AbortController();
+          const t = setTimeout(() => controller.abort(), 8000);
+          try {
+            const res = await fetch("https://overpass-api.de/api/interpreter", {
+              method: "POST",
+              headers: {
+                "content-type": "application/x-www-form-urlencoded",
+                "user-agent": "ilwir-sports/1.0 (mosque lookup)",
+              },
+              body: `data=${encodeURIComponent(query)}`,
+              signal: controller.signal,
+            });
+            clearTimeout(t);
+            if (res.status === 429 || res.status === 504 || res.status === 503) {
+              throw new Error(`overpass ${res.status}`);
+            }
+            if (!res.ok) throw new Error(`overpass ${res.status}`);
+            return (await res.json()) as { elements?: OverpassElement[] };
+          } catch (err) {
+            clearTimeout(t);
+            lastErr = err;
+            if (attempt < MAX_RETRIES) {
+              const backoff = 800 * Math.pow(2, attempt) + Math.random() * 400;
+              await new Promise((r) => setTimeout(r, backoff));
+              continue;
+            }
+          }
+        }
+        throw lastErr ?? new Error("overpass failed");
       });
-      clearTimeout(t);
       latencyMs = Date.now() - startedAt;
-      if (!res.ok) throw new Error(`overpass ${res.status}`);
-      json = await res.json();
     } catch {
+
       latencyMs = Date.now() - startedAt;
       const miss: NearestMosqueMiss = {
         found: false,
