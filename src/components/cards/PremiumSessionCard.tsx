@@ -44,6 +44,7 @@ import {
   ArrowRight,
   RefreshCw,
   AlertCircle,
+  BadgeCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
@@ -111,6 +112,9 @@ export type PremiumSession = {
     favorite_count?: number | null;
     recent_session_count?: number | null;
   } | null;
+  /** Fair host-count validation: true when ≥1 non-host player scanned in. */
+  is_validated_session?: boolean | null;
+  validated_attendance_count?: number | null;
 
 
 };
@@ -573,6 +577,15 @@ function PremiumSessionCardImpl({
                 >
                   <Wand2 className="h-2.5 w-2.5" /> AI Pick
                 </motion.span>
+              )}
+              {s.is_validated_session && (
+                <span
+                  aria-label="Validated session — a real player scanned in"
+                  title="Validated · a real player scanned in"
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-core/40 bg-emerald-core/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+                >
+                  <BadgeCheck className="h-2.5 w-2.5" /> Validated
+                </span>
               )}
             </div>
             <h3 className="mt-1 flex items-baseline gap-1 font-display text-[15px] font-bold leading-tight text-pearl">

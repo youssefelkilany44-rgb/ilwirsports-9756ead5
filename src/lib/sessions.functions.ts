@@ -1068,6 +1068,27 @@ export const getSessionDetail = createServerFn({ method: "POST" })
               (p: any) => p?.status === "attended" && p?.user_id && p.user_id !== hostId,
             ).length;
       const is_validated_session = validated_attendance_count >= 1;
+
+      // Cross-device idempotency for the "session validated" celebration:
+      // record persists forever once shown, so it never re-fires on another
+      // device or after logout. Only meaningful to the host.
+      let validation_celebration_seen = false;
+      if (is_validated_session && auth) {
+        try {
+          const { data: viewerData } = await supabase.auth.getUser();
+          if (viewerData?.user?.id === hostId) {
+            const { data: seenRow } = await supabase
+              .from("session_validation_celebrations")
+              .select("session_id")
+              .eq("session_id", data.id)
+              .maybeSingle();
+            validation_celebration_seen = !!seenRow;
+          }
+        } catch (celebErr: any) {
+          log("warn", "celebration seen lookup failed", { message: celebErr?.message ?? String(celebErr) });
+        }
+      }
+
       return {
         session: {
           ...(session as any),
@@ -1075,6 +1096,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
           venue_social,
           validated_attendance_count,
           is_validated_session,
+          validation_celebration_seen,
         },
         participants,
         host: hostError ? null : host,
@@ -1083,6 +1105,36 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       log("error", "unhandled", { message: err?.message ?? String(err), name: err?.name });
       return { session: null, participants: [], host: null, error: "SERVICE_FAILED" };
     }
+  });
+
+/**
+ * Host-only, cross-device idempotency guard for the "session validated"
+ * celebration. Inserts one row per session; RLS confines writes to the host
+ * of that session. Safe to call multiple times — unique PK makes repeat
+ * inserts a no-op.
+ */
+export const markSessionValidationCelebrationSeen = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    // Verify caller is the host of this session (RLS also enforces it).
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (!sess || sess.host_id !== userId) return { ok: false };
+    const { error } = await supabase
+      .from("session_validation_celebrations")
+      .upsert(
+        { session_id: data.session_id, host_id: userId },
+        { onConflict: "session_id", ignoreDuplicates: true },
+      );
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
   });
 
 export const listMySessions = createServerFn({ method: "POST" })
@@ -1111,7 +1163,35 @@ export const listMySessions = createServerFn({ method: "POST" })
         const now = Date.now();
         return data.scope === "past" ? t < now : t >= now;
       });
-    return { hosting: hosting ?? [], joined };
+
+    // Attach fair validation flags (≥1 non-host attended) to every session
+    // so cards render the Validated chip consistently.
+    const allSessions = [...(hosting ?? []), ...joined] as any[];
+    const sessionIds = Array.from(new Set(allSessions.map((s) => s?.id).filter(Boolean)));
+    const hostBySession = new Map<string, string>(
+      allSessions.map((s) => [s.id, s.host_id]),
+    );
+    const validatedCount = new Map<string, number>();
+    if (sessionIds.length > 0) {
+      const { data: attended } = await supabase
+        .from("session_participants")
+        .select("session_id, user_id")
+        .in("session_id", sessionIds)
+        .eq("status", "attended");
+      for (const row of (attended ?? []) as any[]) {
+        const host = hostBySession.get(row.session_id);
+        if (!row.user_id || row.user_id === host) continue;
+        validatedCount.set(row.session_id, (validatedCount.get(row.session_id) ?? 0) + 1);
+      }
+    }
+    const withFlags = (s: any) => {
+      const count = s?.status === "cancelled" ? 0 : validatedCount.get(s?.id) ?? 0;
+      return { ...s, validated_attendance_count: count, is_validated_session: count >= 1 };
+    };
+    return {
+      hosting: (hosting ?? []).map(withFlags),
+      joined: joined.map(withFlags),
+    };
   });
 
 function haversine(lat1: number, lng1: number, lat2: number, lng2: number) {

@@ -7564,6 +7564,32 @@ export type Database = {
           },
         ]
       }
+      session_validation_celebrations: {
+        Row: {
+          celebrated_at: string
+          host_id: string
+          session_id: string
+        }
+        Insert: {
+          celebrated_at?: string
+          host_id: string
+          session_id: string
+        }
+        Update: {
+          celebrated_at?: string
+          host_id?: string
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_validation_celebrations_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_views: {
         Row: {
           id: string

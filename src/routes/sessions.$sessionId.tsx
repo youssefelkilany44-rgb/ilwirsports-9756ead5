@@ -61,6 +61,7 @@ import {
   getSessionDetail,
   joinSession,
   leaveSession,
+  markSessionValidationCelebrationSeen,
   redeemSessionInvite,
   requestSessionAccess,
 } from "@/lib/sessions.functions";
@@ -262,6 +263,7 @@ function SessionDetailPageInner() {
   const join = useServerFn(joinSession);
   const leave = useServerFn(leaveSession);
   const cancelFn = useServerFn(cancelSession);
+  const markCelebrationSeen = useServerFn(markSessionValidationCelebrationSeen);
 
   useEffect(() => setMounted(true), []);
 
@@ -907,10 +909,17 @@ function SessionDetailPageInner() {
       />
 
       <ChampionCelebration
-        when={isHost && !!(s as any).is_validated_session}
+        when={
+          isHost &&
+          !!(s as any).is_validated_session &&
+          !(s as any).validation_celebration_seen
+        }
         storageKey={`session-validated:${sessionId}`}
         title="Session validated ✓"
         subtitle="A real player scanned in. Nice hosting."
+        onShown={() => {
+          void markCelebrationSeen({ data: { session_id: sessionId } }).catch(() => {});
+        }}
       />
 
       {isHost && s.status !== "cancelled" && !(s as any).is_validated_session && (

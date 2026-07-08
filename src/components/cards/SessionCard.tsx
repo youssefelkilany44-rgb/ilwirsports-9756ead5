@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
-import { MapPin, Users, Clock, Flame } from "lucide-react";
+import { MapPin, Users, Clock, Flame, BadgeCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { GoldenBadge } from "@/components/sessions/GoldenBadge";
@@ -27,6 +27,8 @@ type Session = {
   venue_social?: VenueSocial;
   venue_id?: string;
   is_golden?: boolean;
+  is_validated_session?: boolean | null;
+  validated_attendance_count?: number | null;
 };
 
 function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean }) {
@@ -58,6 +60,15 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
             {s.sport}
           </span>
           {s.is_golden && <GoldenBadge showTooltip />}
+          {s.is_validated_session && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-core/40 bg-emerald-core/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow"
+              title="Validated · a real player scanned in"
+              aria-label="Validated session"
+            >
+              <BadgeCheck className="h-3 w-3" /> Validated
+            </span>
+          )}
           {s.live && (
             <span className="flex items-center gap-1 rounded-full bg-emerald-core/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-glow">
               <span className="relative inline-block h-1.5 w-1.5">

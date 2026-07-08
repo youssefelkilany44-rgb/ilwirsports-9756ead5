@@ -15,9 +15,12 @@ interface Props {
   subtitle?: string;
   /** Auto-dismiss in ms after appearance. Default 4200. */
   durationMs?: number;
+  /** Fires exactly once, when the celebration first appears (or would appear
+   *  under reduced-motion). Use to persist a server-side "seen" flag. */
+  onShown?: () => void;
 }
 
-export function ChampionCelebration({ when, storageKey, title, subtitle, durationMs = 4200 }: Props) {
+export function ChampionCelebration({ when, storageKey, title, subtitle, durationMs = 4200, onShown }: Props) {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -29,11 +32,12 @@ export function ChampionCelebration({ when, storageKey, title, subtitle, duratio
     }
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     try { window.localStorage.setItem(storageKey, "1"); } catch { /* noop */ }
+    onShown?.();
     if (reduced) return; // honored: no animation, no overlay
     setShow(true);
     const t = window.setTimeout(() => setShow(false), durationMs);
     return () => window.clearTimeout(t);
-  }, [when, storageKey, durationMs]);
+  }, [when, storageKey, durationMs, onShown]);
 
   if (!show) return null;
 
