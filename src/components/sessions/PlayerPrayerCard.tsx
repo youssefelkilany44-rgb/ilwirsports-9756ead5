@@ -101,16 +101,19 @@ export function PlayerPrayerCard({
   const [prayerLoading, setPrayerLoading] = useState(true);
   const [prayerError, setPrayerError] = useState(false);
   const [prayerNonce, setPrayerNonce] = useState(0);
+  const [prayerAttemptAt, setPrayerAttemptAt] = useState<number | null>(null);
 
   const [mosque, setMosque] = useState<NearestMosqueResult | null>(null);
   const [mosqueLoading, setMosqueLoading] = useState<boolean>(hasCoords);
   const [mosqueError, setMosqueError] = useState(false);
   const [mosqueNonce, setMosqueNonce] = useState(0);
+  const [mosqueAttemptAt, setMosqueAttemptAt] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setPrayerLoading(true);
     setPrayerError(false);
+    const t0 = Date.now();
     fetchPrayer({ data: { session_id: sessionId } })
       .then((c) => {
         if (cancelled) return;
@@ -121,6 +124,7 @@ export function PlayerPrayerCard({
           session_id: sessionId,
           outcome: err ? "error" : c?.before_kickoff ? "success" : "empty",
           reason: c?.reason ?? null,
+          render_latency_ms: Date.now() - t0,
         });
       })
       .catch(() => {
@@ -131,9 +135,14 @@ export function PlayerPrayerCard({
           session_id: sessionId,
           outcome: "error",
           reason: "exception",
+          render_latency_ms: Date.now() - t0,
         });
       })
-      .finally(() => !cancelled && setPrayerLoading(false));
+      .finally(() => {
+        if (cancelled) return;
+        setPrayerLoading(false);
+        setPrayerAttemptAt(Date.now());
+      });
     return () => {
       cancelled = true;
     };
@@ -147,6 +156,7 @@ export function PlayerPrayerCard({
     let cancelled = false;
     setMosqueLoading(true);
     setMosqueError(false);
+    const t0 = Date.now();
     fetchMosque({ data: { lat: lat as number, lng: lng as number } })
       .then((r) => {
         if (cancelled) return;
@@ -157,6 +167,9 @@ export function PlayerPrayerCard({
           session_id: sessionId,
           outcome: err ? "error" : r.found ? "hit" : "miss",
           distance_m: r.found ? r.distance_m : null,
+          overpass_latency_ms: r.overpass_latency_ms ?? null,
+          cache_source: r.cache_source ?? null,
+          render_latency_ms: Date.now() - t0,
         });
       })
       .catch(() => {
@@ -167,28 +180,37 @@ export function PlayerPrayerCard({
           session_id: sessionId,
           outcome: "error",
           distance_m: null,
+          overpass_latency_ms: null,
+          cache_source: null,
+          render_latency_ms: Date.now() - t0,
         });
       })
-      .finally(() => !cancelled && setMosqueLoading(false));
+      .finally(() => {
+        if (cancelled) return;
+        setMosqueLoading(false);
+        setMosqueAttemptAt(Date.now());
+      });
     return () => {
       cancelled = true;
     };
   }, [fetchMosque, lat, lng, hasCoords, mosqueNonce, sessionId]);
 
   const retryPrayer = useCallback(() => {
+    if (prayerLoading) return;
     setPrayerNonce((n) => {
       const next = n + 1;
       track("prayer_context_retry", { session_id: sessionId, attempt: next });
       return next;
     });
-  }, [sessionId]);
+  }, [sessionId, prayerLoading]);
   const retryMosque = useCallback(() => {
+    if (mosqueLoading) return;
     setMosqueNonce((n) => {
       const next = n + 1;
       track("nearest_mosque_retry", { session_id: sessionId, attempt: next });
       return next;
     });
-  }, [sessionId]);
+  }, [sessionId, mosqueLoading]);
 
   const hasPrayerLine =
     !!prayer?.before_kickoff && !!prayer?.label && !!prayer?.time;
