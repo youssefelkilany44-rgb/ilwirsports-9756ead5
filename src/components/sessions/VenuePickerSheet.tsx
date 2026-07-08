@@ -821,6 +821,27 @@ export function VenuePickerSheet({
     };
   }, [open, queryClient]);
 
+  // A11y + dev-audit hook: announce open/close to screen readers, then
+  // (in dev) verify the overlay landed in the documented z-band and that
+  // Radix's FocusScope is trapping tab navigation inside SheetContent.
+  useEffect(() => {
+    if (open) {
+      announce("Venue picker opened. Browse nearby venues, search, or drop a pin.");
+      const id = window.setTimeout(() => {
+        validateOverlayZ();
+        const content = document.querySelector<HTMLElement>(
+          '[data-radix-dialog-content].z-\\[120\\]',
+        );
+        auditFocusTrap(content, "VenuePickerSheet");
+      }, 80);
+      return () => window.clearTimeout(id);
+    }
+    announce("Venue picker closed.");
+    return undefined;
+  }, [open]);
+
+
+
 
   function commit(v: SelectedVenue) {
     onSelect(v);
