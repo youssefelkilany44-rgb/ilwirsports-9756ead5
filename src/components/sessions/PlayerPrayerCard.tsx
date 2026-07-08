@@ -29,14 +29,46 @@ import {
 import { to12h, tzShortName } from "@/lib/prayer-next";
 import { track } from "@/lib/analytics";
 
-function formatDistance(m: number): string {
-  if (m < 950) return `${m} m away`;
-  return `${(m / 1000).toFixed(1)} km away`;
+/**
+ * Consistent distance display. Rules:
+ *  - < 1 m  → "less than 1 m away" (never "0 m away")
+ *  - < 100 m → whole metres, singular/plural: "1 metre" / "42 metres"
+ *  - < 1 km → nearest 10 m, plural metres
+ *  - < 10 km → 1 decimal km ("1.2 km")
+ *  - ≥ 10 km → whole km ("12 km")
+ *  km is a symbol → never pluralised.
+ */
+function formatDistance(mRaw: number): string {
+  const m = Math.max(0, Math.round(mRaw));
+  if (m < 1) return "less than 1 m away";
+  if (m === 1) return "1 m away";
+  if (m < 100) return `${m} m away`;
+  if (m < 1000) return `${Math.round(m / 10) * 10} m away`;
+  const km = m / 1000;
+  if (km < 10) return `${km.toFixed(1)} km away`;
+  return `${Math.round(km)} km away`;
 }
 
-function distanceAriaLabel(m: number): string {
-  if (m < 950) return `Nearest mosque is ${m} meters away`;
-  return `Nearest mosque is ${(m / 1000).toFixed(1)} kilometers away`;
+function distanceAriaLabel(mRaw: number): string {
+  const m = Math.max(0, Math.round(mRaw));
+  if (m < 1) return "Nearest mosque is less than 1 metre away";
+  if (m === 1) return "Nearest mosque is 1 metre away";
+  if (m < 1000) {
+    const rounded = m < 100 ? m : Math.round(m / 10) * 10;
+    return `Nearest mosque is ${rounded} metres away`;
+  }
+  const km = m / 1000;
+  if (km < 10) return `Nearest mosque is ${km.toFixed(1)} kilometres away`;
+  const whole = Math.round(km);
+  return `Nearest mosque is ${whole} ${whole === 1 ? "kilometre" : "kilometres"} away`;
+}
+
+const attemptTimeFmt = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric",
+  minute: "2-digit",
+});
+function formatAttempt(ts: number | null): string | null {
+  return ts == null ? null : attemptTimeFmt.format(new Date(ts));
 }
 
 function Skeleton({ className = "" }: { className?: string }) {
