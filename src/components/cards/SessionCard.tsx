@@ -14,6 +14,8 @@ type Session = {
   title: string;
   sport: string;
   venue: string;
+  venue_address?: string | null;
+  city?: string | null;
   distanceKm: number;
   starts: string;
   price: number;
