@@ -753,6 +753,22 @@ export function PremiumSessionMap(props: Props) {
   const driveMin: number | null = null;
   const qibla = useMemo(() => qiblaBearing({ lat, lng }), [lat, lng]);
   const qiblaRound = Math.round(qibla);
+  // Great-circle surface distance to the Kaaba (km) using the same
+  // haversine helper already in this file — no new math library.
+  const kaabaKm = useMemo(
+    () => haversineKm({ lat, lng }, MECCA),
+    [lat, lng],
+  );
+  // Human-friendly D°M'S" for the initial bearing.
+  const qiblaDMS = useMemo(() => {
+    const total = qibla;
+    const d = Math.floor(total);
+    const mFloat = (total - d) * 60;
+    const m = Math.floor(mFloat);
+    const s = Math.round((mFloat - m) * 60);
+    return `${d}° ${m}′ ${s}″`;
+  }, [qibla]);
+
 
   // Arrow rotation: when we have heading, arrow points to actual Qibla from current facing
   const arrowDeg = heading != null ? (qibla - heading + 360) % 360 : qibla;
