@@ -45,6 +45,18 @@ export interface EventProps {
     participant_id: string;
     attempt: number;
   };
+  prayer_context_load: {
+    session_id: string;
+    outcome: "success" | "empty" | "error";
+    reason: string | null;
+  };
+  prayer_context_retry: { session_id: string; attempt: number };
+  nearest_mosque_load: {
+    session_id: string;
+    outcome: "hit" | "miss" | "error";
+    distance_m: number | null;
+  };
+  nearest_mosque_retry: { session_id: string; attempt: number };
 }
 
 export type KnownEventName = keyof EventProps;
