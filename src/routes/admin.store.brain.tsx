@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Brain, Sparkles, RefreshCw, AlertCircle, TrendingUp, TrendingDown, Heart, PackageX, ExternalLink } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Brain, Sparkles, RefreshCw, AlertCircle, TrendingUp, TrendingDown, Heart, PackageX, ExternalLink, Download } from "lucide-react";
 import { getStoreBrainInsights } from "@/lib/store-brain.functions";
 
 export const Route = createFileRoute("/admin/store/brain")({ component: StoreBrainPanel });
@@ -14,18 +16,64 @@ function pct(v: number | null, digits = 1) {
   return `${(v * 100).toFixed(digits)}%`;
 }
 
+const WEEK_OPTIONS = [
+  { value: 0, label: "This week" },
+  { value: 1, label: "1 week ago" },
+  { value: 2, label: "2 weeks ago" },
+  { value: 3, label: "3 weeks ago" },
+];
+
 function StoreBrainPanel() {
   const fn = useServerFn(getStoreBrainInsights);
   const qc = useQueryClient();
+  const [weeksAgo, setWeeksAgo] = useState(0);
   const { data, isLoading, isFetching, error, refetch } = useQuery({
-    queryKey: ["store-brain-insights"],
-    queryFn: () => fn(),
+    queryKey: ["store-brain-insights", weeksAgo],
+    queryFn: () => fn({ data: { weeksAgo } }),
     staleTime: 60_000,
   });
 
+  async function regenerate() {
+    try {
+      await qc.invalidateQueries({ queryKey: ["store-brain-insights", weeksAgo] });
+      const res = await refetch();
+      if (res.error) throw res.error;
+      toast.success("Store Brain refreshed");
+    } catch (e: any) {
+      toast.error("Couldn't refresh Store Brain", { description: e?.message ?? String(e) });
+    }
+  }
+
+  function exportPlan() {
+    if (!data) return;
+    const weekLabel = WEEK_OPTIONS.find((w) => w.value === weeksAgo)?.label ?? `week -${weeksAgo}`;
+    const payload = {
+      generatedAt: data.generatedAt,
+      window: { label: weekLabel, start: (data as any).windowStart, end: (data as any).windowEnd },
+      kpi: data.kpi,
+      revenueDeltaPct: data.revenueDeltaPct,
+      topProducts: data.topProducts,
+      lowPerformers: data.lowPerformers,
+      wishlistDemand: data.wishlistDemand,
+      feed: data.feed,
+      experiments: data.experiments,
+      dataSources: data.dataSources,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `store-brain-${weekLabel.replace(/\s+/g, "-").toLowerCase()}-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success("Store Brain plan exported");
+  }
+
   return (
     <div className="mx-4 my-6 md:mx-10 md:my-8 space-y-6">
-      <header className="flex items-start justify-between gap-3">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <Brain className="h-5 w-5 text-emerald-300" />
@@ -36,18 +84,37 @@ function StoreBrainPanel() {
             drafts only — nothing publishes automatically.
           </p>
         </div>
-        <button
-          onClick={() => {
-            qc.invalidateQueries({ queryKey: ["store-brain-insights"] });
-            refetch();
-          }}
-          disabled={isFetching}
-          className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-4 py-2 text-xs font-semibold text-emerald-950 shadow-[0_0_24px_rgba(52,211,153,0.35)] hover:bg-emerald-400 disabled:opacity-50"
-        >
-          {isFetching ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-          {isFetching ? "Thinking…" : "Generate improvement plan"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={weeksAgo}
+            onChange={(e) => setWeeksAgo(Number(e.target.value))}
+            disabled={isFetching}
+            className="rounded-full border border-emerald-900/40 bg-black/40 px-3 py-2 text-xs text-emerald-100 disabled:opacity-50"
+            aria-label="Select week"
+          >
+            {WEEK_OPTIONS.map((w) => (
+              <option key={w.value} value={w.value}>{w.label}</option>
+            ))}
+          </select>
+          <button
+            onClick={exportPlan}
+            disabled={!data || isFetching}
+            className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-black/60 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export plan
+          </button>
+          <button
+            onClick={regenerate}
+            disabled={isFetching}
+            className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-4 py-2 text-xs font-semibold text-emerald-950 shadow-[0_0_24px_rgba(52,211,153,0.35)] hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isFetching ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {isFetching ? "Thinking…" : "Generate improvement plan"}
+          </button>
+        </div>
       </header>
+
 
       {error && (
         <div className="rounded-2xl border border-rose-900/50 bg-rose-500/10 p-4 text-sm text-rose-200">
@@ -76,7 +143,7 @@ function StoreBrainPanel() {
           {/* KPI grid */}
           <section>
             <h2 className="mb-3 text-xs uppercase tracking-widest text-emerald-200/60">
-              Last 7 days
+              {weeksAgo === 0 ? "Last 7 days" : `${WEEK_OPTIONS.find((w) => w.value === weeksAgo)?.label} · 7 days`}
             </h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Kpi label="Product views" value={data.kpi.views.toLocaleString()} />
