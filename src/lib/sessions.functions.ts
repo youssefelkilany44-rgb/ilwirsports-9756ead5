@@ -1126,15 +1126,24 @@ export const markSessionValidationCelebrationSeen = createServerFn({ method: "PO
       .select("host_id")
       .eq("id", data.session_id)
       .maybeSingle();
-    if (!sess || sess.host_id !== userId) return { ok: false };
+    if (!sess || sess.host_id !== userId) return { ok: false, first_time: false };
+    // Pre-check so we can report first-time to the caller (needed for
+    // one-shot analytics). Race-safe: the unique PK still makes the upsert
+    // idempotent if two devices land here at the same moment.
+    const { data: existing } = await supabase
+      .from("session_validation_celebrations")
+      .select("session_id")
+      .eq("session_id", data.session_id)
+      .maybeSingle();
+    const first_time = !existing;
     const { error } = await supabase
       .from("session_validation_celebrations")
       .upsert(
         { session_id: data.session_id, host_id: userId },
         { onConflict: "session_id", ignoreDuplicates: true },
       );
-    if (error) return { ok: false, error: error.message };
-    return { ok: true };
+    if (error) return { ok: false, first_time: false, error: error.message };
+    return { ok: true, first_time };
   });
 
 export const listMySessions = createServerFn({ method: "POST" })
