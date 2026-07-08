@@ -390,7 +390,10 @@ export function PremiumSessionMap(props: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
 
-  const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
+  // userPos is derived from the explicit Qibla GPS opt-in below — see
+  // `qiblaGpsPos`. Kept as a variable so distance-to-venue math still works
+  // when (and only when) the user has granted GPS.
+
   const [current, setCurrent] = useState<CurrentWx | null>(null);
   const [hourly, setHourly] = useState<HourlyForecast | null>(null);
   const [wxStatus, setWxStatus] = useState<"loading" | "ready" | "error">("loading");
