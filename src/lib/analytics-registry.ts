@@ -95,6 +95,7 @@ export const ANALYTICS_EVENTS = {
   prayer_context_retry: { required: ["session_id", "attempt"] },
   nearest_mosque_load: { required: ["session_id", "outcome"] },
   nearest_mosque_retry: { required: ["session_id", "attempt"] },
+  session_validated_first_time: { required: ["session_id", "user_id"] },
 } as const satisfies Record<KnownEventName, EventSchema>;
 
 export function validateEvent(
