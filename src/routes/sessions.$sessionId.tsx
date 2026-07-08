@@ -871,6 +871,16 @@ function SessionDetailPageInner() {
         <h1 className="flex-1 truncate font-display text-base font-bold text-pearl flex items-center gap-2 min-w-0">
           <span className="truncate">{s.title}</span>
           {(s as any).is_golden && <GoldenBadge showTooltip />}
+          {(s as any).is_validated_session && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-core/40 bg-emerald-core/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow"
+              title="At least one non-host player scanned in"
+              aria-label="Validated session"
+            >
+              <BadgeCheck className="h-3 w-3" />
+              Validated
+            </span>
+          )}
         </h1>
         <GoldenStaffToggle
           sessionId={sessionId}
