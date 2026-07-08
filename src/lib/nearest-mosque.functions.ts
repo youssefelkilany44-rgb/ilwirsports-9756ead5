@@ -145,6 +145,6 @@ export const getNearestMosque = createServerFn({ method: "GET" })
     }
 
     const value: NearestMosqueResult = best ?? { found: false, reason: "no_results" };
-    cache.set(key, { at: now, value });
+    cache.set(key, { at: now, ttl: value.found ? HIT_TTL_MS : MISS_TTL_MS, value });
     return value;
   });
