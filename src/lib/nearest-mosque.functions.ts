@@ -128,6 +128,26 @@ export const getNearestMosque = createServerFn({ method: "GET" })
       return { ...mem.value, cache_source: "memory", overpass_latency_ms: null };
     }
 
+    // De-duplicate concurrent identical lookups.
+    const pending = inflight.get(key);
+    if (pending) return pending;
+    const p = runLookup(data.lat, data.lng, radius, key, now).finally(() =>
+      inflight.delete(key),
+    );
+    inflight.set(key, p);
+    return p;
+  });
+
+async function runLookup(
+  lat: number,
+  lng: number,
+  radius: number,
+  key: string,
+  now: number,
+): Promise<NearestMosqueResult> {
+  const data = { lat, lng };
+
+
     // 2. Persistent DB cache (shared across worker instances / restarts)
     let admin:
       | Awaited<
