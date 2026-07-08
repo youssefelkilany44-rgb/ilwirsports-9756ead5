@@ -320,6 +320,12 @@ function ProfilePage() {
         </Link>
       </header>
 
+      <div className="mt-3 flex justify-center px-5">
+        <BoostBanner />
+      </div>
+
+
+
 
       {/* ============ Membership entry (flag-gated) ============ */}
       <MembershipProfileCard />
