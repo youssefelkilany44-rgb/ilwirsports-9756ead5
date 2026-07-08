@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/public/store-feed/google.xml")({
       GET: async ({ request }) => {
         const { items } = await loadFeedItems();
         const { etag, lastModified } = feedMeta(items, "google-xml");
-        const nm = notModifiedResponse(request, etag, lastModified);
+        const nm = notModifiedResponse(request, etag, lastModified, "google-xml");
         if (nm) return nm;
         return new Response(toGoogleXml(items), {
           headers: {

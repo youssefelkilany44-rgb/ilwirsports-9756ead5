@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/public/store-feed/meta.csv")({
       GET: async ({ request }) => {
         const { items } = await loadFeedItems();
         const { etag, lastModified } = feedMeta(items, "meta-csv");
-        const nm = notModifiedResponse(request, etag, lastModified);
+        const nm = notModifiedResponse(request, etag, lastModified, "meta-csv");
         if (nm) return nm;
         return new Response(toMetaCsv(items), {
           headers: {

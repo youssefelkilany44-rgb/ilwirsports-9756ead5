@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/public/store-feed/tiktok.csv")({
       GET: async ({ request }) => {
         const { items } = await loadFeedItems();
         const { etag, lastModified } = feedMeta(items, "tiktok-csv");
-        const nm = notModifiedResponse(request, etag, lastModified);
+        const nm = notModifiedResponse(request, etag, lastModified, "tiktok-csv");
         if (nm) return nm;
         return new Response(toTikTokCsv(items), {
           headers: {
