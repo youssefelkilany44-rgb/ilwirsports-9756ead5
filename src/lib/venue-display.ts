@@ -90,3 +90,56 @@ export function resolveVenueCity(input: {
   if (name) return { city: name, source: "name" };
   return { city: null, source: "none" };
 }
+
+/**
+ * Shared session-card location formatter.
+ *
+ * Priority: full `venue_address` → `venue_name` (+ city if not already
+ * embedded) → `city` alone → `"Location not available"`. City dedupe is
+ * case-insensitive so "London" isn't repeated when the address already
+ * contains it. `hasLocation=false` signals surfaces to render the label
+ * italicised as the empty-state fallback.
+ */
+export type SessionLocationDisplay = {
+  primary: string;
+  secondary: string;
+  hasLocation: boolean;
+  title: string;
+  ariaLabel: string;
+};
+
+export function formatSessionLocation(input: {
+  venue_address?: string | null;
+  venue_name?: string | null;
+  city?: string | null;
+}): SessionLocationDisplay {
+  const address = (input.venue_address ?? "").trim();
+  const name = (input.venue_name ?? "").trim();
+  const city = (input.city ?? "").trim();
+  const cityAlreadyIn = (text: string) =>
+    !!city && text.toLowerCase().includes(city.toLowerCase());
+
+  let primary = "";
+  let secondary = "";
+  if (address) {
+    primary = address;
+    if (city && !cityAlreadyIn(address)) secondary = city;
+  } else if (name) {
+    primary = name;
+    if (city && !cityAlreadyIn(name)) secondary = city;
+  } else if (city) {
+    primary = city;
+  }
+
+  const hasLocation = Boolean(primary);
+  const display = hasLocation ? primary : "Location not available";
+  const suffix = secondary ? ` · ${secondary}` : "";
+  return {
+    primary: display,
+    secondary,
+    hasLocation,
+    title: `${display}${suffix}`,
+    ariaLabel: `Location ${display}${secondary ? `, ${secondary}` : ""}`,
+  };
+}
+

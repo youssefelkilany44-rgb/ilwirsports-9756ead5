@@ -61,6 +61,7 @@ import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
 import { VenueSocialProof } from "@/components/sessions/VenueSocialProof";
 import { PlayerChip } from "@/components/identity/PlayerChip";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
+import { formatSessionLocation } from "@/lib/venue-display";
 
 export type PremiumSession = {
   id: string;
@@ -409,28 +410,16 @@ function PremiumSessionCardImpl({
   const fee = (s.fee_cents ?? 0) > 0
     ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)}`
     : "Free";
-  // Location display: prefer full venue_address (most descriptive), else
-  // fall back to venue_name + city (deduped), else city alone. Never clip
-  // long addresses — the row wraps to two lines with a stable min-height.
-  const trimmedAddress = s.venue_address?.trim() || "";
-  const trimmedName = s.venue_name?.trim() || "";
-  const trimmedCity = s.city?.trim() || "";
-  const cityAlreadyIn = (text: string) =>
-    !!trimmedCity && text.toLowerCase().includes(trimmedCity.toLowerCase());
-  let primaryLocation = "";
-  let secondaryLocation = "";
-  if (trimmedAddress) {
-    primaryLocation = trimmedAddress;
-    // Address usually already contains city; only append when missing.
-    if (trimmedCity && !cityAlreadyIn(trimmedAddress)) secondaryLocation = trimmedCity;
-  } else if (trimmedName) {
-    primaryLocation = trimmedName;
-    if (trimmedCity && !cityAlreadyIn(trimmedName)) secondaryLocation = trimmedCity;
-  } else if (trimmedCity) {
-    primaryLocation = trimmedCity;
-  }
-  const hasAnyLocation = Boolean(primaryLocation);
-  const venueName = primaryLocation || "Location not available";
+  // Location display via shared formatter — long addresses wrap to two
+  // lines with a stable min-height so the card never shifts or overflows.
+  const location = formatSessionLocation({
+    venue_address: s.venue_address,
+    venue_name: s.venue_name,
+    city: s.city,
+  });
+  const hasAnyLocation = location.hasLocation;
+  const venueName = location.primary;
+  const secondaryLocation = location.secondary;
 
   // Slots-left pill tone shifts as the session fills.
   const slotsTone = full

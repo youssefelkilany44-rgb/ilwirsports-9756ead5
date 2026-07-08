@@ -6,6 +6,7 @@ import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import type { VenueSocial } from "@/components/sessions/VenueSocialProof";
 import type { VenueBadgeKind } from "@/lib/venues-utils";
+import { formatSessionLocation } from "@/lib/venue-display";
 
 
 type Session = {
@@ -13,6 +14,8 @@ type Session = {
   title: string;
   sport: string;
   venue: string;
+  venue_address?: string | null;
+  city?: string | null;
   distanceKm: number;
   starts: string;
   price: number;
@@ -28,6 +31,11 @@ type Session = {
 
 function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean }) {
   const pct = (s.spots.taken / s.spots.total) * 100;
+  const location = formatSessionLocation({
+    venue_address: s.venue_address ?? s.venue,
+    venue_name: s.venue,
+    city: s.city,
+  });
   return (
     <Link
       to="/sessions"
@@ -70,9 +78,16 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
           {s.title}
         </h3>
         <div className="grid grid-cols-2 gap-y-1.5 text-[11px] text-mist">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <MapPin className="h-3 w-3 shrink-0 text-emerald-core" />
-            <span className="truncate">{s.venue.split(",")[0]}</span>
+          <span
+            className="flex min-w-0 items-start gap-1.5 min-h-[1.25rem]"
+            title={location.title}
+            aria-label={location.ariaLabel}
+          >
+            <MapPin className="mt-[2px] h-3 w-3 shrink-0 text-emerald-core" />
+            <span className={cn("min-w-0 line-clamp-2 break-words", location.hasLocation ? "" : "italic text-mist/70")}>
+              {location.primary}
+              {location.secondary ? <span className="text-mist/70"> · {location.secondary}</span> : null}
+            </span>
             <VenueMeta
               venue_badge={s.venue_badge}
               venue_social={undefined}
