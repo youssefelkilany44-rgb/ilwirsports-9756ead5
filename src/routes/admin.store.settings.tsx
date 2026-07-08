@@ -187,7 +187,7 @@ function FeedPreview() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.sample.map((s) => (
+                  {data.sample.map((s: any) => (
                     <tr key={s.id} className="border-t border-emerald-900/20">
                       <td className="max-w-[220px] truncate pr-2 py-1">{s.title}</td>
                       <td className="pr-2 py-1">{s.price}</td>
