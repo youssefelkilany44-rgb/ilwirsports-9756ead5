@@ -418,6 +418,35 @@ export function PremiumSessionMap(props: Props) {
       : "idle",
   );
 
+  // Explicit, opt-in GPS source for Qibla. We never auto-use the ambient
+  // geolocation from mount effect for Qibla — user must tap the button, so
+  // the source label ("From your current location" vs "From session venue")
+  // reflects a conscious choice and no silent GPS prompt is issued for Qibla.
+  const [qiblaGpsPos, setQiblaGpsPos] = useState<{ lat: number; lng: number } | null>(null);
+  const [qiblaGpsStatus, setQiblaGpsStatus] = useState<
+    "idle" | "requesting" | "granted" | "denied" | "unsupported"
+  >(() =>
+    typeof navigator === "undefined" || !navigator.geolocation ? "unsupported" : "idle",
+  );
+
+  const requestQiblaGps = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setQiblaGpsStatus("unsupported");
+      return;
+    }
+    setQiblaGpsStatus("requesting");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setQiblaGpsPos({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setQiblaGpsStatus("granted");
+      },
+      () => setQiblaGpsStatus("denied"),
+      { enableHighAccuracy: true, maximumAge: 60 * 1000, timeout: 8000 },
+    );
+  };
+
+
+
   // Lazy-mount map
   useEffect(() => {
     let cancelled = false;
