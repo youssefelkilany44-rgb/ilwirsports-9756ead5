@@ -3,8 +3,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Brain, Sparkles, RefreshCw, AlertCircle, TrendingUp, TrendingDown, Heart, PackageX, ExternalLink, Download } from "lucide-react";
+import { Brain, Sparkles, RefreshCw, AlertCircle, TrendingUp, TrendingDown, Heart, PackageX, ExternalLink, Download, Copy, FileText } from "lucide-react";
 import { getStoreBrainInsights } from "@/lib/store-brain.functions";
+import { copyTextWithFallback } from "@/lib/clipboard";
 
 export const Route = createFileRoute("/admin/store/brain")({ component: StoreBrainPanel });
 
@@ -44,12 +45,48 @@ function StoreBrainPanel() {
     }
   }
 
-  function exportPlan() {
-    if (!data) return;
-    const weekLabel = WEEK_OPTIONS.find((w) => w.value === weeksAgo)?.label ?? `week -${weeksAgo}`;
-    const payload = {
+  const weekLabel = WEEK_OPTIONS.find((w) => w.value === weeksAgo)?.label ?? `week -${weeksAgo}`;
+
+  function buildSummaryText() {
+    if (!data) return "";
+    const k = data.kpi;
+    const lines = [
+      `Store Brain — ${weekLabel}`,
+      `Generated: ${new Date(data.generatedAt).toLocaleString()}`,
+      `Window: ${(data as any).windowStart ?? ""} → ${(data as any).windowEnd ?? ""}`,
+      "",
+      "KPIs (7 days):",
+      `  • Product views: ${k.views}`,
+      `  • Add to cart: ${k.addToCart}`,
+      `  • Checkouts started: ${k.checkoutStarts}`,
+      `  • Paid orders: ${k.paidOrders}`,
+      `  • Revenue: ${money(k.revenueCents, k.currency)}` +
+        (data.revenueDeltaPct !== null ? ` (${pct(data.revenueDeltaPct, 0)} vs prev 7d)` : ""),
+      `  • AOV: ${k.aovCents !== null ? money(k.aovCents, k.currency) : "—"}`,
+      `  • View → paid: ${pct(k.conversionRate)}`,
+      `  • Cart → paid: ${pct(k.cartConversion)}`,
+      "",
+      `Top products: ${data.topProducts.map((p) => `${p.title} (${p.units}× · ${money(p.revenueCents, k.currency)})`).join("; ") || "none"}`,
+      `Cold products: ${data.lowPerformers.map((p: any) => p.title).join("; ") || "none"}`,
+      `Wishlist demand: ${data.wishlistDemand.map((p) => `${p.title} (${p.saves})`).join("; ") || "none"}`,
+      `Feed: ${data.feed.included} included, ${data.feed.skipped.length} skipped`,
+      "",
+      "Draft experiments:",
+      ...data.experiments.flatMap((x, i) => [
+        `  ${i + 1}. ${x.title} [${x.risk} risk]`,
+        `     Why: ${x.reason}`,
+        `     Impact: ${x.expectedImpact}`,
+        `     Flag: ${x.featureFlagKey}`,
+      ]),
+    ];
+    return lines.join("\n");
+  }
+
+  function buildPayload() {
+    if (!data) return null;
+    return {
       generatedAt: data.generatedAt,
-      window: { label: weekLabel, start: (data as any).windowStart, end: (data as any).windowEnd },
+      window: { label: weekLabel, weeksAgo, start: (data as any).windowStart, end: (data as any).windowEnd },
       kpi: data.kpi,
       revenueDeltaPct: data.revenueDeltaPct,
       topProducts: data.topProducts,
@@ -59,16 +96,101 @@ function StoreBrainPanel() {
       experiments: data.experiments,
       dataSources: data.dataSources,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  }
+
+  function download(filename: string, blob: Blob) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `store-brain-${weekLabel.replace(/\s+/g, "-").toLowerCase()}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    toast.success("Store Brain plan exported");
+  }
+
+  function exportJson() {
+    const payload = buildPayload();
+    if (!payload) return;
+    const slug = weekLabel.replace(/\s+/g, "-").toLowerCase();
+    download(
+      `store-brain-${slug}-${new Date().toISOString().slice(0, 10)}.json`,
+      new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
+    );
+    toast.success(`Exported JSON for ${weekLabel}`);
+  }
+
+  async function exportPdf() {
+    if (!data) return;
+    try {
+      const [{ default: jsPDF }, autoTableMod] = await Promise.all([
+        import("jspdf"),
+        import("jspdf-autotable"),
+      ]);
+      const autoTable = (autoTableMod as any).default ?? autoTableMod;
+      const doc = new jsPDF({ unit: "pt", format: "a4" });
+      doc.setFontSize(16);
+      doc.text(`Store Brain — ${weekLabel}`, 40, 40);
+      doc.setFontSize(10);
+      doc.text(`Generated: ${new Date(data.generatedAt).toLocaleString()}`, 40, 58);
+      const k = data.kpi;
+      autoTable(doc, {
+        startY: 80,
+        head: [["Metric", "Value"]],
+        body: [
+          ["Product views", String(k.views)],
+          ["Add to cart", String(k.addToCart)],
+          ["Checkouts started", String(k.checkoutStarts)],
+          ["Paid orders", String(k.paidOrders)],
+          ["Revenue", money(k.revenueCents, k.currency) + (data.revenueDeltaPct !== null ? ` (${pct(data.revenueDeltaPct, 0)} vs prev)` : "")],
+          ["AOV", k.aovCents !== null ? money(k.aovCents, k.currency) : "—"],
+          ["View → paid", pct(k.conversionRate)],
+          ["Cart → paid", pct(k.cartConversion)],
+        ],
+        styles: { fontSize: 9 },
+        headStyles: { fillColor: [30, 30, 30] },
+      });
+      autoTable(doc, {
+        head: [["Draft experiment", "Risk", "Why / Impact / Flag"]],
+        body: data.experiments.map((x) => [
+          x.title,
+          x.risk,
+          `Why: ${x.reason}\nImpact: ${x.expectedImpact}\nFlag: ${x.featureFlagKey}`,
+        ]),
+        styles: { fontSize: 9, cellWidth: "wrap" },
+        headStyles: { fillColor: [30, 60, 30] },
+      });
+      const slug = weekLabel.replace(/\s+/g, "-").toLowerCase();
+      doc.save(`store-brain-${slug}-${new Date().toISOString().slice(0, 10)}.pdf`);
+      toast.success(`Exported PDF for ${weekLabel}`);
+    } catch (e: any) {
+      toast.error("Couldn't export PDF", { description: e?.message ?? String(e) });
+    }
+  }
+
+  async function copySummary() {
+    const ok = await copyTextWithFallback(buildSummaryText());
+    ok ? toast.success("Summary copied") : toast.error("Copy failed");
+  }
+
+  async function copyExperiments() {
+    if (!data) return;
+    const text = data.experiments
+      .map(
+        (x, i) =>
+          `${i + 1}. ${x.title} [${x.risk} risk]\n   Why: ${x.reason}\n   Impact: ${x.expectedImpact}\n   Flag: ${x.featureFlagKey}`,
+      )
+      .join("\n\n");
+    const ok = await copyTextWithFallback(text);
+    ok ? toast.success("Experiments copied") : toast.error("Copy failed");
+  }
+
+  async function copyOneExperiment(i: number) {
+    if (!data) return;
+    const x = data.experiments[i];
+    const text = `${x.title} [${x.risk} risk]\nWhy: ${x.reason}\nImpact: ${x.expectedImpact}\nFlag: ${x.featureFlagKey}`;
+    const ok = await copyTextWithFallback(text);
+    ok ? toast.success("Experiment copied") : toast.error("Copy failed");
   }
 
   return (
@@ -97,12 +219,28 @@ function StoreBrainPanel() {
             ))}
           </select>
           <button
-            onClick={exportPlan}
+            onClick={exportJson}
             disabled={!data || isFetching}
             className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-black/60 disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" />
-            Export plan
+            Export JSON
+          </button>
+          <button
+            onClick={exportPdf}
+            disabled={!data || isFetching}
+            className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-black/60 disabled:opacity-50"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Export PDF
+          </button>
+          <button
+            onClick={copySummary}
+            disabled={!data || isFetching}
+            className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-black/60 disabled:opacity-50"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            Copy summary
           </button>
           <button
             onClick={regenerate}
@@ -117,8 +255,17 @@ function StoreBrainPanel() {
 
 
       {error && (
-        <div className="rounded-2xl border border-rose-900/50 bg-rose-500/10 p-4 text-sm text-rose-200">
-          {(error as Error).message}
+        <div className="rounded-2xl border border-rose-900/50 bg-rose-500/10 p-4 text-sm text-rose-100">
+          <div className="mb-1 flex items-center gap-2 font-semibold text-rose-200">
+            <AlertCircle className="h-4 w-4" /> Couldn't generate Store Brain for {weekLabel}
+          </div>
+          <p className="text-rose-200/80">{(error as Error).message}</p>
+          <button
+            onClick={regenerate}
+            className="mt-3 rounded-full border border-rose-400/40 bg-rose-500/10 px-3 py-1 text-xs font-semibold text-rose-100 hover:bg-rose-500/20"
+          >
+            Try again
+          </button>
         </div>
       )}
 
@@ -134,11 +281,15 @@ function StoreBrainPanel() {
             <div className="flex items-start gap-2 rounded-2xl border border-amber-900/40 bg-amber-500/5 p-4 text-sm text-amber-100/90">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
-                <strong>Data is limited.</strong> Insights below are directional — the more real
-                orders, checkouts, and product views you accumulate, the sharper this gets.
+                <strong>Not enough data for {weekLabel} yet.</strong> We had{" "}
+                {data.kpi.views} views, {data.kpi.addToCart} add-to-carts, {data.kpi.checkoutStarts}{" "}
+                checkouts, and {data.kpi.paidOrders} paid orders in this window. Numbers and
+                experiments below are directional — the more real activity you accumulate, the
+                sharper this gets. Try a more recent week, or come back after more traffic.
               </div>
             </div>
           )}
+
 
           {/* KPI grid */}
           <section>
@@ -259,46 +410,71 @@ function StoreBrainPanel() {
 
           {/* Experiments */}
           <section>
-            <h2 className="mb-3 text-xs uppercase tracking-widest text-emerald-200/60">
-              Suggested experiments · drafts for human review
-            </h2>
-            <div className="grid gap-3 md:grid-cols-3">
-              {data.experiments.map((x, i) => (
-                <div
-                  key={i}
-                  className="rounded-2xl border border-emerald-900/40 bg-gradient-to-b from-emerald-500/5 to-black/40 p-4"
-                >
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <h3 className="font-display text-sm font-semibold text-emerald-50">
-                      {x.title}
-                    </h3>
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ${
-                        x.risk === "low"
-                          ? "bg-emerald-500/15 text-emerald-200"
-                          : x.risk === "medium"
-                            ? "bg-amber-500/15 text-amber-200"
-                            : "bg-rose-500/15 text-rose-200"
-                      }`}
-                    >
-                      {x.risk} risk
-                    </span>
-                  </div>
-                  <p className="text-xs text-emerald-100/70">{x.reason}</p>
-                  <p className="mt-2 text-xs text-emerald-100/90">
-                    <span className="text-emerald-200/50">Expected impact:</span>{" "}
-                    {x.expectedImpact}
-                  </p>
-                  <div className="mt-3 rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1 font-mono text-[11px] text-emerald-300">
-                    flag: {x.featureFlagKey}
-                  </div>
-                </div>
-              ))}
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="text-xs uppercase tracking-widest text-emerald-200/60">
+                Suggested experiments · drafts for human review
+              </h2>
+              <button
+                onClick={copyExperiments}
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1 text-[11px] text-emerald-100 hover:bg-black/60"
+              >
+                <Copy className="h-3 w-3" /> Copy all
+              </button>
             </div>
+            {data.experiments.length === 0 ? (
+              <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-4 text-sm text-emerald-100/60">
+                No experiments generated for {weekLabel} — data was too sparse to make a
+                confident suggestion. Try a more recent week.
+              </div>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-3">
+                {data.experiments.map((x, i) => (
+                  <div
+                    key={i}
+                    className="rounded-2xl border border-emerald-900/40 bg-gradient-to-b from-emerald-500/5 to-black/40 p-4"
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <h3 className="font-display text-sm font-semibold text-emerald-50">
+                        {x.title}
+                      </h3>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ${
+                          x.risk === "low"
+                            ? "bg-emerald-500/15 text-emerald-200"
+                            : x.risk === "medium"
+                              ? "bg-amber-500/15 text-amber-200"
+                              : "bg-rose-500/15 text-rose-200"
+                        }`}
+                      >
+                        {x.risk} risk
+                      </span>
+                    </div>
+                    <p className="text-xs text-emerald-100/70">{x.reason}</p>
+                    <p className="mt-2 text-xs text-emerald-100/90">
+                      <span className="text-emerald-200/50">Expected impact:</span>{" "}
+                      {x.expectedImpact}
+                    </p>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <div className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1 font-mono text-[11px] text-emerald-300">
+                        flag: {x.featureFlagKey}
+                      </div>
+                      <button
+                        onClick={() => copyOneExperiment(i)}
+                        className="inline-flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 text-[11px] text-emerald-100 hover:bg-black/60"
+                        aria-label="Copy this experiment"
+                      >
+                        <Copy className="h-3 w-3" /> Copy
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             <p className="mt-3 text-[11px] text-emerald-100/40">
               These are drafts. Nothing is enabled until you review and act.
             </p>
           </section>
+
 
           <footer className="text-[11px] text-emerald-100/40">
             Sources: {data.dataSources.join(" · ")} · generated{" "}
