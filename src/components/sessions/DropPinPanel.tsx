@@ -621,7 +621,7 @@ export function DropPinPanel({
       className={
         embedded
           ? `relative w-full ilwir-pin-route mode-${mapMode}`
-          : `fixed inset-0 z-[80] flex flex-col bg-[hsl(var(--background))] ilwir-pin-route mode-${mapMode} overflow-hidden`
+          : `fixed inset-0 z-[130] flex flex-col bg-[hsl(var(--background))] ilwir-pin-route mode-${mapMode} overflow-hidden`
       }
     >
       <div className={embedded ? "" : "flex-1 min-h-0 overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom)+9rem)]"}>
