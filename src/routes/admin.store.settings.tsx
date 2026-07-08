@@ -19,6 +19,7 @@ import {
 } from "@/lib/store-badge-settings";
 import { BADGE_LABEL } from "@/lib/store-badges";
 import { getStoreFeedPreview } from "@/lib/store-feed.functions";
+import { copyTextWithFallback } from "@/lib/clipboard";
 
 
 export const Route = createFileRoute("/admin/store/settings")({
@@ -107,21 +108,27 @@ function ChannelFeedsPanel() {
           return (
             <div
               key={f.path}
-              className="flex items-center justify-between gap-3 rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2"
+              className="flex flex-col gap-2 rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
             >
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold text-emerald-50">{f.label}</div>
-                <div className="truncate text-[11px] text-emerald-100/50">{url}</div>
+                <div className="mt-0.5 break-all text-[11px] text-emerald-100/60">
+                  <a href={url} target="_blank" rel="noreferrer" className="hover:text-emerald-200">
+                    {url}
+                  </a>
+                </div>
               </div>
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  navigator.clipboard?.writeText(url);
-                  toast.success("Feed URL copied");
+                className="shrink-0"
+                onClick={async () => {
+                  const ok = await copyTextWithFallback(url);
+                  if (ok) toast.success(`${f.label} URL copied`);
+                  else toast.error("Copy failed — select and copy manually");
                 }}
               >
-                Copy
+                Copy URL
               </Button>
             </div>
           );
@@ -135,24 +142,39 @@ function ChannelFeedsPanel() {
 function FeedPreview() {
   const previewFn = useServerFn(getStoreFeedPreview);
   const qc = useQueryClient();
-  const { data, isLoading, isFetching, error } = useQuery({
+  const { data, isLoading, isFetching, error, refetch, dataUpdatedAt } = useQuery({
     queryKey: ["store-feed-preview"],
     queryFn: () => previewFn({ data: { limit: 5 } }),
     staleTime: 60_000,
   });
+
+  const regenerate = async () => {
+    // Force a fresh server round-trip and update counts immediately.
+    await qc.invalidateQueries({ queryKey: ["store-feed-preview"] });
+    const res = await refetch();
+    if (import.meta.env.DEV) {
+      console.log("[store-feed-preview] regenerated", {
+        included: res.data?.included,
+        skipped: res.data?.skipped,
+        etag: res.data?.etag,
+        lastModified: res.data?.lastModified,
+      });
+    }
+    if (res.data) toast.success(`Feed refreshed · ${res.data.included} included`);
+  };
 
   return (
     <div className="mt-4 rounded-lg border border-emerald-900/20 bg-black/20 p-3">
       <div className="flex items-center justify-between">
         <div className="text-xs font-semibold uppercase tracking-wide text-emerald-100/70">
           Feed preview
+          {dataUpdatedAt ? (
+            <span className="ml-2 font-normal normal-case text-emerald-100/40">
+              updated {new Date(dataUpdatedAt).toLocaleTimeString()}
+            </span>
+          ) : null}
         </div>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={isFetching}
-          onClick={() => qc.invalidateQueries({ queryKey: ["store-feed-preview"] })}
-        >
+        <Button size="sm" variant="ghost" disabled={isFetching} onClick={regenerate}>
           {isFetching ? "Refreshing…" : "Regenerate"}
         </Button>
       </div>

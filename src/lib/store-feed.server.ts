@@ -341,25 +341,42 @@ export function notModifiedResponse(
   request: Request,
   etag: string,
   lastModified: string,
+  variant?: string,
 ): Response | null {
+  const isDev = process.env.NODE_ENV !== "production";
+  const tag = variant ? `[store-feed:${variant}]` : "[store-feed]";
   const inm = request.headers.get("if-none-match");
-  if (inm && inm.split(",").some((t) => t.trim() === etag)) {
-    return new Response(null, {
-      status: 304,
-      headers: { ETag: etag, "Last-Modified": lastModified, ...FEED_CACHE_HEADERS },
-    });
+  if (inm) {
+    const hit = inm.split(",").some((t) => t.trim() === etag);
+    if (hit) {
+      if (isDev) console.log(`${tag} 304 (If-None-Match hit) etag=${etag}`);
+      return new Response(null, {
+        status: 304,
+        headers: { ETag: etag, "Last-Modified": lastModified, ...FEED_CACHE_HEADERS },
+      });
+    }
+    if (isDev)
+      console.log(
+        `${tag} ETag mismatch: client=${inm.trim()} server=${etag}`,
+      );
   }
   const ims = request.headers.get("if-modified-since");
   if (ims) {
     const since = Date.parse(ims);
     const mod = Date.parse(lastModified);
     if (Number.isFinite(since) && Number.isFinite(mod) && mod <= since) {
+      if (isDev) console.log(`${tag} 304 (If-Modified-Since) lastModified=${lastModified}`);
       return new Response(null, {
         status: 304,
         headers: { ETag: etag, "Last-Modified": lastModified, ...FEED_CACHE_HEADERS },
       });
     }
+    if (isDev)
+      console.log(
+        `${tag} Last-Modified mismatch: since=${ims} lastModified=${lastModified}`,
+      );
   }
+  if (isDev) console.log(`${tag} 200 (fresh body) etag=${etag}`);
   return null;
 }
 
