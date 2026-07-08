@@ -26,7 +26,7 @@ export const getCart = createServerFn({ method: "GET" })
     const { data: items, error } = await supabase
       .from("cart_items")
       .select(
-        "id, quantity, variant_id, created_at, product_variants:variant_id(id, size, color, price_cents, stock, products:product_id(id, slug, title, price_cents, currency, product_images(url, position)))",
+        "id, quantity, variant_id, created_at, product_variants:variant_id(id, size, color, price_cents, stock, products:product_id(id, slug, title, price_cents, currency, product_kind, product_images(url, position)))",
       )
       .eq("cart_id", cartId)
       .order("created_at", { ascending: false });
@@ -39,9 +39,18 @@ export const getCart = createServerFn({ method: "GET" })
         a + (it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0) * it.quantity,
       0,
     );
+    // Digital-only carts (all items are Power-Ups) never charge shipping.
+    const allDigital =
+      (items ?? []).length > 0 &&
+      (items ?? []).every(
+        (it: any) => it.product_variants?.products?.product_kind === "power_up",
+      );
     const freeAbove = my?.free_above_cents ?? null;
-    const shipping =
-      freeAbove != null && subtotal >= freeAbove ? 0 : my?.rate_cents ?? 0;
+    const shipping = allDigital
+      ? 0
+      : freeAbove != null && subtotal >= freeAbove
+        ? 0
+        : my?.rate_cents ?? 0;
 
     // Server-computed bundle preview (best single active bundle whose
     // product_ids are all present in the cart). Never client-trusted.
