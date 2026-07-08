@@ -409,9 +409,28 @@ function PremiumSessionCardImpl({
   const fee = (s.fee_cents ?? 0) > 0
     ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)}`
     : "Free";
-  const rawVenueName = s.venue_name?.trim() || s.venue_address?.split(",")[0]?.trim() || "";
-  const hasAnyLocation = Boolean(rawVenueName || s.city?.trim());
-  const venueName = rawVenueName || (s.city?.trim() ? (s.city as string).trim() : "Location not available");
+  // Location display: prefer full venue_address (most descriptive), else
+  // fall back to venue_name + city (deduped), else city alone. Never clip
+  // long addresses — the row wraps to two lines with a stable min-height.
+  const trimmedAddress = s.venue_address?.trim() || "";
+  const trimmedName = s.venue_name?.trim() || "";
+  const trimmedCity = s.city?.trim() || "";
+  const cityAlreadyIn = (text: string) =>
+    !!trimmedCity && text.toLowerCase().includes(trimmedCity.toLowerCase());
+  let primaryLocation = "";
+  let secondaryLocation = "";
+  if (trimmedAddress) {
+    primaryLocation = trimmedAddress;
+    // Address usually already contains city; only append when missing.
+    if (trimmedCity && !cityAlreadyIn(trimmedAddress)) secondaryLocation = trimmedCity;
+  } else if (trimmedName) {
+    primaryLocation = trimmedName;
+    if (trimmedCity && !cityAlreadyIn(trimmedName)) secondaryLocation = trimmedCity;
+  } else if (trimmedCity) {
+    primaryLocation = trimmedCity;
+  }
+  const hasAnyLocation = Boolean(primaryLocation);
+  const venueName = primaryLocation || "Location not available";
 
   // Slots-left pill tone shifts as the session fills.
   const slotsTone = full
