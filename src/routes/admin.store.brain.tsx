@@ -255,8 +255,17 @@ function StoreBrainPanel() {
 
 
       {error && (
-        <div className="rounded-2xl border border-rose-900/50 bg-rose-500/10 p-4 text-sm text-rose-200">
-          {(error as Error).message}
+        <div className="rounded-2xl border border-rose-900/50 bg-rose-500/10 p-4 text-sm text-rose-100">
+          <div className="mb-1 flex items-center gap-2 font-semibold text-rose-200">
+            <AlertCircle className="h-4 w-4" /> Couldn't generate Store Brain for {weekLabel}
+          </div>
+          <p className="text-rose-200/80">{(error as Error).message}</p>
+          <button
+            onClick={regenerate}
+            className="mt-3 rounded-full border border-rose-400/40 bg-rose-500/10 px-3 py-1 text-xs font-semibold text-rose-100 hover:bg-rose-500/20"
+          >
+            Try again
+          </button>
         </div>
       )}
 
@@ -272,11 +281,15 @@ function StoreBrainPanel() {
             <div className="flex items-start gap-2 rounded-2xl border border-amber-900/40 bg-amber-500/5 p-4 text-sm text-amber-100/90">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
-                <strong>Data is limited.</strong> Insights below are directional — the more real
-                orders, checkouts, and product views you accumulate, the sharper this gets.
+                <strong>Not enough data for {weekLabel} yet.</strong> We had{" "}
+                {data.kpi.views} views, {data.kpi.addToCart} add-to-carts, {data.kpi.checkoutStarts}{" "}
+                checkouts, and {data.kpi.paidOrders} paid orders in this window. Numbers and
+                experiments below are directional — the more real activity you accumulate, the
+                sharper this gets. Try a more recent week, or come back after more traffic.
               </div>
             </div>
           )}
+
 
           {/* KPI grid */}
           <section>
