@@ -255,6 +255,9 @@ function FeedPreview() {
     message?: string;
   } | null>(null);
   const [skippedOpen, setSkippedOpen] = useState(false);
+  const [skipQuery, setSkipQuery] = useState("");
+  const [skipPage, setSkipPage] = useState(0);
+  const SKIP_PAGE_SIZE = 25;
 
   const doRegenerate = async () => {
     setRegenerating(true);
@@ -273,8 +276,9 @@ function FeedPreview() {
         });
       } else {
         setLastRun({ at: Date.now(), status: "ok", httpStatus: 200 });
-        // refresh per-feed HEAD headers
-        qc.invalidateQueries({ queryKey: ["feed-head"] });
+        // refresh per-feed HEAD headers (Last-Modified / ETag / HTTP status)
+        await qc.invalidateQueries({ queryKey: ["feed-head"] });
+        await qc.refetchQueries({ queryKey: ["feed-head"] });
         if (res.data) {
           toast.success(
             `Feed refreshed · ${res.data.included} included · ${res.data.skipped} skipped`,
@@ -459,30 +463,103 @@ function FeedPreview() {
                   </>
                 )}
               </div>
-              {skippedOpen && skippedAll.length > 0 && (
-                <div className="mt-2 max-h-72 overflow-auto rounded border border-emerald-900/20">
-                  <table className="w-full text-[11px] text-emerald-100/80">
-                    <thead className="sticky top-0 bg-black/60 text-emerald-100/50">
-                      <tr>
-                        <th className="px-2 py-1 text-left">Slug</th>
-                        <th className="px-2 py-1 text-left">Name</th>
-                        <th className="px-2 py-1 text-left">Reason</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {skippedAll.map((s) => (
-                        <tr key={s.id} className="border-t border-emerald-900/20">
-                          <td className="px-2 py-1 font-mono text-emerald-100/70">
-                            {s.slug ?? "—"}
-                          </td>
-                          <td className="px-2 py-1">{s.title ?? "—"}</td>
-                          <td className="px-2 py-1">{labelForReason(s.reason)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+              {skippedOpen && skippedAll.length > 0 && (() => {
+                const q = skipQuery.trim().toLowerCase();
+                const filtered = q
+                  ? skippedAll.filter(
+                      (s) =>
+                        (s.slug ?? "").toLowerCase().includes(q) ||
+                        (s.title ?? "").toLowerCase().includes(q) ||
+                        labelForReason(s.reason).toLowerCase().includes(q),
+                    )
+                  : skippedAll;
+                const pageCount = Math.max(1, Math.ceil(filtered.length / SKIP_PAGE_SIZE));
+                const page = Math.min(skipPage, pageCount - 1);
+                const pageRows = filtered.slice(page * SKIP_PAGE_SIZE, (page + 1) * SKIP_PAGE_SIZE);
+                return (
+                  <div className="mt-2">
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <Input
+                        value={skipQuery}
+                        onChange={(e) => {
+                          setSkipQuery(e.target.value);
+                          setSkipPage(0);
+                        }}
+                        placeholder="Search slug, name, or reason…"
+                        className="h-8 max-w-xs text-xs"
+                      />
+                      <span className="text-[11px] text-emerald-100/50">
+                        {filtered.length} / {skippedAll.length} matching
+                      </span>
+                    </div>
+                    <div className="max-h-72 overflow-auto rounded border border-emerald-900/20">
+                      <table className="w-full text-[11px] text-emerald-100/80">
+                        <thead className="sticky top-0 bg-black/60 text-emerald-100/50">
+                          <tr>
+                            <th className="px-2 py-1 text-left">Slug</th>
+                            <th className="px-2 py-1 text-left">Name</th>
+                            <th className="px-2 py-1 text-left">Reason</th>
+                            <th className="px-2 py-1 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pageRows.map((s) => (
+                            <tr key={s.id} className="border-t border-emerald-900/20">
+                              <td className="px-2 py-1 font-mono text-emerald-100/70">
+                                {s.slug ?? "—"}
+                              </td>
+                              <td className="px-2 py-1">{s.title ?? "—"}</td>
+                              <td className="px-2 py-1">{labelForReason(s.reason)}</td>
+                              <td className="px-2 py-1 text-right">
+                                <a
+                                  href={`/admin/store/products?edit=${encodeURIComponent(s.id)}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-emerald-300 hover:underline"
+                                >
+                                  Edit →
+                                </a>
+                              </td>
+                            </tr>
+                          ))}
+                          {pageRows.length === 0 && (
+                            <tr>
+                              <td colSpan={4} className="px-2 py-3 text-center text-emerald-100/40">
+                                No skipped products match.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                    {pageCount > 1 && (
+                      <div className="mt-2 flex items-center justify-between text-[11px] text-emerald-100/60">
+                        <span>
+                          Page {page + 1} of {pageCount}
+                        </span>
+                        <div className="flex gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={page <= 0}
+                            onClick={() => setSkipPage((p) => Math.max(0, p - 1))}
+                          >
+                            Prev
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={page >= pageCount - 1}
+                            onClick={() => setSkipPage((p) => Math.min(pageCount - 1, p + 1))}
+                          >
+                            Next
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
         </>
@@ -490,6 +567,7 @@ function FeedPreview() {
     </div>
   );
 }
+
 
 
 
