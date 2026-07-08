@@ -5026,6 +5026,7 @@ export type Database = {
           preorder: boolean
           price_cents: number
           primary_media: string
+          product_kind: string
           publish_at: string | null
           slug: string
           sort: number
@@ -5061,6 +5062,7 @@ export type Database = {
           preorder?: boolean
           price_cents: number
           primary_media?: string
+          product_kind?: string
           publish_at?: string | null
           slug: string
           sort?: number
@@ -5096,6 +5098,7 @@ export type Database = {
           preorder?: boolean
           price_cents?: number
           primary_media?: string
+          product_kind?: string
           publish_at?: string | null
           slug?: string
           sort?: number
@@ -10107,6 +10110,47 @@ export type Database = {
         }
         Relationships: []
       }
+      xp_boosts: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          multiplier: number
+          order_id: string | null
+          source: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          multiplier: number
+          order_id?: string | null
+          source?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          multiplier?: number
+          order_id?: string | null
+          source?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "xp_boosts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       xp_events: {
         Row: {
           amount: number
@@ -10217,6 +10261,10 @@ export type Database = {
         Returns: boolean
       }
       _wishlist_alerts_notify: { Args: never; Returns: undefined }
+      activate_xp_boosts_for_order: {
+        Args: { _order_id: string }
+        Returns: undefined
+      }
       admin_broadcast_notification: {
         Args: { _body: string; _link?: string; _title: string }
         Returns: number
@@ -11157,6 +11205,7 @@ export type Database = {
         | "weekly_mission"
         | "weekly_milestone"
         | "golden_session"
+        | "boost_bonus"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -11455,6 +11504,7 @@ export const Constants = {
         "weekly_mission",
         "weekly_milestone",
         "golden_session",
+        "boost_bonus",
       ],
     },
   },
