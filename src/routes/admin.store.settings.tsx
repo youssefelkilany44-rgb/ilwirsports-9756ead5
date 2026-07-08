@@ -125,9 +125,97 @@ function ChannelFeedsPanel() {
           );
         })}
       </div>
+      <FeedPreview />
     </div>
   );
 }
+
+function FeedPreview() {
+  const previewFn = useServerFn(getStoreFeedPreview);
+  const qc = useQueryClient();
+  const { data, isLoading, isFetching, error } = useQuery({
+    queryKey: ["store-feed-preview"],
+    queryFn: () => previewFn({ data: { limit: 5 } }),
+    staleTime: 60_000,
+  });
+
+  return (
+    <div className="mt-4 rounded-lg border border-emerald-900/20 bg-black/20 p-3">
+      <div className="flex items-center justify-between">
+        <div className="text-xs font-semibold uppercase tracking-wide text-emerald-100/70">
+          Feed preview
+        </div>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={isFetching}
+          onClick={() => qc.invalidateQueries({ queryKey: ["store-feed-preview"] })}
+        >
+          {isFetching ? "Refreshing…" : "Regenerate"}
+        </Button>
+      </div>
+      {isLoading ? (
+        <div className="mt-2 text-xs text-emerald-100/50">Loading…</div>
+      ) : error ? (
+        <div className="mt-2 text-xs text-red-300">
+          {(error as any)?.message ?? "Could not load preview"}
+        </div>
+      ) : data ? (
+        <>
+          <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-emerald-100/70">
+            <span>
+              Included: <b className="text-emerald-50">{data.included}</b>
+            </span>
+            <span>
+              Skipped: <b className="text-emerald-50">{data.skipped}</b>
+            </span>
+            <span className="truncate">ETag: <code>{data.etag}</code></span>
+            <span>Last-Modified: {data.lastModified}</span>
+          </div>
+          {data.sample.length > 0 && (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-[11px] text-emerald-100/80">
+                <thead className="text-emerald-100/50">
+                  <tr>
+                    <th className="pr-2 text-left">Title</th>
+                    <th className="pr-2 text-left">Price</th>
+                    <th className="pr-2 text-left">Availability</th>
+                    <th className="pr-2 text-left">Size/Color</th>
+                    <th className="text-left">Link</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.sample.map((s) => (
+                    <tr key={s.id} className="border-t border-emerald-900/20">
+                      <td className="max-w-[220px] truncate pr-2 py-1">{s.title}</td>
+                      <td className="pr-2 py-1">{s.price}</td>
+                      <td className="pr-2 py-1">{s.availability}</td>
+                      <td className="pr-2 py-1">
+                        {[s.size, s.color].filter(Boolean).join(" · ") || "—"}
+                      </td>
+                      <td className="max-w-[240px] truncate py-1">
+                        <a href={s.link} className="text-emerald-300 hover:underline" target="_blank" rel="noreferrer">
+                          {s.link}
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {data.skippedSample.length > 0 && (
+            <div className="mt-3 text-[11px] text-emerald-100/50">
+              Skipped sample:{" "}
+              {data.skippedSample.map((s) => `${s.id.slice(0, 8)}… (${s.reason})`).join(", ")}
+            </div>
+          )}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 
 
 function BadgeSettingsPanel() {
