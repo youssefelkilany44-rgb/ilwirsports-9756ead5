@@ -112,6 +112,9 @@ export type PremiumSession = {
     favorite_count?: number | null;
     recent_session_count?: number | null;
   } | null;
+  /** Fair host-count validation: true when ≥1 non-host player scanned in. */
+  is_validated_session?: boolean | null;
+  validated_attendance_count?: number | null;
 
 
 };
