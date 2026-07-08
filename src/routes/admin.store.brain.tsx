@@ -520,6 +520,68 @@ function StoreBrainPanel() {
           </footer>
         </>
       )}
+
+      {previewOpen && data && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Store Brain preview"
+          onClick={() => setPreviewOpen(false)}
+        >
+          <div
+            className="relative max-h-[85vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-emerald-900/60 bg-[#0a0f0d] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-emerald-900/40 px-5 py-3">
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-emerald-200/60">
+                  Preview · {weekLabel}
+                </div>
+                <div className="font-display text-sm font-semibold text-emerald-50">
+                  Store Brain summary & experiments
+                </div>
+              </div>
+              <button
+                onClick={() => setPreviewOpen(false)}
+                aria-label="Close preview"
+                className="rounded-full p-1.5 text-emerald-100/70 hover:bg-emerald-900/30 hover:text-emerald-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="max-h-[60vh] overflow-y-auto px-5 py-4">
+              <pre className="whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-emerald-100/90">
+                {buildSummaryText()}
+              </pre>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-emerald-900/40 bg-black/40 px-5 py-3">
+              <button
+                onClick={copySummary}
+                className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:bg-black/60"
+              >
+                <Copy className="h-3.5 w-3.5" /> Copy summary
+              </button>
+              <button
+                onClick={exportJson}
+                disabled={exporting !== null}
+                className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:bg-black/60 disabled:opacity-50"
+              >
+                {exporting === "json" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                {exporting === "json" ? "Preparing…" : "Download JSON"}
+              </button>
+              <button
+                onClick={exportPdf}
+                disabled={exporting !== null}
+                className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
+              >
+                {exporting === "pdf" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+                {exporting === "pdf" ? "Generating…" : "Download PDF"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
