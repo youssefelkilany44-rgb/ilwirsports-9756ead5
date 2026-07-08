@@ -351,6 +351,9 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
     return {
       generatedAt: new Date().toISOString(),
       windowDays: 7,
+      weeksAgo,
+      windowStart: since,
+      windowEnd,
       dataIsLimited,
       kpi,
       revenueDeltaPct,
