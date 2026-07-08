@@ -61,6 +61,11 @@ export interface EventProps {
     render_latency_ms?: number;
   };
   nearest_mosque_retry: { session_id: string; attempt: number };
+  session_validated_first_time: {
+    session_id: string;
+    user_id: string;
+    validated_attendance_count?: number;
+  };
 }
 
 export type KnownEventName = keyof EventProps;
