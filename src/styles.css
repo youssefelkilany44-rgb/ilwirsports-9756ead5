@@ -510,6 +510,23 @@
   }
 }
 
+/* ─────────────────────────────────────────────────────────────
+ * ILWIR overlay z-index scale (single source of truth).
+ * Enforce this when adding new sheets/dialogs — anything nested
+ * over a PremiumSheet MUST live at 120+ or it will mount behind.
+ *
+ *   60   base Radix Sheet / Dialog overlay + content (sheet.tsx)
+ *   100  PremiumSheet (session Manage, host tools, etc.)
+ *   120  Nested-over-PremiumSheet flows (VenuePickerSheet:
+ *         SheetContent + overlay via `overlayClassName="z-[120]"`)
+ *   130  Foreground map takeovers inside the nested flow
+ *         (DropPinPanel `fixed inset-0`)
+ *   150+ Reserved: toasts, top-level route guards
+ *
+ * Foreground maps opt out of the background-map freeze below by
+ * adding `.leaflet-active` to their Leaflet container div.
+ * ───────────────────────────────────────────────────────────── */
+
 /* Contain Leaflet's internal z-index (panes 400+, controls 1000) inside its
    own stacking context so maps never overlap modals, sheets, or popovers. */
 .leaflet-container {
