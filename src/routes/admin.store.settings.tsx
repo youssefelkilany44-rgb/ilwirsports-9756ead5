@@ -209,7 +209,7 @@ function FeedPreview() {
           {data.skippedSample.length > 0 && (
             <div className="mt-3 text-[11px] text-emerald-100/50">
               Skipped sample:{" "}
-              {data.skippedSample.map((s) => `${s.id.slice(0, 8)}… (${s.reason})`).join(", ")}
+              {data.skippedSample.map((s: any) => `${s.id.slice(0, 8)}… (${s.reason})`).join(", ")}
             </div>
           )}
         </>
