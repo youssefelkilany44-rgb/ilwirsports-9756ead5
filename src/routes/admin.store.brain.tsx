@@ -45,12 +45,48 @@ function StoreBrainPanel() {
     }
   }
 
-  function exportPlan() {
-    if (!data) return;
-    const weekLabel = WEEK_OPTIONS.find((w) => w.value === weeksAgo)?.label ?? `week -${weeksAgo}`;
-    const payload = {
+  const weekLabel = WEEK_OPTIONS.find((w) => w.value === weeksAgo)?.label ?? `week -${weeksAgo}`;
+
+  function buildSummaryText() {
+    if (!data) return "";
+    const k = data.kpi;
+    const lines = [
+      `Store Brain — ${weekLabel}`,
+      `Generated: ${new Date(data.generatedAt).toLocaleString()}`,
+      `Window: ${(data as any).windowStart ?? ""} → ${(data as any).windowEnd ?? ""}`,
+      "",
+      "KPIs (7 days):",
+      `  • Product views: ${k.views}`,
+      `  • Add to cart: ${k.addToCart}`,
+      `  • Checkouts started: ${k.checkoutStarts}`,
+      `  • Paid orders: ${k.paidOrders}`,
+      `  • Revenue: ${money(k.revenueCents, k.currency)}` +
+        (data.revenueDeltaPct !== null ? ` (${pct(data.revenueDeltaPct, 0)} vs prev 7d)` : ""),
+      `  • AOV: ${k.aovCents !== null ? money(k.aovCents, k.currency) : "—"}`,
+      `  • View → paid: ${pct(k.conversionRate)}`,
+      `  • Cart → paid: ${pct(k.cartConversion)}`,
+      "",
+      `Top products: ${data.topProducts.map((p) => `${p.title} (${p.units}× · ${money(p.revenueCents, k.currency)})`).join("; ") || "none"}`,
+      `Cold products: ${data.lowPerformers.map((p: any) => p.title).join("; ") || "none"}`,
+      `Wishlist demand: ${data.wishlistDemand.map((p) => `${p.title} (${p.saves})`).join("; ") || "none"}`,
+      `Feed: ${data.feed.included} included, ${data.feed.skipped.length} skipped`,
+      "",
+      "Draft experiments:",
+      ...data.experiments.flatMap((x, i) => [
+        `  ${i + 1}. ${x.title} [${x.risk} risk]`,
+        `     Why: ${x.reason}`,
+        `     Impact: ${x.expectedImpact}`,
+        `     Flag: ${x.featureFlagKey}`,
+      ]),
+    ];
+    return lines.join("\n");
+  }
+
+  function buildPayload() {
+    if (!data) return null;
+    return {
       generatedAt: data.generatedAt,
-      window: { label: weekLabel, start: (data as any).windowStart, end: (data as any).windowEnd },
+      window: { label: weekLabel, weeksAgo, start: (data as any).windowStart, end: (data as any).windowEnd },
       kpi: data.kpi,
       revenueDeltaPct: data.revenueDeltaPct,
       topProducts: data.topProducts,
@@ -60,16 +96,101 @@ function StoreBrainPanel() {
       experiments: data.experiments,
       dataSources: data.dataSources,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  }
+
+  function download(filename: string, blob: Blob) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `store-brain-${weekLabel.replace(/\s+/g, "-").toLowerCase()}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    toast.success("Store Brain plan exported");
+  }
+
+  function exportJson() {
+    const payload = buildPayload();
+    if (!payload) return;
+    const slug = weekLabel.replace(/\s+/g, "-").toLowerCase();
+    download(
+      `store-brain-${slug}-${new Date().toISOString().slice(0, 10)}.json`,
+      new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
+    );
+    toast.success(`Exported JSON for ${weekLabel}`);
+  }
+
+  async function exportPdf() {
+    if (!data) return;
+    try {
+      const [{ default: jsPDF }, autoTableMod] = await Promise.all([
+        import("jspdf"),
+        import("jspdf-autotable"),
+      ]);
+      const autoTable = (autoTableMod as any).default ?? autoTableMod;
+      const doc = new jsPDF({ unit: "pt", format: "a4" });
+      doc.setFontSize(16);
+      doc.text(`Store Brain — ${weekLabel}`, 40, 40);
+      doc.setFontSize(10);
+      doc.text(`Generated: ${new Date(data.generatedAt).toLocaleString()}`, 40, 58);
+      const k = data.kpi;
+      autoTable(doc, {
+        startY: 80,
+        head: [["Metric", "Value"]],
+        body: [
+          ["Product views", String(k.views)],
+          ["Add to cart", String(k.addToCart)],
+          ["Checkouts started", String(k.checkoutStarts)],
+          ["Paid orders", String(k.paidOrders)],
+          ["Revenue", money(k.revenueCents, k.currency) + (data.revenueDeltaPct !== null ? ` (${pct(data.revenueDeltaPct, 0)} vs prev)` : "")],
+          ["AOV", k.aovCents !== null ? money(k.aovCents, k.currency) : "—"],
+          ["View → paid", pct(k.conversionRate)],
+          ["Cart → paid", pct(k.cartConversion)],
+        ],
+        styles: { fontSize: 9 },
+        headStyles: { fillColor: [30, 30, 30] },
+      });
+      autoTable(doc, {
+        head: [["Draft experiment", "Risk", "Why / Impact / Flag"]],
+        body: data.experiments.map((x) => [
+          x.title,
+          x.risk,
+          `Why: ${x.reason}\nImpact: ${x.expectedImpact}\nFlag: ${x.featureFlagKey}`,
+        ]),
+        styles: { fontSize: 9, cellWidth: "wrap" },
+        headStyles: { fillColor: [30, 60, 30] },
+      });
+      const slug = weekLabel.replace(/\s+/g, "-").toLowerCase();
+      doc.save(`store-brain-${slug}-${new Date().toISOString().slice(0, 10)}.pdf`);
+      toast.success(`Exported PDF for ${weekLabel}`);
+    } catch (e: any) {
+      toast.error("Couldn't export PDF", { description: e?.message ?? String(e) });
+    }
+  }
+
+  async function copySummary() {
+    const ok = await copyTextWithFallback(buildSummaryText());
+    ok ? toast.success("Summary copied") : toast.error("Copy failed");
+  }
+
+  async function copyExperiments() {
+    if (!data) return;
+    const text = data.experiments
+      .map(
+        (x, i) =>
+          `${i + 1}. ${x.title} [${x.risk} risk]\n   Why: ${x.reason}\n   Impact: ${x.expectedImpact}\n   Flag: ${x.featureFlagKey}`,
+      )
+      .join("\n\n");
+    const ok = await copyTextWithFallback(text);
+    ok ? toast.success("Experiments copied") : toast.error("Copy failed");
+  }
+
+  async function copyOneExperiment(i: number) {
+    if (!data) return;
+    const x = data.experiments[i];
+    const text = `${x.title} [${x.risk} risk]\nWhy: ${x.reason}\nImpact: ${x.expectedImpact}\nFlag: ${x.featureFlagKey}`;
+    const ok = await copyTextWithFallback(text);
+    ok ? toast.success("Experiment copied") : toast.error("Copy failed");
   }
 
   return (
