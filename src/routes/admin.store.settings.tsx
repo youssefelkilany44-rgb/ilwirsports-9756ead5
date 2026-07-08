@@ -276,8 +276,9 @@ function FeedPreview() {
         });
       } else {
         setLastRun({ at: Date.now(), status: "ok", httpStatus: 200 });
-        // refresh per-feed HEAD headers
-        qc.invalidateQueries({ queryKey: ["feed-head"] });
+        // refresh per-feed HEAD headers (Last-Modified / ETag / HTTP status)
+        await qc.invalidateQueries({ queryKey: ["feed-head"] });
+        await qc.refetchQueries({ queryKey: ["feed-head"] });
         if (res.data) {
           toast.success(
             `Feed refreshed · ${res.data.included} included · ${res.data.skipped} skipped`,
