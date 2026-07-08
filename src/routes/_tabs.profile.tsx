@@ -74,6 +74,7 @@ import { isServerHiccupError, serverFnRetry, serverFnRetryDelay } from "@/lib/qu
 import { callServerFnWithRetry, useServerFnDebugSnapshot } from "@/lib/serverfn-client";
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 import { BoostBanner } from "@/components/store/BoostBanner";
+import { BoostDetailsCard } from "@/components/store/BoostDetailsCard";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
@@ -408,6 +409,8 @@ function ProfilePage() {
           </div>
 
           <PersonalMotivation surface="profile" variant="inline" className="mt-4" />
+
+          <BoostDetailsCard className="mt-4" />
 
           {/* XP rail */}
           <div className="relative mt-5">

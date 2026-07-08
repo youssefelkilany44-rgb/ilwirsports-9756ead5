@@ -45,6 +45,7 @@ const TABS = [
   { to: "/admin/store/brain", label: "Brain", icon: Brain },
   { to: "/admin/store/versions", label: "Versions", icon: History },
   { to: "/admin/store/audit", label: "Audit", icon: ScrollText },
+  { to: "/admin/store/boosts", label: "Boosts", icon: Zap },
   { to: "/admin/store/settings", label: "Settings", icon: Settings },
 ];
 
