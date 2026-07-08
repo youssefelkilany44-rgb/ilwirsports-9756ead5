@@ -466,14 +466,14 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
         resultPrev = null;
       }
     } catch {
-      return {
+      return remember({
         prayer: null,
         label: null,
         time: null,
         before_kickoff: false,
         venue_name: venueName,
         reason: "unavailable",
-      };
+      });
     }
 
     // Convert a venue-local (YYYY-MM-DD, HH:mm) into an absolute UTC ms
