@@ -909,10 +909,17 @@ function SessionDetailPageInner() {
       />
 
       <ChampionCelebration
-        when={isHost && !!(s as any).is_validated_session}
+        when={
+          isHost &&
+          !!(s as any).is_validated_session &&
+          !(s as any).validation_celebration_seen
+        }
         storageKey={`session-validated:${sessionId}`}
         title="Session validated ✓"
         subtitle="A real player scanned in. Nice hosting."
+        onShown={() => {
+          void markCelebrationSeen({ data: { session_id: sessionId } }).catch(() => {});
+        }}
       />
 
       {isHost && s.status !== "cancelled" && !(s as any).is_validated_session && (
