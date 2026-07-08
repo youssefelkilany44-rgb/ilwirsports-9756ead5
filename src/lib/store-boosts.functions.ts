@@ -83,3 +83,55 @@ export const adminListBoosts = createServerFn({ method: "GET" })
       active: new Date(r.expires_at).getTime() > Date.now(),
     }));
   });
+
+export const adminGetOrderDetails = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orderId: string }) =>
+    z.object({ orderId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: isAdmin } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
+    if (!isAdmin) throw new Error("Forbidden");
+
+    const { data: order, error } = await supabase
+      .from("orders")
+      .select(
+        "id, user_id, status, subtotal_cents, shipping_cents, total_cents, currency, created_at, updated_at, tracking_number, shipping_country, shipping_city",
+      )
+      .eq("id", data.orderId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!order) return null;
+
+    const { data: items } = await supabase
+      .from("order_items")
+      .select("id, variant_id, quantity, unit_price_cents, product_title, variant_label")
+      .eq("order_id", data.orderId);
+
+    return {
+      id: order.id,
+      userId: order.user_id,
+      status: order.status,
+      subtotalCents: order.subtotal_cents,
+      shippingCents: order.shipping_cents,
+      totalCents: order.total_cents,
+      currency: order.currency,
+      createdAt: order.created_at,
+      updatedAt: order.updated_at,
+      trackingNumber: order.tracking_number,
+      shippingCountry: order.shipping_country,
+      shippingCity: order.shipping_city,
+      items: (items ?? []).map((i: any) => ({
+        id: i.id,
+        variantId: i.variant_id,
+        quantity: i.quantity,
+        unitPriceCents: i.unit_price_cents,
+        productTitle: i.product_title,
+        variantLabel: i.variant_label,
+      })),
+    };
+  });
