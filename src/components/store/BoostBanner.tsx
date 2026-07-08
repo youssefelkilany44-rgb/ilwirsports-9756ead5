@@ -20,11 +20,13 @@ function formatRemaining(ms: number) {
 export function BoostBanner({ className = "" }: { className?: string }) {
   const fn = useServerFn(getMyActiveBoost);
   const qc = useQueryClient();
-  const { data } = useQuery({
+  const { data, refetch } = useQuery({
     queryKey: ["my-active-boost"],
     queryFn: () => fn(),
     refetchInterval: 60_000,
     staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 
   const [now, setNow] = useState(() => Date.now());
@@ -41,6 +43,24 @@ export function BoostBanner({ className = "" }: { className?: string }) {
     }, 1000);
     return () => clearInterval(t);
   }, [data, qc]);
+
+  // Re-sync immediately when the tab regains focus or becomes visible
+  // so the countdown never drifts after a background pause.
+  useEffect(() => {
+    const resync = () => {
+      setNow(Date.now());
+      refetch();
+    };
+    const onVis = () => {
+      if (document.visibilityState === "visible") resync();
+    };
+    window.addEventListener("focus", resync);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("focus", resync);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [refetch]);
 
   if (!data) return null;
   const remaining = Math.max(0, new Date(data.expiresAt).getTime() - now);
