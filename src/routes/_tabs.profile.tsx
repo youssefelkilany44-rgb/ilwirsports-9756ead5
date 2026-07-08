@@ -73,6 +73,7 @@ import { getMyStreak } from "@/lib/user-streaks.functions";
 import { isServerHiccupError, serverFnRetry, serverFnRetryDelay } from "@/lib/query-client";
 import { callServerFnWithRetry, useServerFnDebugSnapshot } from "@/lib/serverfn-client";
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
+import { BoostBanner } from "@/components/store/BoostBanner";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
@@ -319,6 +320,12 @@ function ProfilePage() {
           <Settings className="h-4 w-4" />
         </Link>
       </header>
+
+      <div className="mt-3 flex justify-center px-5">
+        <BoostBanner />
+      </div>
+
+
 
 
       {/* ============ Membership entry (flag-gated) ============ */}
