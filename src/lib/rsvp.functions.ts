@@ -546,6 +546,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
         minutes_before_kickoff: null,
         matched_reminder_window: matchedWindow,
         minutes_until_kickoff: minsUntilKickoff,
+        tz: resultDay?.timezone ?? null,
       };
     }
     return {
@@ -557,6 +558,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       minutes_before_kickoff: Math.round((kickoff - preferred.dt) / 60_000),
       matched_reminder_window: matchedWindow,
       minutes_until_kickoff: minsUntilKickoff,
+      tz: resultDay?.timezone ?? null,
     };
   });
 
