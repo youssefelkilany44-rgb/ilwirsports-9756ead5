@@ -143,7 +143,7 @@ function StoreBrainPanel() {
           {/* KPI grid */}
           <section>
             <h2 className="mb-3 text-xs uppercase tracking-widest text-emerald-200/60">
-              Last 7 days
+              {weeksAgo === 0 ? "Last 7 days" : `${WEEK_OPTIONS.find((w) => w.value === weeksAgo)?.label} · 7 days`}
             </h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Kpi label="Product views" value={data.kpi.views.toLocaleString()} />
