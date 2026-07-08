@@ -191,16 +191,13 @@ function BoostsAdminPage() {
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-100/40" />
           <input
             value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPage(0);
-            }}
+            onChange={(e) => setSearch({ q: e.target.value, page: 0 })}
             placeholder="Search user, order, boost id…"
             className="w-72 rounded-md border border-emerald-900/50 bg-black/30 py-1.5 pl-8 pr-3 text-sm text-emerald-50 placeholder:text-emerald-100/40 focus:border-emerald-500/60 focus:outline-none"
           />
         </div>
-        <FilterPill icon={Filter} label="Status" value={status} onChange={(v) => { setStatus(v as any); setPage(0); }} options={["all", "active", "expired"]} />
-        <FilterPill icon={Filter} label="Source" value={source} onChange={(v) => { setSource(v as any); setPage(0); }} options={["all", "store", "membership"]} />
+        <FilterPill icon={Filter} label="Status" value={status} onChange={(v) => setSearch({ status: v, page: 0 })} options={["all", "active", "expired"]} />
+        <FilterPill icon={Filter} label="Source" value={source} onChange={(v) => setSearch({ source: v, page: 0 })} options={["all", "store", "membership"]} />
       </div>
 
       {error ? (
@@ -208,12 +205,14 @@ function BoostsAdminPage() {
           {(error as any)?.message ?? "Failed to load boosts."}
         </div>
       ) : isLoading ? (
-        <div className="rounded-md border border-emerald-900/40 bg-black/20 p-6 text-sm text-emerald-100/60">
-          Loading boosts…
+        <div className="flex items-center gap-2 rounded-md border border-emerald-900/40 bg-black/20 p-6 text-sm text-emerald-100/60">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading boosts…
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-md border border-emerald-900/40 bg-black/20 p-6 text-sm text-emerald-100/60">
-          No boosts match your filters.
+          {(data?.length ?? 0) === 0
+            ? "No XP boosts have been activated yet."
+            : "No boosts match your current filters. Try clearing the search or status/source filters."}
         </div>
       ) : (
         <>
