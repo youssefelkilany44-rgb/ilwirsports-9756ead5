@@ -183,6 +183,7 @@ import { Route as AdminOperationsCoverageRouteImport } from './routes/admin.oper
 import { Route as AdminOnboardingDiagnosticsRouteImport } from './routes/admin.onboarding-diagnostics'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminMvpRouteImport } from './routes/admin.mvp'
+import { Route as AdminMosqueMetricsRouteImport } from './routes/admin.mosque-metrics'
 import { Route as AdminMembershipsRouteImport } from './routes/admin.memberships'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminLeaguesRouteImport } from './routes/admin.leagues'
@@ -1238,6 +1239,11 @@ const AdminMvpRoute = AdminMvpRouteImport.update({
   path: '/mvp',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminMosqueMetricsRoute = AdminMosqueMetricsRouteImport.update({
+  id: '/mosque-metrics',
+  path: '/mosque-metrics',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminMembershipsRoute = AdminMembershipsRouteImport.update({
   id: '/memberships',
   path: '/memberships',
@@ -2263,6 +2269,7 @@ export interface FileRoutesByFullPath {
   '/admin/leagues': typeof AdminLeaguesRouteWithChildren
   '/admin/login': typeof AdminLoginRoute
   '/admin/memberships': typeof AdminMembershipsRoute
+  '/admin/mosque-metrics': typeof AdminMosqueMetricsRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/onboarding-diagnostics': typeof AdminOnboardingDiagnosticsRoute
@@ -2606,6 +2613,7 @@ export interface FileRoutesByTo {
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/memberships': typeof AdminMembershipsRoute
+  '/admin/mosque-metrics': typeof AdminMosqueMetricsRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/onboarding-diagnostics': typeof AdminOnboardingDiagnosticsRoute
@@ -2953,6 +2961,7 @@ export interface FileRoutesById {
   '/admin/leagues': typeof AdminLeaguesRouteWithChildren
   '/admin/login': typeof AdminLoginRoute
   '/admin/memberships': typeof AdminMembershipsRoute
+  '/admin/mosque-metrics': typeof AdminMosqueMetricsRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/onboarding-diagnostics': typeof AdminOnboardingDiagnosticsRoute
@@ -3302,6 +3311,7 @@ export interface FileRouteTypes {
     | '/admin/leagues'
     | '/admin/login'
     | '/admin/memberships'
+    | '/admin/mosque-metrics'
     | '/admin/mvp'
     | '/admin/notifications'
     | '/admin/onboarding-diagnostics'
@@ -3645,6 +3655,7 @@ export interface FileRouteTypes {
     | '/admin/invite-tokens'
     | '/admin/login'
     | '/admin/memberships'
+    | '/admin/mosque-metrics'
     | '/admin/mvp'
     | '/admin/notifications'
     | '/admin/onboarding-diagnostics'
@@ -3991,6 +4002,7 @@ export interface FileRouteTypes {
     | '/admin/leagues'
     | '/admin/login'
     | '/admin/memberships'
+    | '/admin/mosque-metrics'
     | '/admin/mvp'
     | '/admin/notifications'
     | '/admin/onboarding-diagnostics'
@@ -5631,6 +5643,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMvpRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/mosque-metrics': {
+      id: '/admin/mosque-metrics'
+      path: '/mosque-metrics'
+      fullPath: '/admin/mosque-metrics'
+      preLoaderRoute: typeof AdminMosqueMetricsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/memberships': {
       id: '/admin/memberships'
       path: '/memberships'
@@ -7083,6 +7102,7 @@ interface AdminRouteChildren {
   AdminLeaguesRoute: typeof AdminLeaguesRouteWithChildren
   AdminLoginRoute: typeof AdminLoginRoute
   AdminMembershipsRoute: typeof AdminMembershipsRoute
+  AdminMosqueMetricsRoute: typeof AdminMosqueMetricsRoute
   AdminMvpRoute: typeof AdminMvpRoute
   AdminNotificationsRoute: typeof AdminNotificationsRouteWithChildren
   AdminOnboardingDiagnosticsRoute: typeof AdminOnboardingDiagnosticsRoute
@@ -7163,6 +7183,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminLeaguesRoute: AdminLeaguesRouteWithChildren,
   AdminLoginRoute: AdminLoginRoute,
   AdminMembershipsRoute: AdminMembershipsRoute,
+  AdminMosqueMetricsRoute: AdminMosqueMetricsRoute,
   AdminMvpRoute: AdminMvpRoute,
   AdminNotificationsRoute: AdminNotificationsRouteWithChildren,
   AdminOnboardingDiagnosticsRoute: AdminOnboardingDiagnosticsRoute,
