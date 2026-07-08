@@ -29,14 +29,46 @@ import {
 import { to12h, tzShortName } from "@/lib/prayer-next";
 import { track } from "@/lib/analytics";
 
-function formatDistance(m: number): string {
-  if (m < 950) return `${m} m away`;
-  return `${(m / 1000).toFixed(1)} km away`;
+/**
+ * Consistent distance display. Rules:
+ *  - < 1 m  → "less than 1 m away" (never "0 m away")
+ *  - < 100 m → whole metres, singular/plural: "1 metre" / "42 metres"
+ *  - < 1 km → nearest 10 m, plural metres
+ *  - < 10 km → 1 decimal km ("1.2 km")
+ *  - ≥ 10 km → whole km ("12 km")
+ *  km is a symbol → never pluralised.
+ */
+function formatDistance(mRaw: number): string {
+  const m = Math.max(0, Math.round(mRaw));
+  if (m < 1) return "less than 1 m away";
+  if (m === 1) return "1 m away";
+  if (m < 100) return `${m} m away`;
+  if (m < 1000) return `${Math.round(m / 10) * 10} m away`;
+  const km = m / 1000;
+  if (km < 10) return `${km.toFixed(1)} km away`;
+  return `${Math.round(km)} km away`;
 }
 
-function distanceAriaLabel(m: number): string {
-  if (m < 950) return `Nearest mosque is ${m} meters away`;
-  return `Nearest mosque is ${(m / 1000).toFixed(1)} kilometers away`;
+function distanceAriaLabel(mRaw: number): string {
+  const m = Math.max(0, Math.round(mRaw));
+  if (m < 1) return "Nearest mosque is less than 1 metre away";
+  if (m === 1) return "Nearest mosque is 1 metre away";
+  if (m < 1000) {
+    const rounded = m < 100 ? m : Math.round(m / 10) * 10;
+    return `Nearest mosque is ${rounded} metres away`;
+  }
+  const km = m / 1000;
+  if (km < 10) return `Nearest mosque is ${km.toFixed(1)} kilometres away`;
+  const whole = Math.round(km);
+  return `Nearest mosque is ${whole} ${whole === 1 ? "kilometre" : "kilometres"} away`;
+}
+
+const attemptTimeFmt = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric",
+  minute: "2-digit",
+});
+function formatAttempt(ts: number | null): string | null {
+  return ts == null ? null : attemptTimeFmt.format(new Date(ts));
 }
 
 function Skeleton({ className = "" }: { className?: string }) {
@@ -69,16 +101,19 @@ export function PlayerPrayerCard({
   const [prayerLoading, setPrayerLoading] = useState(true);
   const [prayerError, setPrayerError] = useState(false);
   const [prayerNonce, setPrayerNonce] = useState(0);
+  const [prayerAttemptAt, setPrayerAttemptAt] = useState<number | null>(null);
 
   const [mosque, setMosque] = useState<NearestMosqueResult | null>(null);
   const [mosqueLoading, setMosqueLoading] = useState<boolean>(hasCoords);
   const [mosqueError, setMosqueError] = useState(false);
   const [mosqueNonce, setMosqueNonce] = useState(0);
+  const [mosqueAttemptAt, setMosqueAttemptAt] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setPrayerLoading(true);
     setPrayerError(false);
+    const t0 = Date.now();
     fetchPrayer({ data: { session_id: sessionId } })
       .then((c) => {
         if (cancelled) return;
@@ -89,6 +124,7 @@ export function PlayerPrayerCard({
           session_id: sessionId,
           outcome: err ? "error" : c?.before_kickoff ? "success" : "empty",
           reason: c?.reason ?? null,
+          render_latency_ms: Date.now() - t0,
         });
       })
       .catch(() => {
@@ -99,9 +135,14 @@ export function PlayerPrayerCard({
           session_id: sessionId,
           outcome: "error",
           reason: "exception",
+          render_latency_ms: Date.now() - t0,
         });
       })
-      .finally(() => !cancelled && setPrayerLoading(false));
+      .finally(() => {
+        if (cancelled) return;
+        setPrayerLoading(false);
+        setPrayerAttemptAt(Date.now());
+      });
     return () => {
       cancelled = true;
     };
@@ -115,6 +156,7 @@ export function PlayerPrayerCard({
     let cancelled = false;
     setMosqueLoading(true);
     setMosqueError(false);
+    const t0 = Date.now();
     fetchMosque({ data: { lat: lat as number, lng: lng as number } })
       .then((r) => {
         if (cancelled) return;
@@ -125,6 +167,9 @@ export function PlayerPrayerCard({
           session_id: sessionId,
           outcome: err ? "error" : r.found ? "hit" : "miss",
           distance_m: r.found ? r.distance_m : null,
+          overpass_latency_ms: r.overpass_latency_ms ?? null,
+          cache_source: r.cache_source ?? null,
+          render_latency_ms: Date.now() - t0,
         });
       })
       .catch(() => {
@@ -135,28 +180,37 @@ export function PlayerPrayerCard({
           session_id: sessionId,
           outcome: "error",
           distance_m: null,
+          overpass_latency_ms: null,
+          cache_source: null,
+          render_latency_ms: Date.now() - t0,
         });
       })
-      .finally(() => !cancelled && setMosqueLoading(false));
+      .finally(() => {
+        if (cancelled) return;
+        setMosqueLoading(false);
+        setMosqueAttemptAt(Date.now());
+      });
     return () => {
       cancelled = true;
     };
   }, [fetchMosque, lat, lng, hasCoords, mosqueNonce, sessionId]);
 
   const retryPrayer = useCallback(() => {
+    if (prayerLoading) return;
     setPrayerNonce((n) => {
       const next = n + 1;
       track("prayer_context_retry", { session_id: sessionId, attempt: next });
       return next;
     });
-  }, [sessionId]);
+  }, [sessionId, prayerLoading]);
   const retryMosque = useCallback(() => {
+    if (mosqueLoading) return;
     setMosqueNonce((n) => {
       const next = n + 1;
       track("nearest_mosque_retry", { session_id: sessionId, attempt: next });
       return next;
     });
-  }, [sessionId]);
+  }, [sessionId, mosqueLoading]);
 
   const hasPrayerLine =
     !!prayer?.before_kickoff && !!prayer?.label && !!prayer?.time;
@@ -190,16 +244,31 @@ export function PlayerPrayerCard({
               <Skeleton className="h-3 w-1/2" />
             </div>
           ) : prayerError ? (
-            <div className="flex flex-wrap items-center gap-2 text-mist">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-mist">
               <span>Prayer times unavailable right now.</span>
               <button
                 type="button"
                 onClick={retryPrayer}
-                className="inline-flex items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10"
+                disabled={prayerLoading}
+                aria-busy={prayerLoading}
+                aria-label={
+                  prayerAttemptAt
+                    ? `Retry loading prayer times. Last attempted at ${formatAttempt(prayerAttemptAt)}.`
+                    : "Retry loading prayer times"
+                }
+                className="inline-flex items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <RefreshCw className="h-3 w-3" aria-hidden />
-                Retry
+                <RefreshCw
+                  className={`h-3 w-3 ${prayerLoading ? "animate-spin motion-reduce:animate-none" : ""}`}
+                  aria-hidden
+                />
+                {prayerLoading ? "Retrying…" : "Retry"}
               </button>
+              {prayerAttemptAt ? (
+                <span className="text-[10px] text-indigo-200/70">
+                  Last tried {formatAttempt(prayerAttemptAt)}
+                </span>
+              ) : null}
             </div>
           ) : hasPrayerLine ? (
             <p
@@ -266,11 +335,26 @@ export function PlayerPrayerCard({
                 <button
                   type="button"
                   onClick={retryMosque}
-                  className="inline-flex items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10"
+                  disabled={mosqueLoading}
+                  aria-busy={mosqueLoading}
+                  aria-label={
+                    mosqueAttemptAt
+                      ? `Retry nearest mosque lookup. Last attempted at ${formatAttempt(mosqueAttemptAt)}.`
+                      : "Retry nearest mosque lookup"
+                  }
+                  className="inline-flex items-center gap-1 rounded-full border border-indigo-300/30 px-2 py-0.5 text-[11px] text-indigo-100 hover:bg-indigo-400/10 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <RefreshCw className="h-3 w-3" aria-hidden />
-                  Retry
+                  <RefreshCw
+                    className={`h-3 w-3 ${mosqueLoading ? "animate-spin motion-reduce:animate-none" : ""}`}
+                    aria-hidden
+                  />
+                  {mosqueLoading ? "Retrying…" : "Retry"}
                 </button>
+                {mosqueAttemptAt ? (
+                  <span className="text-[10px] text-indigo-200/70">
+                    Last tried {formatAttempt(mosqueAttemptAt)}
+                  </span>
+                ) : null}
               </div>
             ) : mosque && mosque.found ? (
               <a
