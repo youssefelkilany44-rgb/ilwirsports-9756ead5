@@ -544,7 +544,7 @@ function ProfilePage() {
       <section className="mx-5 mt-4 grid grid-cols-4 gap-2">
         {[
           { l: "Sessions", v: stats?.sessions ?? 0, tone: "emerald" as const, Icon: Calendar },
-          { l: "Hosted", v: stats?.hosted ?? 0, tone: "gold" as const, Icon: Zap },
+          { l: "Hosted ✓", v: stats?.hostedValidated ?? stats?.hosted ?? 0, tone: "gold" as const, Icon: Zap },
           { l: "MVPs", v: stats?.mvps ?? 0, tone: "gold" as const, Icon: Trophy },
           { l: "Salah", v: stats?.prayerDays30 ?? 0, tone: "emerald" as const, Icon: Sparkles },
         ].map(({ l, v, tone, Icon }) => (
