@@ -281,6 +281,7 @@ import { Route as AdminStoreOffersRouteImport } from './routes/admin.store.offer
 import { Route as AdminStoreHomepageRouteImport } from './routes/admin.store.homepage'
 import { Route as AdminStoreCollectionsRouteImport } from './routes/admin.store.collections'
 import { Route as AdminStoreBrainRouteImport } from './routes/admin.store.brain'
+import { Route as AdminStoreBoostsRouteImport } from './routes/admin.store.boosts'
 import { Route as AdminStoreAuditRouteImport } from './routes/admin.store.audit'
 import { Route as AdminStoreAnalyticsRouteImport } from './routes/admin.store.analytics'
 import { Route as AdminNotificationsMonitoringRouteImport } from './routes/admin.notifications.monitoring'
@@ -1743,6 +1744,11 @@ const AdminStoreBrainRoute = AdminStoreBrainRouteImport.update({
   path: '/brain',
   getParentRoute: () => AdminStoreRoute,
 } as any)
+const AdminStoreBoostsRoute = AdminStoreBoostsRouteImport.update({
+  id: '/boosts',
+  path: '/boosts',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
 const AdminStoreAuditRoute = AdminStoreAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
@@ -2393,6 +2399,7 @@ export interface FileRoutesByFullPath {
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
+  '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
@@ -2735,6 +2742,7 @@ export interface FileRoutesByTo {
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
+  '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
@@ -3082,6 +3090,7 @@ export interface FileRoutesById {
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
+  '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
@@ -3429,6 +3438,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/monitoring'
     | '/admin/store/analytics'
     | '/admin/store/audit'
+    | '/admin/store/boosts'
     | '/admin/store/brain'
     | '/admin/store/collections'
     | '/admin/store/homepage'
@@ -3771,6 +3781,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/monitoring'
     | '/admin/store/analytics'
     | '/admin/store/audit'
+    | '/admin/store/boosts'
     | '/admin/store/brain'
     | '/admin/store/collections'
     | '/admin/store/homepage'
@@ -4117,6 +4128,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/monitoring'
     | '/admin/store/analytics'
     | '/admin/store/audit'
+    | '/admin/store/boosts'
     | '/admin/store/brain'
     | '/admin/store/collections'
     | '/admin/store/homepage'
@@ -6305,6 +6317,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoreBrainRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/store/boosts': {
+      id: '/admin/store/boosts'
+      path: '/boosts'
+      fullPath: '/admin/store/boosts'
+      preLoaderRoute: typeof AdminStoreBoostsRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
     '/admin/store/audit': {
       id: '/admin/store/audit'
       path: '/audit'
@@ -7002,6 +7021,7 @@ const AdminStorePreviewRouteWithChildren =
 interface AdminStoreRouteChildren {
   AdminStoreAnalyticsRoute: typeof AdminStoreAnalyticsRoute
   AdminStoreAuditRoute: typeof AdminStoreAuditRoute
+  AdminStoreBoostsRoute: typeof AdminStoreBoostsRoute
   AdminStoreBrainRoute: typeof AdminStoreBrainRoute
   AdminStoreCollectionsRoute: typeof AdminStoreCollectionsRoute
   AdminStoreHomepageRoute: typeof AdminStoreHomepageRoute
@@ -7016,6 +7036,7 @@ interface AdminStoreRouteChildren {
 const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreAnalyticsRoute: AdminStoreAnalyticsRoute,
   AdminStoreAuditRoute: AdminStoreAuditRoute,
+  AdminStoreBoostsRoute: AdminStoreBoostsRoute,
   AdminStoreBrainRoute: AdminStoreBrainRoute,
   AdminStoreCollectionsRoute: AdminStoreCollectionsRoute,
   AdminStoreHomepageRoute: AdminStoreHomepageRoute,
