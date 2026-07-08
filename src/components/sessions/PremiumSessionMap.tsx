@@ -942,6 +942,25 @@ export function PremiumSessionMap(props: Props) {
         <div ref={ref} style={{ height: "100%", width: "100%" }} role="region" aria-label={`Live map for ${title}`} />
         <div className="psm-ambient" aria-hidden />
 
+        {/* Mosque layer toggle (venue marker always visible) */}
+        {hasVenueCoords && mosques.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowMosques((v) => !v)}
+            aria-pressed={showMosques}
+            aria-label={showMosques ? "Hide mosque markers" : "Show mosque markers"}
+            className={`absolute left-3 bottom-3 z-[500] pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] backdrop-blur-md transition active:scale-[0.98] ${
+              showMosques
+                ? "border-gold/40 bg-gold/15 text-gold"
+                : "border-white/15 bg-black/50 text-mist"
+            }`}
+          >
+            <MoonStar className="h-3 w-3" />
+            {showMosques ? "Mosques on" : "Mosques off"}
+          </button>
+        )}
+
+
         {/* Top-right chips */}
         <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-end gap-2">
           {current && wxKind && (
