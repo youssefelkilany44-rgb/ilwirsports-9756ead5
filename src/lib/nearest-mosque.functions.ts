@@ -97,11 +97,40 @@ export const getNearestMosque = createServerFn({ method: "GET" })
     const radius = data.radius_m ?? 3000;
     const key = cacheKey(data.lat, data.lng, radius);
     const now = Date.now();
-    const cached = cache.get(key);
-    if (cached && now - cached.at < cached.ttl) return cached.value;
 
-    // Query nodes + ways tagged as Muslim places of worship (also allow
-    // `religion=islam` typo variant used in some regions).
+    // 1. In-process cache
+    const mem = cache.get(key);
+    if (mem && now - mem.at < mem.ttl) {
+      return { ...mem.value, cache_source: "memory", overpass_latency_ms: null };
+    }
+
+    // 2. Persistent DB cache (shared across worker instances / restarts)
+    let admin:
+      | Awaited<
+          typeof import("@/integrations/supabase/client.server")
+        >["supabaseAdmin"]
+      | null = null;
+    try {
+      const mod = await import("@/integrations/supabase/client.server");
+      admin = mod.supabaseAdmin;
+      const { data: row } = await (admin as any)
+        .from("nearest_mosque_cache")
+        .select("payload, fetched_at, ttl_ms")
+        .eq("cache_key", key)
+        .maybeSingle();
+      if (row) {
+        const ageMs = now - new Date(row.fetched_at as string).getTime();
+        if (ageMs < Number(row.ttl_ms)) {
+          const value = row.payload as NearestMosqueResult;
+          cache.set(key, { at: now, ttl: Number(row.ttl_ms) - ageMs, value });
+          return { ...value, cache_source: "db", overpass_latency_ms: null };
+        }
+      }
+    } catch {
+      // DB unavailable — fall through to Overpass.
+    }
+
+    // 3. Overpass fetch
     const query = `
       [out:json][timeout:10];
       (
@@ -112,6 +141,8 @@ export const getNearestMosque = createServerFn({ method: "GET" })
     `.trim();
 
     let json: { elements?: OverpassElement[] } | null = null;
+    const startedAt = Date.now();
+    let latencyMs = 0;
     try {
       const controller = new AbortController();
       const t = setTimeout(() => controller.abort(), 8000);
@@ -125,12 +156,34 @@ export const getNearestMosque = createServerFn({ method: "GET" })
         signal: controller.signal,
       });
       clearTimeout(t);
+      latencyMs = Date.now() - startedAt;
       if (!res.ok) throw new Error(`overpass ${res.status}`);
       json = await res.json();
     } catch {
-      const miss: NearestMosqueMiss = { found: false, reason: "unavailable" };
-      // Cache misses for a short window so we don't hammer Overpass.
+      latencyMs = Date.now() - startedAt;
+      const miss: NearestMosqueMiss = {
+        found: false,
+        reason: "unavailable",
+        cache_source: "overpass",
+        overpass_latency_ms: latencyMs,
+      };
       cache.set(key, { at: now, ttl: MISS_TTL_MS, value: miss });
+      // Best-effort persist the miss so the next server also sees it.
+      if (admin) {
+        await (admin as any)
+          .from("nearest_mosque_cache")
+          .upsert(
+            {
+              cache_key: key,
+              found: false,
+              payload: miss,
+              fetched_at: new Date(now).toISOString(),
+              ttl_ms: MISS_TTL_MS,
+            },
+            { onConflict: "cache_key" },
+          )
+          .then(() => undefined, () => undefined);
+      }
       return miss;
     }
 
@@ -155,7 +208,29 @@ export const getNearestMosque = createServerFn({ method: "GET" })
       }
     }
 
-    const value: NearestMosqueResult = best ?? { found: false, reason: "no_results" };
-    cache.set(key, { at: now, ttl: value.found ? HIT_TTL_MS : MISS_TTL_MS, value });
+    const base: NearestMosqueResult =
+      best ?? { found: false, reason: "no_results" };
+    const value: NearestMosqueResult = {
+      ...base,
+      cache_source: "overpass",
+      overpass_latency_ms: latencyMs,
+    };
+    const ttl = value.found ? HIT_TTL_MS : MISS_TTL_MS;
+    cache.set(key, { at: now, ttl, value });
+    if (admin) {
+      await (admin as any)
+        .from("nearest_mosque_cache")
+        .upsert(
+          {
+            cache_key: key,
+            found: value.found,
+            payload: value,
+            fetched_at: new Date(now).toISOString(),
+            ttl_ms: ttl,
+          },
+          { onConflict: "cache_key" },
+        )
+        .then(() => undefined, () => undefined);
+    }
     return value;
   });
