@@ -61,13 +61,19 @@ type Experiment = {
 
 export const getStoreBrainInsights = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((data: { weeksAgo?: number } | undefined) => ({
+    weeksAgo: Math.max(0, Math.min(3, Math.floor(data?.weeksAgo ?? 0))),
+  }))
+  .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const since = new Date(Date.now() - 7 * 86400_000).toISOString();
-    const prevSince = new Date(Date.now() - 14 * 86400_000).toISOString();
+    const weeksAgo = data.weeksAgo;
+    const now = Date.now();
+    const windowEnd = new Date(now - weeksAgo * 7 * 86400_000).toISOString();
+    const since = new Date(now - (weeksAgo + 1) * 7 * 86400_000).toISOString();
+    const prevSince = new Date(now - (weeksAgo + 2) * 7 * 86400_000).toISOString();
 
     // --- Money-path (server-decisive) --------------------------------------
     const { data: moneyEvents } = await supabaseAdmin
