@@ -20,6 +20,7 @@ import {
 import { BADGE_LABEL } from "@/lib/store-badges";
 import { getStoreFeedPreview } from "@/lib/store-feed.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
+import { Loader2 } from "lucide-react";
 
 
 export const Route = createFileRoute("/admin/store/settings")({
@@ -118,18 +119,26 @@ function ChannelFeedsPanel() {
                   </a>
                 </div>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                className="shrink-0"
-                onClick={async () => {
-                  const ok = await copyTextWithFallback(url);
-                  if (ok) toast.success(`${f.label} URL copied`);
-                  else toast.error("Copy failed — select and copy manually");
-                }}
-              >
-                Copy URL
-              </Button>
+              <div className="flex shrink-0 gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    const ok = await copyTextWithFallback(url);
+                    if (ok) toast.success(`${f.label} URL copied`);
+                    else toast.error("Copy failed — select and copy manually");
+                  }}
+                >
+                  Copy URL
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  asChild
+                >
+                  <a href={url} target="_blank" rel="noreferrer">Download feed</a>
+                </Button>
+              </div>
             </div>
           );
         })}
@@ -139,33 +148,79 @@ function ChannelFeedsPanel() {
   );
 }
 
+const SKIP_REASON_LABELS: Record<string, string> = {
+  "missing slug/title": "Missing slug or title",
+  "not yet published": "Unpublished / scheduled",
+  "no image": "No image or video poster",
+  "no variants": "Out of stock (no purchasable variants)",
+};
+
+function labelForReason(reason: string) {
+  if (SKIP_REASON_LABELS[reason]) return SKIP_REASON_LABELS[reason];
+  if (reason.startsWith("status=")) {
+    const s = reason.slice("status=".length);
+    if (s === "draft") return "Draft";
+    if (s === "hidden" || s === "archived") return "Hidden / archived";
+    return `Status: ${s}`;
+  }
+  return reason;
+}
+
 function FeedPreview() {
   const previewFn = useServerFn(getStoreFeedPreview);
   const qc = useQueryClient();
+  const SERVER_ENDPOINT = "server fn: getStoreFeedPreview";
   const { data, isLoading, isFetching, error, refetch, dataUpdatedAt } = useQuery({
     queryKey: ["store-feed-preview"],
     queryFn: () => previewFn({ data: { limit: 5 } }),
     staleTime: 60_000,
   });
 
+  const [regenerating, setRegenerating] = useState(false);
   const regenerate = async () => {
-    // Force a fresh server round-trip and update counts immediately.
-    await qc.invalidateQueries({ queryKey: ["store-feed-preview"] });
-    const res = await refetch();
-    if (import.meta.env.DEV) {
-      console.log("[store-feed-preview] regenerated", {
-        included: res.data?.included,
-        skipped: res.data?.skipped,
-        etag: res.data?.etag,
-        lastModified: res.data?.lastModified,
+    setRegenerating(true);
+    try {
+      await qc.invalidateQueries({ queryKey: ["store-feed-preview"] });
+      const res = await refetch();
+      if (import.meta.env.DEV) {
+        console.log("[store-feed-preview] regenerated", {
+          endpoint: SERVER_ENDPOINT,
+          included: res.data?.included,
+          skipped: res.data?.skipped,
+          etag: res.data?.etag,
+          lastModified: res.data?.lastModified,
+          error: res.error,
+        });
+      }
+      if (res.error) {
+        toast.error("Feed regenerate failed", {
+          description: `${SERVER_ENDPOINT} — ${(res.error as any)?.message ?? "unknown error"}`,
+        });
+      } else if (res.data) {
+        toast.success(`Feed refreshed · ${res.data.included} included · ${res.data.skipped} skipped`);
+      }
+    } catch (e: any) {
+      toast.error("Feed regenerate failed", {
+        description: `${SERVER_ENDPOINT} — ${e?.message ?? String(e)}`,
       });
+    } finally {
+      setRegenerating(false);
     }
-    if (res.data) toast.success(`Feed refreshed · ${res.data.included} included`);
   };
+
+  const skipBreakdown = (() => {
+    const counts = new Map<string, number>();
+    for (const s of (data?.skippedSample ?? []) as Array<{ reason: string }>) {
+      counts.set(s.reason, (counts.get(s.reason) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  })();
+
+  const busy = isFetching || regenerating;
 
   return (
     <div className="mt-4 rounded-lg border border-emerald-900/20 bg-black/20 p-3">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div className="text-xs font-semibold uppercase tracking-wide text-emerald-100/70">
           Feed preview
           {dataUpdatedAt ? (
@@ -173,16 +228,26 @@ function FeedPreview() {
               updated {new Date(dataUpdatedAt).toLocaleTimeString()}
             </span>
           ) : null}
+          <div className="mt-0.5 font-normal normal-case text-[10px] text-emerald-100/40">
+            Endpoint: <code>{SERVER_ENDPOINT}</code>
+          </div>
         </div>
-        <Button size="sm" variant="ghost" disabled={isFetching} onClick={regenerate}>
-          {isFetching ? "Refreshing…" : "Regenerate"}
+        <Button size="sm" variant="ghost" disabled={busy} onClick={regenerate}>
+          {busy ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              Regenerating…
+            </span>
+          ) : (
+            "Regenerate"
+          )}
         </Button>
       </div>
       {isLoading ? (
         <div className="mt-2 text-xs text-emerald-100/50">Loading…</div>
       ) : error ? (
         <div className="mt-2 text-xs text-red-300">
-          {(error as any)?.message ?? "Could not load preview"}
+          {SERVER_ENDPOINT} — {(error as any)?.message ?? "Could not load preview"}
         </div>
       ) : data ? (
         <>
@@ -228,10 +293,27 @@ function FeedPreview() {
               </table>
             </div>
           )}
-          {data.skippedSample.length > 0 && (
-            <div className="mt-3 text-[11px] text-emerald-100/50">
-              Skipped sample:{" "}
-              {data.skippedSample.map((s: any) => `${s.id.slice(0, 8)}… (${s.reason})`).join(", ")}
+          {data.skipped > 0 && (
+            <div className="mt-3">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-100/60">
+                Why products were skipped
+              </div>
+              {skipBreakdown.length > 0 ? (
+                <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-emerald-100/70">
+                  {skipBreakdown.map(([reason, count]) => (
+                    <li key={reason} className="rounded bg-emerald-900/20 px-2 py-0.5">
+                      {labelForReason(reason)}: <b className="text-emerald-50">{count}</b>
+                    </li>
+                  ))}
+                  {data.skipped > (data.skippedSample?.length ?? 0) && (
+                    <li className="text-emerald-100/40">
+                      + {data.skipped - (data.skippedSample?.length ?? 0)} more (sample of {data.skippedSample.length} shown)
+                    </li>
+                  )}
+                </ul>
+              ) : (
+                <div className="mt-1 text-[11px] text-emerald-100/50">No sample available.</div>
+              )}
             </div>
           )}
         </>
