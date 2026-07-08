@@ -1176,7 +1176,7 @@ function SessionDetailPageInner() {
         </section>
       )}
 
-      {s.start_at && (
+      {s.start_at && !isHost && (
         <section className="mt-4 px-5">
           <PlayerPrayerCard
             sessionId={sessionId}
