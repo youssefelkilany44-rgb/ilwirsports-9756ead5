@@ -82,6 +82,10 @@ export const ANALYTICS_EVENTS = {
   payment_reply_retry: {
     required: ["session_id", "participant_id", "attempt"],
   },
+  prayer_context_load: { required: ["session_id", "outcome"] },
+  prayer_context_retry: { required: ["session_id", "attempt"] },
+  nearest_mosque_load: { required: ["session_id", "outcome"] },
+  nearest_mosque_retry: { required: ["session_id", "attempt"] },
 } as const satisfies Record<KnownEventName, EventSchema>;
 
 export function validateEvent(
