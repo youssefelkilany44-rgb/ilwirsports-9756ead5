@@ -49,12 +49,16 @@ export interface EventProps {
     session_id: string;
     outcome: "success" | "empty" | "error";
     reason: string | null;
+    render_latency_ms?: number;
   };
   prayer_context_retry: { session_id: string; attempt: number };
   nearest_mosque_load: {
     session_id: string;
     outcome: "hit" | "miss" | "error";
     distance_m: number | null;
+    overpass_latency_ms?: number | null;
+    cache_source?: "memory" | "db" | "overpass" | null;
+    render_latency_ms?: number;
   };
   nearest_mosque_retry: { session_id: string; attempt: number };
 }
