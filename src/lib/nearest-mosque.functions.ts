@@ -87,7 +87,7 @@ export const getNearestMosque = createServerFn({ method: "GET" })
     const key = cacheKey(data.lat, data.lng, radius);
     const now = Date.now();
     const cached = cache.get(key);
-    if (cached && now - cached.at < CACHE_TTL_MS) return cached.value;
+    if (cached && now - cached.at < cached.ttl) return cached.value;
 
     // Query nodes + ways tagged as Muslim places of worship (also allow
     // `religion=islam` typo variant used in some regions).
