@@ -45,7 +45,9 @@ import {
   LayoutDashboard,
   ArrowRight,
   Lock,
+  BadgeCheck,
 } from "lucide-react";
+import { ChampionCelebration } from "@/components/celebrate/ChampionCelebration";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
