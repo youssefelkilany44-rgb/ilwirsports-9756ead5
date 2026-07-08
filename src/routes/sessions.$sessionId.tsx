@@ -1231,6 +1231,12 @@ function SessionDetailPageInner() {
         </section>
       )}
 
+      {s.start_at && (
+        <section className="mt-4 px-5">
+          <PrayerAwareCallout sessionId={sessionId} isHost={isHost} />
+        </section>
+      )}
+
       {s.start_at && !isHost && (
         <section className="mt-4 px-5">
           <PlayerPrayerCard
