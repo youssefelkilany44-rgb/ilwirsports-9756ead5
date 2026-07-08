@@ -61,6 +61,7 @@ import {
   getSessionDetail,
   joinSession,
   leaveSession,
+  markSessionValidationCelebrationSeen,
   redeemSessionInvite,
   requestSessionAccess,
 } from "@/lib/sessions.functions";
