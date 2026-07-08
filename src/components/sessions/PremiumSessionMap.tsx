@@ -497,15 +497,11 @@ export function PremiumSessionMap(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lat, lng]);
 
-  // Geolocation
-  useEffect(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => setUserPos({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => {},
-      { enableHighAccuracy: false, maximumAge: 5 * 60 * 1000, timeout: 5000 },
-    );
-  }, []);
+  // Geolocation is intentionally NOT auto-requested. It only runs when the
+  // user taps the explicit "Use my location" button in the Qibla card, so
+  // the browser prompt is always a conscious choice — never silent.
+
+
 
   // Weather — current + hourly forecast over next 24h
   useEffect(() => {
