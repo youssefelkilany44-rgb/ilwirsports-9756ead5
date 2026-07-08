@@ -906,7 +906,30 @@ function SessionDetailPageInner() {
         onChanged={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
       />
 
+      <ChampionCelebration
+        when={isHost && !!(s as any).is_validated_session}
+        storageKey={`session-validated:${sessionId}`}
+        title="Session validated ✓"
+        subtitle="A real player scanned in. Nice hosting."
+      />
+
+      {isHost && s.status !== "cancelled" && !(s as any).is_validated_session && (
+        <section className="px-5 pt-4">
+          <div
+            role="note"
+            className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-mist"
+          >
+            <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />
+            <p className="leading-snug">
+              <span className="font-semibold text-pearl">Not validated yet.</span>{" "}
+              Get 1 real player scan to validate this session.
+            </p>
+          </div>
+        </section>
+      )}
+
       <ArenaLiveStrip sessionId={sessionId} />
+
 
       {justLeft ? (
         <section className="px-5 pt-4" data-testid="left-session-banner">
