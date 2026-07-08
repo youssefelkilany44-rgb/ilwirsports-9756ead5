@@ -425,14 +425,14 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       else if (sessAddr && sessAddr.trim()) venueName = sessAddr.trim();
     }
     if (typeof lat !== "number" || typeof lng !== "number") {
-      return {
+      return remember({
         prayer: null,
         label: null,
         time: null,
         before_kickoff: false,
         venue_name: venueName,
         reason: "no_coords",
-      };
+      });
     }
 
     const start = new Date(sess.start_at);
