@@ -418,6 +418,35 @@ export function PremiumSessionMap(props: Props) {
       : "idle",
   );
 
+  // Explicit, opt-in GPS source for Qibla. We never auto-use the ambient
+  // geolocation from mount effect for Qibla — user must tap the button, so
+  // the source label ("From your current location" vs "From session venue")
+  // reflects a conscious choice and no silent GPS prompt is issued for Qibla.
+  const [qiblaGpsPos, setQiblaGpsPos] = useState<{ lat: number; lng: number } | null>(null);
+  const [qiblaGpsStatus, setQiblaGpsStatus] = useState<
+    "idle" | "requesting" | "granted" | "denied" | "unsupported"
+  >(() =>
+    typeof navigator === "undefined" || !navigator.geolocation ? "unsupported" : "idle",
+  );
+
+  const requestQiblaGps = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setQiblaGpsStatus("unsupported");
+      return;
+    }
+    setQiblaGpsStatus("requesting");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setQiblaGpsPos({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setQiblaGpsStatus("granted");
+      },
+      () => setQiblaGpsStatus("denied"),
+      { enableHighAccuracy: true, maximumAge: 60 * 1000, timeout: 8000 },
+    );
+  };
+
+
+
   // Lazy-mount map
   useEffect(() => {
     let cancelled = false;
@@ -778,15 +807,20 @@ export function PremiumSessionMap(props: Props) {
   // fixed-speed estimate would fabricate ETA. Distance below is haversine
   // and is labelled as straight-line.
   const driveMin: number | null = null;
-  const qibla = useMemo(() => qiblaBearing({ lat, lng }), [lat, lng]);
-  const qiblaRound = Math.round(qibla);
-  // Great-circle surface distance to the Kaaba (km) using the same
-  // haversine helper already in this file — no new math library.
-  const kaabaKm = useMemo(
-    () => haversineKm({ lat, lng }, MECCA),
-    [lat, lng],
+  // Qibla source of truth: prefer explicit user GPS opt-in; fall back to
+  // session venue coordinates. Origin flows through bearing + Kaaba distance
+  // so DMS and km stay consistent with the label shown to the user.
+  const qiblaOrigin = qiblaGpsPos ?? { lat, lng };
+  const qiblaFromGps = qiblaGpsPos != null;
+  const qibla = useMemo(
+    () => qiblaBearing(qiblaOrigin),
+    [qiblaOrigin.lat, qiblaOrigin.lng],
   );
-  // Human-friendly D°M'S" for the initial bearing.
+  const qiblaRound = Math.round(qibla);
+  const kaabaKm = useMemo(
+    () => haversineKm(qiblaOrigin, MECCA),
+    [qiblaOrigin.lat, qiblaOrigin.lng],
+  );
   const qiblaDMS = useMemo(() => {
     const total = qibla;
     const d = Math.floor(total);
@@ -795,6 +829,7 @@ export function PremiumSessionMap(props: Props) {
     const s = Math.round((mFloat - m) * 60);
     return `${d}° ${m}′ ${s}″`;
   }, [qibla]);
+
 
 
   // Arrow rotation: when we have heading, arrow points to actual Qibla from current facing
@@ -1377,6 +1412,48 @@ export function PremiumSessionMap(props: Props) {
               <div className="mt-0.5 text-[10.5px] text-mist/80">
                 {qiblaDMS} · {Math.round(kaabaKm).toLocaleString()} km to the Kaaba
               </div>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`rounded-full border px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wider ${
+                    qiblaFromGps
+                      ? "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow"
+                      : "border-mist/30 bg-mist/10 text-mist"
+                  }`}
+                  aria-live="polite"
+                >
+                  {qiblaFromGps ? "From your current location" : "From session venue"}
+                </span>
+                {!qiblaFromGps && qiblaGpsStatus !== "unsupported" && (
+                  <button
+                    type="button"
+                    onClick={requestQiblaGps}
+                    disabled={qiblaGpsStatus === "requesting"}
+                    aria-label="Use my current location for Qibla direction"
+                    title="Reads your device GPS on this page only. Nothing is uploaded."
+                    className="min-h-7 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-[2px] text-[9.5px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:opacity-60"
+                  >
+                    {qiblaGpsStatus === "requesting" ? "Locating…" : "Use my location"}
+                  </button>
+                )}
+                {qiblaFromGps && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQiblaGpsPos(null);
+                      setQiblaGpsStatus("idle");
+                    }}
+                    aria-label="Use session venue coordinates for Qibla instead"
+                    className="min-h-7 rounded-full border border-mist/30 bg-transparent px-2 py-[2px] text-[9.5px] font-bold uppercase tracking-wider text-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-mist focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                  >
+                    Use venue
+                  </button>
+                )}
+              </div>
+              {qiblaGpsStatus === "denied" && (
+                <div className="mt-1 text-[10px] leading-snug text-amber-100/80">
+                  Location permission denied — showing Qibla from the session venue instead.
+                </div>
+              )}
               {!orientReady && (
                 <div className="mt-1 text-[10px] leading-snug text-mist/80">
                   {compassStatus === "denied"
@@ -1389,9 +1466,11 @@ export function PremiumSessionMap(props: Props) {
                 </div>
               )}
               <p className="mt-1 text-[10px] leading-snug text-mist/70">
-                Uses the venue's coordinates only. Enabling the compass reads your phone's
-                orientation on this page — nothing is uploaded.
+                {qiblaFromGps
+                  ? "Uses your device GPS on this page only for Qibla direction — nothing is uploaded."
+                  : "Uses the session venue's coordinates. Tap “Use my location” for a Qibla direction from where you are — read on this page only, nothing uploaded."}
               </p>
+
               {hasVenueCoords && (
                 <a
                   href="#session-map"
