@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { announce, auditFocusTrap, validateOverlayZ } from "@/lib/overlay-audit";
 import { useRouter } from "@tanstack/react-router";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
