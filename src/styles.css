@@ -518,13 +518,16 @@
   isolation: isolate;
 }
 
-/* While any PremiumSheet/dialog is open, freeze background Leaflet maps so
-   they don't intercept taps, drags, or wheel-scroll under the overlay. */
-body.modal-open .leaflet-container {
+/* While any PremiumSheet/dialog is open, freeze BACKGROUND Leaflet maps so
+   they don't intercept taps, drags, or wheel-scroll under the overlay.
+   Foreground maps inside a nested-over-PremiumSheet flow (VenuePicker's
+   DropPinPanel / VenueLiveMapCard) must remain fully interactive — those
+   opt out by adding the `.leaflet-active` class to their map container. */
+body.modal-open .leaflet-container:not(.leaflet-active) {
   pointer-events: none !important;
   touch-action: none !important;
 }
-body.modal-open .leaflet-container * {
+body.modal-open .leaflet-container:not(.leaflet-active) * {
   pointer-events: none !important;
   touch-action: none !important;
   overscroll-behavior: contain !important;
