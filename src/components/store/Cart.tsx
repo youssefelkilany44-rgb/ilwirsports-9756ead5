@@ -83,6 +83,7 @@ function normalizeLive(raw: any): NormalizedCart {
         image_url: p?.product_images?.[0]?.url ?? null,
         currency: p?.currency ?? "MYR",
         id: p?.id ?? null,
+        kind: (p?.product_kind as "physical" | "power_up" | undefined) ?? "physical",
       },
       variant: { size: v?.size, color: v?.color },
     };
