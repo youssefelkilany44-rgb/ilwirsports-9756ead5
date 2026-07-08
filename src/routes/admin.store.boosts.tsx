@@ -1,14 +1,28 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { Zap, RefreshCw, Search, Filter, Download, X, ChevronUp, ChevronDown } from "lucide-react";
+import { useMemo } from "react";
+import { toast } from "sonner";
+import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { z } from "zod";
+import { Zap, RefreshCw, Search, Filter, Download, X, ChevronUp, ChevronDown, Loader2 } from "lucide-react";
 import { adminListBoosts, adminGetOrderDetails } from "@/lib/store-boosts.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { downloadCSV } from "@/lib/admin-export";
 
+const searchSchema = z.object({
+  status: fallback(z.string(), "all").default("all"),
+  source: fallback(z.string(), "all").default("all"),
+  q: fallback(z.string(), "").default(""),
+  sortKey: fallback(z.string(), "createdAt").default("createdAt"),
+  sortDir: fallback(z.string(), "desc").default("desc"),
+  page: fallback(z.number().int(), 0).default(0),
+  orderId: fallback(z.string(), "").default(""),
+});
+
 export const Route = createFileRoute("/admin/store/boosts")({
   beforeLoad: ({ location }) => requireAdminSession("admin.store.boosts", location.pathname),
+  validateSearch: zodValidator(searchSchema),
   component: BoostsAdminPage,
 });
 
