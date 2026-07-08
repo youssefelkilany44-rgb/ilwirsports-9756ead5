@@ -1,14 +1,28 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { Zap, RefreshCw, Search, Filter, Download, X, ChevronUp, ChevronDown } from "lucide-react";
+import { useMemo } from "react";
+import { toast } from "sonner";
+import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { z } from "zod";
+import { Zap, RefreshCw, Search, Filter, Download, X, ChevronUp, ChevronDown, Loader2 } from "lucide-react";
 import { adminListBoosts, adminGetOrderDetails } from "@/lib/store-boosts.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { downloadCSV } from "@/lib/admin-export";
 
+const searchSchema = z.object({
+  status: fallback(z.string(), "all").default("all"),
+  source: fallback(z.string(), "all").default("all"),
+  q: fallback(z.string(), "").default(""),
+  sortKey: fallback(z.string(), "createdAt").default("createdAt"),
+  sortDir: fallback(z.string(), "desc").default("desc"),
+  page: fallback(z.number().int(), 0).default(0),
+  orderId: fallback(z.string(), "").default(""),
+});
+
 export const Route = createFileRoute("/admin/store/boosts")({
   beforeLoad: ({ location }) => requireAdminSession("admin.store.boosts", location.pathname),
+  validateSearch: zodValidator(searchSchema),
   component: BoostsAdminPage,
 });
 
@@ -42,13 +56,19 @@ function fmtRemaining(iso: string) {
 
 function BoostsAdminPage() {
   const list = useServerFn(adminListBoosts);
-  const [status, setStatus] = useState<"all" | "active" | "expired">("all");
-  const [source, setSource] = useState<"all" | "store" | "membership">("all");
-  const [q, setQ] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("createdAt");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
-  const [page, setPage] = useState(0);
-  const [openOrderId, setOpenOrderId] = useState<string | null>(null);
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+
+  const status = (search.status as "all" | "active" | "expired") ?? "all";
+  const source = (search.source as "all" | "store" | "membership") ?? "all";
+  const q = search.q ?? "";
+  const sortKey = (search.sortKey as SortKey) ?? "createdAt";
+  const sortDir = (search.sortDir as SortDir) ?? "desc";
+  const page = search.page ?? 0;
+  const openOrderId = search.orderId || null;
+
+  const setSearch = (patch: Record<string, unknown>) =>
+    navigate({ search: (prev: any) => ({ ...prev, ...patch }), replace: true });
 
   const { data, isLoading, error, refetch, isFetching } = useQuery<Row[]>({
     queryKey: ["admin-xp-boosts"],
@@ -71,8 +91,8 @@ function BoostsAdminPage() {
     }
     const dir = sortDir === "asc" ? 1 : -1;
     r = [...r].sort((a, b) => {
-      const av: any = a[sortKey];
-      const bv: any = b[sortKey];
+      const av = a[sortKey] as unknown as string | number | boolean;
+      const bv = b[sortKey] as unknown as string | number | boolean;
       if (av === bv) return 0;
       return av > bv ? dir : -dir;
     });
@@ -87,32 +107,38 @@ function BoostsAdminPage() {
   const expiredCount = (data ?? []).filter((r) => !r.active).length;
 
   const toggleSort = (k: SortKey) => {
-    if (sortKey === k) setSortDir(sortDir === "asc" ? "desc" : "asc");
-    else {
-      setSortKey(k);
-      setSortDir("desc");
-    }
-    setPage(0);
+    if (sortKey === k) setSearch({ sortDir: sortDir === "asc" ? "desc" : "asc", page: 0 });
+    else setSearch({ sortKey: k, sortDir: "desc", page: 0 });
   };
 
   const exportCsv = () => {
-    const header = ["id", "status", "multiplier", "source", "user_id", "order_id", "expires_at", "created_at"];
-    const rows: (string | number)[][] = [header];
-    for (const r of filtered) {
-      rows.push([
-        r.id,
-        r.active ? "active" : "expired",
-        r.multiplier,
-        r.source,
-        r.userId,
-        r.orderId ?? "",
-        r.expiresAt,
-        r.createdAt,
-      ]);
+    if (filtered.length === 0) {
+      toast.error("Nothing to export for the current filters");
+      return;
     }
-    const stamp = new Date().toISOString().slice(0, 10);
-    downloadCSV(`xp-boosts-${status}-${source}-${stamp}.csv`, rows);
+    try {
+      const header = ["id", "status", "multiplier", "source", "user_id", "order_id", "expires_at", "created_at"];
+      const rows: (string | number)[][] = [header];
+      for (const r of paged) {
+        rows.push([
+          r.id,
+          r.active ? "active" : "expired",
+          r.multiplier,
+          r.source,
+          r.userId,
+          r.orderId ?? "",
+          r.expiresAt,
+          r.createdAt,
+        ]);
+      }
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadCSV(`xp-boosts-${status}-${source}-p${currentPage + 1}-${stamp}.csv`, rows);
+      toast.success(`Exported ${paged.length} row${paged.length === 1 ? "" : "s"} (current page)`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Export failed");
+    }
   };
+
 
   return (
     <div className="p-4 md:p-8">
@@ -165,16 +191,13 @@ function BoostsAdminPage() {
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-100/40" />
           <input
             value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPage(0);
-            }}
+            onChange={(e) => setSearch({ q: e.target.value, page: 0 })}
             placeholder="Search user, order, boost id…"
             className="w-72 rounded-md border border-emerald-900/50 bg-black/30 py-1.5 pl-8 pr-3 text-sm text-emerald-50 placeholder:text-emerald-100/40 focus:border-emerald-500/60 focus:outline-none"
           />
         </div>
-        <FilterPill icon={Filter} label="Status" value={status} onChange={(v) => { setStatus(v as any); setPage(0); }} options={["all", "active", "expired"]} />
-        <FilterPill icon={Filter} label="Source" value={source} onChange={(v) => { setSource(v as any); setPage(0); }} options={["all", "store", "membership"]} />
+        <FilterPill icon={Filter} label="Status" value={status} onChange={(v) => setSearch({ status: v, page: 0 })} options={["all", "active", "expired"]} />
+        <FilterPill icon={Filter} label="Source" value={source} onChange={(v) => setSearch({ source: v, page: 0 })} options={["all", "store", "membership"]} />
       </div>
 
       {error ? (
@@ -182,12 +205,14 @@ function BoostsAdminPage() {
           {(error as any)?.message ?? "Failed to load boosts."}
         </div>
       ) : isLoading ? (
-        <div className="rounded-md border border-emerald-900/40 bg-black/20 p-6 text-sm text-emerald-100/60">
-          Loading boosts…
+        <div className="flex items-center gap-2 rounded-md border border-emerald-900/40 bg-black/20 p-6 text-sm text-emerald-100/60">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading boosts…
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-md border border-emerald-900/40 bg-black/20 p-6 text-sm text-emerald-100/60">
-          No boosts match your filters.
+          {(data?.length ?? 0) === 0
+            ? "No XP boosts have been activated yet."
+            : "No boosts match your current filters. Try clearing the search or status/source filters."}
         </div>
       ) : (
         <>
@@ -209,7 +234,7 @@ function BoostsAdminPage() {
                 {paged.map((r) => (
                   <tr
                     key={r.id}
-                    onClick={() => r.orderId && setOpenOrderId(r.orderId)}
+                    onClick={() => r.orderId && setSearch({ orderId: r.orderId })}
                     className={`hover:bg-emerald-900/10 ${r.orderId ? "cursor-pointer" : "cursor-default"}`}
                     title={r.orderId ? "View linked order" : "No linked order"}
                   >
@@ -246,7 +271,7 @@ function BoostsAdminPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                onClick={() => setSearch({ page: Math.max(0, currentPage - 1) })}
                 disabled={currentPage === 0}
                 className="rounded-md border border-emerald-900/50 bg-black/30 px-2.5 py-1 text-emerald-100 hover:border-emerald-500/60 disabled:opacity-40"
               >
@@ -255,7 +280,7 @@ function BoostsAdminPage() {
               <span>Page {currentPage + 1} / {pageCount}</span>
               <button
                 type="button"
-                onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+                onClick={() => setSearch({ page: Math.min(pageCount - 1, currentPage + 1) })}
                 disabled={currentPage >= pageCount - 1}
                 className="rounded-md border border-emerald-900/50 bg-black/30 px-2.5 py-1 text-emerald-100 hover:border-emerald-500/60 disabled:opacity-40"
               >
@@ -266,7 +291,7 @@ function BoostsAdminPage() {
         </>
       )}
 
-      {openOrderId && <OrderDetailsModal orderId={openOrderId} onClose={() => setOpenOrderId(null)} />}
+      {openOrderId && <OrderDetailsModal orderId={openOrderId} onClose={() => setSearch({ orderId: "" })} />}
     </div>
   );
 }
