@@ -255,6 +255,9 @@ function FeedPreview() {
     message?: string;
   } | null>(null);
   const [skippedOpen, setSkippedOpen] = useState(false);
+  const [skipQuery, setSkipQuery] = useState("");
+  const [skipPage, setSkipPage] = useState(0);
+  const SKIP_PAGE_SIZE = 25;
 
   const doRegenerate = async () => {
     setRegenerating(true);
