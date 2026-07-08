@@ -28,6 +28,8 @@ function StoreBrainPanel() {
   const fn = useServerFn(getStoreBrainInsights);
   const qc = useQueryClient();
   const [weeksAgo, setWeeksAgo] = useState(0);
+  const [exporting, setExporting] = useState<null | "json" | "pdf">(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["store-brain-insights", weeksAgo],
     queryFn: () => fn({ data: { weeksAgo } }),
