@@ -562,7 +562,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
             : null;
 
     if (!preferred) {
-      return {
+      return remember({
         prayer: null,
         label: null,
         time: null,
@@ -572,9 +572,9 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
         matched_reminder_window: matchedWindow,
         minutes_until_kickoff: minsUntilKickoff,
         tz: resultDay?.timezone ?? null,
-      };
+      });
     }
-    return {
+    return remember({
       prayer: preferred.key,
       label: preferred.label,
       time: preferred.time,
@@ -584,6 +584,6 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       matched_reminder_window: matchedWindow,
       minutes_until_kickoff: minsUntilKickoff,
       tz: resultDay?.timezone ?? null,
-    };
+    });
   });
 
