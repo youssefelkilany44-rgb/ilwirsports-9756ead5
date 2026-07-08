@@ -286,9 +286,18 @@ export function Cart({ source, mode }: CartProps) {
                 )}
               </div>
               <div className="flex flex-1 flex-col">
-                <p className="font-semibold text-pearl">{it.product.title}</p>
+                <p className="font-semibold text-pearl">
+                  {it.product.title}
+                  {it.product.kind === "power_up" && (
+                    <span className="ml-2 rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-amber-200">
+                      Digital · No shipping
+                    </span>
+                  )}
+                </p>
                 <p className="text-xs text-mist">
-                  {[it.variant.size, it.variant.color].filter(Boolean).join(" / ") || "Default"}
+                  {it.product.kind === "power_up"
+                    ? "Power-Up · activates after payment"
+                    : [it.variant.size, it.variant.color].filter(Boolean).join(" / ") || "Default"}
                 </p>
                 <p className="mt-auto text-sm font-bold text-pearl">
                   {fmt(it.line_cents, currency)}
