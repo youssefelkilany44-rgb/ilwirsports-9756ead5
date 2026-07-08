@@ -109,7 +109,7 @@ export const adminGetOrderDetails = createServerFn({ method: "GET" })
 
     const { data: items } = await supabase
       .from("order_items")
-      .select("id, product_id, quantity, unit_price_cents, title")
+      .select("id, variant_id, quantity, unit_price_cents, product_title, variant_label")
       .eq("order_id", data.orderId);
 
     return {
@@ -127,10 +127,11 @@ export const adminGetOrderDetails = createServerFn({ method: "GET" })
       shippingCity: order.shipping_city,
       items: (items ?? []).map((i: any) => ({
         id: i.id,
-        productId: i.product_id,
+        variantId: i.variant_id,
         quantity: i.quantity,
         unitPriceCents: i.unit_price_cents,
-        title: i.title,
+        productTitle: i.product_title,
+        variantLabel: i.variant_label,
       })),
     };
   });
