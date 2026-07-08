@@ -6,17 +6,24 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   loadFeedItems,
   toGoogleXml,
+  feedMeta,
+  notModifiedResponse,
   FEED_CACHE_HEADERS,
 } from "@/lib/store-feed.server";
 
 export const Route = createFileRoute("/api/public/store-feed/google.xml")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
         const { items } = await loadFeedItems();
+        const { etag, lastModified } = feedMeta(items, "google-xml");
+        const nm = notModifiedResponse(request, etag, lastModified);
+        if (nm) return nm;
         return new Response(toGoogleXml(items), {
           headers: {
             "Content-Type": "application/xml; charset=utf-8",
+            ETag: etag,
+            "Last-Modified": lastModified,
             ...FEED_CACHE_HEADERS,
           },
         });

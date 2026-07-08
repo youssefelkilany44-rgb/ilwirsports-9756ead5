@@ -295,3 +295,71 @@ export function toTikTokCsv(items: FeedItem[]): string {
 export const FEED_CACHE_HEADERS = {
   "Cache-Control": "public, max-age=3600, s-maxage=3600",
 };
+
+/** Fast, dependency-free hash — enough to key ETag on catalog content. */
+function fnv1a(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
+
+/**
+ * Deterministic ETag + Last-Modified derived from the resolved feed items.
+ * Weak ETag so intermediaries may vary transfer encoding (gzip) without
+ * breaking `If-None-Match`.
+ */
+export function feedMeta(items: FeedItem[], variant: string): {
+  etag: string;
+  lastModified: string;
+} {
+  let latest = 0;
+  for (const it of items) {
+    if (it.updatedAt) {
+      const t = Date.parse(it.updatedAt);
+      if (Number.isFinite(t) && t > latest) latest = t;
+    }
+  }
+  const lastModifiedDate = latest > 0 ? new Date(latest) : new Date(0);
+  const sig = `${variant}:${items.length}:${latest}:${fnv1a(
+    items.map((i) => `${i.id}|${i.availability}|${i.price}|${i.imageLink}`).join("\n"),
+  )}`;
+  return {
+    etag: `W/"${fnv1a(sig)}-${items.length}"`,
+    lastModified: lastModifiedDate.toUTCString(),
+  };
+}
+
+/**
+ * Returns a 304 Response when the client's conditional headers match,
+ * otherwise null (caller renders the body). Honors both `If-None-Match`
+ * and `If-Modified-Since`.
+ */
+export function notModifiedResponse(
+  request: Request,
+  etag: string,
+  lastModified: string,
+): Response | null {
+  const inm = request.headers.get("if-none-match");
+  if (inm && inm.split(",").some((t) => t.trim() === etag)) {
+    return new Response(null, {
+      status: 304,
+      headers: { ETag: etag, "Last-Modified": lastModified, ...FEED_CACHE_HEADERS },
+    });
+  }
+  const ims = request.headers.get("if-modified-since");
+  if (ims) {
+    const since = Date.parse(ims);
+    const mod = Date.parse(lastModified);
+    if (Number.isFinite(since) && Number.isFinite(mod) && mod <= since) {
+      return new Response(null, {
+        status: 304,
+        headers: { ETag: etag, "Last-Modified": lastModified, ...FEED_CACHE_HEADERS },
+      });
+    }
+  }
+  return null;
+}
+
