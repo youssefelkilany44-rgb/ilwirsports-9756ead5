@@ -81,6 +81,7 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
       .select("event, mode, amount_cents, currency, created_at")
       .in("event", ["checkout_start", "payment_success"])
       .gte("created_at", since)
+      .lt("created_at", windowEnd)
       .limit(20000);
 
     let checkoutStarts = 0;
@@ -103,6 +104,7 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
       .select("name, props, created_at")
       .in("name", ["product_view", "store_view", "cart_add"])
       .gte("created_at", since)
+      .lt("created_at", windowEnd)
       .limit(20000);
 
     let views = 0;
@@ -156,6 +158,7 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
       )
       .eq("status", "paid")
       .gte("created_at", since)
+      .lt("created_at", windowEnd)
       .limit(2000);
 
     const productAgg = new Map<string, ProductLine>();
