@@ -410,46 +410,71 @@ function StoreBrainPanel() {
 
           {/* Experiments */}
           <section>
-            <h2 className="mb-3 text-xs uppercase tracking-widest text-emerald-200/60">
-              Suggested experiments · drafts for human review
-            </h2>
-            <div className="grid gap-3 md:grid-cols-3">
-              {data.experiments.map((x, i) => (
-                <div
-                  key={i}
-                  className="rounded-2xl border border-emerald-900/40 bg-gradient-to-b from-emerald-500/5 to-black/40 p-4"
-                >
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <h3 className="font-display text-sm font-semibold text-emerald-50">
-                      {x.title}
-                    </h3>
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ${
-                        x.risk === "low"
-                          ? "bg-emerald-500/15 text-emerald-200"
-                          : x.risk === "medium"
-                            ? "bg-amber-500/15 text-amber-200"
-                            : "bg-rose-500/15 text-rose-200"
-                      }`}
-                    >
-                      {x.risk} risk
-                    </span>
-                  </div>
-                  <p className="text-xs text-emerald-100/70">{x.reason}</p>
-                  <p className="mt-2 text-xs text-emerald-100/90">
-                    <span className="text-emerald-200/50">Expected impact:</span>{" "}
-                    {x.expectedImpact}
-                  </p>
-                  <div className="mt-3 rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1 font-mono text-[11px] text-emerald-300">
-                    flag: {x.featureFlagKey}
-                  </div>
-                </div>
-              ))}
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="text-xs uppercase tracking-widest text-emerald-200/60">
+                Suggested experiments · drafts for human review
+              </h2>
+              <button
+                onClick={copyExperiments}
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1 text-[11px] text-emerald-100 hover:bg-black/60"
+              >
+                <Copy className="h-3 w-3" /> Copy all
+              </button>
             </div>
+            {data.experiments.length === 0 ? (
+              <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-4 text-sm text-emerald-100/60">
+                No experiments generated for {weekLabel} — data was too sparse to make a
+                confident suggestion. Try a more recent week.
+              </div>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-3">
+                {data.experiments.map((x, i) => (
+                  <div
+                    key={i}
+                    className="rounded-2xl border border-emerald-900/40 bg-gradient-to-b from-emerald-500/5 to-black/40 p-4"
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <h3 className="font-display text-sm font-semibold text-emerald-50">
+                        {x.title}
+                      </h3>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ${
+                          x.risk === "low"
+                            ? "bg-emerald-500/15 text-emerald-200"
+                            : x.risk === "medium"
+                              ? "bg-amber-500/15 text-amber-200"
+                              : "bg-rose-500/15 text-rose-200"
+                        }`}
+                      >
+                        {x.risk} risk
+                      </span>
+                    </div>
+                    <p className="text-xs text-emerald-100/70">{x.reason}</p>
+                    <p className="mt-2 text-xs text-emerald-100/90">
+                      <span className="text-emerald-200/50">Expected impact:</span>{" "}
+                      {x.expectedImpact}
+                    </p>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <div className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1 font-mono text-[11px] text-emerald-300">
+                        flag: {x.featureFlagKey}
+                      </div>
+                      <button
+                        onClick={() => copyOneExperiment(i)}
+                        className="inline-flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 text-[11px] text-emerald-100 hover:bg-black/60"
+                        aria-label="Copy this experiment"
+                      >
+                        <Copy className="h-3 w-3" /> Copy
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             <p className="mt-3 text-[11px] text-emerald-100/40">
               These are drafts. Nothing is enabled until you review and act.
             </p>
           </section>
+
 
           <footer className="text-[11px] text-emerald-100/40">
             Sources: {data.dataSources.join(" · ")} · generated{" "}
