@@ -6,6 +6,7 @@ import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import type { VenueSocial } from "@/components/sessions/VenueSocialProof";
 import type { VenueBadgeKind } from "@/lib/venues-utils";
+import { formatSessionLocation } from "@/lib/venue-display";
 
 
 type Session = {
