@@ -111,25 +111,43 @@ function StoreBrainPanel() {
     URL.revokeObjectURL(url);
   }
 
-  function exportJson() {
+  async function exportJson() {
     const payload = buildPayload();
     if (!payload) return;
-    const slug = weekLabel.replace(/\s+/g, "-").toLowerCase();
-    download(
-      `store-brain-${slug}-${new Date().toISOString().slice(0, 10)}.json`,
-      new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
-    );
-    toast.success(`Exported JSON for ${weekLabel}`);
+    setExporting("json");
+    try {
+      const slug = weekLabel.replace(/\s+/g, "-").toLowerCase();
+      download(
+        `store-brain-${slug}-${new Date().toISOString().slice(0, 10)}.json`,
+        new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
+      );
+      toast.success(`Exported JSON for ${weekLabel}`);
+    } catch (e: any) {
+      toast.error("Couldn't export JSON", { description: e?.message ?? String(e) });
+    } finally {
+      setExporting(null);
+    }
   }
 
   async function exportPdf() {
     if (!data) return;
+    setExporting("pdf");
+    let jsPDF: any;
+    let autoTable: any;
     try {
-      const [{ default: jsPDF }, autoTableMod] = await Promise.all([
+      const [pdfMod, autoTableMod] = await Promise.all([
         import("jspdf"),
         import("jspdf-autotable"),
       ]);
-      const autoTable = (autoTableMod as any).default ?? autoTableMod;
+      jsPDF = (pdfMod as any).default ?? (pdfMod as any).jsPDF;
+      autoTable = (autoTableMod as any).default ?? autoTableMod;
+      if (!jsPDF) throw new Error("jsPDF module failed to load");
+    } catch (e: any) {
+      toast.error("Couldn't load PDF library", { description: e?.message ?? String(e) });
+      setExporting(null);
+      return;
+    }
+    try {
       const doc = new jsPDF({ unit: "pt", format: "a4" });
       doc.setFontSize(16);
       doc.text(`Store Brain — ${weekLabel}`, 40, 40);
@@ -167,6 +185,8 @@ function StoreBrainPanel() {
       toast.success(`Exported PDF for ${weekLabel}`);
     } catch (e: any) {
       toast.error("Couldn't export PDF", { description: e?.message ?? String(e) });
+    } finally {
+      setExporting(null);
     }
   }
 
