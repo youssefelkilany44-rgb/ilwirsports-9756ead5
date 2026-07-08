@@ -30,6 +30,7 @@ import {
   CalendarClock,
   Zap,
   Settings,
+  Brain,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
@@ -41,6 +42,7 @@ const TABS = [
   { to: "/admin/store/preview", label: "Preview", icon: Sparkles },
   { to: "/admin/store/offers", label: "Offers", icon: Zap },
   { to: "/admin/store/analytics", label: "Analytics", icon: LineChart },
+  { to: "/admin/store/brain", label: "Brain", icon: Brain },
   { to: "/admin/store/versions", label: "Versions", icon: History },
   { to: "/admin/store/audit", label: "Audit", icon: ScrollText },
   { to: "/admin/store/settings", label: "Settings", icon: Settings },
