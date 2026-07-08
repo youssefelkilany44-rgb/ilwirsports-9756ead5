@@ -409,9 +409,28 @@ function PremiumSessionCardImpl({
   const fee = (s.fee_cents ?? 0) > 0
     ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)}`
     : "Free";
-  const rawVenueName = s.venue_name?.trim() || s.venue_address?.split(",")[0]?.trim() || "";
-  const hasAnyLocation = Boolean(rawVenueName || s.city?.trim());
-  const venueName = rawVenueName || (s.city?.trim() ? (s.city as string).trim() : "Location not available");
+  // Location display: prefer full venue_address (most descriptive), else
+  // fall back to venue_name + city (deduped), else city alone. Never clip
+  // long addresses — the row wraps to two lines with a stable min-height.
+  const trimmedAddress = s.venue_address?.trim() || "";
+  const trimmedName = s.venue_name?.trim() || "";
+  const trimmedCity = s.city?.trim() || "";
+  const cityAlreadyIn = (text: string) =>
+    !!trimmedCity && text.toLowerCase().includes(trimmedCity.toLowerCase());
+  let primaryLocation = "";
+  let secondaryLocation = "";
+  if (trimmedAddress) {
+    primaryLocation = trimmedAddress;
+    // Address usually already contains city; only append when missing.
+    if (trimmedCity && !cityAlreadyIn(trimmedAddress)) secondaryLocation = trimmedCity;
+  } else if (trimmedName) {
+    primaryLocation = trimmedName;
+    if (trimmedCity && !cityAlreadyIn(trimmedName)) secondaryLocation = trimmedCity;
+  } else if (trimmedCity) {
+    primaryLocation = trimmedCity;
+  }
+  const hasAnyLocation = Boolean(primaryLocation);
+  const venueName = primaryLocation || "Location not available";
 
   // Slots-left pill tone shifts as the session fills.
   const slotsTone = full
@@ -619,14 +638,14 @@ function PremiumSessionCardImpl({
               {s.sports?.name ?? "Sport"}
             </span>
             <span
-              className="inline-flex min-w-0 items-center gap-1"
-              aria-label={`Location ${venueName}${s.city && rawVenueName ? `, ${s.city}` : ""}`}
-              title={`${venueName}${s.city && rawVenueName ? ` · ${s.city}` : ""}`}
+              className="inline-flex min-w-0 items-start gap-1 min-h-[1.25rem]"
+              aria-label={`Location ${venueName}${secondaryLocation ? `, ${secondaryLocation}` : ""}`}
+              title={`${venueName}${secondaryLocation ? ` · ${secondaryLocation}` : ""}`}
             >
-              <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
-              <span className={cn("min-w-0 truncate font-medium", hasAnyLocation ? "text-pearl/90" : "italic text-mist/70")}>
+              <MapPin className="mt-[2px] h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
+              <span className={cn("min-w-0 line-clamp-2 break-words font-medium", hasAnyLocation ? "text-pearl/90" : "italic text-mist/70")}>
                 {venueName}
-                {s.city && rawVenueName ? <span className="text-mist/70"> · {s.city}</span> : null}
+                {secondaryLocation ? <span className="text-mist/70"> · {secondaryLocation}</span> : null}
               </span>
               {s.venue_badge ? (
                 <VenueBadgeChip kind={s.venue_badge} className="ml-1 shrink-0" />
