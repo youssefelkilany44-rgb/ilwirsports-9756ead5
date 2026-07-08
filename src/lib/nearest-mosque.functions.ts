@@ -45,6 +45,30 @@ const HIT_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const MISS_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const cache = new Map<string, { at: number; ttl: number; value: NearestMosqueResult }>();
 
+// --- Rate limiting + backoff for Overpass ---------------------------------
+// Overpass is a shared free API; hammering it triggers 429/504. We use a
+// simple token bucket (max 1 concurrent request, 1 req / 1.5s sustained)
+// plus in-flight de-duplication so bursts of identical lookups collapse.
+const RATE_INTERVAL_MS = 1500;
+const MAX_RETRIES = 2;
+let lastOverpassAt = 0;
+let overpassChain: Promise<unknown> = Promise.resolve();
+const inflight = new Map<string, Promise<NearestMosqueResult>>();
+
+function scheduleOverpass<T>(fn: () => Promise<T>): Promise<T> {
+  const run = overpassChain.then(async () => {
+    const wait = Math.max(0, RATE_INTERVAL_MS - (Date.now() - lastOverpassAt));
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try {
+      return await fn();
+    } finally {
+      lastOverpassAt = Date.now();
+    }
+  });
+  overpassChain = run.catch(() => undefined);
+  return run;
+}
+
 function cacheKey(lat: number, lng: number, radiusM: number): string {
   return `${lat.toFixed(3)}:${lng.toFixed(3)}:${radiusM}`;
 }
@@ -104,6 +128,26 @@ export const getNearestMosque = createServerFn({ method: "GET" })
       return { ...mem.value, cache_source: "memory", overpass_latency_ms: null };
     }
 
+    // De-duplicate concurrent identical lookups.
+    const pending = inflight.get(key);
+    if (pending) return pending;
+    const p = runLookup(data.lat, data.lng, radius, key, now).finally(() =>
+      inflight.delete(key),
+    );
+    inflight.set(key, p);
+    return p;
+  });
+
+async function runLookup(
+  lat: number,
+  lng: number,
+  radius: number,
+  key: string,
+  now: number,
+): Promise<NearestMosqueResult> {
+  const data = { lat, lng };
+
+
     // 2. Persistent DB cache (shared across worker instances / restarts)
     let admin:
       | Awaited<
@@ -144,22 +188,42 @@ export const getNearestMosque = createServerFn({ method: "GET" })
     const startedAt = Date.now();
     let latencyMs = 0;
     try {
-      const controller = new AbortController();
-      const t = setTimeout(() => controller.abort(), 8000);
-      const res = await fetch("https://overpass-api.de/api/interpreter", {
-        method: "POST",
-        headers: {
-          "content-type": "application/x-www-form-urlencoded",
-          "user-agent": "ilwir-sports/1.0 (mosque lookup)",
-        },
-        body: `data=${encodeURIComponent(query)}`,
-        signal: controller.signal,
+      json = await scheduleOverpass(async () => {
+        let lastErr: unknown = null;
+        for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+          const controller = new AbortController();
+          const t = setTimeout(() => controller.abort(), 8000);
+          try {
+            const res = await fetch("https://overpass-api.de/api/interpreter", {
+              method: "POST",
+              headers: {
+                "content-type": "application/x-www-form-urlencoded",
+                "user-agent": "ilwir-sports/1.0 (mosque lookup)",
+              },
+              body: `data=${encodeURIComponent(query)}`,
+              signal: controller.signal,
+            });
+            clearTimeout(t);
+            if (res.status === 429 || res.status === 504 || res.status === 503) {
+              throw new Error(`overpass ${res.status}`);
+            }
+            if (!res.ok) throw new Error(`overpass ${res.status}`);
+            return (await res.json()) as { elements?: OverpassElement[] };
+          } catch (err) {
+            clearTimeout(t);
+            lastErr = err;
+            if (attempt < MAX_RETRIES) {
+              const backoff = 800 * Math.pow(2, attempt) + Math.random() * 400;
+              await new Promise((r) => setTimeout(r, backoff));
+              continue;
+            }
+          }
+        }
+        throw lastErr ?? new Error("overpass failed");
       });
-      clearTimeout(t);
       latencyMs = Date.now() - startedAt;
-      if (!res.ok) throw new Error(`overpass ${res.status}`);
-      json = await res.json();
     } catch {
+
       latencyMs = Date.now() - startedAt;
       const miss: NearestMosqueMiss = {
         found: false,
@@ -233,4 +297,6 @@ export const getNearestMosque = createServerFn({ method: "GET" })
         .then(() => undefined, () => undefined);
     }
     return value;
-  });
+}
+
+
