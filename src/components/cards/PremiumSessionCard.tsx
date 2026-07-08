@@ -409,7 +409,9 @@ function PremiumSessionCardImpl({
   const fee = (s.fee_cents ?? 0) > 0
     ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)}`
     : "Free";
-  const venueName = s.venue_name?.trim() || s.venue_address?.split(",")[0]?.trim() || "Venue TBD";
+  const rawVenueName = s.venue_name?.trim() || s.venue_address?.split(",")[0]?.trim() || "";
+  const hasAnyLocation = Boolean(rawVenueName || s.city?.trim());
+  const venueName = rawVenueName || (s.city?.trim() ? (s.city as string).trim() : "Location not available");
 
   // Slots-left pill tone shifts as the session fills.
   const slotsTone = full
@@ -618,13 +620,13 @@ function PremiumSessionCardImpl({
             </span>
             <span
               className="inline-flex min-w-0 items-center gap-1"
-              aria-label={`Location ${venueName}${s.city ? `, ${s.city}` : ""}`}
-              title={`${venueName}${s.city ? ` · ${s.city}` : ""}`}
+              aria-label={`Location ${venueName}${s.city && rawVenueName ? `, ${s.city}` : ""}`}
+              title={`${venueName}${s.city && rawVenueName ? ` · ${s.city}` : ""}`}
             >
               <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
-              <span className="min-w-0 truncate font-medium text-pearl/90">
+              <span className={cn("min-w-0 truncate font-medium", hasAnyLocation ? "text-pearl/90" : "italic text-mist/70")}>
                 {venueName}
-                {s.city ? <span className="text-mist/70"> · {s.city}</span> : null}
+                {s.city && rawVenueName ? <span className="text-mist/70"> · {s.city}</span> : null}
               </span>
               {s.venue_badge ? (
                 <VenueBadgeChip kind={s.venue_badge} className="ml-1 shrink-0" />

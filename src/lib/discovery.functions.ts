@@ -30,7 +30,7 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
         supabase
           .from("sessions")
           .select(
-            "id,title,venue_name,venue_address,start_at,capacity,fee_cents,currency,status,sport_id,lat,lng,min_skill,play_format,joins_locked,visibility,access,venue_type,sports(name,slug)",
+            "id,title,venue_name,venue_address,city,start_at,capacity,fee_cents,currency,status,sport_id,host_id,lat,lng,min_skill,play_format,joins_locked,visibility,access,venue_type,sports(name,slug)",
           )
           .gte("start_at", nowIso)
           .lte("start_at", monthIso)
@@ -55,8 +55,43 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
           .gte("prayer_date", sevenDaysAgo),
       ]);
 
-    const sessions = sessionsRes.data ?? [];
-    const sessionIds = sessions.map((s: any) => s.id);
+    const rawSessions = sessionsRes.data ?? [];
+    const sessionIds = rawSessions.map((s: any) => s.id);
+
+    // Enrich session rows with host display info so Home "Recommended For You"
+    // / AI-picks cards render the same host row (name, tier, verified tick) as
+    // the sessions list. Presentation-only — no ranking changes.
+    const hostIds = Array.from(
+      new Set(rawSessions.map((s: any) => s?.host_id).filter(Boolean)),
+    ) as string[];
+    const hostMap: Record<
+      string,
+      { name: string | null; avatar: string | null; tier: string | null; verified: boolean }
+    > = {};
+    if (hostIds.length) {
+      const { data: hostRows } = await supabase
+        .from("profiles")
+        .select("id,display_name,username,avatar_url,display_tier,is_verified")
+        .in("id", hostIds);
+      for (const p of hostRows ?? []) {
+        hostMap[(p as any).id] = {
+          name: (p as any).display_name ?? (p as any).username ?? null,
+          avatar: (p as any).avatar_url ?? null,
+          tier: (p as any).display_tier ?? null,
+          verified: !!(p as any).is_verified,
+        };
+      }
+    }
+    const sessions = rawSessions.map((s: any) => {
+      const h = s?.host_id ? hostMap[s.host_id] : null;
+      return {
+        ...s,
+        host_name: h?.name ?? null,
+        host_avatar_url: h?.avatar ?? null,
+        host_tier: h?.tier ?? null,
+        host_is_verified: h?.verified ?? false,
+      };
+    });
 
     const followIds = new Set<string>(
       (followsRes.data ?? []).map((r: any) => r.followed_id),
