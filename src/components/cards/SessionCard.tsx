@@ -27,6 +27,8 @@ type Session = {
   venue_social?: VenueSocial;
   venue_id?: string;
   is_golden?: boolean;
+  is_validated_session?: boolean | null;
+  validated_attendance_count?: number | null;
 };
 
 function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean }) {
