@@ -61,6 +61,11 @@ export interface EventProps {
     render_latency_ms?: number;
   };
   nearest_mosque_retry: { session_id: string; attempt: number };
+  session_validated_first_time: {
+    session_id: string;
+    user_id: string;
+    validated_attendance_count?: number;
+  };
 }
 
 export type KnownEventName = keyof EventProps;
@@ -90,6 +95,7 @@ export const ANALYTICS_EVENTS = {
   prayer_context_retry: { required: ["session_id", "attempt"] },
   nearest_mosque_load: { required: ["session_id", "outcome"] },
   nearest_mosque_retry: { required: ["session_id", "attempt"] },
+  session_validated_first_time: { required: ["session_id", "user_id"] },
 } as const satisfies Record<KnownEventName, EventSchema>;
 
 export function validateEvent(

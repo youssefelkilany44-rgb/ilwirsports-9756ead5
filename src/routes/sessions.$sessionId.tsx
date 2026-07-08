@@ -918,7 +918,18 @@ function SessionDetailPageInner() {
         title="Session validated ✓"
         subtitle="A real player scanned in. Nice hosting."
         onShown={() => {
-          void markCelebrationSeen({ data: { session_id: sessionId } }).catch(() => {});
+          void markCelebrationSeen({ data: { session_id: sessionId } })
+            .then((res: any) => {
+              if (res?.ok && res?.first_time) {
+                track("session_validated_first_time", {
+                  session_id: sessionId,
+                  user_id: (s as any).host_id ?? "",
+                  validated_attendance_count:
+                    (s as any).validated_attendance_count ?? 1,
+                });
+              }
+            })
+            .catch(() => {});
         }}
       />
 
