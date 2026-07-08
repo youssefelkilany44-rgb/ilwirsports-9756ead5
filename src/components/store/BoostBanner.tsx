@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Zap } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -6,17 +6,20 @@ import { getMyActiveBoost } from "@/lib/store-boosts.functions";
 
 function formatRemaining(ms: number) {
   if (ms <= 0) return "expired";
-  const totalMin = Math.floor(ms / 60000);
-  const days = Math.floor(totalMin / (60 * 24));
-  const hours = Math.floor((totalMin % (60 * 24)) / 60);
-  const mins = totalMin % 60;
+  const totalSec = Math.floor(ms / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
   if (days > 0) return `${days}d ${hours}h left`;
   if (hours > 0) return `${hours}h ${mins}m left`;
-  return `${mins}m left`;
+  if (mins > 0) return `${mins}m ${secs}s left`;
+  return `${secs}s left`;
 }
 
 export function BoostBanner({ className = "" }: { className?: string }) {
   const fn = useServerFn(getMyActiveBoost);
+  const qc = useQueryClient();
   const { data } = useQuery({
     queryKey: ["my-active-boost"],
     queryFn: () => fn(),
@@ -27,24 +30,37 @@ export function BoostBanner({ className = "" }: { className?: string }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!data) return;
-    const t = setInterval(() => setNow(Date.now()), 60_000);
+    const expiresAt = new Date(data.expiresAt).getTime();
+    const t = setInterval(() => {
+      const n = Date.now();
+      setNow(n);
+      if (n >= expiresAt) {
+        clearInterval(t);
+        qc.invalidateQueries({ queryKey: ["my-active-boost"] });
+      }
+    }, 1000);
     return () => clearInterval(t);
-  }, [data]);
+  }, [data, qc]);
 
   if (!data) return null;
   const remaining = Math.max(0, new Date(data.expiresAt).getTime() - now);
   if (remaining <= 0) return null;
 
+  const sourceLabel = data.source === "membership" ? "Membership" : "Store";
+
   return (
     <div
       className={`flex items-center gap-2 rounded-full border border-amber-400/40 bg-gradient-to-r from-amber-500/20 to-yellow-500/10 px-3 py-1.5 text-xs text-amber-100 shadow-[0_0_20px_rgba(251,191,36,0.25)] ${className}`}
-      aria-label={`XP boosted ${data.multiplier}x`}
+      aria-label={`XP boosted ${data.multiplier}x from ${sourceLabel}`}
     >
       <Zap className="h-3.5 w-3.5 text-amber-300" />
       <span className="font-display font-semibold tracking-widest">
         BOOSTED x{data.multiplier}
       </span>
       <span className="text-amber-100/80">· {formatRemaining(remaining)}</span>
+      <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-amber-200/90">
+        {sourceLabel}
+      </span>
     </div>
   );
 }
