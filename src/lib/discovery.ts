@@ -13,17 +13,26 @@ export type DiscoverySession = {
   title?: string | null;
   venue_name?: string | null;
   venue_address?: string | null;
+  city?: string | null;
   start_at: string;
   capacity?: number | null;
   fee_cents?: number | null;
   currency?: string | null;
   status?: string | null;
   sport_id?: string | null;
+  host_id?: string | null;
   lat?: number | null;
   lng?: number | null;
   min_skill?: string | null;
   play_format?: string | null;
   sports?: { name?: string | null; slug?: string | null } | null;
+  // Presentation-only enrichments attached by the discovery/home server fns
+  // and (client-side) haversine. Optional so pure builders don't require them.
+  host_name?: string | null;
+  host_avatar_url?: string | null;
+  host_tier?: string | null;
+  host_is_verified?: boolean | null;
+  distance_km?: number | null;
 };
 
 export type UserSportPrefs = {
