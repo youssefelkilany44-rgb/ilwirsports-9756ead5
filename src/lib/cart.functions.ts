@@ -101,6 +101,7 @@ export const getCart = createServerFn({ method: "GET" })
       bundle_id,
       signup_discount,
       signup_pct,
+      all_digital: allDigital,
     };
   });
 
