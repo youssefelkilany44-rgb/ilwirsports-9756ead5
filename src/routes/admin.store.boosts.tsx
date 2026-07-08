@@ -234,7 +234,7 @@ function BoostsAdminPage() {
                 {paged.map((r) => (
                   <tr
                     key={r.id}
-                    onClick={() => r.orderId && setOpenOrderId(r.orderId)}
+                    onClick={() => r.orderId && setSearch({ orderId: r.orderId })}
                     className={`hover:bg-emerald-900/10 ${r.orderId ? "cursor-pointer" : "cursor-default"}`}
                     title={r.orderId ? "View linked order" : "No linked order"}
                   >
@@ -271,7 +271,7 @@ function BoostsAdminPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                onClick={() => setSearch({ page: Math.max(0, currentPage - 1) })}
                 disabled={currentPage === 0}
                 className="rounded-md border border-emerald-900/50 bg-black/30 px-2.5 py-1 text-emerald-100 hover:border-emerald-500/60 disabled:opacity-40"
               >
@@ -280,7 +280,7 @@ function BoostsAdminPage() {
               <span>Page {currentPage + 1} / {pageCount}</span>
               <button
                 type="button"
-                onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+                onClick={() => setSearch({ page: Math.min(pageCount - 1, currentPage + 1) })}
                 disabled={currentPage >= pageCount - 1}
                 className="rounded-md border border-emerald-900/50 bg-black/30 px-2.5 py-1 text-emerald-100 hover:border-emerald-500/60 disabled:opacity-40"
               >
@@ -291,7 +291,7 @@ function BoostsAdminPage() {
         </>
       )}
 
-      {openOrderId && <OrderDetailsModal orderId={openOrderId} onClose={() => setOpenOrderId(null)} />}
+      {openOrderId && <OrderDetailsModal orderId={openOrderId} onClose={() => setSearch({ orderId: "" })} />}
     </div>
   );
 }
