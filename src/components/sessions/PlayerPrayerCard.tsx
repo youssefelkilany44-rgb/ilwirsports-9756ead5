@@ -27,6 +27,7 @@ import {
   type NearestMosqueResult,
 } from "@/lib/nearest-mosque.functions";
 import { to12h, tzShortName } from "@/lib/prayer-next";
+import { track } from "@/lib/analytics";
 
 function formatDistance(m: number): string {
   if (m < 950) return `${m} m away`;
