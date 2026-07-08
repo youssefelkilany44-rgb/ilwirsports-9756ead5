@@ -801,7 +801,7 @@ export function PremiumSessionMap(props: Props) {
   };
 
   // Derived
-  const dist = userPos ? haversineKm(userPos, { lat, lng }) : null;
+  const dist = qiblaGpsPos ? haversineKm(qiblaGpsPos, { lat, lng }) : null;
   // Drive-time intentionally removed — no routing provider is wired, so a
   // fixed-speed estimate would fabricate ETA. Distance below is haversine
   // and is labelled as straight-line.
