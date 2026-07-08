@@ -410,6 +410,13 @@ export function PremiumSessionMap(props: Props) {
   // Device heading (for live compass). Falls back to bearing-from-north.
   const [heading, setHeading] = useState<number | null>(null);
   const [orientReady, setOrientReady] = useState(false);
+  const [compassStatus, setCompassStatus] = useState<
+    "idle" | "unsupported" | "denied" | "unavailable"
+  >(() =>
+    typeof window === "undefined" || typeof DeviceOrientationEvent === "undefined"
+      ? "unsupported"
+      : "idle",
+  );
 
   // Lazy-mount map
   useEffect(() => {
@@ -719,17 +726,29 @@ export function PremiumSessionMap(props: Props) {
 
   const enableCompass = async () => {
     try {
-      const anyDOE = (typeof DeviceOrientationEvent !== "undefined" ? (DeviceOrientationEvent as any) : null);
-      if (anyDOE && typeof anyDOE.requestPermission === "function") {
-        const res = await anyDOE.requestPermission();
-        if (res !== "granted") return;
+      const anyDOE =
+        typeof DeviceOrientationEvent !== "undefined"
+          ? (DeviceOrientationEvent as any)
+          : null;
+      if (!anyDOE || typeof window === "undefined") {
+        setCompassStatus("unsupported");
+        return;
       }
+      if (typeof anyDOE.requestPermission === "function") {
+        const res = await anyDOE.requestPermission();
+        if (res !== "granted") {
+          setCompassStatus("denied");
+          return;
+        }
+      }
+      let receivedAny = false;
       const handler = (ev: DeviceOrientationEvent) => {
         const anyEv = ev as any;
         let h: number | null = null;
         if (typeof anyEv.webkitCompassHeading === "number") h = anyEv.webkitCompassHeading;
         else if (typeof ev.alpha === "number") h = 360 - ev.alpha;
         if (h == null || Number.isNaN(h)) return;
+        receivedAny = true;
         h = ((h % 360) + 360) % 360;
         setHeading((prev) => {
           if (prev == null) return h!;
@@ -739,10 +758,18 @@ export function PremiumSessionMap(props: Props) {
           return ((prev + delta * 0.18) + 360) % 360;
         });
         setOrientReady(true);
+        setCompassStatus("idle");
       };
       window.addEventListener("deviceorientationabsolute" as any, handler as any, true);
       window.addEventListener("deviceorientation", handler as any, true);
-    } catch { /* silent */ }
+      // If we never receive an orientation event, mark unavailable so the
+      // Approximate rationale explains why the arrow isn't live.
+      window.setTimeout(() => {
+        if (!receivedAny) setCompassStatus("unavailable");
+      }, 2500);
+    } catch {
+      setCompassStatus("denied");
+    }
   };
 
   // Derived
@@ -1352,22 +1379,40 @@ export function PremiumSessionMap(props: Props) {
               </div>
               {!orientReady && (
                 <div className="mt-1 text-[10px] leading-snug text-mist/80">
-                  Approximate direction — face {cardinal}, or tap “Enable compass” for live guidance. Compass accuracy varies by device.
+                  {compassStatus === "denied"
+                    ? `Compass permission denied — showing approximate direction. Face ${cardinal}. You can re-enable in your browser settings.`
+                    : compassStatus === "unsupported"
+                      ? `This device / browser has no compass — showing approximate direction. Face ${cardinal}.`
+                      : compassStatus === "unavailable"
+                        ? `Compass didn't return a reading — showing approximate direction. Face ${cardinal}. Try moving away from magnets/metal.`
+                        : `Approximate direction — face ${cardinal}, or tap “Enable compass” for live guidance. Compass accuracy varies by device.`}
                 </div>
               )}
               <p className="mt-1 text-[10px] leading-snug text-mist/70">
                 Uses the venue's coordinates only. Enabling the compass reads your phone's
                 orientation on this page — nothing is uploaded.
               </p>
-              {hasVenueCoords && mosques.length > 0 && (
+              {hasVenueCoords && (
                 <a
                   href="#session-map"
+                  aria-label={
+                    mosquesLoading
+                      ? "Scroll to the session map while nearby mosques load"
+                      : mosques.length > 0
+                        ? `Scroll to the session map to see ${mosques.length} nearby mosque markers`
+                        : "Scroll to the session map — no nearby mosque markers found yet"
+                  }
                   className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-semibold text-gold underline-offset-2 hover:underline focus:outline-none focus-visible:underline"
                 >
                   <MoonStar className="h-3 w-3" aria-hidden />
-                  See {mosques.length} nearby mosque{mosques.length === 1 ? "" : "s"} on the map
+                  {mosquesLoading
+                    ? "Loading nearby mosques — see on map"
+                    : mosques.length > 0
+                      ? `See ${mosques.length} nearby mosque${mosques.length === 1 ? "" : "s"} on the map`
+                      : "No nearby mosque markers yet — open the map"}
                 </a>
               )}
+
 
             </div>
           </div>
