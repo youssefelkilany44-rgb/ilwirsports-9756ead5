@@ -346,12 +346,37 @@ export interface VenuePrayerContext {
  * falls within the 6h window BEFORE kickoff at the session's venue. Used
  * for prayer-aware reminder copy and the session-detail prayer banner.
  */
+// In-process cache for venue prayer context. The upstream provider
+// (Aladhan / JAKIM / MUIS composer) is deterministic per (lat,lng,day),
+// so repeat views of the same session within a short window can reuse
+// the previous computation. Separate TTLs so a transient provider
+// outage clears quickly while good data stays warm.
+const PRAYER_HIT_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const PRAYER_MISS_TTL_MS = 60 * 1000; // 60 seconds
+const prayerCache = new Map<
+  string,
+  { at: number; ttl: number; value: VenuePrayerContext }
+>();
+
 export const getVenuePrayerContext = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { session_id: string }) =>
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }): Promise<VenuePrayerContext> => {
+    const cacheKey = data.session_id;
+    const now = Date.now();
+    const cached = prayerCache.get(cacheKey);
+    if (cached && now - cached.at < cached.ttl) return cached.value;
+    const remember = (v: VenuePrayerContext): VenuePrayerContext => {
+      const good = v.before_kickoff && !!v.time && !v.reason;
+      prayerCache.set(cacheKey, {
+        at: now,
+        ttl: good ? PRAYER_HIT_TTL_MS : PRAYER_MISS_TTL_MS,
+        value: v,
+      });
+      return v;
+    };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
 
