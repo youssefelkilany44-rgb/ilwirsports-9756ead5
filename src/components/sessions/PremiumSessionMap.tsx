@@ -807,15 +807,20 @@ export function PremiumSessionMap(props: Props) {
   // fixed-speed estimate would fabricate ETA. Distance below is haversine
   // and is labelled as straight-line.
   const driveMin: number | null = null;
-  const qibla = useMemo(() => qiblaBearing({ lat, lng }), [lat, lng]);
-  const qiblaRound = Math.round(qibla);
-  // Great-circle surface distance to the Kaaba (km) using the same
-  // haversine helper already in this file — no new math library.
-  const kaabaKm = useMemo(
-    () => haversineKm({ lat, lng }, MECCA),
-    [lat, lng],
+  // Qibla source of truth: prefer explicit user GPS opt-in; fall back to
+  // session venue coordinates. Origin flows through bearing + Kaaba distance
+  // so DMS and km stay consistent with the label shown to the user.
+  const qiblaOrigin = qiblaGpsPos ?? { lat, lng };
+  const qiblaFromGps = qiblaGpsPos != null;
+  const qibla = useMemo(
+    () => qiblaBearing(qiblaOrigin),
+    [qiblaOrigin.lat, qiblaOrigin.lng],
   );
-  // Human-friendly D°M'S" for the initial bearing.
+  const qiblaRound = Math.round(qibla);
+  const kaabaKm = useMemo(
+    () => haversineKm(qiblaOrigin, MECCA),
+    [qiblaOrigin.lat, qiblaOrigin.lng],
+  );
   const qiblaDMS = useMemo(() => {
     const total = qibla;
     const d = Math.floor(total);
@@ -824,6 +829,7 @@ export function PremiumSessionMap(props: Props) {
     const s = Math.round((mFloat - m) * 60);
     return `${d}° ${m}′ ${s}″`;
   }, [qibla]);
+
 
 
   // Arrow rotation: when we have heading, arrow points to actual Qibla from current facing
