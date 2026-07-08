@@ -79,9 +79,56 @@ function StoreSettingsPage() {
       </div>
 
       <BadgeSettingsPanel />
+      <ChannelFeedsPanel />
     </div>
   );
 }
+
+function ChannelFeedsPanel() {
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "https://ilwirsports.app";
+  const feeds = [
+    { label: "Google Merchant (XML)", path: "/api/public/store-feed/google.xml" },
+    { label: "Meta / Facebook / Instagram (CSV)", path: "/api/public/store-feed/meta.csv" },
+    { label: "TikTok Catalog (CSV)", path: "/api/public/store-feed/tiktok.csv" },
+  ];
+  return (
+    <div className="mt-6 rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
+      <h2 className="font-display text-lg font-bold text-emerald-50">Channel feeds</h2>
+      <p className="mt-1 text-xs text-emerald-100/60">
+        Submit these URLs to Google Merchant, Meta Catalog, or TikTok Catalog. Only
+        active, published products with real stock are included.
+      </p>
+      <div className="mt-4 space-y-2">
+        {feeds.map((f) => {
+          const url = `${origin}${f.path}`;
+          return (
+            <div
+              key={f.path}
+              className="flex items-center justify-between gap-3 rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2"
+            >
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-emerald-50">{f.label}</div>
+                <div className="truncate text-[11px] text-emerald-100/50">{url}</div>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  navigator.clipboard?.writeText(url);
+                  toast.success("Feed URL copied");
+                }}
+              >
+                Copy
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 
 function BadgeSettingsPanel() {
   const enabled = useBadgeSettings();

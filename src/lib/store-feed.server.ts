@@ -1,0 +1,297 @@
+/**
+ * Public product-catalog feed builder for Google Merchant, Meta Catalog,
+ * and TikTok Catalog. Server-only; reads via supabaseAdmin but projects
+ * only the public product fields already surfaced on /product/$slug.
+ *
+ * Filters: is_active = true, status = 'active', not archived, not a draft,
+ * publish_at is null or in the past. Variants → child rows with size/color;
+ * availability derived from real stock only.
+ */
+import { productUrl } from "@/lib/product-urls";
+
+export type FeedItem = {
+  id: string;
+  itemGroupId: string;
+  title: string;
+  description: string;
+  link: string;
+  imageLink: string;
+  additionalImages: string[];
+  availability: "in_stock" | "out_of_stock";
+  price: string; // "129.00 MYR"
+  condition: "new";
+  brand: string;
+  productType?: string;
+  size?: string;
+  color?: string;
+  sku?: string;
+  updatedAt?: string;
+};
+
+const BRAND = "ILWIR Sports";
+
+function money(cents: number, currency: string) {
+  const cur = (currency || "MYR").toUpperCase();
+  return `${(cents / 100).toFixed(2)} ${cur}`;
+}
+
+function stripHtml(s: string | null | undefined): string {
+  if (!s) return "";
+  return s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export async function loadFeedItems(): Promise<{
+  items: FeedItem[];
+  skipped: Array<{ id: string; reason: string }>;
+}> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("products")
+    .select(
+      "id, slug, title, description, price_cents, currency, status, is_active, publish_at, archived_at, draft_of, updated_at, video_poster_url, metadata, product_images(url, position), product_variants(id, sku, size, color, stock, price_cents)",
+    )
+    .eq("is_active", true)
+    .is("archived_at", null)
+    .is("draft_of", null)
+    .order("updated_at", { ascending: false })
+    .limit(5000);
+
+  const items: FeedItem[] = [];
+  const skipped: Array<{ id: string; reason: string }> = [];
+  if (error || !data) return { items, skipped };
+
+  const now = Date.now();
+  for (const p of data as any[]) {
+    if (!p.slug || !p.title) {
+      skipped.push({ id: p.id, reason: "missing slug/title" });
+      continue;
+    }
+    if (p.status && p.status !== "active") {
+      skipped.push({ id: p.id, reason: `status=${p.status}` });
+      continue;
+    }
+    if (p.publish_at && new Date(p.publish_at).getTime() > now) {
+      skipped.push({ id: p.id, reason: "not yet published" });
+      continue;
+    }
+    const images = ((p.product_images ?? []) as Array<{ url: string; position: number }>)
+      .slice()
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      .map((i) => i.url)
+      .filter(Boolean);
+    const primaryImage = images[0] ?? p.video_poster_url ?? "";
+    if (!primaryImage) {
+      skipped.push({ id: p.id, reason: "no image" });
+      continue;
+    }
+    const link = productUrl(p.slug);
+    const description = stripHtml(p.description) || p.title;
+    const productType =
+      (p.metadata && typeof p.metadata === "object" && (p.metadata.product_type || p.metadata.category)) || undefined;
+    const variants = (p.product_variants ?? []) as Array<{
+      id: string;
+      sku: string | null;
+      size: string | null;
+      color: string | null;
+      stock: number | null;
+      price_cents: number | null;
+    }>;
+
+    if (variants.length > 0) {
+      let any = false;
+      for (const v of variants) {
+        const stock = Number(v.stock ?? 0);
+        any = true;
+        items.push({
+          id: `${p.id}:${v.id}`,
+          itemGroupId: p.id,
+          title: [p.title, v.size, v.color].filter(Boolean).join(" · "),
+          description,
+          link,
+          imageLink: primaryImage,
+          additionalImages: images.slice(1, 11),
+          availability: stock > 0 ? "in_stock" : "out_of_stock",
+          price: money(v.price_cents ?? p.price_cents, p.currency),
+          condition: "new",
+          brand: BRAND,
+          productType,
+          size: v.size ?? undefined,
+          color: v.color ?? undefined,
+          sku: v.sku ?? undefined,
+          updatedAt: p.updated_at ?? undefined,
+        });
+      }
+      if (!any) skipped.push({ id: p.id, reason: "no variants" });
+    } else {
+      items.push({
+        id: p.id,
+        itemGroupId: p.id,
+        title: p.title,
+        description,
+        link,
+        imageLink: primaryImage,
+        additionalImages: images.slice(1, 11),
+        availability: "in_stock",
+        price: money(p.price_cents, p.currency),
+        condition: "new",
+        brand: BRAND,
+        productType,
+        updatedAt: p.updated_at ?? undefined,
+      });
+    }
+  }
+  return { items, skipped };
+}
+
+/* ---------- CSV helpers ---------- */
+
+function csvCell(v: string | undefined | null): string {
+  const s = v == null ? "" : String(v);
+  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+function csvLine(cells: Array<string | undefined | null>): string {
+  return cells.map(csvCell).join(",");
+}
+
+/* ---------- Google (RSS 2.0 XML) ---------- */
+
+function xmlEscape(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+export function toGoogleXml(items: FeedItem[]): string {
+  const parts: string[] = [];
+  parts.push(`<?xml version="1.0" encoding="UTF-8"?>`);
+  parts.push(`<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">`);
+  parts.push(`<channel>`);
+  parts.push(`<title>ILWIR Sports Store</title>`);
+  parts.push(`<link>https://ilwirsports.app</link>`);
+  parts.push(`<description>ILWIR Sports product catalog</description>`);
+  for (const it of items) {
+    parts.push(`<item>`);
+    parts.push(`<g:id>${xmlEscape(it.id)}</g:id>`);
+    parts.push(`<g:item_group_id>${xmlEscape(it.itemGroupId)}</g:item_group_id>`);
+    parts.push(`<g:title>${xmlEscape(it.title)}</g:title>`);
+    parts.push(`<g:description>${xmlEscape(it.description)}</g:description>`);
+    parts.push(`<g:link>${xmlEscape(it.link)}</g:link>`);
+    parts.push(`<g:image_link>${xmlEscape(it.imageLink)}</g:image_link>`);
+    for (const a of it.additionalImages) {
+      parts.push(`<g:additional_image_link>${xmlEscape(a)}</g:additional_image_link>`);
+    }
+    parts.push(`<g:availability>${it.availability}</g:availability>`);
+    parts.push(`<g:price>${xmlEscape(it.price)}</g:price>`);
+    parts.push(`<g:condition>${it.condition}</g:condition>`);
+    parts.push(`<g:brand>${xmlEscape(it.brand)}</g:brand>`);
+    if (it.productType) parts.push(`<g:product_type>${xmlEscape(it.productType)}</g:product_type>`);
+    if (it.size) parts.push(`<g:size>${xmlEscape(it.size)}</g:size>`);
+    if (it.color) parts.push(`<g:color>${xmlEscape(it.color)}</g:color>`);
+    if (it.sku) parts.push(`<g:mpn>${xmlEscape(it.sku)}</g:mpn>`);
+    parts.push(`<g:identifier_exists>false</g:identifier_exists>`);
+    parts.push(`</item>`);
+  }
+  parts.push(`</channel></rss>`);
+  return parts.join("\n");
+}
+
+/* ---------- Meta (CSV) ---------- */
+
+const META_HEADERS = [
+  "id",
+  "item_group_id",
+  "title",
+  "description",
+  "availability",
+  "condition",
+  "price",
+  "link",
+  "image_link",
+  "additional_image_link",
+  "brand",
+  "google_product_category",
+  "product_type",
+  "size",
+  "color",
+  "mpn",
+];
+
+export function toMetaCsv(items: FeedItem[]): string {
+  const lines: string[] = [META_HEADERS.join(",")];
+  for (const it of items) {
+    lines.push(
+      csvLine([
+        it.id,
+        it.itemGroupId,
+        it.title,
+        it.description,
+        it.availability,
+        it.condition,
+        it.price,
+        it.link,
+        it.imageLink,
+        it.additionalImages.join(","),
+        it.brand,
+        "", // google_product_category — leave empty; product_type conveys ours
+        it.productType,
+        it.size,
+        it.color,
+        it.sku,
+      ]),
+    );
+  }
+  return lines.join("\n");
+}
+
+/* ---------- TikTok (CSV) ---------- */
+
+const TIKTOK_HEADERS = [
+  "sku_id",
+  "item_group_id",
+  "title",
+  "description",
+  "availability",
+  "condition",
+  "price",
+  "link",
+  "image_link",
+  "additional_image_link",
+  "brand",
+  "product_type",
+  "size",
+  "color",
+];
+
+export function toTikTokCsv(items: FeedItem[]): string {
+  const lines: string[] = [TIKTOK_HEADERS.join(",")];
+  for (const it of items) {
+    lines.push(
+      csvLine([
+        it.id,
+        it.itemGroupId,
+        it.title,
+        it.description,
+        it.availability,
+        it.condition,
+        it.price,
+        it.link,
+        it.imageLink,
+        it.additionalImages.join(","),
+        it.brand,
+        it.productType,
+        it.size,
+        it.color,
+      ]),
+    );
+  }
+  return lines.join("\n");
+}
+
+export const FEED_CACHE_HEADERS = {
+  "Cache-Control": "public, max-age=3600, s-maxage=3600",
+};
