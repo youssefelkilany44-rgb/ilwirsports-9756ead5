@@ -19,6 +19,7 @@ import {
 } from "@/lib/store-badge-settings";
 import { BADGE_LABEL } from "@/lib/store-badges";
 import { getStoreFeedPreview } from "@/lib/store-feed.functions";
+import { copyTextWithFallback } from "@/lib/clipboard";
 
 
 export const Route = createFileRoute("/admin/store/settings")({
