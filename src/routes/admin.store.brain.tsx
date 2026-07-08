@@ -305,6 +305,14 @@ function StoreBrainPanel() {
         </div>
       )}
 
+      {!isLoading && !data && !error && (
+        <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-6 text-sm text-emerald-100/70">
+          <strong className="text-emerald-100">Export not available for {weekLabel}.</strong>{" "}
+          Generate an improvement plan first — Preview, Copy summary, Export JSON and Export PDF
+          all need Store Brain data for the selected week.
+        </div>
+      )}
+
       {data && (
         <>
           {data.dataIsLimited && (
