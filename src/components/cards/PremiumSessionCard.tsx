@@ -620,13 +620,13 @@ function PremiumSessionCardImpl({
             </span>
             <span
               className="inline-flex min-w-0 items-center gap-1"
-              aria-label={`Location ${venueName}${s.city ? `, ${s.city}` : ""}`}
-              title={`${venueName}${s.city ? ` · ${s.city}` : ""}`}
+              aria-label={`Location ${venueName}${s.city && rawVenueName ? `, ${s.city}` : ""}`}
+              title={`${venueName}${s.city && rawVenueName ? ` · ${s.city}` : ""}`}
             >
               <MapPin className="h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
-              <span className="min-w-0 truncate font-medium text-pearl/90">
+              <span className={cn("min-w-0 truncate font-medium", hasAnyLocation ? "text-pearl/90" : "italic text-mist/70")}>
                 {venueName}
-                {s.city ? <span className="text-mist/70"> · {s.city}</span> : null}
+                {s.city && rawVenueName ? <span className="text-mist/70"> · {s.city}</span> : null}
               </span>
               {s.venue_badge ? (
                 <VenueBadgeChip kind={s.venue_badge} className="ml-1 shrink-0" />
