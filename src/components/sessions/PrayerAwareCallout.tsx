@@ -84,7 +84,7 @@ export function PrayerAwareCallout({ sessionId, isHost }: Props) {
 
   if (!hasPrayer || minsBefore == null || minsBefore > 90) return null;
 
-  const evening = ctx.prayer === "Maghrib" || ctx.prayer === "Isha";
+  const evening = ctx.prayer === "maghrib" || ctx.prayer === "isha";
   const eveningLine = evening
     ? isHost
       ? "Evening kickoff — please leave a small window for players to pray."
