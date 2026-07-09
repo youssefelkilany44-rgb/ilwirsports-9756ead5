@@ -1282,8 +1282,8 @@
       },
       {
         "name": "get_my_profile_summary",
-        "title": "Ask ILWIR: my profile",
-        "description": "Return a friendly summary of the signed-in player's ILWIR profile: username, display name, city, tier, verified status, and onboarding status.",
+        "title": "Ask ILWIR: my profile summary",
+        "description": "Warm summary of the signed-in player's ILWIR profile — identity, contact status (present/verified only, no full values), onboarding, tier, and the single next action to take.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
