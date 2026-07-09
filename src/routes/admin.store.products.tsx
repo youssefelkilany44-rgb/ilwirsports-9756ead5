@@ -32,10 +32,12 @@ import {
 } from "@/lib/product-import.functions";
 import { brandImageForStore } from "@/lib/brand-image.functions";
 import { listCollections } from "@/lib/store-admin.functions";
-import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Sparkles, Image as ImageIcon, Loader2 } from "lucide-react";
+import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Sparkles, Image as ImageIcon, Loader2, History as HistoryIcon, RotateCcw } from "lucide-react";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
 import { ProductVideo } from "@/components/store/ProductVideo";
+import { validateJsonLd } from "@/lib/seo-jsonld-validate";
+import { saveProductAiDraft, listProductAiDrafts, deleteProductAiDraft } from "@/lib/product-drafts.functions";
 
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
@@ -358,7 +360,17 @@ function ProductDialog({
   const addImg = useServerFn(addProductImage);
   const upsertDraft = useServerFn(upsertProductDraftContent);
   const validateImg = useServerFn(validateProductImage);
+  const saveHistory = useServerFn(saveProductAiDraft);
+  const listHistory = useServerFn(listProductAiDrafts);
+  const deleteHistory = useServerFn(deleteProductAiDraft);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [jsonLdWarnings, setJsonLdWarnings] = useState<string[]>([]);
   const qcInner = useQueryClient();
+  const { data: historyRows, refetch: refetchHistory } = useQuery({
+    queryKey: ["product-ai-drafts", editing.id ?? "new"],
+    queryFn: () => (editing.id ? listHistory({ data: { product_id: editing.id } }) : Promise.resolve([])),
+    enabled: !!editing.id && historyOpen,
+  });
   const { data: collections } = useQuery({
     queryKey: ["admin-collections-options"],
     queryFn: () => listColls(),
@@ -851,10 +863,52 @@ function ProductDialog({
           </div>
         </div>
         <SeoPreviewPanel v={v} hasImage={(editing.product_images?.length ?? 0) > 0 || importedImages.length > 0} />
+        {/* Save validation: block Save until Draft → Polish → FAQ + required
+             fields are ready, and run a client-side JSON-LD validator so
+             admins see honesty warnings before shipping to the storefront. */}
+        {(() => {
+          const missing: string[] = [];
+          if (!v.title?.trim()) missing.push("title");
+          if (!v.slug?.trim()) missing.push("slug");
+          if (!(v.price_cents > 0)) missing.push("price > 0");
+          if (!v.description || v.description.trim().length < 40)
+            missing.push("description (≥40 chars)");
+          const hasImage =
+            (editing.product_images?.length ?? 0) > 0 || importedImages.length > 0;
+          if (!hasImage) missing.push("at least 1 image");
+          const faqAuthored = (v.faq ?? []).filter((r: any) => r.q?.trim() && r.a?.trim());
+          const faqIncomplete = (v.faq ?? []).some((r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()));
+          if (faqIncomplete) missing.push("finish every FAQ row (both Q + A)");
+          if (missing.length || jsonLdWarnings.length) {
+            return (
+              <div className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">
+                {missing.length > 0 && (
+                  <div><b>Save is disabled — still missing:</b> {missing.join(" · ")}</div>
+                )}
+                {jsonLdWarnings.length > 0 && (
+                  <ul className="mt-2 list-disc pl-5">
+                    {jsonLdWarnings.map((w, i) => <li key={i}>{w}</li>)}
+                  </ul>
+                )}
+              </div>
+            );
+          }
+          return null;
+        })()}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-emerald-200/60">
             Cancel
           </button>
+          {editing.id && (
+            <button
+              type="button"
+              onClick={() => { setHistoryOpen(true); refetchHistory(); }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-black/40 px-4 py-2 text-sm text-emerald-100 ring-1 ring-emerald-800/60 hover:bg-black/60"
+              title="View timestamped AI draft snapshots and restore any of them"
+            >
+              <HistoryIcon className="h-3.5 w-3.5" /> History
+            </button>
+          )}
           {(["draft", "publish"] as const).map((mode) => (
             <button
               key={mode}
@@ -900,8 +954,45 @@ function ProductDialog({
                   payload.faq = cleanFaq.length > 0 ? cleanFaq : null;
                   payload.pillars = hasAnyPillar ? cleanPillars : null;
                 }
+                // Client-side JSON-LD validator: build the same FAQPage node
+                // we'd emit on the storefront and surface any missing/honesty
+                // issues inline before save.
+                const warnings: string[] = [];
+                if (mode === "publish" && cleanFaq.length > 0) {
+                  const faqNode = {
+                    "@context": "https://schema.org",
+                    "@type": "FAQPage",
+                    mainEntity: cleanFaq.map((r) => ({
+                      "@type": "Question",
+                      name: r.q,
+                      acceptedAnswer: { "@type": "Answer", text: r.a },
+                    })),
+                  };
+                  const result = validateJsonLd(faqNode);
+                  if (!result.ok) {
+                    result.errors.forEach((e) =>
+                      warnings.push(`${e.type}: missing ${e.missing.join(", ")}`),
+                    );
+                  }
+                  const suspicious = cleanFaq.filter((r) => r.a.length < 20);
+                  if (suspicious.length)
+                    warnings.push(`${suspicious.length} FAQ answer(s) look too short (<20 chars) — write real answers before publishing.`);
+                }
+                setJsonLdWarnings(warnings);
+                if (warnings.length && mode === "publish") {
+                  toast.error("JSON-LD honesty warnings — fix before publishing");
+                  return;
+                }
                 const saved: any = await onSave(payload);
                 const productId = saved?.id ?? rest.id;
+                // Snapshot to draft history (best-effort, non-blocking).
+                if (productId) {
+                  saveHistory({ data: {
+                    product_id: productId,
+                    snapshot: { ...payload, faq: cleanFaq, pillars: cleanPillars, mode },
+                    label: mode === "publish" ? "Publish snapshot" : "Draft snapshot",
+                  }}).catch(() => {});
+                }
                 if (mode === "draft" && productId) {
                   try {
                     await upsertDraft({ data: {
@@ -944,7 +1035,16 @@ function ProductDialog({
                   if (ok > 0) toast.success(`Imported ${ok} image${ok === 1 ? "" : "s"} (plain + ILWIR-branded)`);
                 }
               }}
-              disabled={saving || !v.title || !v.slug}
+              disabled={
+                saving ||
+                !v.title?.trim() ||
+                !v.slug?.trim() ||
+                !(v.price_cents > 0) ||
+                !v.description ||
+                v.description.trim().length < 40 ||
+                ((editing.product_images?.length ?? 0) + importedImages.length) === 0 ||
+                (v.faq ?? []).some((r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()))
+              }
               className={
                 mode === "publish"
                   ? "rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
@@ -963,6 +1063,65 @@ function ProductDialog({
         )}
         {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
       </div>
+      {historyOpen && (
+        <div className="fixed inset-0 z-50 flex items-stretch justify-end bg-black/70 p-0 sm:p-4" onClick={() => setHistoryOpen(false)}>
+          <div className="ml-auto flex h-full w-full max-w-md flex-col overflow-hidden rounded-none border border-emerald-800/40 bg-[#0a1512] sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-emerald-900/40 p-4">
+              <h4 className="text-sm font-semibold text-emerald-100">Draft history</h4>
+              <button onClick={() => setHistoryOpen(false)} className="text-xs text-emerald-200/60 hover:text-emerald-100">Close</button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 text-xs text-emerald-100/80">
+              {!historyRows || historyRows.length === 0 ? (
+                <p className="text-emerald-200/50">No draft snapshots yet — each save records a timestamped version here.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {historyRows.map((row: any) => (
+                    <li key={row.id} className="rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-emerald-100">{row.label ?? "Snapshot"}</div>
+                          <div className="text-[10px] text-emerald-200/50">{new Date(row.created_at).toLocaleString()}</div>
+                        </div>
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const s = row.snapshot ?? {};
+                              setV((prev: any) => ({
+                                ...prev,
+                                title: s.title ?? prev.title,
+                                description: s.description ?? prev.description,
+                                price_cents: s.price_cents ?? prev.price_cents,
+                                faq: (s.faq ?? prev.faq) as any,
+                                pillars: (s.pillars ?? prev.pillars) as any,
+                              }));
+                              toast.success("Restored — review then Save to persist");
+                              setHistoryOpen(false);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-1 text-[11px] text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+                          >
+                            <RotateCcw className="h-3 w-3" /> Restore
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await deleteHistory({ data: { id: row.id } });
+                              refetchHistory();
+                            }}
+                            className="rounded-full px-2 py-1 text-[11px] text-rose-300/80 hover:text-rose-200"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

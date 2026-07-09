@@ -278,8 +278,10 @@ import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.ver
 import { Route as AdminStoreSettingsRouteImport } from './routes/admin.store.settings'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
 import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
+import { Route as AdminStorePdpCheckRouteImport } from './routes/admin.store.pdp-check'
 import { Route as AdminStoreOffersRouteImport } from './routes/admin.store.offers'
 import { Route as AdminStoreHomepageRouteImport } from './routes/admin.store.homepage'
+import { Route as AdminStoreFeedDiffRouteImport } from './routes/admin.store.feed-diff'
 import { Route as AdminStoreCollectionsRouteImport } from './routes/admin.store.collections'
 import { Route as AdminStoreBrainRouteImport } from './routes/admin.store.brain'
 import { Route as AdminStoreBoostsRouteImport } from './routes/admin.store.boosts'
@@ -1730,6 +1732,11 @@ const AdminStorePreviewRoute = AdminStorePreviewRouteImport.update({
   path: '/preview',
   getParentRoute: () => AdminStoreRoute,
 } as any)
+const AdminStorePdpCheckRoute = AdminStorePdpCheckRouteImport.update({
+  id: '/pdp-check',
+  path: '/pdp-check',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
 const AdminStoreOffersRoute = AdminStoreOffersRouteImport.update({
   id: '/offers',
   path: '/offers',
@@ -1738,6 +1745,11 @@ const AdminStoreOffersRoute = AdminStoreOffersRouteImport.update({
 const AdminStoreHomepageRoute = AdminStoreHomepageRouteImport.update({
   id: '/homepage',
   path: '/homepage',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreFeedDiffRoute = AdminStoreFeedDiffRouteImport.update({
+  id: '/feed-diff',
+  path: '/feed-diff',
   getParentRoute: () => AdminStoreRoute,
 } as any)
 const AdminStoreCollectionsRoute = AdminStoreCollectionsRouteImport.update({
@@ -2409,8 +2421,10 @@ export interface FileRoutesByFullPath {
   '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
+  '/admin/store/feed-diff': typeof AdminStoreFeedDiffRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
+  '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/settings': typeof AdminStoreSettingsRoute
@@ -2753,8 +2767,10 @@ export interface FileRoutesByTo {
   '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
+  '/admin/store/feed-diff': typeof AdminStoreFeedDiffRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
+  '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/settings': typeof AdminStoreSettingsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
@@ -3102,8 +3118,10 @@ export interface FileRoutesById {
   '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
+  '/admin/store/feed-diff': typeof AdminStoreFeedDiffRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
+  '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/settings': typeof AdminStoreSettingsRoute
@@ -3451,8 +3469,10 @@ export interface FileRouteTypes {
     | '/admin/store/boosts'
     | '/admin/store/brain'
     | '/admin/store/collections'
+    | '/admin/store/feed-diff'
     | '/admin/store/homepage'
     | '/admin/store/offers'
+    | '/admin/store/pdp-check'
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/settings'
@@ -3795,8 +3815,10 @@ export interface FileRouteTypes {
     | '/admin/store/boosts'
     | '/admin/store/brain'
     | '/admin/store/collections'
+    | '/admin/store/feed-diff'
     | '/admin/store/homepage'
     | '/admin/store/offers'
+    | '/admin/store/pdp-check'
     | '/admin/store/products'
     | '/admin/store/settings'
     | '/admin/store/versions'
@@ -4143,8 +4165,10 @@ export interface FileRouteTypes {
     | '/admin/store/boosts'
     | '/admin/store/brain'
     | '/admin/store/collections'
+    | '/admin/store/feed-diff'
     | '/admin/store/homepage'
     | '/admin/store/offers'
+    | '/admin/store/pdp-check'
     | '/admin/store/preview'
     | '/admin/store/products'
     | '/admin/store/settings'
@@ -6308,6 +6332,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStorePreviewRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/store/pdp-check': {
+      id: '/admin/store/pdp-check'
+      path: '/pdp-check'
+      fullPath: '/admin/store/pdp-check'
+      preLoaderRoute: typeof AdminStorePdpCheckRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
     '/admin/store/offers': {
       id: '/admin/store/offers'
       path: '/offers'
@@ -6320,6 +6351,13 @@ declare module '@tanstack/react-router' {
       path: '/homepage'
       fullPath: '/admin/store/homepage'
       preLoaderRoute: typeof AdminStoreHomepageRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/feed-diff': {
+      id: '/admin/store/feed-diff'
+      path: '/feed-diff'
+      fullPath: '/admin/store/feed-diff'
+      preLoaderRoute: typeof AdminStoreFeedDiffRouteImport
       parentRoute: typeof AdminStoreRoute
     }
     '/admin/store/collections': {
@@ -7043,8 +7081,10 @@ interface AdminStoreRouteChildren {
   AdminStoreBoostsRoute: typeof AdminStoreBoostsRoute
   AdminStoreBrainRoute: typeof AdminStoreBrainRoute
   AdminStoreCollectionsRoute: typeof AdminStoreCollectionsRoute
+  AdminStoreFeedDiffRoute: typeof AdminStoreFeedDiffRoute
   AdminStoreHomepageRoute: typeof AdminStoreHomepageRoute
   AdminStoreOffersRoute: typeof AdminStoreOffersRoute
+  AdminStorePdpCheckRoute: typeof AdminStorePdpCheckRoute
   AdminStorePreviewRoute: typeof AdminStorePreviewRouteWithChildren
   AdminStoreProductsRoute: typeof AdminStoreProductsRoute
   AdminStoreSettingsRoute: typeof AdminStoreSettingsRoute
@@ -7058,8 +7098,10 @@ const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreBoostsRoute: AdminStoreBoostsRoute,
   AdminStoreBrainRoute: AdminStoreBrainRoute,
   AdminStoreCollectionsRoute: AdminStoreCollectionsRoute,
+  AdminStoreFeedDiffRoute: AdminStoreFeedDiffRoute,
   AdminStoreHomepageRoute: AdminStoreHomepageRoute,
   AdminStoreOffersRoute: AdminStoreOffersRoute,
+  AdminStorePdpCheckRoute: AdminStorePdpCheckRoute,
   AdminStorePreviewRoute: AdminStorePreviewRouteWithChildren,
   AdminStoreProductsRoute: AdminStoreProductsRoute,
   AdminStoreSettingsRoute: AdminStoreSettingsRoute,
@@ -7665,13 +7707,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
