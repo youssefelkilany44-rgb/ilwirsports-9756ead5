@@ -924,10 +924,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   className="block w-full px-5 py-4 text-left"
                   aria-expanded={open}
                 >
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="text-sm font-medium text-pearl">{f.q}</span>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 break-words text-sm font-medium text-pearl">{f.q}</span>
                     <ChevronDown
-                      className={`h-4 w-4 text-amber-300 transition-transform ${open ? "rotate-180" : ""}`}
+                      className={`mt-0.5 h-4 w-4 shrink-0 text-amber-300 transition-transform ${open ? "rotate-180" : ""}`}
                     />
                   </div>
                   {open && <p className="mt-2 text-sm leading-relaxed text-pearl/70">{f.a}</p>}
