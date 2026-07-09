@@ -1,0 +1,59 @@
+import { defineTool } from "@lovable.dev/mcp-js";
+import { z } from "zod";
+import { requireAdmin, errorResult, jsonResult } from "./_admin";
+
+export default defineTool({
+  name: "feed_preview_diff",
+  title: "Run product feed preview diff",
+  description:
+    "Compare live storefront product values against Google Merchant / Meta / TikTok mapped feed values and return any mismatches (title, price, availability, image). Admin only.",
+  inputSchema: {
+    only_mismatches: z.boolean().optional().describe("If true, only return rows with warnings."),
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ only_mismatches }, ctx) => {
+    const guard = await requireAdmin(ctx);
+    if (!guard.ok) return errorResult(guard.error);
+    const { loadFeedItems } = await import("@/lib/store-feed.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { items, skipped } = await loadFeedItems();
+    const ids = items.map((i) => i.itemGroupId);
+    const { data: products } = await supabaseAdmin
+      .from("products")
+      .select("id, slug, title, price_cents, currency, product_variants(stock)")
+      .in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+    const byId = new Map<string, any>();
+    for (const p of products ?? []) byId.set((p as any).id, p);
+
+    const rows = items.map((it) => {
+      const p = byId.get(it.itemGroupId);
+      const storefront = p
+        ? {
+            title: p.title as string,
+            price: `${((p.price_cents ?? 0) / 100).toFixed(2)} ${(p.currency ?? "MYR").toUpperCase()}`,
+            stock: (p.product_variants ?? []).reduce((n: number, v: any) => n + (v.stock ?? 0), 0),
+          }
+        : null;
+      const warnings: string[] = [];
+      if (storefront) {
+        if (storefront.title !== it.title) warnings.push("Title differs from storefront");
+        if (storefront.price !== it.price) warnings.push("Price differs from storefront");
+        const feedInStock = it.availability === "in_stock";
+        const storeInStock = (storefront.stock ?? 0) > 0;
+        if (feedInStock !== storeInStock) warnings.push("Availability differs from live stock");
+        if (it.title.length > 150) warnings.push("Title > 150 chars (Google max)");
+        if (!it.imageLink) warnings.push("Missing image_link");
+      }
+      return {
+        id: it.id,
+        storefront,
+        google: { title: it.title, price: it.price, availability: it.availability },
+        meta: { title: it.title, price: it.price, availability: it.availability === "in_stock" ? "in stock" : "out of stock" },
+        tiktok: { title: it.title, price: it.price, availability: it.availability === "in_stock" ? "in stock" : "out of stock" },
+        warnings,
+      };
+    });
+    const filtered = only_mismatches ? rows.filter((r) => r.warnings.length > 0) : rows;
+    return jsonResult({ rows: filtered, skipped, total: rows.length, mismatches: rows.filter((r) => r.warnings.length > 0).length }, "diff");
+  },
+});
