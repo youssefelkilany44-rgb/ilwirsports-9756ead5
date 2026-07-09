@@ -8,7 +8,8 @@
  * Read-only. No checkout / publishing side effects.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { CheckCircle2, AlertTriangle } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store/pdp-check")({
   validateSearch: (s: Record<string, unknown>) => ({
