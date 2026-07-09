@@ -1063,6 +1063,65 @@ function ProductDialog({
         )}
         {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
       </div>
+      {historyOpen && (
+        <div className="fixed inset-0 z-50 flex items-stretch justify-end bg-black/70 p-0 sm:p-4" onClick={() => setHistoryOpen(false)}>
+          <div className="ml-auto flex h-full w-full max-w-md flex-col overflow-hidden rounded-none border border-emerald-800/40 bg-[#0a1512] sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-emerald-900/40 p-4">
+              <h4 className="text-sm font-semibold text-emerald-100">Draft history</h4>
+              <button onClick={() => setHistoryOpen(false)} className="text-xs text-emerald-200/60 hover:text-emerald-100">Close</button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 text-xs text-emerald-100/80">
+              {!historyRows || historyRows.length === 0 ? (
+                <p className="text-emerald-200/50">No draft snapshots yet — each save records a timestamped version here.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {historyRows.map((row: any) => (
+                    <li key={row.id} className="rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-emerald-100">{row.label ?? "Snapshot"}</div>
+                          <div className="text-[10px] text-emerald-200/50">{new Date(row.created_at).toLocaleString()}</div>
+                        </div>
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const s = row.snapshot ?? {};
+                              setV((prev: any) => ({
+                                ...prev,
+                                title: s.title ?? prev.title,
+                                description: s.description ?? prev.description,
+                                price_cents: s.price_cents ?? prev.price_cents,
+                                faq: (s.faq ?? prev.faq) as any,
+                                pillars: (s.pillars ?? prev.pillars) as any,
+                              }));
+                              toast.success("Restored — review then Save to persist");
+                              setHistoryOpen(false);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-1 text-[11px] text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+                          >
+                            <RotateCcw className="h-3 w-3" /> Restore
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await deleteHistory({ data: { id: row.id } });
+                              refetchHistory();
+                            }}
+                            className="rounded-full px-2 py-1 text-[11px] text-rose-300/80 hover:text-rose-200"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
