@@ -157,3 +157,13 @@ function Col({ label, children }: { label: string; children: React.ReactNode }) 
     </div>
   );
 }
+
+function Field({ label, value, mismatch }: { label: string; value: React.ReactNode; mismatch?: boolean }) {
+  return (
+    <div className={mismatch ? "rounded bg-rose-500/15 px-1 text-rose-100 ring-1 ring-rose-400/40" : ""}>
+      <span className="text-emerald-300/60">{label}:</span>{" "}
+      <span className={mismatch ? "font-medium" : ""}>{String(value ?? "—")}</span>
+      {mismatch && <span className="ml-1 text-[10px] text-rose-200">≠ storefront</span>}
+    </div>
+  );
+}
