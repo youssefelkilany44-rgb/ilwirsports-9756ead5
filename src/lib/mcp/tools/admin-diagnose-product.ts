@@ -1,0 +1,59 @@
+import { defineTool } from "@lovable.dev/mcp-js";
+import { z } from "zod";
+import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
+
+type Check = { key: string; status: "pass" | "warn" | "fail"; note?: string };
+
+export default defineTool({
+  name: "admin_diagnose_product",
+  title: "Admin: diagnose product",
+  description: "Admin-only. Pass/warn/fail checklist for a product across storefront + feed readiness.",
+  inputSchema: { product_id: z.string().uuid() },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ product_id }, ctx) => {
+    const g = await requireAdmin(ctx);
+    if (!g.ok) return guardError(g);
+    try {
+      const sb = supabaseServiceRole();
+      const { data: p, error } = await sb
+        .from("products")
+        .select("*, product_variants(stock), product_images(id)")
+        .eq("id", product_id)
+        .maybeSingle();
+      if (error || !p) return errorResult("Product not found", "not_found");
+      const prod: any = p;
+      const stock = (prod.product_variants ?? []).reduce((s: number, v: any) => s + (v.stock ?? 0), 0);
+      const checks: Check[] = [
+        { key: "public_title", status: prod.title ? "pass" : "fail" },
+        { key: "slug", status: prod.slug ? "pass" : "fail" },
+        { key: "active_and_public", status: prod.is_active && prod.is_public ? "pass" : "warn", note: "Not active/public — will not appear on storefront." },
+        { key: "image_link", status: prod.hero_image_url || (prod.product_images ?? []).length > 0 ? "pass" : "fail" },
+        { key: "price_myr", status: (prod.price_cents ?? 0) > 0 && (prod.currency ?? "").toUpperCase() === "MYR" ? "pass" : "warn" },
+        { key: "availability", status: stock > 0 ? "pass" : "warn", note: stock > 0 ? undefined : "Out of stock" },
+        { key: "seo_title", status: prod.seo_title ? "pass" : "warn" },
+        { key: "seo_meta", status: prod.seo_description ? "pass" : "warn" },
+        { key: "faq_honesty", status: !prod.faq || prod.faq.length === 0 ? "warn" : "pass", note: "Do not emit FAQPage JSON-LD without authored Q/A." },
+        { key: "jsonld_eligible", status: prod.title && prod.slug && (prod.price_cents ?? 0) > 0 ? "pass" : "fail" },
+      ];
+      let feed_included = false; let feed_reason: string | null = null;
+      try {
+        const { loadFeedItems } = await import("@/lib/store-feed.server");
+        const feed = await loadFeedItems();
+        feed_included = feed.items.some((i: any) => i.itemGroupId === product_id);
+        if (!feed_included) {
+          const s = (feed.skipped ?? []).find((x: any) => (x.id ?? x.productId) === product_id);
+          feed_reason = s?.reason ?? "Not present in feed output.";
+        }
+      } catch {}
+      checks.push({ key: "feed_inclusion", status: feed_included ? "pass" : "warn", note: feed_reason ?? undefined });
+      const summary = {
+        pass: checks.filter((c) => c.status === "pass").length,
+        warn: checks.filter((c) => c.status === "warn").length,
+        fail: checks.filter((c) => c.status === "fail").length,
+      };
+      return jsonResult({ product_id, checks, summary }, "diagnosis");
+    } catch {
+      return errorResult("Could not diagnose product", "diagnose_failed");
+    }
+  },
+});

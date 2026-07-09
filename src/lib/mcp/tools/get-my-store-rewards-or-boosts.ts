@@ -1,0 +1,21 @@
+import { defineTool } from "@lovable.dev/mcp-js";
+import { supabaseForUser, errorResult, jsonResult } from "./_admin";
+
+export default defineTool({
+  name: "get_my_store_rewards_or_boosts",
+  title: "Get my rewards and active boosts",
+  description: "Return the signed-in user's active XP boosts and reward points balance.",
+  inputSchema: {},
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async (_input, ctx) => {
+    if (!ctx.isAuthenticated()) return errorResult("Not authenticated", "unauthenticated");
+    const sb = supabaseForUser(ctx);
+    const nowIso = new Date().toISOString();
+    const [{ data: boosts }, { data: ledger }] = await Promise.all([
+      sb.from("xp_boosts").select("id, multiplier, source, expires_at, activated_at").gt("expires_at", nowIso),
+      sb.from("reward_points_ledger").select("points").limit(500),
+    ]);
+    const balance = (ledger ?? []).reduce((s: number, r: any) => s + (r.points ?? 0), 0);
+    return jsonResult({ active_boosts: boosts ?? [], reward_points_balance: balance });
+  },
+});
