@@ -1042,6 +1042,9 @@ function ProductDialog({
                   qcInner.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
                 }
                 toast.success(mode === "publish" ? "Published — live on storefront" : "Draft saved (invisible to shoppers)");
+                if (mode === "publish" && productId) {
+                  logDraftEvent({ data: { product_id: productId, action: "product_published", details: { title: v.title } } }).catch(() => {});
+                }
                 if (productId && importedImages.length > 0) {
                   let pos = (editing.product_images?.length ?? 0) + 1;
                   let ok = 0;
