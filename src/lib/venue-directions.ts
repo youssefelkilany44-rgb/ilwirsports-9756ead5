@@ -59,7 +59,7 @@ export function venueDirectionsAnchorProps(input: VenueDirectionsInput): {
     href,
     target: "_blank",
     rel: "noopener noreferrer",
-    "aria-label": `Open directions to ${name} in Google Maps (opens in new tab)`,
+    "aria-label": `Open directions to ${name} on OpenStreetMap (opens in new tab)`,
   };
 }
 
