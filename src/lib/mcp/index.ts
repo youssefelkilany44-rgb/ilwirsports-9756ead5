@@ -11,6 +11,11 @@ import feedPreviewDiffTool from "./tools/feed-preview-diff";
 import validateProductJsonLdTool from "./tools/validate-product-jsonld";
 import listProductAuditEventsTool from "./tools/list-product-audit-events";
 import exportProductAuditCsvTool from "./tools/export-product-audit-csv";
+import adminSelectTool from "./tools/admin-select";
+import adminInsertTool from "./tools/admin-insert";
+import adminUpdateTool from "./tools/admin-update";
+import adminDeleteTool from "./tools/admin-delete";
+import adminListTablesTool from "./tools/admin-list-tables";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -41,5 +46,10 @@ export default defineMcp({
     validateProductJsonLdTool,
     listProductAuditEventsTool,
     exportProductAuditCsvTool,
+    adminListTablesTool,
+    adminSelectTool,
+    adminInsertTool,
+    adminUpdateTool,
+    adminDeleteTool,
   ],
 });

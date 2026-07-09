@@ -9,6 +9,16 @@ export function supabaseForUser(ctx: ToolContext): SupabaseClient {
 }
 
 /**
+ * Service-role client for admin-only tools. Bypasses RLS entirely — callers
+ * MUST have passed `requireAdmin` first. Never expose to unauthenticated tools.
+ */
+export function supabaseServiceRole(): SupabaseClient {
+  return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+/**
  * Strict admin guard. Returns a normalized error object with a code so MCP
  * clients (and the admin UI wrapping these tools) can distinguish the reason
  * a call failed rather than parsing free-form English.
