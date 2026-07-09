@@ -981,6 +981,7 @@ function ProductDialog({
                 // Client-side JSON-LD validator: build the same FAQPage node
                 // we'd emit on the storefront and surface any missing/honesty
                 // issues inline before save.
+                const errors: string[] = [];
                 const warnings: string[] = [];
                 if (mode === "publish" && cleanFaq.length > 0) {
                   const faqNode = {
@@ -995,16 +996,21 @@ function ProductDialog({
                   const result = validateJsonLd(faqNode);
                   if (!result.ok) {
                     result.errors.forEach((e) =>
-                      warnings.push(`${e.type}: missing ${e.missing.join(", ")}`),
+                      errors.push(`${e.type}: missing ${e.missing.join(", ")}`),
                     );
                   }
                   const suspicious = cleanFaq.filter((r) => r.a.length < 20);
                   if (suspicious.length)
-                    warnings.push(`${suspicious.length} FAQ answer(s) look too short (<20 chars) — write real answers before publishing.`);
+                    warnings.push(`${suspicious.length} FAQ answer(s) look too short (<20 chars) — consider writing longer answers.`);
                 }
+                setJsonLdErrors(errors);
                 setJsonLdWarnings(warnings);
-                if (warnings.length && mode === "publish") {
-                  toast.error("JSON-LD honesty warnings — fix before publishing");
+                if (errors.length && mode === "publish") {
+                  toast.error("JSON-LD errors — fix before publishing");
+                  return;
+                }
+                if (warnings.length && mode === "publish" && !warningsAcked) {
+                  toast.error("Review the honesty warnings and tick the checkbox to continue");
                   return;
                 }
                 const saved: any = await onSave(payload);
