@@ -879,17 +879,18 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   key={r.id}
                   className="rounded-2xl border border-border bg-card/50 p-4"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="flex items-center gap-2 font-display text-sm font-semibold text-pearl">
-                      {r.profiles?.display_name ?? "ILWIR player"}
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                    <span className="flex min-w-0 flex-wrap items-center gap-2 font-display text-sm font-semibold text-pearl">
+                      <span className="truncate">{r.profiles?.display_name ?? "ILWIR player"}</span>
                       {verified && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-emerald-200 ring-1 ring-emerald-400/30">
-                          <BadgeCheck className="h-3 w-3" /> Verified ILWIR player
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-emerald-200 ring-1 ring-emerald-400/30">
+                          <BadgeCheck className="h-3 w-3" /> Verified
                         </span>
                       )}
                     </span>
-                    <span className="text-xs text-amber-300">{"★".repeat(r.rating)}</span>
+                    <span className="shrink-0 text-xs text-amber-300">{"★".repeat(r.rating)}</span>
                   </div>
+
                   {r.body && <p className="mt-2 text-sm text-pearl/75">{r.body}</p>}
                   {r.photo_url && (
                     <img
