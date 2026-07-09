@@ -390,7 +390,10 @@ export function PremiumSessionMap(props: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
 
-  const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
+  // userPos is derived from the explicit Qibla GPS opt-in below — see
+  // `qiblaGpsPos`. Kept as a variable so distance-to-venue math still works
+  // when (and only when) the user has granted GPS.
+
   const [current, setCurrent] = useState<CurrentWx | null>(null);
   const [hourly, setHourly] = useState<HourlyForecast | null>(null);
   const [wxStatus, setWxStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -423,6 +426,7 @@ export function PremiumSessionMap(props: Props) {
   // the source label ("From your current location" vs "From session venue")
   // reflects a conscious choice and no silent GPS prompt is issued for Qibla.
   const [qiblaGpsPos, setQiblaGpsPos] = useState<{ lat: number; lng: number } | null>(null);
+  const [qiblaGpsAccuracy, setQiblaGpsAccuracy] = useState<number | null>(null);
   const [qiblaGpsStatus, setQiblaGpsStatus] = useState<
     "idle" | "requesting" | "granted" | "denied" | "unsupported"
   >(() =>
@@ -438,12 +442,17 @@ export function PremiumSessionMap(props: Props) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setQiblaGpsPos({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setQiblaGpsAccuracy(
+          typeof pos.coords.accuracy === "number" ? pos.coords.accuracy : null,
+        );
         setQiblaGpsStatus("granted");
       },
       () => setQiblaGpsStatus("denied"),
       { enableHighAccuracy: true, maximumAge: 60 * 1000, timeout: 8000 },
     );
   };
+
+
 
 
 
@@ -497,15 +506,11 @@ export function PremiumSessionMap(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lat, lng]);
 
-  // Geolocation
-  useEffect(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => setUserPos({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => {},
-      { enableHighAccuracy: false, maximumAge: 5 * 60 * 1000, timeout: 5000 },
-    );
-  }, []);
+  // Geolocation is intentionally NOT auto-requested. It only runs when the
+  // user taps the explicit "Use my location" button in the Qibla card, so
+  // the browser prompt is always a conscious choice — never silent.
+
+
 
   // Weather — current + hourly forecast over next 24h
   useEffect(() => {
@@ -802,7 +807,7 @@ export function PremiumSessionMap(props: Props) {
   };
 
   // Derived
-  const dist = userPos ? haversineKm(userPos, { lat, lng }) : null;
+  const dist = qiblaGpsPos ? haversineKm(qiblaGpsPos, { lat, lng }) : null;
   // Drive-time intentionally removed — no routing provider is wired, so a
   // fixed-speed estimate would fabricate ETA. Distance below is haversine
   // and is labelled as straight-line.
@@ -1331,18 +1336,27 @@ export function PremiumSessionMap(props: Props) {
             Formula is exact; device compass may still be approximate.  */}
         <div
           className="rounded-2xl border border-emerald-core/20 bg-gradient-to-br from-black/40 to-black/10 p-3"
-          aria-label={`Qibla direction ${qiblaRound} degrees from true north, ${cardinal}`}
+          aria-label={
+            `Qibla direction approximately ${qiblaRound} degrees from true north, ${cardinal}` +
+            (qiblaFromGps ? ", from your current location" : ", from session venue")
+          }
+          role="group"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
-              <Compass className="h-3 w-3" aria-hidden />
-              Qibla
-              {!orientReady && (
-                <span className="ml-1 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-wider text-amber-100">
+            <div className="flex min-w-0 items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
+              <Compass className="h-3 w-3 shrink-0" aria-hidden />
+              <span className="truncate">Qibla</span>
+              {(!orientReady ||
+                (qiblaFromGps && (qiblaGpsAccuracy == null || qiblaGpsAccuracy > 100))) && (
+                <span
+                  className="ml-1 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-wider text-amber-100"
+                  aria-label="Approximate direction"
+                >
                   Approximate
                 </span>
               )}
             </div>
+
             {!orientReady && typeof window !== "undefined" && (
               <button
                 type="button"
@@ -1451,9 +1465,20 @@ export function PremiumSessionMap(props: Props) {
               </div>
               {qiblaGpsStatus === "denied" && (
                 <div className="mt-1 text-[10px] leading-snug text-amber-100/80">
-                  Location permission denied — showing Qibla from the session venue instead.
+                  Location permission denied — showing approximate Qibla from the session venue instead.
                 </div>
               )}
+              {qiblaGpsStatus === "requesting" && (
+                <div className="mt-1 text-[10px] leading-snug text-mist/80" aria-live="polite">
+                  Finding your location — showing approximate Qibla from the session venue meanwhile.
+                </div>
+              )}
+              {qiblaFromGps && qiblaGpsAccuracy != null && qiblaGpsAccuracy > 100 && (
+                <div className="mt-1 text-[10px] leading-snug text-amber-100/80">
+                  Location accuracy ±{Math.round(qiblaGpsAccuracy)} m — direction is approximate.
+                </div>
+              )}
+
               {!orientReady && (
                 <div className="mt-1 text-[10px] leading-snug text-mist/80">
                   {compassStatus === "denied"
