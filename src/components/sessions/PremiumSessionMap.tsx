@@ -1565,7 +1565,57 @@ export function PremiumSessionMap(props: Props) {
         </div>
 
       </div>
+
+      {qiblaConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-4 backdrop-blur-md sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="qibla-perm-title"
+          aria-describedby="qibla-perm-desc"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setQiblaConfirmOpen(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-emerald-core/30 bg-gradient-to-br from-black/95 to-black/80 p-4 shadow-2xl">
+            <h3
+              id="qibla-perm-title"
+              className="text-[13px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
+            >
+              Use your location for Qibla?
+            </h3>
+            <p id="qibla-perm-desc" className="mt-2 text-[12px] leading-relaxed text-pearl/90">
+              Your browser will ask for location permission. Coordinates are read on this page only
+              to compute the Qibla bearing from where you are — nothing is uploaded or stored.
+            </p>
+            <ul className="mt-2 space-y-1 text-[11px] leading-snug text-mist">
+              <li>• We never poll GPS in the background.</li>
+              <li>• You can switch back to the venue-based Qibla anytime.</li>
+            </ul>
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setQiblaConfirmOpen(false)}
+                className="min-h-9 rounded-full border border-mist/30 bg-transparent px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-mist"
+              >
+                Not now
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setQiblaConfirmOpen(false);
+                  requestQiblaGps();
+                }}
+                className="min-h-9 rounded-full border border-emerald-core/40 bg-emerald-core/20 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+              >
+                Allow location
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+
   );
 }
 
