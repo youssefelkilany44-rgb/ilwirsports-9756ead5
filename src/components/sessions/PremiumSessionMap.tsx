@@ -1465,9 +1465,20 @@ export function PremiumSessionMap(props: Props) {
               </div>
               {qiblaGpsStatus === "denied" && (
                 <div className="mt-1 text-[10px] leading-snug text-amber-100/80">
-                  Location permission denied — showing Qibla from the session venue instead.
+                  Location permission denied — showing approximate Qibla from the session venue instead.
                 </div>
               )}
+              {qiblaGpsStatus === "requesting" && (
+                <div className="mt-1 text-[10px] leading-snug text-mist/80" aria-live="polite">
+                  Finding your location — showing approximate Qibla from the session venue meanwhile.
+                </div>
+              )}
+              {qiblaFromGps && qiblaGpsAccuracy != null && qiblaGpsAccuracy > 100 && (
+                <div className="mt-1 text-[10px] leading-snug text-amber-100/80">
+                  Location accuracy ±{Math.round(qiblaGpsAccuracy)} m — direction is approximate.
+                </div>
+              )}
+
               {!orientReady && (
                 <div className="mt-1 text-[10px] leading-snug text-mist/80">
                   {compassStatus === "denied"
