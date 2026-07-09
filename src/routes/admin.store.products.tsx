@@ -548,6 +548,35 @@ function ProductDialog({
               Best-effort · saves as draft
             </span>
           </div>
+          {/* AI drafting flow — step indicator */}
+          {(() => {
+            const step1 = !!v.title;
+            const step2 = !!v.description && v.description.length > 40;
+            const step3 = v.faq.length > 0 && v.faq.every((r) => r.q.trim() && r.a.trim());
+            const Dot = ({ done, label, n }: { done: boolean; label: string; n: number }) => (
+              <span
+                className={`flex items-center gap-1.5 rounded-full px-2 py-0.5 ring-1 ${
+                  done
+                    ? "bg-emerald-500/15 text-emerald-100 ring-emerald-400/40"
+                    : "bg-black/30 text-emerald-200/60 ring-emerald-800/60"
+                }`}
+              >
+                <span className={`grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold ${done ? "bg-emerald-400/30" : "bg-emerald-900/60"}`}>
+                  {done ? "✓" : n}
+                </span>
+                {label}
+              </span>
+            );
+            return (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] uppercase tracking-widest">
+                <Dot n={1} done={step1} label="Draft" />
+                <span className="text-emerald-600">→</span>
+                <Dot n={2} done={step2} label="Polish" />
+                <span className="text-emerald-600">→</span>
+                <Dot n={3} done={step3} label="FAQ + Save" />
+              </div>
+            );
+          })()}
           <div className="mt-2 flex flex-wrap gap-2">
             <input
               value={importUrl}
@@ -715,8 +744,10 @@ function ProductDialog({
           </label>
 
           <div className="sm:col-span-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-3">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] uppercase tracking-widest text-amber-300/80">FAQ (rich-result eligible)</span>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-[11px] uppercase tracking-widest text-amber-300/80">
+                FAQ (rich-result eligible)
+              </span>
               <button
                 type="button"
                 onClick={() => setV({ ...v, faq: [...v.faq, { q: "", a: "" }] })}
@@ -726,8 +757,19 @@ function ProductDialog({
               </button>
             </div>
             {v.faq.length === 0 && (
-              <p className="text-[11px] text-emerald-200/50">No FAQ yet — click "Generate with AI" or add manually.</p>
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-100">
+                <b>No FAQ authored.</b> The public product page will hide the FAQ block and
+                <b> no FAQPage JSON-LD</b> will be emitted (Google policy — never fake Q&A).
+                Click <i>Generate with AI</i> above, then edit the drafts before saving.
+              </div>
             )}
+            {v.faq.length > 0 && v.faq.some((r) => !r.q.trim() || !r.a.trim()) && (
+              <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-2.5 text-[11px] leading-relaxed text-rose-100">
+                Some FAQ rows are missing a question or answer. Empty rows are dropped on save
+                and won't appear in JSON-LD.
+              </div>
+            )}
+
             <div className="space-y-2">
               {v.faq.map((row, idx) => (
                 <div key={idx} className="rounded-xl border border-emerald-900/40 bg-black/40 p-2">
