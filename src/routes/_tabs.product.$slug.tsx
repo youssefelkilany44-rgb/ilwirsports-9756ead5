@@ -104,9 +104,11 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     const DEFAULT_SHARE_IMAGE = "https://ilwirsports.app/og-default.jpg";
     const shareImage = seo.image_url ?? DEFAULT_SHARE_IMAGE;
 
-    // Feed the product's own FAQ into FAQPage JSON-LD when available; fall
-    // back to the generic set only when the admin hasn't authored any yet.
-    const faqList = seo.faq && seo.faq.length > 0 ? seo.faq : DEFAULT_FAQS;
+    // Honest FAQPage: only emit the JSON-LD node when the admin has
+    // authored real product-specific FAQ. Generic fallback copy is fine
+    // for the on-page accordion but must NOT be advertised to Google as
+    // if it were product FAQ (violates rich-result guidelines).
+    const realFaq = seo.faq && seo.faq.length > 0 ? seo.faq : null;
 
     const productNode: LdProduct = {
       "@type": "Product",
