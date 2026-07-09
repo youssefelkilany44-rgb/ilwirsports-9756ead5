@@ -57,7 +57,7 @@ export default defineTool({
       .insert({
         actor: g.userId,
         action: "draft.session_edit",
-        entity_type: "sessions",
+        entity: "sessions",
         entity_id: session_id,
         after: {
           kind: "draft.session_edit",
