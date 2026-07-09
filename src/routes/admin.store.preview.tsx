@@ -159,22 +159,29 @@ function PreviewShell() {
       {frame === "phone" ? (
         <div className="flex justify-center px-4 py-6">
           <div className="w-full max-w-[390px]">
-            <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-emerald-200/50">
-              <span>Phone preview · 375px</span>
-              <span className="rounded-full border border-emerald-900/50 px-2 py-0.5 text-emerald-100/70">
-                Preview only
+            <div className="mb-2 flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.18em] text-emerald-200/60">
+              <span>Phone frame · 375px preview</span>
+              <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 text-amber-100/90">
+                Sandbox — not the live store
               </span>
             </div>
+            <p className="mb-2 text-[11px] text-emerald-200/60">
+              This mirrors what shoppers see on a phone. Every link stays inside <span className="text-emerald-100">/admin/store/preview/…</span> — the real storefront, cart, checkout and order pages are not opened.
+            </p>
             <div className="overflow-hidden rounded-[2rem] border border-emerald-900/50 bg-black shadow-[0_20px_60px_-20px_rgba(16,185,129,0.35)]">
               <div className="max-h-[calc(100dvh-14rem)] overflow-y-auto">
                 <Outlet />
               </div>
             </div>
+            <p className="mt-2 text-center text-[10px] text-emerald-200/40">
+              Switch to Full to preview desktop layout · nothing here charges a real card.
+            </p>
           </div>
         </div>
       ) : (
         <Outlet />
       )}
+
     </div>
   );
 }
