@@ -40,8 +40,10 @@ export function GoldenHeroStrip({
     if (firedRef.current) return;
     firedRef.current = true;
     if (reduced) return;
-    try { playPop(); } catch { /* noop */ }
-    try { haptic([10, 30, 14]); } catch { /* noop */ }
+    // Safe runtime checks — if the helpers were tree-shaken or replaced with
+    // no-ops, we degrade silently to a visual-only golden reveal.
+    try { if (typeof playPop === "function") playPop(); } catch { /* noop */ }
+    try { if (typeof haptic === "function") haptic([10, 30, 14]); } catch { /* noop */ }
   }, [reduced]);
 
   const sourceLine =
