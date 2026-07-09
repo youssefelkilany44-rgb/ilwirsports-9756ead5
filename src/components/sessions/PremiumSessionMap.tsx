@@ -1349,7 +1349,7 @@ export function PremiumSessionMap(props: Props) {
               <Compass className="h-3 w-3 shrink-0" aria-hidden />
               <span className="truncate">Qibla</span>
               {(!orientReady ||
-                (qiblaFromGps && (qiblaGpsAccuracy == null || qiblaGpsAccuracy > 25))) && (
+                (qiblaFromGps && (qiblaGpsAccuracy == null || qiblaGpsAccuracy > 20))) && (
                 <span
                   className="ml-1 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-wider text-amber-100"
                   aria-label="Approximate direction"
