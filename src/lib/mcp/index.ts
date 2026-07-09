@@ -80,5 +80,8 @@ export default defineMcp({
     adminInsertTool,
     adminUpdateTool,
     adminDeleteTool,
+    draftEditProductFieldsTool,
+    draftEditSessionTool,
+    draftEditStoreSectionTool,
   ],
 });
