@@ -9,6 +9,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { getFeedDiff } from "@/lib/store-feed-diff.functions";
 import { Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
 
@@ -16,12 +17,35 @@ export const Route = createFileRoute("/admin/store/feed-diff")({
   component: FeedDiffPage,
 });
 
+type FilterMode = "all" | "mismatches" | "errors";
+type FieldFilter = "all" | "title" | "price" | "availability" | "image";
+
+const ERROR_KEYWORDS = ["> 150", "Missing image", "differs"];
+
 function FeedDiffPage() {
   const load = useServerFn(getFeedDiff);
+  const [mode, setMode] = useState<FilterMode>("all");
+  const [field, setField] = useState<FieldFilter>("all");
+  const [groupByChannel, setGroupByChannel] = useState(false);
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["admin-store-feed-diff"],
     queryFn: () => load(),
   });
+
+  const rowMatchesField = (r: any) => {
+    if (field === "all") return true;
+    if (field === "image") return r.warnings.some((w: string) => /image/i.test(w));
+    return r.warnings.some((w: string) => w.toLowerCase().includes(field));
+  };
+  const filteredRows = useMemo(() => {
+    const rows = data?.rows ?? [];
+    return rows.filter((r) => {
+      if (mode === "mismatches" && r.warnings.length === 0) return false;
+      if (mode === "errors" && !r.warnings.some((w: string) => ERROR_KEYWORDS.some((k) => w.includes(k)))) return false;
+      if (!rowMatchesField(r)) return false;
+      return true;
+    });
+  }, [data, mode, field]);
 
   return (
     <div className="mx-auto max-w-6xl p-4 sm:p-6">
@@ -70,62 +94,77 @@ function FeedDiffPage() {
       )}
 
       {data && data.rows.length > 0 && (
-        <div className="space-y-3">
-          {data.rows.map((r) => (
-            <div
-              key={r.id}
-              className={`rounded-2xl border p-3 ${
-                r.warnings.length
-                  ? "border-amber-500/40 bg-amber-500/5"
-                  : "border-emerald-900/40 bg-black/30"
-              }`}
-            >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="truncate font-display text-sm text-pearl">
-                  {r.storefront?.title ?? r.google.title}
-                </span>
-                {r.warnings.length ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-amber-200">
-                    <AlertTriangle className="h-3 w-3" />
-                    {r.warnings.length} mismatch
-                    {r.warnings.length === 1 ? "" : "es"}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300">
-                    <CheckCircle2 className="h-3 w-3" /> Matches storefront
-                  </span>
-                )}
-              </div>
-              <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-4">
-                <Col label="Storefront (live)">
-                  {r.storefront ? (
-                    <>
-                      <Field label="Title" value={r.storefront.title} />
-                      <Field label="Price" value={r.storefront.price} />
-                      <Field label="Stock" value={r.storefront.stock} />
-                    </>
-                  ) : (
-                    <div className="text-amber-200">Product no longer live</div>
-                  )}
-                </Col>
-                {(["google", "meta", "tiktok"] as const).map((k) => (
-                  <Col key={k} label={k === "google" ? "Google Merchant" : k === "meta" ? "Meta Catalog" : "TikTok Shop"}>
-                    <Field label="Title" value={r[k].title} mismatch={!!r.storefront && r[k].title !== r.storefront.title} />
-                    <Field label="Price" value={r[k].price} mismatch={!!r.storefront && String(r[k].price) !== String(r.storefront.price)} />
-                    <Field label="Availability" value={r[k].availability} />
-                  </Col>
-                ))}
-              </div>
-              {r.warnings.length > 0 && (
-                <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[11px] text-amber-100">
-                  {r.warnings.map((w, i) => (
-                    <li key={i}>{w}</li>
-                  ))}
-                </ul>
-              )}
+        <>
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-2 text-[11px]">
+            <span className="text-emerald-300/70">Show:</span>
+            {(["all", "mismatches", "errors"] as const).map((m) => (
+              <button
+                key={m}
+                onClick={() => setMode(m)}
+                className={`rounded-full px-2.5 py-1 ring-1 ${mode === m ? "bg-emerald-500/25 text-emerald-50 ring-emerald-400/40" : "bg-black/40 text-emerald-200/70 ring-emerald-900/40 hover:bg-emerald-500/10"}`}
+              >
+                {m === "all" ? "All rows" : m === "mismatches" ? "Mismatches only" : "Errors only"}
+              </button>
+            ))}
+            <span className="ml-3 text-emerald-300/70">Field:</span>
+            {(["all", "title", "price", "availability", "image"] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => setField(f)}
+                className={`rounded-full px-2.5 py-1 ring-1 ${field === f ? "bg-emerald-500/25 text-emerald-50 ring-emerald-400/40" : "bg-black/40 text-emerald-200/70 ring-emerald-900/40 hover:bg-emerald-500/10"}`}
+              >
+                {f === "all" ? "Any" : f[0].toUpperCase() + f.slice(1)}
+              </button>
+            ))}
+            <label className="ml-3 inline-flex items-center gap-1.5 text-emerald-200/80">
+              <input
+                type="checkbox"
+                checked={groupByChannel}
+                onChange={(e) => setGroupByChannel(e.target.checked)}
+                className="accent-emerald-400"
+              />
+              Group by channel
+            </label>
+            <span className="ml-auto text-emerald-300/60">
+              {filteredRows.length} / {data.rows.length} shown
+            </span>
+          </div>
+
+          {filteredRows.length === 0 && (
+            <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-4 text-sm text-emerald-200/70">
+              Nothing matches these filters. Try switching back to <b>All rows</b>.
             </div>
-          ))}
-        </div>
+          )}
+
+          {groupByChannel && filteredRows.length > 0 ? (
+            <div className="space-y-4">
+              {(["google", "meta", "tiktok"] as const).map((channel) => {
+                const label = channel === "google" ? "Google Merchant" : channel === "meta" ? "Meta Catalog" : "TikTok Shop";
+                const rowsForChannel = filteredRows.filter((r) =>
+                  r.warnings.length === 0
+                    ? mode === "all"
+                    : true,
+                );
+                return (
+                  <section key={channel}>
+                    <h2 className="mb-2 font-display text-sm text-emerald-100">{label} · {rowsForChannel.length} row(s)</h2>
+                    <div className="space-y-3">
+                      {rowsForChannel.map((r) => (
+                        <RowCard key={r.id + channel} r={r} onlyChannel={channel} />
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredRows.map((r) => (
+                <RowCard key={r.id} r={r} />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       {data && data.skipped.length > 0 && (
@@ -164,6 +203,60 @@ function Field({ label, value, mismatch }: { label: string; value: React.ReactNo
       <span className="text-emerald-300/60">{label}:</span>{" "}
       <span className={mismatch ? "font-medium" : ""}>{String(value ?? "—")}</span>
       {mismatch && <span className="ml-1 text-[10px] text-rose-200">≠ storefront</span>}
+    </div>
+  );
+}
+
+function RowCard({ r, onlyChannel }: { r: any; onlyChannel?: "google" | "meta" | "tiktok" }) {
+  const channels = onlyChannel ? [onlyChannel] : (["google", "meta", "tiktok"] as const);
+  return (
+    <div
+      className={`rounded-2xl border p-3 ${
+        r.warnings.length ? "border-amber-500/40 bg-amber-500/5" : "border-emerald-900/40 bg-black/30"
+      }`}
+    >
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="truncate font-display text-sm text-pearl">
+          {r.storefront?.title ?? r.google.title}
+        </span>
+        {r.warnings.length ? (
+          <span className="inline-flex items-center gap-1 text-[11px] text-amber-200">
+            <AlertTriangle className="h-3 w-3" />
+            {r.warnings.length} mismatch{r.warnings.length === 1 ? "" : "es"}
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300">
+            <CheckCircle2 className="h-3 w-3" /> Matches storefront
+          </span>
+        )}
+      </div>
+      <div className={`grid grid-cols-1 gap-2 text-xs ${onlyChannel ? "sm:grid-cols-2" : "sm:grid-cols-4"}`}>
+        <Col label="Storefront (live)">
+          {r.storefront ? (
+            <>
+              <Field label="Title" value={r.storefront.title} />
+              <Field label="Price" value={r.storefront.price} />
+              <Field label="Stock" value={r.storefront.stock} />
+            </>
+          ) : (
+            <div className="text-amber-200">Product no longer live</div>
+          )}
+        </Col>
+        {channels.map((k) => (
+          <Col key={k} label={k === "google" ? "Google Merchant" : k === "meta" ? "Meta Catalog" : "TikTok Shop"}>
+            <Field label="Title" value={r[k].title} mismatch={!!r.storefront && r[k].title !== r.storefront.title} />
+            <Field label="Price" value={r[k].price} mismatch={!!r.storefront && String(r[k].price) !== String(r.storefront.price)} />
+            <Field label="Availability" value={r[k].availability} />
+          </Col>
+        ))}
+      </div>
+      {r.warnings.length > 0 && (
+        <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[11px] text-amber-100">
+          {r.warnings.map((w: string, i: number) => (
+            <li key={i}>{w}</li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
