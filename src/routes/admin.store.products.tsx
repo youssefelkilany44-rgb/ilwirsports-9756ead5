@@ -1035,7 +1035,16 @@ function ProductDialog({
                   if (ok > 0) toast.success(`Imported ${ok} image${ok === 1 ? "" : "s"} (plain + ILWIR-branded)`);
                 }
               }}
-              disabled={saving || !v.title || !v.slug}
+              disabled={
+                saving ||
+                !v.title?.trim() ||
+                !v.slug?.trim() ||
+                !(v.price_cents > 0) ||
+                !v.description ||
+                v.description.trim().length < 40 ||
+                ((editing.product_images?.length ?? 0) + importedImages.length) === 0 ||
+                (v.faq ?? []).some((r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()))
+              }
               className={
                 mode === "publish"
                   ? "rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
