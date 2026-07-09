@@ -1336,18 +1336,27 @@ export function PremiumSessionMap(props: Props) {
             Formula is exact; device compass may still be approximate.  */}
         <div
           className="rounded-2xl border border-emerald-core/20 bg-gradient-to-br from-black/40 to-black/10 p-3"
-          aria-label={`Qibla direction ${qiblaRound} degrees from true north, ${cardinal}`}
+          aria-label={
+            `Qibla direction approximately ${qiblaRound} degrees from true north, ${cardinal}` +
+            (qiblaFromGps ? ", from your current location" : ", from session venue")
+          }
+          role="group"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
-              <Compass className="h-3 w-3" aria-hidden />
-              Qibla
-              {!orientReady && (
-                <span className="ml-1 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-wider text-amber-100">
+            <div className="flex min-w-0 items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
+              <Compass className="h-3 w-3 shrink-0" aria-hidden />
+              <span className="truncate">Qibla</span>
+              {(!orientReady ||
+                (qiblaFromGps && (qiblaGpsAccuracy == null || qiblaGpsAccuracy > 100))) && (
+                <span
+                  className="ml-1 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-wider text-amber-100"
+                  aria-label="Approximate direction"
+                >
                   Approximate
                 </span>
               )}
             </div>
+
             {!orientReady && typeof window !== "undefined" && (
               <button
                 type="button"
