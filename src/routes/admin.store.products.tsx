@@ -954,8 +954,45 @@ function ProductDialog({
                   payload.faq = cleanFaq.length > 0 ? cleanFaq : null;
                   payload.pillars = hasAnyPillar ? cleanPillars : null;
                 }
+                // Client-side JSON-LD validator: build the same FAQPage node
+                // we'd emit on the storefront and surface any missing/honesty
+                // issues inline before save.
+                const warnings: string[] = [];
+                if (mode === "publish" && cleanFaq.length > 0) {
+                  const faqNode = {
+                    "@context": "https://schema.org",
+                    "@type": "FAQPage",
+                    mainEntity: cleanFaq.map((r) => ({
+                      "@type": "Question",
+                      name: r.q,
+                      acceptedAnswer: { "@type": "Answer", text: r.a },
+                    })),
+                  };
+                  const result = validateJsonLd(faqNode);
+                  if (!result.ok) {
+                    result.errors.forEach((e) =>
+                      warnings.push(`${e.type}: missing ${e.missing.join(", ")}`),
+                    );
+                  }
+                  const suspicious = cleanFaq.filter((r) => r.a.length < 20);
+                  if (suspicious.length)
+                    warnings.push(`${suspicious.length} FAQ answer(s) look too short (<20 chars) — write real answers before publishing.`);
+                }
+                setJsonLdWarnings(warnings);
+                if (warnings.length && mode === "publish") {
+                  toast.error("JSON-LD honesty warnings — fix before publishing");
+                  return;
+                }
                 const saved: any = await onSave(payload);
                 const productId = saved?.id ?? rest.id;
+                // Snapshot to draft history (best-effort, non-blocking).
+                if (productId) {
+                  saveHistory({ data: {
+                    product_id: productId,
+                    snapshot: { ...payload, faq: cleanFaq, pillars: cleanPillars, mode },
+                    label: mode === "publish" ? "Publish snapshot" : "Draft snapshot",
+                  }}).catch(() => {});
+                }
                 if (mode === "draft" && productId) {
                   try {
                     await upsertDraft({ data: {
