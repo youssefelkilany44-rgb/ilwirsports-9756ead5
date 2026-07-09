@@ -33,6 +33,18 @@ import adminListTablesTool from "./tools/admin-list-tables";
 import draftEditProductFieldsTool from "./tools/draft-edit-product-fields";
 import draftEditSessionTool from "./tools/draft-edit-session";
 import draftEditStoreSectionTool from "./tools/draft-edit-store-section";
+// Ask ILWIR — user-facing player assistant tools
+import getMyProfileSummaryTool from "./tools/get-my-profile-summary";
+import findSessionsTool from "./tools/find-sessions";
+import getSessionBriefTool from "./tools/get-session-brief";
+import joinSessionWithConfirmationTool from "./tools/join-session-with-confirmation";
+import leaveSessionWithConfirmationTool from "./tools/leave-session-with-confirmation";
+import listMySessionsTool from "./tools/list-my-sessions";
+import getMatchDayChecklistTool from "./tools/get-match-day-checklist";
+import getMyProgressTool from "./tools/get-my-progress";
+import findCompetitionsTool from "./tools/find-competitions";
+import findClubsTool from "./tools/find-clubs";
+import getMyOrdersAndBoostsTool from "./tools/get-my-orders-and-boosts";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -84,5 +96,16 @@ export default defineMcp({
     draftEditProductFieldsTool,
     draftEditSessionTool,
     draftEditStoreSectionTool,
+    getMyProfileSummaryTool,
+    findSessionsTool,
+    getSessionBriefTool,
+    joinSessionWithConfirmationTool,
+    leaveSessionWithConfirmationTool,
+    listMySessionsTool,
+    getMatchDayChecklistTool,
+    getMyProgressTool,
+    findCompetitionsTool,
+    findClubsTool,
+    getMyOrdersAndBoostsTool,
   ]),
 });
