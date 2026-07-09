@@ -1350,7 +1350,7 @@
       {
         "name": "get_session_brief",
         "title": "Ask ILWIR: session brief",
-        "description": "Baby-step brief for a session: what, when, where, host, fee, spots left, and next best action.",
+        "description": "Baby-step brief for a session: what, when, where, host, fee, spots left, QR check-in status, prayer/mosque note, and the next best action.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1450,7 +1450,7 @@
       {
         "name": "get_match_day_checklist",
         "title": "Ask ILWIR: match-day checklist",
-        "description": "Baby-step checklist for a session: arrival time, venue directions, fee reminder, QR check-in, prayer/mosque note, kit to bring, and the ILWIR player pledge.",
+        "description": "Baby-step checklist for a session: arrival time, venue directions, fee reminder, QR check-in status, Qibla + nearest mosque, kit to bring, and the ILWIR player pledge.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
