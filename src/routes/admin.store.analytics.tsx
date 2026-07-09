@@ -221,37 +221,43 @@ function AnalyticsPage() {
                 store_events tagged with mode=<code className="text-emerald-200">{mode}</code> and version_id.
               </p>
             </div>
-            <table className="w-full text-sm">
-              <thead className="bg-emerald-950/40 text-[11px] uppercase tracking-widest text-emerald-200/60">
-                <tr>
-                  <th className="px-4 py-2 text-left">Version</th>
-                  <th className="px-4 py-2 text-right">Cart add</th>
-                  <th className="px-4 py-2 text-right">Checkout start</th>
-                  <th className="px-4 py-2 text-right">Paid</th>
-                  <th className="px-4 py-2 text-right">Failed</th>
-                  <th className="px-4 py-2 text-right">Conv %</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRows.length === 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-sm">
+                <thead className="bg-emerald-950/40 text-[11px] uppercase tracking-widest text-emerald-200/60">
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-xs text-emerald-200/40">
-                      No tagged {mode} events yet.
-                    </td>
+                    <th className="px-4 py-2 text-left">Version</th>
+                    <th className="px-4 py-2 text-right">Cart add</th>
+                    <th className="px-4 py-2 text-right">Checkout start</th>
+                    <th className="px-4 py-2 text-right">Paid</th>
+                    <th className="px-4 py-2 text-right">Failed</th>
+                    <th className="px-4 py-2 text-right">Conv %</th>
                   </tr>
-                )}
-                {filteredRows.map((v: any) => (
-                  <tr key={v.id} className="border-t border-emerald-900/30">
-                    <td className="px-4 py-2 text-emerald-100">{v.label ?? v.id.slice(0, 8)}</td>
-                    <td className="px-4 py-2 text-right text-emerald-200/80">{v.cart_add}</td>
-                    <td className="px-4 py-2 text-right text-emerald-200/80">{v.checkout_start}</td>
-                    <td className="px-4 py-2 text-right text-emerald-300">{v.payment_success}</td>
-                    <td className="px-4 py-2 text-right text-rose-300">{v.payment_failure}</td>
-                    <td className="px-4 py-2 text-right font-mono text-emerald-50">{v.conversion_pct}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {filteredRows.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-xs text-emerald-200/40">
+                        No tagged {mode} events yet.
+                      </td>
+                    </tr>
+                  )}
+                  {filteredRows.map((v: any) => (
+                    <tr key={v.id} className="border-t border-emerald-900/30">
+                      <td className="px-4 py-2 text-emerald-100">{v.label ?? v.id.slice(0, 8)}</td>
+                      <td className="px-4 py-2 text-right text-emerald-200/80">{v.cart_add}</td>
+                      <td className="px-4 py-2 text-right text-emerald-200/80">{v.checkout_start}</td>
+                      <td className="px-4 py-2 text-right text-emerald-300">{v.payment_success}</td>
+                      <td className="px-4 py-2 text-right text-rose-300">{v.payment_failure}</td>
+                      <td className="px-4 py-2 text-right font-mono text-emerald-50">{v.conversion_pct}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="border-t border-emerald-900/30 px-4 py-2 text-[10px] text-emerald-200/40 sm:hidden">
+              Swipe sideways to see all columns.
+            </p>
+
           </div>
         </>
       )}
