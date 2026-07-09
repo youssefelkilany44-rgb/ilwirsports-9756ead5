@@ -47,6 +47,10 @@ import findClubsTool from "./tools/find-clubs";
 import getMyOrdersAndBoostsTool from "./tools/get-my-orders-and-boosts";
 import getMyQrCheckInStatusTool from "./tools/get-my-qr-check-in-status";
 import markNotificationsReadTool from "./tools/mark-notifications-read";
+import updateMyProfileContactTool from "./tools/update-my-profile-contact";
+import getMyAccountContactStatusTool from "./tools/get-my-account-contact-status";
+import adminGetUserProfileSupportViewTool from "./tools/admin-get-user-profile-support-view";
+import adminUpdateUserProfileSupportTool from "./tools/admin-update-user-profile-support";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -111,5 +115,9 @@ export default defineMcp({
     getMyOrdersAndBoostsTool,
     getMyQrCheckInStatusTool,
     markNotificationsReadTool,
+    updateMyProfileContactTool,
+    getMyAccountContactStatusTool,
+    adminGetUserProfileSupportViewTool,
+    adminUpdateUserProfileSupportTool,
   ]),
 });
