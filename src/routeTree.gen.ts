@@ -63,6 +63,7 @@ import { Route as BlogRouteImport } from './routes/blog'
 import { Route as BadmintonPetalingJayaRouteImport } from './routes/badminton-petaling-jaya'
 import { Route as BadmintonMalaysiaRouteImport } from './routes/badminton-malaysia'
 import { Route as BadmintonKualaLumpurRouteImport } from './routes/badminton-kuala-lumpur'
+import { Route as AskIlwirRouteImport } from './routes/ask-ilwir'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as TabsRouteImport } from './routes/_tabs'
 import { Route as SportCityRouteImport } from './routes/$sportCity'
@@ -638,6 +639,11 @@ const BadmintonMalaysiaRoute = BadmintonMalaysiaRouteImport.update({
 const BadmintonKualaLumpurRoute = BadmintonKualaLumpurRouteImport.update({
   id: '/badminton-kuala-lumpur',
   path: '/badminton-kuala-lumpur',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AskIlwirRoute = AskIlwirRouteImport.update({
+  id: '/ask-ilwir',
+  path: '/ask-ilwir',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -2251,6 +2257,7 @@ export interface FileRoutesByFullPath {
   '/$locale': typeof LocaleRouteWithChildren
   '/$sportCity': typeof SportCityRoute
   '/admin': typeof AdminRouteWithChildren
+  '/ask-ilwir': typeof AskIlwirRoute
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
@@ -2608,6 +2615,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof TabsIndexRoute
   '/$sportCity': typeof SportCityRoute
+  '/ask-ilwir': typeof AskIlwirRoute
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
@@ -2967,6 +2975,7 @@ export interface FileRoutesById {
   '/$sportCity': typeof SportCityRoute
   '/_tabs': typeof TabsRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
+  '/ask-ilwir': typeof AskIlwirRoute
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
@@ -3329,6 +3338,7 @@ export interface FileRouteTypes {
     | '/$locale'
     | '/$sportCity'
     | '/admin'
+    | '/ask-ilwir'
     | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
     | '/badminton-petaling-jaya'
@@ -3686,6 +3696,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/$sportCity'
+    | '/ask-ilwir'
     | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
     | '/badminton-petaling-jaya'
@@ -4044,6 +4055,7 @@ export interface FileRouteTypes {
     | '/$sportCity'
     | '/_tabs'
     | '/admin'
+    | '/ask-ilwir'
     | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
     | '/badminton-petaling-jaya'
@@ -4406,6 +4418,7 @@ export interface RootRouteChildren {
   SportCityRoute: typeof SportCityRoute
   TabsRoute: typeof TabsRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
+  AskIlwirRoute: typeof AskIlwirRoute
   BadmintonKualaLumpurRoute: typeof BadmintonKualaLumpurRoute
   BadmintonMalaysiaRoute: typeof BadmintonMalaysiaRoute
   BadmintonPetalingJayaRoute: typeof BadmintonPetalingJayaRoute
@@ -4954,6 +4967,13 @@ declare module '@tanstack/react-router' {
       path: '/badminton-kuala-lumpur'
       fullPath: '/badminton-kuala-lumpur'
       preLoaderRoute: typeof BadmintonKualaLumpurRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ask-ilwir': {
+      id: '/ask-ilwir'
+      path: '/ask-ilwir'
+      fullPath: '/ask-ilwir'
+      preLoaderRoute: typeof AskIlwirRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -7742,6 +7762,7 @@ const rootRouteChildren: RootRouteChildren = {
   SportCityRoute: SportCityRoute,
   TabsRoute: TabsRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
+  AskIlwirRoute: AskIlwirRoute,
   BadmintonKualaLumpurRoute: BadmintonKualaLumpurRoute,
   BadmintonMalaysiaRoute: BadmintonMalaysiaRoute,
   BadmintonPetalingJayaRoute: BadmintonPetalingJayaRoute,
