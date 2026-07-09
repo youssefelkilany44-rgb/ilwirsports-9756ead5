@@ -1,17 +1,19 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import {
   getPreviewCart,
   getPreviewVersionPref,
   setPreviewVersionPref,
 } from "@/lib/store-preview.functions";
 import { getStagingState } from "@/lib/store-admin.functions";
-import { Eye, ShoppingBag, ArrowLeft, GitBranch, Pin, PinOff } from "lucide-react";
+import { Eye, ShoppingBag, ArrowLeft, GitBranch, Pin, PinOff, Smartphone, Monitor } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store/preview")({ component: PreviewShell });
 
 function PreviewShell() {
+
   const fetchCart = useServerFn(getPreviewCart);
   const fetchPref = useServerFn(getPreviewVersionPref);
   const fetchState = useServerFn(getStagingState);
@@ -46,6 +48,8 @@ function PreviewShell() {
   const showBack = pathname !== "/admin/store/preview";
   const versions = state?.versions ?? [];
   const pinnedId = pref?.pinned?.id ?? "";
+  const [frame, setFrame] = useState<"full" | "phone">("full");
+
 
   return (
     <div className="relative min-h-[calc(100dvh-7rem)] bg-[radial-gradient(60rem_40rem_at_50%_-10%,rgba(16,185,129,0.08),transparent_60%)]">
@@ -97,17 +101,47 @@ function PreviewShell() {
             </span>
           )}
 
-          <Link
-            to={"/admin/store/preview/cart" as any}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
-          >
-            <ShoppingBag className="h-3.5 w-3.5" /> Preview cart
-            {itemCount > 0 && (
-              <span className="ml-1 rounded-full bg-emerald-400 px-1.5 text-[10px] font-bold text-emerald-950">
-                {itemCount}
-              </span>
-            )}
-          </Link>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="Preview frame size"
+              className="inline-flex items-center rounded-full border border-emerald-900/50 bg-black/40 p-0.5 text-[11px] text-emerald-100"
+            >
+              <button
+                type="button"
+                onClick={() => setFrame("full")}
+                aria-pressed={frame === "full"}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${
+                  frame === "full" ? "bg-emerald-500/20 text-emerald-50" : "text-emerald-200/60 hover:text-emerald-100"
+                }`}
+              >
+                <Monitor className="h-3 w-3" /> Full
+              </button>
+              <button
+                type="button"
+                onClick={() => setFrame("phone")}
+                aria-pressed={frame === "phone"}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${
+                  frame === "phone" ? "bg-emerald-500/20 text-emerald-50" : "text-emerald-200/60 hover:text-emerald-100"
+                }`}
+                title="Constrain preview to a 375px phone frame"
+              >
+                <Smartphone className="h-3 w-3" /> Phone
+              </button>
+            </div>
+
+            <Link
+              to={"/admin/store/preview/cart" as any}
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+            >
+              <ShoppingBag className="h-3.5 w-3.5" /> Preview cart
+              {itemCount > 0 && (
+                <span className="ml-1 rounded-full bg-emerald-400 px-1.5 text-[10px] font-bold text-emerald-950">
+                  {itemCount}
+                </span>
+              )}
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -122,7 +156,26 @@ function PreviewShell() {
         </div>
       )}
 
-      <Outlet />
+      {frame === "phone" ? (
+        <div className="flex justify-center px-4 py-6">
+          <div className="w-full max-w-[390px]">
+            <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-emerald-200/50">
+              <span>Phone preview · 375px</span>
+              <span className="rounded-full border border-emerald-900/50 px-2 py-0.5 text-emerald-100/70">
+                Preview only
+              </span>
+            </div>
+            <div className="overflow-hidden rounded-[2rem] border border-emerald-900/50 bg-black shadow-[0_20px_60px_-20px_rgba(16,185,129,0.35)]">
+              <div className="max-h-[calc(100dvh-14rem)] overflow-y-auto">
+                <Outlet />
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <Outlet />
+      )}
     </div>
   );
 }
+

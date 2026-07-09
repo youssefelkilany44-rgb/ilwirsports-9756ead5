@@ -97,21 +97,29 @@ function StoreShell() {
 
 const SUB_TAB_NOTE: Record<string, string> = {
   "/admin/store/products":
-    "Edits here create a DRAFT. Customers only see products after you click Deploy live above.",
+    "Before publishing, check each product has a public title, image, price, and is marked active. Edits stay in DRAFT until you Deploy live — customers keep seeing the current version meanwhile.",
   "/admin/store/collections":
     "Collection changes are DRAFT-only until Deploy live. Customers keep seeing the current live version meanwhile.",
   "/admin/store/homepage":
     "Homepage edits sit in DRAFT. Use Preview to see what shoppers will see, then Deploy live to publish.",
   "/admin/store/preview":
-    "Preview shows the staged DRAFT — what customers WILL see after the next Deploy live. The current live site is unchanged.",
-  "/admin/store/analytics": "Analytics reflect the live store only — drafts don't generate traffic.",
+    "Preview shows the staged DRAFT — what customers WILL see after the next Deploy live. Carts/orders are sandboxed. No real charges.",
+  "/admin/store/offers":
+    "Offers apply at checkout on the live store immediately. Test each code in Preview before sharing — no drafts here.",
+  "/admin/store/analytics": "Analytics reflect the live store only — drafts don't generate traffic. Wide tables scroll sideways on mobile.",
   "/admin/store/brain":
-    "Plain-language weekly read of your store data. Suggestions here are drafts — nothing changes until you act.",
+    "Plain-language weekly read of your store data. Suggestions here are DRAFT experiments only — nothing auto-publishes.",
   "/admin/store/versions":
     "Each deploy creates an immutable snapshot here. Rollback restores the full catalog snapshot from that version to the live store — products, variants, images, collections, and homepage sections.",
   "/admin/store/audit": "Read-only trail of every store change — products, prices, deploys, rollbacks, order transitions.",
-  "/admin/store/settings": "Settings apply immediately — they are not part of the draft/deploy pipeline.",
+  "/admin/store/boosts":
+    "Power-Ups activate only on paid, digital, no-shipping orders. No fake boosts — if an order isn't eligible, it won't appear here.",
+  "/admin/store/wishlist":
+    "Real signals only: back-in-stock, price-drop, and low-stock alerts fire from actual product state. Nothing here is simulated.",
+  "/admin/store/settings":
+    "Settings apply immediately to the live store — they are NOT part of the draft/deploy pipeline. Double-check before saving.",
 };
+
 
 function SubTabGuidance({ pathname }: { pathname: string }) {
   const key = Object.keys(SUB_TAB_NOTE).find((k) => pathname.startsWith(k));
