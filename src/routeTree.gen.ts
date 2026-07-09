@@ -39,6 +39,7 @@ import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as MyReportsRouteImport } from './routes/my-reports'
 import { Route as MuslimSportsAppRouteImport } from './routes/muslim-sports-app'
 import { Route as MembershipRouteImport } from './routes/membership'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as MarketsRouteImport } from './routes/markets'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LeaderboardsRouteImport } from './routes/leaderboards'
@@ -222,8 +223,10 @@ import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
 import { Route as AuthenticatedWishlistRouteImport } from './routes/_authenticated/wishlist'
 import { Route as AuthenticatedBecomeOrganizerRouteImport } from './routes/_authenticated/become-organizer'
+import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
+import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as LocaleSportCityRouteImport } from './routes/$locale.$sportCity'
 import { Route as AdminLeaguesIndexRouteImport } from './routes/admin.leagues.index'
 import { Route as TournamentsTournamentIdRegisterRouteImport } from './routes/tournaments.$tournamentId_.register'
@@ -302,6 +305,7 @@ import { Route as AuthenticatedAdminSwErrorsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminRpcErrorsRouteImport } from './routes/_authenticated/admin.rpc-errors'
 import { Route as AuthenticatedAdminDebugServerfnRouteImport } from './routes/_authenticated/admin.debug-serverfn'
 import { Route as AuthenticatedAdminDebugClubsRouteImport } from './routes/_authenticated/admin.debug-clubs'
+import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as LocaleUHandleRouteImport } from './routes/$locale.u.$handle'
 import { Route as LocaleTournamentIdRouteImport } from './routes/$locale.tournament.$id'
@@ -508,6 +512,11 @@ const MuslimSportsAppRoute = MuslimSportsAppRouteImport.update({
 const MembershipRoute = MembershipRouteImport.update({
   id: '/membership',
   path: '/membership',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MarketsRoute = MarketsRouteImport.update({
@@ -1440,6 +1449,12 @@ const AuthenticatedBecomeOrganizerRoute =
     path: '/become-organizer',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const Char91DotwellKnownChar93OauthProtectedResourceRoute =
+  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
+    id: '/.well-known/oauth-protected-resource',
+    path: '/.well-known/oauth-protected-resource',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const DotwellKnownAssetlinksDotjsonRoute =
   DotwellKnownAssetlinksDotjsonRouteImport.update({
     id: '/.well-known/assetlinks.json',
@@ -1450,6 +1465,12 @@ const DotwellKnownAppleAppSiteAssociationRoute =
   DotwellKnownAppleAppSiteAssociationRouteImport.update({
     id: '/.well-known/apple-app-site-association',
     path: '/.well-known/apple-app-site-association',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const Char91DotmcpChar93ListToolsRoute =
+  Char91DotmcpChar93ListToolsRouteImport.update({
+    id: '/.mcp/list-tools',
+    path: '/.mcp/list-tools',
     getParentRoute: () => rootRouteImport,
   } as any)
 const LocaleSportCityRoute = LocaleSportCityRouteImport.update({
@@ -1862,6 +1883,12 @@ const AuthenticatedAdminDebugClubsRoute =
     path: '/admin/debug-clubs',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const Char91DotmcpChar93InvokeToolToolRoute =
+  Char91DotmcpChar93InvokeToolToolRouteImport.update({
+    id: '/.mcp/invoke-tool/$tool',
+    path: '/.mcp/invoke-tool/$tool',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
@@ -2216,6 +2243,7 @@ export interface FileRoutesByFullPath {
   '/leaderboards': typeof LeaderboardsRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
+  '/mcp': typeof McpRoute
   '/membership': typeof MembershipRouteWithChildren
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
@@ -2247,8 +2275,10 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
+  '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
   '/chats': typeof TabsChatsRoute
@@ -2408,6 +2438,7 @@ export interface FileRoutesByFullPath {
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
@@ -2564,6 +2595,7 @@ export interface FileRoutesByTo {
   '/leaderboards': typeof LeaderboardsRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
+  '/mcp': typeof McpRoute
   '/membership': typeof MembershipRouteWithChildren
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
@@ -2595,8 +2627,10 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
+  '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
   '/chats': typeof TabsChatsRoute
@@ -2755,6 +2789,7 @@ export interface FileRoutesByTo {
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
@@ -2914,6 +2949,7 @@ export interface FileRoutesById {
   '/leaderboards': typeof LeaderboardsRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
+  '/mcp': typeof McpRoute
   '/membership': typeof MembershipRouteWithChildren
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
@@ -2945,8 +2981,10 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
+  '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_authenticated/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
   '/_authenticated/wishlist': typeof AuthenticatedWishlistRoute
   '/_tabs/chats': typeof TabsChatsRoute
@@ -3107,6 +3145,7 @@ export interface FileRoutesById {
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/_authenticated/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/_authenticated/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
@@ -3267,6 +3306,7 @@ export interface FileRouteTypes {
     | '/leaderboards'
     | '/login'
     | '/markets'
+    | '/mcp'
     | '/membership'
     | '/muslim-sports-app'
     | '/my-reports'
@@ -3298,8 +3338,10 @@ export interface FileRouteTypes {
     | '/terms'
     | '/unsubscribe'
     | '/$locale/$sportCity'
+    | '/.mcp/list-tools'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
+    | '/.well-known/oauth-protected-resource'
     | '/become-organizer'
     | '/wishlist'
     | '/chats'
@@ -3459,6 +3501,7 @@ export interface FileRouteTypes {
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
     | '/.lovable/oauth/consent'
+    | '/.mcp/invoke-tool/$tool'
     | '/admin/debug-clubs'
     | '/admin/debug-serverfn'
     | '/admin/rpc-errors'
@@ -3615,6 +3658,7 @@ export interface FileRouteTypes {
     | '/leaderboards'
     | '/login'
     | '/markets'
+    | '/mcp'
     | '/membership'
     | '/muslim-sports-app'
     | '/my-reports'
@@ -3646,8 +3690,10 @@ export interface FileRouteTypes {
     | '/terms'
     | '/unsubscribe'
     | '/$locale/$sportCity'
+    | '/.mcp/list-tools'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
+    | '/.well-known/oauth-protected-resource'
     | '/become-organizer'
     | '/wishlist'
     | '/chats'
@@ -3806,6 +3852,7 @@ export interface FileRouteTypes {
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
     | '/.lovable/oauth/consent'
+    | '/.mcp/invoke-tool/$tool'
     | '/admin/debug-clubs'
     | '/admin/debug-serverfn'
     | '/admin/rpc-errors'
@@ -3964,6 +4011,7 @@ export interface FileRouteTypes {
     | '/leaderboards'
     | '/login'
     | '/markets'
+    | '/mcp'
     | '/membership'
     | '/muslim-sports-app'
     | '/my-reports'
@@ -3995,8 +4043,10 @@ export interface FileRouteTypes {
     | '/terms'
     | '/unsubscribe'
     | '/$locale/$sportCity'
+    | '/.mcp/list-tools'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
+    | '/.well-known/oauth-protected-resource'
     | '/_authenticated/become-organizer'
     | '/_authenticated/wishlist'
     | '/_tabs/chats'
@@ -4157,6 +4207,7 @@ export interface FileRouteTypes {
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
     | '/.lovable/oauth/consent'
+    | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/admin/debug-clubs'
     | '/_authenticated/admin/debug-serverfn'
     | '/_authenticated/admin/rpc-errors'
@@ -4317,6 +4368,7 @@ export interface RootRouteChildren {
   LeaderboardsRoute: typeof LeaderboardsRoute
   LoginRoute: typeof LoginRoute
   MarketsRoute: typeof MarketsRoute
+  McpRoute: typeof McpRoute
   MembershipRoute: typeof MembershipRouteWithChildren
   MuslimSportsAppRoute: typeof MuslimSportsAppRoute
   MyReportsRoute: typeof MyReportsRoute
@@ -4347,8 +4399,10 @@ export interface RootRouteChildren {
   SportsMalaysiaRoute: typeof SportsMalaysiaRoute
   TermsRoute: typeof TermsRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
+  Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
+  Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthorsSlugRoute: typeof AuthorsSlugRoute
   ClubClubIdRoute: typeof ClubClubIdRoute
@@ -4389,6 +4443,7 @@ export interface RootRouteChildren {
   LeaguesIndexRoute: typeof LeaguesIndexRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiAdminGenerateHeroRoute: typeof ApiAdminGenerateHeroRoute
   ApiPublicDebugRuntimeRoute: typeof ApiPublicDebugRuntimeRoute
   ApiPublicFirebaseConfigRoute: typeof ApiPublicFirebaseConfigRoute
@@ -4670,6 +4725,13 @@ declare module '@tanstack/react-router' {
       path: '/membership'
       fullPath: '/membership'
       preLoaderRoute: typeof MembershipRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/markets': {
@@ -5953,6 +6015,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBecomeOrganizerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/.well-known/oauth-protected-resource': {
+      id: '/.well-known/oauth-protected-resource'
+      path: '/.well-known/oauth-protected-resource'
+      fullPath: '/.well-known/oauth-protected-resource'
+      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.well-known/assetlinks.json': {
       id: '/.well-known/assetlinks.json'
       path: '/.well-known/assetlinks.json'
@@ -5965,6 +6034,13 @@ declare module '@tanstack/react-router' {
       path: '/.well-known/apple-app-site-association'
       fullPath: '/.well-known/apple-app-site-association'
       preLoaderRoute: typeof DotwellKnownAppleAppSiteAssociationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.mcp/list-tools': {
+      id: '/.mcp/list-tools'
+      path: '/.mcp/list-tools'
+      fullPath: '/.mcp/list-tools'
+      preLoaderRoute: typeof Char91DotmcpChar93ListToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$locale/$sportCity': {
@@ -6512,6 +6588,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/debug-clubs'
       preLoaderRoute: typeof AuthenticatedAdminDebugClubsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/.mcp/invoke-tool/$tool': {
+      id: '/.mcp/invoke-tool/$tool'
+      path: '/.mcp/invoke-tool/$tool'
+      fullPath: '/.mcp/invoke-tool/$tool'
+      preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/.lovable/oauth/consent': {
       id: '/.lovable/oauth/consent'
@@ -7576,6 +7659,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaderboardsRoute: LeaderboardsRoute,
   LoginRoute: LoginRoute,
   MarketsRoute: MarketsRoute,
+  McpRoute: McpRoute,
   MembershipRoute: MembershipRouteWithChildren,
   MuslimSportsAppRoute: MuslimSportsAppRoute,
   MyReportsRoute: MyReportsRoute,
@@ -7606,9 +7690,12 @@ const rootRouteChildren: RootRouteChildren = {
   SportsMalaysiaRoute: SportsMalaysiaRoute,
   TermsRoute: TermsRoute,
   UnsubscribeRoute: UnsubscribeRoute,
+  Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   DotwellKnownAppleAppSiteAssociationRoute:
     DotwellKnownAppleAppSiteAssociationRoute,
   DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,
+  Char91DotwellKnownChar93OauthProtectedResourceRoute:
+    Char91DotwellKnownChar93OauthProtectedResourceRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthorsSlugRoute: AuthorsSlugRoute,
   ClubClubIdRoute: ClubClubIdRoute,
@@ -7649,6 +7736,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaguesIndexRoute: LeaguesIndexRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiAdminGenerateHeroRoute: ApiAdminGenerateHeroRoute,
   ApiPublicDebugRuntimeRoute: ApiPublicDebugRuntimeRoute,
   ApiPublicFirebaseConfigRoute: ApiPublicFirebaseConfigRoute,

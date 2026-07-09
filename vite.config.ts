@@ -28,6 +28,9 @@ export default defineConfig({
       ],
     },
     plugins: [
+      // Exposes /mcp for external AI clients (ChatGPT, Claude, Codex).
+      // Reads src/lib/mcp/index.ts and emits the HTTP + OAuth metadata routes.
+      mcpPlugin(),
       // ILWIR Arena precache SW — scoped to the arena surface only.
       // Registered from a strictly-guarded wrapper (src/lib/arena-sw-register.ts)
       // and NEVER in dev/preview/iframe/?sw=off. Coexists with the existing
