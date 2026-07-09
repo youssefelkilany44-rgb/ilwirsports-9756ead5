@@ -376,7 +376,7 @@
       {
         "name": "admin_select",
         "title": "Admin: select rows",
-        "description": "Admin-only. Select rows from ANY public table using service-role access (RLS bypassed). Supports column projection, eq/neq/gt/lt/in filters, order, limit.",
+        "description": "Admin-only. Select rows from ANY public table using service-role access (RLS bypassed). Supports column projection, filters, order, limit (max 1000).",
         "annotations": {
           "readOnlyHint": true,
           "openWorldHint": false
@@ -387,12 +387,12 @@
             "table": {
               "type": "string",
               "minLength": 1,
-              "description": "Public table name."
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
             },
             "columns": {
               "type": "string",
-              "default": "*",
-              "description": "Comma-separated columns or '*'."
+              "default": "*"
             },
             "filters": {
               "type": "array",
@@ -400,7 +400,9 @@
                 "type": "object",
                 "properties": {
                   "column": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
                   },
                   "op": {
                     "type": "string",
@@ -425,8 +427,8 @@
                 ],
                 "additionalProperties": false
               },
-              "default": [],
-              "description": "Filter list applied in order."
+              "maxItems": 20,
+              "default": []
             },
             "order": {
               "type": "object",
@@ -449,6 +451,24 @@
               "minimum": 1,
               "maximum": 1000,
               "default": 100
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
