@@ -2122,8 +2122,9 @@ function PublishDiffModal({
   const draftPillars: any = draft?.pillars ?? {};
   const pillarKeys = ["iman","leadership","workrate","ikhlas","respect"] as const;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-amber-500/40 bg-[#02080a] p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} className="max-h-[95dvh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-amber-500/40 bg-[#02080a] p-4 sm:p-6">
+
         <h3 className="font-display text-lg font-bold text-amber-100">Review before publishing — {productTitle}</h3>
         <p className="mt-1 text-[11px] text-amber-200/70">Confirm the diff below. Publish rewrites the live storefront copy.</p>
         {isLoading && <p className="mt-4 text-sm text-emerald-200/60">Loading draft…</p>}
