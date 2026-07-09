@@ -283,6 +283,7 @@ import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.pro
 import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
 import { Route as AdminStorePdpCheckRouteImport } from './routes/admin.store.pdp-check'
 import { Route as AdminStoreOffersRouteImport } from './routes/admin.store.offers'
+import { Route as AdminStoreMcpAuditRouteImport } from './routes/admin.store.mcp-audit'
 import { Route as AdminStoreJsonldCheckRouteImport } from './routes/admin.store.jsonld-check'
 import { Route as AdminStoreHomepageRouteImport } from './routes/admin.store.homepage'
 import { Route as AdminStoreFeedDiffRouteImport } from './routes/admin.store.feed-diff'
@@ -1767,6 +1768,11 @@ const AdminStoreOffersRoute = AdminStoreOffersRouteImport.update({
   path: '/offers',
   getParentRoute: () => AdminStoreRoute,
 } as any)
+const AdminStoreMcpAuditRoute = AdminStoreMcpAuditRouteImport.update({
+  id: '/mcp-audit',
+  path: '/mcp-audit',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
 const AdminStoreJsonldCheckRoute = AdminStoreJsonldCheckRouteImport.update({
   id: '/jsonld-check',
   path: '/jsonld-check',
@@ -2482,6 +2488,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/feed-diff': typeof AdminStoreFeedDiffRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/jsonld-check': typeof AdminStoreJsonldCheckRoute
+  '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
   '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
@@ -2836,6 +2843,7 @@ export interface FileRoutesByTo {
   '/admin/store/feed-diff': typeof AdminStoreFeedDiffRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/jsonld-check': typeof AdminStoreJsonldCheckRoute
+  '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
   '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
@@ -3195,6 +3203,7 @@ export interface FileRoutesById {
   '/admin/store/feed-diff': typeof AdminStoreFeedDiffRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/jsonld-check': typeof AdminStoreJsonldCheckRoute
+  '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/offers': typeof AdminStoreOffersRoute
   '/admin/store/pdp-check': typeof AdminStorePdpCheckRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
@@ -3554,6 +3563,7 @@ export interface FileRouteTypes {
     | '/admin/store/feed-diff'
     | '/admin/store/homepage'
     | '/admin/store/jsonld-check'
+    | '/admin/store/mcp-audit'
     | '/admin/store/offers'
     | '/admin/store/pdp-check'
     | '/admin/store/preview'
@@ -3908,6 +3918,7 @@ export interface FileRouteTypes {
     | '/admin/store/feed-diff'
     | '/admin/store/homepage'
     | '/admin/store/jsonld-check'
+    | '/admin/store/mcp-audit'
     | '/admin/store/offers'
     | '/admin/store/pdp-check'
     | '/admin/store/products'
@@ -4266,6 +4277,7 @@ export interface FileRouteTypes {
     | '/admin/store/feed-diff'
     | '/admin/store/homepage'
     | '/admin/store/jsonld-check'
+    | '/admin/store/mcp-audit'
     | '/admin/store/offers'
     | '/admin/store/pdp-check'
     | '/admin/store/preview'
@@ -6472,6 +6484,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoreOffersRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/store/mcp-audit': {
+      id: '/admin/store/mcp-audit'
+      path: '/mcp-audit'
+      fullPath: '/admin/store/mcp-audit'
+      preLoaderRoute: typeof AdminStoreMcpAuditRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
     '/admin/store/jsonld-check': {
       id: '/admin/store/jsonld-check'
       path: '/jsonld-check'
@@ -7246,6 +7265,7 @@ interface AdminStoreRouteChildren {
   AdminStoreFeedDiffRoute: typeof AdminStoreFeedDiffRoute
   AdminStoreHomepageRoute: typeof AdminStoreHomepageRoute
   AdminStoreJsonldCheckRoute: typeof AdminStoreJsonldCheckRoute
+  AdminStoreMcpAuditRoute: typeof AdminStoreMcpAuditRoute
   AdminStoreOffersRoute: typeof AdminStoreOffersRoute
   AdminStorePdpCheckRoute: typeof AdminStorePdpCheckRoute
   AdminStorePreviewRoute: typeof AdminStorePreviewRouteWithChildren
@@ -7266,6 +7286,7 @@ const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreFeedDiffRoute: AdminStoreFeedDiffRoute,
   AdminStoreHomepageRoute: AdminStoreHomepageRoute,
   AdminStoreJsonldCheckRoute: AdminStoreJsonldCheckRoute,
+  AdminStoreMcpAuditRoute: AdminStoreMcpAuditRoute,
   AdminStoreOffersRoute: AdminStoreOffersRoute,
   AdminStorePdpCheckRoute: AdminStorePdpCheckRoute,
   AdminStorePreviewRoute: AdminStorePreviewRouteWithChildren,

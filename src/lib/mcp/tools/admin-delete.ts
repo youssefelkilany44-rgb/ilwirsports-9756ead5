@@ -1,30 +1,37 @@
 /**
  * admin_delete — Delete rows in any public table (bypasses RLS). Admin-only.
- * Requires at least one filter and an explicit `confirm: true` flag.
+ * Requires ≥1 filter, explicit `confirm: true` (unless dry_run), and enforces
+ * a max_rows cap using a pre-count so admins can't nuke a table by mistake.
  */
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
 
+const MAX_ROWS = 500;
+
 export default defineTool({
   name: "admin_delete",
   title: "Admin: delete rows",
   description:
-    "Admin-only. Delete rows in ANY public table using service-role access. Requires at least one filter AND `confirm: true`. Logged to store_audit_log.",
+    "Admin-only. Delete rows in ANY public table (RLS bypassed). Requires ≥1 filter. `dry_run: true` previews without deleting; a real delete requires `confirm: true`. Every call logged.",
   inputSchema: {
-    table: z.string().min(1),
+    table: z.string().min(1).max(128).regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, "invalid table name"),
     filters: z
       .array(
         z.object({
-          column: z.string(),
+          column: z.string().min(1).max(128),
           op: z.enum(["eq", "neq", "gt", "gte", "lt", "lte", "in", "is"]),
           value: z.any(),
         }),
       )
-      .min(1),
-    confirm: z.literal(true).describe("Explicit confirmation flag."),
+      .min(1)
+      .max(20),
+    confirm: z.boolean().default(false),
+    dry_run: z.boolean().default(false),
+    max_rows: z.number().int().min(1).max(MAX_ROWS).default(MAX_ROWS),
     returning: z.string().default("id"),
+    trace_id: z.string().max(128).optional().nullable(),
   },
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -32,6 +39,31 @@ export default defineTool({
     if (!g.ok) return guardError(g);
     try {
       const sb = supabaseServiceRole();
+
+      let cq = sb.from(input.table).select("*", { count: "exact", head: true });
+      for (const f of input.filters) {
+        // @ts-expect-error dynamic filter dispatch
+        cq = cq[f.op](f.column, f.value);
+      }
+      const { count: matchCount, error: countErr } = await cq;
+      if (countErr) return errorResult(countErr.message, "preview_failed");
+      if ((matchCount ?? 0) > input.max_rows) {
+        return errorResult(
+          `Refusing to delete ${matchCount} rows — exceeds max_rows=${input.max_rows} (cap ${MAX_ROWS}). Narrow filters.`,
+          "row_cap_exceeded",
+        );
+      }
+      if (input.dry_run) {
+        await logAdminMutation(sb, g.userId, "admin_delete.dry_run", {
+          tool: "admin_delete", table: input.table, traceId: input.trace_id,
+          dryRun: true, filters: input.filters, rowCount: matchCount ?? 0,
+        });
+        return jsonResult({ dry_run: true, would_delete: matchCount ?? 0, trace_id: input.trace_id ?? null }, "result");
+      }
+      if (!input.confirm) {
+        return errorResult("Delete refused: pass `confirm: true` (or use `dry_run: true` to preview).", "confirm_required");
+      }
+
       let q = sb.from(input.table).delete();
       for (const f of input.filters) {
         // @ts-expect-error dynamic filter dispatch
@@ -39,11 +71,11 @@ export default defineTool({
       }
       const { data, error } = await q.select(input.returning);
       if (error) return errorResult(error.message, "delete_failed");
-      await logAdminMutation(sb, g.userId, "admin_delete", input.table, {
-        filters: input.filters,
-        count: data?.length ?? 0,
+      await logAdminMutation(sb, g.userId, "admin_delete", {
+        tool: "admin_delete", table: input.table, traceId: input.trace_id,
+        filters: input.filters, rowCount: data?.length ?? 0,
       });
-      return jsonResult({ deleted: data ?? [], count: data?.length ?? 0 }, "result");
+      return jsonResult({ deleted: data ?? [], count: data?.length ?? 0, trace_id: input.trace_id ?? null }, "result");
     } catch (e: any) {
       return errorResult(e?.message ?? String(e), "unexpected");
     }

@@ -1,33 +1,34 @@
 /**
  * admin_select — Read any row from any public table (bypasses RLS).
- * Admin-only. For read-only inspection and reporting.
+ * Admin-only. Read-only inspection with hard row cap.
  */
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 
+const MAX_ROWS = 1000;
+
 export default defineTool({
   name: "admin_select",
   title: "Admin: select rows",
   description:
-    "Admin-only. Select rows from ANY public table using service-role access (RLS bypassed). Supports column projection, eq/neq/gt/lt/in filters, order, limit.",
+    "Admin-only. Select rows from ANY public table using service-role access (RLS bypassed). Supports column projection, filters, order, limit (max 1000).",
   inputSchema: {
-    table: z.string().min(1).describe("Public table name."),
-    columns: z.string().default("*").describe("Comma-separated columns or '*'."),
+    table: z.string().min(1).max(128).regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, "invalid table name"),
+    columns: z.string().default("*"),
     filters: z
       .array(
         z.object({
-          column: z.string(),
+          column: z.string().min(1).max(128),
           op: z.enum(["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "in", "is"]),
           value: z.any(),
         }),
       )
-      .default([])
-      .describe("Filter list applied in order."),
-    order: z
-      .object({ column: z.string(), ascending: z.boolean().default(false) })
-      .optional(),
-    limit: z.number().int().min(1).max(1000).default(100),
+      .max(20)
+      .default([]),
+    order: z.object({ column: z.string(), ascending: z.boolean().default(false) }).optional(),
+    limit: z.number().int().min(1).max(MAX_ROWS).default(100),
+    trace_id: z.string().max(128).optional().nullable(),
   },
   annotations: { readOnlyHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -43,7 +44,7 @@ export default defineTool({
       q = q.limit(input.limit);
       const { data, error } = await q;
       if (error) return errorResult(error.message, "query_failed");
-      return jsonResult({ rows: data ?? [], count: data?.length ?? 0 }, "result");
+      return jsonResult({ rows: data ?? [], count: data?.length ?? 0, trace_id: input.trace_id ?? null }, "result");
     } catch (e: any) {
       return errorResult(e?.message ?? String(e), "unexpected");
     }
