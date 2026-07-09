@@ -8,12 +8,11 @@ import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole 
 
 const ALLOWED_FIELDS = [
   "title",
-  "subtitle",
-  "position",
-  "type",
-  "is_active",
-  "config",
-  "metadata",
+  "sort",
+  "kind",
+  "status",
+  "payload",
+  "publish_at",
 ] as const;
 
 export default defineTool({
