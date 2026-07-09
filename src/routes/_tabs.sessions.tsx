@@ -820,6 +820,10 @@ function SessionsPage() {
               }`}
       </p>
 
+      {!isMineTab && !isLoading && (
+        <GoldenWeekTeaser sessions={displayList} />
+      )}
+
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={`${primaryTab}:${subTab}`}
