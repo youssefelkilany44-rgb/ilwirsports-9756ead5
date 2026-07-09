@@ -42,11 +42,16 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
     <Link
       to="/sessions"
       search={{ highlight: s.id }}
+      data-golden={s.is_golden ? "true" : undefined}
+      aria-label={s.is_golden ? `${s.title} — Golden Session` : undefined}
       className={cn(
         "group relative block overflow-hidden rounded-3xl border border-border bg-card shadow-elegant transition hover:border-emerald-core/40",
+        s.is_golden &&
+          "border-gold/60 shadow-[0_0_0_1px_color-mix(in_oklab,var(--gold)_45%,transparent),0_20px_60px_-20px_color-mix(in_oklab,var(--gold)_35%,transparent)] hover:border-gold/80",
         compact ? "min-w-[280px]" : "w-full"
       )}
     >
+
       <div className="relative h-36 w-full overflow-hidden">
         <img
           src={s.image}
