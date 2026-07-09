@@ -334,7 +334,11 @@ function SessionDetailPageInner() {
   useVenueBadgeFallbackHint(s ? [s] : null);
   const participants = ((data as any)?.participants ?? []) as any[];
   // Canonical active-roster count: joined + attended (canonical seam mirrored server-side in getSessionJoinedCount).
-  const joinedCount = participants.filter((p) => p.status === "joined" || p.status === "attended").length;
+  // Graceful fallback: if participants failed to load (permissions/network), fall back to
+  // the server-side joined_count on the session record so joined count + RSVP still render.
+  const participantsJoinedCount = participants.filter((p) => p.status === "joined" || p.status === "attended").length;
+  const fallbackJoinedCount = Number((sBase as any)?.joined_count ?? 0) || 0;
+  const joinedCount = participants.length > 0 ? participantsJoinedCount : fallbackJoinedCount;
   const isHost = !!s && me?.id === s.host_id;
   const myPart = participants.find((p) => p.user_id === me?.id);
   const isJoinedPlayer = !isHost && !!myPart && (myPart.status === "joined" || myPart.status === "attended");
