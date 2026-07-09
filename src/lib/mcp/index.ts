@@ -39,5 +39,7 @@ export default defineMcp({
     publishProductPageTool,
     feedPreviewDiffTool,
     validateProductJsonLdTool,
+    listProductAuditEventsTool,
+    exportProductAuditCsvTool,
   ],
 });
