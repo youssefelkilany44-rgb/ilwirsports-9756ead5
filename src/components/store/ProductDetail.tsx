@@ -689,22 +689,26 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           {/* CTA — desktop inline */}
           <div className="mt-8 hidden md:block">
             <EarlyAccessGate earlyAccessUntil={(product as any).early_access_until ?? null}>
-              <div className="flex gap-3">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
                   onClick={() => selected && add.mutate(selected.id)}
                   disabled={!selected || (selected?.stock ?? 0) <= 0 || add.isPending}
-                  className={`shimmer-bar inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off`}
+                  className={`shimmer-bar inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto`}
                 >
                   {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-                  {added ? "Added" : mode === "sandbox" ? "Add to sandbox cart" : "Add to cart"}
+                  <span className="truncate">
+                    {added ? "Added" : mode === "sandbox" ? "Add to sandbox cart" : "Add to cart"}
+                  </span>
                 </button>
                 <button
                   onClick={() => navigate({ to: cartHref as any })}
-                  className="rounded-full border border-border px-5 py-3 text-sm text-pearl hover:bg-amber-400/10"
+                  className="shrink-0 rounded-full border border-border px-5 py-3 text-sm text-pearl hover:bg-amber-400/10"
                 >
                   View cart
                 </button>
-                <WishlistButton productId={(product as any).id} variant="inline" stopBubble={false} />
+                <div className="shrink-0">
+                  <WishlistButton productId={(product as any).id} variant="inline" stopBubble={false} />
+                </div>
               </div>
 
               {mode !== "sandbox" && selected && (selected.stock ?? 0) > 0 && (
@@ -743,17 +747,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       {effectiveBenefits.length > 0 && (
         <motion.section
           {...reveal}
-          className="relative mx-4 mt-2 grid grid-cols-2 gap-3 rounded-3xl border border-border bg-card/50 p-5 md:mx-10 md:grid-cols-5"
+          className="relative mx-4 mt-2 grid grid-cols-1 gap-3 rounded-3xl border border-border bg-card/50 p-4 sm:grid-cols-2 md:mx-10 md:grid-cols-5 md:p-5"
         >
           {effectiveBenefits.map(({ icon: Icon, label }) => (
             <div
               key={label}
-              className="flex items-center gap-3 text-sm text-pearl/85 md:flex-col md:text-center"
+              className="flex min-w-0 items-center gap-3 text-sm text-pearl/85 md:flex-col md:text-center"
             >
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/30">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/30">
                 <Icon className="h-4 w-4" />
               </span>
-              <span className="font-medium tracking-wide">{label}</span>
+              <span className="min-w-0 break-words font-medium tracking-wide">{label}</span>
             </div>
           ))}
         </motion.section>
@@ -832,19 +836,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
           Built on the ILWIR pillars
         </h2>
-        <div className="mt-5 grid gap-3 md:grid-cols-5">
+        {/* Mobile: horizontal snap carousel with readable widths; desktop: 5-col grid */}
+        <div className="mt-5 -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0 md:pb-0">
           {DEFAULT_PILLARS.map((p) => {
             const custom = (product as any)?.pillars?.[p.key] as string | undefined;
             const description = (custom && custom.trim()) || p.description;
             return (
               <div
                 key={p.key}
-                className="rounded-2xl border border-border bg-card/60 p-5"
+                className="min-w-0 shrink-0 basis-[80%] snap-start rounded-2xl border border-border bg-card/60 p-5 sm:basis-[60%] md:basis-auto md:shrink"
               >
-                <p className="font-display text-sm font-bold uppercase tracking-[0.2em] text-amber-300">
+                <p className="break-words font-display text-xs font-bold uppercase tracking-[0.16em] text-amber-300 md:text-sm md:tracking-[0.2em]">
                   {p.label}
                 </p>
-                <p className="mt-2 text-sm leading-relaxed text-pearl/75">{description}</p>
+                <p className="mt-2 break-words text-sm leading-relaxed text-pearl/75">{description}</p>
               </div>
             );
           })}
