@@ -2060,8 +2060,9 @@ function AuditModal({ productId, productTitle, onClose }: { productId: string; p
     queryFn: () => auditFn({ data: { id: productId } }),
   });
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} className="max-h-[95dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-emerald-900/50 bg-[#02080a] p-4 sm:p-6">
+
         <h3 className="font-display text-lg font-bold text-emerald-50">SEO audit — {productTitle}</h3>
         {isLoading && <p className="mt-3 text-xs text-emerald-200/60">Auditing…</p>}
         {error && <p className="mt-3 text-xs text-rose-300">{(error as any)?.message ?? "Audit failed"}</p>}
