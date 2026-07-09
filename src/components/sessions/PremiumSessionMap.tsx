@@ -427,11 +427,13 @@ export function PremiumSessionMap(props: Props) {
   // reflects a conscious choice and no silent GPS prompt is issued for Qibla.
   const [qiblaGpsPos, setQiblaGpsPos] = useState<{ lat: number; lng: number } | null>(null);
   const [qiblaGpsAccuracy, setQiblaGpsAccuracy] = useState<number | null>(null);
+  const [qiblaConfirmOpen, setQiblaConfirmOpen] = useState(false);
   const [qiblaGpsStatus, setQiblaGpsStatus] = useState<
     "idle" | "requesting" | "granted" | "denied" | "unsupported"
   >(() =>
     typeof navigator === "undefined" || !navigator.geolocation ? "unsupported" : "idle",
   );
+
 
   const requestQiblaGps = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
