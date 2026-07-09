@@ -1482,8 +1482,12 @@ export function PremiumSessionMap(props: Props) {
                 </div>
               )}
               {qiblaFromGps && qiblaGpsAccuracy != null && (() => {
-                // Accuracy tiers: ≤25m precise, ≤100m medium, >100m low.
-                const tier = qiblaGpsAccuracy <= 25 ? "high" : qiblaGpsAccuracy <= 100 ? "med" : "low";
+                // Tiers tuned to real-world phone GPS:
+                //   ≤20 m  — clear-sky outdoor fix → precise
+                //   ≤75 m  — typical urban / partial-sky fix → approximate
+                //   >75 m  — indoor / wifi-only fix → low accuracy
+                const tier = qiblaGpsAccuracy <= 20 ? "high" : qiblaGpsAccuracy <= 75 ? "med" : "low";
+                // Meter: 100% at 0 m, ~50% at 75 m, floor at 6% by 300 m.
                 const pct = Math.max(6, Math.min(100, Math.round(100 - Math.min(qiblaGpsAccuracy, 300) / 3)));
                 const color =
                   tier === "high" ? "bg-emerald-glow" : tier === "med" ? "bg-amber-300" : "bg-rose-400";
@@ -1492,7 +1496,8 @@ export function PremiumSessionMap(props: Props) {
                     ? "Precise bearing"
                     : tier === "med"
                       ? "Approximate direction"
-                      : "Low accuracy — approximate direction";
+                      : "Low accuracy — move to open sky";
+
                 return (
                   <div
                     className="mt-1"
