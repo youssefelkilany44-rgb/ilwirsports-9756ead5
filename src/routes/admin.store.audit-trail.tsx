@@ -148,7 +148,19 @@ function AuditTrailPage() {
                   </td>
                   <td className="px-4 py-3 text-emerald-50/90">
                     <div className="truncate">{r.product_title}</div>
-                    <div className="font-mono text-[10px] text-emerald-200/40">{r.entity_id}</div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] text-emerald-200/40">{r.entity_id}</span>
+                      {r.entity_id && (
+                        <Link
+                          to="/admin/store/audit-events/$productId"
+                          params={{ productId: r.entity_id }}
+                          className="text-[10px] text-emerald-300 hover:underline"
+                          title="Open per-product events + date-range CSV export"
+                        >
+                          View events →
+                        </Link>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3 font-mono text-[11px] text-emerald-200/60">
                     {r.actor ? r.actor.slice(0, 8) : "system"}
