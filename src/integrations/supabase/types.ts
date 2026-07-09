@@ -3348,6 +3348,42 @@ export type Database = {
           },
         ]
       }
+      mcp_tool_calls: {
+        Row: {
+          created_at: string
+          duration_ms: number | null
+          error_code: string | null
+          error_message: string | null
+          id: string
+          ok: boolean
+          rate_limited: boolean
+          tool: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          duration_ms?: number | null
+          error_code?: string | null
+          error_message?: string | null
+          id?: string
+          ok?: boolean
+          rate_limited?: boolean
+          tool: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          duration_ms?: number | null
+          error_code?: string | null
+          error_message?: string | null
+          id?: string
+          ok?: boolean
+          rate_limited?: boolean
+          tool?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       membership_billing_events: {
         Row: {
           event_id: string
