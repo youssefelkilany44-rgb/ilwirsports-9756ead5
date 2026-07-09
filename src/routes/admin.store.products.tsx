@@ -37,7 +37,7 @@ import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
 import { ProductVideo } from "@/components/store/ProductVideo";
 import { validateJsonLd } from "@/lib/seo-jsonld-validate";
-import { saveProductAiDraft, listProductAiDrafts, deleteProductAiDraft } from "@/lib/product-drafts.functions";
+import { saveProductAiDraft, listProductAiDrafts, deleteProductAiDraft, logProductDraftEvent } from "@/lib/product-drafts.functions";
 
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
@@ -363,6 +363,7 @@ function ProductDialog({
   const saveHistory = useServerFn(saveProductAiDraft);
   const listHistory = useServerFn(listProductAiDrafts);
   const deleteHistory = useServerFn(deleteProductAiDraft);
+  const logDraftEvent = useServerFn(logProductDraftEvent);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [jsonLdWarnings, setJsonLdWarnings] = useState<string[]>([]);
   const [jsonLdErrors, setJsonLdErrors] = useState<string[]>([]);
@@ -1041,6 +1042,9 @@ function ProductDialog({
                   qcInner.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
                 }
                 toast.success(mode === "publish" ? "Published — live on storefront" : "Draft saved (invisible to shoppers)");
+                if (mode === "publish" && productId) {
+                  logDraftEvent({ data: { product_id: productId, action: "product_published", details: { title: v.title } } }).catch(() => {});
+                }
                 if (productId && importedImages.length > 0) {
                   let pos = (editing.product_images?.length ?? 0) + 1;
                   let ok = 0;
@@ -1229,6 +1233,9 @@ function ProductDialog({
                     pillars: (s.pillars ?? prev.pillars) as any,
                   }));
                   toast.success("Restored — review then Save to persist");
+                  if (editing?.id) {
+                    logDraftEvent({ data: { product_id: editing.id, action: "draft_restored", details: { snapshot_id: restoreConfirm.id, snapshot_at: restoreConfirm.created_at } } }).catch(() => {});
+                  }
                   setRestoreConfirm(null);
                 }}
                 className="rounded-full bg-emerald-500/30 px-3 py-1.5 text-xs text-emerald-50 ring-1 ring-emerald-400/40 hover:bg-emerald-500/40"
