@@ -149,7 +149,7 @@
       {
         "name": "get_my_notifications_summary",
         "title": "Ask ILWIR: my notifications summary",
-        "description": "Unread notifications grouped by sessions, clubs, rewards, and payments/orders — plus the 10 most recent items.",
+        "description": "Unread notifications grouped by sessions, clubs, rewards, and payments/orders — each item includes a deep_link so you can jump to the related page. Pair with `mark_notifications_read` to clear them.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1594,6 +1594,45 @@
           "required": [
             "session_id"
           ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "mark_notifications_read",
+        "title": "Ask ILWIR: mark notifications read",
+        "description": "Mark unread notifications as read by explicit ids, or by bucket (sessions | clubs | rewards | payments_orders | other | all). Returns the refreshed unread counts per bucket.",
+        "annotations": {
+          "readOnlyHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "maxItems": 200,
+              "description": "Notification ids to mark read."
+            },
+            "bucket": {
+              "type": "string",
+              "enum": [
+                "sessions",
+                "clubs",
+                "rewards",
+                "payments_orders",
+                "other",
+                "all"
+              ],
+              "description": "Mark all unread notifications in this bucket as read."
+            }
+          },
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
