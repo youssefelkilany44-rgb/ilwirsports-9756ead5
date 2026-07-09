@@ -404,11 +404,12 @@ function OrderDetailsModal({ orderId, onClose }: { orderId: string; onClose: () 
         </header>
         <div className="max-h-[70vh] overflow-y-auto p-5 text-sm text-emerald-50/90">
           {isLoading ? (
-            <p className="text-emerald-100/60">Loading order…</p>
+            <p className="flex items-center gap-2 text-emerald-100/70"><Loader2 className="h-4 w-4 animate-spin" /> Loading order details…</p>
           ) : error ? (
-            <p className="text-rose-200">{(error as any)?.message ?? "Failed to load order."}</p>
+            <p className="text-rose-200">We couldn't load this order. It may have been deleted, or the connection dropped — close this and try again.</p>
           ) : !data ? (
-            <p className="text-emerald-100/60">Order not found.</p>
+            <p className="text-emerald-100/70">This order is no longer available.</p>
+
           ) : (
             <>
               <dl className="grid grid-cols-2 gap-3">
