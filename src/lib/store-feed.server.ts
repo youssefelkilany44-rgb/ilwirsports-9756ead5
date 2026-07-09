@@ -66,7 +66,11 @@ export async function loadFeedItems(): Promise<{
       skipped.push({ id: p.id, slug: p.slug ?? null, title: p.title ?? null, reason: "missing slug/title" });
       continue;
     }
-    if (p.status && p.status !== "active") {
+    // Align with public storefront truth: storefront lists on is_active=true only.
+    // Accept null / "active" / "published" so admins don't have to guess a magic
+    // status name. Explicit draft/archived/hidden statuses stay excluded.
+    const HIDDEN_STATUSES = new Set(["draft", "archived", "hidden", "inactive", "deleted"]);
+    if (p.status && HIDDEN_STATUSES.has(String(p.status).toLowerCase())) {
       skipped.push({ id: p.id, slug: p.slug, title: p.title, reason: `status=${p.status}` });
       continue;
     }
