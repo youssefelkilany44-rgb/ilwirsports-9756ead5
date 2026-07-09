@@ -364,10 +364,12 @@ function ProductDialog({
   const listHistory = useServerFn(listProductAiDrafts);
   const deleteHistory = useServerFn(deleteProductAiDraft);
   const logDraftEvent = useServerFn(logProductDraftEvent);
+  const feedDiffFn = useServerFn(getProductFeedDiff);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [jsonLdWarnings, setJsonLdWarnings] = useState<string[]>([]);
   const [jsonLdErrors, setJsonLdErrors] = useState<string[]>([]);
   const [warningsAcked, setWarningsAcked] = useState(false);
+  const [feedDiffReport, setFeedDiffReport] = useState<{ channels: Record<string, { warnings: string[] }>; totalWarnings: number } | null>(null);
   const [restoreConfirm, setRestoreConfirm] = useState<any | null>(null);
   const [preRestoreV, setPreRestoreV] = useState<any | null>(null);
   const [compareIds, setCompareIds] = useState<[string | null, string | null]>([null, null]);
