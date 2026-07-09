@@ -1425,9 +1425,14 @@ export function PremiumSessionMap(props: Props) {
                   ? `Bearing ${qiblaRound}° · phone heading ${Math.round(heading)}°`
                   : `${qiblaRound}° from true north · ${cardinal}`}
               </div>
-              <div className="mt-0.5 text-[10.5px] text-mist/80">
-                {qiblaDMS} · {Math.round(kaabaKm).toLocaleString()} km to the Kaaba
+              <div className="mt-0.5 break-words text-[10.5px] leading-snug text-mist/80">
+                <span className="whitespace-nowrap">{qiblaDMS}</span>
+                <span aria-hidden> · </span>
+                <span className="whitespace-nowrap">
+                  {Math.round(kaabaKm).toLocaleString()} km to the Kaaba
+                </span>
               </div>
+
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
                   className={`rounded-full border px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wider ${
