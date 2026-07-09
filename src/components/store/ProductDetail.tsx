@@ -533,7 +533,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               );
             })()}
           </div>
-          <h1 className="mt-3 font-display text-3xl font-black leading-tight text-pearl md:text-5xl">
+          <h1 className={`mt-3 font-display font-black leading-tight text-pearl ${mode === "sandbox" ? "text-2xl md:text-4xl" : "text-3xl md:text-5xl"}`}>
             {product.title}
           </h1>
 
