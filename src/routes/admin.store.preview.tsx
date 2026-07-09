@@ -48,6 +48,8 @@ function PreviewShell() {
   const showBack = pathname !== "/admin/store/preview";
   const versions = state?.versions ?? [];
   const pinnedId = pref?.pinned?.id ?? "";
+  const [frame, setFrame] = useState<"full" | "phone">("full");
+
 
   return (
     <div className="relative min-h-[calc(100dvh-7rem)] bg-[radial-gradient(60rem_40rem_at_50%_-10%,rgba(16,185,129,0.08),transparent_60%)]">
