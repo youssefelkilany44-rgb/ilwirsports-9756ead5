@@ -165,9 +165,7 @@ function PreviewShell() {
                 Sandbox — not the live store
               </span>
             </div>
-            <p className="mb-2 text-[11px] text-emerald-200/60">
-              This mirrors what shoppers see on a phone. Every link stays inside <span className="text-emerald-100">/admin/store/preview/…</span> — the real storefront, cart, checkout and order pages are not opened.
-            </p>
+            <PreviewScopeChecklist />
             <div className="overflow-hidden rounded-[2rem] border border-emerald-900/50 bg-black shadow-[0_20px_60px_-20px_rgba(16,185,129,0.35)]">
               <div className="max-h-[calc(100dvh-14rem)] overflow-y-auto">
                 <Outlet />
@@ -179,7 +177,10 @@ function PreviewShell() {
           </div>
         </div>
       ) : (
-        <Outlet />
+        <div className="px-4 pt-4 md:px-10">
+          <PreviewScopeChecklist />
+          <Outlet />
+        </div>
       )}
 
     </div>
