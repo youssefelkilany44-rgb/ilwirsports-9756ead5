@@ -365,6 +365,11 @@ function ProductDialog({
   const deleteHistory = useServerFn(deleteProductAiDraft);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [jsonLdWarnings, setJsonLdWarnings] = useState<string[]>([]);
+  const [jsonLdErrors, setJsonLdErrors] = useState<string[]>([]);
+  const [warningsAcked, setWarningsAcked] = useState(false);
+  const [restoreConfirm, setRestoreConfirm] = useState<any | null>(null);
+  const [preRestoreV, setPreRestoreV] = useState<any | null>(null);
+  const [compareIds, setCompareIds] = useState<[string | null, string | null]>([null, null]);
   const qcInner = useQueryClient();
   const { data: historyRows, refetch: refetchHistory } = useQuery({
     queryKey: ["product-ai-drafts", editing.id ?? "new"],
