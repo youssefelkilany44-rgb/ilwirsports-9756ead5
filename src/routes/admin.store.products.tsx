@@ -862,6 +862,7 @@ function ProductDialog({
             </p>
           </div>
         </div>
+        <SeoPreviewPanel v={v} hasImage={(editing.product_images?.length ?? 0) > 0 || importedImages.length > 0} />
         {/* Save validation: block Save until Draft → Polish → FAQ + required
              fields are ready, and run a client-side JSON-LD validator so
              admins see honesty warnings before shipping to the storefront. */}
