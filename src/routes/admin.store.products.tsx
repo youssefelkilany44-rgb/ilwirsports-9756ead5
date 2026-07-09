@@ -32,10 +32,12 @@ import {
 } from "@/lib/product-import.functions";
 import { brandImageForStore } from "@/lib/brand-image.functions";
 import { listCollections } from "@/lib/store-admin.functions";
-import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Sparkles, Image as ImageIcon, Loader2 } from "lucide-react";
+import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Sparkles, Image as ImageIcon, Loader2, History as HistoryIcon, RotateCcw } from "lucide-react";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
 import { ProductVideo } from "@/components/store/ProductVideo";
+import { validateJsonLd } from "@/lib/seo-jsonld-validate";
+import { saveProductAiDraft, listProductAiDrafts, deleteProductAiDraft } from "@/lib/product-drafts.functions";
 
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
