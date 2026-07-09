@@ -95,3 +95,27 @@ export const deleteProductAiDraft = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+export const logProductDraftEvent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z.object({
+      product_id: z.string().uuid(),
+      action: z.enum(["draft_restored", "product_published"]),
+      details: z.record(z.any()).optional().nullable(),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertAdmin(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("store_audit_log").insert({
+      actor: userId,
+      action: data.action,
+      entity: "product",
+      entity_id: data.product_id,
+      after: { ...(data.details ?? {}), at: new Date().toISOString() },
+    } as any);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
