@@ -1349,7 +1349,7 @@ export function PremiumSessionMap(props: Props) {
               <Compass className="h-3 w-3 shrink-0" aria-hidden />
               <span className="truncate">Qibla</span>
               {(!orientReady ||
-                (qiblaFromGps && (qiblaGpsAccuracy == null || qiblaGpsAccuracy > 25))) && (
+                (qiblaFromGps && (qiblaGpsAccuracy == null || qiblaGpsAccuracy > 20))) && (
                 <span
                   className="ml-1 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-wider text-amber-100"
                   aria-label="Approximate direction"
@@ -1391,10 +1391,11 @@ export function PremiumSessionMap(props: Props) {
 
                 {/* Kaabah glyph at top (Qibla target) */}
                 <div
-                  className="psm-arrow absolute inset-0"
+                  className="psm-arrow absolute inset-0 transition-transform duration-500 ease-out"
                   style={{ transform: `rotate(${arrowDeg}deg)` }}
                   aria-hidden
                 >
+
                   <div className="absolute left-1/2 top-1 -translate-x-1/2">
                     <div className="psm-kaaba-glow psm-kaaba-breathe grid h-4 w-4 place-items-center rounded-sm bg-gradient-to-b from-amber-200 to-amber-500 text-[9px] font-black text-black">
                       ﷽
@@ -1435,7 +1436,8 @@ export function PremiumSessionMap(props: Props) {
 
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
-                  className={`rounded-full border px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wider ${
+                  key={qiblaFromGps ? "src-gps" : "src-venue"}
+                  className={`animate-fade-in rounded-full border px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wider transition-colors duration-300 ${
                     qiblaFromGps
                       ? "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow"
                       : "border-mist/30 bg-mist/10 text-mist"
@@ -1443,6 +1445,7 @@ export function PremiumSessionMap(props: Props) {
                   aria-live="polite"
                 >
                   {qiblaFromGps ? "From your current location" : "From session venue"}
+
                 </span>
                 {!qiblaFromGps && qiblaGpsStatus !== "unsupported" && (
                   <button
@@ -1482,8 +1485,12 @@ export function PremiumSessionMap(props: Props) {
                 </div>
               )}
               {qiblaFromGps && qiblaGpsAccuracy != null && (() => {
-                // Accuracy tiers: ≤25m precise, ≤100m medium, >100m low.
-                const tier = qiblaGpsAccuracy <= 25 ? "high" : qiblaGpsAccuracy <= 100 ? "med" : "low";
+                // Tiers tuned to real-world phone GPS:
+                //   ≤20 m  — clear-sky outdoor fix → precise
+                //   ≤75 m  — typical urban / partial-sky fix → approximate
+                //   >75 m  — indoor / wifi-only fix → low accuracy
+                const tier = qiblaGpsAccuracy <= 20 ? "high" : qiblaGpsAccuracy <= 75 ? "med" : "low";
+                // Meter: 100% at 0 m, ~50% at 75 m, floor at 6% by 300 m.
                 const pct = Math.max(6, Math.min(100, Math.round(100 - Math.min(qiblaGpsAccuracy, 300) / 3)));
                 const color =
                   tier === "high" ? "bg-emerald-glow" : tier === "med" ? "bg-amber-300" : "bg-rose-400";
@@ -1492,7 +1499,8 @@ export function PremiumSessionMap(props: Props) {
                     ? "Precise bearing"
                     : tier === "med"
                       ? "Approximate direction"
-                      : "Low accuracy — approximate direction";
+                      : "Low accuracy — move to open sky";
+
                 return (
                   <div
                     className="mt-1"
