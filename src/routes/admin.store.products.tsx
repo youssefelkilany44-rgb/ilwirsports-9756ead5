@@ -38,6 +38,7 @@ import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
 import { ProductVideo } from "@/components/store/ProductVideo";
 import { validateJsonLd } from "@/lib/seo-jsonld-validate";
 import { saveProductAiDraft, listProductAiDrafts, deleteProductAiDraft, logProductDraftEvent } from "@/lib/product-drafts.functions";
+import { getProductFeedDiff } from "@/lib/product-feed-diff.functions";
 
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
