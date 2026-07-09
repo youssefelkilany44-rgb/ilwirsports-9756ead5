@@ -1435,7 +1435,8 @@ export function PremiumSessionMap(props: Props) {
 
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
-                  className={`rounded-full border px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wider ${
+                  key={qiblaFromGps ? "src-gps" : "src-venue"}
+                  className={`animate-fade-in rounded-full border px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wider transition-colors duration-300 ${
                     qiblaFromGps
                       ? "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow"
                       : "border-mist/30 bg-mist/10 text-mist"
@@ -1443,6 +1444,7 @@ export function PremiumSessionMap(props: Props) {
                   aria-live="polite"
                 >
                   {qiblaFromGps ? "From your current location" : "From session venue"}
+
                 </span>
                 {!qiblaFromGps && qiblaGpsStatus !== "unsupported" && (
                   <button
