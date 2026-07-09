@@ -1034,6 +1034,22 @@ function ProductDialog({
                   toast.error("Review the honesty warnings and tick the checkbox to continue");
                   return;
                 }
+                // Pre-publish feed-mapping diff: mirror the MCP feed_preview_diff
+                // rules so publish is blocked on any per-channel mismatch.
+                if (mode === "publish" && editing.id) {
+                  try {
+                    const report: any = await feedDiffFn({ data: { product_id: editing.id } });
+                    if (report?.included && (report.totalWarnings ?? 0) > 0) {
+                      setFeedDiffReport({ channels: report.channels, totalWarnings: report.totalWarnings });
+                      toast.error("Feed mapping mismatches — publish blocked. See details below.");
+                      return;
+                    }
+                    setFeedDiffReport(null);
+                  } catch (e: any) {
+                    toast.error(`Feed diff check failed: ${e?.message ?? "unknown"}`);
+                    return;
+                  }
+                }
                 const saved: any = await onSave(payload);
                 const productId = saved?.id ?? rest.id;
                 // Snapshot to draft history (best-effort, non-blocking).
