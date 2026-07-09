@@ -234,7 +234,8 @@ export function toMetaCsv(items: FeedItem[]): string {
         it.itemGroupId,
         it.title,
         it.description,
-        it.availability,
+        // Meta expects spaced values ("in stock" / "out of stock").
+        it.availability === "in_stock" ? "in stock" : "out of stock",
         it.condition,
         it.price,
         it.link,
