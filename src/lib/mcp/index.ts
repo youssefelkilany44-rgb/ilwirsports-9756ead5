@@ -2,6 +2,13 @@ import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import echoTool from "./tools/echo";
 import getMyProfileTool from "./tools/get-my-profile";
 import listMyUpcomingSessionsTool from "./tools/list-my-upcoming-sessions";
+import listProductDraftsTool from "./tools/list-product-drafts";
+import getProductDraftTool from "./tools/get-product-draft";
+import saveProductDraftTool from "./tools/save-product-draft";
+import restoreProductDraftTool from "./tools/restore-product-draft";
+import publishProductPageTool from "./tools/publish-product-page";
+import feedPreviewDiffTool from "./tools/feed-preview-diff";
+import validateProductJsonLdTool from "./tools/validate-product-jsonld";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
