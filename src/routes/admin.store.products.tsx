@@ -1915,14 +1915,28 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                   }}
                   className="mt-1 accent-amber-400"
                 />
-                {it.images?.[0] && (
+                {it.images?.[0] ? (
                   <img src={it.images[0]} alt="" className="h-10 w-10 rounded object-cover" loading="lazy" />
+                ) : (
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded bg-amber-500/10 text-[9px] text-amber-200/60">no img</div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs text-amber-50">{it.title}</p>
+                  <p className="truncate text-xs text-amber-50">{it.title || <span className="text-amber-300">Untitled</span>}</p>
                   <p className="text-[10px] text-amber-200/50">
                     {it.currency} {((it.price_cents ?? 0) / 100).toFixed(2)} · {it.images?.length ?? 0} img
                   </p>
+                  {(() => {
+                    const missing: string[] = [];
+                    if (!it.title) missing.push("title");
+                    if (!it.description) missing.push("description");
+                    if (!it.price_cents) missing.push("price");
+                    if (!it.images?.length) missing.push("images");
+                    return missing.length ? (
+                      <p className="mt-0.5 text-[10px] text-amber-300/80">Missing: {missing.join(" · ")}</p>
+                    ) : (
+                      <p className="mt-0.5 text-[10px] text-emerald-300/70">All fields ok — saves as draft</p>
+                    );
+                  })()}
                 </div>
               </label>
             ))}
