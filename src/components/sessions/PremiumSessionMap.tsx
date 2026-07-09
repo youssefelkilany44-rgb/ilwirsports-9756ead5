@@ -1534,8 +1534,9 @@ export function PremiumSessionMap(props: Props) {
               <p className="mt-1 text-[10px] leading-snug text-mist/70">
                 {qiblaFromGps
                   ? "Uses your device GPS on this page only for Qibla direction — nothing is uploaded."
-                  : "Uses the session venue's coordinates. Tap “Use my location” for a Qibla direction from where you are — read on this page only, nothing uploaded."}
+                  : "Uses the session venue's coordinates. Tap “Use my location” to confirm using your device GPS — read on this page only, nothing uploaded."}
               </p>
+
 
               {hasVenueCoords && (
                 <a
