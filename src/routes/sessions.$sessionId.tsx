@@ -953,6 +953,14 @@ function SessionDetailPageInner() {
 
       <ArenaLiveStrip sessionId={sessionId} />
 
+      {(s as any).is_golden && (
+        <GoldenHeroStrip
+          goldenSource={(s as any).golden_source ?? null}
+          isHost={isHost}
+        />
+      )}
+
+
 
       {justLeft ? (
         <section className="px-5 pt-4" data-testid="left-session-banner">
