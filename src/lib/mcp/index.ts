@@ -110,5 +110,6 @@ export default defineMcp({
     findClubsTool,
     getMyOrdersAndBoostsTool,
     getMyQrCheckInStatusTool,
+    markNotificationsReadTool,
   ]),
 });
