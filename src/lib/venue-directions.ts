@@ -25,30 +25,24 @@ function isFiniteCoord(n: unknown): n is number {
   return typeof n === "number" && Number.isFinite(n);
 }
 
+/**
+ * Build a directions URL. Prefers OpenStreetMap (universally reachable — some
+ * networks / browsers block google.com entirely, which surfaced as an
+ * ERR_BLOCKED_BY_RESPONSE screen when we used Google Maps). Falls back to
+ * Google Maps search only when we lack coordinates and only have a name.
+ */
 export function buildVenueDirectionsUrl(input: VenueDirectionsInput): string | null {
-  const { latitude, longitude, placeId, formattedAddress, travelMode } = input;
-  const params = new URLSearchParams({ api: "1" });
+  const { latitude, longitude, placeId, formattedAddress } = input;
 
-  let destination = "";
   if (isFiniteCoord(latitude) && isFiniteCoord(longitude)) {
-    destination = `${latitude},${longitude}`;
-  } else if (placeId && placeId.trim()) {
-    destination = `place_id:${placeId.trim()}`;
-  } else if (formattedAddress && formattedAddress.trim()) {
-    destination = formattedAddress.trim();
-  } else {
-    return null;
+    // OSM directions with destination marker. `route=;<lat>,<lng>` = "from
+    // current location to lat,lng"; the empty `from` prompts OSM to ask for
+    // origin (or use browser geolocation).
+    return `https://www.openstreetmap.org/directions?from=&to=${latitude}%2C${longitude}#map=17/${latitude}/${longitude}`;
   }
-
-  params.set("destination", destination);
-  if (placeId && placeId.trim()) {
-    params.set("destination_place_id", placeId.trim());
-  }
-  if (travelMode) {
-    params.set("travelmode", travelMode);
-  }
-
-  return `https://www.google.com/maps/dir/?api=1&${params.toString().replace(/^api=1&/, "")}`;
+  const q = (formattedAddress && formattedAddress.trim()) || (placeId && placeId.trim()) || "";
+  if (!q) return null;
+  return `https://www.openstreetmap.org/search?query=${encodeURIComponent(q)}`;
 }
 
 /** Anchor props that reliably open the URL in an external tab / native maps app. */
