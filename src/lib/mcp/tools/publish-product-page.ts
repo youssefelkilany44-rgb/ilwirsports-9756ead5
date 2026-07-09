@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { requireAdmin, errorResult, jsonResult } from "./_admin";
+import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
 
 const PILLAR_KEYS = [
   "sports_identity",
@@ -20,7 +20,7 @@ export default defineTool({
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ product_id }, ctx) => {
     const guard = await requireAdmin(ctx);
-    if (!guard.ok) return errorResult(guard.error);
+    if (!guard.ok) return guardError(guard);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: product } = await supabaseAdmin
       .from("products").select("id").eq("id", product_id).maybeSingle();

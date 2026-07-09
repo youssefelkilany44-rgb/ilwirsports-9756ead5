@@ -370,7 +370,12 @@ function ProductDialog({
   const [jsonLdWarnings, setJsonLdWarnings] = useState<string[]>([]);
   const [jsonLdErrors, setJsonLdErrors] = useState<string[]>([]);
   const [warningsAcked, setWarningsAcked] = useState(false);
-  const [feedDiffReport, setFeedDiffReport] = useState<{ channels: Record<string, { warnings: string[] }>; totalWarnings: number } | null>(null);
+  const [feedDiffReport, setFeedDiffReport] = useState<{
+    channels: Record<string, { title?: string; price?: string; availability?: string; warnings: string[] }>;
+    storefront?: { title?: string; price?: string; stock?: number } | null;
+    totalWarnings: number;
+  } | null>(null);
+  const [runningValidations, setRunningValidations] = useState(false);
   const [restoreConfirm, setRestoreConfirm] = useState<any | null>(null);
   const [preRestoreV, setPreRestoreV] = useState<any | null>(null);
   const [compareIds, setCompareIds] = useState<[string | null, string | null]>([null, null]);
@@ -923,7 +928,21 @@ function ProductDialog({
                     <b>Feed mapping mismatches — publish blocked ({feedDiffReport.totalWarnings}):</b>
                     <div className="mt-2 grid gap-2 sm:grid-cols-3">
                       {(["google", "meta", "tiktok"] as const).map((ch) => {
-                        const w = feedDiffReport.channels[ch]?.warnings ?? [];
+                        const c = feedDiffReport.channels[ch] ?? { warnings: [] as string[] };
+                        const s = feedDiffReport.storefront ?? {};
+                        const w = c.warnings ?? [];
+                        const Row = ({ label, expected, actual }: { label: string; expected?: any; actual?: any }) => {
+                          const mismatch = String(expected ?? "") !== String(actual ?? "");
+                          return (
+                            <div className="mt-1 text-[10px] leading-tight">
+                              <div className="uppercase tracking-wider text-rose-200/60">{label}</div>
+                              <div className="text-emerald-100/80"><span className="opacity-60">expected:</span> {String(expected ?? "—")}</div>
+                              <div className={mismatch ? "text-rose-100" : "text-emerald-100/80"}>
+                                <span className="opacity-60">{ch}:</span> {String(actual ?? "—")}
+                              </div>
+                            </div>
+                          );
+                        };
                         return (
                           <div key={ch} className="rounded-lg border border-rose-500/30 bg-black/30 p-2">
                             <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-rose-200/80">{ch}</div>
@@ -934,6 +953,13 @@ function ProductDialog({
                                 {w.map((msg, i) => <li key={i}>{msg}</li>)}
                               </ul>
                             )}
+                            <Row label="title" expected={s.title} actual={c.title} />
+                            <Row label="price" expected={s.price} actual={c.price} />
+                            <Row
+                              label="availability"
+                              expected={(s.stock ?? 0) > 0 ? "in stock" : "out of stock"}
+                              actual={c.availability}
+                            />
                           </div>
                         );
                       })}
@@ -957,6 +983,70 @@ function ProductDialog({
               title="View timestamped AI draft snapshots and restore any of them"
             >
               <HistoryIcon className="h-3.5 w-3.5" /> History
+            </button>
+          )}
+          {editing.id && (
+            <button
+              type="button"
+              disabled={runningValidations}
+              onClick={async () => {
+                setRunningValidations(true);
+                setJsonLdErrors([]);
+                setJsonLdWarnings([]);
+                setFeedDiffReport(null);
+                try {
+                  // Step 1 — JSON-LD validator (blocking errors vs
+                  // acknowledge-required warnings). We build the same
+                  // FAQPage node the storefront will emit.
+                  const cleanFaq = (v.faq ?? []).filter((r: any) => r.q?.trim() && r.a?.trim());
+                  if (cleanFaq.length > 0) {
+                    const faqNode = {
+                      "@context": "https://schema.org",
+                      "@type": "FAQPage",
+                      mainEntity: cleanFaq.map((r: any) => ({
+                        "@type": "Question",
+                        name: r.q,
+                        acceptedAnswer: { "@type": "Answer", text: r.a },
+                      })),
+                    };
+                    const jr = validateJsonLd(faqNode);
+                    const errs: string[] = [];
+                    const warns: string[] = [];
+                    if (!jr.ok) jr.errors.forEach((e) => errs.push(`${e.type}: missing ${e.missing.join(", ")}`));
+                    const suspicious = cleanFaq.filter((r: any) => r.a.length < 20);
+                    if (suspicious.length) warns.push(`${suspicious.length} FAQ answer(s) look too short (<20 chars).`);
+                    setJsonLdErrors(errs);
+                    setJsonLdWarnings(warns);
+                    if (errs.length) {
+                      toast.error(`Validation blocked: ${errs.length} JSON-LD error(s).`);
+                      return;
+                    }
+                    if (warns.length) {
+                      toast.warning(`${warns.length} warning(s) — acknowledge to proceed.`);
+                    }
+                  }
+                  // Step 2 — Feed diff (per-channel expected vs actual).
+                  const report: any = await feedDiffFn({ data: { product_id: editing.id! } });
+                  if (report?.included && (report.totalWarnings ?? 0) > 0) {
+                    setFeedDiffReport({
+                      channels: report.channels,
+                      storefront: report.storefront ?? null,
+                      totalWarnings: report.totalWarnings,
+                    });
+                    toast.error(`Feed mapping mismatches (${report.totalWarnings}) — publish blocked.`);
+                    return;
+                  }
+                  toast.success("All validations passed — safe to publish.");
+                } catch (e: any) {
+                  toast.error(`Validation failed: ${e?.message ?? "unknown"}`);
+                } finally {
+                  setRunningValidations(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-4 py-2 text-sm text-amber-100 ring-1 ring-amber-400/40 hover:bg-amber-500/25 disabled:opacity-50"
+              title="Run JSON-LD + feed mapping validations before publish. Errors block; warnings need acknowledgement."
+            >
+              {runningValidations ? "Running validations…" : "Run validations"}
             </button>
           )}
           {(["draft", "publish"] as const).map((mode) => (
@@ -1062,7 +1152,11 @@ function ProductDialog({
                   try {
                     const report: any = await feedDiffFn({ data: { product_id: editing.id } });
                     if (report?.included && (report.totalWarnings ?? 0) > 0) {
-                      setFeedDiffReport({ channels: report.channels, totalWarnings: report.totalWarnings });
+                      setFeedDiffReport({
+                        channels: report.channels,
+                        storefront: report.storefront ?? null,
+                        totalWarnings: report.totalWarnings,
+                      });
                       toast.error("Feed mapping mismatches — publish blocked. See details below.");
                       return;
                     }

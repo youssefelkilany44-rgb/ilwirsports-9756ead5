@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { requireAdmin, errorResult, jsonResult } from "./_admin";
+import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
 
 export default defineTool({
   name: "feed_preview_diff",
@@ -13,7 +13,7 @@ export default defineTool({
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ only_mismatches }, ctx) => {
     const guard = await requireAdmin(ctx);
-    if (!guard.ok) return errorResult(guard.error);
+    if (!guard.ok) return guardError(guard);
     const { loadFeedItems } = await import("@/lib/store-feed.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { items, skipped } = await loadFeedItems();

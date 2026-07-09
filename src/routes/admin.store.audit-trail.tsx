@@ -5,7 +5,7 @@
  * `store_audit_log`. Search by product/action, filter by timestamp,
  * export to CSV. Admin-only via server fn (RLS + role check).
  */
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
