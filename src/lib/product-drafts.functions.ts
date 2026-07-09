@@ -119,3 +119,56 @@ export const logProductDraftEvent = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+export const listProductAuditTrail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z
+      .object({
+        search: z.string().optional().nullable(),
+        from: z.string().datetime().optional().nullable(),
+        to: z.string().datetime().optional().nullable(),
+        limit: z.number().int().min(1).max(500).default(200),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertAdmin(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let q = supabaseAdmin
+      .from("store_audit_log")
+      .select("id, created_at, actor, action, entity, entity_id, after")
+      .eq("entity", "product")
+      .in("action", ["draft_restored", "product_published"])
+      .order("created_at", { ascending: false })
+      .limit(data.limit);
+    if (data.from) q = q.gte("created_at", data.from);
+    if (data.to) q = q.lte("created_at", data.to);
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+
+    const ids = Array.from(new Set((rows ?? []).map((r: any) => r.entity_id).filter(Boolean)));
+    let titles = new Map<string, string>();
+    if (ids.length) {
+      const { data: prods } = await supabaseAdmin
+        .from("products")
+        .select("id, title, slug")
+        .in("id", ids);
+      titles = new Map((prods ?? []).map((p: any) => [p.id, p.title ?? p.slug ?? p.id]));
+    }
+    let enriched = (rows ?? []).map((r: any) => ({
+      ...r,
+      product_title: titles.get(r.entity_id) ?? "(deleted product)",
+    }));
+    if (data.search) {
+      const s = data.search.toLowerCase();
+      enriched = enriched.filter(
+        (r: any) =>
+          r.product_title.toLowerCase().includes(s) ||
+          r.action.toLowerCase().includes(s) ||
+          (r.entity_id ?? "").toLowerCase().includes(s),
+      );
+    }
+    return enriched;
+  });

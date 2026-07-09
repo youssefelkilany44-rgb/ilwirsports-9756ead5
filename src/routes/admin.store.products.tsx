@@ -1004,6 +1004,23 @@ function ProductDialog({
                   if (suspicious.length)
                     warnings.push(`${suspicious.length} FAQ answer(s) look too short (<20 chars) — consider writing longer answers.`);
                 }
+                // Pre-publish feed mapping re-check: mirror the rules in
+                // store-feed-diff so we block on the same issues the ad
+                // channels reject (long titles, missing image, price <=0).
+                if (mode === "publish") {
+                  const titleLen = (v.title ?? "").trim().length;
+                  if (titleLen > 150)
+                    errors.push(`Feed rule: title is ${titleLen} chars — Google Merchant hard-caps at 150.`);
+                  if (titleLen < 10)
+                    warnings.push("Feed rule: title is very short (<10 chars) — ad channels prefer 20–70.");
+                  const imageCount = (editing.product_images?.length ?? 0) + importedImages.length;
+                  if (imageCount === 0)
+                    errors.push("Feed rule: at least one product image is required for Meta/Google/TikTok feeds.");
+                  if (!(v.price_cents > 0))
+                    errors.push("Feed rule: price must be greater than 0 for paid channels.");
+                  if (!v.description || v.description.trim().length < 40)
+                    errors.push("Feed rule: description must be at least 40 characters.");
+                }
                 setJsonLdErrors(errors);
                 setJsonLdWarnings(warnings);
                 if (errors.length && mode === "publish") {
