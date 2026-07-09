@@ -1206,6 +1206,39 @@ function ProductDialog({
           </div>
         </div>
       )}
+      {restoreConfirm && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4" onClick={() => setRestoreConfirm(null)}>
+          <div className="w-full max-w-sm rounded-2xl border border-emerald-800/40 bg-[#0a1512] p-5 text-sm text-emerald-100" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 text-base font-semibold">Restore this snapshot?</div>
+            <div className="mb-4 text-xs text-emerald-200/70">
+              This will replace your current edits (title, description, price, FAQ, pillars) with the snapshot from{" "}
+              <span className="text-emerald-100">{new Date(restoreConfirm.created_at).toLocaleString()}</span>. You can undo right after.
+            </div>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setRestoreConfirm(null)} className="rounded-full px-3 py-1.5 text-xs text-emerald-200/70 hover:text-emerald-100">Cancel</button>
+              <button
+                onClick={() => {
+                  const s = restoreConfirm.snapshot ?? {};
+                  setPreRestoreV(v);
+                  setV((prev: any) => ({
+                    ...prev,
+                    title: s.title ?? prev.title,
+                    description: s.description ?? prev.description,
+                    price_cents: s.price_cents ?? prev.price_cents,
+                    faq: (s.faq ?? prev.faq) as any,
+                    pillars: (s.pillars ?? prev.pillars) as any,
+                  }));
+                  toast.success("Restored — review then Save to persist");
+                  setRestoreConfirm(null);
+                }}
+                className="rounded-full bg-emerald-500/30 px-3 py-1.5 text-xs text-emerald-50 ring-1 ring-emerald-400/40 hover:bg-emerald-500/40"
+              >
+                Restore
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
