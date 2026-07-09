@@ -365,6 +365,11 @@ function ProductDialog({
   const deleteHistory = useServerFn(deleteProductAiDraft);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [jsonLdWarnings, setJsonLdWarnings] = useState<string[]>([]);
+  const [jsonLdErrors, setJsonLdErrors] = useState<string[]>([]);
+  const [warningsAcked, setWarningsAcked] = useState(false);
+  const [restoreConfirm, setRestoreConfirm] = useState<any | null>(null);
+  const [preRestoreV, setPreRestoreV] = useState<any | null>(null);
+  const [compareIds, setCompareIds] = useState<[string | null, string | null]>([null, null]);
   const qcInner = useQueryClient();
   const { data: historyRows, refetch: refetchHistory } = useQuery({
     queryKey: ["product-ai-drafts", editing.id ?? "new"],
@@ -879,16 +884,35 @@ function ProductDialog({
           const faqAuthored = (v.faq ?? []).filter((r: any) => r.q?.trim() && r.a?.trim());
           const faqIncomplete = (v.faq ?? []).some((r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()));
           if (faqIncomplete) missing.push("finish every FAQ row (both Q + A)");
-          if (missing.length || jsonLdWarnings.length) {
+          if (missing.length || jsonLdErrors.length || jsonLdWarnings.length) {
             return (
-              <div className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">
+              <div className="mt-4 space-y-2 text-xs">
                 {missing.length > 0 && (
-                  <div><b>Save is disabled — still missing:</b> {missing.join(" · ")}</div>
+                  <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-amber-100">
+                    <b>Save is disabled — still missing:</b> {missing.join(" · ")}
+                  </div>
+                )}
+                {jsonLdErrors.length > 0 && (
+                  <div className="rounded-2xl border border-rose-500/50 bg-rose-500/10 p-3 text-rose-100">
+                    <b>JSON-LD errors — publishing blocked:</b>
+                    <ul className="mt-1 list-disc pl-5">
+                      {jsonLdErrors.map((w, i) => <li key={i}>{w}</li>)}
+                    </ul>
+                  </div>
                 )}
                 {jsonLdWarnings.length > 0 && (
-                  <ul className="mt-2 list-disc pl-5">
-                    {jsonLdWarnings.map((w, i) => <li key={i}>{w}</li>)}
-                  </ul>
+                  <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-amber-100">
+                    <div className="flex items-center justify-between gap-2">
+                      <b>Honesty warnings (won't block save):</b>
+                      <label className="inline-flex items-center gap-1 text-[11px] text-amber-200">
+                        <input type="checkbox" checked={warningsAcked} onChange={(e) => setWarningsAcked(e.target.checked)} />
+                        I've reviewed these
+                      </label>
+                    </div>
+                    <ul className="mt-1 list-disc pl-5">
+                      {jsonLdWarnings.map((w, i) => <li key={i}>{w}</li>)}
+                    </ul>
+                  </div>
                 )}
               </div>
             );
@@ -957,6 +981,7 @@ function ProductDialog({
                 // Client-side JSON-LD validator: build the same FAQPage node
                 // we'd emit on the storefront and surface any missing/honesty
                 // issues inline before save.
+                const errors: string[] = [];
                 const warnings: string[] = [];
                 if (mode === "publish" && cleanFaq.length > 0) {
                   const faqNode = {
@@ -971,16 +996,21 @@ function ProductDialog({
                   const result = validateJsonLd(faqNode);
                   if (!result.ok) {
                     result.errors.forEach((e) =>
-                      warnings.push(`${e.type}: missing ${e.missing.join(", ")}`),
+                      errors.push(`${e.type}: missing ${e.missing.join(", ")}`),
                     );
                   }
                   const suspicious = cleanFaq.filter((r) => r.a.length < 20);
                   if (suspicious.length)
-                    warnings.push(`${suspicious.length} FAQ answer(s) look too short (<20 chars) — write real answers before publishing.`);
+                    warnings.push(`${suspicious.length} FAQ answer(s) look too short (<20 chars) — consider writing longer answers.`);
                 }
+                setJsonLdErrors(errors);
                 setJsonLdWarnings(warnings);
-                if (warnings.length && mode === "publish") {
-                  toast.error("JSON-LD honesty warnings — fix before publishing");
+                if (errors.length && mode === "publish") {
+                  toast.error("JSON-LD errors — fix before publishing");
+                  return;
+                }
+                if (warnings.length && mode === "publish" && !warningsAcked) {
+                  toast.error("Review the honesty warnings and tick the checkbox to continue");
                   return;
                 }
                 const saved: any = await onSave(payload);
@@ -1074,50 +1104,137 @@ function ProductDialog({
               {!historyRows || historyRows.length === 0 ? (
                 <p className="text-emerald-200/50">No draft snapshots yet — each save records a timestamped version here.</p>
               ) : (
-                <ul className="space-y-2">
-                  {historyRows.map((row: any) => (
-                    <li key={row.id} className="rounded-xl border border-emerald-900/40 bg-black/30 p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <div className="text-emerald-100">{row.label ?? "Snapshot"}</div>
-                          <div className="text-[10px] text-emerald-200/50">{new Date(row.created_at).toLocaleString()}</div>
-                        </div>
-                        <div className="flex gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const s = row.snapshot ?? {};
-                              setV((prev: any) => ({
-                                ...prev,
-                                title: s.title ?? prev.title,
-                                description: s.description ?? prev.description,
-                                price_cents: s.price_cents ?? prev.price_cents,
-                                faq: (s.faq ?? prev.faq) as any,
-                                pillars: (s.pillars ?? prev.pillars) as any,
-                              }));
-                              toast.success("Restored — review then Save to persist");
-                              setHistoryOpen(false);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-1 text-[11px] text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
-                          >
-                            <RotateCcw className="h-3 w-3" /> Restore
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await deleteHistory({ data: { id: row.id } });
-                              refetchHistory();
-                            }}
-                            className="rounded-full px-2 py-1 text-[11px] text-rose-300/80 hover:text-rose-200"
-                          >
-                            Delete
-                          </button>
-                        </div>
+                <>
+                  <div className="mb-3 rounded-lg border border-emerald-900/40 bg-black/30 p-2 text-[11px] text-emerald-200/70">
+                    Tick two snapshots below to compare their differences side by side.
+                  </div>
+                  <ul className="space-y-2">
+                    {historyRows.map((row: any) => {
+                      const [aId, bId] = compareIds;
+                      const checked = aId === row.id || bId === row.id;
+                      return (
+                        <li key={row.id} className="rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="flex flex-1 items-start gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    if (!aId) setCompareIds([row.id, bId]);
+                                    else if (!bId) setCompareIds([aId, row.id]);
+                                    else setCompareIds([bId, row.id]);
+                                  } else {
+                                    setCompareIds([aId === row.id ? null : aId, bId === row.id ? null : bId]);
+                                  }
+                                }}
+                                className="mt-1"
+                              />
+                              <div>
+                                <div className="text-emerald-100">{row.label ?? "Snapshot"}</div>
+                                <div className="text-[10px] text-emerald-200/50">{new Date(row.created_at).toLocaleString()}</div>
+                              </div>
+                            </label>
+                            <div className="flex gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setRestoreConfirm(row)}
+                                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-1 text-[11px] text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+                              >
+                                <RotateCcw className="h-3 w-3" /> Restore
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await deleteHistory({ data: { id: row.id } });
+                                  refetchHistory();
+                                }}
+                                className="rounded-full px-2 py-1 text-[11px] text-rose-300/80 hover:text-rose-200"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {compareIds[0] && compareIds[1] && (() => {
+                    const a = historyRows.find((r: any) => r.id === compareIds[0]);
+                    const b = historyRows.find((r: any) => r.id === compareIds[1]);
+                    if (!a || !b) return null;
+                    const keys = ["title", "description", "price_cents", "faq", "pillars"];
+                    const diffs = keys.filter((k) => JSON.stringify((a.snapshot as any)?.[k]) !== JSON.stringify((b.snapshot as any)?.[k]));
+                    return (
+                      <div className="mt-4 rounded-xl border border-emerald-800/40 bg-black/50 p-3">
+                        <div className="mb-2 text-[11px] font-semibold text-emerald-200">Diff: {new Date(a.created_at).toLocaleString()} → {new Date(b.created_at).toLocaleString()}</div>
+                        {diffs.length === 0 ? (
+                          <div className="text-[11px] text-emerald-300">No differences in tracked fields.</div>
+                        ) : (
+                          <div className="space-y-2">
+                            {diffs.map((k) => (
+                              <div key={k} className="grid grid-cols-2 gap-2 text-[11px]">
+                                <div className="rounded bg-rose-500/10 p-2 ring-1 ring-rose-500/30">
+                                  <div className="mb-1 text-rose-200/80">{k} — before</div>
+                                  <pre className="whitespace-pre-wrap break-words text-rose-100/90">{JSON.stringify((a.snapshot as any)?.[k] ?? null, null, 2)}</pre>
+                                </div>
+                                <div className="rounded bg-emerald-500/10 p-2 ring-1 ring-emerald-500/30">
+                                  <div className="mb-1 text-emerald-200/80">{k} — after</div>
+                                  <pre className="whitespace-pre-wrap break-words text-emerald-100/90">{JSON.stringify((b.snapshot as any)?.[k] ?? null, null, 2)}</pre>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    </li>
-                  ))}
-                </ul>
+                    );
+                  })()}
+                </>
               )}
+            </div>
+            {preRestoreV && (
+              <div className="border-t border-emerald-900/40 bg-emerald-950/60 p-3 text-[11px] text-emerald-100">
+                Restored a previous snapshot.{" "}
+                <button
+                  onClick={() => { setV(preRestoreV); setPreRestoreV(null); toast.success("Reverted to your previous edits"); }}
+                  className="ml-1 rounded-full bg-emerald-500/25 px-2 py-0.5 ring-1 ring-emerald-400/30 hover:bg-emerald-500/35"
+                >
+                  Undo restore
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {restoreConfirm && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4" onClick={() => setRestoreConfirm(null)}>
+          <div className="w-full max-w-sm rounded-2xl border border-emerald-800/40 bg-[#0a1512] p-5 text-sm text-emerald-100" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 text-base font-semibold">Restore this snapshot?</div>
+            <div className="mb-4 text-xs text-emerald-200/70">
+              This will replace your current edits (title, description, price, FAQ, pillars) with the snapshot from{" "}
+              <span className="text-emerald-100">{new Date(restoreConfirm.created_at).toLocaleString()}</span>. You can undo right after.
+            </div>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setRestoreConfirm(null)} className="rounded-full px-3 py-1.5 text-xs text-emerald-200/70 hover:text-emerald-100">Cancel</button>
+              <button
+                onClick={() => {
+                  const s = restoreConfirm.snapshot ?? {};
+                  setPreRestoreV(v);
+                  setV((prev: any) => ({
+                    ...prev,
+                    title: s.title ?? prev.title,
+                    description: s.description ?? prev.description,
+                    price_cents: s.price_cents ?? prev.price_cents,
+                    faq: (s.faq ?? prev.faq) as any,
+                    pillars: (s.pillars ?? prev.pillars) as any,
+                  }));
+                  toast.success("Restored — review then Save to persist");
+                  setRestoreConfirm(null);
+                }}
+                className="rounded-full bg-emerald-500/30 px-3 py-1.5 text-xs text-emerald-50 ring-1 ring-emerald-400/40 hover:bg-emerald-500/40"
+              >
+                Restore
+              </button>
             </div>
           </div>
         </div>

@@ -100,29 +100,21 @@ function FeedDiffPage() {
                 <Col label="Storefront (live)">
                   {r.storefront ? (
                     <>
-                      <div>Title: {r.storefront.title}</div>
-                      <div>Price: {r.storefront.price}</div>
-                      <div>Stock: {r.storefront.stock}</div>
+                      <Field label="Title" value={r.storefront.title} />
+                      <Field label="Price" value={r.storefront.price} />
+                      <Field label="Stock" value={r.storefront.stock} />
                     </>
                   ) : (
                     <div className="text-amber-200">Product no longer live</div>
                   )}
                 </Col>
-                <Col label="Google Merchant">
-                  <div>Title: {r.google.title}</div>
-                  <div>Price: {r.google.price}</div>
-                  <div>Availability: {r.google.availability}</div>
-                </Col>
-                <Col label="Meta Catalog">
-                  <div>Title: {r.meta.title}</div>
-                  <div>Price: {r.meta.price}</div>
-                  <div>Availability: {r.meta.availability}</div>
-                </Col>
-                <Col label="TikTok Shop">
-                  <div>Title: {r.tiktok.title}</div>
-                  <div>Price: {r.tiktok.price}</div>
-                  <div>Availability: {r.tiktok.availability}</div>
-                </Col>
+                {(["google", "meta", "tiktok"] as const).map((k) => (
+                  <Col key={k} label={k === "google" ? "Google Merchant" : k === "meta" ? "Meta Catalog" : "TikTok Shop"}>
+                    <Field label="Title" value={r[k].title} mismatch={!!r.storefront && r[k].title !== r.storefront.title} />
+                    <Field label="Price" value={r[k].price} mismatch={!!r.storefront && String(r[k].price) !== String(r.storefront.price)} />
+                    <Field label="Availability" value={r[k].availability} />
+                  </Col>
+                ))}
               </div>
               {r.warnings.length > 0 && (
                 <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[11px] text-amber-100">
@@ -162,6 +154,16 @@ function Col({ label, children }: { label: string; children: React.ReactNode }) 
         {label}
       </div>
       <div className="space-y-0.5 text-emerald-50/90">{children}</div>
+    </div>
+  );
+}
+
+function Field({ label, value, mismatch }: { label: string; value: React.ReactNode; mismatch?: boolean }) {
+  return (
+    <div className={mismatch ? "rounded bg-rose-500/15 px-1 text-rose-100 ring-1 ring-rose-400/40" : ""}>
+      <span className="text-emerald-300/60">{label}:</span>{" "}
+      <span className={mismatch ? "font-medium" : ""}>{String(value ?? "—")}</span>
+      {mismatch && <span className="ml-1 text-[10px] text-rose-200">≠ storefront</span>}
     </div>
   );
 }
