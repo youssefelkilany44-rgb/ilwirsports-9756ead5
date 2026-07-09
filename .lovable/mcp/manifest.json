@@ -1279,6 +1279,300 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
+      },
+      {
+        "name": "get_my_profile_summary",
+        "title": "Ask ILWIR: my profile",
+        "description": "Return a friendly summary of the signed-in player's ILWIR profile: username, display name, city, tier, verified status, and onboarding status.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "find_sessions",
+        "title": "Ask ILWIR: find sessions",
+        "description": "Find upcoming public ILWIR sessions filtered by sport, city, date, or nearby coordinates. Returns real sessions only — never fabricated.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sport": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Sport slug or name, e.g. 'futsal'."
+            },
+            "city": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "date": {
+              "type": "string",
+              "maxLength": 20,
+              "description": "YYYY-MM-DD; returns sessions on that day."
+            },
+            "free_only": {
+              "type": "boolean"
+            },
+            "max_distance_km": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 200
+            },
+            "near_lat": {
+              "type": "number"
+            },
+            "near_lng": {
+              "type": "number"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_session_brief",
+        "title": "Ask ILWIR: session brief",
+        "description": "Baby-step brief for a session: what, when, where, host, fee, spots left, and next best action.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "join_session_with_confirmation",
+        "title": "Ask ILWIR: join session (with confirmation)",
+        "description": "Two-step join. Call with confirm=false first to preview what will happen. Call with confirm=true to actually join. Never joins silently.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to actually join. False returns a preview only."
+            }
+          },
+          "required": [
+            "session_id",
+            "confirm"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "leave_session_with_confirmation",
+        "title": "Ask ILWIR: leave session (with confirmation)",
+        "description": "Two-step leave. confirm=false returns consequences. confirm=true removes your RSVP. Never leaves silently.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "session_id",
+            "confirm"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_my_sessions",
+        "title": "Ask ILWIR: my sessions",
+        "description": "List the signed-in player's active sessions (joined + hosted) with a suggested next action per row.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_match_day_checklist",
+        "title": "Ask ILWIR: match-day checklist",
+        "description": "Baby-step checklist for a session: arrival time, venue directions, fee reminder, QR check-in, prayer/mosque note, kit to bring, and the ILWIR player pledge.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_my_progress",
+        "title": "Ask ILWIR: my progress",
+        "description": "Return the signed-in player's XP total, current tier, active streaks, and a suggested next action.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "find_competitions",
+        "title": "Ask ILWIR: find competitions",
+        "description": "Find real leagues and tournaments the player can explore or join, filtered by sport, city, or type.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sport": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "city": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "league",
+                "tournament",
+                "any"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "find_clubs",
+        "title": "Ask ILWIR: find clubs",
+        "description": "Find real ILWIR clubs the player can explore or join, filtered by sport or city.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "sport": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "city": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_my_orders_and_boosts",
+        "title": "Ask ILWIR: my orders and boosts",
+        "description": "Return recent store orders, active XP boosts, and reward-points balance for the signed-in player.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
       }
     ]
   }
