@@ -1440,15 +1440,16 @@ export function PremiumSessionMap(props: Props) {
                 {!qiblaFromGps && qiblaGpsStatus !== "unsupported" && (
                   <button
                     type="button"
-                    onClick={requestQiblaGps}
+                    onClick={() => setQiblaConfirmOpen(true)}
                     disabled={qiblaGpsStatus === "requesting"}
-                    aria-label="Use my current location for Qibla direction"
-                    title="Reads your device GPS on this page only. Nothing is uploaded."
+                    aria-label="Use my current location for Qibla direction — opens a permission confirmation"
+                    aria-haspopup="dialog"
                     className="min-h-7 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-[2px] text-[9.5px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:opacity-60"
                   >
                     {qiblaGpsStatus === "requesting" ? "Locating…" : "Use my location"}
                   </button>
                 )}
+
                 {qiblaFromGps && (
                   <button
                     type="button"
