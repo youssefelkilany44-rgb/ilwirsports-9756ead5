@@ -468,12 +468,17 @@ function ArenaInner({
     window.addEventListener("online", onOnline);
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVis);
-    // FIX 4 — 30s poll removed; realtime channel + focus/visibility silent
-    // resync + reconnect handler are sufficient for cross-device sync.
+    // Safety poll: silent resync every 15s while tab is visible so a missed
+    // realtime event (dropped socket, quick concurrent writes) cannot leave
+    // scores/timer stale between staff devices.
+    const pollId = window.setInterval(() => {
+      if (document.visibilityState === "visible") void silentResync();
+    }, 15000);
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVis);
+      window.clearInterval(pollId);
     };
   }, [silentResync]);
 
