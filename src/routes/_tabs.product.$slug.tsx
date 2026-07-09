@@ -3,23 +3,9 @@ import { FeatureGate } from "@/components/feature/FeatureGate";
 import { ProductDetail } from "@/components/store/ProductDetail";
 import { getProductSeo, type ProductSeo } from "@/lib/store-public.functions";
 
-// Fallback FAQ shown only when the admin has not authored product-specific
-// Q&A yet. When they have, the product's own FAQ is used for both the
-// on-page accordion and the FAQPage JSON-LD (rich-result eligibility).
-const DEFAULT_FAQS: ReadonlyArray<{ q: string; a: string }> = [
-  {
-    q: "How does the ILWIR kit fit?",
-    a: "Cut for athletes — true to size with a tailored athletic fit. Size up if you prefer a relaxed drape.",
-  },
-  {
-    q: "What's the fabric made of?",
-    a: "Performance polyester engineered for moisture-wicking, four-way stretch, and rapid dry-down between sets.",
-  },
-  {
-    q: "Care instructions?",
-    a: "Cold machine wash inside-out, low tumble dry. Skip fabric softener to preserve the technical finish.",
-  },
-];
+// FAQPage JSON-LD is only emitted when the admin has authored real
+// product-specific FAQ (Google rich-result guidelines forbid generic
+// fallback copy being advertised as product FAQ).
 
 // Compile-time schema-shape guard for the JSON-LD emitted below.
 // `satisfies` fails the typecheck if any required key is missing or mistyped.
