@@ -604,23 +604,27 @@ function ArenaInner({
   const noteLocalWrite = useCallback(() => { lastLocalWriteAt.current = Date.now(); }, []);
   const stateDebounceRef = useRef<number | null>(null);
   const recordsDebounceRef = useRef<number | null>(null);
+  // Echo-suppress our own writes, but NEVER drop a remote event: if we're
+  // inside the 1.2s echo window, defer the invalidation to just after the
+  // window expires so cross-device changes still land.
+  const ECHO_MS = 1200;
   const scheduleStateSync = useCallback(() => {
-    if (Date.now() - lastLocalWriteAt.current < 1200) return;
     if (stateDebounceRef.current) window.clearTimeout(stateDebounceRef.current);
+    const sinceLocal = Date.now() - lastLocalWriteAt.current;
+    const delay = sinceLocal < ECHO_MS ? ECHO_MS - sinceLocal + 100 : 500;
     stateDebounceRef.current = window.setTimeout(() => {
       stateDebounceRef.current = null;
-      if (Date.now() - lastLocalWriteAt.current < 1200) return;
       void qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-    }, 500);
+    }, delay);
   }, [qc, sessionId]);
   const scheduleRecordsSync = useCallback(() => {
-    if (Date.now() - lastLocalWriteAt.current < 1200) return;
     if (recordsDebounceRef.current) window.clearTimeout(recordsDebounceRef.current);
+    const sinceLocal = Date.now() - lastLocalWriteAt.current;
+    const delay = sinceLocal < ECHO_MS ? ECHO_MS - sinceLocal + 100 : 500;
     recordsDebounceRef.current = window.setTimeout(() => {
       recordsDebounceRef.current = null;
-      if (Date.now() - lastLocalWriteAt.current < 1200) return;
       void qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
-    }, 500);
+    }, delay);
   }, [qc, sessionId]);
 
   // FIX 1 — cache-patch helpers: write server truth directly, never refetch.
