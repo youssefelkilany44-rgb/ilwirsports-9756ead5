@@ -2,6 +2,19 @@ import { auth, defineMcp } from "@lovable.dev/mcp-js";
 import echoTool from "./tools/echo";
 import getMyProfileTool from "./tools/get-my-profile";
 import listMyUpcomingSessionsTool from "./tools/list-my-upcoming-sessions";
+import getMySessionDetailTool from "./tools/get-my-session-detail";
+import listMyOrdersTool from "./tools/list-my-orders";
+import getMyStoreRewardsOrBoostsTool from "./tools/get-my-store-rewards-or-boosts";
+import getMyNotificationsSummaryTool from "./tools/get-my-notifications-summary";
+import adminStoreOverviewTool from "./tools/admin-store-overview";
+import adminListProductsTool from "./tools/admin-list-products";
+import adminGetProductDetailTool from "./tools/admin-get-product-detail";
+import adminDiagnoseProductTool from "./tools/admin-diagnose-product";
+import adminGetChannelFeedStatusTool from "./tools/admin-get-channel-feed-status";
+import adminGetRecentStoreErrorsTool from "./tools/admin-get-recent-store-errors";
+import ilwirGenerateProductPageDraftTool from "./tools/ilwir-generate-product-page-draft";
+import ilwirGenerateVideoPromptTool from "./tools/ilwir-generate-video-prompt";
+import ilwirGenerateCanvaBriefTool from "./tools/ilwir-generate-canva-brief";
 import listProductDraftsTool from "./tools/list-product-drafts";
 import getProductDraftTool from "./tools/get-product-draft";
 import saveProductDraftTool from "./tools/save-product-draft";
@@ -37,6 +50,19 @@ export default defineMcp({
     echoTool,
     getMyProfileTool,
     listMyUpcomingSessionsTool,
+    getMySessionDetailTool,
+    listMyOrdersTool,
+    getMyStoreRewardsOrBoostsTool,
+    getMyNotificationsSummaryTool,
+    adminStoreOverviewTool,
+    adminListProductsTool,
+    adminGetProductDetailTool,
+    adminDiagnoseProductTool,
+    adminGetChannelFeedStatusTool,
+    adminGetRecentStoreErrorsTool,
+    ilwirGenerateProductPageDraftTool,
+    ilwirGenerateVideoPromptTool,
+    ilwirGenerateCanvaBriefTool,
     listProductDraftsTool,
     getProductDraftTool,
     saveProductDraftTool,

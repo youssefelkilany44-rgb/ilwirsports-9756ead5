@@ -83,6 +83,341 @@
         "outputSchema": null
       },
       {
+        "name": "get_my_session_detail",
+        "title": "Get my session detail",
+        "description": "Detail for a single ILWIR session the signed-in user can view (RLS enforced).",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_my_orders",
+        "title": "List my store orders",
+        "description": "Return the signed-in user's store orders (RLS scoped).",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_my_store_rewards_or_boosts",
+        "title": "Get my rewards and active boosts",
+        "description": "Return the signed-in user's active XP boosts and reward points balance.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_my_notifications_summary",
+        "title": "Get my notifications summary",
+        "description": "Return counts of unread notifications and the most recent 10 for the signed-in user.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_store_overview",
+        "title": "Admin: store overview",
+        "description": "Admin-only. High-level store KPIs: product counts, feed included/skipped, orders, active offers, active boosts.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_list_products",
+        "title": "Admin: list products",
+        "description": "Admin-only. Compact product list with filters.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "all",
+                "live",
+                "draft"
+              ]
+            },
+            "active": {
+              "type": "boolean"
+            },
+            "has_image": {
+              "type": "boolean"
+            },
+            "skipped_from_feed": {
+              "type": "boolean"
+            },
+            "search": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_get_product_detail",
+        "title": "Admin: get product detail",
+        "description": "Admin-only. Public fields, variants, images, SEO/FAQ, and feed/JSON-LD readiness for one product.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_diagnose_product",
+        "title": "Admin: diagnose product",
+        "description": "Admin-only. Pass/warn/fail checklist for a product across storefront + feed readiness.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_get_channel_feed_status",
+        "title": "Admin: channel feed status",
+        "description": "Admin-only. Canonical Google/Meta/TikTok feed URLs + included/skipped counts and reason breakdown.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_get_recent_store_errors",
+        "title": "Admin: recent store errors",
+        "description": "Admin-only. Recent store-related client errors (sanitized: no stack traces, no PII).",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "ilwir_generate_product_page_draft",
+        "title": "ILWIR: generate product page draft",
+        "description": "Admin-only. Draft hero/benefits/story/FAQ/SEO from real product data. Draft only — never saved.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tone": {
+              "type": "string",
+              "enum": [
+                "premium",
+                "minimal",
+                "energetic"
+              ]
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "ilwir_generate_video_prompt",
+        "title": "ILWIR: generate video prompt",
+        "description": "Admin-only. Brand-safe video prompt blocks + captions for Seedance / Omni / Canva / generic engines.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "feature_key": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "engine": {
+              "type": "string",
+              "enum": [
+                "seedance",
+                "omni",
+                "canva",
+                "generic"
+              ]
+            }
+          },
+          "required": [
+            "engine"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "ilwir_generate_canva_brief",
+        "title": "ILWIR: generate Canva brief",
+        "description": "Admin-only. Canva-ready creative brief (format, headline, visual direction, color/material, 5-pillar copy, export sizes). Does not call Canva.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "feature_key": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "format": {
+              "type": "string",
+              "enum": [
+                "ig_post_1x1",
+                "ig_story_9x16",
+                "ig_reel_9x16",
+                "poster_a3"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
         "name": "list_product_drafts",
         "title": "List product AI drafts",
         "description": "List timestamped AI draft snapshots (id, created_at, note) for a product. Admin only.",

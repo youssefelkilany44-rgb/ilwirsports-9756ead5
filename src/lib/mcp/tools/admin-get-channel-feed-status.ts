@@ -1,0 +1,36 @@
+import { defineTool } from "@lovable.dev/mcp-js";
+import { requireAdmin, guardError, jsonResult, errorResult } from "./_admin";
+
+const PROD = "https://ilwirsports.app";
+
+export default defineTool({
+  name: "admin_get_channel_feed_status",
+  title: "Admin: channel feed status",
+  description: "Admin-only. Canonical Google/Meta/TikTok feed URLs + included/skipped counts and reason breakdown.",
+  inputSchema: {},
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async (_input, ctx) => {
+    const g = await requireAdmin(ctx);
+    if (!g.ok) return guardError(g);
+    try {
+      const { loadFeedItems } = await import("@/lib/store-feed.server");
+      const feed = await loadFeedItems();
+      const reasons: Record<string, number> = {};
+      for (const s of (feed.skipped ?? []) as any[]) {
+        const r = s.reason ?? "unknown";
+        reasons[r] = (reasons[r] ?? 0) + 1;
+      }
+      return jsonResult({
+        production: {
+          google: `${PROD}/api/public/feeds/google.xml`,
+          meta: `${PROD}/api/public/feeds/meta.csv`,
+          tiktok: `${PROD}/api/public/feeds/tiktok.csv`,
+        },
+        counts: { included: feed.items.length, skipped: (feed.skipped ?? []).length },
+        skipped_reasons: reasons,
+      }, "feed_status");
+    } catch {
+      return errorResult("Could not load feed status", "feed_failed");
+    }
+  },
+});
