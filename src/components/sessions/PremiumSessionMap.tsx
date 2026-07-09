@@ -427,11 +427,13 @@ export function PremiumSessionMap(props: Props) {
   // reflects a conscious choice and no silent GPS prompt is issued for Qibla.
   const [qiblaGpsPos, setQiblaGpsPos] = useState<{ lat: number; lng: number } | null>(null);
   const [qiblaGpsAccuracy, setQiblaGpsAccuracy] = useState<number | null>(null);
+  const [qiblaConfirmOpen, setQiblaConfirmOpen] = useState(false);
   const [qiblaGpsStatus, setQiblaGpsStatus] = useState<
     "idle" | "requesting" | "granted" | "denied" | "unsupported"
   >(() =>
     typeof navigator === "undefined" || !navigator.geolocation ? "unsupported" : "idle",
   );
+
 
   const requestQiblaGps = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -1347,7 +1349,7 @@ export function PremiumSessionMap(props: Props) {
               <Compass className="h-3 w-3 shrink-0" aria-hidden />
               <span className="truncate">Qibla</span>
               {(!orientReady ||
-                (qiblaFromGps && (qiblaGpsAccuracy == null || qiblaGpsAccuracy > 100))) && (
+                (qiblaFromGps && (qiblaGpsAccuracy == null || qiblaGpsAccuracy > 25))) && (
                 <span
                   className="ml-1 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-wider text-amber-100"
                   aria-label="Approximate direction"
@@ -1423,9 +1425,14 @@ export function PremiumSessionMap(props: Props) {
                   ? `Bearing ${qiblaRound}° · phone heading ${Math.round(heading)}°`
                   : `${qiblaRound}° from true north · ${cardinal}`}
               </div>
-              <div className="mt-0.5 text-[10.5px] text-mist/80">
-                {qiblaDMS} · {Math.round(kaabaKm).toLocaleString()} km to the Kaaba
+              <div className="mt-0.5 break-words text-[10.5px] leading-snug text-mist/80">
+                <span className="whitespace-nowrap">{qiblaDMS}</span>
+                <span aria-hidden> · </span>
+                <span className="whitespace-nowrap">
+                  {Math.round(kaabaKm).toLocaleString()} km to the Kaaba
+                </span>
               </div>
+
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <span
                   className={`rounded-full border px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wider ${
@@ -1440,15 +1447,16 @@ export function PremiumSessionMap(props: Props) {
                 {!qiblaFromGps && qiblaGpsStatus !== "unsupported" && (
                   <button
                     type="button"
-                    onClick={requestQiblaGps}
+                    onClick={() => setQiblaConfirmOpen(true)}
                     disabled={qiblaGpsStatus === "requesting"}
-                    aria-label="Use my current location for Qibla direction"
-                    title="Reads your device GPS on this page only. Nothing is uploaded."
+                    aria-label="Use my current location for Qibla direction — opens a permission confirmation"
+                    aria-haspopup="dialog"
                     className="min-h-7 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-[2px] text-[9.5px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:opacity-60"
                   >
                     {qiblaGpsStatus === "requesting" ? "Locating…" : "Use my location"}
                   </button>
                 )}
+
                 {qiblaFromGps && (
                   <button
                     type="button"
@@ -1473,11 +1481,44 @@ export function PremiumSessionMap(props: Props) {
                   Finding your location — showing approximate Qibla from the session venue meanwhile.
                 </div>
               )}
-              {qiblaFromGps && qiblaGpsAccuracy != null && qiblaGpsAccuracy > 100 && (
-                <div className="mt-1 text-[10px] leading-snug text-amber-100/80">
-                  Location accuracy ±{Math.round(qiblaGpsAccuracy)} m — direction is approximate.
-                </div>
-              )}
+              {qiblaFromGps && qiblaGpsAccuracy != null && (() => {
+                // Accuracy tiers: ≤25m precise, ≤100m medium, >100m low.
+                const tier = qiblaGpsAccuracy <= 25 ? "high" : qiblaGpsAccuracy <= 100 ? "med" : "low";
+                const pct = Math.max(6, Math.min(100, Math.round(100 - Math.min(qiblaGpsAccuracy, 300) / 3)));
+                const color =
+                  tier === "high" ? "bg-emerald-glow" : tier === "med" ? "bg-amber-300" : "bg-rose-400";
+                const label =
+                  tier === "high"
+                    ? "Precise bearing"
+                    : tier === "med"
+                      ? "Approximate direction"
+                      : "Low accuracy — approximate direction";
+                return (
+                  <div
+                    className="mt-1"
+                    role="group"
+                    aria-label={`GPS accuracy ${Math.round(qiblaGpsAccuracy)} meters — ${label}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] leading-snug text-mist/80">
+                      <span className="whitespace-nowrap">
+                        Accuracy ±{Math.round(qiblaGpsAccuracy)} m
+                      </span>
+                      <span className="whitespace-nowrap font-semibold text-mist">{label}</span>
+                    </div>
+                    <div
+                      className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-mist/15"
+                      aria-hidden
+                    >
+                      <div
+                        className={`h-full ${color} transition-[width] duration-500 ease-out`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
+
+
 
               {!orientReady && (
                 <div className="mt-1 text-[10px] leading-snug text-mist/80">
@@ -1493,8 +1534,9 @@ export function PremiumSessionMap(props: Props) {
               <p className="mt-1 text-[10px] leading-snug text-mist/70">
                 {qiblaFromGps
                   ? "Uses your device GPS on this page only for Qibla direction — nothing is uploaded."
-                  : "Uses the session venue's coordinates. Tap “Use my location” for a Qibla direction from where you are — read on this page only, nothing uploaded."}
+                  : "Uses the session venue's coordinates. Tap “Use my location” to confirm using your device GPS — read on this page only, nothing uploaded."}
               </p>
+
 
               {hasVenueCoords && (
                 <a
@@ -1523,7 +1565,57 @@ export function PremiumSessionMap(props: Props) {
         </div>
 
       </div>
+
+      {qiblaConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-4 backdrop-blur-md sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="qibla-perm-title"
+          aria-describedby="qibla-perm-desc"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setQiblaConfirmOpen(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-emerald-core/30 bg-gradient-to-br from-black/95 to-black/80 p-4 shadow-2xl">
+            <h3
+              id="qibla-perm-title"
+              className="text-[13px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
+            >
+              Use your location for Qibla?
+            </h3>
+            <p id="qibla-perm-desc" className="mt-2 text-[12px] leading-relaxed text-pearl/90">
+              Your browser will ask for location permission. Coordinates are read on this page only
+              to compute the Qibla bearing from where you are — nothing is uploaded or stored.
+            </p>
+            <ul className="mt-2 space-y-1 text-[11px] leading-snug text-mist">
+              <li>• We never poll GPS in the background.</li>
+              <li>• You can switch back to the venue-based Qibla anytime.</li>
+            </ul>
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setQiblaConfirmOpen(false)}
+                className="min-h-9 rounded-full border border-mist/30 bg-transparent px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-mist focus:outline-none focus-visible:ring-2 focus-visible:ring-mist"
+              >
+                Not now
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setQiblaConfirmOpen(false);
+                  requestQiblaGps();
+                }}
+                className="min-h-9 rounded-full border border-emerald-core/40 bg-emerald-core/20 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+              >
+                Allow location
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+
   );
 }
 
