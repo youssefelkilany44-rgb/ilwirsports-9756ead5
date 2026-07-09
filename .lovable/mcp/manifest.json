@@ -149,7 +149,7 @@
       {
         "name": "get_my_notifications_summary",
         "title": "Ask ILWIR: my notifications summary",
-        "description": "Unread notifications grouped by sessions, clubs, rewards, and payments/orders — plus the 10 most recent items.",
+        "description": "Unread notifications grouped by sessions, clubs, rewards, and payments/orders — each item includes a deep_link so you can jump to the related page. Pair with `mark_notifications_read` to clear them.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

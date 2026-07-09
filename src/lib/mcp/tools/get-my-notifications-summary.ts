@@ -1,8 +1,10 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { supabaseForUser, errorResult, jsonResult } from "./_admin";
 
+type Bucket = "sessions" | "clubs" | "rewards" | "payments_orders" | "other";
+
 // Group raw notification `type` values into user-facing buckets.
-function bucketFor(type: string): "sessions" | "clubs" | "rewards" | "payments_orders" | "other" {
+function bucketFor(type: string): Bucket {
   const t = (type ?? "").toLowerCase();
   if (t.startsWith("session") || t === "plan_reminder" || t === "weather_alert") return "sessions";
   if (t.startsWith("club") || t.includes("membership")) return "clubs";
@@ -11,10 +13,24 @@ function bucketFor(type: string): "sessions" | "clubs" | "rewards" | "payments_o
   return "other";
 }
 
+const BUCKET_FALLBACK: Record<Bucket, string> = {
+  sessions: "/sessions",
+  clubs: "/clubs",
+  rewards: "/rewards",
+  payments_orders: "/orders",
+  other: "/notifications",
+};
+
+function deepLinkFor(n: { link?: string | null; type: string }): string {
+  if (n.link && typeof n.link === "string" && n.link.trim().length > 0) return n.link;
+  return BUCKET_FALLBACK[bucketFor(n.type)];
+}
+
 export default defineTool({
   name: "get_my_notifications_summary",
   title: "Ask ILWIR: my notifications summary",
-  description: "Unread notifications grouped by sessions, clubs, rewards, and payments/orders — plus the 10 most recent items.",
+  description:
+    "Unread notifications grouped by sessions, clubs, rewards, and payments/orders — each item includes a deep_link so you can jump to the related page. Pair with `mark_notifications_read` to clear them.",
   inputSchema: {},
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (_input, ctx) => {
@@ -22,21 +38,23 @@ export default defineTool({
     const sb = supabaseForUser(ctx);
     const { data, error } = await sb
       .from("notifications")
-      .select("id, type, title, body, read_at, created_at")
+      .select("id, type, title, body, link, read_at, created_at")
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) return errorResult("Could not load notifications.", "notifications_read_failed");
-    const all = data ?? [];
+
+    const all = (data ?? []).map((n: any) => ({ ...n, deep_link: deepLinkFor(n) }));
     const unread = all.filter((n: any) => !n.read_at);
-    const groups: Record<string, { count: number; items: any[] }> = {
-      sessions: { count: 0, items: [] },
-      clubs: { count: 0, items: [] },
-      rewards: { count: 0, items: [] },
-      payments_orders: { count: 0, items: [] },
-      other: { count: 0, items: [] },
+
+    const groups: Record<Bucket, { count: number; items: any[]; mark_read_hint: string }> = {
+      sessions: { count: 0, items: [], mark_read_hint: "Call mark_notifications_read with bucket='sessions'." },
+      clubs: { count: 0, items: [], mark_read_hint: "Call mark_notifications_read with bucket='clubs'." },
+      rewards: { count: 0, items: [], mark_read_hint: "Call mark_notifications_read with bucket='rewards'." },
+      payments_orders: { count: 0, items: [], mark_read_hint: "Call mark_notifications_read with bucket='payments_orders'." },
+      other: { count: 0, items: [], mark_read_hint: "Call mark_notifications_read with bucket='other'." },
     };
     for (const n of unread) {
-      const b = bucketFor((n as any).type);
+      const b = bucketFor(n.type);
       groups[b].count += 1;
       if (groups[b].items.length < 5) groups[b].items.push(n);
     }
@@ -44,9 +62,10 @@ export default defineTool({
       unread_count: unread.length,
       groups,
       recent: all.slice(0, 10),
-      next_action: unread.length === 0
-        ? "You're all caught up. Open the Notifications tab any time to review."
-        : `You have ${unread.length} unread. Start with sessions and payments — those need the fastest action.`,
+      next_action:
+        unread.length === 0
+          ? "You're all caught up. Open the Notifications tab any time to review."
+          : `You have ${unread.length} unread. Tap a deep_link to jump straight to it, or call mark_notifications_read to clear a bucket.`,
     });
   },
 });
