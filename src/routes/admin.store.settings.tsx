@@ -167,8 +167,10 @@ function FeedRow({ label, url }: { label: string; url: string }) {
 }
 
 function ChannelFeedsPanel() {
-  const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://ilwirsports.app";
+  const PROD_ORIGIN = "https://ilwirsports.app";
+  const currentOrigin =
+    typeof window !== "undefined" ? window.location.origin : PROD_ORIGIN;
+  const isProdHost = currentOrigin === PROD_ORIGIN;
   const feeds = [
     { label: "Google Merchant (XML)", path: "/api/public/store-feed/google.xml" },
     { label: "Meta / Facebook / Instagram (CSV)", path: "/api/public/store-feed/meta.csv" },
@@ -178,14 +180,39 @@ function ChannelFeedsPanel() {
     <div className="mt-6 rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
       <h2 className="font-display text-lg font-bold text-emerald-50">Channel feeds</h2>
       <p className="mt-1 text-xs text-emerald-100/60">
-        Submit these URLs to Google Merchant, Meta Catalog, or TikTok Catalog. Only
-        active, published products with real stock are included.
+        Submit the <b>Production</b> URLs below to Google Merchant, Meta Catalog and TikTok Catalog.
+        Only active products with real images and stock are included.
       </p>
-      <div className="mt-4 space-y-2">
-        {feeds.map((f) => (
-          <FeedRow key={f.path} label={f.label} url={`${origin}${f.path}`} />
-        ))}
+
+      <div className="mt-4">
+        <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/70">
+          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 ring-1 ring-emerald-400/30">Production · submit these</span>
+          <span className="text-emerald-100/50">ilwirsports.app</span>
+        </div>
+        <div className="space-y-2">
+          {feeds.map((f) => (
+            <FeedRow key={`prod-${f.path}`} label={f.label} url={`${PROD_ORIGIN}${f.path}`} />
+          ))}
+        </div>
       </div>
+
+      {!isProdHost && (
+        <div className="mt-4">
+          <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-200/80">
+            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 ring-1 ring-amber-400/30">Preview host · QA only</span>
+            <span className="text-amber-100/60 break-all">{currentOrigin}</span>
+          </div>
+          <p className="mb-2 text-[11px] text-amber-100/70">
+            Do <b>not</b> submit these to Google / Meta / TikTok — the preview host can change or go offline.
+          </p>
+          <div className="space-y-2">
+            {feeds.map((f) => (
+              <FeedRow key={`prev-${f.path}`} label={f.label} url={`${currentOrigin}${f.path}`} />
+            ))}
+          </div>
+        </div>
+      )}
+
       <FeedPreview />
     </div>
   );
