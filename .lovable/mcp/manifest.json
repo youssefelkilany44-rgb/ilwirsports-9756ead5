@@ -644,7 +644,7 @@
       {
         "name": "admin_delete",
         "title": "Admin: delete rows",
-        "description": "Admin-only. Delete rows in ANY public table using service-role access. Requires at least one filter AND `confirm: true`. Logged to store_audit_log.",
+        "description": "Admin-only. Delete rows in ANY public table (RLS bypassed). Requires ≥1 filter. `dry_run: true` previews without deleting; a real delete requires `confirm: true`. Every call logged.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -655,7 +655,9 @@
           "properties": {
             "table": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
             },
             "filters": {
               "type": "array",
@@ -663,7 +665,9 @@
                 "type": "object",
                 "properties": {
                   "column": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
                   },
                   "op": {
                     "type": "string",
@@ -686,22 +690,49 @@
                 ],
                 "additionalProperties": false
               },
-              "minItems": 1
+              "minItems": 1,
+              "maxItems": 20
             },
             "confirm": {
               "type": "boolean",
-              "const": true,
-              "description": "Explicit confirmation flag."
+              "default": false
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "max_rows": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 500
             },
             "returning": {
               "type": "string",
               "default": "id"
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
             "table",
-            "filters",
-            "confirm"
+            "filters"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
