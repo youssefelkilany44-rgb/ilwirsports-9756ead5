@@ -1,39 +1,118 @@
 /**
  * FloatingAskPill — the in-app "Ask ILWIR" companion entry point.
  *
- * Player-facing only. Free-first: uses the browser's Web Speech API for both
- * speech-to-text (SpeechRecognition) and text-to-speech (SpeechSynthesis).
- * Falls back to text-only when unavailable. Hidden on admin/arena/QR flows
- * so it never sits over scoring UI or scan overlays.
+ * Player-facing only. Free-first: uses the browser's Web Speech API when
+ * available (SpeechRecognition + SpeechSynthesis) with safe fallbacks to
+ * text-only. Wrapped in a local error boundary so any runtime failure never
+ * takes down the surrounding page. SSR-safe — no browser globals touched
+ * during render; render itself is gated on hydration.
  */
 import * as React from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { MessageCircle, Mic, MicOff, Send, X, Volume2, VolumeX } from "lucide-react";
+import { MessageCircle, Mic, MicOff, Send, X, Volume2, VolumeX, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Auto-hide route guards. Pathname prefixes hide the pill entirely.
 const HIDDEN_PREFIXES = [
   "/admin",
   "/auth",
+  "/login",
+  "/signup",
   "/onboarding",
   "/checkout",
-]; // routes where the companion must never overlay
+];
+// Additional dynamic-segment matchers (arena scoring, QR check-in, scan).
+// Route files: sessions_.$sessionId.arena.tsx, sessions.$sessionId.qr.tsx,
+// sessions_.$sessionId.scan.tsx, match.$matchId.scan-audit.tsx — all resolve
+// to `/sessions/<id>/…` or `/match/<id>/scan-audit`.
 const HIDDEN_MATCHERS: RegExp[] = [
-  /^\/sessions_\/[^/]+\/arena/,   // arena scoring
-  /^\/sessions\/[^/]+\/qr/,        // QR check-in
-  /^\/sessions\/[^/]+\/scan/,      // scan
+  /^\/sessions\/[^/]+\/arena(\/|$)/,
+  /^\/sessions\/[^/]+\/qr(\/|$)/,
+  /^\/sessions\/[^/]+\/scan(\/|$)/,
+  /^\/match\/[^/]+\/scan-audit(\/|$)/,
+  /^\/staff\/arena(\/|$)/,
 ];
 
 type Msg = { id: string; role: "user" | "assistant"; text: string };
 
 function shouldHide(path: string): boolean {
-  if (HIDDEN_PREFIXES.some((p) => path.startsWith(p))) return true;
+  if (HIDDEN_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return true;
   return HIDDEN_MATCHERS.some((rx) => rx.test(path));
 }
 
-function getRecognitionCtor(): any {
-  if (typeof window === "undefined") return null;
-  return (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition ?? null;
+/* ------------------------------ SSR-safe helpers ------------------------------ */
+
+const isBrowser = (): boolean => typeof window !== "undefined" && typeof document !== "undefined";
+
+function useHydrated(): boolean {
+  const [hydrated, setHydrated] = React.useState(false);
+  React.useEffect(() => setHydrated(true), []);
+  return hydrated;
 }
+
+function detectSpeechRecognition(): (new () => any) | null {
+  if (!isBrowser()) return null;
+  const w = window as any;
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+function detectSpeechSynthesis(): boolean {
+  return isBrowser() && "speechSynthesis" in window && typeof (window as any).SpeechSynthesisUtterance === "function";
+}
+
+function safeUuid(): string {
+  try {
+    if (isBrowser() && "crypto" in window && typeof (window as any).crypto?.randomUUID === "function") {
+      return (window as any).crypto.randomUUID();
+    }
+  } catch { /* ignore */ }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/* --------------------------------- Debug log --------------------------------- */
+
+function logCompanion(event: string, details?: Record<string, unknown>): void {
+  if (!isBrowser()) return;
+  try {
+    // eslint-disable-next-line no-console
+    console.debug(`[AskILWIR] ${event}`, { route: window.location?.pathname, ...details });
+  } catch { /* noop */ }
+}
+
+/* -------------------------------- Error boundary ------------------------------ */
+
+interface BoundaryState { hasError: boolean; message?: string }
+
+class AskPillBoundary extends React.Component<{ children: React.ReactNode }, BoundaryState> {
+  state: BoundaryState = { hasError: false };
+  static getDerivedStateFromError(err: unknown): BoundaryState {
+    return { hasError: true, message: err instanceof Error ? err.message : String(err) };
+  }
+  componentDidCatch(err: unknown, info: unknown) {
+    logCompanion("boundary_caught", { error: String(err), info: String((info as any)?.componentStack ?? "") });
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed z-40 flex items-center gap-1.5 rounded-full bg-amber-500/90 px-3 py-1.5 text-[11px] font-medium text-white shadow-md"
+          style={{
+            right: "max(env(safe-area-inset-right), 1rem)",
+            bottom: "calc(var(--bottom-nav-h, 72px) + env(safe-area-inset-bottom, 0px) + 0.75rem)",
+          }}
+        >
+          <AlertTriangle className="h-3 w-3" aria-hidden />
+          Ask ILWIR is offline
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+/* ---------------------------------- Starters ---------------------------------- */
 
 const STARTERS = [
   "What should I do next?",
@@ -42,26 +121,42 @@ const STARTERS = [
   "What's my profile status?",
 ];
 
-export function FloatingAskPill() {
+/* --------------------------------- Inner impl --------------------------------- */
+
+function FloatingAskPillInner() {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const hydrated = useHydrated();
+
   const [open, setOpen] = React.useState(false);
   const [messages, setMessages] = React.useState<Msg[]>([]);
   const [input, setInput] = React.useState("");
   const [listening, setListening] = React.useState(false);
   const [speakOn, setSpeakOn] = React.useState(false);
+  const [statusNote, setStatusNote] = React.useState<string | null>(null);
   const recRef = React.useRef<any>(null);
 
-  const hidden = shouldHide(path);
+  const RecognitionCtor = React.useMemo(() => (hydrated ? detectSpeechRecognition() : null), [hydrated]);
+  const synthesisAvailable = React.useMemo(() => (hydrated ? detectSpeechSynthesis() : false), [hydrated]);
+
+  React.useEffect(() => {
+    if (!hydrated) return;
+    logCompanion("mounted", {
+      speech_recognition: !!RecognitionCtor,
+      speech_synthesis: synthesisAvailable,
+    });
+  }, [hydrated, RecognitionCtor, synthesisAvailable]);
 
   const speak = React.useCallback((text: string) => {
-    if (!speakOn || typeof window === "undefined" || !window.speechSynthesis) return;
+    if (!speakOn || !synthesisAvailable) return;
     try {
-      const u = new SpeechSynthesisUtterance(text);
+      const u = new (window as any).SpeechSynthesisUtterance(text);
       u.rate = 1;
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
-    } catch { /* noop */ }
-  }, [speakOn]);
+    } catch (err) {
+      logCompanion("speak_failed", { error: String(err) });
+    }
+  }, [speakOn, synthesisAvailable]);
 
   const reply = React.useCallback((prompt: string): string => {
     const p = prompt.toLowerCase();
@@ -75,18 +170,21 @@ export function FloatingAskPill() {
   const send = React.useCallback((text: string) => {
     const clean = text.trim();
     if (!clean) return;
-    const userMsg: Msg = { id: crypto.randomUUID(), role: "user", text: clean };
     const answer = reply(clean);
-    const botMsg: Msg = { id: crypto.randomUUID(), role: "assistant", text: answer };
-    setMessages((m) => [...m, userMsg, botMsg]);
+    setMessages((m) => [
+      ...m,
+      { id: safeUuid(), role: "user", text: clean },
+      { id: safeUuid(), role: "assistant", text: answer },
+    ]);
     setInput("");
     speak(answer);
   }, [reply, speak]);
 
-  const toggleMic = React.useCallback(() => {
-    const Ctor = getRecognitionCtor();
-    if (!Ctor) {
-      send("(Voice input isn't supported on this device — you can type instead.)");
+  const toggleMic = React.useCallback(async () => {
+    setStatusNote(null);
+    if (!RecognitionCtor) {
+      setStatusNote("Voice input isn't supported on this device — please type.");
+      logCompanion("recognition_unavailable");
       return;
     }
     if (listening && recRef.current) {
@@ -94,33 +192,72 @@ export function FloatingAskPill() {
       setListening(false);
       return;
     }
-    const rec = new Ctor();
-    rec.lang = typeof navigator !== "undefined" ? navigator.language || "en-US" : "en-US";
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
+    // Proactive permission check when available (Chromium).
+    try {
+      const perms = (navigator as any)?.permissions;
+      if (perms?.query) {
+        const status = await perms.query({ name: "microphone" as PermissionName });
+        if (status.state === "denied") {
+          setStatusNote("Microphone is blocked — enable it in browser settings.");
+          logCompanion("mic_denied");
+          return;
+        }
+      }
+    } catch { /* not all browsers support this; continue */ }
+
+    let rec: any;
+    try {
+      rec = new RecognitionCtor();
+    } catch (err) {
+      setStatusNote("Voice input couldn't start.");
+      logCompanion("recognition_ctor_failed", { error: String(err) });
+      return;
+    }
+    try {
+      rec.lang = navigator?.language || "en-US";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+    } catch { /* noop */ }
     rec.onresult = (e: any) => {
-      const heard = e.results?.[0]?.[0]?.transcript ?? "";
-      if (heard) send(heard);
+      try {
+        const heard = e?.results?.[0]?.[0]?.transcript ?? "";
+        if (heard) send(heard);
+      } catch (err) { logCompanion("onresult_failed", { error: String(err) }); }
     };
     rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
+    rec.onerror = (e: any) => {
+      const code = e?.error ?? "unknown";
+      if (code === "not-allowed" || code === "service-not-allowed") {
+        setStatusNote("Microphone permission denied.");
+      } else if (code !== "no-speech" && code !== "aborted") {
+        setStatusNote("Voice input error — please try again.");
+      }
+      logCompanion("recognition_error", { code });
+      setListening(false);
+    };
     recRef.current = rec;
     try {
       rec.start();
       setListening(true);
-    } catch {
+    } catch (err) {
       setListening(false);
+      setStatusNote("Couldn't start voice input.");
+      logCompanion("recognition_start_failed", { error: String(err) });
     }
-  }, [listening, send]);
+  }, [RecognitionCtor, listening, send]);
 
   React.useEffect(() => {
     return () => {
       try { recRef.current?.stop?.(); } catch { /* noop */ }
-      if (typeof window !== "undefined") window.speechSynthesis?.cancel?.();
+      if (isBrowser()) {
+        try { window.speechSynthesis?.cancel?.(); } catch { /* noop */ }
+      }
     };
   }, []);
 
-  if (hidden) return null;
+  // SSR-safe render gate + route guards.
+  if (!hydrated) return null;
+  if (shouldHide(path)) return null;
 
   return (
     <>
@@ -161,8 +298,10 @@ export function FloatingAskPill() {
                 <button
                   type="button"
                   onClick={() => setSpeakOn((v) => !v)}
+                  disabled={!synthesisAvailable}
                   aria-label={speakOn ? "Mute voice" : "Enable voice"}
-                  className="rounded-full p-2 text-muted-foreground hover:bg-muted"
+                  title={synthesisAvailable ? "Toggle voice output" : "Voice output not supported on this device"}
+                  className="rounded-full p-2 text-muted-foreground hover:bg-muted disabled:opacity-40"
                 >
                   {speakOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                 </button>
@@ -176,6 +315,12 @@ export function FloatingAskPill() {
                 </button>
               </div>
             </div>
+
+            {statusNote && (
+              <div role="status" aria-live="polite" className="mb-2 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                {statusNote}
+              </div>
+            )}
 
             <div className="max-h-[45dvh] overflow-y-auto rounded-2xl border border-border/40 bg-muted/20 p-3">
               {messages.length === 0 ? (
@@ -221,10 +366,12 @@ export function FloatingAskPill() {
             >
               <button
                 type="button"
-                onClick={toggleMic}
+                onClick={() => { void toggleMic(); }}
+                disabled={!RecognitionCtor}
                 aria-label={listening ? "Stop listening" : "Start voice input"}
+                title={RecognitionCtor ? "Voice input" : "Voice input not supported on this device"}
                 className={cn(
-                  "rounded-full p-2.5 transition",
+                  "rounded-full p-2.5 transition disabled:opacity-40",
                   listening ? "bg-red-500 text-white" : "bg-muted text-foreground hover:bg-muted/70",
                 )}
               >
@@ -250,6 +397,14 @@ export function FloatingAskPill() {
         </div>
       )}
     </>
+  );
+}
+
+export function FloatingAskPill() {
+  return (
+    <AskPillBoundary>
+      <FloatingAskPillInner />
+    </AskPillBoundary>
   );
 }
 
