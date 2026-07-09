@@ -936,7 +936,7 @@ function SessionDetailPageInner() {
         }}
       />
 
-      {isHost && s.status !== "cancelled" && !(s as any).is_validated_session && (
+      {isHost && s.status !== "cancelled" && !isPastSession && !(s as any).is_validated_session && (
         <section className="px-5 pt-4">
           <div
             role="note"

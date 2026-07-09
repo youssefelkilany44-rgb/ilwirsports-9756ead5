@@ -137,16 +137,16 @@ async function computeCanonicalReputationUncached(
       .limit(50000),
     supabase
       .from("session_participants")
-      .select("status,joined_at,attended_at,session:session_id(starts_at)")
+      .select("status,joined_at,attended_at,session:session_id(start_at)")
       .eq("user_id", userId)
       .gte("joined_at", since90)
       .limit(400),
     supabase
       .from("session_participants")
-      .select("session:session_id(starts_at)")
+      .select("session:session_id(start_at)")
       .eq("user_id", userId)
-      .gte("session.starts_at", todayStart)
-      .lte("session.starts_at", todayEnd)
+      .gte("session.start_at", todayStart)
+      .lte("session.start_at", todayEnd)
       .limit(5),
   ]);
 
