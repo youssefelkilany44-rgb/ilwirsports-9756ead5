@@ -862,11 +862,52 @@ function ProductDialog({
             </p>
           </div>
         </div>
-        <SeoPreviewPanel v={v} hasImage={(editing.product_images?.length ?? 0) > 0 || importedImages.length > 0} />
+        {/* Save validation: block Save until Draft → Polish → FAQ + required
+             fields are ready, and run a client-side JSON-LD validator so
+             admins see honesty warnings before shipping to the storefront. */}
+        {(() => {
+          const missing: string[] = [];
+          if (!v.title?.trim()) missing.push("title");
+          if (!v.slug?.trim()) missing.push("slug");
+          if (!(v.price_cents > 0)) missing.push("price > 0");
+          if (!v.description || v.description.trim().length < 40)
+            missing.push("description (≥40 chars)");
+          const hasImage =
+            (editing.product_images?.length ?? 0) > 0 || importedImages.length > 0;
+          if (!hasImage) missing.push("at least 1 image");
+          const faqAuthored = (v.faq ?? []).filter((r: any) => r.q?.trim() && r.a?.trim());
+          const faqIncomplete = (v.faq ?? []).some((r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()));
+          if (faqIncomplete) missing.push("finish every FAQ row (both Q + A)");
+          if (missing.length || jsonLdWarnings.length) {
+            return (
+              <div className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">
+                {missing.length > 0 && (
+                  <div><b>Save is disabled — still missing:</b> {missing.join(" · ")}</div>
+                )}
+                {jsonLdWarnings.length > 0 && (
+                  <ul className="mt-2 list-disc pl-5">
+                    {jsonLdWarnings.map((w, i) => <li key={i}>{w}</li>)}
+                  </ul>
+                )}
+              </div>
+            );
+          }
+          return null;
+        })()}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-emerald-200/60">
             Cancel
           </button>
+          {editing.id && (
+            <button
+              type="button"
+              onClick={() => { setHistoryOpen(true); refetchHistory(); }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-black/40 px-4 py-2 text-sm text-emerald-100 ring-1 ring-emerald-800/60 hover:bg-black/60"
+              title="View timestamped AI draft snapshots and restore any of them"
+            >
+              <HistoryIcon className="h-3.5 w-3.5" /> History
+            </button>
+          )}
           {(["draft", "publish"] as const).map((mode) => (
             <button
               key={mode}
