@@ -140,6 +140,29 @@ function AskIlwirPage() {
         </div>
       </section>
 
+      <section aria-labelledby="companion" className="mx-auto max-w-3xl px-5 pb-2">
+        <h2 id="companion" className="font-display text-xl font-bold">Ask ILWIR, like a teammate</h2>
+        <ol className="mt-3 grid gap-3 sm:grid-cols-2">
+          {[
+            ["Find a session", "Ask for futsal near you tonight — real spots, real venues."],
+            ["Join with confidence", "Preview before you confirm. No silent joins, no surprise fees."],
+            ["Prepare for match day", "Arrival time, venue directions, kit list — all in one brief."],
+            ["Check in with QR", "See your check-in status and the exact next step."],
+            ["Respect prayer time", "Nearest mosque + Qibla bearing before the whistle."],
+            ["Track XP and levels", "Progress, streaks, and what unlocks next."],
+            ["Find clubs, leagues, tournaments", "Real communities and competitions in your city."],
+            ["Manage your profile", "Update phone, city, or gender — you confirm every change."],
+            ["You stay in control", "Contact info stays private. Every action needs your yes."],
+          ].map(([title, body]) => (
+            <li key={title} className="rounded-2xl border border-pearl/10 bg-pearl/[0.02] p-4">
+              <p className="font-semibold text-pearl">{title}</p>
+              <p className="mt-1 text-sm text-pearl/70">{body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+
       <section aria-labelledby="capabilities" className="mx-auto max-w-3xl px-5">
         <h2 id="capabilities" className="font-display text-xl font-bold">What can Ask ILWIR do?</h2>
         <p className="mt-1 text-sm text-pearl/60">Grouped by what you'd actually ask — pick a prompt, paste it into your assistant.</p>
