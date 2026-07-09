@@ -288,6 +288,7 @@ import { Route as AdminStoreFeedDiffRouteImport } from './routes/admin.store.fee
 import { Route as AdminStoreCollectionsRouteImport } from './routes/admin.store.collections'
 import { Route as AdminStoreBrainRouteImport } from './routes/admin.store.brain'
 import { Route as AdminStoreBoostsRouteImport } from './routes/admin.store.boosts'
+import { Route as AdminStoreAuditTrailRouteImport } from './routes/admin.store.audit-trail'
 import { Route as AdminStoreAuditRouteImport } from './routes/admin.store.audit'
 import { Route as AdminStoreAnalyticsRouteImport } from './routes/admin.store.analytics'
 import { Route as AdminNotificationsMonitoringRouteImport } from './routes/admin.notifications.monitoring'
@@ -1789,6 +1790,11 @@ const AdminStoreBoostsRoute = AdminStoreBoostsRouteImport.update({
   path: '/boosts',
   getParentRoute: () => AdminStoreRoute,
 } as any)
+const AdminStoreAuditTrailRoute = AdminStoreAuditTrailRouteImport.update({
+  id: '/audit-trail',
+  path: '/audit-trail',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
 const AdminStoreAuditRoute = AdminStoreAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
@@ -2456,6 +2462,7 @@ export interface FileRoutesByFullPath {
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
+  '/admin/store/audit-trail': typeof AdminStoreAuditTrailRoute
   '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
@@ -2807,6 +2814,7 @@ export interface FileRoutesByTo {
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
+  '/admin/store/audit-trail': typeof AdminStoreAuditTrailRoute
   '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
@@ -3163,6 +3171,7 @@ export interface FileRoutesById {
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
+  '/admin/store/audit-trail': typeof AdminStoreAuditTrailRoute
   '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
@@ -3519,6 +3528,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/monitoring'
     | '/admin/store/analytics'
     | '/admin/store/audit'
+    | '/admin/store/audit-trail'
     | '/admin/store/boosts'
     | '/admin/store/brain'
     | '/admin/store/collections'
@@ -3870,6 +3880,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/monitoring'
     | '/admin/store/analytics'
     | '/admin/store/audit'
+    | '/admin/store/audit-trail'
     | '/admin/store/boosts'
     | '/admin/store/brain'
     | '/admin/store/collections'
@@ -4225,6 +4236,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/monitoring'
     | '/admin/store/analytics'
     | '/admin/store/audit'
+    | '/admin/store/audit-trail'
     | '/admin/store/boosts'
     | '/admin/store/brain'
     | '/admin/store/collections'
@@ -6470,6 +6482,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoreBoostsRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/store/audit-trail': {
+      id: '/admin/store/audit-trail'
+      path: '/audit-trail'
+      fullPath: '/admin/store/audit-trail'
+      preLoaderRoute: typeof AdminStoreAuditTrailRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
     '/admin/store/audit': {
       id: '/admin/store/audit'
       path: '/audit'
@@ -7181,6 +7200,7 @@ const AdminStorePreviewRouteWithChildren =
 interface AdminStoreRouteChildren {
   AdminStoreAnalyticsRoute: typeof AdminStoreAnalyticsRoute
   AdminStoreAuditRoute: typeof AdminStoreAuditRoute
+  AdminStoreAuditTrailRoute: typeof AdminStoreAuditTrailRoute
   AdminStoreBoostsRoute: typeof AdminStoreBoostsRoute
   AdminStoreBrainRoute: typeof AdminStoreBrainRoute
   AdminStoreCollectionsRoute: typeof AdminStoreCollectionsRoute
@@ -7198,6 +7218,7 @@ interface AdminStoreRouteChildren {
 const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreAnalyticsRoute: AdminStoreAnalyticsRoute,
   AdminStoreAuditRoute: AdminStoreAuditRoute,
+  AdminStoreAuditTrailRoute: AdminStoreAuditTrailRoute,
   AdminStoreBoostsRoute: AdminStoreBoostsRoute,
   AdminStoreBrainRoute: AdminStoreBrainRoute,
   AdminStoreCollectionsRoute: AdminStoreCollectionsRoute,
@@ -7816,3 +7837,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
