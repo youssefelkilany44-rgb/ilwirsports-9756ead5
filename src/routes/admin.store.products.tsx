@@ -1164,7 +1164,7 @@ function ProductDialog({
                     const b = historyRows.find((r: any) => r.id === compareIds[1]);
                     if (!a || !b) return null;
                     const keys = ["title", "description", "price_cents", "faq", "pillars"];
-                    const diffs = keys.filter((k) => JSON.stringify(a.snapshot?.[k]) !== JSON.stringify(b.snapshot?.[k]));
+                    const diffs = keys.filter((k) => JSON.stringify((a.snapshot as any)?.[k]) !== JSON.stringify((b.snapshot as any)?.[k]));
                     return (
                       <div className="mt-4 rounded-xl border border-emerald-800/40 bg-black/50 p-3">
                         <div className="mb-2 text-[11px] font-semibold text-emerald-200">Diff: {new Date(a.created_at).toLocaleString()} → {new Date(b.created_at).toLocaleString()}</div>
@@ -1176,11 +1176,11 @@ function ProductDialog({
                               <div key={k} className="grid grid-cols-2 gap-2 text-[11px]">
                                 <div className="rounded bg-rose-500/10 p-2 ring-1 ring-rose-500/30">
                                   <div className="mb-1 text-rose-200/80">{k} — before</div>
-                                  <pre className="whitespace-pre-wrap break-words text-rose-100/90">{JSON.stringify(a.snapshot?.[k] ?? null, null, 2)}</pre>
+                                  <pre className="whitespace-pre-wrap break-words text-rose-100/90">{JSON.stringify((a.snapshot as any)?.[k] ?? null, null, 2)}</pre>
                                 </div>
                                 <div className="rounded bg-emerald-500/10 p-2 ring-1 ring-emerald-500/30">
                                   <div className="mb-1 text-emerald-200/80">{k} — after</div>
-                                  <pre className="whitespace-pre-wrap break-words text-emerald-100/90">{JSON.stringify(b.snapshot?.[k] ?? null, null, 2)}</pre>
+                                  <pre className="whitespace-pre-wrap break-words text-emerald-100/90">{JSON.stringify((b.snapshot as any)?.[k] ?? null, null, 2)}</pre>
                                 </div>
                               </div>
                             ))}
