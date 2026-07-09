@@ -28,15 +28,14 @@ export default defineTool({
   description:
     "Mark unread notifications as read by explicit ids, or by bucket (sessions | clubs | rewards | payments_orders | other | all). Returns the refreshed unread counts per bucket.",
   inputSchema: {
-    ids: { type: "array", items: { type: "string" }, description: "Notification ids to mark read." },
-    bucket: {
-      type: "string",
-      enum: ["sessions", "clubs", "rewards", "payments_orders", "other", "all"],
-      description: "Mark all unread notifications in this bucket as read.",
-    },
+    ids: z.array(z.string().uuid()).max(200).optional().describe("Notification ids to mark read."),
+    bucket: z
+      .enum(["sessions", "clubs", "rewards", "payments_orders", "other", "all"])
+      .optional()
+      .describe("Mark all unread notifications in this bucket as read."),
   },
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
-  handler: async (input: unknown, ctx) => {
+  handler: async (input, ctx) => {
     if (!ctx.isAuthenticated()) return errorResult("Please sign in to ILWIR first.", "unauthenticated");
     const parsed = InputSchema.safeParse(input ?? {});
     if (!parsed.success) return errorResult(parsed.error.issues[0]?.message ?? "Invalid input.", "invalid_input");
