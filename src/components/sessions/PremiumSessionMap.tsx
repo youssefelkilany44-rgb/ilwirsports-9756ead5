@@ -1391,10 +1391,11 @@ export function PremiumSessionMap(props: Props) {
 
                 {/* Kaabah glyph at top (Qibla target) */}
                 <div
-                  className="psm-arrow absolute inset-0"
+                  className="psm-arrow absolute inset-0 transition-transform duration-500 ease-out"
                   style={{ transform: `rotate(${arrowDeg}deg)` }}
                   aria-hidden
                 >
+
                   <div className="absolute left-1/2 top-1 -translate-x-1/2">
                     <div className="psm-kaaba-glow psm-kaaba-breathe grid h-4 w-4 place-items-center rounded-sm bg-gradient-to-b from-amber-200 to-amber-500 text-[9px] font-black text-black">
                       ﷽
