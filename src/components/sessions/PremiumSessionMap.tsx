@@ -1481,11 +1481,44 @@ export function PremiumSessionMap(props: Props) {
                   Finding your location — showing approximate Qibla from the session venue meanwhile.
                 </div>
               )}
-              {qiblaFromGps && qiblaGpsAccuracy != null && qiblaGpsAccuracy > 100 && (
-                <div className="mt-1 text-[10px] leading-snug text-amber-100/80">
-                  Location accuracy ±{Math.round(qiblaGpsAccuracy)} m — direction is approximate.
-                </div>
-              )}
+              {qiblaFromGps && qiblaGpsAccuracy != null && (() => {
+                // Accuracy tiers: ≤25m precise, ≤100m medium, >100m low.
+                const tier = qiblaGpsAccuracy <= 25 ? "high" : qiblaGpsAccuracy <= 100 ? "med" : "low";
+                const pct = Math.max(6, Math.min(100, Math.round(100 - Math.min(qiblaGpsAccuracy, 300) / 3)));
+                const color =
+                  tier === "high" ? "bg-emerald-glow" : tier === "med" ? "bg-amber-300" : "bg-rose-400";
+                const label =
+                  tier === "high"
+                    ? "Precise bearing"
+                    : tier === "med"
+                      ? "Approximate direction"
+                      : "Low accuracy — approximate direction";
+                return (
+                  <div
+                    className="mt-1"
+                    role="group"
+                    aria-label={`GPS accuracy ${Math.round(qiblaGpsAccuracy)} meters — ${label}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] leading-snug text-mist/80">
+                      <span className="whitespace-nowrap">
+                        Accuracy ±{Math.round(qiblaGpsAccuracy)} m
+                      </span>
+                      <span className="whitespace-nowrap font-semibold text-mist">{label}</span>
+                    </div>
+                    <div
+                      className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-mist/15"
+                      aria-hidden
+                    >
+                      <div
+                        className={`h-full ${color} transition-[width] duration-500 ease-out`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
+
+
 
               {!orientReady && (
                 <div className="mt-1 text-[10px] leading-snug text-mist/80">
