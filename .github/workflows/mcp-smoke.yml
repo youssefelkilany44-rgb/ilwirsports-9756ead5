@@ -1,0 +1,40 @@
+name: MCP + navigation smoke
+
+on:
+  pull_request:
+    paths:
+      - "src/lib/mcp/**"
+      - ".lovable/mcp/manifest.json"
+      - "e2e/mcp-smoke.spec.ts"
+      - ".github/workflows/mcp-smoke.yml"
+  push:
+    branches: [main]
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Start dev server
+        run: bun run dev &
+        env:
+          NODE_ENV: development
+      - name: Wait for server
+        run: npx wait-on http://localhost:8080 -t 120000
+      - name: Run MCP + nav smoke tests
+        run: bunx playwright test e2e/mcp-smoke.spec.ts --project=chromium
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: mcp-smoke-report
+          path: |
+            playwright-report/
+            test-results/
