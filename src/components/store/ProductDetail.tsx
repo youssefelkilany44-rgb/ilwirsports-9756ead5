@@ -832,19 +832,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
           Built on the ILWIR pillars
         </h2>
-        <div className="mt-5 grid gap-3 md:grid-cols-5">
+        {/* Mobile: horizontal snap carousel with readable widths; desktop: 5-col grid */}
+        <div className="mt-5 -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0 md:pb-0">
           {DEFAULT_PILLARS.map((p) => {
             const custom = (product as any)?.pillars?.[p.key] as string | undefined;
             const description = (custom && custom.trim()) || p.description;
             return (
               <div
                 key={p.key}
-                className="rounded-2xl border border-border bg-card/60 p-5"
+                className="min-w-0 shrink-0 basis-[80%] snap-start rounded-2xl border border-border bg-card/60 p-5 sm:basis-[60%] md:basis-auto md:shrink"
               >
-                <p className="font-display text-sm font-bold uppercase tracking-[0.2em] text-amber-300">
+                <p className="break-words font-display text-xs font-bold uppercase tracking-[0.16em] text-amber-300 md:text-sm md:tracking-[0.2em]">
                   {p.label}
                 </p>
-                <p className="mt-2 text-sm leading-relaxed text-pearl/75">{description}</p>
+                <p className="mt-2 break-words text-sm leading-relaxed text-pearl/75">{description}</p>
               </div>
             );
           })}
