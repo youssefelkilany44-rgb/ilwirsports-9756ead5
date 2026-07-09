@@ -302,6 +302,7 @@ import { Route as AuthenticatedAdminSwErrorsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminRpcErrorsRouteImport } from './routes/_authenticated/admin.rpc-errors'
 import { Route as AuthenticatedAdminDebugServerfnRouteImport } from './routes/_authenticated/admin.debug-serverfn'
 import { Route as AuthenticatedAdminDebugClubsRouteImport } from './routes/_authenticated/admin.debug-clubs'
+import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as LocaleUHandleRouteImport } from './routes/$locale.u.$handle'
 import { Route as LocaleTournamentIdRouteImport } from './routes/$locale.tournament.$id'
 import { Route as LocaleSessionSlugRouteImport } from './routes/$locale.session.$slug'
@@ -1861,6 +1862,11 @@ const AuthenticatedAdminDebugClubsRoute =
     path: '/admin/debug-clubs',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
+  id: '/.lovable/oauth/consent',
+  path: '/.lovable/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LocaleUHandleRoute = LocaleUHandleRouteImport.update({
   id: '/u/$handle',
   path: '/u/$handle',
@@ -2401,6 +2407,7 @@ export interface FileRoutesByFullPath {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
@@ -2747,6 +2754,7 @@ export interface FileRoutesByTo {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
@@ -3098,6 +3106,7 @@ export interface FileRoutesById {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/_authenticated/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/_authenticated/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
@@ -3449,6 +3458,7 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
+    | '/.lovable/oauth/consent'
     | '/admin/debug-clubs'
     | '/admin/debug-serverfn'
     | '/admin/rpc-errors'
@@ -3795,6 +3805,7 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
+    | '/.lovable/oauth/consent'
     | '/admin/debug-clubs'
     | '/admin/debug-serverfn'
     | '/admin/rpc-errors'
@@ -4145,6 +4156,7 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
+    | '/.lovable/oauth/consent'
     | '/_authenticated/admin/debug-clubs'
     | '/_authenticated/admin/debug-serverfn'
     | '/_authenticated/admin/rpc-errors'
@@ -4376,6 +4388,7 @@ export interface RootRouteChildren {
   WishlistManageRoute: typeof WishlistManageRoute
   LeaguesIndexRoute: typeof LeaguesIndexRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
+  DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiAdminGenerateHeroRoute: typeof ApiAdminGenerateHeroRoute
   ApiPublicDebugRuntimeRoute: typeof ApiPublicDebugRuntimeRoute
   ApiPublicFirebaseConfigRoute: typeof ApiPublicFirebaseConfigRoute
@@ -6500,6 +6513,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminDebugClubsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/.lovable/oauth/consent': {
+      id: '/.lovable/oauth/consent'
+      path: '/.lovable/oauth/consent'
+      fullPath: '/.lovable/oauth/consent'
+      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$locale/u/$handle': {
       id: '/$locale/u/$handle'
       path: '/u/$handle'
@@ -7628,6 +7648,7 @@ const rootRouteChildren: RootRouteChildren = {
   WishlistManageRoute: WishlistManageRoute,
   LeaguesIndexRoute: LeaguesIndexRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
+  DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiAdminGenerateHeroRoute: ApiAdminGenerateHeroRoute,
   ApiPublicDebugRuntimeRoute: ApiPublicDebugRuntimeRoute,
   ApiPublicFirebaseConfigRoute: ApiPublicFirebaseConfigRoute,

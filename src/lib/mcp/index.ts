@@ -1,0 +1,23 @@
+import { auth, defineMcp } from "@lovable.dev/mcp-js";
+import echoTool from "./tools/echo";
+import getMyProfileTool from "./tools/get-my-profile";
+import listMyUpcomingSessionsTool from "./tools/list-my-upcoming-sessions";
+
+// Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
+// a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
+// build time; the fallback keeps the issuer well-formed during the throwaway
+// manifest-extract eval where the literal may be absent.
+const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unset";
+
+export default defineMcp({
+  name: "ilwir-mcp",
+  title: "ILWIR Sports",
+  version: "0.1.0",
+  instructions:
+    "Tools for the ILWIR Sports platform. Every tool acts as the signed-in ILWIR user; RLS enforces per-user access. Use `echo` to verify connectivity, `get_my_profile` for the user's profile, and `list_my_upcoming_sessions` for their upcoming sports sessions.",
+  auth: auth.oauth.issuer({
+    issuer: `https://${projectRef}.supabase.co/auth/v1`,
+    acceptedAudiences: "authenticated",
+  }),
+  tools: [echoTool, getMyProfileTool, listMyUpcomingSessionsTool],
+});
