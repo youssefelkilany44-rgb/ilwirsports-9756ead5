@@ -1104,51 +1104,105 @@ function ProductDialog({
               {!historyRows || historyRows.length === 0 ? (
                 <p className="text-emerald-200/50">No draft snapshots yet — each save records a timestamped version here.</p>
               ) : (
-                <ul className="space-y-2">
-                  {historyRows.map((row: any) => (
-                    <li key={row.id} className="rounded-xl border border-emerald-900/40 bg-black/30 p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <div className="text-emerald-100">{row.label ?? "Snapshot"}</div>
-                          <div className="text-[10px] text-emerald-200/50">{new Date(row.created_at).toLocaleString()}</div>
-                        </div>
-                        <div className="flex gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const s = row.snapshot ?? {};
-                              setV((prev: any) => ({
-                                ...prev,
-                                title: s.title ?? prev.title,
-                                description: s.description ?? prev.description,
-                                price_cents: s.price_cents ?? prev.price_cents,
-                                faq: (s.faq ?? prev.faq) as any,
-                                pillars: (s.pillars ?? prev.pillars) as any,
-                              }));
-                              toast.success("Restored — review then Save to persist");
-                              setHistoryOpen(false);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-1 text-[11px] text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
-                          >
-                            <RotateCcw className="h-3 w-3" /> Restore
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await deleteHistory({ data: { id: row.id } });
-                              refetchHistory();
-                            }}
-                            className="rounded-full px-2 py-1 text-[11px] text-rose-300/80 hover:text-rose-200"
-                          >
-                            Delete
-                          </button>
-                        </div>
+                <>
+                  <div className="mb-3 rounded-lg border border-emerald-900/40 bg-black/30 p-2 text-[11px] text-emerald-200/70">
+                    Tick two snapshots below to compare their differences side by side.
+                  </div>
+                  <ul className="space-y-2">
+                    {historyRows.map((row: any) => {
+                      const [aId, bId] = compareIds;
+                      const checked = aId === row.id || bId === row.id;
+                      return (
+                        <li key={row.id} className="rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="flex flex-1 items-start gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    if (!aId) setCompareIds([row.id, bId]);
+                                    else if (!bId) setCompareIds([aId, row.id]);
+                                    else setCompareIds([bId, row.id]);
+                                  } else {
+                                    setCompareIds([aId === row.id ? null : aId, bId === row.id ? null : bId]);
+                                  }
+                                }}
+                                className="mt-1"
+                              />
+                              <div>
+                                <div className="text-emerald-100">{row.label ?? "Snapshot"}</div>
+                                <div className="text-[10px] text-emerald-200/50">{new Date(row.created_at).toLocaleString()}</div>
+                              </div>
+                            </label>
+                            <div className="flex gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setRestoreConfirm(row)}
+                                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-1 text-[11px] text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+                              >
+                                <RotateCcw className="h-3 w-3" /> Restore
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await deleteHistory({ data: { id: row.id } });
+                                  refetchHistory();
+                                }}
+                                className="rounded-full px-2 py-1 text-[11px] text-rose-300/80 hover:text-rose-200"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {compareIds[0] && compareIds[1] && (() => {
+                    const a = historyRows.find((r: any) => r.id === compareIds[0]);
+                    const b = historyRows.find((r: any) => r.id === compareIds[1]);
+                    if (!a || !b) return null;
+                    const keys = ["title", "description", "price_cents", "faq", "pillars"];
+                    const diffs = keys.filter((k) => JSON.stringify(a.snapshot?.[k]) !== JSON.stringify(b.snapshot?.[k]));
+                    return (
+                      <div className="mt-4 rounded-xl border border-emerald-800/40 bg-black/50 p-3">
+                        <div className="mb-2 text-[11px] font-semibold text-emerald-200">Diff: {new Date(a.created_at).toLocaleString()} → {new Date(b.created_at).toLocaleString()}</div>
+                        {diffs.length === 0 ? (
+                          <div className="text-[11px] text-emerald-300">No differences in tracked fields.</div>
+                        ) : (
+                          <div className="space-y-2">
+                            {diffs.map((k) => (
+                              <div key={k} className="grid grid-cols-2 gap-2 text-[11px]">
+                                <div className="rounded bg-rose-500/10 p-2 ring-1 ring-rose-500/30">
+                                  <div className="mb-1 text-rose-200/80">{k} — before</div>
+                                  <pre className="whitespace-pre-wrap break-words text-rose-100/90">{JSON.stringify(a.snapshot?.[k] ?? null, null, 2)}</pre>
+                                </div>
+                                <div className="rounded bg-emerald-500/10 p-2 ring-1 ring-emerald-500/30">
+                                  <div className="mb-1 text-emerald-200/80">{k} — after</div>
+                                  <pre className="whitespace-pre-wrap break-words text-emerald-100/90">{JSON.stringify(b.snapshot?.[k] ?? null, null, 2)}</pre>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    </li>
-                  ))}
-                </ul>
+                    );
+                  })()}
+                </>
               )}
             </div>
+            {preRestoreV && (
+              <div className="border-t border-emerald-900/40 bg-emerald-950/60 p-3 text-[11px] text-emerald-100">
+                Restored a previous snapshot.{" "}
+                <button
+                  onClick={() => { setV(preRestoreV); setPreRestoreV(null); toast.success("Reverted to your previous edits"); }}
+                  className="ml-1 rounded-full bg-emerald-500/25 px-2 py-0.5 ring-1 ring-emerald-400/30 hover:bg-emerald-500/35"
+                >
+                  Undo restore
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
