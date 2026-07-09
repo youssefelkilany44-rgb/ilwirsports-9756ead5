@@ -165,9 +165,7 @@ function PreviewShell() {
                 Sandbox — not the live store
               </span>
             </div>
-            <p className="mb-2 text-[11px] text-emerald-200/60">
-              This mirrors what shoppers see on a phone. Every link stays inside <span className="text-emerald-100">/admin/store/preview/…</span> — the real storefront, cart, checkout and order pages are not opened.
-            </p>
+            <PreviewScopeChecklist />
             <div className="overflow-hidden rounded-[2rem] border border-emerald-900/50 bg-black shadow-[0_20px_60px_-20px_rgba(16,185,129,0.35)]">
               <div className="max-h-[calc(100dvh-14rem)] overflow-y-auto">
                 <Outlet />
@@ -179,10 +177,52 @@ function PreviewShell() {
           </div>
         </div>
       ) : (
-        <Outlet />
+        <div className="px-4 pt-4 md:px-10">
+          <PreviewScopeChecklist />
+          <Outlet />
+        </div>
       )}
 
     </div>
+  );
+}
+
+function PreviewScopeChecklist() {
+  const items: Array<{ ok: boolean; label: string; note: string }> = [
+    { ok: true, label: "Storefront, product & cart", note: "Fully browsable inside /admin/store/preview/…" },
+    { ok: true, label: "Checkout & order confirmation", note: "Simulated end-to-end — no real charge, no real order." },
+    { ok: false, label: "Live storefront routes (/store, /product/…, /cart, /checkout)", note: "Not opened from here. Use the public site to visit those." },
+    { ok: false, label: "Payments, emails, inventory & fulfillment", note: "Nothing is sent, deducted or fulfilled from the sandbox." },
+  ];
+  return (
+    <details className="mb-3 rounded-xl border border-emerald-900/40 bg-black/30 text-[11px] text-emerald-100/80 open:pb-2">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-emerald-100">
+        <span className="font-semibold">What's preview-only vs live?</span>
+        <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] uppercase tracking-widest text-emerald-200/70">
+          {items.filter((i) => i.ok).length} of {items.length} opened here
+        </span>
+      </summary>
+      <ul className="space-y-1 px-3 pt-1">
+        {items.map((i) => (
+          <li key={i.label} className="flex items-start gap-2">
+            <span
+              aria-hidden
+              className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] font-bold ${
+                i.ok
+                  ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/30"
+                  : "bg-amber-500/15 text-amber-200 ring-1 ring-amber-400/30"
+              }`}
+            >
+              {i.ok ? "✓" : "—"}
+            </span>
+            <span>
+              <span className="text-emerald-100">{i.label}</span>
+              <span className="text-emerald-200/60"> · {i.note}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
