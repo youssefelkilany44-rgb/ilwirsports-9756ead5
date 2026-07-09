@@ -2,10 +2,6 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
 
-/**
- * Deterministic product-page draft. Uses ONLY real product fields to avoid
- * fabricated claims. All output is marked as a draft — never saved by this tool.
- */
 export default defineTool({
   name: "ilwir_generate_product_page_draft",
   title: "ILWIR: generate product page draft",
@@ -23,35 +19,32 @@ export default defineTool({
       const { data: p, error } = await sb.from("products").select("*").eq("id", product_id).maybeSingle();
       if (error || !p) return errorResult("Product not found", "not_found");
       const prod: any = p;
+      const meta = prod.metadata ?? {};
       const title = prod.title ?? "Untitled";
       const t = tone ?? "premium";
       const tonePrefix = t === "energetic" ? "Move faster." : t === "minimal" ? "Built for what matters." : "Engineered for the arena.";
       const draft = {
         is_draft: true,
         source: { product_id, updated_at: prod.updated_at ?? null },
-        hero: { headline: `${tonePrefix} ${title}.`, sub: prod.subtitle ?? prod.short_description ?? null },
-        benefits: (prod.benefits ?? prod.features ?? []).slice(0, 5),
+        hero: { headline: `${tonePrefix} ${title}.`, sub: meta.subtitle ?? meta.short_description ?? null },
+        benefits: Array.isArray(meta.benefits) ? meta.benefits.slice(0, 5) : [],
         story: prod.description ?? null,
         material_fit_care: {
-          material: prod.material ?? null,
-          fit: prod.fit ?? null,
-          care: prod.care ?? null,
+          material: meta.material ?? null,
+          fit: meta.fit ?? null,
+          care: meta.care ?? null,
         },
-        pillars: [
-          "Sports",
-          "Brotherhood",
-          "Community",
-          "Deen",
-          "Identity",
-        ],
+        pillars: Array.isArray(prod.pillars) && prod.pillars.length > 0
+          ? prod.pillars
+          : ["Sports", "Brotherhood", "Community", "Deen", "Identity"],
         faq: Array.isArray(prod.faq) ? prod.faq : [],
         seo: {
-          title: (prod.seo_title ?? title).slice(0, 60),
-          meta: (prod.seo_description ?? prod.short_description ?? title).slice(0, 155),
+          title: String(meta.seo_title ?? title).slice(0, 60),
+          meta: String(meta.seo_description ?? meta.short_description ?? title).slice(0, 155),
         },
         og: {
-          title: title.slice(0, 60),
-          description: (prod.short_description ?? title).slice(0, 155),
+          title: String(title).slice(0, 60),
+          description: String(meta.short_description ?? title).slice(0, 155),
         },
         image_alt: title,
         warnings: [

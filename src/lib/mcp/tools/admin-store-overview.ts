@@ -15,19 +15,20 @@ export default defineTool({
       const nowIso = new Date().toISOString();
       const { loadFeedItems } = await import("@/lib/store-feed.server");
       const [prod, ord, boosts, offers, feed] = await Promise.all([
-        sb.from("products").select("id, is_active, is_public", { count: "exact" }),
+        sb.from("products").select("id, is_active, status", { count: "exact" }),
         sb.from("orders").select("id, status, total_cents", { count: "exact" }).limit(1000),
         sb.from("xp_boosts").select("id", { count: "exact" }).gt("expires_at", nowIso),
         sb.from("store_gwp_offers").select("id", { count: "exact" }).eq("is_active", true),
         loadFeedItems(),
       ]);
-      const products = prod.data ?? [];
-      const orders = ord.data ?? [];
+      const products = (prod.data ?? []) as any[];
+      const orders = (ord.data ?? []) as any[];
+      const live = products.filter((p) => p.is_active && p.status === "published").length;
       return jsonResult({
         products: {
           total: prod.count ?? products.length,
-          live: products.filter((p: any) => p.is_active && p.is_public).length,
-          draft: products.filter((p: any) => !p.is_active || !p.is_public).length,
+          live,
+          draft: (prod.count ?? products.length) - live,
         },
         feed: { included: feed.items.length, skipped: (feed.skipped ?? []).length },
         orders: {
@@ -37,7 +38,7 @@ export default defineTool({
         offers_active: offers.count ?? 0,
         boosts_active: boosts.count ?? 0,
       }, "overview");
-    } catch (e: any) {
+    } catch {
       return errorResult("Could not compute overview", "overview_failed");
     }
   },

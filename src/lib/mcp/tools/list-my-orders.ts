@@ -13,7 +13,7 @@ export default defineTool({
     const sb = supabaseForUser(ctx);
     const { data, error } = await sb
       .from("orders")
-      .select("id, status, total_cents, currency, created_at, fulfillment_status, payment_status")
+      .select("id, status, total_cents, currency, created_at, tracking_number")
       .order("created_at", { ascending: false })
       .limit(limit ?? 20);
     if (error) return errorResult("Could not load orders", "orders_read_failed");

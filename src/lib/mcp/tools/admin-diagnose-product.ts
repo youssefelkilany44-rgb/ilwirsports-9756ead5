@@ -23,16 +23,17 @@ export default defineTool({
       if (error || !p) return errorResult("Product not found", "not_found");
       const prod: any = p;
       const stock = (prod.product_variants ?? []).reduce((s: number, v: any) => s + (v.stock ?? 0), 0);
+      const meta = prod.metadata ?? {};
       const checks: Check[] = [
         { key: "public_title", status: prod.title ? "pass" : "fail" },
         { key: "slug", status: prod.slug ? "pass" : "fail" },
-        { key: "active_and_public", status: prod.is_active && prod.is_public ? "pass" : "warn", note: "Not active/public — will not appear on storefront." },
-        { key: "image_link", status: prod.hero_image_url || (prod.product_images ?? []).length > 0 ? "pass" : "fail" },
+        { key: "active_and_published", status: prod.is_active && prod.status === "published" ? "pass" : "warn", note: "Not active/published — not on storefront." },
+        { key: "image_link", status: (prod.product_images ?? []).length > 0 ? "pass" : "fail" },
         { key: "price_myr", status: (prod.price_cents ?? 0) > 0 && (prod.currency ?? "").toUpperCase() === "MYR" ? "pass" : "warn" },
         { key: "availability", status: stock > 0 ? "pass" : "warn", note: stock > 0 ? undefined : "Out of stock" },
-        { key: "seo_title", status: prod.seo_title ? "pass" : "warn" },
-        { key: "seo_meta", status: prod.seo_description ? "pass" : "warn" },
-        { key: "faq_honesty", status: !prod.faq || prod.faq.length === 0 ? "warn" : "pass", note: "Do not emit FAQPage JSON-LD without authored Q/A." },
+        { key: "seo_title", status: meta.seo_title ? "pass" : "warn" },
+        { key: "seo_meta", status: meta.seo_description ? "pass" : "warn" },
+        { key: "faq_honesty", status: !Array.isArray(prod.faq) || prod.faq.length === 0 ? "warn" : "pass", note: "Do not emit FAQPage JSON-LD without authored Q/A." },
         { key: "jsonld_eligible", status: prod.title && prod.slug && (prod.price_cents ?? 0) > 0 ? "pass" : "fail" },
       ];
       let feed_included = false; let feed_reason: string | null = null;

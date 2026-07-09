@@ -12,11 +12,11 @@ export default defineTool({
     const sb = supabaseForUser(ctx);
     const { data, error } = await sb
       .from("notifications")
-      .select("id, kind, title, body, is_read, created_at")
+      .select("id, type, title, body, read_at, created_at")
       .order("created_at", { ascending: false })
       .limit(10);
     if (error) return errorResult("Could not load notifications", "notifications_read_failed");
-    const unread = (data ?? []).filter((n: any) => !n.is_read).length;
+    const unread = (data ?? []).filter((n: any) => !n.read_at).length;
     return jsonResult({ unread_count: unread, recent: data ?? [] });
   },
 });
