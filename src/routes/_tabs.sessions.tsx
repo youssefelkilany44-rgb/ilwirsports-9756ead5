@@ -45,6 +45,7 @@ import { SessionsCreateFab } from "@/components/sessions/SessionsCreateFab";
 import { HostingBadge } from "@/components/sessions/HostingBadge";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SessionBadgeLegend } from "@/components/sessions/SessionBadgeLegend";
+import { GoldenWeekTeaser } from "@/components/sessions/GoldenWeekTeaser";
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { navLog } from "@/lib/nav-log";
