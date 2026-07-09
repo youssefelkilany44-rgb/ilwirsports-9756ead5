@@ -36,7 +36,7 @@ export default defineTool({
     const sb = supabaseServiceRole();
     const { data: section, error: readErr } = await sb
       .from("store_homepage_sections")
-      .select("id, title, position, type, is_active")
+      .select("id, title, sort, kind, status")
       .eq("id", section_id)
       .maybeSingle();
     if (readErr) return errorResult(readErr.message, "read_failed");
