@@ -482,7 +482,7 @@
       {
         "name": "admin_insert",
         "title": "Admin: insert rows",
-        "description": "Admin-only. Insert one or many rows into ANY public table using service-role access (RLS bypassed). Every call is logged to store_audit_log.",
+        "description": "Admin-only. Insert up to 500 rows into ANY public table (RLS bypassed). Pass `dry_run: true` to validate without writing. Every real write is logged to store_audit_log.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -493,7 +493,9 @@
           "properties": {
             "table": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
             },
             "rows": {
               "type": "array",
@@ -502,12 +504,33 @@
                 "additionalProperties": {}
               },
               "minItems": 1,
-              "description": "Array of row payloads."
+              "maxItems": 500
             },
             "returning": {
               "type": "string",
-              "default": "*",
-              "description": "Columns to return."
+              "default": "*"
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
