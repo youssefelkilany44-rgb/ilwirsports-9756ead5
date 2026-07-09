@@ -1,31 +1,36 @@
 /**
  * admin_update — Update rows in any public table (bypasses RLS). Admin-only.
- * Requires at least one filter to prevent whole-table updates.
+ * Requires >=1 filter, supports dry_run preview (returns matching row count).
  */
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
 
+const MAX_ROWS = 1000;
+
 export default defineTool({
   name: "admin_update",
   title: "Admin: update rows",
   description:
-    "Admin-only. Update rows in ANY public table using service-role access. At least one filter is REQUIRED — whole-table updates are refused. Logged to store_audit_log.",
+    "Admin-only. Update rows in ANY public table (RLS bypassed). At least one filter REQUIRED. Pass `dry_run: true` to preview affected row count without writing. Every real write is logged.",
   inputSchema: {
-    table: z.string().min(1),
-    patch: z.record(z.string(), z.any()).describe("Column → new value."),
+    table: z.string().min(1).max(128).regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, "invalid table name"),
+    patch: z.record(z.string(), z.any()).refine((p) => Object.keys(p).length > 0, "patch cannot be empty"),
     filters: z
       .array(
         z.object({
-          column: z.string(),
+          column: z.string().min(1).max(128),
           op: z.enum(["eq", "neq", "gt", "gte", "lt", "lte", "in", "is"]),
           value: z.any(),
         }),
       )
       .min(1)
-      .describe("At least one filter required."),
+      .max(20),
     returning: z.string().default("*"),
+    max_rows: z.number().int().min(1).max(MAX_ROWS).default(MAX_ROWS),
+    dry_run: z.boolean().default(false),
+    trace_id: z.string().max(128).optional().nullable(),
   },
   annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -33,6 +38,29 @@ export default defineTool({
     if (!g.ok) return guardError(g);
     try {
       const sb = supabaseServiceRole();
+
+      // Preview count first for both dry-run and safety cap.
+      let cq = sb.from(input.table).select("*", { count: "exact", head: true });
+      for (const f of input.filters) {
+        // @ts-expect-error dynamic filter dispatch
+        cq = cq[f.op](f.column, f.value);
+      }
+      const { count: matchCount, error: countErr } = await cq;
+      if (countErr) return errorResult(countErr.message, "preview_failed");
+      if ((matchCount ?? 0) > input.max_rows) {
+        return errorResult(
+          `Refusing to update ${matchCount} rows — exceeds max_rows=${input.max_rows}. Narrow filters or raise max_rows (cap ${MAX_ROWS}).`,
+          "row_cap_exceeded",
+        );
+      }
+      if (input.dry_run) {
+        await logAdminMutation(sb, g.userId, "admin_update.dry_run", {
+          tool: "admin_update", table: input.table, traceId: input.trace_id,
+          dryRun: true, filters: input.filters, patch: input.patch, rowCount: matchCount ?? 0,
+        });
+        return jsonResult({ dry_run: true, would_update: matchCount ?? 0, trace_id: input.trace_id ?? null }, "result");
+      }
+
       let q = sb.from(input.table).update(input.patch);
       for (const f of input.filters) {
         // @ts-expect-error dynamic filter dispatch
@@ -40,12 +68,11 @@ export default defineTool({
       }
       const { data, error } = await q.select(input.returning);
       if (error) return errorResult(error.message, "update_failed");
-      await logAdminMutation(sb, g.userId, "admin_update", input.table, {
-        patch: input.patch,
-        filters: input.filters,
-        count: data?.length ?? 0,
+      await logAdminMutation(sb, g.userId, "admin_update", {
+        tool: "admin_update", table: input.table, traceId: input.trace_id,
+        filters: input.filters, patch: input.patch, rowCount: data?.length ?? 0,
       });
-      return jsonResult({ updated: data ?? [], count: data?.length ?? 0 }, "result");
+      return jsonResult({ updated: data ?? [], count: data?.length ?? 0, trace_id: input.trace_id ?? null }, "result");
     } catch (e: any) {
       return errorResult(e?.message ?? String(e), "unexpected");
     }

@@ -545,7 +545,7 @@
       {
         "name": "admin_update",
         "title": "Admin: update rows",
-        "description": "Admin-only. Update rows in ANY public table using service-role access. At least one filter is REQUIRED — whole-table updates are refused. Logged to store_audit_log.",
+        "description": "Admin-only. Update rows in ANY public table (RLS bypassed). At least one filter REQUIRED. Pass `dry_run: true` to preview affected row count without writing. Every real write is logged.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -556,12 +556,13 @@
           "properties": {
             "table": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
             },
             "patch": {
               "type": "object",
-              "additionalProperties": {},
-              "description": "Column → new value."
+              "additionalProperties": {}
             },
             "filters": {
               "type": "array",
@@ -569,7 +570,9 @@
                 "type": "object",
                 "properties": {
                   "column": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
                   },
                   "op": {
                     "type": "string",
@@ -593,11 +596,39 @@
                 "additionalProperties": false
               },
               "minItems": 1,
-              "description": "At least one filter required."
+              "maxItems": 20
             },
             "returning": {
               "type": "string",
               "default": "*"
+            },
+            "max_rows": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 1000
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
