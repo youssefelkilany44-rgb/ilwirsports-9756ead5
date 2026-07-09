@@ -3,23 +3,9 @@ import { FeatureGate } from "@/components/feature/FeatureGate";
 import { ProductDetail } from "@/components/store/ProductDetail";
 import { getProductSeo, type ProductSeo } from "@/lib/store-public.functions";
 
-// Fallback FAQ shown only when the admin has not authored product-specific
-// Q&A yet. When they have, the product's own FAQ is used for both the
-// on-page accordion and the FAQPage JSON-LD (rich-result eligibility).
-const DEFAULT_FAQS: ReadonlyArray<{ q: string; a: string }> = [
-  {
-    q: "How does the ILWIR kit fit?",
-    a: "Cut for athletes — true to size with a tailored athletic fit. Size up if you prefer a relaxed drape.",
-  },
-  {
-    q: "What's the fabric made of?",
-    a: "Performance polyester engineered for moisture-wicking, four-way stretch, and rapid dry-down between sets.",
-  },
-  {
-    q: "Care instructions?",
-    a: "Cold machine wash inside-out, low tumble dry. Skip fabric softener to preserve the technical finish.",
-  },
-];
+// FAQPage JSON-LD is only emitted when the admin has authored real
+// product-specific FAQ (Google rich-result guidelines forbid generic
+// fallback copy being advertised as product FAQ).
 
 // Compile-time schema-shape guard for the JSON-LD emitted below.
 // `satisfies` fails the typecheck if any required key is missing or mistyped.
@@ -104,9 +90,11 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     const DEFAULT_SHARE_IMAGE = "https://ilwirsports.app/og-default.jpg";
     const shareImage = seo.image_url ?? DEFAULT_SHARE_IMAGE;
 
-    // Feed the product's own FAQ into FAQPage JSON-LD when available; fall
-    // back to the generic set only when the admin hasn't authored any yet.
-    const faqList = seo.faq && seo.faq.length > 0 ? seo.faq : DEFAULT_FAQS;
+    // Honest FAQPage: only emit the JSON-LD node when the admin has
+    // authored real product-specific FAQ. Generic fallback copy is fine
+    // for the on-page accordion but must NOT be advertised to Google as
+    // if it were product FAQ (violates rich-result guidelines).
+    const realFaq = seo.faq && seo.faq.length > 0 ? seo.faq : null;
 
     const productNode: LdProduct = {
       "@type": "Product",
@@ -154,29 +142,32 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       }
     }
 
+    const graphNodes: Array<LdProduct | LdBreadcrumb | LdFaq> = [
+      productNode,
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${url}#crumbs`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: "https://ilwirsports.app/" },
+          { "@type": "ListItem", position: 2, name: "Store", item: "https://ilwirsports.app/store" },
+          { "@type": "ListItem", position: 3, name: seo.title, item: url },
+        ],
+      },
+    ];
+    if (realFaq) {
+      graphNodes.push({
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        mainEntity: realFaq.map((f: { q: string; a: string }) => ({
+          "@type": "Question",
+          name: f.q,
+          acceptedAnswer: { "@type": "Answer", text: f.a },
+        })),
+      });
+    }
     const graph = {
       "@context": "https://schema.org",
-      "@graph": [
-        productNode,
-        {
-          "@type": "BreadcrumbList",
-          "@id": `${url}#crumbs`,
-          itemListElement: [
-            { "@type": "ListItem", position: 1, name: "Home", item: "https://ilwirsports.app/" },
-            { "@type": "ListItem", position: 2, name: "Store", item: "https://ilwirsports.app/store" },
-            { "@type": "ListItem", position: 3, name: seo.title, item: url },
-          ],
-        },
-        {
-          "@type": "FAQPage",
-          "@id": `${url}#faq`,
-          mainEntity: faqList.map((f) => ({
-            "@type": "Question",
-            name: f.q,
-            acceptedAnswer: { "@type": "Answer", text: f.a },
-          })),
-        },
-      ],
+      "@graph": graphNodes,
     } satisfies LdGraph;
 
     const videoMime = (() => {
