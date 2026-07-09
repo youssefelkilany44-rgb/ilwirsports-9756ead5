@@ -10,6 +10,7 @@ import { useApp } from "@/lib/store";
 import { useFeatureFlags, FEATURE_KEYS } from "@/lib/feature-flags";
 import { rememberTab } from "@/lib/last-tab";
 import { cn } from "@/lib/utils";
+import { FloatingAskPill } from "@/components/ask-ilwir/FloatingAskPill";
 
 function accentForPath(path: string): string {
   if (path.startsWith("/admin")) return "admin";
