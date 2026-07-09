@@ -37,7 +37,7 @@ import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
 import { ProductVideo } from "@/components/store/ProductVideo";
 import { validateJsonLd } from "@/lib/seo-jsonld-validate";
-import { saveProductAiDraft, listProductAiDrafts, deleteProductAiDraft } from "@/lib/product-drafts.functions";
+import { saveProductAiDraft, listProductAiDrafts, deleteProductAiDraft, logProductDraftEvent } from "@/lib/product-drafts.functions";
 
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
