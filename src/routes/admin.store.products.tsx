@@ -888,7 +888,7 @@ function ProductDialog({
           const faqAuthored = (v.faq ?? []).filter((r: any) => r.q?.trim() && r.a?.trim());
           const faqIncomplete = (v.faq ?? []).some((r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()));
           if (faqIncomplete) missing.push("finish every FAQ row (both Q + A)");
-          if (missing.length || jsonLdErrors.length || jsonLdWarnings.length) {
+          if (missing.length || jsonLdErrors.length || jsonLdWarnings.length || feedDiffReport) {
             return (
               <div className="mt-4 space-y-2 text-xs">
                 {missing.length > 0 && (
