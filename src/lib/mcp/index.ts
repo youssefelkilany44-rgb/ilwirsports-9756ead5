@@ -26,5 +26,16 @@ export default defineMcp({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",
   }),
-  tools: [echoTool, getMyProfileTool, listMyUpcomingSessionsTool],
+  tools: [
+    echoTool,
+    getMyProfileTool,
+    listMyUpcomingSessionsTool,
+    listProductDraftsTool,
+    getProductDraftTool,
+    saveProductDraftTool,
+    restoreProductDraftTool,
+    publishProductPageTool,
+    feedPreviewDiffTool,
+    validateProductJsonLdTool,
+  ],
 });
