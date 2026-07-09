@@ -957,6 +957,7 @@ function SessionDetailPageInner() {
         <GoldenHeroStrip
           goldenSource={(s as any).golden_source ?? null}
           isHost={isHost}
+          canScanIn={!!myPart && s.status !== "cancelled" && !isPastSession}
         />
       )}
 
