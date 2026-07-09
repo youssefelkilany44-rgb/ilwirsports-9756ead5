@@ -918,6 +918,28 @@ function ProductDialog({
                     </ul>
                   </div>
                 )}
+                {feedDiffReport && feedDiffReport.totalWarnings > 0 && (
+                  <div className="rounded-2xl border border-rose-500/50 bg-rose-500/10 p-3 text-rose-100">
+                    <b>Feed mapping mismatches — publish blocked ({feedDiffReport.totalWarnings}):</b>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                      {(["google", "meta", "tiktok"] as const).map((ch) => {
+                        const w = feedDiffReport.channels[ch]?.warnings ?? [];
+                        return (
+                          <div key={ch} className="rounded-lg border border-rose-500/30 bg-black/30 p-2">
+                            <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-rose-200/80">{ch}</div>
+                            {w.length === 0 ? (
+                              <div className="text-[11px] text-emerald-200/70">✓ No issues</div>
+                            ) : (
+                              <ul className="list-disc pl-4 text-[11px]">
+                                {w.map((msg, i) => <li key={i}>{msg}</li>)}
+                              </ul>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             );
           }
