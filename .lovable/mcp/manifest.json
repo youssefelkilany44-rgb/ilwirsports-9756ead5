@@ -148,8 +148,8 @@
       },
       {
         "name": "get_my_notifications_summary",
-        "title": "Get my notifications summary",
-        "description": "Return counts of unread notifications and the most recent 10 for the signed-in user.",
+        "title": "Ask ILWIR: my notifications summary",
+        "description": "Unread notifications grouped by sessions, clubs, rewards, and payments/orders — plus the 10 most recent items.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
