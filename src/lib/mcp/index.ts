@@ -1,4 +1,5 @@
 import { auth, defineMcp } from "@lovable.dev/mcp-js";
+import { wrapTools } from "./_telemetry";
 import echoTool from "./tools/echo";
 import getMyProfileTool from "./tools/get-my-profile";
 import listMyUpcomingSessionsTool from "./tools/list-my-upcoming-sessions";
