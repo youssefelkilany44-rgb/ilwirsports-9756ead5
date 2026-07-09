@@ -148,8 +148,8 @@
       },
       {
         "name": "get_my_notifications_summary",
-        "title": "Get my notifications summary",
-        "description": "Return counts of unread notifications and the most recent 10 for the signed-in user.",
+        "title": "Ask ILWIR: my notifications summary",
+        "description": "Unread notifications grouped by sessions, clubs, rewards, and payments/orders — plus the 10 most recent items.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1350,7 +1350,7 @@
       {
         "name": "get_session_brief",
         "title": "Ask ILWIR: session brief",
-        "description": "Baby-step brief for a session: what, when, where, host, fee, spots left, and next best action.",
+        "description": "Baby-step brief for a session: what, when, where, host, fee, spots left, QR check-in status, prayer/mosque note, and the next best action.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1450,7 +1450,7 @@
       {
         "name": "get_match_day_checklist",
         "title": "Ask ILWIR: match-day checklist",
-        "description": "Baby-step checklist for a session: arrival time, venue directions, fee reminder, QR check-in, prayer/mosque note, kit to bring, and the ILWIR player pledge.",
+        "description": "Baby-step checklist for a session: arrival time, venue directions, fee reminder, QR check-in status, Qibla + nearest mosque, kit to bring, and the ILWIR player pledge.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1571,6 +1571,31 @@
           "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
           "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_my_qr_check_in_status",
+        "title": "Ask ILWIR: my QR check-in status",
+        "description": "Show my QR check-in status for a session and the next step if I haven't checked in yet.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
       }

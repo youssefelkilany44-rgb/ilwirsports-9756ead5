@@ -45,6 +45,7 @@ import getMyProgressTool from "./tools/get-my-progress";
 import findCompetitionsTool from "./tools/find-competitions";
 import findClubsTool from "./tools/find-clubs";
 import getMyOrdersAndBoostsTool from "./tools/get-my-orders-and-boosts";
+import getMyQrCheckInStatusTool from "./tools/get-my-qr-check-in-status";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -107,5 +108,6 @@ export default defineMcp({
     findCompetitionsTool,
     findClubsTool,
     getMyOrdersAndBoostsTool,
+    getMyQrCheckInStatusTool,
   ]),
 });

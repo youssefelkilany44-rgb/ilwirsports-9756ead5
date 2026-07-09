@@ -14,17 +14,106 @@ export const Route = createFileRoute("/ask-ilwir")({
   component: AskIlwirPage,
 });
 
-const PROMPTS: ReadonlyArray<{ q: string; note: string }> = [
-  { q: "Find me a futsal session near KL tonight.", note: "Ask ILWIR searches real public sessions and shows spots left." },
-  { q: "What sessions am I joining this week?", note: "See every session you've joined or you're hosting, with the next best action." },
-  { q: "Can I still join this match?", note: "Get a preview of what happens before you confirm — no silent joins." },
-  { q: "What time should I arrive?", note: "Match-day checklist gives you a 15-min-early arrival plan." },
-  { q: "Where is the venue?", note: "Real venue name, address, and directions link." },
-  { q: "Is there a mosque nearby?", note: "Prayer-aware guidance and nearest mosque from the Deen tab." },
-  { q: "What do I need before check-in?", note: "QR check-in, fee, modest kit, water — baby-step ready." },
-  { q: "Show my XP and next level.", note: "Live XP, tier, streaks, and your next progression move." },
-  { q: "Find clubs for badminton.", note: "Real ILWIR clubs by city and sport." },
-  { q: "Find tournaments I can join.", note: "Leagues, tournaments, and flex ladders — real ones only." },
+const CAPABILITIES: ReadonlyArray<{ group: string; items: ReadonlyArray<{ q: string; note: string }> }> = [
+  {
+    group: "Find & join",
+    items: [
+      { q: "Find me a futsal session near KL tonight.", note: "Real public sessions with spots left." },
+      { q: "Can I still join this match?", note: "Preview before you confirm — no silent joins." },
+      { q: "Find clubs for badminton.", note: "Real ILWIR clubs by city and sport." },
+      { q: "Find tournaments I can join.", note: "Leagues, tournaments, flex ladders — real ones only." },
+    ],
+  },
+  {
+    group: "Match-day ready",
+    items: [
+      { q: "What time should I arrive?", note: "15-min-early arrival plan." },
+      { q: "Where is the venue?", note: "Venue name, address, and OSM directions." },
+      { q: "Have I checked in for this session?", note: "Live QR check-in status with the next step." },
+      { q: "What do I need before check-in?", note: "QR, fee, modest kit, water." },
+    ],
+  },
+  {
+    group: "Deen & progress",
+    items: [
+      { q: "Is there a mosque nearby?", note: "Qibla bearing + nearest mosque from OpenStreetMap." },
+      { q: "Show my XP and next level.", note: "Live XP, tier, streaks, next move." },
+      { q: "What sessions am I joining this week?", note: "Every joined and hosted session." },
+      { q: "What did I unlock this week?", note: "Orders, boosts, achievements." },
+    ],
+  },
+];
+
+const CANVA_CAROUSEL: ReadonlyArray<{ slide: number; headline: string; body: string; cta: string }> = [
+  { slide: 1, headline: "Meet Ask ILWIR.", body: "Your premium player assistant. Built for real players, real sessions, real venues.", cta: "Swipe →" },
+  { slide: 2, headline: "Find the session.", body: "“Find me a futsal session near KL tonight.” Real sessions. Real spots. No fake listings.", cta: "Swipe →" },
+  { slide: 3, headline: "Show up ready.", body: "Arrival time. Venue directions. QR check-in status. Nearest mosque. All in one place.", cta: "Swipe →" },
+  { slide: 4, headline: "Earn it.", body: "XP, boosts, streaks and validation — the honest way. No ego. No shortcuts.", cta: "Swipe →" },
+  { slide: 5, headline: "Safe by design.", body: "Ask ILWIR never joins or leaves a session silently. Every action needs your confirmation.", cta: "Swipe →" },
+  { slide: 6, headline: "Ask ILWIR.", body: "Connect from Claude, ChatGPT or Cursor. Your account. Your data. Your game.", cta: "Try it →" },
+];
+
+const UGC_SCRIPTS: ReadonlyArray<{ id: string; title: string; hook: string; beats: ReadonlyArray<string>; cta: string }> = [
+  {
+    id: "ugc-1",
+    title: "The 15-second find",
+    hook: "POV: it's 6pm, you want to ball but every group chat is dead.",
+    beats: [
+      "Open Ask ILWIR.",
+      "'Find me a futsal session near me tonight.'",
+      "Real session, 4 spots left, 12 mins away.",
+      "Confirm → QR ready.",
+    ],
+    cta: "Ask ILWIR. Find the session. Show up ready. Earn it.",
+  },
+  {
+    id: "ugc-2",
+    title: "Never miss check-in",
+    hook: "Ever paid for a session and forgotten to check in?",
+    beats: [
+      "Open Ask ILWIR.",
+      "'Have I checked in for tonight?'",
+      "Status: pending. Next step: scan your QR at the venue.",
+      "Scan → validated → XP unlocked.",
+    ],
+    cta: "No ghost sessions. Only real reps.",
+  },
+  {
+    id: "ugc-3",
+    title: "Prayer-aware players",
+    hook: "The one thing no other sports app does for us.",
+    beats: [
+      "Open Ask ILWIR before the match.",
+      "'Is there a mosque nearby the venue?'",
+      "Qibla bearing + nearest mosque, straight from OpenStreetMap.",
+      "Pray. Play. Repeat.",
+    ],
+    cta: "Iman · Leadership · Workrate · Ikhlas · Respect.",
+  },
+  {
+    id: "ugc-4",
+    title: "One tap, full brief",
+    hook: "Stop scrolling five apps to prep for a match.",
+    beats: [
+      "Open Ask ILWIR.",
+      "'Give me the brief for this session.'",
+      "What, when, where, spots, fee, QR, prayer, next step.",
+      "Everything the player needs — nothing the player doesn't.",
+    ],
+    cta: "The premium player assistant.",
+  },
+  {
+    id: "ugc-5",
+    title: "From Claude to court",
+    hook: "Yes — you can literally ask ChatGPT or Claude to run your sports life.",
+    beats: [
+      "Connect Ask ILWIR as an MCP tool in Claude / ChatGPT / Cursor.",
+      "'Show me the sessions I'm joining this week.'",
+      "Real sessions from your real ILWIR account.",
+      "Approve any action. Nothing silent.",
+    ],
+    cta: "Your assistant. Your account. Your game.",
+  },
 ];
 
 const PILLARS = ["Iman", "Leadership", "Workrate", "Ikhlas", "Respect"];
@@ -51,19 +140,60 @@ function AskIlwirPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-3xl px-5">
-        <h2 className="font-display text-xl font-bold">What can Ask ILWIR do?</h2>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-          {PROMPTS.map((p) => (
-            <li key={p.q} className="rounded-2xl border border-pearl/10 bg-pearl/[0.02] p-4">
-              <p className="font-semibold text-pearl">“{p.q}”</p>
-              <p className="mt-1 text-sm text-pearl/70">{p.note}</p>
-            </li>
+      <section aria-labelledby="capabilities" className="mx-auto max-w-3xl px-5">
+        <h2 id="capabilities" className="font-display text-xl font-bold">What can Ask ILWIR do?</h2>
+        <p className="mt-1 text-sm text-pearl/60">Grouped by what you'd actually ask — pick a prompt, paste it into your assistant.</p>
+        <div className="mt-4 space-y-6">
+          {CAPABILITIES.map((section) => (
+            <div key={section.group}>
+              <h3 className="text-xs font-semibold uppercase tracking-[0.25em] text-pearl/50">{section.group}</h3>
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                {section.items.map((p) => (
+                  <li key={p.q} className="rounded-2xl border border-pearl/10 bg-pearl/[0.02] p-4">
+                    <p className="font-semibold text-pearl">“{p.q}”</p>
+                    <p className="mt-1 text-sm text-pearl/70">{p.note}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </div>
       </section>
 
-      <section className="mx-auto mt-10 max-w-3xl rounded-2xl border border-emerald-glow/20 bg-emerald-glow/[0.04] px-5 py-6">
+      <section aria-labelledby="canva" className="mx-auto mt-12 max-w-3xl px-5">
+        <h2 id="canva" className="font-display text-xl font-bold">Canva carousel — 6 slides</h2>
+        <p className="mt-1 text-sm text-pearl/60">Drop each slide into your Canva template as-is. Obsidian bg, emerald depth, gold accents.</p>
+        <ol className="mt-4 grid gap-3 sm:grid-cols-2">
+          {CANVA_CAROUSEL.map((s) => (
+            <li key={s.slide} className="rounded-2xl border border-emerald-glow/15 bg-emerald-glow/[0.03] p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Slide {s.slide}</p>
+              <p className="mt-1 font-display text-lg font-bold text-pearl">{s.headline}</p>
+              <p className="mt-2 text-sm text-pearl/75">{s.body}</p>
+              <p className="mt-2 text-xs font-semibold text-emerald-glow">{s.cta}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section aria-labelledby="ugc" className="mx-auto mt-12 max-w-3xl px-5">
+        <h2 id="ugc" className="font-display text-xl font-bold">5 UGC scripts (Reels / TikTok)</h2>
+        <p className="mt-1 text-sm text-pearl/60">Short, honest, player-first. 15–30 seconds each. No fake stats, no fake crowds.</p>
+        <div className="mt-4 space-y-4">
+          {UGC_SCRIPTS.map((u) => (
+            <article key={u.id} className="rounded-2xl border border-pearl/10 bg-pearl/[0.02] p-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">{u.id.toUpperCase()}</p>
+              <h3 className="mt-1 font-display text-lg font-bold text-pearl">{u.title}</h3>
+              <p className="mt-2 text-sm italic text-pearl/75">Hook: {u.hook}</p>
+              <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-pearl/80">
+                {u.beats.map((b, i) => <li key={i}>{b}</li>)}
+              </ol>
+              <p className="mt-3 text-sm font-semibold text-emerald-glow">CTA: {u.cta}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto mt-10 max-w-3xl rounded-2xl border border-emerald-glow/20 bg-emerald-glow/[0.04] mx-5 px-5 py-6">
         <h2 className="font-display text-lg font-bold">Safe by design</h2>
         <p className="mt-2 text-sm text-pearl/80">
           Ask ILWIR never joins or leaves a session silently. Every action shows a preview first and needs your confirmation. Your data stays yours.
