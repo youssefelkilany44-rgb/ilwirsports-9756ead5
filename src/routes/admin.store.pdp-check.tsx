@@ -77,37 +77,77 @@ function PdpCheckPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {WIDTHS.map((w) => (
-            <div
-              key={w}
-              className="rounded-2xl border border-emerald-900/40 bg-black/30 p-2"
-            >
-              <div className="mb-2 flex items-center justify-between text-xs text-emerald-200/80">
-                <span>{w}px</span>
-                <a
-                  href={`/product/${slug}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-emerald-300 hover:underline"
-                >
-                  Open ↗
-                </a>
-              </div>
-              <div className="overflow-hidden rounded-xl bg-black">
-                <iframe
-                  title={`PDP ${w}px`}
-                  src={`/product/${slug}`}
-                  style={{
-                    width: `${w}px`,
-                    height: "780px",
-                    border: "0",
-                    display: "block",
-                    margin: "0 auto",
-                  }}
-                />
-              </div>
-            </div>
+            <PdpFrame key={w} width={w} slug={slug} />
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+type FrameStatus = "loading" | "pass" | "fail";
+
+function PdpFrame({ width, slug }: { width: number; slug: string }) {
+  const ref = useRef<HTMLIFrameElement | null>(null);
+  const [status, setStatus] = useState<FrameStatus>("loading");
+  const [issues, setIssues] = useState<string[]>([]);
+
+  const inspect = () => {
+    try {
+      const doc = ref.current?.contentDocument;
+      if (!doc) { setStatus("fail"); setIssues(["Preview blocked — open in a new tab"]); return; }
+      const problems: string[] = [];
+      const scrollW = doc.documentElement.scrollWidth;
+      if (scrollW > width + 1) problems.push(`Horizontal scroll: ${scrollW}px > ${width}px`);
+      const zones = [
+        { sel: "[data-pdp='reviews'], [data-testid='reviews']", label: "Reviews" },
+        { sel: "[data-pdp='faq'], [data-testid='faq']", label: "FAQ" },
+        { sel: "[data-pdp='trust'], [data-testid='trust-badges']", label: "Trust badges" },
+      ];
+      for (const z of zones) {
+        const el = doc.querySelector(z.sel) as HTMLElement | null;
+        if (!el) continue;
+        if (el.scrollWidth > el.clientWidth + 1) problems.push(`${z.label} clips horizontally`);
+      }
+      setIssues(problems);
+      setStatus(problems.length ? "fail" : "pass");
+    } catch {
+      setStatus("fail");
+      setIssues(["Cross-origin frame — can't auto-check; verify visually"]);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-2">
+      <div className="mb-2 flex items-center justify-between text-xs text-emerald-200/80">
+        <span>{width}px</span>
+        <div className="flex items-center gap-2">
+          {status === "pass" && (
+            <span className="inline-flex items-center gap-1 text-emerald-300">
+              <CheckCircle2 className="h-3 w-3" /> Pass
+            </span>
+          )}
+          {status === "fail" && (
+            <span className="inline-flex items-center gap-1 text-amber-200">
+              <AlertTriangle className="h-3 w-3" /> Fail
+            </span>
+          )}
+          <a href={`/product/${slug}`} target="_blank" rel="noreferrer" className="text-emerald-300 hover:underline">Open ↗</a>
+        </div>
+      </div>
+      <div className="overflow-hidden rounded-xl bg-black">
+        <iframe
+          ref={ref}
+          title={`PDP ${width}px`}
+          src={`/product/${slug}`}
+          onLoad={inspect}
+          style={{ width: `${width}px`, height: "780px", border: "0", display: "block", margin: "0 auto" }}
+        />
+      </div>
+      {issues.length > 0 && (
+        <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11px] text-amber-100">
+          {issues.map((i, k) => <li key={k}>{i}</li>)}
+        </ul>
       )}
     </div>
   );
