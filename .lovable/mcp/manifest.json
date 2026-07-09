@@ -1573,6 +1573,31 @@
           "properties": {}
         },
         "outputSchema": null
+      },
+      {
+        "name": "get_my_qr_check_in_status",
+        "title": "Ask ILWIR: my QR check-in status",
+        "description": "Show my QR check-in status for a session and the next step if I haven't checked in yet.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "session_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
       }
     ]
   }
