@@ -334,7 +334,11 @@ function SessionDetailPageInner() {
   useVenueBadgeFallbackHint(s ? [s] : null);
   const participants = ((data as any)?.participants ?? []) as any[];
   // Canonical active-roster count: joined + attended (canonical seam mirrored server-side in getSessionJoinedCount).
-  const joinedCount = participants.filter((p) => p.status === "joined" || p.status === "attended").length;
+  // Graceful fallback: if participants failed to load (permissions/network), fall back to
+  // the server-side joined_count on the session record so joined count + RSVP still render.
+  const participantsJoinedCount = participants.filter((p) => p.status === "joined" || p.status === "attended").length;
+  const fallbackJoinedCount = Number((sBase as any)?.joined_count ?? 0) || 0;
+  const joinedCount = participants.length > 0 ? participantsJoinedCount : fallbackJoinedCount;
   const isHost = !!s && me?.id === s.host_id;
   const myPart = participants.find((p) => p.user_id === me?.id);
   const isJoinedPlayer = !isHost && !!myPart && (myPart.status === "joined" || myPart.status === "attended");
@@ -936,17 +940,24 @@ function SessionDetailPageInner() {
         }}
       />
 
-      {isHost && s.status !== "cancelled" && !isPastSession && !(s as any).is_validated_session && (
+      {isHost && s.status !== "cancelled" && !(s as any).is_validated_session && (
         <section className="px-5 pt-4">
           <div
             role="note"
             className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-mist"
           >
             <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />
-            <p className="leading-snug">
-              <span className="font-semibold text-pearl">Not validated yet.</span>{" "}
-              Get 1 real player scan to validate this session.
-            </p>
+            {isPastSession ? (
+              <p className="leading-snug">
+                <span className="font-semibold text-pearl">Scan window closed.</span>{" "}
+                This session ended without a validating player scan, so it stays unvalidated.
+              </p>
+            ) : (
+              <p className="leading-snug">
+                <span className="font-semibold text-pearl">Not validated yet.</span>{" "}
+                Get 1 real player scan to validate this session.
+              </p>
+            )}
           </div>
         </section>
       )}
