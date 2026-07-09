@@ -1233,6 +1233,9 @@ function ProductDialog({
                     pillars: (s.pillars ?? prev.pillars) as any,
                   }));
                   toast.success("Restored — review then Save to persist");
+                  if (editing?.id) {
+                    logDraftEvent({ data: { product_id: editing.id, action: "draft_restored", details: { snapshot_id: restoreConfirm.id, snapshot_at: restoreConfirm.created_at } } }).catch(() => {});
+                  }
                   setRestoreConfirm(null);
                 }}
                 className="rounded-full bg-emerald-500/30 px-3 py-1.5 text-xs text-emerald-50 ring-1 ring-emerald-400/40 hover:bg-emerald-500/40"
