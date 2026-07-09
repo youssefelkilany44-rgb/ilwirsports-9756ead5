@@ -363,6 +363,7 @@ function ProductDialog({
   const saveHistory = useServerFn(saveProductAiDraft);
   const listHistory = useServerFn(listProductAiDrafts);
   const deleteHistory = useServerFn(deleteProductAiDraft);
+  const logDraftEvent = useServerFn(logProductDraftEvent);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [jsonLdWarnings, setJsonLdWarnings] = useState<string[]>([]);
   const [jsonLdErrors, setJsonLdErrors] = useState<string[]>([]);
