@@ -156,29 +156,32 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       }
     }
 
+    const graphNodes: Array<LdProduct | LdBreadcrumb | LdFaq> = [
+      productNode,
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${url}#crumbs`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: "https://ilwirsports.app/" },
+          { "@type": "ListItem", position: 2, name: "Store", item: "https://ilwirsports.app/store" },
+          { "@type": "ListItem", position: 3, name: seo.title, item: url },
+        ],
+      },
+    ];
+    if (realFaq) {
+      graphNodes.push({
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        mainEntity: realFaq.map((f: { q: string; a: string }) => ({
+          "@type": "Question",
+          name: f.q,
+          acceptedAnswer: { "@type": "Answer", text: f.a },
+        })),
+      });
+    }
     const graph = {
       "@context": "https://schema.org",
-      "@graph": [
-        productNode,
-        {
-          "@type": "BreadcrumbList",
-          "@id": `${url}#crumbs`,
-          itemListElement: [
-            { "@type": "ListItem", position: 1, name: "Home", item: "https://ilwirsports.app/" },
-            { "@type": "ListItem", position: 2, name: "Store", item: "https://ilwirsports.app/store" },
-            { "@type": "ListItem", position: 3, name: seo.title, item: url },
-          ],
-        },
-        {
-          "@type": "FAQPage",
-          "@id": `${url}#faq`,
-          mainEntity: faqList.map((f) => ({
-            "@type": "Question",
-            name: f.q,
-            acceptedAnswer: { "@type": "Answer", text: f.a },
-          })),
-        },
-      ],
+      "@graph": graphNodes,
     } satisfies LdGraph;
 
     const videoMime = (() => {
