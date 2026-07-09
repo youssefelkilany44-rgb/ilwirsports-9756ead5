@@ -884,16 +884,35 @@ function ProductDialog({
           const faqAuthored = (v.faq ?? []).filter((r: any) => r.q?.trim() && r.a?.trim());
           const faqIncomplete = (v.faq ?? []).some((r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()));
           if (faqIncomplete) missing.push("finish every FAQ row (both Q + A)");
-          if (missing.length || jsonLdWarnings.length) {
+          if (missing.length || jsonLdErrors.length || jsonLdWarnings.length) {
             return (
-              <div className="mt-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">
+              <div className="mt-4 space-y-2 text-xs">
                 {missing.length > 0 && (
-                  <div><b>Save is disabled — still missing:</b> {missing.join(" · ")}</div>
+                  <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-amber-100">
+                    <b>Save is disabled — still missing:</b> {missing.join(" · ")}
+                  </div>
+                )}
+                {jsonLdErrors.length > 0 && (
+                  <div className="rounded-2xl border border-rose-500/50 bg-rose-500/10 p-3 text-rose-100">
+                    <b>JSON-LD errors — publishing blocked:</b>
+                    <ul className="mt-1 list-disc pl-5">
+                      {jsonLdErrors.map((w, i) => <li key={i}>{w}</li>)}
+                    </ul>
+                  </div>
                 )}
                 {jsonLdWarnings.length > 0 && (
-                  <ul className="mt-2 list-disc pl-5">
-                    {jsonLdWarnings.map((w, i) => <li key={i}>{w}</li>)}
-                  </ul>
+                  <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-amber-100">
+                    <div className="flex items-center justify-between gap-2">
+                      <b>Honesty warnings (won't block save):</b>
+                      <label className="inline-flex items-center gap-1 text-[11px] text-amber-200">
+                        <input type="checkbox" checked={warningsAcked} onChange={(e) => setWarningsAcked(e.target.checked)} />
+                        I've reviewed these
+                      </label>
+                    </div>
+                    <ul className="mt-1 list-disc pl-5">
+                      {jsonLdWarnings.map((w, i) => <li key={i}>{w}</li>)}
+                    </ul>
+                  </div>
                 )}
               </div>
             );
