@@ -15,15 +15,17 @@ export default defineTool({
       const sb = supabaseServiceRole();
       const { data, error } = await sb
         .from("client_errors")
-        .select("id, message, route, created_at, level")
+        .select("id, message, route, source, created_at, last_seen_at, occurrences")
         .or("route.ilike.%store%,route.ilike.%product%,route.ilike.%checkout%,route.ilike.%feed%")
-        .order("created_at", { ascending: false })
+        .order("last_seen_at", { ascending: false })
         .limit(limit ?? 25);
       if (error) return errorResult("Could not load errors", "errors_read_failed");
       const clean = (data ?? []).map((e: any) => ({
         id: e.id,
-        when: e.created_at,
-        level: e.level,
+        first_seen: e.created_at,
+        last_seen: e.last_seen_at,
+        occurrences: e.occurrences,
+        source: e.source,
         route: e.route,
         message: String(e.message ?? "").slice(0, 240),
       }));

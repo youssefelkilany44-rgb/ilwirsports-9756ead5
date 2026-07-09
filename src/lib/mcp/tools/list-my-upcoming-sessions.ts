@@ -25,9 +25,9 @@ export default defineTool({
     const nowIso = new Date().toISOString();
     const { data, error } = await supabase
       .from("sessions")
-      .select("id, title, sport_id, starts_at, ends_at, city, venue_name, host_id, status")
-      .gte("starts_at", nowIso)
-      .order("starts_at", { ascending: true })
+      .select("id, title, sport_id, start_at, end_at, venue_name, host_id, status")
+      .gte("start_at", nowIso)
+      .order("start_at", { ascending: true })
       .limit(limit ?? 10);
     if (error) {
       return { content: [{ type: "text", text: error.message }], isError: true };

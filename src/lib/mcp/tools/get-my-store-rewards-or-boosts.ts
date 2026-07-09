@@ -12,10 +12,10 @@ export default defineTool({
     const sb = supabaseForUser(ctx);
     const nowIso = new Date().toISOString();
     const [{ data: boosts }, { data: ledger }] = await Promise.all([
-      sb.from("xp_boosts").select("id, multiplier, source, expires_at, activated_at").gt("expires_at", nowIso),
-      sb.from("reward_points_ledger").select("points").limit(500),
+      sb.from("xp_boosts").select("id, multiplier, source, expires_at, order_id, created_at").gt("expires_at", nowIso),
+      sb.from("reward_points_ledger").select("delta").limit(1000),
     ]);
-    const balance = (ledger ?? []).reduce((s: number, r: any) => s + (r.points ?? 0), 0);
+    const balance = (ledger ?? []).reduce((s: number, r: any) => s + (r.delta ?? 0), 0);
     return jsonResult({ active_boosts: boosts ?? [], reward_points_balance: balance });
   },
 });

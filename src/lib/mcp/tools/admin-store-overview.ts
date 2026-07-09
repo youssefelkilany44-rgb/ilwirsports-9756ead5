@@ -18,7 +18,7 @@ export default defineTool({
         sb.from("products").select("id, is_active, status", { count: "exact" }),
         sb.from("orders").select("id, status, total_cents", { count: "exact" }).limit(1000),
         sb.from("xp_boosts").select("id", { count: "exact" }).gt("expires_at", nowIso),
-        sb.from("store_gwp_offers").select("id", { count: "exact" }).eq("is_active", true),
+        sb.from("store_gwp_offers").select("id", { count: "exact" }).eq("active", true),
         loadFeedItems(),
       ]);
       const products = (prod.data ?? []) as any[];
