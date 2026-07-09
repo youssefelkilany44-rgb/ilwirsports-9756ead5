@@ -202,21 +202,22 @@ function BoostsAdminPage() {
 
       {error ? (
         <div className="rounded-md border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-100">
-          {(error as any)?.message ?? "Failed to load boosts."}
+          We couldn't load the boost history right now. Try refreshing the page in a moment.
         </div>
       ) : isLoading ? (
-        <div className="flex items-center gap-2 rounded-md border border-emerald-900/40 bg-black/20 p-6 text-sm text-emerald-100/60">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading boosts…
+        <div className="flex items-center gap-2 rounded-md border border-emerald-900/40 bg-black/20 p-6 text-sm text-emerald-100/70">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading boost history…
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-md border border-emerald-900/40 bg-black/20 p-6 text-sm text-emerald-100/60">
+        <div className="rounded-md border border-emerald-900/40 bg-black/20 p-6 text-sm text-emerald-100/70">
           {(data?.length ?? 0) === 0
-            ? "No XP boosts have been activated yet."
-            : "No boosts match your current filters. Try clearing the search or status/source filters."}
+            ? "No XP boosts have been activated yet. Once a player buys or unlocks one, it will show up here."
+            : "Nothing matches your filters. Try clearing the search box or resetting Status / Source above."}
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-lg border border-emerald-900/40 bg-black/20">
+          {/* Desktop / tablet: full sortable table */}
+          <div className="hidden overflow-x-auto rounded-lg border border-emerald-900/40 bg-black/20 md:block">
             <table className="min-w-full text-sm">
               <thead className="bg-emerald-950/40 text-left text-[11px] uppercase tracking-wider text-emerald-100/60">
                 <tr>
@@ -263,6 +264,52 @@ function BoostsAdminPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Mobile: card list — no horizontal swipe needed */}
+          <ul className="space-y-2 md:hidden">
+            {paged.map((r) => (
+              <li
+                key={r.id}
+                onClick={() => r.orderId && setSearch({ orderId: r.orderId })}
+                className={`rounded-xl border border-emerald-900/40 bg-black/30 p-3 ${r.orderId ? "cursor-pointer active:bg-emerald-900/20" : ""}`}
+              >
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span
+                    className={
+                      r.active
+                        ? "rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-emerald-200"
+                        : "rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] uppercase tracking-wider text-white/50"
+                    }
+                  >
+                    {r.active ? "Active" : "Expired"}
+                  </span>
+                  <span className="font-mono text-sm text-emerald-100">x{r.multiplier}</span>
+                </div>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px] text-emerald-100/80">
+                  <dt className="text-emerald-200/50">Source</dt>
+                  <dd className="capitalize text-right">{r.source}</dd>
+                  <dt className="text-emerald-200/50">User</dt>
+                  <dd className="truncate text-right font-mono">{r.userId}</dd>
+                  <dt className="text-emerald-200/50">Order</dt>
+                  <dd className="truncate text-right font-mono">
+                    {r.orderId ? <span className="underline decoration-dotted underline-offset-2">{r.orderId}</span> : "—"}
+                  </dd>
+                  <dt className="text-emerald-200/50">Expires</dt>
+                  <dd className="text-right">{new Date(r.expiresAt).toLocaleString()}</dd>
+                  <dt className="text-emerald-200/50">Remaining</dt>
+                  <dd className="text-right">{r.active ? fmtRemaining(r.expiresAt) : "—"}</dd>
+                  <dt className="text-emerald-200/50">Created</dt>
+                  <dd className="text-right">{new Date(r.createdAt).toLocaleString()}</dd>
+                </dl>
+                {r.orderId && (
+                  <p className="mt-2 text-[10px] uppercase tracking-wider text-emerald-300/60">
+                    Tap to view linked order
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+
 
           <div className="mt-3 flex items-center justify-between text-xs text-emerald-100/60">
             <div>
@@ -357,11 +404,12 @@ function OrderDetailsModal({ orderId, onClose }: { orderId: string; onClose: () 
         </header>
         <div className="max-h-[70vh] overflow-y-auto p-5 text-sm text-emerald-50/90">
           {isLoading ? (
-            <p className="text-emerald-100/60">Loading order…</p>
+            <p className="flex items-center gap-2 text-emerald-100/70"><Loader2 className="h-4 w-4 animate-spin" /> Loading order details…</p>
           ) : error ? (
-            <p className="text-rose-200">{(error as any)?.message ?? "Failed to load order."}</p>
+            <p className="text-rose-200">We couldn't load this order. It may have been deleted, or the connection dropped — close this and try again.</p>
           ) : !data ? (
-            <p className="text-emerald-100/60">Order not found.</p>
+            <p className="text-emerald-100/70">This order is no longer available.</p>
+
           ) : (
             <>
               <dl className="grid grid-cols-2 gap-3">

@@ -287,9 +287,11 @@ function StoreBrainPanel() {
       {error && (
         <div className="rounded-2xl border border-rose-900/50 bg-rose-500/10 p-4 text-sm text-rose-100">
           <div className="mb-1 flex items-center gap-2 font-semibold text-rose-200">
-            <AlertCircle className="h-4 w-4" /> Couldn't generate Store Brain for {weekLabel}
+            <AlertCircle className="h-4 w-4" /> We couldn't build the Store Brain for {weekLabel}
           </div>
-          <p className="text-rose-200/80">{(error as Error).message}</p>
+          <p className="text-rose-200/80">
+            This usually clears up in a minute — the store data source was slow or unavailable. Nothing was published.
+          </p>
           <button
             onClick={regenerate}
             className="mt-3 rounded-full border border-rose-400/40 bg-rose-500/10 px-3 py-1 text-xs font-semibold text-rose-100 hover:bg-rose-500/20"
@@ -300,10 +302,11 @@ function StoreBrainPanel() {
       )}
 
       {isLoading && !data && (
-        <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-6 text-sm text-emerald-100/60">
-          Reading your store data…
+        <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-6 text-sm text-emerald-100/70">
+          Reading your store activity for {weekLabel}…
         </div>
       )}
+
 
       {!isLoading && !data && !error && (
         <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-6 text-sm text-emerald-100/70">
