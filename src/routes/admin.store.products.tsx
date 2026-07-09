@@ -360,7 +360,17 @@ function ProductDialog({
   const addImg = useServerFn(addProductImage);
   const upsertDraft = useServerFn(upsertProductDraftContent);
   const validateImg = useServerFn(validateProductImage);
+  const saveHistory = useServerFn(saveProductAiDraft);
+  const listHistory = useServerFn(listProductAiDrafts);
+  const deleteHistory = useServerFn(deleteProductAiDraft);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [jsonLdWarnings, setJsonLdWarnings] = useState<string[]>([]);
   const qcInner = useQueryClient();
+  const { data: historyRows, refetch: refetchHistory } = useQuery({
+    queryKey: ["product-ai-drafts", editing.id ?? "new"],
+    queryFn: () => (editing.id ? listHistory({ data: { product_id: editing.id } }) : Promise.resolve([])),
+    enabled: !!editing.id && historyOpen,
+  });
   const { data: collections } = useQuery({
     queryKey: ["admin-collections-options"],
     queryFn: () => listColls(),
