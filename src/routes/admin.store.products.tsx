@@ -189,14 +189,17 @@ function ProductsPage() {
         </div>
       </div>
 
+      <ReadyChecklist products={rawProducts} pendingCount={draftSet.size} />
+
       <div className="mt-4 space-y-3">
 
-        {isLoading && <p className="text-emerald-200/50">Loading…</p>}
+        {isLoading && <p className="text-emerald-200/70">Loading your products…</p>}
         {filter === "pending" && filtered.length === 0 && !isLoading && (
-          <p className="rounded-2xl border border-emerald-900/40 bg-black/30 p-4 text-sm text-emerald-200/60">
-            No pending SEO drafts — every product's FAQ/pillars are live.
+          <p className="rounded-2xl border border-emerald-900/40 bg-black/30 p-4 text-sm text-emerald-200/70">
+            You're all caught up — every product's SEO draft is already live. Nothing to review here.
           </p>
         )}
+
         {filtered.map((p: any) => (
           <div key={p.id} className="rounded-2xl border border-emerald-900/40 bg-black/40">
             <div className="flex w-full items-start gap-2 p-4">
