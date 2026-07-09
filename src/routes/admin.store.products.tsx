@@ -548,6 +548,35 @@ function ProductDialog({
               Best-effort · saves as draft
             </span>
           </div>
+          {/* AI drafting flow — step indicator */}
+          {(() => {
+            const step1 = !!v.title;
+            const step2 = !!v.description && v.description.length > 40;
+            const step3 = v.faq.length > 0 && v.faq.every((r) => r.q.trim() && r.a.trim());
+            const Dot = ({ done, label, n }: { done: boolean; label: string; n: number }) => (
+              <span
+                className={`flex items-center gap-1.5 rounded-full px-2 py-0.5 ring-1 ${
+                  done
+                    ? "bg-emerald-500/15 text-emerald-100 ring-emerald-400/40"
+                    : "bg-black/30 text-emerald-200/60 ring-emerald-800/60"
+                }`}
+              >
+                <span className={`grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold ${done ? "bg-emerald-400/30" : "bg-emerald-900/60"}`}>
+                  {done ? "✓" : n}
+                </span>
+                {label}
+              </span>
+            );
+            return (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] uppercase tracking-widest">
+                <Dot n={1} done={step1} label="Draft" />
+                <span className="text-emerald-600">→</span>
+                <Dot n={2} done={step2} label="Polish" />
+                <span className="text-emerald-600">→</span>
+                <Dot n={3} done={step3} label="FAQ + Save" />
+              </div>
+            );
+          })()}
           <div className="mt-2 flex flex-wrap gap-2">
             <input
               value={importUrl}
