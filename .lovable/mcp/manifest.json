@@ -1073,6 +1073,212 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
+      },
+      {
+        "name": "draft_edit_product_fields",
+        "title": "Draft: edit product fields",
+        "description": "Admin-only. Propose a field-level patch to a product. Nothing is written to the products table — the patch is saved as a draft snapshot for later review/publish. Supports dry_run.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "patch": {
+              "type": "object",
+              "additionalProperties": {},
+              "propertyNames": {
+                "enum": [
+                  "title",
+                  "subtitle",
+                  "description",
+                  "price_cents",
+                  "currency",
+                  "status",
+                  "is_active",
+                  "slug",
+                  "metadata",
+                  "faq"
+                ]
+              }
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_id",
+            "patch"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "draft_edit_session",
+        "title": "Draft: edit session",
+        "description": "Admin-only. Propose a patch to a session. No live rows change — the patch is stored in store_audit_log as a draft for later confirmation. Supports dry_run.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "patch": {
+              "type": "object",
+              "additionalProperties": {},
+              "propertyNames": {
+                "enum": [
+                  "title",
+                  "description",
+                  "start_at",
+                  "end_at",
+                  "capacity",
+                  "status",
+                  "visibility",
+                  "venue_id",
+                  "sport_id",
+                  "metadata"
+                ]
+              }
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 400
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "session_id",
+            "patch"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "draft_edit_store_section",
+        "title": "Draft: edit store homepage section",
+        "description": "Admin-only. Propose a patch to a store_homepage_sections row. No live rows change — the patch is stored in store_audit_log as a draft for later confirmation. Supports dry_run.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "section_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "patch": {
+              "type": "object",
+              "additionalProperties": {},
+              "propertyNames": {
+                "enum": [
+                  "title",
+                  "sort",
+                  "kind",
+                  "status",
+                  "payload",
+                  "publish_at"
+                ]
+              }
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 400
+            },
+            "dry_run": {
+              "type": "boolean",
+              "default": false
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "section_id",
+            "patch"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
       }
     ]
   }

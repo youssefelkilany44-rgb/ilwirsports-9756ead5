@@ -29,6 +29,9 @@ import adminInsertTool from "./tools/admin-insert";
 import adminUpdateTool from "./tools/admin-update";
 import adminDeleteTool from "./tools/admin-delete";
 import adminListTablesTool from "./tools/admin-list-tables";
+import draftEditProductFieldsTool from "./tools/draft-edit-product-fields";
+import draftEditSessionTool from "./tools/draft-edit-session";
+import draftEditStoreSectionTool from "./tools/draft-edit-store-section";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
@@ -77,5 +80,8 @@ export default defineMcp({
     adminInsertTool,
     adminUpdateTool,
     adminDeleteTool,
+    draftEditProductFieldsTool,
+    draftEditSessionTool,
+    draftEditStoreSectionTool,
   ],
 });
