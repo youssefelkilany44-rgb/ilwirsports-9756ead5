@@ -347,6 +347,292 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
+      },
+      {
+        "name": "admin_list_tables",
+        "title": "Admin: list tables",
+        "description": "Admin-only. List every table in the `public` schema and optionally its columns/types — schema discovery for the other admin_* tools.",
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "include_columns": {
+              "type": "boolean",
+              "default": true
+            },
+            "table": {
+              "type": "string",
+              "description": "If set, only that table's columns."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_select",
+        "title": "Admin: select rows",
+        "description": "Admin-only. Select rows from ANY public table using service-role access (RLS bypassed). Supports column projection, eq/neq/gt/lt/in filters, order, limit.",
+        "annotations": {
+          "readOnlyHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "table": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Public table name."
+            },
+            "columns": {
+              "type": "string",
+              "default": "*",
+              "description": "Comma-separated columns or '*'."
+            },
+            "filters": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "column": {
+                    "type": "string"
+                  },
+                  "op": {
+                    "type": "string",
+                    "enum": [
+                      "eq",
+                      "neq",
+                      "gt",
+                      "gte",
+                      "lt",
+                      "lte",
+                      "like",
+                      "ilike",
+                      "in",
+                      "is"
+                    ]
+                  },
+                  "value": {}
+                },
+                "required": [
+                  "column",
+                  "op"
+                ],
+                "additionalProperties": false
+              },
+              "default": [],
+              "description": "Filter list applied in order."
+            },
+            "order": {
+              "type": "object",
+              "properties": {
+                "column": {
+                  "type": "string"
+                },
+                "ascending": {
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "required": [
+                "column"
+              ],
+              "additionalProperties": false
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100
+            }
+          },
+          "required": [
+            "table"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_insert",
+        "title": "Admin: insert rows",
+        "description": "Admin-only. Insert one or many rows into ANY public table using service-role access (RLS bypassed). Every call is logged to store_audit_log.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "table": {
+              "type": "string",
+              "minLength": 1
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "minItems": 1,
+              "description": "Array of row payloads."
+            },
+            "returning": {
+              "type": "string",
+              "default": "*",
+              "description": "Columns to return."
+            }
+          },
+          "required": [
+            "table",
+            "rows"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_update",
+        "title": "Admin: update rows",
+        "description": "Admin-only. Update rows in ANY public table using service-role access. At least one filter is REQUIRED — whole-table updates are refused. Logged to store_audit_log.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "table": {
+              "type": "string",
+              "minLength": 1
+            },
+            "patch": {
+              "type": "object",
+              "additionalProperties": {},
+              "description": "Column → new value."
+            },
+            "filters": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "column": {
+                    "type": "string"
+                  },
+                  "op": {
+                    "type": "string",
+                    "enum": [
+                      "eq",
+                      "neq",
+                      "gt",
+                      "gte",
+                      "lt",
+                      "lte",
+                      "in",
+                      "is"
+                    ]
+                  },
+                  "value": {}
+                },
+                "required": [
+                  "column",
+                  "op"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "description": "At least one filter required."
+            },
+            "returning": {
+              "type": "string",
+              "default": "*"
+            }
+          },
+          "required": [
+            "table",
+            "patch",
+            "filters"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_delete",
+        "title": "Admin: delete rows",
+        "description": "Admin-only. Delete rows in ANY public table using service-role access. Requires at least one filter AND `confirm: true`. Logged to store_audit_log.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "table": {
+              "type": "string",
+              "minLength": 1
+            },
+            "filters": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "column": {
+                    "type": "string"
+                  },
+                  "op": {
+                    "type": "string",
+                    "enum": [
+                      "eq",
+                      "neq",
+                      "gt",
+                      "gte",
+                      "lt",
+                      "lte",
+                      "in",
+                      "is"
+                    ]
+                  },
+                  "value": {}
+                },
+                "required": [
+                  "column",
+                  "op"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1
+            },
+            "confirm": {
+              "type": "boolean",
+              "const": true,
+              "description": "Explicit confirmation flag."
+            },
+            "returning": {
+              "type": "string",
+              "default": "id"
+            }
+          },
+          "required": [
+            "table",
+            "filters",
+            "confirm"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
       }
     ]
   }

@@ -46,5 +46,10 @@ export default defineMcp({
     validateProductJsonLdTool,
     listProductAuditEventsTool,
     exportProductAuditCsvTool,
+    adminListTablesTool,
+    adminSelectTool,
+    adminInsertTool,
+    adminUpdateTool,
+    adminDeleteTool,
   ],
 });
