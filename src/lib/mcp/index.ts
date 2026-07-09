@@ -115,5 +115,9 @@ export default defineMcp({
     getMyOrdersAndBoostsTool,
     getMyQrCheckInStatusTool,
     markNotificationsReadTool,
+    updateMyProfileContactTool,
+    getMyAccountContactStatusTool,
+    adminGetUserProfileSupportViewTool,
+    adminUpdateUserProfileSupportTool,
   ]),
 });
