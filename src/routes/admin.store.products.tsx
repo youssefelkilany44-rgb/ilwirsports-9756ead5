@@ -38,6 +38,7 @@ import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
 import { ProductVideo } from "@/components/store/ProductVideo";
 import { validateJsonLd } from "@/lib/seo-jsonld-validate";
 import { saveProductAiDraft, listProductAiDrafts, deleteProductAiDraft, logProductDraftEvent } from "@/lib/product-drafts.functions";
+import { getProductFeedDiff } from "@/lib/product-feed-diff.functions";
 
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
@@ -364,10 +365,12 @@ function ProductDialog({
   const listHistory = useServerFn(listProductAiDrafts);
   const deleteHistory = useServerFn(deleteProductAiDraft);
   const logDraftEvent = useServerFn(logProductDraftEvent);
+  const feedDiffFn = useServerFn(getProductFeedDiff);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [jsonLdWarnings, setJsonLdWarnings] = useState<string[]>([]);
   const [jsonLdErrors, setJsonLdErrors] = useState<string[]>([]);
   const [warningsAcked, setWarningsAcked] = useState(false);
+  const [feedDiffReport, setFeedDiffReport] = useState<{ channels: Record<string, { warnings: string[] }>; totalWarnings: number } | null>(null);
   const [restoreConfirm, setRestoreConfirm] = useState<any | null>(null);
   const [preRestoreV, setPreRestoreV] = useState<any | null>(null);
   const [compareIds, setCompareIds] = useState<[string | null, string | null]>([null, null]);
@@ -885,7 +888,7 @@ function ProductDialog({
           const faqAuthored = (v.faq ?? []).filter((r: any) => r.q?.trim() && r.a?.trim());
           const faqIncomplete = (v.faq ?? []).some((r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()));
           if (faqIncomplete) missing.push("finish every FAQ row (both Q + A)");
-          if (missing.length || jsonLdErrors.length || jsonLdWarnings.length) {
+          if (missing.length || jsonLdErrors.length || jsonLdWarnings.length || feedDiffReport) {
             return (
               <div className="mt-4 space-y-2 text-xs">
                 {missing.length > 0 && (
@@ -913,6 +916,28 @@ function ProductDialog({
                     <ul className="mt-1 list-disc pl-5">
                       {jsonLdWarnings.map((w, i) => <li key={i}>{w}</li>)}
                     </ul>
+                  </div>
+                )}
+                {feedDiffReport && feedDiffReport.totalWarnings > 0 && (
+                  <div className="rounded-2xl border border-rose-500/50 bg-rose-500/10 p-3 text-rose-100">
+                    <b>Feed mapping mismatches — publish blocked ({feedDiffReport.totalWarnings}):</b>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                      {(["google", "meta", "tiktok"] as const).map((ch) => {
+                        const w = feedDiffReport.channels[ch]?.warnings ?? [];
+                        return (
+                          <div key={ch} className="rounded-lg border border-rose-500/30 bg-black/30 p-2">
+                            <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-rose-200/80">{ch}</div>
+                            {w.length === 0 ? (
+                              <div className="text-[11px] text-emerald-200/70">✓ No issues</div>
+                            ) : (
+                              <ul className="list-disc pl-4 text-[11px]">
+                                {w.map((msg, i) => <li key={i}>{msg}</li>)}
+                              </ul>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
@@ -1030,6 +1055,22 @@ function ProductDialog({
                 if (warnings.length && mode === "publish" && !warningsAcked) {
                   toast.error("Review the honesty warnings and tick the checkbox to continue");
                   return;
+                }
+                // Pre-publish feed-mapping diff: mirror the MCP feed_preview_diff
+                // rules so publish is blocked on any per-channel mismatch.
+                if (mode === "publish" && editing.id) {
+                  try {
+                    const report: any = await feedDiffFn({ data: { product_id: editing.id } });
+                    if (report?.included && (report.totalWarnings ?? 0) > 0) {
+                      setFeedDiffReport({ channels: report.channels, totalWarnings: report.totalWarnings });
+                      toast.error("Feed mapping mismatches — publish blocked. See details below.");
+                      return;
+                    }
+                    setFeedDiffReport(null);
+                  } catch (e: any) {
+                    toast.error(`Feed diff check failed: ${e?.message ?? "unknown"}`);
+                    return;
+                  }
                 }
                 const saved: any = await onSave(payload);
                 const productId = saved?.id ?? rest.id;
