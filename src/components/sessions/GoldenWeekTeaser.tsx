@@ -1,0 +1,112 @@
+import * as React from "react";
+import { Crown, Sparkles, ArrowRight } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { cn } from "@/lib/utils";
+
+/**
+ * Golden Week teaser — surfaces the *real* golden sessions from the
+ * current sessions list. No fake data, no fake scarcity. If none are
+ * live, we render a premium empty state that stays honest ("none live
+ * this week — check back after the next weekly pick").
+ *
+ * The teaser reads from whatever session array the caller already has
+ * (nearby feed, my sessions, etc.) — no extra network call, no new
+ * schema, no picker override.
+ */
+export function GoldenWeekTeaser({
+  sessions,
+  className,
+}: {
+  sessions: Array<any> | null | undefined;
+  className?: string;
+}) {
+  const { reduced } = useMotionPreference();
+  const golden = React.useMemo(
+    () => (sessions ?? []).filter((s) => s && s.is_golden === true).slice(0, 6),
+    [sessions],
+  );
+
+  return (
+    <section
+      aria-labelledby="golden-week-title"
+      className={cn("px-4 pt-3 sm:px-5", className)}
+    >
+      <div
+        className="relative overflow-hidden rounded-3xl border border-gold/40 p-4"
+        style={{
+          background:
+            "linear-gradient(135deg, oklch(0.16 0.02 260) 0%, oklch(0.20 0.04 250) 55%, oklch(0.22 0.06 90 / 0.45) 100%)",
+        }}
+      >
+        {!reduced && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/2"
+            style={{
+              background:
+                "linear-gradient(100deg, transparent 0%, color-mix(in oklab, var(--gold) 35%, transparent) 50%, transparent 100%)",
+              animation: "ilwir-shimmer-sweep 2.2s ease-out 1 forwards",
+            }}
+          />
+        )}
+
+        <header className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-2xl border border-gold/50 bg-gold/10 text-gold"
+              aria-hidden
+            >
+              <Crown className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <h2
+                id="golden-week-title"
+                className="truncate font-display text-[13px] font-bold uppercase tracking-[0.22em] text-gold"
+              >
+                Golden Week
+              </h2>
+              <p className="mt-0.5 truncate text-[10.5px] text-mist">
+                Real weekly picks. Scan in for the bonus.
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-[2px] text-[9px] font-bold uppercase tracking-[0.2em] text-gold-soft">
+            <Sparkles className="h-2.5 w-2.5" aria-hidden />
+            {golden.length > 0 ? `${golden.length} live` : "None live"}
+          </span>
+        </header>
+
+        {golden.length === 0 ? (
+          <p className="relative mt-3 text-[12px] leading-snug text-pearl/85">
+            No golden sessions live right now — the weekly auto-pick runs
+            once per city. Check back after the next drop.
+          </p>
+        ) : (
+          <ul className="relative mt-3 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {golden.map((s) => (
+              <li key={s.id} className="snap-start shrink-0">
+                <Link
+                  to="/sessions/$sessionId"
+                  params={{ sessionId: String(s.id) }}
+                  className="flex min-w-[180px] max-w-[220px] flex-col gap-1 rounded-2xl border border-gold/40 bg-card/70 px-3 py-2 text-left transition hover:border-gold/70 hover:bg-card"
+                >
+                  <span className="flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-[0.2em] text-gold">
+                    <Sparkles className="h-2.5 w-2.5" aria-hidden />
+                    Golden
+                  </span>
+                  <span className="line-clamp-2 text-[12.5px] font-semibold leading-snug text-pearl">
+                    {s.title || s.sport_name || "Golden session"}
+                  </span>
+                  <span className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] text-mist">
+                    Open <ArrowRight className="h-3 w-3" aria-hidden />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
