@@ -10,6 +10,8 @@ import { AiConfirmCallsPanel } from "@/components/sessions/AiConfirmCallsPanel";
 import { PrayerContextPanel } from "@/components/sessions/PrayerContextPanel";
 import { PlayerPrayerCard } from "@/components/sessions/PlayerPrayerCard";
 import { PrayerAwareCallout } from "@/components/sessions/PrayerAwareCallout";
+import { GoldenHeroStrip } from "@/components/sessions/GoldenHeroStrip";
+
 import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
 import { getRosterReliability } from "@/lib/session-attendance.functions";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
@@ -950,6 +952,14 @@ function SessionDetailPageInner() {
       )}
 
       <ArenaLiveStrip sessionId={sessionId} />
+
+      {(s as any).is_golden && (
+        <GoldenHeroStrip
+          goldenSource={(s as any).golden_source ?? null}
+          isHost={isHost}
+        />
+      )}
+
 
 
       {justLeft ? (
