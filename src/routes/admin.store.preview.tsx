@@ -1,17 +1,19 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import {
   getPreviewCart,
   getPreviewVersionPref,
   setPreviewVersionPref,
 } from "@/lib/store-preview.functions";
 import { getStagingState } from "@/lib/store-admin.functions";
-import { Eye, ShoppingBag, ArrowLeft, GitBranch, Pin, PinOff } from "lucide-react";
+import { Eye, ShoppingBag, ArrowLeft, GitBranch, Pin, PinOff, Smartphone, Monitor } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store/preview")({ component: PreviewShell });
 
 function PreviewShell() {
+
   const fetchCart = useServerFn(getPreviewCart);
   const fetchPref = useServerFn(getPreviewVersionPref);
   const fetchState = useServerFn(getStagingState);
