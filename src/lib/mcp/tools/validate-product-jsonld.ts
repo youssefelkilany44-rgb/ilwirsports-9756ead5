@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { requireAdmin, errorResult, jsonResult } from "./_admin";
+import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
 import { validateJsonLd, validateHtmlJsonLd } from "@/lib/seo-jsonld-validate";
 
 export default defineTool({
@@ -18,7 +18,7 @@ export default defineTool({
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ json, html }, ctx) => {
     const guard = await requireAdmin(ctx);
-    if (!guard.ok) return errorResult(guard.error);
+    if (!guard.ok) return guardError(guard);
     if (!json && !html) return errorResult("Provide `json` or `html`.");
     const result = html ? validateHtmlJsonLd(html) : validateJsonLd(json as any);
 

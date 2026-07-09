@@ -8,20 +8,54 @@ export function supabaseForUser(ctx: ToolContext): SupabaseClient {
   });
 }
 
-export async function requireAdmin(ctx: ToolContext) {
-  if (!ctx.isAuthenticated()) return { ok: false as const, error: "Not authenticated" };
+/**
+ * Strict admin guard. Returns a normalized error object with a code so MCP
+ * clients (and the admin UI wrapping these tools) can distinguish the reason
+ * a call failed rather than parsing free-form English.
+ *
+ *   - `unauthenticated` — no bearer token / expired session
+ *   - `role_check_failed` — the has_role RPC threw (RLS misconfig, etc.)
+ *   - `forbidden` — the caller signed in but is not an admin
+ */
+export type AdminGuard =
+  | { ok: true; userId: string }
+  | { ok: false; code: "unauthenticated" | "role_check_failed" | "forbidden"; error: string };
+
+export async function requireAdmin(ctx: ToolContext): Promise<AdminGuard> {
+  if (!ctx.isAuthenticated()) {
+    return { ok: false, code: "unauthenticated", error: "Not authenticated — sign in as an admin to use this tool." };
+  }
   const sb = supabaseForUser(ctx);
-  const { data, error } = await sb.rpc("has_role", {
-    _user_id: ctx.getUserId(),
-    _role: "admin",
-  });
-  if (error) return { ok: false as const, error: error.message };
-  if (!data) return { ok: false as const, error: "Admin access required" };
-  return { ok: true as const, userId: ctx.getUserId() as string };
+  const userId = ctx.getUserId() as string;
+  const { data, error } = await sb.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (error) {
+    return { ok: false, code: "role_check_failed", error: `Could not verify admin role: ${error.message}` };
+  }
+  if (!data) {
+    return { ok: false, code: "forbidden", error: "Admin access required — this tool is restricted to store admins." };
+  }
+  return { ok: true, userId };
 }
 
-export function errorResult(text: string) {
-  return { content: [{ type: "text" as const, text }], isError: true };
+/**
+ * Format an admin-guard failure into an MCP error result with a stable
+ * `error.code` in the structured content so clients can react programmatically
+ * (e.g. surface a "sign in" CTA on `unauthenticated`).
+ */
+export function guardError(g: Extract<AdminGuard, { ok: false }>) {
+  return {
+    content: [{ type: "text" as const, text: `[${g.code}] ${g.error}` }],
+    structuredContent: { error: { code: g.code, message: g.error } },
+    isError: true,
+  };
+}
+
+export function errorResult(text: string, code = "tool_error") {
+  return {
+    content: [{ type: "text" as const, text: `[${code}] ${text}` }],
+    structuredContent: { error: { code, message: text } },
+    isError: true,
+  };
 }
 
 export function jsonResult(payload: unknown, structuredKey?: string) {

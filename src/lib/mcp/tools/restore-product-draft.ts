@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { requireAdmin, errorResult, jsonResult } from "./_admin";
+import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
 
 export default defineTool({
   name: "restore_product_draft",
@@ -11,7 +11,7 @@ export default defineTool({
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ id }, ctx) => {
     const guard = await requireAdmin(ctx);
-    if (!guard.ok) return errorResult(guard.error);
+    if (!guard.ok) return guardError(guard);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: source, error: srcErr } = await supabaseAdmin
       .from("product_ai_drafts")

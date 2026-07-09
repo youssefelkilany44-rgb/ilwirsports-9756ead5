@@ -351,6 +351,7 @@ import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/ap
 import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public/hooks/bland-call'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
+import { Route as AdminStoreAuditEventsProductIdRouteImport } from './routes/admin.store.audit-events.$productId'
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
 import { Route as TabsProductSlugReviewsRouteImport } from './routes/_tabs.product.$slug.reviews'
 import { Route as AuthenticatedMeOrganizingPayoutsRouteImport } from './routes/_authenticated/me.organizing.payouts'
@@ -2148,6 +2149,12 @@ const AdminStorePreviewCartRoute = AdminStorePreviewCartRouteImport.update({
   path: '/cart',
   getParentRoute: () => AdminStorePreviewRoute,
 } as any)
+const AdminStoreAuditEventsProductIdRoute =
+  AdminStoreAuditEventsProductIdRouteImport.update({
+    id: '/audit-events/$productId',
+    path: '/audit-events/$productId',
+    getParentRoute: () => AdminStoreRoute,
+  } as any)
 const AdminNotificationsCampaignsCampaignIdRoute =
   AdminNotificationsCampaignsCampaignIdRouteImport.update({
     id: '/$campaignId',
@@ -2535,6 +2542,7 @@ export interface FileRoutesByFullPath {
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
+  '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
@@ -2887,6 +2895,7 @@ export interface FileRoutesByTo {
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
+  '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
@@ -3246,6 +3255,7 @@ export interface FileRoutesById {
   '/_authenticated/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/_tabs/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
+  '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
@@ -3604,6 +3614,7 @@ export interface FileRouteTypes {
     | '/me/organizing/payouts'
     | '/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
+    | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/bland-call'
@@ -3956,6 +3967,7 @@ export interface FileRouteTypes {
     | '/me/organizing/payouts'
     | '/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
+    | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/bland-call'
@@ -4314,6 +4326,7 @@ export interface FileRouteTypes {
     | '/_authenticated/me/organizing/payouts'
     | '/_tabs/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
+    | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/bland-call'
@@ -6935,6 +6948,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStorePreviewCartRouteImport
       parentRoute: typeof AdminStorePreviewRoute
     }
+    '/admin/store/audit-events/$productId': {
+      id: '/admin/store/audit-events/$productId'
+      path: '/audit-events/$productId'
+      fullPath: '/admin/store/audit-events/$productId'
+      preLoaderRoute: typeof AdminStoreAuditEventsProductIdRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
     '/admin/notifications/campaigns/$campaignId': {
       id: '/admin/notifications/campaigns/$campaignId'
       path: '/$campaignId'
@@ -7233,6 +7253,7 @@ interface AdminStoreRouteChildren {
   AdminStoreSettingsRoute: typeof AdminStoreSettingsRoute
   AdminStoreVersionsRoute: typeof AdminStoreVersionsRoute
   AdminStoreWishlistRoute: typeof AdminStoreWishlistRoute
+  AdminStoreAuditEventsProductIdRoute: typeof AdminStoreAuditEventsProductIdRoute
 }
 
 const AdminStoreRouteChildren: AdminStoreRouteChildren = {
@@ -7252,6 +7273,7 @@ const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreSettingsRoute: AdminStoreSettingsRoute,
   AdminStoreVersionsRoute: AdminStoreVersionsRoute,
   AdminStoreWishlistRoute: AdminStoreWishlistRoute,
+  AdminStoreAuditEventsProductIdRoute: AdminStoreAuditEventsProductIdRoute,
 }
 
 const AdminStoreRouteWithChildren = AdminStoreRoute._addFileChildren(

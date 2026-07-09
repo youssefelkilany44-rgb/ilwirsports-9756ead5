@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { requireAdmin, errorResult, jsonResult } from "./_admin";
+import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
 
 function csvEscape(v: unknown): string {
   const s = v == null ? "" : String(v);
@@ -21,7 +21,7 @@ export default defineTool({
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ product_id, from, to, limit }, ctx) => {
     const guard = await requireAdmin(ctx);
-    if (!guard.ok) return errorResult(guard.error);
+    if (!guard.ok) return guardError(guard);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin
       .from("store_audit_log")
