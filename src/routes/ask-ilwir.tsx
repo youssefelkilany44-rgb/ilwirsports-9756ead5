@@ -1,7 +1,6 @@
 import { createFileRoute, Link, ClientOnly } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { Link2, RefreshCw, CheckCircle2, XCircle } from "lucide-react";
 import { getMcpConnectionStatus } from "@/lib/mcp-connect.functions";
 
