@@ -41,7 +41,7 @@ async function fetchMyProfile(): Promise<ProfileRow | null> {
   if (!__uid) return null;
   const { data } = await supabase
     .from("profiles")
-    .select("id, display_name, username, avatar_url, bio, gender, phone")
+    .select("id, display_name, username, avatar_url, bio, gender, phone, display_tier, is_verified")
     .eq("id", __uid)
     .maybeSingle();
   return (data as ProfileRow) ?? { id: __uid, display_name: null, username: null, avatar_url: null, bio: null, gender: null, phone: null };
