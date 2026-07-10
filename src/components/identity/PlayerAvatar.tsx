@@ -28,6 +28,10 @@ type Props = {
   onlineThresholdMs?: number;
   /** Premium ring for pro / verified tier. */
   tier?: "free" | "pro" | "elite" | null;
+  /** Player level — renders an "LV·N" chip when >= 1 and size >= 56. */
+  level?: number | null;
+  /** Verified tick overlay (ILWIR verified host / KYC). */
+  verified?: boolean;
 };
 
 function PlayerAvatarInner({
