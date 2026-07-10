@@ -312,7 +312,11 @@ function FloatingAskPillInner() {
     return () => {
       try { window.speechSynthesis.onvoiceschanged = null as any; } catch { /* noop */ }
     };
-  }, [hydrated, synthesisAvailable, voiceURI]);
+  }, [hydrated, synthesisAvailable, voiceURI, locale]);
+
+  // When the app locale changes, forget the current voice pick so the loader
+  // above re-selects a voice that matches the new language.
+  React.useEffect(() => { setVoiceURI(null); /* re-select on next voices load */ }, [locale]);
 
   // Re-mute voice when reduced-motion turns ON mid-session.
   React.useEffect(() => {
