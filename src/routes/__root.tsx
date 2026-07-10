@@ -626,6 +626,7 @@ function SiteFooterLinks() {
     { label: "All clubs", href: "/clubs" },
     { label: "All tournaments", href: "/tournaments" },
     { label: "Sports guides", href: "/blog" },
+    { label: "Connect AI assistant", href: "/connect" },
     { label: "Sports in Malaysia", href: "/sports-malaysia" },
     { label: "Futsal in Kuala Lumpur", href: "/futsal-kuala-lumpur" },
     { label: "Badminton in Petaling Jaya", href: "/badminton-petaling-jaya" },
