@@ -614,17 +614,21 @@ function FloatingAskPillInner() {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Drag handle */}
-            <button
-              type="button"
-              onClick={() => {
+            {/* Drag handle — tap to toggle expand, swipe down to close */}
+            <SheetHandle
+              expanded={expanded}
+              onToggle={() => {
                 const next = !expanded;
                 setExpanded(next);
                 writePrefs({ expanded: next });
+                logCompanion("sheet_toggle_expanded", { expanded: next });
               }}
-              aria-label={expanded ? "Collapse" : "Expand"}
-              className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-white/25 hover:bg-white/40"
+              onDismiss={() => {
+                setOpen(false);
+                logCompanion("sheet_closed_via_swipe");
+              }}
             />
+
 
             {/* Header */}
             <div className="flex items-start justify-between gap-2 px-3 pt-3 sm:px-4 sm:pt-4">
