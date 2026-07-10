@@ -95,44 +95,42 @@ describe("FloatingAskPill — telemetry", () => {
 describe("FloatingAskPill — offline badge recovery actions", () => {
   afterEach(cleanup);
 
-  function Boom(): React.ReactElement {
-    throw new Error("kaboom");
-  }
-
   it("catches child errors and renders actionable recovery UI", () => {
-    // Suppress React's error boundary console noise.
+    // Force the inner component to throw by flipping the mocked router to
+    // return a value whose `select` throws — the boundary should catch it
+    // and render the enhanced offline badge.
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    // Render the boundary directly by re-importing the file's inner class
-    // is not exported; instead use the public FloatingAskPill wrapper by
-    // injecting a throwing child via a small local wrapper.
-    // We can't easily inject; verify the fallback UI paths on the exposed
-    // boundary via a targeted mount:
-    const { AskPillBoundaryForTest } = require("./_helpers/ask-pill-boundary-shim");
-    render(
-      <AskPillBoundaryForTest>
-        <Boom />
-      </AskPillBoundaryForTest>,
-    );
-    const status = screen.getByTestId("ask-pill-offline");
-    expect(status).toHaveTextContent(/offline/i);
-    expect(status).toHaveTextContent(/Refresh this page/i);
-    expect(status).toHaveTextContent(/mic permissions/i);
-    expect(status).toHaveTextContent(/Type your question/i);
-    expect(screen.getByRole("button", { name: /refresh/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /dismiss/i })).toBeInTheDocument();
-    spy.mockRestore();
+    mockPath = "__throw__";
+    // Temporarily swap the mock impl to throw.
+    const router: any = require("@tanstack/react-router");
+    const origUseRouterState = router.useRouterState;
+    router.useRouterState = () => {
+      throw new Error("kaboom");
+    };
+    try {
+      render(<FloatingAskPill />);
+      const status = screen.getByTestId("ask-pill-offline");
+      expect(status).toHaveTextContent(/offline/i);
+      expect(status).toHaveTextContent(/Refresh this page/i);
+      expect(status).toHaveTextContent(/mic permissions/i);
+      expect(status).toHaveTextContent(/Type your question/i);
+      expect(screen.getByRole("button", { name: /refresh/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /dismiss/i })).toBeInTheDocument();
+    } finally {
+      router.useRouterState = origUseRouterState;
+      spy.mockRestore();
+    }
   });
 });
 
 describe("FloatingAskPill — SSR safety", () => {
   it("renders to string on the server without touching window/document/Speech*", async () => {
     // Simulate SSR: temporarily unset browser globals during renderToString.
-    const origWindow = globalThis.window;
-    const origDocument = globalThis.document;
-    // @ts-expect-error force-delete for SSR simulation
-    delete (globalThis as any).window;
-    // @ts-expect-error force-delete for SSR simulation
-    delete (globalThis as any).document;
+    const g = globalThis as any;
+    const origWindow = g.window;
+    const origDocument = g.document;
+    delete g.window;
+    delete g.document;
     try {
       const { renderToString } = await import("react-dom/server");
       const html = renderToString(<FloatingAskPill />);
@@ -140,8 +138,8 @@ describe("FloatingAskPill — SSR safety", () => {
       // wraps nothing → empty string.
       expect(html).toBe("");
     } finally {
-      (globalThis as any).window = origWindow;
-      (globalThis as any).document = origDocument;
+      g.window = origWindow;
+      g.document = origDocument;
     }
   });
 });
