@@ -93,10 +93,11 @@ function PlayerAvatarInner({
 
   const tierRing =
     tier === "elite"
-      ? "ring-2 ring-gold shadow-[0_0_0_1px_rgba(212,175,55,0.35)]"
+      ? "ring-2 ring-gold shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_18px_-2px_rgba(212,175,55,0.55)]"
       : tier === "pro"
-        ? "ring-2 ring-emerald-400/70"
+        ? "ring-2 ring-emerald-400/80 shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_16px_-2px_rgba(52,211,153,0.5)]"
         : (ringClassName ?? "ring-1 ring-white/10");
+
 
   const base = cn(
     "relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15",
