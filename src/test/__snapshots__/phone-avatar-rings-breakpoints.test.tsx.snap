@@ -1,0 +1,1219 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > desktop-1280 > AvatarTier ring for elite stays stable 1`] = `
+<div
+  class="relative inline-block shrink-0"
+  style="width: 100px; height: 100px;"
+>
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full tier-ring-spin motion-reduce:[animation:none]"
+    style="background: conic-gradient(from 0deg, #FFE9A8, #EFB23E, #C8841F, #FFE9A8); box-shadow: 0 0 14px -2px oklch(0.90 0.16 84 / 0.85); opacity: 1;"
+  />
+  <div
+    class="absolute rounded-full bg-background"
+  >
+    <span
+      class="relative inline-block"
+      style="width: 96px; height: 96px;"
+    >
+      <span
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        style="width: 96px; height: 96px;"
+      >
+        <span
+          class="select-none font-display font-bold text-emerald-glow"
+          style="font-size: 40px;"
+        >
+          A
+        </span>
+      </span>
+    </span>
+  </div>
+  <span
+    aria-hidden="true"
+    aria-label="Elite member"
+    class="pointer-events-none absolute left-1/2 -translate-x-1/2 leading-none select-none"
+    style="top: -33px; font-size: 40px; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.55)) drop-shadow(0 0 6px rgba(255,210,90,0.75));"
+  >
+    👑
+  </span>
+  <style>
+    
+          @keyframes tier-ring-spin { to { transform: rotate(360deg); } }
+          @keyframes tier-ring-sheen {
+            0% { transform: translateX(-130%); }
+            60% { transform: translateX(130%); }
+            100% { transform: translateX(130%); }
+          }
+          .tier-ring-spin { animation: tier-ring-spin 3s linear infinite; will-change: transform; }
+          .tier-ring-sheen { animation: tier-ring-sheen 2.6s ease-in-out infinite; will-change: transform; }
+          @media (prefers-reduced-motion: reduce) {
+            .tier-ring-spin, .tier-ring-sheen { animation: none !important; }
+          }
+        
+  </style>
+</div>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > desktop-1280 > AvatarTier ring for free stays stable 1`] = `
+<div
+  class="relative inline-block shrink-0"
+  style="width: 98px; height: 98px;"
+>
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full "
+    style="background: linear-gradient(135deg, #6B6F71 0%, #44484A 100%); opacity: 1;"
+  />
+  <div
+    class="absolute rounded-full bg-background"
+  >
+    <span
+      class="relative inline-block"
+      style="width: 96px; height: 96px;"
+    >
+      <span
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        style="width: 96px; height: 96px;"
+      >
+        <span
+          class="select-none font-display font-bold text-emerald-glow"
+          style="font-size: 40px;"
+        >
+          A
+        </span>
+      </span>
+    </span>
+  </div>
+</div>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > desktop-1280 > AvatarTier ring for plus stays stable 1`] = `
+<div
+  class="relative inline-block shrink-0"
+  style="width: 100px; height: 100px;"
+>
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full "
+    style="background: linear-gradient(135deg, #34E0A0 0%, #138A5D 100%); box-shadow: 0 0 14px -2px oklch(0.72 0.16 156 / 0.5); opacity: 1;"
+  />
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 overflow-hidden rounded-full pointer-events-none"
+  >
+    <div
+      class="absolute inset-0 tier-ring-sheen motion-reduce:[animation:none]"
+      style="mix-blend-mode: overlay;"
+    />
+  </div>
+  <div
+    class="absolute rounded-full bg-background"
+  >
+    <span
+      class="relative inline-block"
+      style="width: 96px; height: 96px;"
+    >
+      <span
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        style="width: 96px; height: 96px;"
+      >
+        <span
+          class="select-none font-display font-bold text-emerald-glow"
+          style="font-size: 40px;"
+        >
+          A
+        </span>
+      </span>
+    </span>
+  </div>
+  <style>
+    
+          @keyframes tier-ring-spin { to { transform: rotate(360deg); } }
+          @keyframes tier-ring-sheen {
+            0% { transform: translateX(-130%); }
+            60% { transform: translateX(130%); }
+            100% { transform: translateX(130%); }
+          }
+          .tier-ring-spin { animation: tier-ring-spin 3s linear infinite; will-change: transform; }
+          .tier-ring-sheen { animation: tier-ring-sheen 2.6s ease-in-out infinite; will-change: transform; }
+          @media (prefers-reduced-motion: reduce) {
+            .tier-ring-spin, .tier-ring-sheen { animation: none !important; }
+          }
+        
+  </style>
+</div>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > desktop-1280 > AvatarTier ring for pro stays stable 1`] = `
+<div
+  class="relative inline-block shrink-0"
+  style="width: 100px; height: 100px;"
+>
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full"
+    style="background: #0B1020;"
+  />
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full tier-ring-spin motion-reduce:[animation:none]"
+    style="background: conic-gradient(from 0deg, #FFD23F, #2A45F0, #2BE88B, #FFD23F); box-shadow: 0 0 14px -2px oklch(0.82 0.18 170 / 0.6); opacity: 0.95;"
+  />
+  <div
+    class="absolute rounded-full bg-background"
+  >
+    <span
+      class="relative inline-block"
+      style="width: 96px; height: 96px;"
+    >
+      <span
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        style="width: 96px; height: 96px;"
+      >
+        <span
+          class="select-none font-display font-bold text-emerald-glow"
+          style="font-size: 40px;"
+        >
+          A
+        </span>
+      </span>
+    </span>
+  </div>
+  <style>
+    
+          @keyframes tier-ring-spin { to { transform: rotate(360deg); } }
+          @keyframes tier-ring-sheen {
+            0% { transform: translateX(-130%); }
+            60% { transform: translateX(130%); }
+            100% { transform: translateX(130%); }
+          }
+          .tier-ring-spin { animation: tier-ring-spin 3s linear infinite; will-change: transform; }
+          .tier-ring-sheen { animation: tier-ring-sheen 2.6s ease-in-out infinite; will-change: transform; }
+          @media (prefers-reduced-motion: reduce) {
+            .tier-ring-spin, .tier-ring-sheen { animation: none !important; }
+          }
+        
+  </style>
+</div>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > desktop-1280 > PlayerAvatar falls back to initials without avatarUrl 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 96px; height: 96px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+    style="width: 96px; height: 96px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 40px;"
+    >
+      Z
+    </span>
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > desktop-1280 > PlayerAvatar renders tier=elite consistently 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 96px; height: 96px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-2 ring-gold shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_18px_-2px_rgba(212,175,55,0.55)]"
+    style="width: 96px; height: 96px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 40px;"
+    >
+      Y
+    </span>
+  </span>
+  <span
+    aria-label="Verified"
+    class="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
+    style="width: 27px; height: 27px;"
+    title="Verified"
+  >
+    <svg
+      class="h-2/3 w-2/3"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      viewBox="0 0 24 24"
+    >
+      <path
+        d="M5 12l5 5L20 7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </span>
+  <span
+    aria-label="Level 9"
+    class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/60 bg-gradient-to-b from-onyx to-onyx/85 px-2 py-[3px] font-display font-bold uppercase tracking-[0.16em] text-gold shadow-[0_2px_10px_rgba(212,175,55,0.35)]"
+    style="font-size: 12px;"
+  >
+    LV·
+    9
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > desktop-1280 > PlayerAvatar renders tier=free consistently 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 96px; height: 96px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+    style="width: 96px; height: 96px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 40px;"
+    >
+      Y
+    </span>
+  </span>
+  <span
+    aria-label="Verified"
+    class="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
+    style="width: 27px; height: 27px;"
+    title="Verified"
+  >
+    <svg
+      class="h-2/3 w-2/3"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      viewBox="0 0 24 24"
+    >
+      <path
+        d="M5 12l5 5L20 7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </span>
+  <span
+    aria-label="Level 9"
+    class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/60 bg-gradient-to-b from-onyx to-onyx/85 px-2 py-[3px] font-display font-bold uppercase tracking-[0.16em] text-gold shadow-[0_2px_10px_rgba(212,175,55,0.35)]"
+    style="font-size: 12px;"
+  >
+    LV·
+    9
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > desktop-1280 > PlayerAvatar renders tier=plus consistently 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 96px; height: 96px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-2 ring-amber-300/70 shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_14px_-2px_rgba(251,191,36,0.45)]"
+    style="width: 96px; height: 96px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 40px;"
+    >
+      Y
+    </span>
+  </span>
+  <span
+    aria-label="Verified"
+    class="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
+    style="width: 27px; height: 27px;"
+    title="Verified"
+  >
+    <svg
+      class="h-2/3 w-2/3"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      viewBox="0 0 24 24"
+    >
+      <path
+        d="M5 12l5 5L20 7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </span>
+  <span
+    aria-label="Level 9"
+    class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/60 bg-gradient-to-b from-onyx to-onyx/85 px-2 py-[3px] font-display font-bold uppercase tracking-[0.16em] text-gold shadow-[0_2px_10px_rgba(212,175,55,0.35)]"
+    style="font-size: 12px;"
+  >
+    LV·
+    9
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > desktop-1280 > PlayerAvatar renders tier=pro consistently 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 96px; height: 96px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-2 ring-emerald-400/80 shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_16px_-2px_rgba(52,211,153,0.5)]"
+    style="width: 96px; height: 96px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 40px;"
+    >
+      Y
+    </span>
+  </span>
+  <span
+    aria-label="Verified"
+    class="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
+    style="width: 27px; height: 27px;"
+    title="Verified"
+  >
+    <svg
+      class="h-2/3 w-2/3"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      viewBox="0 0 24 24"
+    >
+      <path
+        d="M5 12l5 5L20 7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </span>
+  <span
+    aria-label="Level 9"
+    class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/60 bg-gradient-to-b from-onyx to-onyx/85 px-2 py-[3px] font-display font-bold uppercase tracking-[0.16em] text-gold shadow-[0_2px_10px_rgba(212,175,55,0.35)]"
+    style="font-size: 12px;"
+  >
+    LV·
+    9
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-320 > AvatarTier ring for elite stays stable 1`] = `
+<div
+  class="relative inline-block shrink-0"
+  style="width: 60px; height: 60px;"
+>
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full tier-ring-spin motion-reduce:[animation:none]"
+    style="background: conic-gradient(from 0deg, #FFE9A8, #EFB23E, #C8841F, #FFE9A8); box-shadow: 0 0 14px -2px oklch(0.90 0.16 84 / 0.85); opacity: 1;"
+  />
+  <div
+    class="absolute rounded-full bg-background"
+  >
+    <span
+      class="relative inline-block"
+      style="width: 56px; height: 56px;"
+    >
+      <span
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        style="width: 56px; height: 56px;"
+      >
+        <span
+          class="select-none font-display font-bold text-emerald-glow"
+          style="font-size: 24px;"
+        >
+          A
+        </span>
+      </span>
+    </span>
+  </div>
+  <span
+    aria-hidden="true"
+    aria-label="Elite member"
+    class="pointer-events-none absolute left-1/2 -translate-x-1/2 leading-none select-none"
+    style="top: -19px; font-size: 24px; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.55)) drop-shadow(0 0 6px rgba(255,210,90,0.75));"
+  >
+    👑
+  </span>
+  <style>
+    
+          @keyframes tier-ring-spin { to { transform: rotate(360deg); } }
+          @keyframes tier-ring-sheen {
+            0% { transform: translateX(-130%); }
+            60% { transform: translateX(130%); }
+            100% { transform: translateX(130%); }
+          }
+          .tier-ring-spin { animation: tier-ring-spin 3s linear infinite; will-change: transform; }
+          .tier-ring-sheen { animation: tier-ring-sheen 2.6s ease-in-out infinite; will-change: transform; }
+          @media (prefers-reduced-motion: reduce) {
+            .tier-ring-spin, .tier-ring-sheen { animation: none !important; }
+          }
+        
+  </style>
+</div>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-320 > AvatarTier ring for free stays stable 1`] = `
+<div
+  class="relative inline-block shrink-0"
+  style="width: 58px; height: 58px;"
+>
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full "
+    style="background: linear-gradient(135deg, #6B6F71 0%, #44484A 100%); opacity: 1;"
+  />
+  <div
+    class="absolute rounded-full bg-background"
+  >
+    <span
+      class="relative inline-block"
+      style="width: 56px; height: 56px;"
+    >
+      <span
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        style="width: 56px; height: 56px;"
+      >
+        <span
+          class="select-none font-display font-bold text-emerald-glow"
+          style="font-size: 24px;"
+        >
+          A
+        </span>
+      </span>
+    </span>
+  </div>
+</div>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-320 > AvatarTier ring for plus stays stable 1`] = `
+<div
+  class="relative inline-block shrink-0"
+  style="width: 60px; height: 60px;"
+>
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full "
+    style="background: linear-gradient(135deg, #34E0A0 0%, #138A5D 100%); box-shadow: 0 0 14px -2px oklch(0.72 0.16 156 / 0.5); opacity: 1;"
+  />
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 overflow-hidden rounded-full pointer-events-none"
+  >
+    <div
+      class="absolute inset-0 tier-ring-sheen motion-reduce:[animation:none]"
+      style="mix-blend-mode: overlay;"
+    />
+  </div>
+  <div
+    class="absolute rounded-full bg-background"
+  >
+    <span
+      class="relative inline-block"
+      style="width: 56px; height: 56px;"
+    >
+      <span
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        style="width: 56px; height: 56px;"
+      >
+        <span
+          class="select-none font-display font-bold text-emerald-glow"
+          style="font-size: 24px;"
+        >
+          A
+        </span>
+      </span>
+    </span>
+  </div>
+  <style>
+    
+          @keyframes tier-ring-spin { to { transform: rotate(360deg); } }
+          @keyframes tier-ring-sheen {
+            0% { transform: translateX(-130%); }
+            60% { transform: translateX(130%); }
+            100% { transform: translateX(130%); }
+          }
+          .tier-ring-spin { animation: tier-ring-spin 3s linear infinite; will-change: transform; }
+          .tier-ring-sheen { animation: tier-ring-sheen 2.6s ease-in-out infinite; will-change: transform; }
+          @media (prefers-reduced-motion: reduce) {
+            .tier-ring-spin, .tier-ring-sheen { animation: none !important; }
+          }
+        
+  </style>
+</div>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-320 > AvatarTier ring for pro stays stable 1`] = `
+<div
+  class="relative inline-block shrink-0"
+  style="width: 60px; height: 60px;"
+>
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full"
+    style="background: #0B1020;"
+  />
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full tier-ring-spin motion-reduce:[animation:none]"
+    style="background: conic-gradient(from 0deg, #FFD23F, #2A45F0, #2BE88B, #FFD23F); box-shadow: 0 0 14px -2px oklch(0.82 0.18 170 / 0.6); opacity: 0.95;"
+  />
+  <div
+    class="absolute rounded-full bg-background"
+  >
+    <span
+      class="relative inline-block"
+      style="width: 56px; height: 56px;"
+    >
+      <span
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        style="width: 56px; height: 56px;"
+      >
+        <span
+          class="select-none font-display font-bold text-emerald-glow"
+          style="font-size: 24px;"
+        >
+          A
+        </span>
+      </span>
+    </span>
+  </div>
+  <style>
+    
+          @keyframes tier-ring-spin { to { transform: rotate(360deg); } }
+          @keyframes tier-ring-sheen {
+            0% { transform: translateX(-130%); }
+            60% { transform: translateX(130%); }
+            100% { transform: translateX(130%); }
+          }
+          .tier-ring-spin { animation: tier-ring-spin 3s linear infinite; will-change: transform; }
+          .tier-ring-sheen { animation: tier-ring-sheen 2.6s ease-in-out infinite; will-change: transform; }
+          @media (prefers-reduced-motion: reduce) {
+            .tier-ring-spin, .tier-ring-sheen { animation: none !important; }
+          }
+        
+  </style>
+</div>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-320 > PlayerAvatar falls back to initials without avatarUrl 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 56px; height: 56px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+    style="width: 56px; height: 56px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 24px;"
+    >
+      Z
+    </span>
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-320 > PlayerAvatar renders tier=elite consistently 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 56px; height: 56px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-2 ring-gold shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_18px_-2px_rgba(212,175,55,0.55)]"
+    style="width: 56px; height: 56px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 24px;"
+    >
+      Y
+    </span>
+  </span>
+  <span
+    aria-label="Verified"
+    class="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
+    style="width: 16px; height: 16px;"
+    title="Verified"
+  >
+    <svg
+      class="h-2/3 w-2/3"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      viewBox="0 0 24 24"
+    >
+      <path
+        d="M5 12l5 5L20 7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </span>
+  <span
+    aria-label="Level 9"
+    class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/60 bg-gradient-to-b from-onyx to-onyx/85 px-2 py-[3px] font-display font-bold uppercase tracking-[0.16em] text-gold shadow-[0_2px_10px_rgba(212,175,55,0.35)]"
+    style="font-size: 9px;"
+  >
+    LV·
+    9
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-320 > PlayerAvatar renders tier=free consistently 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 56px; height: 56px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+    style="width: 56px; height: 56px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 24px;"
+    >
+      Y
+    </span>
+  </span>
+  <span
+    aria-label="Verified"
+    class="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
+    style="width: 16px; height: 16px;"
+    title="Verified"
+  >
+    <svg
+      class="h-2/3 w-2/3"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      viewBox="0 0 24 24"
+    >
+      <path
+        d="M5 12l5 5L20 7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </span>
+  <span
+    aria-label="Level 9"
+    class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/60 bg-gradient-to-b from-onyx to-onyx/85 px-2 py-[3px] font-display font-bold uppercase tracking-[0.16em] text-gold shadow-[0_2px_10px_rgba(212,175,55,0.35)]"
+    style="font-size: 9px;"
+  >
+    LV·
+    9
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-320 > PlayerAvatar renders tier=plus consistently 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 56px; height: 56px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-2 ring-amber-300/70 shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_14px_-2px_rgba(251,191,36,0.45)]"
+    style="width: 56px; height: 56px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 24px;"
+    >
+      Y
+    </span>
+  </span>
+  <span
+    aria-label="Verified"
+    class="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
+    style="width: 16px; height: 16px;"
+    title="Verified"
+  >
+    <svg
+      class="h-2/3 w-2/3"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      viewBox="0 0 24 24"
+    >
+      <path
+        d="M5 12l5 5L20 7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </span>
+  <span
+    aria-label="Level 9"
+    class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/60 bg-gradient-to-b from-onyx to-onyx/85 px-2 py-[3px] font-display font-bold uppercase tracking-[0.16em] text-gold shadow-[0_2px_10px_rgba(212,175,55,0.35)]"
+    style="font-size: 9px;"
+  >
+    LV·
+    9
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-320 > PlayerAvatar renders tier=pro consistently 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 56px; height: 56px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-2 ring-emerald-400/80 shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_16px_-2px_rgba(52,211,153,0.5)]"
+    style="width: 56px; height: 56px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 24px;"
+    >
+      Y
+    </span>
+  </span>
+  <span
+    aria-label="Verified"
+    class="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
+    style="width: 16px; height: 16px;"
+    title="Verified"
+  >
+    <svg
+      class="h-2/3 w-2/3"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      viewBox="0 0 24 24"
+    >
+      <path
+        d="M5 12l5 5L20 7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </span>
+  <span
+    aria-label="Level 9"
+    class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/60 bg-gradient-to-b from-onyx to-onyx/85 px-2 py-[3px] font-display font-bold uppercase tracking-[0.16em] text-gold shadow-[0_2px_10px_rgba(212,175,55,0.35)]"
+    style="font-size: 9px;"
+  >
+    LV·
+    9
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-390 > AvatarTier ring for elite stays stable 1`] = `
+<div
+  class="relative inline-block shrink-0"
+  style="width: 76px; height: 76px;"
+>
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full tier-ring-spin motion-reduce:[animation:none]"
+    style="background: conic-gradient(from 0deg, #FFE9A8, #EFB23E, #C8841F, #FFE9A8); box-shadow: 0 0 14px -2px oklch(0.90 0.16 84 / 0.85); opacity: 1;"
+  />
+  <div
+    class="absolute rounded-full bg-background"
+  >
+    <span
+      class="relative inline-block"
+      style="width: 72px; height: 72px;"
+    >
+      <span
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        style="width: 72px; height: 72px;"
+      >
+        <span
+          class="select-none font-display font-bold text-emerald-glow"
+          style="font-size: 30px;"
+        >
+          A
+        </span>
+      </span>
+    </span>
+  </div>
+  <span
+    aria-hidden="true"
+    aria-label="Elite member"
+    class="pointer-events-none absolute left-1/2 -translate-x-1/2 leading-none select-none"
+    style="top: -24px; font-size: 30px; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.55)) drop-shadow(0 0 6px rgba(255,210,90,0.75));"
+  >
+    👑
+  </span>
+  <style>
+    
+          @keyframes tier-ring-spin { to { transform: rotate(360deg); } }
+          @keyframes tier-ring-sheen {
+            0% { transform: translateX(-130%); }
+            60% { transform: translateX(130%); }
+            100% { transform: translateX(130%); }
+          }
+          .tier-ring-spin { animation: tier-ring-spin 3s linear infinite; will-change: transform; }
+          .tier-ring-sheen { animation: tier-ring-sheen 2.6s ease-in-out infinite; will-change: transform; }
+          @media (prefers-reduced-motion: reduce) {
+            .tier-ring-spin, .tier-ring-sheen { animation: none !important; }
+          }
+        
+  </style>
+</div>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-390 > AvatarTier ring for free stays stable 1`] = `
+<div
+  class="relative inline-block shrink-0"
+  style="width: 74px; height: 74px;"
+>
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full "
+    style="background: linear-gradient(135deg, #6B6F71 0%, #44484A 100%); opacity: 1;"
+  />
+  <div
+    class="absolute rounded-full bg-background"
+  >
+    <span
+      class="relative inline-block"
+      style="width: 72px; height: 72px;"
+    >
+      <span
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        style="width: 72px; height: 72px;"
+      >
+        <span
+          class="select-none font-display font-bold text-emerald-glow"
+          style="font-size: 30px;"
+        >
+          A
+        </span>
+      </span>
+    </span>
+  </div>
+</div>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-390 > AvatarTier ring for plus stays stable 1`] = `
+<div
+  class="relative inline-block shrink-0"
+  style="width: 76px; height: 76px;"
+>
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full "
+    style="background: linear-gradient(135deg, #34E0A0 0%, #138A5D 100%); box-shadow: 0 0 14px -2px oklch(0.72 0.16 156 / 0.5); opacity: 1;"
+  />
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 overflow-hidden rounded-full pointer-events-none"
+  >
+    <div
+      class="absolute inset-0 tier-ring-sheen motion-reduce:[animation:none]"
+      style="mix-blend-mode: overlay;"
+    />
+  </div>
+  <div
+    class="absolute rounded-full bg-background"
+  >
+    <span
+      class="relative inline-block"
+      style="width: 72px; height: 72px;"
+    >
+      <span
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        style="width: 72px; height: 72px;"
+      >
+        <span
+          class="select-none font-display font-bold text-emerald-glow"
+          style="font-size: 30px;"
+        >
+          A
+        </span>
+      </span>
+    </span>
+  </div>
+  <style>
+    
+          @keyframes tier-ring-spin { to { transform: rotate(360deg); } }
+          @keyframes tier-ring-sheen {
+            0% { transform: translateX(-130%); }
+            60% { transform: translateX(130%); }
+            100% { transform: translateX(130%); }
+          }
+          .tier-ring-spin { animation: tier-ring-spin 3s linear infinite; will-change: transform; }
+          .tier-ring-sheen { animation: tier-ring-sheen 2.6s ease-in-out infinite; will-change: transform; }
+          @media (prefers-reduced-motion: reduce) {
+            .tier-ring-spin, .tier-ring-sheen { animation: none !important; }
+          }
+        
+  </style>
+</div>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-390 > AvatarTier ring for pro stays stable 1`] = `
+<div
+  class="relative inline-block shrink-0"
+  style="width: 76px; height: 76px;"
+>
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full"
+    style="background: #0B1020;"
+  />
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 rounded-full tier-ring-spin motion-reduce:[animation:none]"
+    style="background: conic-gradient(from 0deg, #FFD23F, #2A45F0, #2BE88B, #FFD23F); box-shadow: 0 0 14px -2px oklch(0.82 0.18 170 / 0.6); opacity: 0.95;"
+  />
+  <div
+    class="absolute rounded-full bg-background"
+  >
+    <span
+      class="relative inline-block"
+      style="width: 72px; height: 72px;"
+    >
+      <span
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        style="width: 72px; height: 72px;"
+      >
+        <span
+          class="select-none font-display font-bold text-emerald-glow"
+          style="font-size: 30px;"
+        >
+          A
+        </span>
+      </span>
+    </span>
+  </div>
+  <style>
+    
+          @keyframes tier-ring-spin { to { transform: rotate(360deg); } }
+          @keyframes tier-ring-sheen {
+            0% { transform: translateX(-130%); }
+            60% { transform: translateX(130%); }
+            100% { transform: translateX(130%); }
+          }
+          .tier-ring-spin { animation: tier-ring-spin 3s linear infinite; will-change: transform; }
+          .tier-ring-sheen { animation: tier-ring-sheen 2.6s ease-in-out infinite; will-change: transform; }
+          @media (prefers-reduced-motion: reduce) {
+            .tier-ring-spin, .tier-ring-sheen { animation: none !important; }
+          }
+        
+  </style>
+</div>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-390 > PlayerAvatar falls back to initials without avatarUrl 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 72px; height: 72px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+    style="width: 72px; height: 72px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 30px;"
+    >
+      Z
+    </span>
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-390 > PlayerAvatar renders tier=elite consistently 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 72px; height: 72px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-2 ring-gold shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_18px_-2px_rgba(212,175,55,0.55)]"
+    style="width: 72px; height: 72px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 30px;"
+    >
+      Y
+    </span>
+  </span>
+  <span
+    aria-label="Verified"
+    class="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
+    style="width: 20px; height: 20px;"
+    title="Verified"
+  >
+    <svg
+      class="h-2/3 w-2/3"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      viewBox="0 0 24 24"
+    >
+      <path
+        d="M5 12l5 5L20 7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </span>
+  <span
+    aria-label="Level 9"
+    class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/60 bg-gradient-to-b from-onyx to-onyx/85 px-2 py-[3px] font-display font-bold uppercase tracking-[0.16em] text-gold shadow-[0_2px_10px_rgba(212,175,55,0.35)]"
+    style="font-size: 9px;"
+  >
+    LV·
+    9
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-390 > PlayerAvatar renders tier=free consistently 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 72px; height: 72px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+    style="width: 72px; height: 72px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 30px;"
+    >
+      Y
+    </span>
+  </span>
+  <span
+    aria-label="Verified"
+    class="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
+    style="width: 20px; height: 20px;"
+    title="Verified"
+  >
+    <svg
+      class="h-2/3 w-2/3"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      viewBox="0 0 24 24"
+    >
+      <path
+        d="M5 12l5 5L20 7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </span>
+  <span
+    aria-label="Level 9"
+    class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/60 bg-gradient-to-b from-onyx to-onyx/85 px-2 py-[3px] font-display font-bold uppercase tracking-[0.16em] text-gold shadow-[0_2px_10px_rgba(212,175,55,0.35)]"
+    style="font-size: 9px;"
+  >
+    LV·
+    9
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-390 > PlayerAvatar renders tier=plus consistently 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 72px; height: 72px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-2 ring-amber-300/70 shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_14px_-2px_rgba(251,191,36,0.45)]"
+    style="width: 72px; height: 72px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 30px;"
+    >
+      Y
+    </span>
+  </span>
+  <span
+    aria-label="Verified"
+    class="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
+    style="width: 20px; height: 20px;"
+    title="Verified"
+  >
+    <svg
+      class="h-2/3 w-2/3"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      viewBox="0 0 24 24"
+    >
+      <path
+        d="M5 12l5 5L20 7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </span>
+  <span
+    aria-label="Level 9"
+    class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/60 bg-gradient-to-b from-onyx to-onyx/85 px-2 py-[3px] font-display font-bold uppercase tracking-[0.16em] text-gold shadow-[0_2px_10px_rgba(212,175,55,0.35)]"
+    style="font-size: 9px;"
+  >
+    LV·
+    9
+  </span>
+</span>
+`;
+
+exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-390 > PlayerAvatar renders tier=pro consistently 1`] = `
+<span
+  class="relative inline-block"
+  style="width: 72px; height: 72px;"
+>
+  <span
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-2 ring-emerald-400/80 shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_16px_-2px_rgba(52,211,153,0.5)]"
+    style="width: 72px; height: 72px;"
+  >
+    <span
+      class="select-none font-display font-bold text-emerald-glow"
+      style="font-size: 30px;"
+    >
+      Y
+    </span>
+  </span>
+  <span
+    aria-label="Verified"
+    class="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
+    style="width: 20px; height: 20px;"
+    title="Verified"
+  >
+    <svg
+      class="h-2/3 w-2/3"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      viewBox="0 0 24 24"
+    >
+      <path
+        d="M5 12l5 5L20 7"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </span>
+  <span
+    aria-label="Level 9"
+    class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/60 bg-gradient-to-b from-onyx to-onyx/85 px-2 py-[3px] font-display font-bold uppercase tracking-[0.16em] text-gold shadow-[0_2px_10px_rgba(212,175,55,0.35)]"
+    style="font-size: 9px;"
+  >
+    LV·
+    9
+  </span>
+</span>
+`;
