@@ -2954,6 +2954,7 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
                 avatarUrl={p.avatar_url}
                 displayName={p.display_name ?? "Player"}
                 size={36}
+                tier={tiers[p.user_id] ?? null}
                 noOpen
               />
               <span className="truncate text-sm font-semibold">{p.display_name ?? "Player"}</span>
