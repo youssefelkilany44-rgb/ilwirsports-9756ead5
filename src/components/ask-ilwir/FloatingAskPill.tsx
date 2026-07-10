@@ -335,14 +335,38 @@ function FloatingAskPillInner() {
     }
   }, [speakOn, synthesisAvailable, voiceURI, voices]);
 
-  const reply = React.useCallback((prompt: string): string => {
-    const p = prompt.toLowerCase();
-    if (p.includes("session") || p.includes("host")) return "Head to the Sessions tab — I'll show sessions near you. Tap a card to see the host, venue, and prayer context.";
-    if (p.includes("check in") || p.includes("qr") || p.includes("scan")) return "Open the session and tap Check in. If you see a QR, point your camera at it — you'll get a confirmation.";
-    if (p.includes("profile") || p.includes("phone") || p.includes("gender") || p.includes("xp") || p.includes("level")) return "Open Profile → Contact info. You can update phone, gender, city, and view XP/level.";
-    if (p.includes("mosque") || p.includes("qibla") || p.includes("prayer") || p.includes("maghrib") || p.includes("fajr")) return "The Deen tab has prayer times, Qibla, and the nearest mosque. Session pages also show the closest mosque when your location is available.";
-    if (p.includes("order") || p.includes("boost") || p.includes("store") || p.includes("receipt")) return "Store → My orders shows receipts, and active boosts appear in your Profile banner.";
-    return "I'm your ILWIR companion. Try: 'Find a session', 'How do I check in?', or 'What's my profile status?'.";
+  /**
+   * Intent router — maps free-text to a real Ask action or a distinct
+   * short reply. Never returns the same canned paragraph for unrelated
+   * inputs. Greetings, questions, and unknowns each get their own copy.
+   */
+  const classify = React.useCallback((prompt: string): { kind: string; action?: string; input?: any; tourTarget?: string } => {
+    const p = prompt.toLowerCase().trim();
+    if (!p) return { kind: "empty" };
+    if (/^(hi|hello|hey|salam|assalam|as-salam|salaam)\b/.test(p)) return { kind: "greeting" };
+    if (/^(what|help|what can you do|who are you)\b/.test(p) || p === "?") return { kind: "help" };
+    if (/^(thanks|thank you|shukran|jazakallah)\b/.test(p)) return { kind: "thanks" };
+    if (/(find|show|any).*(session|match|game|play)/.test(p) || /session.*(near|today|tonight)/.test(p)) {
+      const cityMatch = p.match(/\bin\s+([a-z\s]{2,30})$/);
+      return { kind: "action", action: "find_sessions", input: { city: cityMatch?.[1]?.trim(), limit: 5 } };
+    }
+    if (/(my|show).*(profile|xp|level|tier|barakah)/.test(p) || p === "profile") {
+      return { kind: "action", action: "my_profile_summary", input: {} };
+    }
+    if (/(walk|guide|tour|how do i|show me)/.test(p)) {
+      const target =
+        /store|boost/.test(p) ? "update_profile"
+        : /prayer|mosque|qibla/.test(p) ? "find_mosque"
+        : /profile|phone/.test(p) ? "update_profile"
+        : /check.?in|qr|scan/.test(p) ? "check_in_qr"
+        : /create|host/.test(p) ? "create_session"
+        : "join_session";
+      return { kind: "tour", tourTarget: target };
+    }
+    if (/(mosque|qibla|prayer|maghrib|fajr|isha|zuhr|asr)/.test(p)) return { kind: "deen" };
+    if (/(order|receipt|store|boost)/.test(p)) return { kind: "store" };
+    if (/(check ?in|qr|scan)/.test(p)) return { kind: "checkin" };
+    return { kind: "unknown", input: p };
   }, []);
 
   const send = React.useCallback(async (text: string) => {
@@ -353,35 +377,63 @@ function FloatingAskPillInner() {
     setInput("");
     setErrorNote(null);
     setPending(true);
-    let answer = reply(clean);
+    let answer = "";
     try {
-      const p = clean.toLowerCase();
-      const wantsTour = /(walk|guide|tour|show me|how do i)/.test(p);
-      if (wantsTour) {
-        const target: "profile" | "sessions" | "store" | "deen" =
-          p.includes("store") || p.includes("boost") ? "store"
-          : p.includes("prayer") || p.includes("mosque") || p.includes("qibla") ? "deen"
-          : p.includes("profile") || p.includes("phone") ? "profile"
-          : "sessions";
-        const mod = await import("@/lib/ask-ilwir/actions.functions");
-        const res: any = await mod.runAskActionFn({
-          data: { action: "start_walkthrough", input: { walkthrough_id: target } },
-        });
-        if (res?.ok && res?.deep_link) {
-          answer = `Opening the ${target} walkthrough — tap here: ${res.deep_link}`;
-        } else if (res?.message) {
-          answer = res.message;
+      const intent = classify(clean);
+      switch (intent.kind) {
+        case "greeting":
+          answer = "Wa alaykum as-salām 👋 — try 'find a session', 'show my profile', or 'how do I check in?'.";
+          break;
+        case "help":
+          answer = "I can find sessions, show your profile, walk you through joining or checking in, and open Deen tools. What would you like?";
+          break;
+        case "thanks":
+          answer = "Anytime — barakah on your game.";
+          break;
+        case "deen":
+          answer = "Open Deen for prayer times, Qibla, and the nearest mosque. Session pages also show the closest mosque when your location is on.";
+          break;
+        case "store":
+          answer = "Store → My orders shows receipts. Active XP boosts appear in your Profile banner.";
+          break;
+        case "checkin":
+          answer = "Open the session and tap Check in — point your camera at the QR to confirm.";
+          break;
+        case "action": {
+          const mod = await import("@/lib/ask-ilwir/actions.functions");
+          const res: any = await mod.runAskActionFn({ data: { action: intent.action!, input: intent.input ?? {} } });
+          if (!res?.ok) { answer = res?.message ?? "That didn't work — try again in a moment."; break; }
+          if (intent.action === "find_sessions") {
+            const sessions = (res.data?.sessions ?? []) as any[];
+            if (sessions.length === 0) answer = "No upcoming public sessions match that yet. Try a different city or check back soon.";
+            else answer = `Found ${sessions.length} session${sessions.length === 1 ? "" : "s"}:\n` + sessions.slice(0, 5).map((s) => `• ${s.title} — ${new Date(s.start_at).toLocaleString()} · ${s.city ?? s.venue_name ?? ""}`).join("\n");
+          } else if (intent.action === "my_profile_summary") {
+            const d = res.data ?? {};
+            answer = `${d.display_name ?? "Player"} · Level ${d.level ?? 1} · ${d.xp_total ?? 0} XP${d.tier ? ` · ${d.tier}` : ""}${d.city ? ` · ${d.city}` : ""}`;
+          } else {
+            answer = res.message ?? "Done.";
+          }
+          break;
         }
+        case "tour": {
+          const mod = await import("@/lib/ask-ilwir/actions.functions");
+          const res: any = await mod.runAskActionFn({ data: { action: "start_walkthrough", input: { walkthrough_id: intent.tourTarget } } });
+          answer = res?.ok && res?.deep_link ? `Opening the walkthrough — tap here: ${res.deep_link}` : (res?.message ?? "Couldn't open that walkthrough.");
+          break;
+        }
+        default:
+          answer = "I didn't catch that — try 'find a session', 'show my profile', or 'how do I check in?'.";
       }
     } catch (err) {
       logCompanion("send_failed", { error: String(err) });
-      setErrorNote("Couldn't reach ILWIR right now — showing a quick answer instead.");
+      setErrorNote("Couldn't reach ILWIR right now — please retry.");
+      answer = "Something went wrong reaching ILWIR. Please try again.";
     } finally {
       setPending(false);
     }
     setMessages((m) => [...m, { id: safeUuid(), role: "assistant", text: answer }]);
     speak(answer);
-  }, [reply, speak, pending]);
+  }, [classify, speak, pending]);
 
   const toggleMic = React.useCallback(async () => {
     setStatusNote(null);
