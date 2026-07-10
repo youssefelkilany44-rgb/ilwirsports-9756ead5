@@ -443,6 +443,15 @@ function EditProfilePage() {
           className="fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/92 px-5 pt-3 backdrop-blur-md"
           style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}
         >
+          <p className="mb-2 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-mist" aria-live="polite">
+            {saving
+              ? "Saving your profile…"
+              : canSave
+                ? "Tap save to publish your changes"
+                : dirty
+                  ? "Fix highlighted fields to enable save"
+                  : "Edit any field above to enable save"}
+          </p>
           <motion.button
             type="button"
             onClick={onSave}
