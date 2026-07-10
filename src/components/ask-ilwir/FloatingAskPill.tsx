@@ -438,7 +438,7 @@ function FloatingAskPillInner() {
       return;
     }
     try {
-      rec.lang = navigator?.language || "en-US";
+      rec.lang = LOCALE_TO_BCP47[locale] || navigator?.language || "en-US";
       rec.interimResults = false;
       rec.maxAlternatives = 1;
     } catch { /* noop */ }
