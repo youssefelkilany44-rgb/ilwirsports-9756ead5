@@ -142,6 +142,8 @@ describe("FloatingAskPill — offline badge recovery actions", () => {
     try {
       render(<FloatingAskPill />);
       expect(screen.getByTestId("ask-pill-offline")).toBeInTheDocument();
+      // Stop the router mock from re-throwing so Dismiss can clear the boundary.
+      mockPath = "/";
       const { fireEvent } = await import("@testing-library/react");
       fireEvent.click(screen.getByRole("button", { name: /dismiss/i }));
       expect(screen.queryByTestId("ask-pill-offline")).toBeNull();
