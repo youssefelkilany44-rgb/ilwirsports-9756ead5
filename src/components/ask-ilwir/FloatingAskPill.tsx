@@ -468,7 +468,7 @@ function FloatingAskPillInner() {
       setStatusNote("Couldn't start voice input.");
       logCompanion("recognition_start_failed", { error: String(err) });
     }
-  }, [RecognitionCtor, listening, send]);
+  }, [RecognitionCtor, listening, send, locale]);
 
   React.useEffect(() => {
     return () => {
