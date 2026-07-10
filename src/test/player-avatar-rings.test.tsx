@@ -14,9 +14,16 @@ import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { PlayerIdentityProvider } from "@/components/identity/PlayerIdentityProvider";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const wrap = (ui: React.ReactElement) =>
-  render(<PlayerIdentityProvider>{ui}</PlayerIdentityProvider>);
+const wrap = (ui: React.ReactElement) => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <PlayerIdentityProvider>{ui}</PlayerIdentityProvider>
+    </QueryClientProvider>,
+  );
+};
 
 const goldRing = "ring-gold";
 const emeraldRing = "ring-emerald-400/70";
