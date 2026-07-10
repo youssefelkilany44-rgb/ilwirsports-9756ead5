@@ -207,8 +207,9 @@ export function WalkthroughView({
 
         <Link
           to={guide.destination.to as never}
-          onClick={() => setNavigating(true)}
+          onClick={handleCtaClick}
           aria-busy={navigating}
+          aria-live="polite"
           className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-glow px-5 py-3 text-xs font-bold uppercase tracking-[0.2em] text-onyx transition hover:bg-emerald-glow/90 disabled:opacity-70"
           data-testid="walkthrough-cta"
         >
@@ -222,6 +223,17 @@ export function WalkthroughView({
             </>
           )}
         </Link>
+
+        {timedOut && (
+          <p
+            role="alert"
+            aria-live="assertive"
+            data-testid="walkthrough-cta-timeout"
+            className="mt-3 text-center text-[11px] text-amber-300"
+          >
+            Still loading… tap again to retry.
+          </p>
+        )}
 
         <p className="mt-3 text-center text-[11px] text-mist">
           You can re-open this guide any time from the Ask ILWIR pill.
