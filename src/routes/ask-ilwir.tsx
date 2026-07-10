@@ -1,4 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, ClientOnly } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { Link2, RefreshCw, CheckCircle2, XCircle } from "lucide-react";
+import { getMcpConnectionStatus } from "@/lib/mcp-connect.functions";
 
 export const Route = createFileRoute("/ask-ilwir")({
   head: () => ({
@@ -137,6 +141,17 @@ function AskIlwirPage() {
               </span>
             ))}
           </div>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Link
+              to="/connect"
+              className="inline-flex items-center gap-2 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-4 py-2 text-sm font-semibold text-emerald-glow transition hover:bg-emerald-glow/15"
+            >
+              <Link2 className="h-4 w-4" /> Connect to ChatGPT or Claude
+            </Link>
+            <ClientOnly fallback={null}>
+              <ConnectionStatusBadge />
+            </ClientOnly>
+          </div>
         </div>
       </section>
 
@@ -227,5 +242,42 @@ function AskIlwirPage() {
         Powered by the ILWIR MCP · connect from Claude, ChatGPT, Cursor.
       </footer>
     </main>
+  );
+}
+
+function ConnectionStatusBadge() {
+  const fetchStatus = useServerFn(getMcpConnectionStatus);
+  const q = useQuery({
+    queryKey: ["mcp-connection-status"],
+    queryFn: () => fetchStatus({}),
+    retry: 1,
+    staleTime: 30_000,
+  });
+  const connected = q.data?.connected ?? false;
+  const label = q.isLoading
+    ? "Checking…"
+    : q.isError
+      ? "Status unavailable"
+      : connected
+        ? `Connected · ${q.data?.consents ?? 0} assistant${(q.data?.consents ?? 0) === 1 ? "" : "s"}`
+        : "Not connected";
+  const Icon = q.isError || !connected ? XCircle : CheckCircle2;
+  const tone = connected
+    ? "border-emerald-glow/40 bg-emerald-glow/10 text-emerald-glow"
+    : "border-pearl/20 bg-pearl/5 text-pearl/70";
+  return (
+    <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${tone}`}>
+      <Icon className="h-3.5 w-3.5" />
+      <span>{label}</span>
+      <button
+        type="button"
+        onClick={() => q.refetch()}
+        disabled={q.isFetching}
+        aria-label="Retry connection status"
+        className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-pearl/20 text-pearl/70 transition hover:bg-pearl/10 disabled:opacity-50"
+      >
+        <RefreshCw className={`h-3 w-3 ${q.isFetching ? "animate-spin" : ""}`} />
+      </button>
+    </div>
   );
 }
