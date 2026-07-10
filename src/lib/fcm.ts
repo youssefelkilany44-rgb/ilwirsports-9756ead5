@@ -117,12 +117,69 @@ async function loadConfig(): Promise<Record<string, string> | null> {
   }
 }
 
+/**
+ * Wait until the SW registration has an ACTIVE worker. On Android Chrome the
+ * first mount often returns a registration whose worker is still `installing`
+ * or `waiting`; calling PushManager.subscribe / getToken at that point throws
+ * AbortError (code 20) / "no active Service Worker". We resolve as soon as
+ * `active` appears, or after `timeoutMs` — never hang forever.
+ */
+async function waitForActiveWorker(
+  reg: ServiceWorkerRegistration,
+  timeoutMs = 8000,
+): Promise<boolean> {
+  if (reg.active) return true;
+  const target = reg.installing || reg.waiting;
+  if (!target) {
+    // Give the browser a tick — the readiness promise below usually resolves.
+    try {
+      await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((r) => setTimeout(r, timeoutMs)),
+      ]);
+    } catch { /* ignore */ }
+    return !!reg.active;
+  }
+  return await new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => {
+      target.removeEventListener("statechange", onChange);
+      resolve(!!reg.active);
+    }, timeoutMs);
+    const onChange = () => {
+      if (target.state === "activated" || reg.active) {
+        clearTimeout(timer);
+        target.removeEventListener("statechange", onChange);
+        resolve(true);
+      } else if (target.state === "redundant") {
+        clearTimeout(timer);
+        target.removeEventListener("statechange", onChange);
+        resolve(!!reg.active);
+      }
+    };
+    target.addEventListener("statechange", onChange);
+  });
+}
+
 async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) return null;
   try {
     const existing = await navigator.serviceWorker.getRegistration("/firebase-messaging-sw.js");
-    if (existing) return existing;
-    return await navigator.serviceWorker.register("/firebase-messaging-sw.js", { scope: "/" });
+    const reg =
+      existing ||
+      (await navigator.serviceWorker.register("/firebase-messaging-sw.js", { scope: "/" }));
+    // CRITICAL: PushManager.subscribe / FCM getToken requires an ACTIVE worker.
+    // Without this, Android Chrome PWAs hit AbortError (code 20) "no active
+    // Service Worker" even though permission was granted.
+    const active = await waitForActiveWorker(reg);
+    if (!active) {
+      lastRegistrationFailureKind = "registration";
+      lastRegistrationRetryable = true;
+      lastRegistrationError =
+        "Push setup is still starting. Keep this page open for a moment, then retry.";
+      emitPushStateChange();
+      return null;
+    }
+    return reg;
   } catch (err) {
     console.warn("[fcm] sw register failed", err);
     return null;
