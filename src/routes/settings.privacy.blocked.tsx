@@ -25,6 +25,7 @@ type Block = {
 function BlockedPage() {
   const { t } = useI18n();
   const [rows, setRows] = useState<Block[] | null>(null);
+  const [tiers, setTiers] = useState<Record<string, DisplayTier>>({});
   const [busy, setBusy] = useState<string | null>(null);
 
   async function load() {
@@ -43,6 +44,7 @@ function BlockedPage() {
       profiles = Object.fromEntries((profs ?? []).map((p: any) => [p.id, p]));
     }
     setRows(blocks.map((b) => ({ ...b, profile: profiles[b.blocked_id] ?? null })));
+    setTiers(await resolveMembershipTiers(ids));
   }
 
   useEffect(() => {
