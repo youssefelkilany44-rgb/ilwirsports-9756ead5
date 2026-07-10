@@ -112,6 +112,11 @@ export type NotifyCategory =
   | "nearby"
   | "drops"
   | "achievements"
+  | "promos"
+  | "orders"
+  | "deen"
+  | "host_updates"
+  | "referrals"
   | "general";
 
 const CRITICAL_CATEGORIES = new Set<NotifyCategory>([
@@ -200,6 +205,11 @@ type Prefs = {
   notif_nearby: boolean | null;
   notif_drops: boolean | null;
   notif_achievements: boolean | null;
+  notif_promos?: boolean | null;
+  notif_orders?: boolean | null;
+  notif_deen?: boolean | null;
+  notif_host_updates?: boolean | null;
+  notif_referrals?: boolean | null;
 };
 
 export function allowsCategory(p: Prefs | undefined, category: NotifyCategory): boolean {
@@ -243,7 +253,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
     const { data, error } = await supabaseAdmin
       .from("profiles_private")
       .select(
-        "id,notif_minimal_mode,notif_sessions,notif_clubs,notif_messages,notif_mentions,notif_nearby,notif_drops,notif_achievements",
+        "id,notif_minimal_mode,notif_sessions,notif_clubs,notif_messages,notif_mentions,notif_nearby,notif_drops,notif_achievements,notif_promos,notif_orders,notif_deen,notif_host_updates,notif_referrals",
       )
       .in("id", uniqueIds);
     if (error) throw new Error(error.message);

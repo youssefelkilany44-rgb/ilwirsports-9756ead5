@@ -296,6 +296,7 @@ import { Route as AdminStoreBoostsRouteImport } from './routes/admin.store.boost
 import { Route as AdminStoreAuditTrailRouteImport } from './routes/admin.store.audit-trail'
 import { Route as AdminStoreAuditRouteImport } from './routes/admin.store.audit'
 import { Route as AdminStoreAnalyticsRouteImport } from './routes/admin.store.analytics'
+import { Route as AdminNotificationsSwFailuresRouteImport } from './routes/admin.notifications.sw-failures'
 import { Route as AdminNotificationsMonitoringRouteImport } from './routes/admin.notifications.monitoring'
 import { Route as AdminNotificationsDeepLinkTesterRouteImport } from './routes/admin.notifications.deep-link-tester'
 import { Route as AdminNotificationsCampaignsRouteImport } from './routes/admin.notifications.campaigns'
@@ -1836,6 +1837,12 @@ const AdminStoreAnalyticsRoute = AdminStoreAnalyticsRouteImport.update({
   path: '/analytics',
   getParentRoute: () => AdminStoreRoute,
 } as any)
+const AdminNotificationsSwFailuresRoute =
+  AdminNotificationsSwFailuresRouteImport.update({
+    id: '/sw-failures',
+    path: '/sw-failures',
+    getParentRoute: () => AdminNotificationsRoute,
+  } as any)
 const AdminNotificationsMonitoringRoute =
   AdminNotificationsMonitoringRouteImport.update({
     id: '/monitoring',
@@ -2499,6 +2506,7 @@ export interface FileRoutesByFullPath {
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
+  '/admin/notifications/sw-failures': typeof AdminNotificationsSwFailuresRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
   '/admin/store/audit-trail': typeof AdminStoreAuditTrailRoute
@@ -2857,6 +2865,7 @@ export interface FileRoutesByTo {
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
+  '/admin/notifications/sw-failures': typeof AdminNotificationsSwFailuresRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
   '/admin/store/audit-trail': typeof AdminStoreAuditTrailRoute
@@ -3220,6 +3229,7 @@ export interface FileRoutesById {
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
+  '/admin/notifications/sw-failures': typeof AdminNotificationsSwFailuresRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
   '/admin/store/audit-trail': typeof AdminStoreAuditTrailRoute
@@ -3583,6 +3593,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/campaigns'
     | '/admin/notifications/deep-link-tester'
     | '/admin/notifications/monitoring'
+    | '/admin/notifications/sw-failures'
     | '/admin/store/analytics'
     | '/admin/store/audit'
     | '/admin/store/audit-trail'
@@ -3941,6 +3952,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/campaigns'
     | '/admin/notifications/deep-link-tester'
     | '/admin/notifications/monitoring'
+    | '/admin/notifications/sw-failures'
     | '/admin/store/analytics'
     | '/admin/store/audit'
     | '/admin/store/audit-trail'
@@ -4303,6 +4315,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/campaigns'
     | '/admin/notifications/deep-link-tester'
     | '/admin/notifications/monitoring'
+    | '/admin/notifications/sw-failures'
     | '/admin/store/analytics'
     | '/admin/store/audit'
     | '/admin/store/audit-trail'
@@ -6612,6 +6625,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoreAnalyticsRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/notifications/sw-failures': {
+      id: '/admin/notifications/sw-failures'
+      path: '/sw-failures'
+      fullPath: '/admin/notifications/sw-failures'
+      preLoaderRoute: typeof AdminNotificationsSwFailuresRouteImport
+      parentRoute: typeof AdminNotificationsRoute
+    }
     '/admin/notifications/monitoring': {
       id: '/admin/notifications/monitoring'
       path: '/monitoring'
@@ -7282,6 +7302,7 @@ interface AdminNotificationsRouteChildren {
   AdminNotificationsCampaignsRoute: typeof AdminNotificationsCampaignsRouteWithChildren
   AdminNotificationsDeepLinkTesterRoute: typeof AdminNotificationsDeepLinkTesterRoute
   AdminNotificationsMonitoringRoute: typeof AdminNotificationsMonitoringRoute
+  AdminNotificationsSwFailuresRoute: typeof AdminNotificationsSwFailuresRoute
 }
 
 const AdminNotificationsRouteChildren: AdminNotificationsRouteChildren = {
@@ -7289,6 +7310,7 @@ const AdminNotificationsRouteChildren: AdminNotificationsRouteChildren = {
     AdminNotificationsCampaignsRouteWithChildren,
   AdminNotificationsDeepLinkTesterRoute: AdminNotificationsDeepLinkTesterRoute,
   AdminNotificationsMonitoringRoute: AdminNotificationsMonitoringRoute,
+  AdminNotificationsSwFailuresRoute: AdminNotificationsSwFailuresRoute,
 }
 
 const AdminNotificationsRouteWithChildren =

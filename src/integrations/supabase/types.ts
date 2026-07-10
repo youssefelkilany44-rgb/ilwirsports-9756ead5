@@ -1838,6 +1838,48 @@ export type Database = {
         }
         Relationships: []
       }
+      fcm_sw_failures: {
+        Row: {
+          created_at: string
+          error_code: string | null
+          error_message: string | null
+          id: string
+          meta: Json
+          platform: string
+          retry_count: number
+          stage: string
+          sw_state: string | null
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          error_code?: string | null
+          error_message?: string | null
+          id?: string
+          meta?: Json
+          platform?: string
+          retry_count?: number
+          stage: string
+          sw_state?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          error_code?: string | null
+          error_message?: string | null
+          id?: string
+          meta?: Json
+          platform?: string
+          retry_count?: number
+          stage?: string
+          sw_state?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       fcm_tokens: {
         Row: {
           created_at: string
@@ -3639,6 +3681,8 @@ export type Database = {
         Row: {
           audience: Json
           body: string | null
+          campaign_type: string
+          category: string
           created_at: string
           created_by: string | null
           error: string | null
@@ -3646,18 +3690,22 @@ export type Database = {
           id: string
           link: string | null
           priority: number
+          promo_code: string | null
           recipient_count: number
           scheduled_for: string | null
           sent_count: number
           skipped_count: number
           started_at: string | null
           status: Database["public"]["Enums"]["broadcast_status"]
+          store_link: string | null
           title: string
           updated_at: string
         }
         Insert: {
           audience?: Json
           body?: string | null
+          campaign_type?: string
+          category?: string
           created_at?: string
           created_by?: string | null
           error?: string | null
@@ -3665,18 +3713,22 @@ export type Database = {
           id?: string
           link?: string | null
           priority?: number
+          promo_code?: string | null
           recipient_count?: number
           scheduled_for?: string | null
           sent_count?: number
           skipped_count?: number
           started_at?: string | null
           status?: Database["public"]["Enums"]["broadcast_status"]
+          store_link?: string | null
           title: string
           updated_at?: string
         }
         Update: {
           audience?: Json
           body?: string | null
+          campaign_type?: string
+          category?: string
           created_at?: string
           created_by?: string | null
           error?: string | null
@@ -3684,12 +3736,14 @@ export type Database = {
           id?: string
           link?: string | null
           priority?: number
+          promo_code?: string | null
           recipient_count?: number
           scheduled_for?: string | null
           sent_count?: number
           skipped_count?: number
           started_at?: string | null
           status?: Database["public"]["Enums"]["broadcast_status"]
+          store_link?: string | null
           title?: string
           updated_at?: string
         }
@@ -5394,16 +5448,23 @@ export type Database = {
           location_source: string | null
           notif_achievements: boolean
           notif_clubs: boolean
+          notif_deen: boolean
           notif_digest_mode: boolean
           notif_drops: boolean
           notif_engagement_score: number
+          notif_host_updates: boolean
           notif_ignored_streak: number
           notif_mentions: boolean
           notif_messages: boolean
           notif_minimal_mode: boolean
           notif_nearby: boolean
+          notif_orders: boolean
+          notif_promos: boolean
+          notif_promos_optin_at: string | null
+          notif_promos_optout_at: string | null
           notif_quiet_end: string | null
           notif_quiet_start: string | null
+          notif_referrals: boolean
           notif_reversal_failure_email: boolean
           notif_session_emails: boolean
           notif_sessions: boolean
@@ -5458,16 +5519,23 @@ export type Database = {
           location_source?: string | null
           notif_achievements?: boolean
           notif_clubs?: boolean
+          notif_deen?: boolean
           notif_digest_mode?: boolean
           notif_drops?: boolean
           notif_engagement_score?: number
+          notif_host_updates?: boolean
           notif_ignored_streak?: number
           notif_mentions?: boolean
           notif_messages?: boolean
           notif_minimal_mode?: boolean
           notif_nearby?: boolean
+          notif_orders?: boolean
+          notif_promos?: boolean
+          notif_promos_optin_at?: string | null
+          notif_promos_optout_at?: string | null
           notif_quiet_end?: string | null
           notif_quiet_start?: string | null
+          notif_referrals?: boolean
           notif_reversal_failure_email?: boolean
           notif_session_emails?: boolean
           notif_sessions?: boolean
@@ -5522,16 +5590,23 @@ export type Database = {
           location_source?: string | null
           notif_achievements?: boolean
           notif_clubs?: boolean
+          notif_deen?: boolean
           notif_digest_mode?: boolean
           notif_drops?: boolean
           notif_engagement_score?: number
+          notif_host_updates?: boolean
           notif_ignored_streak?: number
           notif_mentions?: boolean
           notif_messages?: boolean
           notif_minimal_mode?: boolean
           notif_nearby?: boolean
+          notif_orders?: boolean
+          notif_promos?: boolean
+          notif_promos_optin_at?: string | null
+          notif_promos_optout_at?: string | null
           notif_quiet_end?: string | null
           notif_quiet_start?: string | null
+          notif_referrals?: boolean
           notif_reversal_failure_email?: boolean
           notif_session_emails?: boolean
           notif_sessions?: boolean

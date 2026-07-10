@@ -140,6 +140,11 @@ export const resetAllSettings = createServerFn({ method: "POST" })
       notif_quiet_start: null,
       notif_quiet_end: null,
       notif_session_emails: true,
+      notif_promos: false,
+      notif_orders: true,
+      notif_deen: true,
+      notif_host_updates: true,
+      notif_referrals: true,
       // Privacy
       session_visibility: "public",
       online_status_visibility: "everyone",
