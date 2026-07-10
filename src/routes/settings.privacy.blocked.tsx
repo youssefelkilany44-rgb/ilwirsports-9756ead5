@@ -108,6 +108,7 @@ function BlockedPage() {
                     avatarUrl={r.profile?.avatar_url}
                     displayName={r.profile?.display_name ?? r.profile?.username ?? "Player"}
                     size={36}
+                    tier={tiers[r.blocked_id] ?? null}
                     noOpen
                   />
                   <div className="min-w-0">
