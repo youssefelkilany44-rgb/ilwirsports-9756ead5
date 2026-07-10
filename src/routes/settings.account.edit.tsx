@@ -32,7 +32,6 @@ interface ProfileRow {
   phone: string | null;
 }
 
-import { PHONE_E164_RE, normalizePhoneInput } from "@/lib/phone-input";
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
