@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { resolveMembershipTiers } from "@/lib/membership-tiers";
 import {
   listAdminUsers,
   getAdminUserDetail,
@@ -308,6 +309,13 @@ function PlayerCommandCenterPage() {
   });
   const kindByUser: Record<string, string> = classQ.data?.byUser ?? {};
 
+  const tiersQ = useQuery({
+    queryKey: ["admin-users-tiers", rowIds],
+    queryFn: () => resolveMembershipTiers(rowIds),
+    enabled: rowIds.length > 0,
+  });
+  const tierByUser = tiersQ.data ?? {};
+
   const countsQ = useQuery({
     queryKey: ["admin-classification-counts"],
     queryFn: () => classCountsFn(),
@@ -574,6 +582,7 @@ function PlayerCommandCenterPage() {
                             avatarUrl={r.avatar_url}
                             displayName={r.display_name || r.username || undefined}
                             size={32}
+                            tier={tierByUser[r.id] ?? null}
                             noOpen
                           />
                           <div>

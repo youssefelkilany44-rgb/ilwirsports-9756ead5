@@ -59,6 +59,7 @@ export interface PublicProfileLite {
   avatar_url: string | null;
   city: string | null;
   bio_public: string | null;
+  tier: "pro" | "elite" | null;
 }
 
 // ---------- city page ----------
@@ -118,11 +119,26 @@ export const getCitySeoData = createServerFn({ method: "GET" })
     // Public hosts/athletes in this city
     const { data: profilesRaw } = await supabaseAdmin
       .from("profiles")
-      .select("username,display_name,avatar_url,city,bio_public")
+      .select("id,username,display_name,avatar_url,city,bio_public")
       .eq("is_public", true)
       .ilike("city", cityHuman)
       .not("username", "is", null)
       .limit(8);
+
+    // Join active memberships for gold/emerald ring rendering
+    const profileIds = (profilesRaw ?? []).map((p: any) => p.id).filter(Boolean);
+    const tierByUser: Record<string, "pro" | "elite" | null> = {};
+    if (profileIds.length) {
+      const { data: memRows } = await supabaseAdmin
+        .from("memberships")
+        .select("user_id,tier,status")
+        .in("user_id", profileIds)
+        .eq("status", "active");
+      for (const r of (memRows as any[]) ?? []) {
+        const t = r.tier === "elite" ? "elite" : r.tier === "pro" || r.tier === "plus" ? "pro" : null;
+        if (t && tierByUser[r.user_id] !== "elite") tierByUser[r.user_id] = t;
+      }
+    }
 
     // Trending sports (other sports active in this city)
     const { data: otherSports } = await supabaseAdmin
@@ -165,7 +181,14 @@ export const getCitySeoData = createServerFn({ method: "GET" })
         lng: (s as { lng: number | null }).lng ?? null,
       })),
       tournaments: (tournamentsRaw ?? []) as PublicTournamentLite[],
-      profiles: (profilesRaw ?? []) as PublicProfileLite[],
+      profiles: (profilesRaw ?? []).map((p: any): PublicProfileLite => ({
+        username: p.username,
+        display_name: p.display_name,
+        avatar_url: p.avatar_url,
+        city: p.city,
+        bio_public: p.bio_public,
+        tier: tierByUser[p.id] ?? null,
+      })),
       trendingSports: trending,
     };
   });

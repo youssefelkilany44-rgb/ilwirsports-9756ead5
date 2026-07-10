@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { BackButton } from "@/components/navigation/BackButton";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { resolveMembershipTiers, type DisplayTier } from "@/lib/membership-tiers";
 
 export const Route = createFileRoute("/settings/privacy/blocked")({
   beforeLoad: () => requireAuthClient(),
@@ -24,6 +25,7 @@ type Block = {
 function BlockedPage() {
   const { t } = useI18n();
   const [rows, setRows] = useState<Block[] | null>(null);
+  const [tiers, setTiers] = useState<Record<string, DisplayTier>>({});
   const [busy, setBusy] = useState<string | null>(null);
 
   async function load() {
@@ -42,6 +44,7 @@ function BlockedPage() {
       profiles = Object.fromEntries((profs ?? []).map((p: any) => [p.id, p]));
     }
     setRows(blocks.map((b) => ({ ...b, profile: profiles[b.blocked_id] ?? null })));
+    setTiers(await resolveMembershipTiers(ids));
   }
 
   useEffect(() => {
@@ -105,6 +108,7 @@ function BlockedPage() {
                     avatarUrl={r.profile?.avatar_url}
                     displayName={r.profile?.display_name ?? r.profile?.username ?? "Player"}
                     size={36}
+                    tier={tiers[r.blocked_id] ?? null}
                     noOpen
                   />
                   <div className="min-w-0">

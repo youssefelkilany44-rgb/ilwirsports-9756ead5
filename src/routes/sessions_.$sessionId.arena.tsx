@@ -48,6 +48,7 @@ import {
 import { getArenaSportConfig, type ArenaSportConfig } from "@/lib/arena-sport-config";
 import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { resolveMembershipTiers, type DisplayTier } from "@/lib/membership-tiers";
 import { brandedUrl } from "@/lib/routes";
 import { ShareLinkPreviewModal } from "@/components/share/ShareLinkPreviewModal";
 import {
@@ -2893,11 +2894,17 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
   onSkip: () => void;
   onClose: () => void;
 }) {
+  const [tiers, setTiers] = useState<Record<string, DisplayTier>>({});
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  useEffect(() => {
+    let alive = true;
+    void resolveMembershipTiers(roster.map((r) => r.user_id)).then((t) => { if (alive) setTiers(t); });
+    return () => { alive = false; };
+  }, [roster]);
   const panelRef = useDialogFocus<HTMLDivElement>();
   return (
     <div
@@ -2947,6 +2954,7 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
                 avatarUrl={p.avatar_url}
                 displayName={p.display_name ?? "Player"}
                 size={36}
+                tier={tiers[p.user_id] ?? null}
                 noOpen
               />
               <span className="truncate text-sm font-semibold">{p.display_name ?? "Player"}</span>
