@@ -1,0 +1,48 @@
+/**
+ * ViewBreakdownCTA — premium 3D button with reduced-motion-safe breathing glow.
+ * Use on profile hero / stat sections to reveal detailed reputation breakdown.
+ */
+import { motion, useReducedMotion } from "framer-motion";
+import { ChevronRight, Sparkles } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+type Props = {
+  onClick?: () => void;
+  label?: string;
+  hint?: string;
+  className?: string;
+};
+
+export function ViewBreakdownCTA({ onClick, label = "View breakdown", hint, className }: Props) {
+  const rm = useReducedMotion();
+  return (
+    <motion.button
+      type="button"
+      onClick={onClick}
+      whileTap={{ scale: 0.98, y: 1 }}
+      className={cn(
+        "group relative flex w-full items-center justify-between overflow-hidden rounded-2xl border border-emerald-glow/25 bg-gradient-to-b from-card/80 to-card/40 px-5 py-4 text-left shadow-[0_10px_30px_-15px_rgba(52,211,153,0.35)] backdrop-blur-md transition-transform hover:-translate-y-0.5",
+        className,
+      )}
+    >
+      {/* breathing glow — static when reduced motion */}
+      <motion.span
+        aria-hidden
+        className="pointer-events-none absolute -inset-8 rounded-full bg-emerald-glow/10 blur-2xl"
+        initial={{ opacity: 0.35 }}
+        animate={rm ? { opacity: 0.35 } : { opacity: [0.25, 0.55, 0.25] }}
+        transition={rm ? undefined : { duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <span className="relative z-10 flex items-center gap-3">
+        <span className="grid h-9 w-9 place-items-center rounded-xl border border-emerald-glow/30 bg-emerald-500/10 text-emerald-glow">
+          <Sparkles className="h-4 w-4" />
+        </span>
+        <span className="min-w-0">
+          <span className="block font-display text-sm font-bold uppercase tracking-[0.16em] text-pearl">{label}</span>
+          {hint && <span className="mt-0.5 block text-[11px] text-mist">{hint}</span>}
+        </span>
+      </span>
+      <ChevronRight className="relative z-10 h-4 w-4 shrink-0 text-emerald-glow transition-transform group-hover:translate-x-0.5" />
+    </motion.button>
+  );
+}
