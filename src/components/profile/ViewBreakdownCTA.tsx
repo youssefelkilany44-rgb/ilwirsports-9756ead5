@@ -21,9 +21,11 @@ export function ViewBreakdownCTA({ onClick, label = "View breakdown", hint, clas
       onClick={onClick}
       whileTap={{ scale: 0.98, y: 1 }}
       className={cn(
-        "group relative flex w-full items-center justify-between overflow-hidden rounded-2xl border border-emerald-glow/25 bg-gradient-to-b from-card/80 to-card/40 px-5 py-4 text-left shadow-[0_10px_30px_-15px_rgba(52,211,153,0.35)] backdrop-blur-md transition-transform hover:-translate-y-0.5",
+        "group relative flex w-full items-center justify-between overflow-hidden rounded-2xl border border-emerald-glow/30 bg-gradient-to-b from-card/85 via-card/60 to-card/30 px-5 py-4 text-left shadow-[0_14px_36px_-18px_rgba(52,211,153,0.55),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60",
         className,
       )}
+      aria-label={hint ? `${label} — ${hint}` : label}
+
     >
       {/* breathing glow — static when reduced motion */}
       <motion.span
