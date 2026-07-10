@@ -1897,9 +1897,11 @@
                 "join_session",
                 "leave_session",
                 "update_profile_contact",
-                "start_walkthrough"
+                "start_walkthrough",
+                "find_sessions",
+                "my_profile_summary"
               ],
-              "description": "One of: join_session, leave_session, update_profile_contact, start_walkthrough"
+              "description": "One of: join_session, leave_session, update_profile_contact, start_walkthrough, find_sessions, my_profile_summary"
             },
             "input": {
               "type": "object",

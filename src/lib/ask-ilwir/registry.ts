@@ -92,6 +92,14 @@ const walkthroughSchema = z.object({
   target_id: z.string().max(128).optional(),
 });
 
+const findSessionsSchema = z.object({
+  sport: z.string().trim().max(60).optional(),
+  city: z.string().trim().max(80).optional(),
+  limit: z.number().int().min(1).max(10).default(5),
+});
+
+const profileSummarySchema = z.object({});
+
 /* ---------------------------------------------------------------------- */
 /*  Actions                                                                */
 /* ---------------------------------------------------------------------- */
@@ -223,11 +231,61 @@ export const startWalkthroughAction: ActionDef<z.infer<typeof walkthroughSchema>
 /*  Registry + dispatcher                                                  */
 /* ---------------------------------------------------------------------- */
 
+export const findSessionsAction: ActionDef<z.infer<typeof findSessionsSchema>> = {
+  id: "find_sessions",
+  title: "Find sessions",
+  description: "Return upcoming public ILWIR sessions the signed-in player can join.",
+  schema: findSessionsSchema,
+  requiresConfirmation: false,
+  execute: async ({ ctx, input }) => {
+    const nowIso = new Date().toISOString();
+    let q = ctx.supabase
+      .from("sessions")
+      .select("id, title, start_at, city, venue_name, fee_cents, currency, capacity, sports(name,slug)")
+      .gte("start_at", nowIso)
+      .eq("visibility", "public")
+      .neq("status", "cancelled")
+      .order("start_at", { ascending: true })
+      .limit(input.limit);
+    if (input.city) q = q.ilike("city", `%${input.city}%`);
+    const { data, error } = await q;
+    if (error) return { ok: false, code: "sessions_read_failed", message: "Couldn't load sessions right now." };
+    let rows = (data ?? []) as any[];
+    if (input.sport) {
+      const s = input.sport.toLowerCase();
+      rows = rows.filter((r) => r.sports?.slug === s || (r.sports?.name ?? "").toLowerCase().includes(s));
+    }
+    return { ok: true, code: "ok", data: { sessions: rows, count: rows.length } };
+  },
+  deepLinkPath: () => `/sessions`,
+};
+
+export const myProfileSummaryAction: ActionDef<z.infer<typeof profileSummarySchema>> = {
+  id: "my_profile_summary",
+  title: "My profile summary",
+  description: "Return the signed-in player's display name, XP/level, and tier.",
+  schema: profileSummarySchema,
+  requiresConfirmation: false,
+  execute: async ({ ctx }) => {
+    if (!ctx.userId) return { ok: false, code: "unauthenticated", message: "Please sign in first." };
+    const { data, error } = await ctx.supabase
+      .from("profiles")
+      .select("display_name, city, phone, xp_total, level, tier")
+      .eq("id", ctx.userId)
+      .maybeSingle();
+    if (error || !data) return { ok: false, code: "profile_read_failed", message: "Couldn't load your profile." };
+    return { ok: true, code: "ok", data };
+  },
+  deepLinkPath: () => `/profile`,
+};
+
 export const ASK_ACTIONS = {
   join_session: joinSessionAction,
   leave_session: leaveSessionAction,
   update_profile_contact: updateProfileContactAction,
   start_walkthrough: startWalkthroughAction,
+  find_sessions: findSessionsAction,
+  my_profile_summary: myProfileSummaryAction,
 } as const satisfies Record<string, ActionDef<any, any>>;
 
 export type AskActionId = keyof typeof ASK_ACTIONS;
