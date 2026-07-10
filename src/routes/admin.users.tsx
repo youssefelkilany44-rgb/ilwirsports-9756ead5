@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import {
   listAdminUsers,
   getAdminUserDetail,
@@ -568,15 +569,13 @@ function PlayerCommandCenterPage() {
                     >
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          {r.avatar_url ? (
-                            <img
-                              src={r.avatar_url}
-                              alt=""
-                              className="h-8 w-8 rounded-full object-cover"
-                            />
-                          ) : (
-                            <div className="h-8 w-8 rounded-full bg-emerald-900/60" />
-                          )}
+                          <PlayerAvatar
+                            userId={r.id}
+                            avatarUrl={r.avatar_url}
+                            displayName={r.display_name || r.username || undefined}
+                            size={32}
+                            noOpen
+                          />
                           <div>
                             <div className="text-sm font-medium text-emerald-50">
                               {r.display_name || r.username || "—"}

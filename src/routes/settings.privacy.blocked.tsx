@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { BackButton } from "@/components/navigation/BackButton";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 
 export const Route = createFileRoute("/settings/privacy/blocked")({
   beforeLoad: () => requireAuthClient(),
@@ -99,15 +100,13 @@ function BlockedPage() {
                 className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/50 px-4 py-3"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  {r.profile?.avatar_url ? (
-                    <img
-                      src={r.profile.avatar_url}
-                      alt=""
-                      className="h-9 w-9 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="h-9 w-9 rounded-full bg-border" />
-                  )}
+                  <PlayerAvatar
+                    userId={r.blocked_id ?? null}
+                    avatarUrl={r.profile?.avatar_url}
+                    displayName={r.profile?.display_name ?? r.profile?.username ?? "Player"}
+                    size={36}
+                    noOpen
+                  />
                   <div className="min-w-0">
                     <p className="truncate text-sm text-pearl">
                       {r.profile?.display_name ?? r.profile?.username ?? "Player"}
