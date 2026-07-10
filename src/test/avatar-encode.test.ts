@@ -25,7 +25,7 @@ describe("encodeAvatarBlob", () => {
   });
 
   it("falls back to jpeg when webp encoder returns null", async () => {
-    const toBlob = vi.fn<Parameters<HTMLCanvasElement["toBlob"]>, void>((cb, type) => {
+    const toBlob = vi.fn((cb: BlobCallback, type?: string) => {
       if (type === "image/webp") return cb(null);
       cb(new Blob(["j"], { type: "image/jpeg" }));
     });
