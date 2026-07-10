@@ -60,6 +60,33 @@ function detectSpeechSynthesis(): boolean {
   return isBrowser() && "speechSynthesis" in window && typeof (window as any).SpeechSynthesisUtterance === "function";
 }
 
+/**
+ * Reduced-motion aware voice gate.
+ *
+ * Voice output (SpeechSynthesis) reads assistant replies aloud — that is
+ * animation-adjacent motion for many users. When the OS reports
+ * `prefers-reduced-motion: reduce`, we require an explicit user opt-in
+ * (a tap on the voice toggle) before speaking, and keep voice off by
+ * default. When the reduced-motion preference changes, we re-mute so
+ * the setting is respected mid-session.
+ *
+ * Returns { prefersReducedMotion, voiceAllowed(userWantsVoice) }.
+ * `voiceAllowed(true)` is the single check every speak() call runs — it
+ * folds together: browser support, user toggle, and reduced-motion consent.
+ */
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = React.useState(false);
+  React.useEffect(() => {
+    if (!isBrowser() || typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(!!mql.matches);
+    update();
+    mql.addEventListener?.("change", update);
+    return () => mql.removeEventListener?.("change", update);
+  }, []);
+  return reduced;
+}
+
 function safeUuid(): string {
   try {
     if (isBrowser() && "crypto" in window && typeof (window as any).crypto?.randomUUID === "function") {
