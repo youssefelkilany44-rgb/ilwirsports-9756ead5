@@ -1,0 +1,54 @@
+name: Phone / Avatar / Rings Visual Snapshots
+
+# Runs the DOM snapshot suites that lock the PlayerAvatar, tier ring, and
+# phone-input helper output across the key mobile/desktop breakpoints, plus
+# the additional state matrix (empty / loading / error / valid) at
+# 320 / 390 / 768 / 1280 px. Any intentional diff must be reviewed via
+# `bunx vitest run -u <file>` locally and re-committed.
+
+on:
+  pull_request:
+    paths:
+      - "src/components/identity/**"
+      - "src/lib/phone-input.ts"
+      - "src/test/phone-avatar-rings-*.test.tsx"
+      - "src/test/phone-input.test.ts"
+      - ".github/workflows/phone-avatar-rings-visual.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  snapshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Run phone/avatar/rings snapshot suites
+        run: |
+          set -o pipefail
+          bunx vitest run \
+            src/test/phone-avatar-rings-breakpoints.test.tsx \
+            src/test/phone-avatar-rings-states.test.tsx \
+            src/test/phone-input.test.ts \
+            src/test/companion-telemetry-sync.test.ts \
+            2>&1 | tee /tmp/visual-snapshots.log
+      - name: Upload snapshot log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-avatar-rings-snapshots-${{ github.run_id }}
+          path: |
+            /tmp/visual-snapshots.log
+            src/test/__snapshots__
+          if-no-files-found: ignore
+          retention-days: 14
