@@ -128,6 +128,7 @@
     "jsqr": "^1.4.0",
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^1.5.3",
+    "libphonenumber-js": "^1.13.8",
     "lucide-react": "^0.575.0",
     "nitro": "3.0.260603-beta",
     "qrcode": "^1.5.4",
