@@ -203,39 +203,36 @@ export function AvatarCropModal({
                   />
                 )
               )}
-              {/* Circular mask overlay */}
+              {/* Strong dim outside the crop circle — clearly shows what gets cut */}
               <span
                 aria-hidden
                 className="pointer-events-none absolute inset-0"
                 style={{
                   background:
-                    "radial-gradient(circle at center, transparent 49.5%, rgba(0,0,0,0.65) 50%)",
+                    "radial-gradient(circle at center, transparent 49.2%, rgba(0,0,0,0.82) 50.2%)",
                 }}
               />
+              {/* Bright emerald crop boundary — this is exactly what will show */}
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-2 rounded-full"
+                className="pointer-events-none absolute inset-0 rounded-full"
                 style={{
-                  boxShadow: `inset 0 0 0 2px ${ringFrom}cc, inset 0 0 24px ${ringTo}66`,
+                  boxShadow: `inset 0 0 0 2px ${ringFrom}, inset 0 0 0 4px rgba(0,0,0,0.55), inset 0 0 28px ${ringTo}88, 0 0 0 1px rgba(255,255,255,0.05)`,
                 }}
               />
-              {/* Face-safe guide: keep your face inside this dashed circle */}
+              {/* Top badge: what stays */}
               <span
                 aria-hidden
-                className="pointer-events-none absolute rounded-full border border-dashed border-white/35"
-                style={{
-                  left: "50%",
-                  top: "46%",
-                  width: VIEWPORT * 0.46,
-                  height: VIEWPORT * 0.46,
-                  transform: "translate(-50%, -50%)",
-                }}
-              />
-              <span
-                aria-hidden
-                className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/85"
+                className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 flex items-center gap-1 rounded-full bg-emerald-500/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-black shadow-lg"
               >
-                Keep face in circle
+                <Check className="h-3 w-3" /> Visible
+              </span>
+              {/* Bottom label: what's cut */}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/80"
+              >
+                Dark area · cut off
               </span>
             </div>
 
@@ -272,8 +269,8 @@ export function AvatarCropModal({
               </button>
             </div>
 
-            <p className="mt-2 text-center text-[11px] text-mist">
-              Drag to reposition · pinch / slider to zoom
+            <p className="mt-2 text-center text-[11px] leading-relaxed text-mist">
+              Only the <span className="font-semibold text-emerald-glow">bright circle</span> becomes your avatar. Drag to reposition · slider to zoom.
             </p>
 
             {/* Live preview row — how it renders everywhere */}
