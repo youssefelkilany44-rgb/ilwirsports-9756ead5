@@ -426,7 +426,7 @@ function EditProfilePage() {
               </Field>
             </motion.section>
 
-            {/* Contact status cards — email + phone verification */}
+            {/* Contact — email (verified via auth) + editable phone */}
             <section className="mt-5 grid gap-3 sm:grid-cols-2">
               <ContactStatusCard
                 icon={<Mail className="h-4 w-4" />}
@@ -434,12 +434,42 @@ function EditProfilePage() {
                 value={contact.email ?? "Not set"}
                 verified={contact.emailConfirmed}
               />
-              <ContactStatusCard
-                icon={<Phone className="h-4 w-4" />}
-                label="Phone"
-                value={contact.phone ?? "Not set"}
-                verified={contact.phoneConfirmed}
-              />
+              <div className="rounded-2xl border border-white/10 bg-card/40 p-4">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-mist/70">
+                    <Phone className="h-4 w-4" />
+                    <span>Phone</span>
+                  </div>
+                  {phone !== "" && (
+                    phoneValid ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400">
+                        <Check className="h-3.5 w-3.5" /> Valid format
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-medium text-amber-400">Check format</span>
+                    )
+                  )}
+                </div>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="+60123456789"
+                  value={phone}
+                  onChange={(e) => setPhone(normalizePhoneInput(e.target.value))}
+                  className={cn(
+                    "w-full rounded-xl border bg-obsidian/40 px-3 py-2 text-sm text-foreground outline-none transition",
+                    "focus:ring-2 focus:ring-emerald-glow/40",
+                    phone === "" || phoneValid
+                      ? "border-white/10 focus:border-emerald-glow/50"
+                      : "border-amber-500/50",
+                  )}
+                  aria-invalid={phone !== "" && !phoneValid}
+                />
+                <p className="mt-1.5 text-[11px] text-mist/70">
+                  Include country code (e.g. +60 for Malaysia, +44 UK, +1 US). Leave blank to remove.
+                </p>
+              </div>
             </section>
 
             {/* spacer so content never hides under sticky save */}
