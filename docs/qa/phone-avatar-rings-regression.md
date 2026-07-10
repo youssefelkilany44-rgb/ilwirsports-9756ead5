@@ -83,3 +83,24 @@ After any change to Ask ILWIR:
 - [ ] Manual matrix executed on ≥ 320 / 390 / 1280 px.
 - [ ] No new snapshot diffs unless intentional (and reviewed).
 - [ ] Telemetry breadcrumbs observed for connect / locale / companion.
+
+## Connect / Locale / Companion — phone·avatar·rings sync
+
+Run after any change to `FloatingAskPill`, `/ask-ilwir/connect`, or the identity pipeline.
+
+| Trigger | Expected telemetry event | Expected UI (phone / avatar / rings) |
+| --- | --- | --- |
+| `/ask-ilwir/connect` flips to Connected (via `BroadcastChannel`) | `connect_status_changed` with `{ provider, connected: true }` | TopBar avatar keeps its tier ring; verified tick unchanged; phone field in profile still validates against `isValidE164Phone` |
+| App locale changes (e.g. `en → ar`) | `chat_locale_changed` with `{ chatLocale, appLocale }` | Avatar initials fall back to Latin transliteration; RTL does not clip the ring at 320 px; phone input still normalizes with `defaultCountry` |
+| Companion sheet expand / collapse (drag handle or Maximize/Minimize) | `sheet_toggle_expanded` with `{ expanded }` | FloatingAskPill orb does not overlap TopBar avatar / crown at 320 px; ring animation stays smooth |
+| ESC key or swipe-down on the sheet | `sheet_closed_via_esc` / `sheet_closed_via_swipe` | Pill returns to resting position; avatar hit target restored |
+| Full reload | Prefs restored from `ilwir:ask_pill_prefs_v1` | Chat locale + expanded state + last connect state persist; avatar ring re-renders identically |
+
+Automated coverage: `src/test/companion-telemetry-sync.test.ts` (event dispatch + reload persistence).
+
+### Manual reload checklist
+
+1. Connect ChatGPT on `/ask-ilwir/connect` → confirm `connect_status_changed` breadcrumb.
+2. Expand the companion sheet, switch chat locale to Malay, close via ESC.
+3. Hard-reload the page.
+4. Confirm: chat locale still Malay, sheet remembers expanded=true on next open, TopBar avatar tier ring re-hydrates without a flash, phone field still displays saved E.164.
