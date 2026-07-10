@@ -88,6 +88,16 @@
      under the composer. Composer block is ~64px tall. */
   --composer-clearance: calc(var(--composer-offset) + 4.5rem);
 
+  /* Floating-safe offset shared by Ask ILWIR pill, mini FABs, and any tiny
+     floating overlay so nothing stacks over primary CTAs / bottom nav.
+     Deliberate z-index bands:
+       z-40 = TopBar / BottomNav
+       z-30 = sticky page action bars
+       z-45 = floating helper pills (Ask, mini FAB) — sit above content but under modals
+       z-[120] = sheets / modal overlays */
+  --floating-safe-bottom: calc(var(--bottom-nav-h) + 0.75rem + var(--kb-inset, 0px));
+  --floating-safe-right: max(env(safe-area-inset-right, 0px), 1rem);
+
   /* On-screen keyboard height in CSS px. Updated at runtime by
      useKeyboardInset (mounted in __root). Sticky bars, FABs, and
      SafeScrollPadding all add this so focused inputs are never covered. */
