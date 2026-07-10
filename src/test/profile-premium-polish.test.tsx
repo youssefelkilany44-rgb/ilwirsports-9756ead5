@@ -37,12 +37,13 @@ describe("PlayerAvatar — level + verified overlays", () => {
     expect(getByLabelText("Level 12")).toBeTruthy();
   });
 
-  it("hides LV chip when level is null", () => {
-    const { queryByLabelText } = wrap(
-      <PlayerAvatar userId="u2" displayName="Z" size={64} level={null} noOpen />,
+  it("hides LV chip when level is not provided", () => {
+    const { container } = wrap(
+      <PlayerAvatar userId="u2" displayName="Z" size={64} noOpen />,
     );
-    expect(queryByLabelText(/^Level /)).toBeNull();
+    expect(container.querySelector('[aria-label^="Level "]')).toBeNull();
   });
+
 
 
   it("renders verified tick when verified and size >= 40", () => {
