@@ -43,7 +43,14 @@ export function XpRevealHud() {
   const toggleRm = () => setMotionMode(rmActive ? "full" : "reduce");
 
   return (
-    <div className="pointer-events-none fixed bottom-20 right-3 z-[130] flex flex-col items-end gap-2 sm:bottom-6">
+    <div
+      className="pointer-events-none fixed z-[44] flex flex-col items-start gap-2"
+      style={{
+        left: "var(--floating-safe-right, 0.75rem)",
+        bottom: "var(--floating-safe-bottom, calc(72px + env(safe-area-inset-bottom, 0px) + 0.75rem))",
+      }}
+    >
+
       <AnimatePresence>
         {showSuppression && (
           <motion.div
