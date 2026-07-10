@@ -75,6 +75,8 @@ import { callServerFnWithRetry, useServerFnDebugSnapshot } from "@/lib/serverfn-
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 import { BoostBanner } from "@/components/store/BoostBanner";
 import { BoostDetailsCard } from "@/components/store/BoostDetailsCard";
+import { CountUpStatTile } from "@/components/profile/CountUpStatTile";
+import { ViewBreakdownCTA } from "@/components/profile/ViewBreakdownCTA";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
@@ -541,30 +543,40 @@ function ProfilePage() {
 
 
 
-      <section className="mx-5 mt-4 grid grid-cols-4 gap-2">
+      <section
+        aria-label="Player stats"
+        data-testid="profile-stat-tiles"
+        className="mx-5 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"
+      >
         {[
-          { l: "Sessions", v: stats?.sessions ?? 0, tone: "emerald" as const, Icon: Calendar },
-          { l: "Hosted ✓", v: stats?.hostedValidated ?? stats?.hosted ?? 0, tone: "gold" as const, Icon: Zap },
-          { l: "MVPs", v: stats?.mvps ?? 0, tone: "gold" as const, Icon: Trophy },
-          { l: "Salah", v: stats?.prayerDays30 ?? 0, tone: "emerald" as const, Icon: Sparkles },
-        ].map(({ l, v, tone, Icon }) => (
-          <div
+          { l: "Sessions", v: stats?.sessions ?? 0, accent: "emerald" as const, Icon: Calendar },
+          { l: "Hosted ✓", v: stats?.hostedValidated ?? stats?.hosted ?? 0, accent: "gold" as const, Icon: Zap },
+          { l: "MVPs", v: stats?.mvps ?? 0, accent: "gold" as const, Icon: Trophy },
+          { l: "Salah", v: stats?.prayerDays30 ?? 0, accent: "emerald" as const, Icon: Sparkles },
+        ].map(({ l, v, accent, Icon }) => (
+          <CountUpStatTile
             key={l}
-            className={cn(
-              "rounded-2xl border bg-[var(--surface-glass)] py-3 text-center backdrop-blur-xl shadow-depth-1",
-              tone === "gold"
-                ? "border-[var(--border-active-gold)] glow-gold-sm"
-                : "border-[var(--border-active-emerald)] glow-emerald-sm",
-            )}
-          >
-            <Icon className={cn("mx-auto h-3.5 w-3.5", tone === "gold" ? "text-gold" : "text-emerald-glow")} />
-            <p className={cn("mt-1 font-display text-lg font-bold", tone === "gold" ? "text-gold" : "text-pearl")}>
-              {!mounted || isLoading ? "·" : v}
-            </p>
-            <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{l}</p>
-          </div>
+            label={l}
+            value={!mounted || isLoading ? 0 : v}
+            accent={accent}
+            icon={<Icon className="h-3.5 w-3.5" />}
+          />
         ))}
       </section>
+
+      <section className="mx-5 mt-3" data-testid="profile-view-breakdown">
+        <ViewBreakdownCTA
+          label="View breakdown"
+          hint="See your reputation, missions, and share bonuses"
+          onClick={() => {
+            if (typeof document !== "undefined") {
+              const el = document.getElementById("community-builder-breakdown");
+              el?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+          }}
+        />
+      </section>
+
 
       {/* ============ Community Builder ============ */}
       <CommunityBuilderSection
@@ -2404,7 +2416,7 @@ function CommunityBuilderSection({
 
           {/* Per-mood breakdown */}
           {!builderQ.isLoading && !hasError && (builder?.shares ?? 0) > 0 && (
-            <div className="relative mt-3">
+            <div id="community-builder-breakdown" className="relative mt-3 scroll-mt-24">
               <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">By mood</p>
               <div className="overflow-hidden rounded-xl border border-border/60">
                 <table className="w-full text-[11px]">
