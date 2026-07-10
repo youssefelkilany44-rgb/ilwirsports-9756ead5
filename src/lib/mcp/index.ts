@@ -125,5 +125,7 @@ export default defineMcp({
     adminUpdateUserProfileSupportTool,
     runAskActionTool,
     adminCheckSwHealthTool,
+    adminListNotificationCampaignsTool,
+    adminSendPromoCampaignTool,
   ]),
 });
