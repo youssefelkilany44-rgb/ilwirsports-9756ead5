@@ -13,7 +13,7 @@ type Props = {
   className?: string;
 };
 
-export function ViewBreakdownCTA({ onClick, label = "View breakdown", hint, className }: Props) {
+export function ViewBreakdownCTA({ onClick, label = "View breakdown", hint = "Tap to see how your reputation is scored", className }: Props) {
   const rm = useReducedMotion();
   return (
     <motion.button

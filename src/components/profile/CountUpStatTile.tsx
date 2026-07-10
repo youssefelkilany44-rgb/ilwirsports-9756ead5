@@ -61,20 +61,21 @@ export function CountUpStatTile({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }}
       className={cn(
-        "flex flex-col gap-1 rounded-2xl border bg-card/50 p-4 backdrop-blur-md",
+        "flex min-w-0 flex-col gap-1 overflow-hidden rounded-2xl border bg-card/50 p-3 backdrop-blur-md sm:p-4",
         ACCENTS[accent],
         className,
       )}
+      style={{ contain: "layout paint" }}
     >
-      <div className="flex items-center justify-between">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">{label}</span>
-        {icon && <span className="opacity-80">{icon}</span>}
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">{label}</span>
+        {icon && <span className="shrink-0 opacity-80">{icon}</span>}
       </div>
-      <div className="font-display text-2xl font-bold text-pearl tabular-nums">
-        {display.toLocaleString()}
-        {suffix && <span className="ml-1 text-sm font-semibold text-mist">{suffix}</span>}
+      <div className="flex items-baseline gap-1 font-display text-xl font-bold text-pearl tabular-nums sm:text-2xl">
+        <span className="inline-block min-w-[2ch] tabular-nums">{display.toLocaleString()}</span>
+        {suffix && <span className="text-xs font-semibold text-mist sm:text-sm">{suffix}</span>}
       </div>
-      {hint && <p className="text-[11px] text-mist/80">{hint}</p>}
+      {hint && <p className="truncate text-[11px] text-mist/80">{hint}</p>}
     </motion.div>
   );
 }
