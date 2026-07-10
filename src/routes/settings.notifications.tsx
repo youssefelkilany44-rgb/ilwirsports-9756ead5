@@ -58,7 +58,12 @@ type NotifKey =
   | "notif_nearby"
   | "notif_silent_prayer"
   | "notif_drops"
-  | "notif_achievements";
+  | "notif_achievements"
+  | "notif_promos"
+  | "notif_orders"
+  | "notif_deen"
+  | "notif_host_updates"
+  | "notif_referrals";
 
 type ModeKey = "notif_minimal_mode" | "notif_digest_mode";
 type AnyKey = NotifKey | ModeKey | "quiet_hours" | "digest_time";
