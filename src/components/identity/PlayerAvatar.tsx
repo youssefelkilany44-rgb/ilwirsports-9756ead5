@@ -70,8 +70,8 @@ function PlayerAvatarInner({
           height={renderW}
           quality={75}
           loading="lazy"
-          className="h-full w-full object-cover"
-          style={{ objectPosition: "50% 25%" }}
+          className="h-full w-full aspect-square shrink-0 object-cover object-center"
+          style={{ objectPosition: "50% 30%" }}
         />
       ) : (
         <span
@@ -85,9 +85,16 @@ function PlayerAvatarInner({
     </>
   );
 
+  const tierRing =
+    tier === "elite"
+      ? "ring-2 ring-gold shadow-[0_0_0_1px_rgba(212,175,55,0.35)]"
+      : tier === "pro"
+        ? "ring-2 ring-emerald-400/70"
+        : (ringClassName ?? "ring-1 ring-white/10");
+
   const base = cn(
-    "relative grid place-items-center overflow-hidden rounded-full bg-emerald-core/15",
-    ringClassName ?? "ring-1 ring-white/10",
+    "relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15",
+    tierRing,
     clickable && "cursor-pointer transition-transform active:scale-95",
     className,
   );
