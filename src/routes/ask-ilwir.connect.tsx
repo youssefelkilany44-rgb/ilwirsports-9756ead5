@@ -326,7 +326,41 @@ export function ConnectPage() {
               )}
             </div>
           </CardContent>
+          {disconnectError && (
+            <div
+              role="alert"
+              data-testid="disconnect-error"
+              className="mx-5 mb-5 rounded-md border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-100"
+            >
+              <div className="font-semibold text-red-200">Disconnect failed</div>
+              <div className="mt-1 text-red-100/90 break-words">{disconnectError}</div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleDisconnect({ retry: true })}
+                  disabled={disconnecting}
+                  className="border-red-500/40 text-red-100 hover:bg-red-500/20 h-7 text-[11px]"
+                >
+                  {disconnecting ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <RefreshCw className="w-3 h-3 mr-1" />}
+                  Retry
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setDisconnectError(null)}
+                  className="text-red-100/80 hover:text-red-100 h-7 text-[11px]"
+                >
+                  Dismiss
+                </Button>
+              </div>
+              <div className="mt-2 text-[11px] text-red-100/70">
+                Still stuck? Open ChatGPT / Claude → Connectors and remove ILWIR from there — that revokes access on the AI side.
+              </div>
+            </div>
+          )}
         </Card>
+
 
         {/* MCP URL card */}
         <Card className="mb-6 bg-black/40 border-emerald-500/20 backdrop-blur-sm">
