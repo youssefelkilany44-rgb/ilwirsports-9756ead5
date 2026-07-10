@@ -101,7 +101,7 @@ function BlockedPage() {
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <PlayerAvatar
-                    userId={r.blocked_user_id ?? null}
+                    userId={r.blocked_id ?? null}
                     avatarUrl={r.profile?.avatar_url}
                     displayName={r.profile?.display_name ?? r.profile?.username ?? "Player"}
                     size={36}

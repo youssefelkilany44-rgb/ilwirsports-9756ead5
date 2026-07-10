@@ -47,6 +47,7 @@ import {
 } from "@/lib/session-arena.functions";
 import { getArenaSportConfig, type ArenaSportConfig } from "@/lib/arena-sport-config";
 import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { brandedUrl } from "@/lib/routes";
 import { ShareLinkPreviewModal } from "@/components/share/ShareLinkPreviewModal";
 import {
