@@ -181,7 +181,14 @@ export const getCitySeoData = createServerFn({ method: "GET" })
         lng: (s as { lng: number | null }).lng ?? null,
       })),
       tournaments: (tournamentsRaw ?? []) as PublicTournamentLite[],
-      profiles: (profilesRaw ?? []) as PublicProfileLite[],
+      profiles: (profilesRaw ?? []).map((p: any): PublicProfileLite => ({
+        username: p.username,
+        display_name: p.display_name,
+        avatar_url: p.avatar_url,
+        city: p.city,
+        bio_public: p.bio_public,
+        tier: tierByUser[p.id] ?? null,
+      })),
       trendingSports: trending,
     };
   });
