@@ -66,6 +66,7 @@ function EditProfilePage() {
   const [username, setUsername] = React.useState("");
   const [bio, setBio] = React.useState("");
   const [gender, setGender] = React.useState<"male" | "female" | "">("");
+  const [phone, setPhone] = React.useState("");
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(null);
   const [pendingFile, setPendingFile] = React.useState<File | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = React.useState(false);
