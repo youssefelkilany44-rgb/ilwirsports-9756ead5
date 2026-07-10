@@ -92,6 +92,14 @@ const walkthroughSchema = z.object({
   target_id: z.string().max(128).optional(),
 });
 
+const findSessionsSchema = z.object({
+  sport: z.string().trim().max(60).optional(),
+  city: z.string().trim().max(80).optional(),
+  limit: z.number().int().min(1).max(10).default(5),
+});
+
+const profileSummarySchema = z.object({});
+
 /* ---------------------------------------------------------------------- */
 /*  Actions                                                                */
 /* ---------------------------------------------------------------------- */
