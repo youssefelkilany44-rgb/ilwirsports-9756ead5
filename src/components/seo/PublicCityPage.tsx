@@ -15,6 +15,7 @@ import { NearMeControl, useNearMe } from "@/components/seo/NearMeControl";
 import { CityDiscoveryModules } from "@/components/seo/CityDiscoveryModules";
 import { InternalLinkGraph, buildGraphHubs, type GraphItem } from "@/components/seo/InternalLinkGraph";
 import { PageLocaleSwitcher } from "@/components/seo/PageLocaleSwitcher";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import type {
   PublicClubLite,
   PublicSessionLite,
@@ -211,9 +212,13 @@ export function PublicCityPage(props: Props) {
                     params={{ handle: p.username }}
                     className="inline-flex items-center gap-2 rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-[12px] text-pearl backdrop-blur-md transition hover:border-gold/40"
                   >
-                    {p.avatar_url ? (
-                      <img src={p.avatar_url} alt="" className="h-5 w-5 rounded-full object-cover" loading="lazy" />
-                    ) : null}
+                    <PlayerAvatar
+                      userId={null}
+                      avatarUrl={p.avatar_url}
+                      displayName={p.username}
+                      size={20}
+                      noOpen
+                    />
                     <span className="font-medium">@{p.username}</span>
                   </Link>
                 </li>

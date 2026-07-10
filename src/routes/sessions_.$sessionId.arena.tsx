@@ -2941,13 +2941,13 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
               style={mvpHalo ? { boxShadow: `inset 0 0 0 1px ${accent}33` } : undefined}
               aria-label={`Pick ${p.display_name ?? "player"}`}
             >
-              {p.avatar_url ? (
-                <img src={p.avatar_url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
-              ) : (
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 font-bold">
-                  {(p.display_name ?? "?")[0]?.toUpperCase()}
-                </span>
-              )}
+              <PlayerAvatar
+                userId={p.user_id}
+                avatarUrl={p.avatar_url}
+                displayName={p.display_name ?? "Player"}
+                size={36}
+                noOpen
+              />
               <span className="truncate text-sm font-semibold">{p.display_name ?? "Player"}</span>
             </button>
           ))}
