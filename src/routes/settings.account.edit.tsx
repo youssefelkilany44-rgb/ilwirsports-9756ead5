@@ -415,22 +415,49 @@ function EditProfilePage() {
               </Field>
             </motion.section>
 
-            <motion.button
-              type="button"
-              onClick={onSave}
-              disabled={!canSave}
-              whileTap={{ scale: 0.985 }}
-              className={cn(
-                "mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition",
-                !canSave && "opacity-50",
-              )}
-            >
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-              {saving ? "Saving" : "Save changes"}
-            </motion.button>
+            {/* Contact status cards — email + phone verification */}
+            <section className="mt-5 grid gap-3 sm:grid-cols-2">
+              <ContactStatusCard
+                icon={<Mail className="h-4 w-4" />}
+                label="Email"
+                value={contact.email ?? "Not set"}
+                verified={contact.emailConfirmed}
+              />
+              <ContactStatusCard
+                icon={<Phone className="h-4 w-4" />}
+                label="Phone"
+                value={contact.phone ?? "Not set"}
+                verified={contact.phoneConfirmed}
+              />
+            </section>
+
+            {/* spacer so content never hides under sticky save */}
+            <div aria-hidden className="h-24" />
           </>
         )}
       </main>
+
+      {/* Sticky, safe-area-aware save bar — never overlapped by pill or nav */}
+      {!isLoading && profile && (
+        <div
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/92 px-5 pt-3 backdrop-blur-md"
+          style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}
+        >
+          <motion.button
+            type="button"
+            onClick={onSave}
+            disabled={!canSave}
+            whileTap={{ scale: 0.985 }}
+            className={cn(
+              "flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition",
+              !canSave && "opacity-50",
+            )}
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+            {saving ? "Saving" : "Save changes"}
+          </motion.button>
+        </div>
+      )}
 
       <AvatarCropModal
         file={pendingFile}
