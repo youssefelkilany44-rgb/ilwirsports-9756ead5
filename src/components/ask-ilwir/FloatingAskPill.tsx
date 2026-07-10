@@ -294,11 +294,13 @@ function FloatingAskPillInner() {
         const list = window.speechSynthesis.getVoices() ?? [];
         setVoices(list);
         if (!voiceURI && list.length) {
-          const preferred = list.find((v) => /en-MY/i.test(v.lang))
-            ?? list.find((v) => /en-GB/i.test(v.lang))
-            ?? list.find((v) => /en-US/i.test(v.lang))
-            ?? list.find((v) => /^en/i.test(v.lang))
-            ?? list[0];
+          const prefs = voicePrefsFor(locale);
+          let preferred: SpeechSynthesisVoice | undefined;
+          for (const rx of prefs) {
+            preferred = list.find((v) => rx.test(v.lang));
+            if (preferred) break;
+          }
+          preferred = preferred ?? list[0];
           setVoiceURI(preferred?.voiceURI ?? null);
         }
       } catch (err) { logCompanion("voices_load_failed", { error: String(err) }); }
