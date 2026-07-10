@@ -19,10 +19,14 @@
  */
 import * as React from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { MessageCircle, Mic, MicOff, Send, X, Volume2, VolumeX, AlertTriangle, ExternalLink } from "lucide-react";
+import {
+  MessageCircle, Mic, MicOff, Send, X, Volume2, VolumeX,
+  AlertTriangle, ExternalLink, Languages, Maximize2, Minimize2,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
-import { LOCALE_TO_BCP47, voicePrefsFor, recognizerLangFor } from "@/lib/ask-ilwir/voice-locale";
+import { useI18n, LOCALES, LOCALE_META, type Locale } from "@/lib/i18n";
+import { LOCALE_TO_BCP47, recognizerLangFor, pickBestVoice } from "@/lib/ask-ilwir/voice-locale";
+
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
 const HIDDEN_PREFIXES = [
@@ -212,6 +216,14 @@ const PROMPTS_BY_MODE: Record<Mode, string[]> = {
 
 const SEEN_KEY = "ilwir:ask_pill_seen_v1";
 const DISMISS_KEY = "ilwir:ask_pill_dismissed_v1";
+const PREFS_KEY = "ilwir:ask_pill_prefs_v1";
+
+type PersistedPrefs = {
+  chatLocale?: Locale | null;
+  voiceURI?: string | null;
+  speakOn?: boolean;
+  expanded?: boolean;
+};
 
 function readSession(key: string): boolean {
   if (!isBrowser()) return false;
@@ -224,6 +236,19 @@ function writeSession(key: string, val: boolean): void {
     else window.sessionStorage.removeItem(key);
   } catch { /* noop */ }
 }
+function readPrefs(): PersistedPrefs {
+  if (!isBrowser()) return {};
+  try { return JSON.parse(window.localStorage.getItem(PREFS_KEY) || "{}") as PersistedPrefs; }
+  catch { return {}; }
+}
+function writePrefs(patch: PersistedPrefs): void {
+  if (!isBrowser()) return;
+  try {
+    const merged = { ...readPrefs(), ...patch };
+    window.localStorage.setItem(PREFS_KEY, JSON.stringify(merged));
+  } catch { /* noop */ }
+}
+
 
 /* --------------------------------- Inner impl --------------------------------- */
 
@@ -245,17 +270,40 @@ function FloatingAskPillInner() {
   const [pulseOnce, setPulseOnce] = React.useState(false);
   const [voices, setVoices] = React.useState<SpeechSynthesisVoice[]>([]);
   const [voiceURI, setVoiceURI] = React.useState<string | null>(null);
+  const [chatLocale, setChatLocaleState] = React.useState<Locale | null>(null);
+  const [expanded, setExpanded] = React.useState(false);
+  const [showLangMenu, setShowLangMenu] = React.useState(false);
   const recRef = React.useRef<any>(null);
+
 
   const RecognitionCtor = React.useMemo(() => (hydrated ? detectSpeechRecognition() : null), [hydrated]);
   const synthesisAvailable = React.useMemo(() => (hydrated ? detectSpeechSynthesis() : false), [hydrated]);
   const prefersReducedMotion = useReducedMotion();
   const { locale } = useI18n();
 
-  // Hydrate session-persisted state.
+  // Effective locale for voice/recognizer: chat override wins, else app locale.
+
+  const effectiveLocale: Locale = (chatLocale ?? locale) as Locale;
+
+  const setChatLocale = React.useCallback((next: Locale | null) => {
+    setChatLocaleState(next);
+    writePrefs({ chatLocale: next });
+    setVoiceURI(null); // force voice re-selection for the new language
+    writePrefs({ voiceURI: null });
+    logCompanion("chat_locale_changed", { chatLocale: next, appLocale: locale });
+  }, [locale]);
+
+  // Hydrate session + persisted prefs.
   React.useEffect(() => {
     if (!hydrated) return;
     setDismissed(readSession(DISMISS_KEY));
+    const prefs = readPrefs();
+    if (prefs.chatLocale && (LOCALES as readonly string[]).includes(prefs.chatLocale)) {
+      setChatLocaleState(prefs.chatLocale);
+    }
+    if (typeof prefs.speakOn === "boolean") setSpeakOn(prefs.speakOn);
+    if (typeof prefs.expanded === "boolean") setExpanded(prefs.expanded);
+    if (prefs.voiceURI) setVoiceURI(prefs.voiceURI);
     if (!readSession(SEEN_KEY)) {
       setPulseOnce(true);
       writeSession(SEEN_KEY, true);
@@ -272,29 +320,22 @@ function FloatingAskPillInner() {
         const list = window.speechSynthesis.getVoices() ?? [];
         setVoices(list);
         if (!voiceURI && list.length) {
-          const prefs = voicePrefsFor(locale);
-          let preferred: SpeechSynthesisVoice | undefined;
-          for (const rx of prefs) {
-            preferred = list.find((v) => rx.test(v.lang));
-            if (preferred) break;
-          }
-          preferred = preferred ?? list[0];
+          const preferred = pickBestVoice(list, effectiveLocale) ?? list[0];
           setVoiceURI(preferred?.voiceURI ?? null);
         }
       } catch (err) { logCompanion("voices_load_failed", { error: String(err) }); }
     };
     load();
-    try {
-      window.speechSynthesis.onvoiceschanged = load;
-    } catch { /* noop */ }
+    try { window.speechSynthesis.onvoiceschanged = load; } catch { /* noop */ }
     return () => {
       try { window.speechSynthesis.onvoiceschanged = null as any; } catch { /* noop */ }
     };
-  }, [hydrated, synthesisAvailable, voiceURI, locale]);
+  }, [hydrated, synthesisAvailable, voiceURI, effectiveLocale]);
 
-  // When the app locale changes, forget the current voice pick so the loader
-  // above re-selects a voice that matches the new language.
-  React.useEffect(() => { setVoiceURI(null); /* re-select on next voices load */ }, [locale]);
+  // When the app locale changes (and no manual chat override), forget the
+  // current voice pick so it re-selects for the new language.
+  React.useEffect(() => { if (!chatLocale) setVoiceURI(null); }, [locale, chatLocale]);
+
 
   // Re-mute voice when reduced-motion turns ON mid-session.
   React.useEffect(() => {
@@ -468,10 +509,11 @@ function FloatingAskPillInner() {
       return;
     }
     try {
-      rec.lang = recognizerLangFor(locale, navigator?.language);
+      rec.lang = recognizerLangFor(effectiveLocale, navigator?.language);
       rec.interimResults = false;
       rec.maxAlternatives = 1;
     } catch { /* noop */ }
+
     rec.onresult = (e: any) => {
       try {
         const heard = e?.results?.[0]?.[0]?.transcript ?? "";
@@ -498,7 +540,7 @@ function FloatingAskPillInner() {
       setStatusNote("Couldn't start voice input.");
       logCompanion("recognition_start_failed", { error: String(err) });
     }
-  }, [RecognitionCtor, listening, send, locale]);
+  }, [RecognitionCtor, listening, send, effectiveLocale]);
 
   React.useEffect(() => {
     return () => {
@@ -515,10 +557,11 @@ function FloatingAskPillInner() {
   if (dismissed && !open) return null;
 
   const promptsForMode = PROMPTS_BY_MODE[mode];
-  const localeBase = (LOCALE_TO_BCP47[locale] || "en").split("-")[0];
-  const usableVoices = voices.filter((v) => new RegExp(`^${localeBase}`, "i").test(v.lang));
+  const effLocaleBase = (LOCALE_TO_BCP47[effectiveLocale] || "en").split("-")[0];
+  const usableVoices = voices.filter((v) => new RegExp(`^${effLocaleBase}`, "i").test(v.lang));
   const showVoicePicker = speakOn && usableVoices.length > 1;
   const noGoodVoice = synthesisAvailable && hydrated && voices.length === 0;
+
 
   return (
     <>
@@ -553,20 +596,36 @@ function FloatingAskPillInner() {
             aria-label="Ask ILWIR companion"
             className="pointer-events-auto flex w-full max-w-md flex-col rounded-t-3xl border border-emerald-400/25 bg-neutral-950/95 text-white shadow-2xl"
             style={{
-              maxHeight: "62dvh",
+              maxHeight: expanded ? "95dvh" : "62dvh",
+              transition: "max-height 240ms ease",
               marginBottom: "calc(var(--bottom-nav-h, 0px) + env(safe-area-inset-bottom, 0px))",
               paddingBottom: "max(env(safe-area-inset-bottom, 0px), 0.5rem)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Drag handle */}
+            <button
+              type="button"
+              onClick={() => {
+                const next = !expanded;
+                setExpanded(next);
+                writePrefs({ expanded: next });
+              }}
+              aria-label={expanded ? "Collapse" : "Expand"}
+              className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-white/25 hover:bg-white/40"
+            />
+
             {/* Header */}
-            <div className="flex items-start justify-between gap-2 px-4 pt-4">
+            <div className="flex items-start justify-between gap-2 px-3 pt-3 sm:px-4 sm:pt-4">
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-300/90">Companion</p>
                 <h2 className="font-display text-lg font-bold leading-tight">Ask ILWIR</h2>
-                <p className="mt-0.5 text-[11px] text-white/60">Find the session. Show up ready. Earn it.</p>
+                <p className="mt-0.5 text-[11px] text-white/60 truncate">
+                  {LOCALE_META[effectiveLocale].flag} {LOCALE_META[effectiveLocale].native}
+                  {chatLocale ? " · custom" : ""}
+                </p>
               </div>
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-0.5">
                 {speakOn && speaking && (
                   prefersReducedMotion ? (
                     <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">Speaking</span>
@@ -581,9 +640,24 @@ function FloatingAskPillInner() {
                 )}
                 <button
                   type="button"
+                  onClick={() => setShowLangMenu((v) => !v)}
+                  aria-label="Change language"
+                  aria-expanded={showLangMenu}
+                  title="Change chat language"
+                  className={cn(
+                    "rounded-full p-2 text-white/70 hover:bg-white/10",
+                    showLangMenu && "bg-white/10 text-white",
+                  )}
+                >
+                  <Languages className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
-                    setSpeakOn((v) => !v);
-                    if (prefersReducedMotion && !speakOn) {
+                    const next = !speakOn;
+                    setSpeakOn(next);
+                    writePrefs({ speakOn: next });
+                    if (prefersReducedMotion && next) {
                       setStatusNote("Reduced motion is on — voice enabled just for this session.");
                       logCompanion("voice_opt_in_reduced_motion");
                     }
@@ -603,6 +677,18 @@ function FloatingAskPillInner() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => {
+                    const next = !expanded;
+                    setExpanded(next);
+                    writePrefs({ expanded: next });
+                  }}
+                  aria-label={expanded ? "Collapse companion" : "Expand companion"}
+                  className="hidden rounded-full p-2 text-white/70 hover:bg-white/10 sm:inline-flex"
+                >
+                  {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setOpen(false)}
                   aria-label="Close"
                   className="rounded-full p-2 text-white/70 hover:bg-white/10"
@@ -611,6 +697,41 @@ function FloatingAskPillInner() {
                 </button>
               </div>
             </div>
+
+            {/* Language menu */}
+            {showLangMenu && (
+              <div className="mx-3 mt-2 rounded-2xl border border-white/10 bg-white/[0.04] p-2 sm:mx-4">
+                <p className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-white/50">
+                  Chat language {chatLocale ? "(override)" : `(follows app · ${LOCALE_META[locale].native})`}
+                </p>
+                <div className="grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => { setChatLocale(null); setShowLangMenu(false); }}
+                    className={cn(
+                      "rounded-lg px-2 py-1.5 text-left text-[12px] font-medium transition",
+                      !chatLocale ? "bg-emerald-500/20 text-emerald-100" : "text-white/80 hover:bg-white/10",
+                    )}
+                  >
+                    Auto ({LOCALE_META[locale].flag})
+                  </button>
+                  {LOCALES.map((lc) => (
+                    <button
+                      key={lc}
+                      type="button"
+                      onClick={() => { setChatLocale(lc); setShowLangMenu(false); }}
+                      className={cn(
+                        "rounded-lg px-2 py-1.5 text-left text-[12px] font-medium transition",
+                        chatLocale === lc ? "bg-emerald-500/20 text-emerald-100" : "text-white/80 hover:bg-white/10",
+                      )}
+                    >
+                      {LOCALE_META[lc].flag} {LOCALE_META[lc].native}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
 
             {/* Mode chips */}
             <div className="flex gap-1.5 overflow-x-auto px-4 pt-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -637,7 +758,7 @@ function FloatingAskPillInner() {
                 <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-white/50">Voice</label>
                 <select
                   value={voiceURI ?? ""}
-                  onChange={(e) => setVoiceURI(e.target.value || null)}
+                  onChange={(e) => { const v = e.target.value || null; setVoiceURI(v); writePrefs({ voiceURI: v }); }}
                   className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-white"
                 >
                   {usableVoices.map((v) => (
