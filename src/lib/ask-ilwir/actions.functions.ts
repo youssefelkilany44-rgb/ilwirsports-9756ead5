@@ -25,7 +25,7 @@ export const runAskActionFn = createServerFn({ method: "POST" })
       appOrigin: origin,
     });
     // Serialize through JSON to satisfy TanStack's structural return type.
-    return JSON.parse(JSON.stringify(result)) as Record<string, unknown>;
+    return JSON.parse(JSON.stringify(result)) as Record<string, {}>;
   });
 
 export const listAskActionsFn = createServerFn({ method: "GET" }).handler(async () => {
