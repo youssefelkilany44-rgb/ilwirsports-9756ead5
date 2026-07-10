@@ -269,8 +269,8 @@ export function AvatarCropModal({
               </button>
             </div>
 
-            <p className="mt-2 text-center text-[11px] text-mist">
-              Drag to reposition · pinch / slider to zoom
+            <p className="mt-2 text-center text-[11px] leading-relaxed text-mist">
+              Only the <span className="font-semibold text-emerald-glow">bright circle</span> becomes your avatar. Drag to reposition · slider to zoom.
             </p>
 
             {/* Live preview row — how it renders everywhere */}
