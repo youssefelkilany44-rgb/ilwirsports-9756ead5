@@ -68,7 +68,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
-      <FloatingAskPill />
+      <ClientOnly fallback={null}>
+        <Suspense fallback={null}>
+          <FloatingAskPill />
+        </Suspense>
+      </ClientOnly>
     </div>
   );
 }
