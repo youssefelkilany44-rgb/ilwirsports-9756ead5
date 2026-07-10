@@ -300,6 +300,7 @@ import { Route as AdminNotificationsSwFailuresRouteImport } from './routes/admin
 import { Route as AdminNotificationsMonitoringRouteImport } from './routes/admin.notifications.monitoring'
 import { Route as AdminNotificationsDeepLinkTesterRouteImport } from './routes/admin.notifications.deep-link-tester'
 import { Route as AdminNotificationsCampaignsRouteImport } from './routes/admin.notifications.campaigns'
+import { Route as AdminNotificationsAuditRouteImport } from './routes/admin.notifications.audit'
 import { Route as AdminLeaguesLeagueIdRouteImport } from './routes/admin.leagues.$leagueId'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminFlexDisputesMatchIdRouteImport } from './routes/admin.flex-disputes.$matchId'
@@ -357,6 +358,7 @@ import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminStoreAuditEventsProductIdRouteImport } from './routes/admin.store.audit-events.$productId'
+import { Route as AdminNotificationsCampaignsStatusRouteImport } from './routes/admin.notifications.campaigns.status'
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
 import { Route as TabsProductSlugReviewsRouteImport } from './routes/_tabs.product.$slug.reviews'
 import { Route as AuthenticatedMeOrganizingPayoutsRouteImport } from './routes/_authenticated/me.organizing.payouts'
@@ -1861,6 +1863,11 @@ const AdminNotificationsCampaignsRoute =
     path: '/campaigns',
     getParentRoute: () => AdminNotificationsRoute,
   } as any)
+const AdminNotificationsAuditRoute = AdminNotificationsAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminNotificationsRoute,
+} as any)
 const AdminLeaguesLeagueIdRoute = AdminLeaguesLeagueIdRouteImport.update({
   id: '/$leagueId',
   path: '/$leagueId',
@@ -2186,6 +2193,12 @@ const AdminStoreAuditEventsProductIdRoute =
     path: '/audit-events/$productId',
     getParentRoute: () => AdminStoreRoute,
   } as any)
+const AdminNotificationsCampaignsStatusRoute =
+  AdminNotificationsCampaignsStatusRouteImport.update({
+    id: '/status',
+    path: '/status',
+    getParentRoute: () => AdminNotificationsCampaignsRoute,
+  } as any)
 const AdminNotificationsCampaignsCampaignIdRoute =
   AdminNotificationsCampaignsCampaignIdRouteImport.update({
     id: '/$campaignId',
@@ -2503,6 +2516,7 @@ export interface FileRoutesByFullPath {
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
+  '/admin/notifications/audit': typeof AdminNotificationsAuditRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
@@ -2578,6 +2592,7 @@ export interface FileRoutesByFullPath {
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
+  '/admin/notifications/campaigns/status': typeof AdminNotificationsCampaignsStatusRoute
   '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -2862,6 +2877,7 @@ export interface FileRoutesByTo {
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
+  '/admin/notifications/audit': typeof AdminNotificationsAuditRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
@@ -2936,6 +2952,7 @@ export interface FileRoutesByTo {
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
+  '/admin/notifications/campaigns/status': typeof AdminNotificationsCampaignsStatusRoute
   '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -3226,6 +3243,7 @@ export interface FileRoutesById {
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
+  '/admin/notifications/audit': typeof AdminNotificationsAuditRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
@@ -3301,6 +3319,7 @@ export interface FileRoutesById {
   '/_authenticated/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/_tabs/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
+  '/admin/notifications/campaigns/status': typeof AdminNotificationsCampaignsStatusRoute
   '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -3590,6 +3609,7 @@ export interface FileRouteTypes {
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
+    | '/admin/notifications/audit'
     | '/admin/notifications/campaigns'
     | '/admin/notifications/deep-link-tester'
     | '/admin/notifications/monitoring'
@@ -3665,6 +3685,7 @@ export interface FileRouteTypes {
     | '/me/organizing/payouts'
     | '/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
+    | '/admin/notifications/campaigns/status'
     | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -3949,6 +3970,7 @@ export interface FileRouteTypes {
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
+    | '/admin/notifications/audit'
     | '/admin/notifications/campaigns'
     | '/admin/notifications/deep-link-tester'
     | '/admin/notifications/monitoring'
@@ -4023,6 +4045,7 @@ export interface FileRouteTypes {
     | '/me/organizing/payouts'
     | '/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
+    | '/admin/notifications/campaigns/status'
     | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -4312,6 +4335,7 @@ export interface FileRouteTypes {
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
+    | '/admin/notifications/audit'
     | '/admin/notifications/campaigns'
     | '/admin/notifications/deep-link-tester'
     | '/admin/notifications/monitoring'
@@ -4387,6 +4411,7 @@ export interface FileRouteTypes {
     | '/_authenticated/me/organizing/payouts'
     | '/_tabs/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
+    | '/admin/notifications/campaigns/status'
     | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -6653,6 +6678,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminNotificationsCampaignsRouteImport
       parentRoute: typeof AdminNotificationsRoute
     }
+    '/admin/notifications/audit': {
+      id: '/admin/notifications/audit'
+      path: '/audit'
+      fullPath: '/admin/notifications/audit'
+      preLoaderRoute: typeof AdminNotificationsAuditRouteImport
+      parentRoute: typeof AdminNotificationsRoute
+    }
     '/admin/leagues/$leagueId': {
       id: '/admin/leagues/$leagueId'
       path: '/$leagueId'
@@ -7052,6 +7084,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoreAuditEventsProductIdRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/notifications/campaigns/status': {
+      id: '/admin/notifications/campaigns/status'
+      path: '/status'
+      fullPath: '/admin/notifications/campaigns/status'
+      preLoaderRoute: typeof AdminNotificationsCampaignsStatusRouteImport
+      parentRoute: typeof AdminNotificationsCampaignsRoute
+    }
     '/admin/notifications/campaigns/$campaignId': {
       id: '/admin/notifications/campaigns/$campaignId'
       path: '/$campaignId'
@@ -7285,12 +7324,15 @@ const AdminLeaguesRouteWithChildren = AdminLeaguesRoute._addFileChildren(
 
 interface AdminNotificationsCampaignsRouteChildren {
   AdminNotificationsCampaignsCampaignIdRoute: typeof AdminNotificationsCampaignsCampaignIdRoute
+  AdminNotificationsCampaignsStatusRoute: typeof AdminNotificationsCampaignsStatusRoute
 }
 
 const AdminNotificationsCampaignsRouteChildren: AdminNotificationsCampaignsRouteChildren =
   {
     AdminNotificationsCampaignsCampaignIdRoute:
       AdminNotificationsCampaignsCampaignIdRoute,
+    AdminNotificationsCampaignsStatusRoute:
+      AdminNotificationsCampaignsStatusRoute,
   }
 
 const AdminNotificationsCampaignsRouteWithChildren =
@@ -7299,6 +7341,7 @@ const AdminNotificationsCampaignsRouteWithChildren =
   )
 
 interface AdminNotificationsRouteChildren {
+  AdminNotificationsAuditRoute: typeof AdminNotificationsAuditRoute
   AdminNotificationsCampaignsRoute: typeof AdminNotificationsCampaignsRouteWithChildren
   AdminNotificationsDeepLinkTesterRoute: typeof AdminNotificationsDeepLinkTesterRoute
   AdminNotificationsMonitoringRoute: typeof AdminNotificationsMonitoringRoute
@@ -7306,6 +7349,7 @@ interface AdminNotificationsRouteChildren {
 }
 
 const AdminNotificationsRouteChildren: AdminNotificationsRouteChildren = {
+  AdminNotificationsAuditRoute: AdminNotificationsAuditRoute,
   AdminNotificationsCampaignsRoute:
     AdminNotificationsCampaignsRouteWithChildren,
   AdminNotificationsDeepLinkTesterRoute: AdminNotificationsDeepLinkTesterRoute,
