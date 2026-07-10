@@ -15,6 +15,7 @@ import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 import { cn } from "@/lib/utils";
 import { BackButton } from "@/components/navigation/BackButton";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { PHONE_E164_RE, normalizePhoneInput } from "@/lib/phone-input";
 
 export const Route = createFileRoute("/settings/account/edit")({
   beforeLoad: () => requireAuthClient(),
