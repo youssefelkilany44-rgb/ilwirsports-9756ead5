@@ -49,7 +49,7 @@ export function RootShell({
       suppressHydrationWarning
     >
       <head>{headContent === undefined ? <HeadContent /> : headContent}</head>
-      <body>
+      <body suppressHydrationWarning>
         {children}
         {scripts === undefined ? <Scripts /> : scripts}
       </body>
