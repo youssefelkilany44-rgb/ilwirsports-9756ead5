@@ -8,9 +8,13 @@
  * link so users can always return to where they invoked Ask ILWIR.
  */
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Loader2, Sparkles, AlertTriangle } from "lucide-react";
 import { getGuide, isWalkthroughId } from "@/lib/ask-ilwir/walkthrough-guides";
+import {
+  LOADING_TIMEOUT_MS,
+  reportWalkthroughEvent,
+} from "@/lib/ask-ilwir/walkthrough-telemetry";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/deep/walkthrough/$id")({
@@ -23,6 +27,13 @@ export const Route = createFileRoute("/deep/walkthrough/$id")({
 });
 
 function WalkthroughError({ error, reset }: { error: Error; reset: () => void }) {
+  useEffect(() => {
+    reportWalkthroughEvent({
+      event: "fetch_failed",
+      id: "",
+      extra: { message: error.message },
+    });
+  }, [error.message]);
   return (
     <main className="mx-auto max-w-md p-6 text-center" role="alert" aria-live="assertive">
       <AlertTriangle className="mx-auto h-6 w-6 text-amber-400" aria-hidden />
@@ -30,7 +41,10 @@ function WalkthroughError({ error, reset }: { error: Error; reset: () => void })
       <p className="mt-2 text-sm text-mist">{error.message || "Something went wrong."}</p>
       <button
         type="button"
-        onClick={reset}
+        onClick={() => {
+          reportWalkthroughEvent({ event: "cta_retry", id: "", extra: { source: "error" } });
+          reset();
+        }}
         className="mt-6 inline-flex items-center gap-1 rounded-full bg-emerald-glow px-4 py-2 text-xs font-bold uppercase tracking-[0.2em] text-onyx"
       >
         Try again
@@ -71,9 +85,15 @@ export function WalkthroughView({
   const guide = getGuide(id, locale);
   const valid = isWalkthroughId(id);
   const [navigating, setNavigating] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!valid || typeof window === "undefined") return;
+    if (!valid) {
+      reportWalkthroughEvent({ event: "unknown_target", id, target, from, locale: String(locale) });
+      return;
+    }
+    if (typeof window === "undefined") return;
     try {
       window.sessionStorage.setItem(
         `ilwir:walkthrough:${id}`,
@@ -82,7 +102,11 @@ export function WalkthroughView({
     } catch {
       /* noop */
     }
-  }, [id, target, from, valid]);
+  }, [id, target, from, valid, locale]);
+
+  useEffect(() => () => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+  }, []);
 
   const goBack = () => {
     if (from) {
@@ -96,9 +120,41 @@ export function WalkthroughView({
     }
   };
 
+  const handleCtaClick = () => {
+    const retry = timedOut;
+    setNavigating(true);
+    setTimedOut(false);
+    reportWalkthroughEvent({
+      event: retry ? "cta_retry" : "cta_click",
+      id,
+      target,
+      from,
+      locale: String(locale),
+      extra: { to: guide?.destination.to },
+    });
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => {
+      setNavigating(false);
+      setTimedOut(true);
+      reportWalkthroughEvent({
+        event: "cta_timeout",
+        id,
+        target,
+        from,
+        locale: String(locale),
+        extra: { to: guide?.destination.to, timeoutMs: LOADING_TIMEOUT_MS },
+      });
+    }, LOADING_TIMEOUT_MS);
+  };
+
   if (!guide) {
     return (
-      <main className="mx-auto max-w-md p-6 text-center" data-testid="walkthrough-empty">
+      <main
+        className="mx-auto max-w-md p-6 text-center"
+        data-testid="walkthrough-empty"
+        role="status"
+        aria-live="polite"
+      >
         <h1 className="font-display text-xl font-bold text-pearl">Guide not found</h1>
         <p className="mt-2 text-sm text-mist">We couldn't find a walkthrough named "{id}".</p>
         <div className="mt-6 flex items-center justify-center gap-2">
@@ -151,8 +207,9 @@ export function WalkthroughView({
 
         <Link
           to={guide.destination.to as never}
-          onClick={() => setNavigating(true)}
+          onClick={handleCtaClick}
           aria-busy={navigating}
+          aria-live="polite"
           className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-glow px-5 py-3 text-xs font-bold uppercase tracking-[0.2em] text-onyx transition hover:bg-emerald-glow/90 disabled:opacity-70"
           data-testid="walkthrough-cta"
         >
@@ -166,6 +223,17 @@ export function WalkthroughView({
             </>
           )}
         </Link>
+
+        {timedOut && (
+          <p
+            role="alert"
+            aria-live="assertive"
+            data-testid="walkthrough-cta-timeout"
+            className="mt-3 text-center text-[11px] text-amber-300"
+          >
+            Still loading… tap again to retry.
+          </p>
+        )}
 
         <p className="mt-3 text-center text-[11px] text-mist">
           You can re-open this guide any time from the Ask ILWIR pill.
