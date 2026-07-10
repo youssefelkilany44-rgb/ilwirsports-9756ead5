@@ -238,6 +238,8 @@ function FloatingAskPillInner() {
   const [speaking, setSpeaking] = React.useState(false);
   const [mode, setMode] = React.useState<Mode>("session");
   const [statusNote, setStatusNote] = React.useState<string | null>(null);
+  const [pending, setPending] = React.useState(false);
+  const [errorNote, setErrorNote] = React.useState<string | null>(null);
   const [pulseOnce, setPulseOnce] = React.useState(false);
   const [voices, setVoices] = React.useState<SpeechSynthesisVoice[]>([]);
   const [voiceURI, setVoiceURI] = React.useState<string | null>(null);
@@ -334,18 +336,43 @@ function FloatingAskPillInner() {
     return "I'm your ILWIR companion. Try: 'Find a session', 'How do I check in?', or 'What's my profile status?'.";
   }, []);
 
-  const send = React.useCallback((text: string) => {
+  const send = React.useCallback(async (text: string) => {
     const clean = text.trim();
-    if (!clean) return;
-    const answer = reply(clean);
-    setMessages((m) => [
-      ...m,
-      { id: safeUuid(), role: "user", text: clean },
-      { id: safeUuid(), role: "assistant", text: answer },
-    ]);
+    if (!clean || pending) return;
+    const userMsg: Msg = { id: safeUuid(), role: "user", text: clean };
+    setMessages((m) => [...m, userMsg]);
     setInput("");
+    setErrorNote(null);
+    setPending(true);
+    let answer = reply(clean);
+    try {
+      const p = clean.toLowerCase();
+      const wantsTour = /(walk|guide|tour|show me|how do i)/.test(p);
+      if (wantsTour) {
+        const target: "profile" | "sessions" | "store" | "deen" =
+          p.includes("store") || p.includes("boost") ? "store"
+          : p.includes("prayer") || p.includes("mosque") || p.includes("qibla") ? "deen"
+          : p.includes("profile") || p.includes("phone") ? "profile"
+          : "sessions";
+        const mod = await import("@/lib/ask-ilwir/actions.functions");
+        const res: any = await mod.runAskActionFn({
+          data: { action: "start_walkthrough", input: { walkthrough_id: target } },
+        });
+        if (res?.ok && res?.deep_link) {
+          answer = `Opening the ${target} walkthrough — tap here: ${res.deep_link}`;
+        } else if (res?.message) {
+          answer = res.message;
+        }
+      }
+    } catch (err) {
+      logCompanion("send_failed", { error: String(err) });
+      setErrorNote("Couldn't reach ILWIR right now — showing a quick answer instead.");
+    } finally {
+      setPending(false);
+    }
+    setMessages((m) => [...m, { id: safeUuid(), role: "assistant", text: answer }]);
     speak(answer);
-  }, [reply, speak]);
+  }, [reply, speak, pending]);
 
   const toggleMic = React.useCallback(async () => {
     setStatusNote(null);
@@ -568,6 +595,17 @@ function FloatingAskPillInner() {
                 {statusNote}
               </div>
             )}
+            {errorNote && (
+              <div role="alert" aria-live="assertive" className="mx-4 mt-2 flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-[11px] text-red-200">
+                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+                <span>{errorNote}</span>
+              </div>
+            )}
+            {pending && (
+              <div role="status" aria-live="polite" className="mx-4 mt-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200">
+                Thinking…
+              </div>
+            )}
 
             {/* Body */}
             <div className="flex-1 overflow-y-auto px-4 pt-3">
@@ -582,8 +620,9 @@ function FloatingAskPillInner() {
                         <button
                           key={s}
                           type="button"
-                          onClick={() => send(s)}
-                          className="rounded-xl border border-white/10 bg-neutral-900/60 px-3 py-2 text-left text-[12px] font-medium text-white/90 transition hover:border-emerald-400/50 hover:bg-emerald-500/10"
+                          onClick={() => { void send(s); }}
+                          disabled={pending}
+                          className="rounded-xl border border-white/10 bg-neutral-900/60 px-3 py-2 text-left text-[12px] font-medium text-white/90 transition hover:border-emerald-400/50 hover:bg-emerald-500/10 disabled:opacity-50"
                         >
                           {s}
                         </button>
@@ -613,7 +652,7 @@ function FloatingAskPillInner() {
             {/* Composer */}
             <form
               className="flex items-center gap-2 px-4 pb-2 pt-3"
-              onSubmit={(e) => { e.preventDefault(); send(input); }}
+              onSubmit={(e) => { e.preventDefault(); void send(input); }}
             >
               <button
                 type="button"
@@ -638,7 +677,8 @@ function FloatingAskPillInner() {
               <button
                 type="submit"
                 aria-label="Send"
-                disabled={!input.trim()}
+                disabled={!input.trim() || pending}
+                aria-busy={pending}
                 className="rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 p-2.5 text-white shadow-md shadow-emerald-950/40 disabled:opacity-40"
               >
                 <Send className="h-4 w-4" />
