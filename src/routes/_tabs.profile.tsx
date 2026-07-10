@@ -393,6 +393,16 @@ function ProfilePage() {
                   @{profile?.username ?? "ilwir"}
                   {profile?.location ? ` · ${profile.location}` : ""}
                 </p>
+                {user?.phone && (
+                  <Link
+                    to="/settings/account/edit"
+                    className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-glow/30 bg-background/40 px-2 py-0.5 font-mono text-[10px] tracking-wide text-emerald-glow/90 hover:border-emerald-glow/60"
+                    aria-label="Edit phone number"
+                  >
+                    <ShieldCheck className="h-3 w-3" />
+                    +{user.phone}
+                  </Link>
+                )}
                 <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/40 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
                   <Sparkles className="h-3 w-3" /> {id?.tier.name ?? "Rookie"}
                 </p>
