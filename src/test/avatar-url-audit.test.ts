@@ -22,6 +22,7 @@ const KNOWN_EXCEPTIONS = [
   "src/routes/sessions.map.tsx",                    // map marker DOM
   "src/components/sessions/SessionWrapupCard.tsx",  // stylized wrap-up composition
   "src/routes/admin.index.tsx",                     // admin dashboard chip
+  "src/test/avatar-url-audit.test.ts",              // this audit script
 ];
 
 describe("Raw avatar_url render audit", () => {
