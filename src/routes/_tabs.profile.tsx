@@ -2416,7 +2416,7 @@ function CommunityBuilderSection({
 
           {/* Per-mood breakdown */}
           {!builderQ.isLoading && !hasError && (builder?.shares ?? 0) > 0 && (
-            <div className="relative mt-3">
+            <div id="community-builder-breakdown" className="relative mt-3 scroll-mt-24">
               <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">By mood</p>
               <div className="overflow-hidden rounded-xl border border-border/60">
                 <table className="w-full text-[11px]">
