@@ -582,6 +582,7 @@ function PlayerCommandCenterPage() {
                             avatarUrl={r.avatar_url}
                             displayName={r.display_name || r.username || undefined}
                             size={32}
+                            tier={tierByUser[r.id] ?? null}
                             noOpen
                           />
                           <div>
