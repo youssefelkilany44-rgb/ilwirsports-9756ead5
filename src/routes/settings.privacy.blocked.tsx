@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { BackButton } from "@/components/navigation/BackButton";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { resolveMembershipTiers, type DisplayTier } from "@/lib/membership-tiers";
 
 export const Route = createFileRoute("/settings/privacy/blocked")({
   beforeLoad: () => requireAuthClient(),
