@@ -754,7 +754,7 @@ function FloatingAskPillInner() {
                     writePrefs({ expanded: next });
                   }}
                   aria-label={expanded ? "Collapse companion" : "Expand companion"}
-                  className="hidden rounded-full p-2 text-white/70 hover:bg-white/10 sm:inline-flex"
+                  className="inline-flex rounded-full p-2 text-white/70 hover:bg-white/10"
                 >
                   {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
                 </button>
