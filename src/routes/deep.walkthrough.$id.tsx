@@ -44,6 +44,30 @@ function WalkthroughLanding() {
   const { target, from } = Route.useSearch();
   const router = useRouter();
   const { locale } = useI18n();
+  return (
+    <WalkthroughView
+      id={id}
+      target={target}
+      from={from}
+      locale={locale}
+      onNavigate={(to) => router.navigate({ to: to as never }).catch(() => {})}
+    />
+  );
+}
+
+export function WalkthroughView({
+  id,
+  target,
+  from,
+  locale,
+  onNavigate,
+}: {
+  id: string;
+  target?: string;
+  from?: string;
+  locale: Parameters<typeof getGuide>[1];
+  onNavigate: (to: string) => void;
+}) {
   const guide = getGuide(id, locale);
   const valid = isWalkthroughId(id);
   const [navigating, setNavigating] = useState(false);
