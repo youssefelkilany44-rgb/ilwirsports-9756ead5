@@ -122,6 +122,30 @@ function PlayerAvatarInner({
     />
   ) : null;
 
+  const showLevel = typeof level === "number" && level >= 1 && size >= 56;
+  const showVerified = !!verified && size >= 40;
+  const levelChip = showLevel ? (
+    <span
+      aria-label={`Level ${level}`}
+      className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full border border-gold/50 bg-onyx/90 px-1.5 py-0.5 font-display text-[9px] font-bold uppercase tracking-[0.14em] text-gold shadow-[0_0_10px_rgba(212,175,55,0.35)]"
+      style={{ fontSize: Math.max(8, Math.round(size * 0.12)) }}
+    >
+      LV·{level}
+    </span>
+  ) : null;
+  const verifiedTick = showVerified ? (
+    <span
+      aria-label="Verified"
+      title="Verified"
+      className="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
+      style={{ width: Math.max(14, Math.round(size * 0.28)), height: Math.max(14, Math.round(size * 0.28)) }}
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} className="h-2/3 w-2/3">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M5 12l5 5L20 7" />
+      </svg>
+    </span>
+  ) : null;
+
   const wrapperStyle = { width: size, height: size } as const;
 
   if (!clickable) {
@@ -131,6 +155,8 @@ function PlayerAvatarInner({
           {inner}
         </span>
         {presenceDot}
+        {verifiedTick}
+        {levelChip}
       </span>
     );
   }
@@ -150,6 +176,8 @@ function PlayerAvatarInner({
         {inner}
       </button>
       {presenceDot}
+      {verifiedTick}
+      {levelChip}
     </span>
   );
 }
