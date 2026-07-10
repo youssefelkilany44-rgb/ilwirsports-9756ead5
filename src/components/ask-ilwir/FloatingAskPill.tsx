@@ -19,10 +19,14 @@
  */
 import * as React from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { MessageCircle, Mic, MicOff, Send, X, Volume2, VolumeX, AlertTriangle, ExternalLink } from "lucide-react";
+import {
+  MessageCircle, Mic, MicOff, Send, X, Volume2, VolumeX,
+  AlertTriangle, ExternalLink, Languages, Maximize2, Minimize2,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
-import { LOCALE_TO_BCP47, voicePrefsFor, recognizerLangFor } from "@/lib/ask-ilwir/voice-locale";
+import { useI18n, LOCALES, LOCALE_META, type Locale } from "@/lib/i18n";
+import { LOCALE_TO_BCP47, voicePrefsFor, recognizerLangFor, pickBestVoice } from "@/lib/ask-ilwir/voice-locale";
+
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
 const HIDDEN_PREFIXES = [
