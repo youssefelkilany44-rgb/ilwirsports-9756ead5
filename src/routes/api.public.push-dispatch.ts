@@ -241,6 +241,11 @@ type Prefs = {
   notif_nearby: boolean;
   notif_drops: boolean;
   notif_achievements: boolean;
+  notif_promos?: boolean | null;
+  notif_orders?: boolean | null;
+  notif_deen?: boolean | null;
+  notif_host_updates?: boolean | null;
+  notif_referrals?: boolean | null;
 };
 
 async function loadTokensAndPrefs(userIds: string[] | null): Promise<{
@@ -260,7 +265,7 @@ async function loadTokensAndPrefs(userIds: string[] | null): Promise<{
   const { data: prefs } = await supabaseAdmin
     .from("profiles_private")
     .select(
-      "id,notif_minimal_mode,notif_sessions,notif_clubs,notif_messages,notif_mentions,notif_nearby,notif_drops,notif_achievements",
+      "id,notif_minimal_mode,notif_sessions,notif_clubs,notif_messages,notif_mentions,notif_nearby,notif_drops,notif_achievements,notif_promos,notif_orders,notif_deen,notif_host_updates,notif_referrals",
     )
     .in("id", uniqueUsers);
 

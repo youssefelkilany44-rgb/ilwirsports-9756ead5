@@ -1943,6 +1943,121 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
+      },
+      {
+        "name": "admin_list_notification_campaigns",
+        "title": "Admin: list notification campaigns",
+        "description": "Admin-only. Lists recent push_campaigns rows with title, category, status, audience, and scheduled_at. Supports optional category / status / limit filters.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "category": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "queued",
+                "sending",
+                "sent",
+                "failed",
+                "cancelled"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_send_promo_campaign",
+        "title": "Admin: send promo campaign",
+        "description": "Admin-only. Enqueues a promo/store push campaign (category=promos) so it respects notif_promos preferences. Blocks payloads containing emails, phone numbers, or auth tokens. Supports dry_run.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "body": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "url": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "audience": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "role",
+                    "city",
+                    "club",
+                    "session",
+                    "topic"
+                  ]
+                },
+                "role": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "club_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "session_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "topic": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "scheduled_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "dry_run": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "title",
+            "body"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
       }
     ]
   }

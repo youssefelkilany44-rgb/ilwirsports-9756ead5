@@ -32,6 +32,13 @@ const VALID_CATEGORIES = [
   "mentions",
   "deen",
   "store",
+  "promos",
+  "orders",
+  "nearby",
+  "drops",
+  "achievements",
+  "host_updates",
+  "referrals",
 ] as const;
 
 const CampaignWriteSchema = z.object({
