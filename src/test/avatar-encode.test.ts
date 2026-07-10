@@ -12,7 +12,7 @@ describe("encodeAvatarBlob", () => {
   });
 
   it("prefers webp when supported and returns a 512 square blob", async () => {
-    const toBlob = vi.fn<Parameters<HTMLCanvasElement["toBlob"]>, void>((cb, type) => {
+    const toBlob = vi.fn((cb: BlobCallback, type?: string) => {
       cb(new Blob(["w"], { type: type ?? "image/webp" }));
     });
     const canvas = makeCanvas(AVATAR_OUT_SIZE, AVATAR_OUT_SIZE, toBlob as HTMLCanvasElement["toBlob"]);
