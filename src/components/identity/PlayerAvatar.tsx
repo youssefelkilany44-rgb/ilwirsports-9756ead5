@@ -26,6 +26,8 @@ type Props = {
   lastSeenAt?: string | null;
   /** Override threshold for "online" dot (ms). Default 5 min. */
   onlineThresholdMs?: number;
+  /** Premium ring for pro / verified tier. */
+  tier?: "free" | "pro" | "elite" | null;
 };
 
 function PlayerAvatarInner({

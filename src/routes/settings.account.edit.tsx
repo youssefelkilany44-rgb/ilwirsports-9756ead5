@@ -136,7 +136,8 @@ function EditProfilePage() {
         .upload(path, blob, { contentType: "image/jpeg", upsert: false });
       if (upErr) throw upErr;
       const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
-      const newUrl = pub.publicUrl;
+      // Cache-bust so stale CDN / auth-metadata copies refresh instantly across surfaces.
+      const newUrl = `${pub.publicUrl}?v=${Date.now()}`;
 
       const { error: dbErr } = await supabase
         .from("profiles")
