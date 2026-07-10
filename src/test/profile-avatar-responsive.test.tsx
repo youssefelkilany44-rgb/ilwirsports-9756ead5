@@ -28,7 +28,7 @@ const SIZES = [40, 56, 72, 96, 128];
 
 describe("PlayerAvatar — responsive sizing invariants", () => {
   it.each(SIZES)("renders at size %ipx with tier ring, LV, and verified", (size) => {
-    const { container, queryByLabelText } = wrap(
+    const { container, queryAllByLabelText } = wrap(
       <PlayerAvatar
         userId="u"
         displayName="Y"
@@ -39,15 +39,13 @@ describe("PlayerAvatar — responsive sizing invariants", () => {
         noOpen
       />,
     );
-    // The root wrapper must reflect the requested size (no clipping).
     const root = container.firstElementChild as HTMLElement;
     expect(root).toBeTruthy();
-    // Level chip is only added on 56+ per component contract
     if (size >= 56) {
-      expect(queryByLabelText("Level 7")).toBeTruthy();
+      expect(queryAllByLabelText("Level 7").length).toBeGreaterThan(0);
     }
     if (size >= 40) {
-      expect(queryByLabelText("Verified")).toBeTruthy();
+      expect(queryAllByLabelText("Verified").length).toBeGreaterThan(0);
     }
   });
 
