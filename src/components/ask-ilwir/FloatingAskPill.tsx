@@ -224,16 +224,31 @@ function FloatingAskPillInner() {
 
   const RecognitionCtor = React.useMemo(() => (hydrated ? detectSpeechRecognition() : null), [hydrated]);
   const synthesisAvailable = React.useMemo(() => (hydrated ? detectSpeechSynthesis() : false), [hydrated]);
+  const prefersReducedMotion = useReducedMotion();
+
+  // Re-mute voice whenever the user turns reduced-motion ON mid-session so
+  // the preference is respected without a reload.
+  React.useEffect(() => {
+    if (prefersReducedMotion && speakOn) {
+      setSpeakOn(false);
+      logCompanion("voice_muted_by_reduced_motion");
+    }
+    // Only depend on the preference; toggling speakOn elsewhere shouldn't retrigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefersReducedMotion]);
 
   React.useEffect(() => {
     if (!hydrated) return;
     logCompanion("mounted", {
       speech_recognition: !!RecognitionCtor,
       speech_synthesis: synthesisAvailable,
+      prefers_reduced_motion: prefersReducedMotion,
     });
-  }, [hydrated, RecognitionCtor, synthesisAvailable]);
+  }, [hydrated, RecognitionCtor, synthesisAvailable, prefersReducedMotion]);
 
   const speak = React.useCallback((text: string) => {
+    // Text-only fallback path: no browser support, user hasn't opted in, or
+    // reduced-motion is active without an explicit opt-in this session.
     if (!speakOn || !synthesisAvailable) return;
     try {
       const u = new (window as any).SpeechSynthesisUtterance(text);
