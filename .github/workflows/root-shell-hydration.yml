@@ -1,0 +1,54 @@
+name: RootShell hydration check
+
+# Fails the build if any new hydration mismatch or DOM-nesting warning is
+# introduced. Runs the SSR unit test (RootShell attribute stability across
+# locales/themes) and the Playwright regression (no console warnings on
+# fresh load or client navigation).
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: root-shell-hydration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hydration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install deps
+        run: bun install --frozen-lockfile
+
+      - name: SSR unit test (RootShell attributes)
+        run: bunx vitest run src/test/root-shell-hydration.test.tsx
+
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium
+
+      - name: Start dev server
+        run: |
+          bun run dev &
+          echo $! > .dev.pid
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8080 >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "dev server never came up" && exit 1
+
+      - name: Playwright hydration regression
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+        run: bunx playwright test e2e/root-shell-hydration.spec.ts
+
+      - name: Stop dev server
+        if: always()
+        run: |
+          if [ -f .dev.pid ]; then kill "$(cat .dev.pid)" || true; fi
