@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Calendar, MessageCircle, Shield, BookOpen, ShoppingBag, User } from "lucide-react";
+import { Home, Calendar, MessageCircle, Shield, BookOpen, ShoppingBag, User, Bot } from "lucide-react";
 import { motion, LayoutGroup } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { markTabSwitchStart } from "@/lib/perf";
@@ -14,6 +14,7 @@ type Tab = {
   icon: typeof Home;
   exact?: boolean;
   accent: "home" | "sessions" | "chats" | "clubs" | "deen" | "store" | "profile";
+  ariaLabel?: string;
 };
 
 const tabs: Tab[] = [
@@ -23,6 +24,7 @@ const tabs: Tab[] = [
   { to: "/clubs", label: "Clubs", icon: Shield, accent: "clubs" },
   { to: "/deen", label: "Deen", icon: BookOpen, accent: "deen" },
   { to: "/store", label: "Store", icon: ShoppingBag, accent: "store" },
+  { to: "/connect", label: "Connect", icon: Bot, accent: "profile", ariaLabel: "Connect ChatGPT or Claude" },
   { to: "/profile", label: "Profile", icon: User, accent: "profile" },
 ];
 
@@ -48,7 +50,7 @@ export function BottomNav() {
     >
       <LayoutGroup id="bottom-nav">
         <ul className="mx-auto flex max-w-screen-sm items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-          {tabs.map(({ to, label, icon: Icon, exact, accent }) => {
+          {tabs.map(({ to, label, icon: Icon, exact, accent, ariaLabel }) => {
             const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
             const fk = FEATURE_FOR_TAB[accent];
             const flag = fk ? flags[fk] : null;
@@ -72,7 +74,7 @@ export function BottomNav() {
                   aria-label={
                     disabled
                       ? `${label} — ${status === "maintenance" ? "under maintenance" : "coming soon"}`
-                      : label
+                      : ariaLabel ?? label
                   }
                   className={cn(
                     "group relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors",
