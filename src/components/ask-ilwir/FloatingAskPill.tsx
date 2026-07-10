@@ -616,13 +616,16 @@ function FloatingAskPillInner() {
             />
 
             {/* Header */}
-            <div className="flex items-start justify-between gap-2 px-4 pt-4">
+            <div className="flex items-start justify-between gap-2 px-3 pt-3 sm:px-4 sm:pt-4">
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-300/90">Companion</p>
                 <h2 className="font-display text-lg font-bold leading-tight">Ask ILWIR</h2>
-                <p className="mt-0.5 text-[11px] text-white/60">Find the session. Show up ready. Earn it.</p>
+                <p className="mt-0.5 text-[11px] text-white/60 truncate">
+                  {LOCALE_META[effectiveLocale].flag} {LOCALE_META[effectiveLocale].native}
+                  {chatLocale ? " · custom" : ""}
+                </p>
               </div>
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-0.5">
                 {speakOn && speaking && (
                   prefersReducedMotion ? (
                     <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">Speaking</span>
@@ -637,9 +640,24 @@ function FloatingAskPillInner() {
                 )}
                 <button
                   type="button"
+                  onClick={() => setShowLangMenu((v) => !v)}
+                  aria-label="Change language"
+                  aria-expanded={showLangMenu}
+                  title="Change chat language"
+                  className={cn(
+                    "rounded-full p-2 text-white/70 hover:bg-white/10",
+                    showLangMenu && "bg-white/10 text-white",
+                  )}
+                >
+                  <Languages className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
-                    setSpeakOn((v) => !v);
-                    if (prefersReducedMotion && !speakOn) {
+                    const next = !speakOn;
+                    setSpeakOn(next);
+                    writePrefs({ speakOn: next });
+                    if (prefersReducedMotion && next) {
                       setStatusNote("Reduced motion is on — voice enabled just for this session.");
                       logCompanion("voice_opt_in_reduced_motion");
                     }
@@ -659,6 +677,18 @@ function FloatingAskPillInner() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => {
+                    const next = !expanded;
+                    setExpanded(next);
+                    writePrefs({ expanded: next });
+                  }}
+                  aria-label={expanded ? "Collapse companion" : "Expand companion"}
+                  className="hidden rounded-full p-2 text-white/70 hover:bg-white/10 sm:inline-flex"
+                >
+                  {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setOpen(false)}
                   aria-label="Close"
                   className="rounded-full p-2 text-white/70 hover:bg-white/10"
@@ -667,6 +697,41 @@ function FloatingAskPillInner() {
                 </button>
               </div>
             </div>
+
+            {/* Language menu */}
+            {showLangMenu && (
+              <div className="mx-3 mt-2 rounded-2xl border border-white/10 bg-white/[0.04] p-2 sm:mx-4">
+                <p className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-white/50">
+                  Chat language {chatLocale ? "(override)" : `(follows app · ${LOCALE_META[locale].native})`}
+                </p>
+                <div className="grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => { setChatLocale(null); setShowLangMenu(false); }}
+                    className={cn(
+                      "rounded-lg px-2 py-1.5 text-left text-[12px] font-medium transition",
+                      !chatLocale ? "bg-emerald-500/20 text-emerald-100" : "text-white/80 hover:bg-white/10",
+                    )}
+                  >
+                    Auto ({LOCALE_META[locale].flag})
+                  </button>
+                  {LOCALES.map((lc) => (
+                    <button
+                      key={lc}
+                      type="button"
+                      onClick={() => { setChatLocale(lc); setShowLangMenu(false); }}
+                      className={cn(
+                        "rounded-lg px-2 py-1.5 text-left text-[12px] font-medium transition",
+                        chatLocale === lc ? "bg-emerald-500/20 text-emerald-100" : "text-white/80 hover:bg-white/10",
+                      )}
+                    >
+                      {LOCALE_META[lc].flag} {LOCALE_META[lc].native}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
 
             {/* Mode chips */}
             <div className="flex gap-1.5 overflow-x-auto px-4 pt-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
