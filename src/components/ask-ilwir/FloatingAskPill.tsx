@@ -355,6 +355,17 @@ function FloatingAskPillInner() {
     });
   }, [hydrated, RecognitionCtor, synthesisAvailable, prefersReducedMotion]);
 
+  // ESC closes the sheet when open (mobile companion / a11y).
+  React.useEffect(() => {
+    if (!hydrated || !open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setOpen(false); logCompanion("sheet_closed_via_esc"); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hydrated, open]);
+
+
   const speak = React.useCallback((text: string) => {
     if (!speakOn || !synthesisAvailable) return;
     try {
