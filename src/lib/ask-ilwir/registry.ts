@@ -1,0 +1,290 @@
+/**
+ * Ask ILWIR — shared action registry.
+ *
+ * Single source of truth for every capability we expose across surfaces:
+ *   - ChatGPT MCP (via `run_ask_action`)
+ *   - In-app floating pill / chat
+ *   - Voice/avatar (layered on top of the chat surface)
+ *   - In-app pointer walkthroughs (deep-linked from the same actions)
+ *
+ * Every action declares:
+ *   - id, title, description (surfaced identically in both UIs)
+ *   - Zod input schema (validated once, on every surface)
+ *   - requiresConfirmation → enforced centrally; unconfirmed calls return a
+ *     structured preview instead of mutating
+ *   - execute({ ctx, input }) → performs the action against Supabase
+ *   - deepLinkPath(input, result) → optional link the caller can open to
+ *     resume the flow inside the app (walkthroughs, session pages, profile)
+ *
+ * IMPORTANT: this file contains NO network / Supabase imports so it can be
+ * loaded from both server routes and client bundles cheaply. Executors
+ * receive a pre-built Supabase client via `ctx.supabase`.
+ */
+import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export type ActionContext = {
+  supabase: SupabaseClient;
+  userId: string | null;
+  /** absolute base for deep links (e.g. https://ilwirsports.app). */
+  appOrigin: string;
+};
+
+export type ActionResult<T = unknown> = {
+  ok: boolean;
+  code?: string;
+  message?: string;
+  data?: T;
+  /** Present when the action can be resumed inside the app UI. */
+  deep_link?: string | null;
+  /** When requiresConfirmation and confirm=false. */
+  preview?: {
+    will_happen: string[];
+    next_step: string;
+  } | null;
+};
+
+export type ActionDef<TInput = any, TData = unknown> = {
+  id: string;
+  title: string;
+  description: string;
+  schema: z.ZodType<TInput>;
+  requiresConfirmation: boolean;
+  /** Optional readable list of consequences (rendered in preview). */
+  previewFor?: (input: TInput) => string[];
+  execute: (args: { ctx: ActionContext; input: TInput }) => Promise<ActionResult<TData>>;
+  /** Optional deep-link path (leading slash). */
+  deepLinkPath?: (input: TInput, result: ActionResult<TData>) => string | null;
+};
+
+/* ---------------------------------------------------------------------- */
+/*  Schemas                                                                */
+/* ---------------------------------------------------------------------- */
+
+const uuid = z.string().uuid();
+
+const joinSchema = z.object({
+  session_id: uuid,
+  confirm: z.boolean().default(false),
+});
+
+const leaveSchema = z.object({
+  session_id: uuid,
+  confirm: z.boolean().default(false),
+});
+
+const updateContactSchema = z.object({
+  phone: z.string().trim().optional().nullable(),
+  gender: z.enum(["male", "female"]).optional().nullable(),
+  city: z.string().trim().max(120).optional().nullable(),
+  confirm: z.boolean().default(false),
+});
+
+const walkthroughSchema = z.object({
+  walkthrough_id: z.enum([
+    "create_session",
+    "join_session",
+    "check_in_qr",
+    "update_profile",
+    "find_mosque",
+  ]),
+  /** Optional target for context (e.g. session id when walking through join). */
+  target_id: z.string().max(128).optional(),
+});
+
+/* ---------------------------------------------------------------------- */
+/*  Actions                                                                */
+/* ---------------------------------------------------------------------- */
+
+export const joinSessionAction: ActionDef<z.infer<typeof joinSchema>> = {
+  id: "join_session",
+  title: "Join session",
+  description: "RSVP the signed-in player to a public session. Requires confirm=true.",
+  schema: joinSchema,
+  requiresConfirmation: true,
+  previewFor: () => [
+    "Reserve your spot in this session.",
+    "Generate your QR check-in code.",
+    "If the session has a fee, you'll be reminded to bring it.",
+  ],
+  execute: async ({ ctx, input }) => {
+    if (!ctx.userId) return { ok: false, code: "unauthenticated", message: "Please sign in first." };
+    const { data: s } = await ctx.supabase
+      .from("sessions")
+      .select("id, title, host_id, capacity, status, visibility")
+      .eq("id", input.session_id)
+      .maybeSingle();
+    if (!s) return { ok: false, code: "not_found", message: "Session not found." };
+    if ((s as any).status === "cancelled") return { ok: false, code: "cancelled", message: "This session was cancelled." };
+    if ((s as any).host_id === ctx.userId) return { ok: false, code: "is_host", message: "You host this session — you're already in." };
+
+    const { error } = await ctx.supabase
+      .from("session_participants")
+      .upsert(
+        { session_id: input.session_id, user_id: ctx.userId, status: "confirmed" },
+        { onConflict: "session_id,user_id" },
+      );
+    if (error) return { ok: false, code: "join_failed", message: "Couldn't join — please try from the app." };
+    return {
+      ok: true,
+      code: "joined",
+      message: `You're in "${(s as any).title}". See you there.`,
+      data: { session_id: input.session_id },
+    };
+  },
+  deepLinkPath: (input) => `/sessions/${input.session_id}`,
+};
+
+export const leaveSessionAction: ActionDef<z.infer<typeof leaveSchema>> = {
+  id: "leave_session",
+  title: "Leave session",
+  description: "Cancel the signed-in player's RSVP. Requires confirm=true.",
+  schema: leaveSchema,
+  requiresConfirmation: true,
+  previewFor: () => [
+    "Free up your spot.",
+    "Your QR check-in will be invalidated.",
+    "Refunds (if any) follow the host's policy.",
+  ],
+  execute: async ({ ctx, input }) => {
+    if (!ctx.userId) return { ok: false, code: "unauthenticated", message: "Please sign in first." };
+    const { data: s } = await ctx.supabase
+      .from("sessions")
+      .select("id, title, host_id")
+      .eq("id", input.session_id)
+      .maybeSingle();
+    if (!s) return { ok: false, code: "not_found", message: "Session not found." };
+    if ((s as any).host_id === ctx.userId) {
+      return { ok: false, code: "is_host", message: "Hosts can't leave — cancel from the app." };
+    }
+    const { error } = await ctx.supabase
+      .from("session_participants")
+      .update({ status: "cancelled" })
+      .eq("session_id", input.session_id)
+      .eq("user_id", ctx.userId);
+    if (error) return { ok: false, code: "leave_failed", message: "Couldn't leave — please try from the app." };
+    return { ok: true, code: "left", message: `You've left "${(s as any).title}".` };
+  },
+  deepLinkPath: (input) => `/sessions/${input.session_id}`,
+};
+
+export const updateProfileContactAction: ActionDef<z.infer<typeof updateContactSchema>> = {
+  id: "update_profile_contact",
+  title: "Update contact info",
+  description: "Update phone, gender, or city on the signed-in player's profile. Requires confirm=true.",
+  schema: updateContactSchema,
+  requiresConfirmation: true,
+  previewFor: (input) => {
+    const parts: string[] = [];
+    if (input.phone !== undefined) parts.push("Update your phone number (verification will reset if it changes).");
+    if (input.gender !== undefined) parts.push(`Set gender to ${input.gender ?? "unset"}.`);
+    if (input.city !== undefined) parts.push(`Set city to ${input.city ?? "unset"}.`);
+    return parts.length ? parts : ["No changes queued."];
+  },
+  execute: async ({ ctx, input }) => {
+    if (!ctx.userId) return { ok: false, code: "unauthenticated", message: "Please sign in first." };
+    const updates: Record<string, unknown> = {};
+    if (input.phone !== undefined) {
+      updates.phone = input.phone && input.phone.length > 0 ? input.phone : null;
+      updates.phone_verified_at = null;
+    }
+    if (input.gender !== undefined) updates.gender = input.gender;
+    if (input.city !== undefined) updates.city = input.city && input.city.length > 0 ? input.city : null;
+    if (Object.keys(updates).length === 0) {
+      return { ok: false, code: "no_changes", message: "Nothing to update." };
+    }
+    const { error } = await ctx.supabase.from("profiles").update(updates).eq("id", ctx.userId);
+    if (error) return { ok: false, code: "update_failed", message: "Couldn't update your profile." };
+    return { ok: true, code: "updated", data: updates };
+  },
+  deepLinkPath: () => `/profile`,
+};
+
+export const startWalkthroughAction: ActionDef<z.infer<typeof walkthroughSchema>> = {
+  id: "start_walkthrough",
+  title: "Start walkthrough",
+  description: "Start an in-app pointer walkthrough. Returns a deep link the app opens to trigger the guide.",
+  schema: walkthroughSchema,
+  requiresConfirmation: false,
+  execute: async ({ input }) => {
+    return {
+      ok: true,
+      code: "walkthrough_ready",
+      data: { walkthrough_id: input.walkthrough_id, target_id: input.target_id ?? null },
+    };
+  },
+  deepLinkPath: (input) => {
+    const target = input.target_id ? `?target=${encodeURIComponent(input.target_id)}` : "";
+    return `/deep/walkthrough/${input.walkthrough_id}${target}`;
+  },
+};
+
+/* ---------------------------------------------------------------------- */
+/*  Registry + dispatcher                                                  */
+/* ---------------------------------------------------------------------- */
+
+export const ASK_ACTIONS = {
+  join_session: joinSessionAction,
+  leave_session: leaveSessionAction,
+  update_profile_contact: updateProfileContactAction,
+  start_walkthrough: startWalkthroughAction,
+} as const satisfies Record<string, ActionDef<any, any>>;
+
+export type AskActionId = keyof typeof ASK_ACTIONS;
+
+export function listActions() {
+  return Object.values(ASK_ACTIONS).map((a) => ({
+    id: a.id,
+    title: a.title,
+    description: a.description,
+    requiresConfirmation: a.requiresConfirmation,
+  }));
+}
+
+/**
+ * Central dispatcher. Validates input, enforces confirm gating, calls
+ * execute(), and attaches a deep_link. Never throws — always returns an
+ * ActionResult so every surface can render errors the same way.
+ */
+export async function runAskAction(
+  actionId: string,
+  rawInput: unknown,
+  ctx: ActionContext,
+): Promise<ActionResult> {
+  const action = (ASK_ACTIONS as Record<string, ActionDef | undefined>)[actionId];
+  if (!action) return { ok: false, code: "unknown_action", message: `Unknown action: ${actionId}` };
+
+  const parsed = action.schema.safeParse(rawInput ?? {});
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "invalid_input",
+      message: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "),
+    };
+  }
+  const input = parsed.data as any;
+
+  if (action.requiresConfirmation && input.confirm !== true) {
+    return {
+      ok: false,
+      code: "confirmation_required",
+      message: `Re-run "${action.id}" with confirm=true to apply.`,
+      preview: {
+        will_happen: action.previewFor?.(input) ?? ["This action will be applied."],
+        next_step: `Call ${action.id} again with confirm=true.`,
+      },
+      deep_link: action.deepLinkPath ? absolutize(ctx.appOrigin, action.deepLinkPath(input, { ok: false })) : null,
+    };
+  }
+
+  const result = await action.execute({ ctx, input });
+  const link = action.deepLinkPath ? action.deepLinkPath(input, result) : null;
+  return { ...result, deep_link: link ? absolutize(ctx.appOrigin, link) : null };
+}
+
+function absolutize(origin: string, path: string | null): string | null {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  const base = origin.replace(/\/$/, "");
+  return `${base}${path.startsWith("/") ? "" : "/"}${path}`;
+}
