@@ -264,6 +264,7 @@ import { Route as MatchMatchIdScanAuditRouteImport } from './routes/match.$match
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
 import { Route as LeaguesLeagueIdConsoleRouteImport } from './routes/leagues.$leagueId.console'
 import { Route as FlexmatchLeagueIdMatchIdRouteImport } from './routes/flexmatch.$leagueId.$matchId'
+import { Route as DeepWalkthroughIdRouteImport } from './routes/deep.walkthrough.$id'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
 import { Route as ClubsClubIdManageRouteImport } from './routes/clubs_.$clubId.manage'
 import { Route as ApiPublicSwErrorRouteImport } from './routes/api.public.sw-error'
@@ -1679,6 +1680,11 @@ const FlexmatchLeagueIdMatchIdRoute =
     path: '/flexmatch/$leagueId/$matchId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const DeepWalkthroughIdRoute = DeepWalkthroughIdRouteImport.update({
+  id: '/deep/walkthrough/$id',
+  path: '/deep/walkthrough/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClubsClubIdRoomRoute = ClubsClubIdRoomRouteImport.update({
   id: '/clubs_/$clubId/room',
   path: '/clubs/$clubId/room',
@@ -2553,6 +2559,7 @@ export interface FileRoutesByFullPath {
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
+  '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -2913,6 +2920,7 @@ export interface FileRoutesByTo {
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
+  '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -3280,6 +3288,7 @@ export interface FileRoutesById {
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs_/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
+  '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -3646,6 +3655,7 @@ export interface FileRouteTypes {
     | '/api/public/sw-error'
     | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
+    | '/deep/walkthrough/$id'
     | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/console'
     | '/lovable/email/suppression'
@@ -4006,6 +4016,7 @@ export interface FileRouteTypes {
     | '/api/public/sw-error'
     | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
+    | '/deep/walkthrough/$id'
     | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/console'
     | '/lovable/email/suppression'
@@ -4372,6 +4383,7 @@ export interface FileRouteTypes {
     | '/api/public/sw-error'
     | '/clubs_/$clubId/manage'
     | '/clubs_/$clubId/room'
+    | '/deep/walkthrough/$id'
     | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/console'
     | '/lovable/email/suppression'
@@ -4582,6 +4594,7 @@ export interface RootRouteChildren {
   ApiPublicSwErrorRoute: typeof ApiPublicSwErrorRoute
   ClubsClubIdManageRoute: typeof ClubsClubIdManageRoute
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
+  DeepWalkthroughIdRoute: typeof DeepWalkthroughIdRoute
   FlexmatchLeagueIdMatchIdRoute: typeof FlexmatchLeagueIdMatchIdRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   MatchMatchIdScanAuditRoute: typeof MatchMatchIdScanAuditRoute
@@ -6426,6 +6439,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FlexmatchLeagueIdMatchIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/deep/walkthrough/$id': {
+      id: '/deep/walkthrough/$id'
+      path: '/deep/walkthrough/$id'
+      fullPath: '/deep/walkthrough/$id'
+      preLoaderRoute: typeof DeepWalkthroughIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/clubs_/$clubId/room': {
       id: '/clubs_/$clubId/room'
       path: '/clubs/$clubId/room'
@@ -7975,6 +7995,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicSwErrorRoute: ApiPublicSwErrorRoute,
   ClubsClubIdManageRoute: ClubsClubIdManageRoute,
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
+  DeepWalkthroughIdRoute: DeepWalkthroughIdRoute,
   FlexmatchLeagueIdMatchIdRoute: FlexmatchLeagueIdMatchIdRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   MatchMatchIdScanAuditRoute: MatchMatchIdScanAuditRoute,

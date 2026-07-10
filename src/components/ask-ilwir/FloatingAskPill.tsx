@@ -21,6 +21,30 @@ import * as React from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { MessageCircle, Mic, MicOff, Send, X, Volume2, VolumeX, AlertTriangle, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n, type Locale } from "@/lib/i18n";
+
+/** BCP-47 preferred tag per app locale — used for both speech recognition
+ * (recognizer `lang`) and voice picking (best-match against synthesis
+ * voices). Falls back through wider region tags in `voicePrefsFor`. */
+const LOCALE_TO_BCP47: Record<Locale, string> = {
+  en: "en-MY",
+  ms: "ms-MY",
+  ar: "ar-SA",
+  id: "id-ID",
+  tr: "tr-TR",
+  ur: "ur-PK",
+  fr: "fr-FR",
+};
+
+/** Ordered list of language-tag prefixes to try when picking a voice. */
+function voicePrefsFor(locale: Locale): RegExp[] {
+  const primary = LOCALE_TO_BCP47[locale];
+  const base = primary.split("-")[0];
+  const extras: string[] = [];
+  if (locale === "en") extras.push("en-GB", "en-US");
+  if (locale === "ms") extras.push("id-ID"); // similar phonology fallback
+  return [primary, ...extras, base].map((p) => new RegExp(`^${p}`, "i"));
+}
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
 const HIDDEN_PREFIXES = [
@@ -248,6 +272,7 @@ function FloatingAskPillInner() {
   const RecognitionCtor = React.useMemo(() => (hydrated ? detectSpeechRecognition() : null), [hydrated]);
   const synthesisAvailable = React.useMemo(() => (hydrated ? detectSpeechSynthesis() : false), [hydrated]);
   const prefersReducedMotion = useReducedMotion();
+  const { locale } = useI18n();
 
   // Hydrate session-persisted state.
   React.useEffect(() => {
@@ -269,11 +294,13 @@ function FloatingAskPillInner() {
         const list = window.speechSynthesis.getVoices() ?? [];
         setVoices(list);
         if (!voiceURI && list.length) {
-          const preferred = list.find((v) => /en-MY/i.test(v.lang))
-            ?? list.find((v) => /en-GB/i.test(v.lang))
-            ?? list.find((v) => /en-US/i.test(v.lang))
-            ?? list.find((v) => /^en/i.test(v.lang))
-            ?? list[0];
+          const prefs = voicePrefsFor(locale);
+          let preferred: SpeechSynthesisVoice | undefined;
+          for (const rx of prefs) {
+            preferred = list.find((v) => rx.test(v.lang));
+            if (preferred) break;
+          }
+          preferred = preferred ?? list[0];
           setVoiceURI(preferred?.voiceURI ?? null);
         }
       } catch (err) { logCompanion("voices_load_failed", { error: String(err) }); }
@@ -285,7 +312,11 @@ function FloatingAskPillInner() {
     return () => {
       try { window.speechSynthesis.onvoiceschanged = null as any; } catch { /* noop */ }
     };
-  }, [hydrated, synthesisAvailable, voiceURI]);
+  }, [hydrated, synthesisAvailable, voiceURI, locale]);
+
+  // When the app locale changes, forget the current voice pick so the loader
+  // above re-selects a voice that matches the new language.
+  React.useEffect(() => { setVoiceURI(null); /* re-select on next voices load */ }, [locale]);
 
   // Re-mute voice when reduced-motion turns ON mid-session.
   React.useEffect(() => {
@@ -407,7 +438,7 @@ function FloatingAskPillInner() {
       return;
     }
     try {
-      rec.lang = navigator?.language || "en-US";
+      rec.lang = LOCALE_TO_BCP47[locale] || navigator?.language || "en-US";
       rec.interimResults = false;
       rec.maxAlternatives = 1;
     } catch { /* noop */ }
@@ -437,7 +468,7 @@ function FloatingAskPillInner() {
       setStatusNote("Couldn't start voice input.");
       logCompanion("recognition_start_failed", { error: String(err) });
     }
-  }, [RecognitionCtor, listening, send]);
+  }, [RecognitionCtor, listening, send, locale]);
 
   React.useEffect(() => {
     return () => {
@@ -454,7 +485,8 @@ function FloatingAskPillInner() {
   if (dismissed && !open) return null;
 
   const promptsForMode = PROMPTS_BY_MODE[mode];
-  const usableVoices = voices.filter((v) => /^en/i.test(v.lang));
+  const localeBase = (LOCALE_TO_BCP47[locale] || "en").split("-")[0];
+  const usableVoices = voices.filter((v) => new RegExp(`^${localeBase}`, "i").test(v.lang));
   const showVoicePicker = speakOn && usableVoices.length > 1;
   const noGoodVoice = synthesisAvailable && hydrated && voices.length === 0;
 
