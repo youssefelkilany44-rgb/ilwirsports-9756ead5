@@ -130,10 +130,12 @@ function EditProfilePage() {
       const __uid = getClientUserId();
       if (!__uid) throw new Error("Session expired");
       const uid = __uid;
-      const path = `${uid}/avatar-${Date.now()}.jpg`;
+      const ext = blob.type === "image/webp" ? "webp" : "jpg";
+      const contentType = blob.type === "image/webp" ? "image/webp" : "image/jpeg";
+      const path = `${uid}/avatar-${Date.now()}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from("avatars")
-        .upload(path, blob, { contentType: "image/jpeg", upsert: false });
+        .upload(path, blob, { contentType, upsert: false });
       if (upErr) throw upErr;
       const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
       // Cache-bust so stale CDN / auth-metadata copies refresh instantly across surfaces.
@@ -160,6 +162,8 @@ function EditProfilePage() {
       toast.success("Avatar updated");
     } catch (err: any) {
       setAvatarUrl(previous);
+      const { logAvatarError } = await import("@/lib/avatar-errors");
+      logAvatarError("upload", err, { size: blob.size, mime: blob.type });
       toast.error("Avatar upload failed", { description: err?.message ?? "Try again in a moment." });
     } finally {
       setUploadingAvatar(false);
