@@ -207,16 +207,29 @@ export function TopBar() {
           <Link
             to="/notifications"
             aria-label={hasUnread ? `Notifications, ${unreadCount} unread` : "Notifications"}
-            className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-card/50 text-mist transition-colors hover:text-pearl"
+            title={hasUnread ? `${unreadCount} unread` : "Notifications"}
+            className={cn(
+              "relative grid h-9 w-9 shrink-0 place-items-center rounded-full border bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-md transition-colors",
+              hasUnread
+                ? "border-gold/50 text-gold shadow-[0_0_14px_-4px_rgba(212,175,55,0.6)]"
+                : "border-border/70 text-mist hover:text-pearl",
+            )}
           >
             <Bell className="h-4 w-4" />
             {hasUnread && (
-              <span className="absolute right-1 top-1 grid min-h-[14px] min-w-[14px] place-items-center rounded-full bg-emerald-glow px-1 text-[9px] font-bold leading-none text-onyx shadow-[0_0_8px_var(--emerald-glow)]">
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
+              <>
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -right-0.5 -top-0.5 h-4 w-4 rounded-full bg-gold/40 motion-safe:animate-ping"
+                />
+                <span className="absolute -right-0.5 -top-0.5 grid min-h-[16px] min-w-[16px] place-items-center rounded-full border border-onyx/80 bg-gradient-to-b from-gold to-amber-500 px-1 text-[9px] font-black leading-none text-onyx shadow-[0_2px_8px_rgba(212,175,55,0.55)]">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              </>
             )}
           </Link>
         </motion.div>
+
       </div>
     </header>
   );
