@@ -205,11 +205,11 @@ type Prefs = {
   notif_nearby: boolean | null;
   notif_drops: boolean | null;
   notif_achievements: boolean | null;
-  notif_promos: boolean | null;
-  notif_orders: boolean | null;
-  notif_deen: boolean | null;
-  notif_host_updates: boolean | null;
-  notif_referrals: boolean | null;
+  notif_promos?: boolean | null;
+  notif_orders?: boolean | null;
+  notif_deen?: boolean | null;
+  notif_host_updates?: boolean | null;
+  notif_referrals?: boolean | null;
 };
 
 export function allowsCategory(p: Prefs | undefined, category: NotifyCategory): boolean {
