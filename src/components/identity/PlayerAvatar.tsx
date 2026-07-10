@@ -128,12 +128,13 @@ function PlayerAvatarInner({
   const levelChip = showLevel ? (
     <span
       aria-label={`Level ${level}`}
-      className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full border border-gold/50 bg-onyx/90 px-1.5 py-0.5 font-display text-[9px] font-bold uppercase tracking-[0.14em] text-gold shadow-[0_0_10px_rgba(212,175,55,0.35)]"
-      style={{ fontSize: Math.max(8, Math.round(size * 0.12)) }}
+      className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/60 bg-gradient-to-b from-onyx to-onyx/85 px-2 py-[3px] font-display font-bold uppercase tracking-[0.16em] text-gold shadow-[0_2px_10px_rgba(212,175,55,0.35)]"
+      style={{ fontSize: Math.max(9, Math.round(size * 0.13)) }}
     >
       LV·{level}
     </span>
   ) : null;
+
   const verifiedTick = showVerified ? (
     <span
       aria-label="Verified"
