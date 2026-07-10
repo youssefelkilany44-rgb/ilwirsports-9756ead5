@@ -2893,11 +2893,17 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
   onSkip: () => void;
   onClose: () => void;
 }) {
+  const [tiers, setTiers] = useState<Record<string, "pro" | "elite" | null>>({});
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  useEffect(() => {
+    let alive = true;
+    void resolveMembershipTiers(roster.map((r) => r.user_id)).then((t) => { if (alive) setTiers(t); });
+    return () => { alive = false; };
+  }, [roster]);
   const panelRef = useDialogFocus<HTMLDivElement>();
   return (
     <div
