@@ -111,12 +111,14 @@ function EditProfilePage() {
     (displayName !== (profile.display_name ?? "") ||
       username !== (profile.username ?? "") ||
       bio !== (profile.bio ?? "") ||
-      gender !== ((profile.gender ?? "") as "male" | "female" | ""));
+      gender !== ((profile.gender ?? "") as "male" | "female" | "") ||
+      phone !== (profile.phone ?? ""));
 
   const usernameValid = username === "" || USERNAME_RE.test(username);
   const displayValid = displayName.trim().length >= 1 && displayName.trim().length <= 60;
   const bioValid = bio.length <= 160;
-  const canSave = dirty && !!username && usernameValid && displayValid && bioValid && !saving;
+  const phoneValid = phone === "" || PHONE_E164_RE.test(phone);
+  const canSave = dirty && !!username && usernameValid && displayValid && bioValid && phoneValid && !saving;
 
   const invalidateEverywhere = React.useCallback(async () => {
     await Promise.all([
