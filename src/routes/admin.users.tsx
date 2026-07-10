@@ -308,6 +308,13 @@ function PlayerCommandCenterPage() {
   });
   const kindByUser: Record<string, string> = classQ.data?.byUser ?? {};
 
+  const tiersQ = useQuery({
+    queryKey: ["admin-users-tiers", rowIds],
+    queryFn: () => resolveMembershipTiers(rowIds),
+    enabled: rowIds.length > 0,
+  });
+  const tierByUser = tiersQ.data ?? {};
+
   const countsQ = useQuery({
     queryKey: ["admin-classification-counts"],
     queryFn: () => classCountsFn(),
