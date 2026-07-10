@@ -94,7 +94,7 @@ describe("Phone input — cross-country regression", () => {
     ["+60179242617", undefined, true], // MY mobile
     ["0179242617", "MY", true],
     ["+60123", undefined, false],
-    ["+15551234567", undefined, true], // US
+    ["+12125551234", undefined, true], // US (NY area code, valid metadata)
     ["+441134960000", undefined, true], // GB
     ["not a number", undefined, false],
     ["", undefined, false],
