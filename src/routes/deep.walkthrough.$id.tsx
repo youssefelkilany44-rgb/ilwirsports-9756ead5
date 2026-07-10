@@ -8,9 +8,13 @@
  * link so users can always return to where they invoked Ask ILWIR.
  */
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Loader2, Sparkles, AlertTriangle } from "lucide-react";
 import { getGuide, isWalkthroughId } from "@/lib/ask-ilwir/walkthrough-guides";
+import {
+  LOADING_TIMEOUT_MS,
+  reportWalkthroughEvent,
+} from "@/lib/ask-ilwir/walkthrough-telemetry";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/deep/walkthrough/$id")({
