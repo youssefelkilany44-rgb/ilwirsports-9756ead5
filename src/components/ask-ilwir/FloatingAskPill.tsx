@@ -250,7 +250,63 @@ function writePrefs(patch: PersistedPrefs): void {
 }
 
 
+
+/* --------------------------------- Sheet handle --------------------------------- */
+
+/**
+ * Drag handle for the mobile companion sheet.
+ * - Tap → toggle expand/collapse (delegated to parent).
+ * - Swipe down > 60px → dismiss (delegated to parent).
+ * - Fully keyboard-operable (button + aria labels).
+ */
+function SheetHandle({
+  expanded,
+  onToggle,
+  onDismiss,
+}: {
+  expanded: boolean;
+  onToggle: () => void;
+  onDismiss: () => void;
+}) {
+  const startYRef = React.useRef<number | null>(null);
+  const movedRef = React.useRef(false);
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    startYRef.current = e.touches[0]?.clientY ?? null;
+    movedRef.current = false;
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (startYRef.current == null) return;
+    const dy = (e.touches[0]?.clientY ?? 0) - startYRef.current;
+    if (dy > 8) movedRef.current = true;
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = startYRef.current;
+    startYRef.current = null;
+    if (start == null) return;
+    const dy = (e.changedTouches[0]?.clientY ?? 0) - start;
+    if (dy > 60) { onDismiss(); return; }
+    // treat as tap
+    if (!movedRef.current) onToggle();
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      aria-label={expanded ? "Collapse (swipe down to close)" : "Expand (swipe down to close)"}
+      className="mx-auto mt-2 h-1.5 w-10 shrink-0 touch-none rounded-full bg-white/25 transition hover:bg-white/40 active:bg-white/60"
+    />
+  );
+}
+
+
 /* --------------------------------- Inner impl --------------------------------- */
+
+
 
 function FloatingAskPillInner() {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -354,6 +410,17 @@ function FloatingAskPillInner() {
       prefers_reduced_motion: prefersReducedMotion,
     });
   }, [hydrated, RecognitionCtor, synthesisAvailable, prefersReducedMotion]);
+
+  // ESC closes the sheet when open (mobile companion / a11y).
+  React.useEffect(() => {
+    if (!hydrated || !open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setOpen(false); logCompanion("sheet_closed_via_esc"); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hydrated, open]);
+
 
   const speak = React.useCallback((text: string) => {
     if (!speakOn || !synthesisAvailable) return;
@@ -603,17 +670,21 @@ function FloatingAskPillInner() {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Drag handle */}
-            <button
-              type="button"
-              onClick={() => {
+            {/* Drag handle — tap to toggle expand, swipe down to close */}
+            <SheetHandle
+              expanded={expanded}
+              onToggle={() => {
                 const next = !expanded;
                 setExpanded(next);
                 writePrefs({ expanded: next });
+                logCompanion("sheet_toggle_expanded", { expanded: next });
               }}
-              aria-label={expanded ? "Collapse" : "Expand"}
-              className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-white/25 hover:bg-white/40"
+              onDismiss={() => {
+                setOpen(false);
+                logCompanion("sheet_closed_via_swipe");
+              }}
             />
+
 
             {/* Header */}
             <div className="flex items-start justify-between gap-2 px-3 pt-3 sm:px-4 sm:pt-4">
@@ -683,7 +754,7 @@ function FloatingAskPillInner() {
                     writePrefs({ expanded: next });
                   }}
                   aria-label={expanded ? "Collapse companion" : "Expand companion"}
-                  className="hidden rounded-full p-2 text-white/70 hover:bg-white/10 sm:inline-flex"
+                  className="inline-flex rounded-full p-2 text-white/70 hover:bg-white/10"
                 >
                   {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
                 </button>
