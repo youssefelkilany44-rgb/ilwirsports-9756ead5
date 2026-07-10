@@ -86,13 +86,13 @@ export function WalkthroughView({
 
   const goBack = () => {
     if (from) {
-      router.navigate({ to: from as never }).catch(() => {});
+      onNavigate(from);
       return;
     }
     if (typeof window !== "undefined" && window.history.length > 1) {
       window.history.back();
     } else {
-      router.navigate({ to: "/" as never }).catch(() => {});
+      onNavigate("/");
     }
   };
 
