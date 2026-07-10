@@ -1,0 +1,912 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`walkthrough guide snapshots > alias ids resolve to the same guide shape as canonical ids (EN) 1`] = `
+{
+  "deen": {
+    "destination": {
+      "label": "Open Deen",
+      "to": "/_tabs/deen",
+    },
+    "intro": "Prayer times, Qibla, and nearest mosque — one tab.",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location for local prayer times",
+      "Tap the mosque card for directions",
+    ],
+    "title": "Deen essentials",
+  },
+  "profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "A complete profile helps hosts and teammates trust you fast.",
+    "steps": [
+      "Open Edit profile",
+      "Set photo, phone, city",
+      "Save — your tier ring updates automatically",
+    ],
+    "title": "Polish your profile",
+  },
+  "sessions": {
+    "destination": {
+      "label": "Open Sessions",
+      "to": "/discover",
+    },
+    "intro": "The Sessions tab shows what's near you tonight and this weekend.",
+    "steps": [
+      "Open the Sessions tab",
+      "Filter by sport or when you're free",
+      "Tap a session to see host, venue, and prayer context",
+    ],
+    "title": "Find your next session",
+  },
+  "store": {
+    "destination": {
+      "label": "Open Store",
+      "to": "/_tabs/store",
+    },
+    "intro": "Browse gear picked by ILWIR players and check active XP boosts.",
+    "steps": [
+      "Open the Store tab",
+      "Look for Community picks & Trending gear",
+      "Active boosts show in your Profile banner",
+    ],
+    "title": "Store & boosts",
+  },
+}
+`;
+
+exports[`walkthrough guide snapshots > matches snapshot for locale ar 1`] = `
+{
+  "check_in_qr": {
+    "destination": {
+      "label": "My sessions",
+      "to": "/sessions/mine",
+    },
+    "intro": "أظهر رمز QR للمنظّم عند الوصول.",
+    "steps": [
+      "Open your session from Home or the Sessions tab",
+      "Tap Show QR / Check in",
+      "Let the host scan — you'll see a confirmation",
+    ],
+    "title": "سجّل الدخول بـ QR",
+  },
+  "create_session": {
+    "destination": {
+      "label": "Open Host session",
+      "to": "/sessions/new",
+    },
+    "intro": "اختر الرياضة والمكان والتاريخ والسعة. ~90 ثانية.",
+    "steps": [
+      "Tap Host session on the destination page",
+      "Pick sport → venue → date → capacity",
+      "Review and publish",
+    ],
+    "title": "استضف جلستك الأولى",
+  },
+  "deen": {
+    "destination": {
+      "label": "Open Deen",
+      "to": "/_tabs/deen",
+    },
+    "intro": "الأوقات، القبلة، أقرب مسجد — تبويب واحد.",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location for local prayer times",
+      "Tap the mosque card for directions",
+    ],
+    "title": "أساسيات الدين",
+  },
+  "find_mosque": {
+    "destination": {
+      "label": "Open Deen tab",
+      "to": "/_tabs/deen",
+    },
+    "intro": "تبويب الدين يعرض الأوقات والقبلة وأقرب مسجد.",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location if prompted",
+      "See mosque distance, times, and Qibla",
+    ],
+    "title": "أقرب مسجد",
+  },
+  "join_session": {
+    "destination": {
+      "label": "Discover sessions",
+      "to": "/discover",
+    },
+    "intro": "اعثر على جلسة قريبة وأكد حضورك بضغطة.",
+    "steps": [
+      "Browse the sessions feed",
+      "Open a card you like",
+      "Tap Join — you'll get a QR check-in",
+    ],
+    "title": "انضم إلى جلسة",
+  },
+  "profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "الملف الكامل يبني الثقة بسرعة.",
+    "steps": [
+      "Open Edit profile",
+      "Set photo, phone, city",
+      "Save — your tier ring updates automatically",
+    ],
+    "title": "حسّن ملفك",
+  },
+  "sessions": {
+    "destination": {
+      "label": "Open Sessions",
+      "to": "/discover",
+    },
+    "intro": "تبويب الجلسات يعرض ما هو قريب الليلة.",
+    "steps": [
+      "Open the Sessions tab",
+      "Filter by sport or when you're free",
+      "Tap a session to see host, venue, and prayer context",
+    ],
+    "title": "ابحث عن جلستك القادمة",
+  },
+  "store": {
+    "destination": {
+      "label": "Open Store",
+      "to": "/_tabs/store",
+    },
+    "intro": "معدات يختارها لاعبو ILWIR.",
+    "steps": [
+      "Open the Store tab",
+      "Look for Community picks & Trending gear",
+      "Active boosts show in your Profile banner",
+    ],
+    "title": "المتجر والدفعات",
+  },
+  "update_profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "أضف الهاتف والمدينة والصورة.",
+    "steps": [
+      "Open Edit profile",
+      "Add or update phone (any country) and city",
+      "Save — the tick confirms the format",
+    ],
+    "title": "أكمل ملفك",
+  },
+}
+`;
+
+exports[`walkthrough guide snapshots > matches snapshot for locale en 1`] = `
+{
+  "check_in_qr": {
+    "destination": {
+      "label": "My sessions",
+      "to": "/sessions/mine",
+    },
+    "intro": "Show the host your QR at the venue to mark you as attended.",
+    "steps": [
+      "Open your session from Home or the Sessions tab",
+      "Tap Show QR / Check in",
+      "Let the host scan — you'll see a confirmation",
+    ],
+    "title": "Check in with QR",
+  },
+  "create_session": {
+    "destination": {
+      "label": "Open Host session",
+      "to": "/sessions/new",
+    },
+    "intro": "You'll set the sport, venue, date, and capacity. Takes ~90 seconds.",
+    "steps": [
+      "Tap Host session on the destination page",
+      "Pick sport → venue → date → capacity",
+      "Review and publish",
+    ],
+    "title": "Host your first session",
+  },
+  "deen": {
+    "destination": {
+      "label": "Open Deen",
+      "to": "/_tabs/deen",
+    },
+    "intro": "Prayer times, Qibla, and nearest mosque — one tab.",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location for local prayer times",
+      "Tap the mosque card for directions",
+    ],
+    "title": "Deen essentials",
+  },
+  "find_mosque": {
+    "destination": {
+      "label": "Open Deen tab",
+      "to": "/_tabs/deen",
+    },
+    "intro": "Deen tab shows prayer times, Qibla, and closest mosque.",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location if prompted",
+      "See mosque distance, times, and Qibla",
+    ],
+    "title": "Find the nearest mosque",
+  },
+  "join_session": {
+    "destination": {
+      "label": "Discover sessions",
+      "to": "/discover",
+    },
+    "intro": "Find a session near you and RSVP in one tap.",
+    "steps": [
+      "Browse the sessions feed",
+      "Open a card you like",
+      "Tap Join — you'll get a QR check-in",
+    ],
+    "title": "Join a session",
+  },
+  "profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "A complete profile helps hosts and teammates trust you fast.",
+    "steps": [
+      "Open Edit profile",
+      "Set photo, phone, city",
+      "Save — your tier ring updates automatically",
+    ],
+    "title": "Polish your profile",
+  },
+  "sessions": {
+    "destination": {
+      "label": "Open Sessions",
+      "to": "/discover",
+    },
+    "intro": "The Sessions tab shows what's near you tonight and this weekend.",
+    "steps": [
+      "Open the Sessions tab",
+      "Filter by sport or when you're free",
+      "Tap a session to see host, venue, and prayer context",
+    ],
+    "title": "Find your next session",
+  },
+  "store": {
+    "destination": {
+      "label": "Open Store",
+      "to": "/_tabs/store",
+    },
+    "intro": "Browse gear picked by ILWIR players and check active XP boosts.",
+    "steps": [
+      "Open the Store tab",
+      "Look for Community picks & Trending gear",
+      "Active boosts show in your Profile banner",
+    ],
+    "title": "Store & boosts",
+  },
+  "update_profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Add your phone, city, and photo so hosts recognize you.",
+    "steps": [
+      "Open Edit profile",
+      "Add or update phone (any country) and city",
+      "Save — the tick confirms the format",
+    ],
+    "title": "Complete your profile",
+  },
+}
+`;
+
+exports[`walkthrough guide snapshots > matches snapshot for locale fr 1`] = `
+{
+  "check_in_qr": {
+    "destination": {
+      "label": "My sessions",
+      "to": "/sessions/mine",
+    },
+    "intro": "Montrez votre QR à l'organisateur sur place.",
+    "steps": [
+      "Open your session from Home or the Sessions tab",
+      "Tap Show QR / Check in",
+      "Let the host scan — you'll see a confirmation",
+    ],
+    "title": "Check-in par QR",
+  },
+  "create_session": {
+    "destination": {
+      "label": "Open Host session",
+      "to": "/sessions/new",
+    },
+    "intro": "Choisissez sport, lieu, date et capacité. ~90 s.",
+    "steps": [
+      "Tap Host session on the destination page",
+      "Pick sport → venue → date → capacity",
+      "Review and publish",
+    ],
+    "title": "Organisez votre première session",
+  },
+  "deen": {
+    "destination": {
+      "label": "Open Deen",
+      "to": "/_tabs/deen",
+    },
+    "intro": "Horaires, Qibla, mosquée — un onglet.",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location for local prayer times",
+      "Tap the mosque card for directions",
+    ],
+    "title": "Essentiels Deen",
+  },
+  "find_mosque": {
+    "destination": {
+      "label": "Open Deen tab",
+      "to": "/_tabs/deen",
+    },
+    "intro": "L'onglet Deen affiche horaires, Qibla et mosquée.",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location if prompted",
+      "See mosque distance, times, and Qibla",
+    ],
+    "title": "Mosquée la plus proche",
+  },
+  "join_session": {
+    "destination": {
+      "label": "Discover sessions",
+      "to": "/discover",
+    },
+    "intro": "Trouvez une session proche et confirmez en un geste.",
+    "steps": [
+      "Browse the sessions feed",
+      "Open a card you like",
+      "Tap Join — you'll get a QR check-in",
+    ],
+    "title": "Rejoindre une session",
+  },
+  "profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Un profil complet inspire confiance.",
+    "steps": [
+      "Open Edit profile",
+      "Set photo, phone, city",
+      "Save — your tier ring updates automatically",
+    ],
+    "title": "Peaufinez votre profil",
+  },
+  "sessions": {
+    "destination": {
+      "label": "Open Sessions",
+      "to": "/discover",
+    },
+    "intro": "L'onglet Sessions montre ce qui est proche ce soir.",
+    "steps": [
+      "Open the Sessions tab",
+      "Filter by sport or when you're free",
+      "Tap a session to see host, venue, and prayer context",
+    ],
+    "title": "Votre prochaine session",
+  },
+  "store": {
+    "destination": {
+      "label": "Open Store",
+      "to": "/_tabs/store",
+    },
+    "intro": "Équipements choisis par les joueurs ILWIR.",
+    "steps": [
+      "Open the Store tab",
+      "Look for Community picks & Trending gear",
+      "Active boosts show in your Profile banner",
+    ],
+    "title": "Boutique & boosts",
+  },
+  "update_profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Ajoutez téléphone, ville et photo.",
+    "steps": [
+      "Open Edit profile",
+      "Add or update phone (any country) and city",
+      "Save — the tick confirms the format",
+    ],
+    "title": "Complétez votre profil",
+  },
+}
+`;
+
+exports[`walkthrough guide snapshots > matches snapshot for locale id 1`] = `
+{
+  "check_in_qr": {
+    "destination": {
+      "label": "My sessions",
+      "to": "/sessions/mine",
+    },
+    "intro": "Tunjukkan QR kamu ke host di tempat.",
+    "steps": [
+      "Open your session from Home or the Sessions tab",
+      "Tap Show QR / Check in",
+      "Let the host scan — you'll see a confirmation",
+    ],
+    "title": "Check-in dengan QR",
+  },
+  "create_session": {
+    "destination": {
+      "label": "Open Host session",
+      "to": "/sessions/new",
+    },
+    "intro": "Pilih olahraga, tempat, tanggal, kapasitas. Sekitar 90 detik.",
+    "steps": [
+      "Tap Host session on the destination page",
+      "Pick sport → venue → date → capacity",
+      "Review and publish",
+    ],
+    "title": "Selenggarakan sesi pertama",
+  },
+  "deen": {
+    "destination": {
+      "label": "Open Deen",
+      "to": "/_tabs/deen",
+    },
+    "intro": "Salat, kiblat, masjid — satu tab.",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location for local prayer times",
+      "Tap the mosque card for directions",
+    ],
+    "title": "Deen esensial",
+  },
+  "find_mosque": {
+    "destination": {
+      "label": "Open Deen tab",
+      "to": "/_tabs/deen",
+    },
+    "intro": "Tab Deen: jadwal salat, kiblat, masjid terdekat.",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location if prompted",
+      "See mosque distance, times, and Qibla",
+    ],
+    "title": "Masjid terdekat",
+  },
+  "join_session": {
+    "destination": {
+      "label": "Discover sessions",
+      "to": "/discover",
+    },
+    "intro": "Temukan sesi terdekat dan RSVP sekali sentuh.",
+    "steps": [
+      "Browse the sessions feed",
+      "Open a card you like",
+      "Tap Join — you'll get a QR check-in",
+    ],
+    "title": "Ikut sesi",
+  },
+  "profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Profil lengkap membangun kepercayaan.",
+    "steps": [
+      "Open Edit profile",
+      "Set photo, phone, city",
+      "Save — your tier ring updates automatically",
+    ],
+    "title": "Rapikan profil",
+  },
+  "sessions": {
+    "destination": {
+      "label": "Open Sessions",
+      "to": "/discover",
+    },
+    "intro": "Tab Sesi menampilkan yang dekat malam ini.",
+    "steps": [
+      "Open the Sessions tab",
+      "Filter by sport or when you're free",
+      "Tap a session to see host, venue, and prayer context",
+    ],
+    "title": "Cari sesi berikutnya",
+  },
+  "store": {
+    "destination": {
+      "label": "Open Store",
+      "to": "/_tabs/store",
+    },
+    "intro": "Perlengkapan pilihan pemain ILWIR.",
+    "steps": [
+      "Open the Store tab",
+      "Look for Community picks & Trending gear",
+      "Active boosts show in your Profile banner",
+    ],
+    "title": "Toko & boost",
+  },
+  "update_profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Tambah nomor telepon, kota, dan foto.",
+    "steps": [
+      "Open Edit profile",
+      "Add or update phone (any country) and city",
+      "Save — the tick confirms the format",
+    ],
+    "title": "Lengkapi profil",
+  },
+}
+`;
+
+exports[`walkthrough guide snapshots > matches snapshot for locale ms 1`] = `
+{
+  "check_in_qr": {
+    "destination": {
+      "label": "My sessions",
+      "to": "/sessions/mine",
+    },
+    "intro": "Tunjukkan QR anda kepada penganjur di tempat sesi.",
+    "steps": [
+      "Open your session from Home or the Sessions tab",
+      "Tap Show QR / Check in",
+      "Let the host scan — you'll see a confirmation",
+    ],
+    "title": "Daftar masuk dengan QR",
+  },
+  "create_session": {
+    "destination": {
+      "label": "Open Host session",
+      "to": "/sessions/new",
+    },
+    "intro": "Pilih sukan, tempat, tarikh, dan kapasiti. Ambil masa ~90 saat.",
+    "steps": [
+      "Tap Host session on the destination page",
+      "Pick sport → venue → date → capacity",
+      "Review and publish",
+    ],
+    "title": "Anjurkan sesi pertama anda",
+  },
+  "deen": {
+    "destination": {
+      "label": "Open Deen",
+      "to": "/_tabs/deen",
+    },
+    "intro": "Waktu solat, Kiblat, masjid terdekat — satu tab.",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location for local prayer times",
+      "Tap the mosque card for directions",
+    ],
+    "title": "Deen penting",
+  },
+  "find_mosque": {
+    "destination": {
+      "label": "Open Deen tab",
+      "to": "/_tabs/deen",
+    },
+    "intro": "Tab Deen menunjukkan waktu solat, Kiblat, dan masjid terdekat.",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location if prompted",
+      "See mosque distance, times, and Qibla",
+    ],
+    "title": "Cari masjid terdekat",
+  },
+  "join_session": {
+    "destination": {
+      "label": "Discover sessions",
+      "to": "/discover",
+    },
+    "intro": "Cari sesi berdekatan dan sahkan kehadiran dalam satu ketukan.",
+    "steps": [
+      "Browse the sessions feed",
+      "Open a card you like",
+      "Tap Join — you'll get a QR check-in",
+    ],
+    "title": "Sertai sesi",
+  },
+  "profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Profil lengkap membina kepercayaan pantas.",
+    "steps": [
+      "Open Edit profile",
+      "Set photo, phone, city",
+      "Save — your tier ring updates automatically",
+    ],
+    "title": "Kemas kini profil",
+  },
+  "sessions": {
+    "destination": {
+      "label": "Open Sessions",
+      "to": "/discover",
+    },
+    "intro": "Tab Sesi menunjukkan yang berdekatan malam ini.",
+    "steps": [
+      "Open the Sessions tab",
+      "Filter by sport or when you're free",
+      "Tap a session to see host, venue, and prayer context",
+    ],
+    "title": "Cari sesi seterusnya",
+  },
+  "store": {
+    "destination": {
+      "label": "Open Store",
+      "to": "/_tabs/store",
+    },
+    "intro": "Peralatan pilihan pemain ILWIR & XP boost aktif.",
+    "steps": [
+      "Open the Store tab",
+      "Look for Community picks & Trending gear",
+      "Active boosts show in your Profile banner",
+    ],
+    "title": "Kedai & boost",
+  },
+  "update_profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Tambah telefon, bandar, dan foto.",
+    "steps": [
+      "Open Edit profile",
+      "Add or update phone (any country) and city",
+      "Save — the tick confirms the format",
+    ],
+    "title": "Lengkapkan profil anda",
+  },
+}
+`;
+
+exports[`walkthrough guide snapshots > matches snapshot for locale tr 1`] = `
+{
+  "check_in_qr": {
+    "destination": {
+      "label": "My sessions",
+      "to": "/sessions/mine",
+    },
+    "intro": "Mekanda ev sahibine QR'ini göster.",
+    "steps": [
+      "Open your session from Home or the Sessions tab",
+      "Tap Show QR / Check in",
+      "Let the host scan — you'll see a confirmation",
+    ],
+    "title": "QR ile giriş",
+  },
+  "create_session": {
+    "destination": {
+      "label": "Open Host session",
+      "to": "/sessions/new",
+    },
+    "intro": "Spor, mekan, tarih ve kontenjan seç. ~90 saniye.",
+    "steps": [
+      "Tap Host session on the destination page",
+      "Pick sport → venue → date → capacity",
+      "Review and publish",
+    ],
+    "title": "İlk seansını düzenle",
+  },
+  "deen": {
+    "destination": {
+      "label": "Open Deen",
+      "to": "/_tabs/deen",
+    },
+    "intro": "Vakitler, kıble, cami — tek sekmede.",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location for local prayer times",
+      "Tap the mosque card for directions",
+    ],
+    "title": "Deen temelleri",
+  },
+  "find_mosque": {
+    "destination": {
+      "label": "Open Deen tab",
+      "to": "/_tabs/deen",
+    },
+    "intro": "Deen sekmesi: namaz vakitleri, kıble, en yakın cami.",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location if prompted",
+      "See mosque distance, times, and Qibla",
+    ],
+    "title": "En yakın cami",
+  },
+  "join_session": {
+    "destination": {
+      "label": "Discover sessions",
+      "to": "/discover",
+    },
+    "intro": "Yakınında bir seans bul, tek dokunuşla katıl.",
+    "steps": [
+      "Browse the sessions feed",
+      "Open a card you like",
+      "Tap Join — you'll get a QR check-in",
+    ],
+    "title": "Bir seansa katıl",
+  },
+  "profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Tam profil hızlı güven yaratır.",
+    "steps": [
+      "Open Edit profile",
+      "Set photo, phone, city",
+      "Save — your tier ring updates automatically",
+    ],
+    "title": "Profilini parlat",
+  },
+  "sessions": {
+    "destination": {
+      "label": "Open Sessions",
+      "to": "/discover",
+    },
+    "intro": "Bu akşam yakında olanı gör.",
+    "steps": [
+      "Open the Sessions tab",
+      "Filter by sport or when you're free",
+      "Tap a session to see host, venue, and prayer context",
+    ],
+    "title": "Sıradaki seansını bul",
+  },
+  "store": {
+    "destination": {
+      "label": "Open Store",
+      "to": "/_tabs/store",
+    },
+    "intro": "ILWIR oyuncularının seçtiği ekipman.",
+    "steps": [
+      "Open the Store tab",
+      "Look for Community picks & Trending gear",
+      "Active boosts show in your Profile banner",
+    ],
+    "title": "Mağaza & boost",
+  },
+  "update_profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "Telefon, şehir ve fotoğraf ekle.",
+    "steps": [
+      "Open Edit profile",
+      "Add or update phone (any country) and city",
+      "Save — the tick confirms the format",
+    ],
+    "title": "Profilini tamamla",
+  },
+}
+`;
+
+exports[`walkthrough guide snapshots > matches snapshot for locale ur 1`] = `
+{
+  "check_in_qr": {
+    "destination": {
+      "label": "My sessions",
+      "to": "/sessions/mine",
+    },
+    "intro": "مقام پر ہوسٹ کو اپنا QR دکھائیں۔",
+    "steps": [
+      "Open your session from Home or the Sessions tab",
+      "Tap Show QR / Check in",
+      "Let the host scan — you'll see a confirmation",
+    ],
+    "title": "QR سے چیک ان",
+  },
+  "create_session": {
+    "destination": {
+      "label": "Open Host session",
+      "to": "/sessions/new",
+    },
+    "intro": "کھیل، مقام، تاریخ اور گنجائش منتخب کریں۔",
+    "steps": [
+      "Tap Host session on the destination page",
+      "Pick sport → venue → date → capacity",
+      "Review and publish",
+    ],
+    "title": "اپنی پہلی سیشن کی میزبانی کریں",
+  },
+  "deen": {
+    "destination": {
+      "label": "Open Deen",
+      "to": "/_tabs/deen",
+    },
+    "intro": "اوقات، قبلہ، مسجد — ایک ٹیب۔",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location for local prayer times",
+      "Tap the mosque card for directions",
+    ],
+    "title": "دین بنیادیں",
+  },
+  "find_mosque": {
+    "destination": {
+      "label": "Open Deen tab",
+      "to": "/_tabs/deen",
+    },
+    "intro": "دین ٹیب: اوقاتِ نماز، قبلہ، قریبی مسجد۔",
+    "steps": [
+      "Open the Deen tab",
+      "Allow location if prompted",
+      "See mosque distance, times, and Qibla",
+    ],
+    "title": "قریب ترین مسجد",
+  },
+  "join_session": {
+    "destination": {
+      "label": "Discover sessions",
+      "to": "/discover",
+    },
+    "intro": "قریبی سیشن ڈھونڈیں اور ایک ٹیپ سے RSVP کریں۔",
+    "steps": [
+      "Browse the sessions feed",
+      "Open a card you like",
+      "Tap Join — you'll get a QR check-in",
+    ],
+    "title": "سیشن میں شامل ہوں",
+  },
+  "profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "مکمل پروفائل تیزی سے اعتماد بناتی ہے۔",
+    "steps": [
+      "Open Edit profile",
+      "Set photo, phone, city",
+      "Save — your tier ring updates automatically",
+    ],
+    "title": "پروفائل چمکائیں",
+  },
+  "sessions": {
+    "destination": {
+      "label": "Open Sessions",
+      "to": "/discover",
+    },
+    "intro": "آج رات قریب کیا ہو رہا ہے دیکھیں۔",
+    "steps": [
+      "Open the Sessions tab",
+      "Filter by sport or when you're free",
+      "Tap a session to see host, venue, and prayer context",
+    ],
+    "title": "اگلا سیشن ڈھونڈیں",
+  },
+  "store": {
+    "destination": {
+      "label": "Open Store",
+      "to": "/_tabs/store",
+    },
+    "intro": "ILWIR کھلاڑیوں کا منتخب سامان۔",
+    "steps": [
+      "Open the Store tab",
+      "Look for Community picks & Trending gear",
+      "Active boosts show in your Profile banner",
+    ],
+    "title": "اسٹور اور بوسٹ",
+  },
+  "update_profile": {
+    "destination": {
+      "label": "Edit profile",
+      "to": "/settings/account/edit",
+    },
+    "intro": "فون، شہر اور تصویر شامل کریں۔",
+    "steps": [
+      "Open Edit profile",
+      "Add or update phone (any country) and city",
+      "Save — the tick confirms the format",
+    ],
+    "title": "پروفائل مکمل کریں",
+  },
+}
+`;
