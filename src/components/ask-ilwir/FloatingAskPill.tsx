@@ -142,10 +142,10 @@ class AskPillBoundary extends React.Component<{ children: React.ReactNode }, Bou
           role="status"
           aria-live="polite"
           data-testid="ask-pill-offline"
-          className="fixed z-40 max-w-[18rem] rounded-2xl border border-amber-500/40 bg-amber-500/95 p-3 text-[11px] font-medium text-white shadow-lg"
+          className="fixed z-[45] max-w-[18rem] rounded-2xl border border-amber-500/40 bg-amber-500/95 p-3 text-[11px] font-medium text-white shadow-lg"
           style={{
-            right: "max(env(safe-area-inset-right), 1rem)",
-            bottom: "calc(var(--bottom-nav-h, 72px) + env(safe-area-inset-bottom, 0px) + 0.75rem)",
+            right: "var(--floating-safe-right, 1rem)",
+            bottom: "var(--floating-safe-bottom, calc(72px + env(safe-area-inset-bottom, 0px) + 0.75rem))",
           }}
         >
           <div className="flex items-start gap-2">
