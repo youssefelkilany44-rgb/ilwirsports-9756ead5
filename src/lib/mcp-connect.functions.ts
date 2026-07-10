@@ -14,8 +14,34 @@ export const getMcpConnectionStatus = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const uid = context.userId;
 
-    const { data: consents } = await supabaseAdmin
-      .schema("auth" as never)
+    // auth schema is not in generated Database types; cast to a permissive shape.
+    const adminAny = supabaseAdmin as unknown as {
+      schema: (s: string) => {
+        from: (t: string) => {
+          select: (c: string) => {
+            eq: (c: string, v: unknown) => {
+              is: (
+                c: string,
+                v: unknown,
+              ) => Promise<{ data: Array<Record<string, unknown>> | null; error: unknown }>;
+            };
+          };
+          update: (v: Record<string, unknown>) => {
+            eq: (c: string, v: unknown) => {
+              is: (
+                c: string,
+                v: unknown,
+              ) => {
+                select: (c: string) => Promise<{ data: Array<{ id: string }> | null; error: { message: string } | null }>;
+              };
+            };
+          };
+        };
+      };
+    };
+
+    const { data: consents } = await adminAny
+      .schema("auth")
       .from("oauth_consents")
       .select("client_id, granted_at, revoked_at")
       .eq("user_id", uid)
@@ -28,9 +54,9 @@ export const getMcpConnectionStatus = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(1);
 
-    const activeClients = (consents ?? []).map((c: { client_id: string; granted_at: string | null }) => ({
-      client_id: c.client_id,
-      granted_at: c.granted_at,
+    const activeClients = (consents ?? []).map((c) => ({
+      client_id: String(c.client_id ?? ""),
+      granted_at: (c.granted_at as string | null) ?? null,
     }));
 
     return {
@@ -47,8 +73,25 @@ export const disconnectMcp = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const uid = context.userId;
 
-    const { data, error } = await supabaseAdmin
-      .schema("auth" as never)
+    const adminAny = supabaseAdmin as unknown as {
+      schema: (s: string) => {
+        from: (t: string) => {
+          update: (v: Record<string, unknown>) => {
+            eq: (c: string, v: unknown) => {
+              is: (
+                c: string,
+                v: unknown,
+              ) => {
+                select: (c: string) => Promise<{ data: Array<{ id: string }> | null; error: { message: string } | null }>;
+              };
+            };
+          };
+        };
+      };
+    };
+
+    const { data, error } = await adminAny
+      .schema("auth")
       .from("oauth_consents")
       .update({ revoked_at: new Date().toISOString() })
       .eq("user_id", uid)
