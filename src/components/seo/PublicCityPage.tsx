@@ -217,6 +217,7 @@ export function PublicCityPage(props: Props) {
                       avatarUrl={p.avatar_url}
                       displayName={p.username}
                       size={20}
+                      tier={p.tier}
                       noOpen
                     />
                     <span className="font-medium">@{p.username}</span>
