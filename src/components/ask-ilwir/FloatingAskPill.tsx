@@ -509,10 +509,11 @@ function FloatingAskPillInner() {
       return;
     }
     try {
-      rec.lang = recognizerLangFor(locale, navigator?.language);
+      rec.lang = recognizerLangFor(effectiveLocale, navigator?.language);
       rec.interimResults = false;
       rec.maxAlternatives = 1;
     } catch { /* noop */ }
+
     rec.onresult = (e: any) => {
       try {
         const heard = e?.results?.[0]?.[0]?.transcript ?? "";
