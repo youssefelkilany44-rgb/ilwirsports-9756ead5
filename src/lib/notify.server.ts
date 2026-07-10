@@ -112,6 +112,11 @@ export type NotifyCategory =
   | "nearby"
   | "drops"
   | "achievements"
+  | "promos"
+  | "orders"
+  | "deen"
+  | "host_updates"
+  | "referrals"
   | "general";
 
 const CRITICAL_CATEGORIES = new Set<NotifyCategory>([
