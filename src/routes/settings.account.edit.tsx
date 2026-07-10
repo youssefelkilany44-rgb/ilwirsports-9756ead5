@@ -3,11 +3,10 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ArrowLeft, Camera, Image as ImageIcon, Loader2, Check, User, Mail, Phone, ShieldCheck, ShieldAlert } from "lucide-react";
+import { Camera, Image as ImageIcon, Loader2, Check, User, Mail, Phone, ShieldCheck, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getClientUserId } from "@/lib/require-auth-client";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
@@ -15,6 +14,7 @@ import { requestCameraAccess } from "@/lib/camera-permission";
 import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 import { cn } from "@/lib/utils";
 import { BackButton } from "@/components/navigation/BackButton";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 
 export const Route = createFileRoute("/settings/account/edit")({
   beforeLoad: () => requireAuthClient(),
