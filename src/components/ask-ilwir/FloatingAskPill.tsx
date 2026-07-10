@@ -69,13 +69,37 @@ function safeUuid(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/* --------------------------------- Debug log --------------------------------- */
+/* --------------------------- Structured telemetry ---------------------------- */
 
-function logCompanion(event: string, details?: Record<string, unknown>): void {
+export type CompanionTelemetryDetail = {
+  event: string;
+  route: string | null;
+  sessionState: "hydrating" | "ready";
+  ts: number;
+  details?: Record<string, unknown>;
+};
+
+/**
+ * Emit a structured companion event. Dispatches on `window` as
+ * `ilwir:companion-telemetry` so external listeners (analytics, tests) can
+ * trace failures by route + session state. Also logs to console.debug.
+ * Fully SSR-safe: no-op when window/document are unavailable.
+ */
+export function logCompanion(event: string, details?: Record<string, unknown>): void {
   if (!isBrowser()) return;
+  const detail: CompanionTelemetryDetail = {
+    event,
+    route: window.location?.pathname ?? null,
+    sessionState: document.readyState === "complete" ? "ready" : "hydrating",
+    ts: Date.now(),
+    details,
+  };
   try {
     // eslint-disable-next-line no-console
-    console.debug(`[AskILWIR] ${event}`, { route: window.location?.pathname, ...details });
+    console.debug(`[AskILWIR] ${event}`, detail);
+  } catch { /* noop */ }
+  try {
+    window.dispatchEvent(new CustomEvent("ilwir:companion-telemetry", { detail }));
   } catch { /* noop */ }
 }
 
@@ -91,26 +115,62 @@ class AskPillBoundary extends React.Component<{ children: React.ReactNode }, Bou
   componentDidCatch(err: unknown, info: unknown) {
     logCompanion("boundary_caught", { error: String(err), info: String((info as any)?.componentStack ?? "") });
   }
+  private handleRefresh = () => {
+    if (isBrowser()) {
+      try { window.location.reload(); } catch { /* noop */ }
+    }
+  };
+  private handleDismiss = () => this.setState({ hasError: false });
   render() {
     if (this.state.hasError) {
       return (
         <div
           role="status"
           aria-live="polite"
-          className="fixed z-40 flex items-center gap-1.5 rounded-full bg-amber-500/90 px-3 py-1.5 text-[11px] font-medium text-white shadow-md"
+          data-testid="ask-pill-offline"
+          className="fixed z-40 max-w-[18rem] rounded-2xl border border-amber-500/40 bg-amber-500/95 p-3 text-[11px] font-medium text-white shadow-lg"
           style={{
             right: "max(env(safe-area-inset-right), 1rem)",
             bottom: "calc(var(--bottom-nav-h, 72px) + env(safe-area-inset-bottom, 0px) + 0.75rem)",
           }}
         >
-          <AlertTriangle className="h-3 w-3" aria-hidden />
-          Ask ILWIR is offline
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            <div className="space-y-1.5">
+              <p className="font-semibold">Ask ILWIR is offline</p>
+              <p className="text-white/90">You can keep using the app. Try:</p>
+              <ul className="list-disc space-y-0.5 pl-4 text-white/90">
+                <li>Refresh this page</li>
+                <li>Re-enable mic permissions in browser settings</li>
+                <li>Type your question instead of using voice</li>
+              </ul>
+              <div className="mt-2 flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={this.handleRefresh}
+                  className="rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-white/30"
+                >
+                  Refresh
+                </button>
+                <button
+                  type="button"
+                  onClick={this.handleDismiss}
+                  className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold hover:bg-white/20"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       );
     }
     return this.props.children;
   }
 }
+
+/* --------------------------- Exported for tests ----------------------------- */
+export const __askPillInternals = { shouldHide, HIDDEN_PREFIXES, HIDDEN_MATCHERS };
 
 /* ---------------------------------- Starters ---------------------------------- */
 
