@@ -295,14 +295,13 @@ function EditProfilePage() {
             >
               <div className="flex flex-col items-center gap-4">
                 <div className="relative">
-                  <PlayerAvatar
+                  <AvatarTier
                     userId={profile.id}
                     avatarUrl={avatarUrl}
                     displayName={displayName || username}
                     size={112}
-                    tier="pro"
+                    tier={asDisplayTier((profile as any).display_tier)}
                     noOpen
-                    ringClassName="ring-2 ring-emerald-glow/50"
                   />
                   {uploadingAvatar && (
                     <div className="absolute inset-0 grid place-items-center rounded-full bg-obsidian/70 backdrop-blur-sm">
