@@ -276,15 +276,28 @@ function FloatingAskPillInner() {
   const recRef = React.useRef<any>(null);
 
 
-  const RecognitionCtor = React.useMemo(() => (hydrated ? detectSpeechRecognition() : null), [hydrated]);
-  const synthesisAvailable = React.useMemo(() => (hydrated ? detectSpeechSynthesis() : false), [hydrated]);
-  const prefersReducedMotion = useReducedMotion();
-  const { locale } = useI18n();
+  // Effective locale for voice/recognizer: chat override wins, else app locale.
+  const effectiveLocale: Locale = (chatLocale ?? locale) as Locale;
 
-  // Hydrate session-persisted state.
+  const setChatLocale = React.useCallback((next: Locale | null) => {
+    setChatLocaleState(next);
+    writePrefs({ chatLocale: next });
+    setVoiceURI(null); // force voice re-selection for the new language
+    writePrefs({ voiceURI: null });
+    logCompanion("chat_locale_changed", { chatLocale: next, appLocale: locale });
+  }, [locale]);
+
+  // Hydrate session + persisted prefs.
   React.useEffect(() => {
     if (!hydrated) return;
     setDismissed(readSession(DISMISS_KEY));
+    const prefs = readPrefs();
+    if (prefs.chatLocale && (LOCALES as readonly string[]).includes(prefs.chatLocale)) {
+      setChatLocaleState(prefs.chatLocale);
+    }
+    if (typeof prefs.speakOn === "boolean") setSpeakOn(prefs.speakOn);
+    if (typeof prefs.expanded === "boolean") setExpanded(prefs.expanded);
+    if (prefs.voiceURI) setVoiceURI(prefs.voiceURI);
     if (!readSession(SEEN_KEY)) {
       setPulseOnce(true);
       writeSession(SEEN_KEY, true);
@@ -301,29 +314,22 @@ function FloatingAskPillInner() {
         const list = window.speechSynthesis.getVoices() ?? [];
         setVoices(list);
         if (!voiceURI && list.length) {
-          const prefs = voicePrefsFor(locale);
-          let preferred: SpeechSynthesisVoice | undefined;
-          for (const rx of prefs) {
-            preferred = list.find((v) => rx.test(v.lang));
-            if (preferred) break;
-          }
-          preferred = preferred ?? list[0];
+          const preferred = pickBestVoice(list, effectiveLocale) ?? list[0];
           setVoiceURI(preferred?.voiceURI ?? null);
         }
       } catch (err) { logCompanion("voices_load_failed", { error: String(err) }); }
     };
     load();
-    try {
-      window.speechSynthesis.onvoiceschanged = load;
-    } catch { /* noop */ }
+    try { window.speechSynthesis.onvoiceschanged = load; } catch { /* noop */ }
     return () => {
       try { window.speechSynthesis.onvoiceschanged = null as any; } catch { /* noop */ }
     };
-  }, [hydrated, synthesisAvailable, voiceURI, locale]);
+  }, [hydrated, synthesisAvailable, voiceURI, effectiveLocale]);
 
-  // When the app locale changes, forget the current voice pick so the loader
-  // above re-selects a voice that matches the new language.
-  React.useEffect(() => { setVoiceURI(null); /* re-select on next voices load */ }, [locale]);
+  // When the app locale changes (and no manual chat override), forget the
+  // current voice pick so it re-selects for the new language.
+  React.useEffect(() => { if (!chatLocale) setVoiceURI(null); }, [locale, chatLocale]);
+
 
   // Re-mute voice when reduced-motion turns ON mid-session.
   React.useEffect(() => {
