@@ -58,6 +58,13 @@ const CATEGORIES = [
   "mentions",
   "deen",
   "store",
+  "promos",
+  "orders",
+  "nearby",
+  "drops",
+  "achievements",
+  "host_updates",
+  "referrals",
 ] as const;
 
 type TemplateState = {
