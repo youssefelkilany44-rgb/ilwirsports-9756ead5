@@ -676,7 +676,8 @@ function FloatingAskPillInner() {
               <button
                 type="submit"
                 aria-label="Send"
-                disabled={!input.trim()}
+                disabled={!input.trim() || pending}
+                aria-busy={pending}
                 className="rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 p-2.5 text-white shadow-md shadow-emerald-950/40 disabled:opacity-40"
               >
                 <Send className="h-4 w-4" />
