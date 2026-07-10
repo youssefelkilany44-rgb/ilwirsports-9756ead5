@@ -1,15 +1,25 @@
 /**
  * FloatingAskPill — the in-app "Ask ILWIR" companion entry point.
  *
- * Player-facing only. Free-first: uses the browser's Web Speech API when
- * available (SpeechRecognition + SpeechSynthesis) with safe fallbacks to
- * text-only. Wrapped in a local error boundary so any runtime failure never
- * takes down the surrounding page. SSR-safe — no browser globals touched
- * during render; render itself is gated on hydration.
+ * Premium polish pass:
+ *   - Compact orb (icon + "Ask") on a translucent obsidian-glass surface
+ *     with an emerald rim and subtle gold accent. Very brief one-time pulse
+ *     via sessionStorage — no constant animation.
+ *   - Sheet opens ABOVE the bottom nav using safe-area math and never
+ *     covers CTAs. Mode chips + 2-col quick prompts + footer link to
+ *     /ask-ilwir/connect. Max-height 62dvh.
+ *   - Voice remains opt-in. When speaking we render a small emerald
+ *     waveform bar and a gold pulse ring; reduced-motion collapses these
+ *     to a static "Speaking" badge. Voice picker appears only when
+ *     multiple usable voices are exposed.
+ *
+ * Player-facing only. SSR-safe — nothing touches window/document during
+ * render; render itself gates on hydration. Wrapped in a local error
+ * boundary so any runtime failure never takes down the surrounding page.
  */
 import * as React from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { MessageCircle, Mic, MicOff, Send, X, Volume2, VolumeX, AlertTriangle } from "lucide-react";
+import { MessageCircle, Mic, MicOff, Send, X, Volume2, VolumeX, AlertTriangle, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
@@ -22,9 +32,6 @@ const HIDDEN_PREFIXES = [
   "/checkout",
 ];
 // Additional dynamic-segment matchers (arena scoring, QR check-in, scan).
-// Route files: sessions_.$sessionId.arena.tsx, sessions.$sessionId.qr.tsx,
-// sessions_.$sessionId.scan.tsx, match.$matchId.scan-audit.tsx — all resolve
-// to `/sessions/<id>/…` or `/match/<id>/scan-audit`.
 const HIDDEN_MATCHERS: RegExp[] = [
   /^\/sessions\/[^/]+\/arena(\/|$)/,
   /^\/sessions\/[^/]+\/qr(\/|$)/,
@@ -60,20 +67,6 @@ function detectSpeechSynthesis(): boolean {
   return isBrowser() && "speechSynthesis" in window && typeof (window as any).SpeechSynthesisUtterance === "function";
 }
 
-/**
- * Reduced-motion aware voice gate.
- *
- * Voice output (SpeechSynthesis) reads assistant replies aloud — that is
- * animation-adjacent motion for many users. When the OS reports
- * `prefers-reduced-motion: reduce`, we require an explicit user opt-in
- * (a tap on the voice toggle) before speaking, and keep voice off by
- * default. When the reduced-motion preference changes, we re-mute so
- * the setting is respected mid-session.
- *
- * Returns { prefersReducedMotion, voiceAllowed(userWantsVoice) }.
- * `voiceAllowed(true)` is the single check every speak() call runs — it
- * folds together: browser support, user toggle, and reduced-motion consent.
- */
 function useReducedMotion(): boolean {
   const [reduced, setReduced] = React.useState(false);
   React.useEffect(() => {
@@ -106,12 +99,6 @@ export type CompanionTelemetryDetail = {
   details?: Record<string, unknown>;
 };
 
-/**
- * Emit a structured companion event. Dispatches on `window` as
- * `ilwir:companion-telemetry` so external listeners (analytics, tests) can
- * trace failures by route + session state. Also logs to console.debug.
- * Fully SSR-safe: no-op when window/document are unavailable.
- */
 export function logCompanion(event: string, details?: Record<string, unknown>): void {
   if (!isBrowser()) return;
   const detail: CompanionTelemetryDetail = {
@@ -201,12 +188,40 @@ export const __askPillInternals = { shouldHide, HIDDEN_PREFIXES, HIDDEN_MATCHERS
 
 /* ---------------------------------- Starters ---------------------------------- */
 
-const STARTERS = [
-  "What should I do next?",
-  "Find a session near me",
-  "How do I check in?",
-  "What's my profile status?",
+type Mode = "session" | "match" | "profile" | "deen" | "store";
+
+const MODES: Array<{ id: Mode; label: string }> = [
+  { id: "session", label: "Find session" },
+  { id: "match", label: "Match day" },
+  { id: "profile", label: "Profile" },
+  { id: "deen", label: "Deen" },
+  { id: "store", label: "Store" },
 ];
+
+const PROMPTS_BY_MODE: Record<Mode, string[]> = {
+  session: ["Find a session near me", "Who's hosting tonight?", "What sessions do my friends join?", "Show trending venues"],
+  match: ["How do I check in?", "Where's the QR?", "What time is warm-up?", "Match day checklist"],
+  profile: ["What's my profile status?", "How do I edit my phone?", "Show my XP and level", "What's my reputation?"],
+  deen: ["When is Maghrib?", "Nearest mosque to me", "Show Qibla", "Any prayer reminder?"],
+  store: ["Show my orders", "Any active boosts?", "Trending gear", "Where's my receipt?"],
+};
+
+/* ---------------------- Session-persisted UX state -------------------------- */
+
+const SEEN_KEY = "ilwir:ask_pill_seen_v1";
+const DISMISS_KEY = "ilwir:ask_pill_dismissed_v1";
+
+function readSession(key: string): boolean {
+  if (!isBrowser()) return false;
+  try { return window.sessionStorage.getItem(key) === "1"; } catch { return false; }
+}
+function writeSession(key: string, val: boolean): void {
+  if (!isBrowser()) return;
+  try {
+    if (val) window.sessionStorage.setItem(key, "1");
+    else window.sessionStorage.removeItem(key);
+  } catch { /* noop */ }
+}
 
 /* --------------------------------- Inner impl --------------------------------- */
 
@@ -215,25 +230,67 @@ function FloatingAskPillInner() {
   const hydrated = useHydrated();
 
   const [open, setOpen] = React.useState(false);
+  const [dismissed, setDismissed] = React.useState(false);
   const [messages, setMessages] = React.useState<Msg[]>([]);
   const [input, setInput] = React.useState("");
   const [listening, setListening] = React.useState(false);
   const [speakOn, setSpeakOn] = React.useState(false);
+  const [speaking, setSpeaking] = React.useState(false);
+  const [mode, setMode] = React.useState<Mode>("session");
   const [statusNote, setStatusNote] = React.useState<string | null>(null);
+  const [pulseOnce, setPulseOnce] = React.useState(false);
+  const [voices, setVoices] = React.useState<SpeechSynthesisVoice[]>([]);
+  const [voiceURI, setVoiceURI] = React.useState<string | null>(null);
   const recRef = React.useRef<any>(null);
 
   const RecognitionCtor = React.useMemo(() => (hydrated ? detectSpeechRecognition() : null), [hydrated]);
   const synthesisAvailable = React.useMemo(() => (hydrated ? detectSpeechSynthesis() : false), [hydrated]);
   const prefersReducedMotion = useReducedMotion();
 
-  // Re-mute voice whenever the user turns reduced-motion ON mid-session so
-  // the preference is respected without a reload.
+  // Hydrate session-persisted state.
+  React.useEffect(() => {
+    if (!hydrated) return;
+    setDismissed(readSession(DISMISS_KEY));
+    if (!readSession(SEEN_KEY)) {
+      setPulseOnce(true);
+      writeSession(SEEN_KEY, true);
+      const t = window.setTimeout(() => setPulseOnce(false), 2400);
+      return () => window.clearTimeout(t);
+    }
+  }, [hydrated]);
+
+  // Load synthesis voices (async on some browsers via onvoiceschanged).
+  React.useEffect(() => {
+    if (!hydrated || !synthesisAvailable) return;
+    const load = () => {
+      try {
+        const list = window.speechSynthesis.getVoices() ?? [];
+        setVoices(list);
+        if (!voiceURI && list.length) {
+          const preferred = list.find((v) => /en-MY/i.test(v.lang))
+            ?? list.find((v) => /en-GB/i.test(v.lang))
+            ?? list.find((v) => /en-US/i.test(v.lang))
+            ?? list.find((v) => /^en/i.test(v.lang))
+            ?? list[0];
+          setVoiceURI(preferred?.voiceURI ?? null);
+        }
+      } catch (err) { logCompanion("voices_load_failed", { error: String(err) }); }
+    };
+    load();
+    try {
+      window.speechSynthesis.onvoiceschanged = load;
+    } catch { /* noop */ }
+    return () => {
+      try { window.speechSynthesis.onvoiceschanged = null as any; } catch { /* noop */ }
+    };
+  }, [hydrated, synthesisAvailable, voiceURI]);
+
+  // Re-mute voice when reduced-motion turns ON mid-session.
   React.useEffect(() => {
     if (prefersReducedMotion && speakOn) {
       setSpeakOn(false);
       logCompanion("voice_muted_by_reduced_motion");
     }
-    // Only depend on the preference; toggling speakOn elsewhere shouldn't retrigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefersReducedMotion]);
 
@@ -247,25 +304,33 @@ function FloatingAskPillInner() {
   }, [hydrated, RecognitionCtor, synthesisAvailable, prefersReducedMotion]);
 
   const speak = React.useCallback((text: string) => {
-    // Text-only fallback path: no browser support, user hasn't opted in, or
-    // reduced-motion is active without an explicit opt-in this session.
     if (!speakOn || !synthesisAvailable) return;
     try {
-      const u = new (window as any).SpeechSynthesisUtterance(text);
-      u.rate = 1;
+      const u = new (window as any).SpeechSynthesisUtterance(text) as SpeechSynthesisUtterance;
+      u.rate = 0.97;
+      u.pitch = 1.0;
+      if (voiceURI) {
+        const v = voices.find((v) => v.voiceURI === voiceURI);
+        if (v) u.voice = v;
+      }
+      u.onstart = () => setSpeaking(true);
+      u.onend = () => setSpeaking(false);
+      u.onerror = () => setSpeaking(false);
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
     } catch (err) {
       logCompanion("speak_failed", { error: String(err) });
+      setSpeaking(false);
     }
-  }, [speakOn, synthesisAvailable]);
+  }, [speakOn, synthesisAvailable, voiceURI, voices]);
 
   const reply = React.useCallback((prompt: string): string => {
     const p = prompt.toLowerCase();
-    if (p.includes("session")) return "Head to the Sessions tab — I'll show sessions near you, and you can tap one to see the host, venue, and prayer context.";
-    if (p.includes("check in") || p.includes("qr")) return "Open the session and tap Check in. If you see a QR, point your camera at it — you'll get a confirmation.";
-    if (p.includes("profile") || p.includes("phone") || p.includes("gender")) return "Open Profile → Contact info. You can update phone, gender, and city. Changes preview before they save.";
-    if (p.includes("mosque") || p.includes("qibla") || p.includes("prayer")) return "The Deen tab has prayer times, Qibla, and the nearest mosque. Session pages also show the closest mosque when your location is available.";
+    if (p.includes("session") || p.includes("host")) return "Head to the Sessions tab — I'll show sessions near you. Tap a card to see the host, venue, and prayer context.";
+    if (p.includes("check in") || p.includes("qr") || p.includes("scan")) return "Open the session and tap Check in. If you see a QR, point your camera at it — you'll get a confirmation.";
+    if (p.includes("profile") || p.includes("phone") || p.includes("gender") || p.includes("xp") || p.includes("level")) return "Open Profile → Contact info. You can update phone, gender, city, and view XP/level.";
+    if (p.includes("mosque") || p.includes("qibla") || p.includes("prayer") || p.includes("maghrib") || p.includes("fajr")) return "The Deen tab has prayer times, Qibla, and the nearest mosque. Session pages also show the closest mosque when your location is available.";
+    if (p.includes("order") || p.includes("boost") || p.includes("store") || p.includes("receipt")) return "Store → My orders shows receipts, and active boosts appear in your Profile banner.";
     return "I'm your ILWIR companion. Try: 'Find a session', 'How do I check in?', or 'What's my profile status?'.";
   }, []);
 
@@ -294,7 +359,6 @@ function FloatingAskPillInner() {
       setListening(false);
       return;
     }
-    // Proactive permission check when available (Chromium).
     try {
       const perms = (navigator as any)?.permissions;
       if (perms?.query) {
@@ -305,7 +369,7 @@ function FloatingAskPillInner() {
           return;
         }
       }
-    } catch { /* not all browsers support this; continue */ }
+    } catch { /* continue */ }
 
     let rec: any;
     try {
@@ -360,6 +424,12 @@ function FloatingAskPillInner() {
   // SSR-safe render gate + route guards.
   if (!hydrated) return null;
   if (shouldHide(path)) return null;
+  if (dismissed && !open) return null;
+
+  const promptsForMode = PROMPTS_BY_MODE[mode];
+  const usableVoices = voices.filter((v) => /^en/i.test(v.lang));
+  const showVoicePicker = speakOn && usableVoices.length > 1;
+  const noGoodVoice = synthesisAvailable && hydrated && voices.length === 0;
 
   return (
     <>
@@ -368,39 +438,61 @@ function FloatingAskPillInner() {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Ask ILWIR"
-          className="fixed z-40 flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-500 active:scale-95"
+          className={cn(
+            "fixed z-40 flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-neutral-900/85 px-3 py-2 text-[13px] font-semibold text-white shadow-lg shadow-emerald-950/40 backdrop-blur-md transition active:scale-95 hover:border-emerald-300/60",
+            pulseOnce && !prefersReducedMotion && "animate-[pulse_1.2s_ease-in-out_2]",
+          )}
           style={{
-            right: "max(env(safe-area-inset-right), 1rem)",
+            right: "max(env(safe-area-inset-right), 0.75rem)",
             bottom: "calc(var(--bottom-nav-h, 72px) + env(safe-area-inset-bottom, 0px) + 0.75rem)",
           }}
         >
-          <MessageCircle className="h-4 w-4" aria-hidden />
-          <span>Ask ILWIR</span>
+          <span className="grid h-5 w-5 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-amber-300/90 text-neutral-900">
+            <MessageCircle className="h-3 w-3" aria-hidden />
+          </span>
+          <span>Ask</span>
         </button>
       )}
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm"
           onClick={() => setOpen(false)}
         >
           <div
             role="dialog"
             aria-label="Ask ILWIR companion"
-            className="pointer-events-auto w-full max-w-md rounded-t-3xl bg-background p-4 shadow-2xl"
-            style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)" }}
+            className="pointer-events-auto flex w-full max-w-md flex-col rounded-t-3xl border border-emerald-400/25 bg-neutral-950/95 text-white shadow-2xl"
+            style={{
+              maxHeight: "62dvh",
+              marginBottom: "calc(var(--bottom-nav-h, 0px) + env(safe-area-inset-bottom, 0px))",
+              paddingBottom: "max(env(safe-area-inset-bottom, 0px), 0.5rem)",
+            }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-3 flex items-center justify-between">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-600">Companion</p>
-                <h2 className="font-display text-lg font-bold">Ask ILWIR</h2>
+            {/* Header */}
+            <div className="flex items-start justify-between gap-2 px-4 pt-4">
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-300/90">Companion</p>
+                <h2 className="font-display text-lg font-bold leading-tight">Ask ILWIR</h2>
+                <p className="mt-0.5 text-[11px] text-white/60">Find the session. Show up ready. Earn it.</p>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
+                {speakOn && speaking && (
+                  prefersReducedMotion ? (
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">Speaking</span>
+                  ) : (
+                    <span aria-hidden className="flex h-5 items-end gap-[2px] px-1">
+                      <span className="block h-2 w-[3px] rounded-full bg-emerald-400 animate-[pulse_0.9s_ease-in-out_infinite]" />
+                      <span className="block h-3 w-[3px] rounded-full bg-emerald-400 animate-[pulse_1.1s_ease-in-out_infinite]" />
+                      <span className="block h-4 w-[3px] rounded-full bg-amber-300 animate-[pulse_0.7s_ease-in-out_infinite]" />
+                      <span className="block h-2 w-[3px] rounded-full bg-emerald-400 animate-[pulse_1.3s_ease-in-out_infinite]" />
+                    </span>
+                  )
+                )}
                 <button
                   type="button"
                   onClick={() => {
-                    // Reduced-motion users must opt in explicitly per session.
                     setSpeakOn((v) => !v);
                     if (prefersReducedMotion && !speakOn) {
                       setStatusNote("Reduced motion is on — voice enabled just for this session.");
@@ -414,9 +506,9 @@ function FloatingAskPillInner() {
                       ? "Voice output not supported on this device"
                       : prefersReducedMotion
                       ? "Reduced motion is on — tap to opt into voice for this session"
-                      : "Toggle voice output"
+                      : "Toggle voice output (browser voice, not human)"
                   }
-                  className="rounded-full p-2 text-muted-foreground hover:bg-muted disabled:opacity-40"
+                  className="rounded-full p-2 text-white/70 hover:bg-white/10 disabled:opacity-40"
                 >
                   {speakOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                 </button>
@@ -424,59 +516,103 @@ function FloatingAskPillInner() {
                   type="button"
                   onClick={() => setOpen(false)}
                   aria-label="Close"
-                  className="rounded-full p-2 text-muted-foreground hover:bg-muted"
+                  className="rounded-full p-2 text-white/70 hover:bg-white/10"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
+            {/* Mode chips */}
+            <div className="flex gap-1.5 overflow-x-auto px-4 pt-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setMode(m.id)}
+                  className={cn(
+                    "shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold transition",
+                    mode === m.id
+                      ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-100"
+                      : "border-white/10 bg-white/[0.03] text-white/70 hover:border-white/20",
+                  )}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Optional voice picker */}
+            {showVoicePicker && (
+              <div className="px-4 pt-2">
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-white/50">Voice</label>
+                <select
+                  value={voiceURI ?? ""}
+                  onChange={(e) => setVoiceURI(e.target.value || null)}
+                  className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-white"
+                >
+                  {usableVoices.map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI} className="bg-neutral-900">
+                      {v.name} · {v.lang}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {speakOn && noGoodVoice && (
+              <p className="px-4 pt-2 text-[11px] text-amber-300/90">Text mode is ready. Voice is not supported on this browser.</p>
+            )}
+
             {statusNote && (
-              <div role="status" aria-live="polite" className="mb-2 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+              <div role="status" aria-live="polite" className="mx-4 mt-2 rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200">
                 {statusNote}
               </div>
             )}
 
-            <div className="max-h-[45dvh] overflow-y-auto rounded-2xl border border-border/40 bg-muted/20 p-3">
-              {messages.length === 0 ? (
-                <div className="space-y-3">
-                  <p className="text-sm text-muted-foreground">
-                    As-Salāmu 'Alaykum — I'm your ILWIR companion. What can I help with?
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {STARTERS.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => send(s)}
-                        className="rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted"
-                      >
-                        {s}
-                      </button>
-                    ))}
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto px-4 pt-3">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                {messages.length === 0 ? (
+                  <div className="space-y-3">
+                    <p className="text-[13px] text-white/80">
+                      As-Salāmu 'Alaykum — pick a topic or ask anything.
+                    </p>
+                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                      {promptsForMode.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => send(s)}
+                          className="rounded-xl border border-white/10 bg-neutral-900/60 px-3 py-2 text-left text-[12px] font-medium text-white/90 transition hover:border-emerald-400/50 hover:bg-emerald-500/10"
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <ul className="space-y-2">
-                  {messages.map((m) => (
-                    <li
-                      key={m.id}
-                      className={cn(
-                        "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
-                        m.role === "user"
-                          ? "ml-auto bg-emerald-600 text-white"
-                          : "bg-background text-foreground",
-                      )}
-                    >
-                      {m.text}
-                    </li>
-                  ))}
-                </ul>
-              )}
+                ) : (
+                  <ul className="space-y-2">
+                    {messages.map((m) => (
+                      <li
+                        key={m.id}
+                        className={cn(
+                          "max-w-[85%] rounded-2xl px-3 py-2 text-[13px] leading-snug",
+                          m.role === "user"
+                            ? "ml-auto bg-emerald-600 text-white"
+                            : "bg-white/[0.05] text-white/90",
+                        )}
+                      >
+                        {m.text}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
 
+            {/* Composer */}
             <form
-              className="mt-3 flex items-center gap-2"
+              className="flex items-center gap-2 px-4 pb-2 pt-3"
               onSubmit={(e) => { e.preventDefault(); send(input); }}
             >
               <button
@@ -487,7 +623,7 @@ function FloatingAskPillInner() {
                 title={RecognitionCtor ? "Voice input" : "Voice input not supported on this device"}
                 className={cn(
                   "rounded-full p-2.5 transition disabled:opacity-40",
-                  listening ? "bg-red-500 text-white" : "bg-muted text-foreground hover:bg-muted/70",
+                  listening ? "bg-red-500 text-white" : "bg-white/[0.06] text-white hover:bg-white/[0.12]",
                 )}
               >
                 {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -497,17 +633,40 @@ function FloatingAskPillInner() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Ask anything about ILWIR…"
-                className="flex-1 rounded-full border border-border bg-background px-4 py-2 text-sm outline-none focus:border-emerald-500"
+                className="flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-[13px] text-white outline-none placeholder:text-white/40 focus:border-emerald-400/60"
               />
               <button
                 type="submit"
                 aria-label="Send"
                 disabled={!input.trim()}
-                className="rounded-full bg-emerald-600 p-2.5 text-white disabled:opacity-40"
+                className="rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 p-2.5 text-white shadow-md shadow-emerald-950/40 disabled:opacity-40"
               >
                 <Send className="h-4 w-4" />
               </button>
             </form>
+
+            {/* Footer link + minimize */}
+            <div className="flex items-center justify-between gap-2 px-4 pb-3 pt-1">
+              <a
+                href="/ask-ilwir/connect"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300/90 hover:text-emerald-200"
+              >
+                Connect ChatGPT / Claude
+                <ExternalLink className="h-3 w-3" aria-hidden />
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  writeSession(DISMISS_KEY, true);
+                  setDismissed(true);
+                  setOpen(false);
+                  logCompanion("pill_dismissed_for_session");
+                }}
+                className="text-[11px] text-white/50 hover:text-white/80"
+              >
+                Hide for this session
+              </button>
+            </div>
           </div>
         </div>
       )}
