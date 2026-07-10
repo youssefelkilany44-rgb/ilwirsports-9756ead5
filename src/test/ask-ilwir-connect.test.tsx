@@ -60,7 +60,7 @@ describe("/ask-ilwir/connect — connection status UI", () => {
   it("shows Not connected when there are no active consents", async () => {
     fetchStatusMock.mockResolvedValue({ connected: false, consents: 0, lastToolCallAt: null, activeClients: [] });
     render(<ConnectPage />);
-    await waitFor(() => expect(screen.getByText(/not connected/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Not connected")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: /^disconnect$/i })).toBeNull();
   });
 
@@ -70,7 +70,7 @@ describe("/ask-ilwir/connect — connection status UI", () => {
       activeClients: [{ client_id: "c1", granted_at: null }],
     });
     render(<ConnectPage />);
-    await waitFor(() => expect(screen.getByText(/^Connected$/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Connected")).toBeInTheDocument());
     expect(screen.getByRole("button", { name: /disconnect/i })).toBeInTheDocument();
   });
 });
@@ -88,7 +88,7 @@ describe("/ask-ilwir/connect — disconnect flow", () => {
       fireEvent.click(screen.getByRole("button", { name: /disconnect/i }));
     });
     await waitFor(() => expect(disconnectMock).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByText(/not connected/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Not connected")).toBeInTheDocument());
     expect(screen.queryByTestId("disconnect-error")).toBeNull();
   });
 
@@ -108,7 +108,7 @@ describe("/ask-ilwir/connect — disconnect flow", () => {
     expect(err).toHaveTextContent(/consent revocation error/i);
     expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
     // Still shows Connected since server state didn't change.
-    expect(screen.getByText(/^Connected$/)).toBeInTheDocument();
+    expect(screen.getByText("Connected")).toBeInTheDocument();
 
     // Retry succeeds → error clears + UI flips.
     disconnectMock.mockResolvedValueOnce({ revoked: 1 });
@@ -117,7 +117,7 @@ describe("/ask-ilwir/connect — disconnect flow", () => {
       fireEvent.click(screen.getByRole("button", { name: /retry/i }));
     });
     await waitFor(() => expect(screen.queryByTestId("disconnect-error")).toBeNull());
-    await waitFor(() => expect(screen.getByText(/not connected/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Not connected")).toBeInTheDocument());
   });
 
   it("failure: Dismiss clears the error UI without disconnecting", async () => {
@@ -153,6 +153,6 @@ describe("/ask-ilwir/connect — approval callback", () => {
       window.dispatchEvent(new MessageEvent("message", { data: { type: "ilwir:mcp:approved" } }));
     });
     await waitFor(() => expect(fetchStatusMock).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText(/^Connected$/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Connected")).toBeInTheDocument());
   });
 });
