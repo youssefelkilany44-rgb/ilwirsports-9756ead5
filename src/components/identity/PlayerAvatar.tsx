@@ -41,6 +41,7 @@ function PlayerAvatarInner({
   badge,
   lastSeenAt,
   onlineThresholdMs = 5 * 60 * 1000,
+  tier,
 }: Props) {
   const openPlayer = useOpenPlayer();
   const initial = (displayName?.[0] ?? "?").toUpperCase();
