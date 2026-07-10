@@ -758,7 +758,7 @@ function FloatingAskPillInner() {
                 <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-white/50">Voice</label>
                 <select
                   value={voiceURI ?? ""}
-                  onChange={(e) => setVoiceURI(e.target.value || null)}
+                  onChange={(e) => { const v = e.target.value || null; setVoiceURI(v); writePrefs({ voiceURI: v }); }}
                   className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-white"
                 >
                   {usableVoices.map((v) => (
