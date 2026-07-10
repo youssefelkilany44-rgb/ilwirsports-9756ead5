@@ -61,8 +61,26 @@ function EditProfilePage() {
   const [uploadingAvatar, setUploadingAvatar] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [usernameError, setUsernameError] = React.useState<string | null>(null);
+  const [contact, setContact] = React.useState<{ email: string | null; emailConfirmed: boolean; phone: string | null; phoneConfirmed: boolean }>({
+    email: null, emailConfirmed: false, phone: null, phoneConfirmed: false,
+  });
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const cameraInputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    supabase.auth.getUser().then(({ data }) => {
+      if (cancelled || !data?.user) return;
+      const u = data.user;
+      setContact({
+        email: u.email ?? null,
+        emailConfirmed: !!u.email_confirmed_at,
+        phone: u.phone ?? null,
+        phoneConfirmed: !!u.phone_confirmed_at,
+      });
+    }).catch(() => null);
+    return () => { cancelled = true; };
+  }, []);
 
   React.useEffect(() => {
     if (!profile) return;
