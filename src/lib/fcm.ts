@@ -160,6 +160,25 @@ async function waitForActiveWorker(
   });
 }
 
+async function logSwFailure(stage: string, errorCode: string | null, errorMessage: string, swState: string | null) {
+  try {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data } = await supabase.auth.getUser();
+    await supabase.from("fcm_sw_failures").insert({
+      user_id: data.user?.id ?? null,
+      platform: "web",
+      user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+      stage,
+      error_code: errorCode,
+      error_message: errorMessage.slice(0, 500),
+      sw_state: swState,
+      retry_count: fcmRegistrationAttempts,
+    } as never);
+  } catch {
+    /* swallow — telemetry is best-effort */
+  }
+}
+
 async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) return null;
   try {
@@ -177,11 +196,14 @@ async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null
       lastRegistrationError =
         "Push setup is still starting. Keep this page open for a moment, then retry.";
       emitPushStateChange();
+      void logSwFailure("sw_activation_timeout", "SW_NOT_ACTIVE", "Service worker did not reach active state within 8s", reg.active ? "active" : reg.installing ? "installing" : reg.waiting ? "waiting" : "unknown");
       return null;
     }
     return reg;
   } catch (err) {
     console.warn("[fcm] sw register failed", err);
+    const msg = (err as Error)?.message ?? String(err);
+    void logSwFailure("sw_register", (err as Error)?.name ?? "Error", msg, null);
     return null;
   }
 }
