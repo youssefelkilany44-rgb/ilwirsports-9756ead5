@@ -596,12 +596,25 @@ function FloatingAskPillInner() {
             aria-label="Ask ILWIR companion"
             className="pointer-events-auto flex w-full max-w-md flex-col rounded-t-3xl border border-emerald-400/25 bg-neutral-950/95 text-white shadow-2xl"
             style={{
-              maxHeight: "62dvh",
+              maxHeight: expanded ? "95dvh" : "62dvh",
+              transition: "max-height 240ms ease",
               marginBottom: "calc(var(--bottom-nav-h, 0px) + env(safe-area-inset-bottom, 0px))",
               paddingBottom: "max(env(safe-area-inset-bottom, 0px), 0.5rem)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Drag handle */}
+            <button
+              type="button"
+              onClick={() => {
+                const next = !expanded;
+                setExpanded(next);
+                writePrefs({ expanded: next });
+              }}
+              aria-label={expanded ? "Collapse" : "Expand"}
+              className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-white/25 hover:bg-white/40"
+            />
+
             {/* Header */}
             <div className="flex items-start justify-between gap-2 px-4 pt-4">
               <div className="min-w-0">
