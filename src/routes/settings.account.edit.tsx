@@ -237,6 +237,7 @@ function EditProfilePage() {
           username,
           bio: bio.trim() || null,
           gender: gender === "" ? null : gender,
+          phone: phone.trim() === "" ? null : phone.trim(),
         })
         .eq("id", uid);
       if (error) {
