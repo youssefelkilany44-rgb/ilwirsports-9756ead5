@@ -100,6 +100,7 @@ function EditProfilePage() {
     setBio(profile.bio ?? "");
     setGender((profile.gender ?? "") as "male" | "female" | "");
     setAvatarUrl(profile.avatar_url ?? null);
+    setPhone(profile.phone ?? "");
   }, [profile]);
 
   const initials = (displayName || username || "IL")
