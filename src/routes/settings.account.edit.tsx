@@ -103,8 +103,8 @@ function EditProfilePage() {
     setPhone(profile.phone ?? "");
   }, [profile]);
 
-  const initials = (displayName || username || "IL")
-    .split(/\s+/).map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+
+
 
   const dirty =
     !!profile &&
