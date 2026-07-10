@@ -253,7 +253,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
     const { data, error } = await supabaseAdmin
       .from("profiles_private")
       .select(
-        "id,notif_minimal_mode,notif_sessions,notif_clubs,notif_messages,notif_mentions,notif_nearby,notif_drops,notif_achievements",
+        "id,notif_minimal_mode,notif_sessions,notif_clubs,notif_messages,notif_mentions,notif_nearby,notif_drops,notif_achievements,notif_promos,notif_orders,notif_deen,notif_host_updates,notif_referrals",
       )
       .in("id", uniqueIds);
     if (error) throw new Error(error.message);
