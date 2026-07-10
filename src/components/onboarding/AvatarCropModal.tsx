@@ -124,17 +124,9 @@ export function AvatarCropModal({
       ctx.fillRect(0, 0, OUT, OUT);
       ctx.drawImage(img, srcX, srcY, srcSize, srcSize, 0, 0, OUT, OUT);
 
-      // Prefer WebP (smaller, sharper). Fall back to JPEG when the browser
-      // encoder returns null for image/webp. Output is always 512×512 square.
-      const encode = (type: string, q: number) =>
-        new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), type, q));
-      let blob = await encode("image/webp", 0.9);
-      let mime: "image/webp" | "image/jpeg" = "image/webp";
-      if (!blob) {
-        blob = await encode("image/jpeg", 0.9);
-        mime = "image/jpeg";
-      }
-      if (!blob) throw new Error("toBlob failed");
+      // Encode via shared helper — guarantees 512×512 WebP (or JPEG fallback).
+      const { encodeAvatarBlob } = await import("@/lib/avatar-encode");
+      const { blob, mime } = await encodeAvatarBlob(canvas, 0.9);
       onConfirm(blob, canvas.toDataURL(mime, 0.85));
     } catch (err) {
       const { logAvatarError } = await import("@/lib/avatar-errors");
