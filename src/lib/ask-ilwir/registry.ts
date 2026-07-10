@@ -48,7 +48,7 @@ export type ActionDef<TInput = any, TData = unknown> = {
   id: string;
   title: string;
   description: string;
-  schema: z.ZodType<TInput>;
+  schema: z.ZodTypeAny;
   requiresConfirmation: boolean;
   /** Optional readable list of consequences (rendered in preview). */
   previewFor?: (input: TInput) => string[];
