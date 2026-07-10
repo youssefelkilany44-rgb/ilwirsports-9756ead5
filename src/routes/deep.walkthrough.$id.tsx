@@ -85,9 +85,15 @@ export function WalkthroughView({
   const guide = getGuide(id, locale);
   const valid = isWalkthroughId(id);
   const [navigating, setNavigating] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!valid || typeof window === "undefined") return;
+    if (!valid) {
+      reportWalkthroughEvent({ event: "unknown_target", id, target, from, locale: String(locale) });
+      return;
+    }
+    if (typeof window === "undefined") return;
     try {
       window.sessionStorage.setItem(
         `ilwir:walkthrough:${id}`,
@@ -96,7 +102,11 @@ export function WalkthroughView({
     } catch {
       /* noop */
     }
-  }, [id, target, from, valid]);
+  }, [id, target, from, valid, locale]);
+
+  useEffect(() => () => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+  }, []);
 
   const goBack = () => {
     if (from) {
@@ -110,9 +120,41 @@ export function WalkthroughView({
     }
   };
 
+  const handleCtaClick = () => {
+    const retry = timedOut;
+    setNavigating(true);
+    setTimedOut(false);
+    reportWalkthroughEvent({
+      event: retry ? "cta_retry" : "cta_click",
+      id,
+      target,
+      from,
+      locale: String(locale),
+      extra: { to: guide?.destination.to },
+    });
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => {
+      setNavigating(false);
+      setTimedOut(true);
+      reportWalkthroughEvent({
+        event: "cta_timeout",
+        id,
+        target,
+        from,
+        locale: String(locale),
+        extra: { to: guide?.destination.to, timeoutMs: LOADING_TIMEOUT_MS },
+      });
+    }, LOADING_TIMEOUT_MS);
+  };
+
   if (!guide) {
     return (
-      <main className="mx-auto max-w-md p-6 text-center" data-testid="walkthrough-empty">
+      <main
+        className="mx-auto max-w-md p-6 text-center"
+        data-testid="walkthrough-empty"
+        role="status"
+        aria-live="polite"
+      >
         <h1 className="font-display text-xl font-bold text-pearl">Guide not found</h1>
         <p className="mt-2 text-sm text-mist">We couldn't find a walkthrough named "{id}".</p>
         <div className="mt-6 flex items-center justify-center gap-2">
