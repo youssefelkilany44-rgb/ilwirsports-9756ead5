@@ -2894,7 +2894,7 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
   onSkip: () => void;
   onClose: () => void;
 }) {
-  const [tiers, setTiers] = useState<Record<string, "pro" | "elite" | null>>({});
+  const [tiers, setTiers] = useState<Record<string, DisplayTier>>({});
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
