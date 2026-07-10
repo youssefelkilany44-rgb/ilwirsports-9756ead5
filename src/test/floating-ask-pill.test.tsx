@@ -13,8 +13,10 @@ import { render, screen, cleanup } from "@testing-library/react";
 // Router mock — read from a mutable var so we can flip the path per test.
 let mockPath = "/";
 vi.mock("@tanstack/react-router", () => ({
-  useRouterState: ({ select }: any) =>
-    select ? select({ location: { pathname: mockPath } }) : mockPath,
+  useRouterState: ({ select }: any) => {
+    if (mockPath === "__throw__") throw new Error("kaboom");
+    return select ? select({ location: { pathname: mockPath } }) : mockPath;
+  },
 }));
 
 import {
