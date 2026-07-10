@@ -216,6 +216,14 @@ const PROMPTS_BY_MODE: Record<Mode, string[]> = {
 
 const SEEN_KEY = "ilwir:ask_pill_seen_v1";
 const DISMISS_KEY = "ilwir:ask_pill_dismissed_v1";
+const PREFS_KEY = "ilwir:ask_pill_prefs_v1";
+
+type PersistedPrefs = {
+  chatLocale?: Locale | null;
+  voiceURI?: string | null;
+  speakOn?: boolean;
+  expanded?: boolean;
+};
 
 function readSession(key: string): boolean {
   if (!isBrowser()) return false;
@@ -228,6 +236,19 @@ function writeSession(key: string, val: boolean): void {
     else window.sessionStorage.removeItem(key);
   } catch { /* noop */ }
 }
+function readPrefs(): PersistedPrefs {
+  if (!isBrowser()) return {};
+  try { return JSON.parse(window.localStorage.getItem(PREFS_KEY) || "{}") as PersistedPrefs; }
+  catch { return {}; }
+}
+function writePrefs(patch: PersistedPrefs): void {
+  if (!isBrowser()) return;
+  try {
+    const merged = { ...readPrefs(), ...patch };
+    window.localStorage.setItem(PREFS_KEY, JSON.stringify(merged));
+  } catch { /* noop */ }
+}
+
 
 /* --------------------------------- Inner impl --------------------------------- */
 
