@@ -651,7 +651,7 @@ function FloatingAskPillInner() {
             {/* Composer */}
             <form
               className="flex items-center gap-2 px-4 pb-2 pt-3"
-              onSubmit={(e) => { e.preventDefault(); send(input); }}
+              onSubmit={(e) => { e.preventDefault(); void send(input); }}
             >
               <button
                 type="button"
