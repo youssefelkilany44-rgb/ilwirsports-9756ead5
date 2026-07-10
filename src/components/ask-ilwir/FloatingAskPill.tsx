@@ -276,7 +276,13 @@ function FloatingAskPillInner() {
   const recRef = React.useRef<any>(null);
 
 
+  const RecognitionCtor = React.useMemo(() => (hydrated ? detectSpeechRecognition() : null), [hydrated]);
+  const synthesisAvailable = React.useMemo(() => (hydrated ? detectSpeechSynthesis() : false), [hydrated]);
+  const prefersReducedMotion = useReducedMotion();
+  const { locale } = useI18n();
+
   // Effective locale for voice/recognizer: chat override wins, else app locale.
+
   const effectiveLocale: Locale = (chatLocale ?? locale) as Locale;
 
   const setChatLocale = React.useCallback((next: Locale | null) => {
