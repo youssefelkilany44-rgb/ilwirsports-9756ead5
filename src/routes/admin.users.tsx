@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { resolveMembershipTiers } from "@/lib/membership-tiers";
 import {
   listAdminUsers,
   getAdminUserDetail,
