@@ -98,17 +98,8 @@ describe("FloatingAskPill — offline badge recovery actions", () => {
   afterEach(cleanup);
 
   it("catches child errors and renders actionable recovery UI", () => {
-    // Force the inner component to throw by flipping the mocked router to
-    // return a value whose `select` throws — the boundary should catch it
-    // and render the enhanced offline badge.
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockPath = "__throw__";
-    // Temporarily swap the mock impl to throw.
-    const router: any = require("@tanstack/react-router");
-    const origUseRouterState = router.useRouterState;
-    router.useRouterState = () => {
-      throw new Error("kaboom");
-    };
     try {
       render(<FloatingAskPill />);
       const status = screen.getByTestId("ask-pill-offline");
@@ -119,7 +110,7 @@ describe("FloatingAskPill — offline badge recovery actions", () => {
       expect(screen.getByRole("button", { name: /refresh/i })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /dismiss/i })).toBeInTheDocument();
     } finally {
-      router.useRouterState = origUseRouterState;
+      mockPath = "/";
       spy.mockRestore();
     }
   });
