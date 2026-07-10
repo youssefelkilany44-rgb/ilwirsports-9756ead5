@@ -101,6 +101,7 @@ function PlayerAvatarInner({
 
   const base = cn(
     "relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15",
+    "outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx",
     tierRing,
     clickable && "cursor-pointer transition-transform active:scale-95",
     className,
