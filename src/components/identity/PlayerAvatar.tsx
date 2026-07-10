@@ -26,8 +26,8 @@ type Props = {
   lastSeenAt?: string | null;
   /** Override threshold for "online" dot (ms). Default 5 min. */
   onlineThresholdMs?: number;
-  /** Premium ring for pro / verified tier. */
-  tier?: "free" | "pro" | "elite" | null;
+  /** Premium ring for membership tier (display-only hint). */
+  tier?: "free" | "plus" | "pro" | "elite" | null;
   /** Player level — renders an "LV·N" chip when >= 1 and size >= 56. */
   level?: number | null;
   /** Verified tick overlay (ILWIR verified host / KYC). */
