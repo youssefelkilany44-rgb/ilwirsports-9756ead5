@@ -272,6 +272,7 @@ function FloatingAskPillInner() {
   const RecognitionCtor = React.useMemo(() => (hydrated ? detectSpeechRecognition() : null), [hydrated]);
   const synthesisAvailable = React.useMemo(() => (hydrated ? detectSpeechSynthesis() : false), [hydrated]);
   const prefersReducedMotion = useReducedMotion();
+  const { locale } = useI18n();
 
   // Hydrate session-persisted state.
   React.useEffect(() => {
