@@ -75,6 +75,8 @@ import { callServerFnWithRetry, useServerFnDebugSnapshot } from "@/lib/serverfn-
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 import { BoostBanner } from "@/components/store/BoostBanner";
 import { BoostDetailsCard } from "@/components/store/BoostDetailsCard";
+import { CountUpStatTile } from "@/components/profile/CountUpStatTile";
+import { ViewBreakdownCTA } from "@/components/profile/ViewBreakdownCTA";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
