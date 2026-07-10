@@ -1,5 +1,5 @@
-import { ReactNode, useEffect } from "react";
-import { useRouterState } from "@tanstack/react-router";
+import { ReactNode, useEffect, lazy, Suspense } from "react";
+import { useRouterState, ClientOnly } from "@tanstack/react-router";
 import { TopBar } from "./TopBar";
 import { BarakahBackdrop } from "@/components/barakah/BarakahBackdrop";
 import { PillarsBackdrop } from "@/components/feature/PillarsBackdrop";
@@ -10,7 +10,13 @@ import { useApp } from "@/lib/store";
 import { useFeatureFlags, FEATURE_KEYS } from "@/lib/feature-flags";
 import { rememberTab } from "@/lib/last-tab";
 import { cn } from "@/lib/utils";
-import { FloatingAskPill } from "@/components/ask-ilwir/FloatingAskPill";
+
+// Client-only lazy mount: the companion touches Web Speech / matchMedia /
+// crypto.randomUUID. Guarding it with ClientOnly + lazy() removes it from
+// the SSR tree entirely so it can never introduce a hydration mismatch.
+const FloatingAskPill = lazy(() =>
+  import("@/components/ask-ilwir/FloatingAskPill").then((m) => ({ default: m.FloatingAskPill })),
+);
 
 function accentForPath(path: string): string {
   if (path.startsWith("/admin")) return "admin";
