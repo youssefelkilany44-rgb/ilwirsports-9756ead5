@@ -27,6 +27,13 @@ export const Route = createFileRoute("/deep/walkthrough/$id")({
 });
 
 function WalkthroughError({ error, reset }: { error: Error; reset: () => void }) {
+  useEffect(() => {
+    reportWalkthroughEvent({
+      event: "fetch_failed",
+      id: "",
+      extra: { message: error.message },
+    });
+  }, [error.message]);
   return (
     <main className="mx-auto max-w-md p-6 text-center" role="alert" aria-live="assertive">
       <AlertTriangle className="mx-auto h-6 w-6 text-amber-400" aria-hidden />
@@ -34,7 +41,10 @@ function WalkthroughError({ error, reset }: { error: Error; reset: () => void })
       <p className="mt-2 text-sm text-mist">{error.message || "Something went wrong."}</p>
       <button
         type="button"
-        onClick={reset}
+        onClick={() => {
+          reportWalkthroughEvent({ event: "cta_retry", id: "", extra: { source: "error" } });
+          reset();
+        }}
         className="mt-6 inline-flex items-center gap-1 rounded-full bg-emerald-glow px-4 py-2 text-xs font-bold uppercase tracking-[0.2em] text-onyx"
       >
         Try again
