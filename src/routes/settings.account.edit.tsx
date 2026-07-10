@@ -28,6 +28,16 @@ interface ProfileRow {
   avatar_url: string | null;
   bio: string | null;
   gender: "male" | "female" | null;
+  phone: string | null;
+}
+
+// Loose global E.164: leading +, country digit 1-9, then 6–14 more digits.
+const PHONE_E164_RE = /^\+[1-9]\d{6,14}$/;
+function normalizePhoneInput(raw: string): string {
+  // Keep leading + and strip anything non-digit.
+  const hasPlus = raw.trim().startsWith("+");
+  const digits = raw.replace(/[^\d]/g, "");
+  return hasPlus ? `+${digits}` : digits ? `+${digits}` : "";
 }
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
