@@ -124,16 +124,22 @@ export function AvatarCropModal({
       ctx.fillRect(0, 0, OUT, OUT);
       ctx.drawImage(img, srcX, srcY, srcSize, srcSize, 0, 0, OUT, OUT);
 
-      const blob: Blob = await new Promise((res, rej) =>
-        canvas.toBlob(
-          (b) => (b ? res(b) : rej(new Error("toBlob failed"))),
-          "image/jpeg",
-          0.9,
-        ),
-      );
-      onConfirm(blob, canvas.toDataURL("image/jpeg", 0.85));
-    } catch {
-      // fall through — leave busy off so user can retry
+      // Prefer WebP (smaller, sharper). Fall back to JPEG when the browser
+      // encoder returns null for image/webp. Output is always 512×512 square.
+      const encode = (type: string, q: number) =>
+        new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), type, q));
+      let blob = await encode("image/webp", 0.9);
+      let mime: "image/webp" | "image/jpeg" = "image/webp";
+      if (!blob) {
+        blob = await encode("image/jpeg", 0.9);
+        mime = "image/jpeg";
+      }
+      if (!blob) throw new Error("toBlob failed");
+      onConfirm(blob, canvas.toDataURL(mime, 0.85));
+    } catch (err) {
+      const { logAvatarError } = await import("@/lib/avatar-errors");
+      logAvatarError("crop", err, { out: 512 });
+      // leave busy off so user can retry
     } finally {
       setBusy(false);
     }
