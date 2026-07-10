@@ -1,0 +1,39 @@
+/**
+ * Admin-only: list recent notification campaigns (queued / sending / sent).
+ * Used by the campaigns dashboard and by support to inspect promo blasts.
+ */
+import { defineTool } from "@lovable.dev/mcp-js";
+import { z } from "zod";
+import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
+
+export default defineTool({
+  name: "admin_list_notification_campaigns",
+  title: "Admin: list notification campaigns",
+  description:
+    "Admin-only. Lists recent push_campaigns rows with title, category, status, audience, and scheduled_at. Supports optional category / status / limit filters.",
+  inputSchema: {
+    category: z.string().max(64).optional(),
+    status: z.enum(["draft", "queued", "sending", "sent", "failed", "cancelled"]).optional(),
+    limit: z.number().int().min(1).max(200).optional(),
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ category, status, limit }, ctx) => {
+    const g = await requireAdmin(ctx);
+    if (!g.ok) return guardError(g);
+    try {
+      const sb = supabaseServiceRole();
+      let q = sb
+        .from("push_campaigns")
+        .select("id,title,body,url,category,status,audience,scheduled_at,created_at")
+        .order("created_at", { ascending: false })
+        .limit(limit ?? 50);
+      if (category) q = q.eq("category", category);
+      if (status) q = q.eq("status", status);
+      const { data, error } = await q;
+      if (error) return errorResult("Could not load campaigns", "campaigns_read_failed");
+      return jsonResult({ count: data?.length ?? 0, campaigns: data ?? [] });
+    } catch {
+      return errorResult("Could not load campaigns", "campaigns_read_failed");
+    }
+  },
+});
