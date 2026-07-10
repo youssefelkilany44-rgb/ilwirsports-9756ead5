@@ -141,6 +141,7 @@ import { Route as BlogBadmintonPetalingJayaCourtsRouteImport } from './routes/bl
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as AuthorsSlugRouteImport } from './routes/authors.$slug'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AskIlwirConnectRouteImport } from './routes/ask-ilwir.connect'
 import { Route as AdminXpAuditRouteImport } from './routes/admin.xp-audit'
 import { Route as AdminWishlistAlertsPreviewRouteImport } from './routes/admin.wishlist-alerts-preview'
 import { Route as AdminWebhookLogsRouteImport } from './routes/admin.webhook-logs'
@@ -1036,6 +1037,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AskIlwirConnectRoute = AskIlwirConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
+  getParentRoute: () => AskIlwirRoute,
 } as any)
 const AdminXpAuditRoute = AdminXpAuditRouteImport.update({
   id: '/xp-audit',
@@ -2257,7 +2263,7 @@ export interface FileRoutesByFullPath {
   '/$locale': typeof LocaleRouteWithChildren
   '/$sportCity': typeof SportCityRoute
   '/admin': typeof AdminRouteWithChildren
-  '/ask-ilwir': typeof AskIlwirRoute
+  '/ask-ilwir': typeof AskIlwirRouteWithChildren
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
@@ -2400,6 +2406,7 @@ export interface FileRoutesByFullPath {
   '/admin/webhook-logs': typeof AdminWebhookLogsRoute
   '/admin/wishlist-alerts-preview': typeof AdminWishlistAlertsPreviewRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
+  '/ask-ilwir/connect': typeof AskIlwirConnectRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -2615,7 +2622,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof TabsIndexRoute
   '/$sportCity': typeof SportCityRoute
-  '/ask-ilwir': typeof AskIlwirRoute
+  '/ask-ilwir': typeof AskIlwirRouteWithChildren
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
@@ -2757,6 +2764,7 @@ export interface FileRoutesByTo {
   '/admin/webhook-logs': typeof AdminWebhookLogsRoute
   '/admin/wishlist-alerts-preview': typeof AdminWishlistAlertsPreviewRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
+  '/ask-ilwir/connect': typeof AskIlwirConnectRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -2975,7 +2983,7 @@ export interface FileRoutesById {
   '/$sportCity': typeof SportCityRoute
   '/_tabs': typeof TabsRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
-  '/ask-ilwir': typeof AskIlwirRoute
+  '/ask-ilwir': typeof AskIlwirRouteWithChildren
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
@@ -3118,6 +3126,7 @@ export interface FileRoutesById {
   '/admin/webhook-logs': typeof AdminWebhookLogsRoute
   '/admin/wishlist-alerts-preview': typeof AdminWishlistAlertsPreviewRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
+  '/ask-ilwir/connect': typeof AskIlwirConnectRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -3481,6 +3490,7 @@ export interface FileRouteTypes {
     | '/admin/webhook-logs'
     | '/admin/wishlist-alerts-preview'
     | '/admin/xp-audit'
+    | '/ask-ilwir/connect'
     | '/auth/callback'
     | '/authors/$slug'
     | '/blog/$slug'
@@ -3838,6 +3848,7 @@ export interface FileRouteTypes {
     | '/admin/webhook-logs'
     | '/admin/wishlist-alerts-preview'
     | '/admin/xp-audit'
+    | '/ask-ilwir/connect'
     | '/auth/callback'
     | '/authors/$slug'
     | '/blog/$slug'
@@ -4198,6 +4209,7 @@ export interface FileRouteTypes {
     | '/admin/webhook-logs'
     | '/admin/wishlist-alerts-preview'
     | '/admin/xp-audit'
+    | '/ask-ilwir/connect'
     | '/auth/callback'
     | '/authors/$slug'
     | '/blog/$slug'
@@ -4418,7 +4430,7 @@ export interface RootRouteChildren {
   SportCityRoute: typeof SportCityRoute
   TabsRoute: typeof TabsRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
-  AskIlwirRoute: typeof AskIlwirRoute
+  AskIlwirRoute: typeof AskIlwirRouteWithChildren
   BadmintonKualaLumpurRoute: typeof BadmintonKualaLumpurRoute
   BadmintonMalaysiaRoute: typeof BadmintonMalaysiaRoute
   BadmintonPetalingJayaRoute: typeof BadmintonPetalingJayaRoute
@@ -5514,6 +5526,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/auth/callback'
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/ask-ilwir/connect': {
+      id: '/ask-ilwir/connect'
+      path: '/connect'
+      fullPath: '/ask-ilwir/connect'
+      preLoaderRoute: typeof AskIlwirConnectRouteImport
+      parentRoute: typeof AskIlwirRoute
     }
     '/admin/xp-audit': {
       id: '/admin/xp-audit'
@@ -7506,6 +7525,18 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface AskIlwirRouteChildren {
+  AskIlwirConnectRoute: typeof AskIlwirConnectRoute
+}
+
+const AskIlwirRouteChildren: AskIlwirRouteChildren = {
+  AskIlwirConnectRoute: AskIlwirConnectRoute,
+}
+
+const AskIlwirRouteWithChildren = AskIlwirRoute._addFileChildren(
+  AskIlwirRouteChildren,
+)
+
 interface BlogRouteChildren {
   BlogSlugRoute: typeof BlogSlugRoute
   BlogBadmintonPetalingJayaCourtsRoute: typeof BlogBadmintonPetalingJayaCourtsRoute
@@ -7762,7 +7793,7 @@ const rootRouteChildren: RootRouteChildren = {
   SportCityRoute: SportCityRoute,
   TabsRoute: TabsRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
-  AskIlwirRoute: AskIlwirRoute,
+  AskIlwirRoute: AskIlwirRouteWithChildren,
   BadmintonKualaLumpurRoute: BadmintonKualaLumpurRoute,
   BadmintonMalaysiaRoute: BadmintonMalaysiaRoute,
   BadmintonPetalingJayaRoute: BadmintonPetalingJayaRoute,
