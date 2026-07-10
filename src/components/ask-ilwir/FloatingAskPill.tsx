@@ -485,7 +485,8 @@ function FloatingAskPillInner() {
   if (dismissed && !open) return null;
 
   const promptsForMode = PROMPTS_BY_MODE[mode];
-  const usableVoices = voices.filter((v) => /^en/i.test(v.lang));
+  const localeBase = (LOCALE_TO_BCP47[locale] || "en").split("-")[0];
+  const usableVoices = voices.filter((v) => new RegExp(`^${localeBase}`, "i").test(v.lang));
   const showVoicePicker = speakOn && usableVoices.length > 1;
   const noGoodVoice = synthesisAvailable && hydrated && voices.length === 0;
 
