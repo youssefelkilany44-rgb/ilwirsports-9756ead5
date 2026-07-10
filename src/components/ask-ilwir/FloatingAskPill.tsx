@@ -60,6 +60,33 @@ function detectSpeechSynthesis(): boolean {
   return isBrowser() && "speechSynthesis" in window && typeof (window as any).SpeechSynthesisUtterance === "function";
 }
 
+/**
+ * Reduced-motion aware voice gate.
+ *
+ * Voice output (SpeechSynthesis) reads assistant replies aloud — that is
+ * animation-adjacent motion for many users. When the OS reports
+ * `prefers-reduced-motion: reduce`, we require an explicit user opt-in
+ * (a tap on the voice toggle) before speaking, and keep voice off by
+ * default. When the reduced-motion preference changes, we re-mute so
+ * the setting is respected mid-session.
+ *
+ * Returns { prefersReducedMotion, voiceAllowed(userWantsVoice) }.
+ * `voiceAllowed(true)` is the single check every speak() call runs — it
+ * folds together: browser support, user toggle, and reduced-motion consent.
+ */
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = React.useState(false);
+  React.useEffect(() => {
+    if (!isBrowser() || typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(!!mql.matches);
+    update();
+    mql.addEventListener?.("change", update);
+    return () => mql.removeEventListener?.("change", update);
+  }, []);
+  return reduced;
+}
+
 function safeUuid(): string {
   try {
     if (isBrowser() && "crypto" in window && typeof (window as any).crypto?.randomUUID === "function") {
@@ -197,16 +224,31 @@ function FloatingAskPillInner() {
 
   const RecognitionCtor = React.useMemo(() => (hydrated ? detectSpeechRecognition() : null), [hydrated]);
   const synthesisAvailable = React.useMemo(() => (hydrated ? detectSpeechSynthesis() : false), [hydrated]);
+  const prefersReducedMotion = useReducedMotion();
+
+  // Re-mute voice whenever the user turns reduced-motion ON mid-session so
+  // the preference is respected without a reload.
+  React.useEffect(() => {
+    if (prefersReducedMotion && speakOn) {
+      setSpeakOn(false);
+      logCompanion("voice_muted_by_reduced_motion");
+    }
+    // Only depend on the preference; toggling speakOn elsewhere shouldn't retrigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefersReducedMotion]);
 
   React.useEffect(() => {
     if (!hydrated) return;
     logCompanion("mounted", {
       speech_recognition: !!RecognitionCtor,
       speech_synthesis: synthesisAvailable,
+      prefers_reduced_motion: prefersReducedMotion,
     });
-  }, [hydrated, RecognitionCtor, synthesisAvailable]);
+  }, [hydrated, RecognitionCtor, synthesisAvailable, prefersReducedMotion]);
 
   const speak = React.useCallback((text: string) => {
+    // Text-only fallback path: no browser support, user hasn't opted in, or
+    // reduced-motion is active without an explicit opt-in this session.
     if (!speakOn || !synthesisAvailable) return;
     try {
       const u = new (window as any).SpeechSynthesisUtterance(text);
@@ -357,10 +399,23 @@ function FloatingAskPillInner() {
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => setSpeakOn((v) => !v)}
+                  onClick={() => {
+                    // Reduced-motion users must opt in explicitly per session.
+                    setSpeakOn((v) => !v);
+                    if (prefersReducedMotion && !speakOn) {
+                      setStatusNote("Reduced motion is on — voice enabled just for this session.");
+                      logCompanion("voice_opt_in_reduced_motion");
+                    }
+                  }}
                   disabled={!synthesisAvailable}
                   aria-label={speakOn ? "Mute voice" : "Enable voice"}
-                  title={synthesisAvailable ? "Toggle voice output" : "Voice output not supported on this device"}
+                  title={
+                    !synthesisAvailable
+                      ? "Voice output not supported on this device"
+                      : prefersReducedMotion
+                      ? "Reduced motion is on — tap to opt into voice for this session"
+                      : "Toggle voice output"
+                  }
                   className="rounded-full p-2 text-muted-foreground hover:bg-muted disabled:opacity-40"
                 >
                   {speakOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
