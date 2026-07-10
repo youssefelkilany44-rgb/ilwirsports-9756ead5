@@ -595,6 +595,17 @@ function FloatingAskPillInner() {
                 {statusNote}
               </div>
             )}
+            {errorNote && (
+              <div role="alert" aria-live="assertive" className="mx-4 mt-2 flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-[11px] text-red-200">
+                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+                <span>{errorNote}</span>
+              </div>
+            )}
+            {pending && (
+              <div role="status" aria-live="polite" className="mx-4 mt-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200">
+                Thinking…
+              </div>
+            )}
 
             {/* Body */}
             <div className="flex-1 overflow-y-auto px-4 pt-3">
