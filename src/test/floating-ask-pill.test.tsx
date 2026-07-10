@@ -114,6 +114,57 @@ describe("FloatingAskPill — offline badge recovery actions", () => {
       spy.mockRestore();
     }
   });
+
+  it("Refresh button calls window.location.reload()", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const reload = vi.fn();
+    const orig = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...orig, reload },
+    });
+    mockPath = "__throw__";
+    try {
+      render(<FloatingAskPill />);
+      const { fireEvent } = await import("@testing-library/react");
+      fireEvent.click(screen.getByRole("button", { name: /refresh/i }));
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: orig });
+      mockPath = "/";
+      spy.mockRestore();
+    }
+  });
+
+  it("Dismiss button hides the offline badge (text-fallback path)", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockPath = "__throw__";
+    try {
+      render(<FloatingAskPill />);
+      expect(screen.getByTestId("ask-pill-offline")).toBeInTheDocument();
+      const { fireEvent } = await import("@testing-library/react");
+      fireEvent.click(screen.getByRole("button", { name: /dismiss/i }));
+      expect(screen.queryByTestId("ask-pill-offline")).toBeNull();
+    } finally {
+      mockPath = "/";
+      spy.mockRestore();
+    }
+  });
+
+  it("lists all three recovery actions (refresh, mic permissions, text fallback)", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockPath = "__throw__";
+    try {
+      render(<FloatingAskPill />);
+      const items = screen.getAllByRole("listitem").map((li) => li.textContent ?? "");
+      expect(items.some((t) => /refresh this page/i.test(t))).toBe(true);
+      expect(items.some((t) => /mic permissions/i.test(t))).toBe(true);
+      expect(items.some((t) => /type your question/i.test(t))).toBe(true);
+    } finally {
+      mockPath = "/";
+      spy.mockRestore();
+    }
+  });
 });
 
 describe("FloatingAskPill — SSR safety", () => {
