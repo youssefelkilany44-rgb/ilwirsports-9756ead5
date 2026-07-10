@@ -59,6 +59,7 @@ export interface PublicProfileLite {
   avatar_url: string | null;
   city: string | null;
   bio_public: string | null;
+  tier: "pro" | "elite" | null;
 }
 
 // ---------- city page ----------
