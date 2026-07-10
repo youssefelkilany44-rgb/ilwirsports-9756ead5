@@ -238,6 +238,8 @@ function FloatingAskPillInner() {
   const [speaking, setSpeaking] = React.useState(false);
   const [mode, setMode] = React.useState<Mode>("session");
   const [statusNote, setStatusNote] = React.useState<string | null>(null);
+  const [pending, setPending] = React.useState(false);
+  const [errorNote, setErrorNote] = React.useState<string | null>(null);
   const [pulseOnce, setPulseOnce] = React.useState(false);
   const [voices, setVoices] = React.useState<SpeechSynthesisVoice[]>([]);
   const [voiceURI, setVoiceURI] = React.useState<string | null>(null);
