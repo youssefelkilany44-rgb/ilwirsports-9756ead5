@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n, LOCALES, LOCALE_META, type Locale } from "@/lib/i18n";
-import { LOCALE_TO_BCP47, voicePrefsFor, recognizerLangFor, pickBestVoice } from "@/lib/ask-ilwir/voice-locale";
+import { LOCALE_TO_BCP47, recognizerLangFor, pickBestVoice } from "@/lib/ask-ilwir/voice-locale";
 
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
