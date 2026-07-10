@@ -1,13 +1,31 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Copy, ExternalLink, MessageSquare, Shield, Sparkles, CheckCircle2, RefreshCw } from "lucide-react";
+import {
+  Copy,
+  ExternalLink,
+  MessageSquare,
+  Shield,
+  Sparkles,
+  CheckCircle2,
+  RefreshCw,
+  Wifi,
+  WifiOff,
+  Loader2,
+  LogOut,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useServerFn } from "@tanstack/react-start";
+import { supabase } from "@/integrations/supabase/client";
+import { getMcpConnectionStatus, disconnectMcp, type McpConnectionStatus } from "@/lib/mcp-connect.functions";
 
 const MCP_URL = "https://ilwirsports.app/mcp";
+
+type Platform = "chatgpt" | "claude";
+type TelemetryStep = "copy_mcp" | "open_connector" | "approve" | "run_test" | "disconnect" | "status_check";
 
 const TEST_PROMPTS = [
   "@ilwirsports what should I do next?",
@@ -41,6 +59,32 @@ const AFTER_CONNECT = [
   "Ask for match-day checklist",
 ];
 
+// Fire-and-forget telemetry. Uses analytics_events which allows anon+auth insert.
+async function trackConnect(
+  step: TelemetryStep,
+  props: { platform?: Platform; ok?: boolean; error?: string; [k: string]: unknown } = {},
+) {
+  try {
+    const { data: sess } = await supabase.auth.getSession();
+    const uid = sess.session?.user?.id ?? null;
+    await supabase.from("analytics_events").insert({
+      name: `ask_ilwir_connect.${step}`,
+      user_id: uid,
+      path: typeof window !== "undefined" ? window.location.pathname : "/ask-ilwir/connect",
+      props: props as never,
+    });
+  } catch (e) {
+    console.debug("[ask-ilwir/connect] telemetry failed", e);
+  }
+}
+
+function chatgptPrefillUrl(prompt: string) {
+  return `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`;
+}
+function claudePrefillUrl(prompt: string) {
+  return `https://claude.ai/new?q=${encodeURIComponent(prompt)}`;
+}
+
 export const Route = createFileRoute("/ask-ilwir/connect")({
   head: () => ({
     meta: [
@@ -62,13 +106,56 @@ export const Route = createFileRoute("/ask-ilwir/connect")({
 
 function ConnectPage() {
   const [refreshKey, setRefreshKey] = useState(0);
+  const [status, setStatus] = useState<McpConnectionStatus | null>(null);
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [authed, setAuthed] = useState<boolean | null>(null);
+
+  const fetchStatus = useServerFn(getMcpConnectionStatus);
+  const runDisconnect = useServerFn(disconnectMcp);
+
+  const loadStatus = useCallback(async () => {
+    setStatusLoading(true);
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      if (!sess.session) {
+        setAuthed(false);
+        setStatus(null);
+        return;
+      }
+      setAuthed(true);
+      const s = await fetchStatus();
+      setStatus(s);
+      void trackConnect("status_check", { ok: true, connected: s.connected });
+    } catch (e) {
+      void trackConnect("status_check", { ok: false, error: (e as Error).message });
+      setStatus(null);
+    } finally {
+      setStatusLoading(false);
+    }
+  }, [fetchStatus]);
+
+  useEffect(() => {
+    void loadStatus();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void loadStatus();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const t = window.setInterval(() => void loadStatus(), 30_000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(t);
+    };
+  }, [loadStatus]);
 
   async function copyMcp() {
     try {
       await navigator.clipboard.writeText(MCP_URL);
       toast.success("MCP link copied", { description: MCP_URL });
-    } catch {
+      void trackConnect("copy_mcp", { ok: true });
+    } catch (e) {
       toast.error("Copy failed", { description: "Long-press to copy manually" });
+      void trackConnect("copy_mcp", { ok: false, error: (e as Error).message });
     }
   }
 
@@ -81,11 +168,46 @@ function ConnectPage() {
     }
   }
 
+  function openConnector(platform: Platform) {
+    const url = platform === "chatgpt" ? "https://chat.openai.com" : "https://claude.ai";
+    window.open(url, "_blank", "noopener,noreferrer");
+    void trackConnect("open_connector", { platform, ok: true });
+  }
+
+  function openWithPrompt(platform: Platform, prompt: string) {
+    const url = platform === "chatgpt" ? chatgptPrefillUrl(prompt) : claudePrefillUrl(prompt);
+    window.open(url, "_blank", "noopener,noreferrer");
+    void trackConnect("run_test", { platform, prompt, ok: true });
+  }
+
+  async function handleDisconnect() {
+    if (!confirm("Disconnect Ask ILWIR from ChatGPT / Claude? You can reconnect anytime.")) return;
+    setDisconnecting(true);
+    try {
+      const res = await runDisconnect();
+      toast.success("Disconnected", {
+        description:
+          res.revoked > 0
+            ? `Revoked ${res.revoked} authorization${res.revoked > 1 ? "s" : ""}. Also remove the connector in ChatGPT/Claude settings.`
+            : "No active authorizations found. Remove the connector in ChatGPT/Claude settings if it still appears.",
+      });
+      void trackConnect("disconnect", { ok: true, revoked: res.revoked });
+      await loadStatus();
+    } catch (e) {
+      toast.error("Disconnect failed", { description: (e as Error).message });
+      void trackConnect("disconnect", { ok: false, error: (e as Error).message });
+    } finally {
+      setDisconnecting(false);
+    }
+  }
+
+  const connected = status?.connected ?? false;
+
   return (
     <main className="min-h-screen bg-gradient-to-b from-[#04120c] via-[#061a12] to-[#02090a] text-white pb-24">
       <div className="max-w-3xl mx-auto px-4 pt-10 sm:pt-14">
         {/* Header */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-6">
           <Badge className="bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 mb-4">
             <Sparkles className="w-3 h-3 mr-1" /> Ask ILWIR Connect
           </Badge>
@@ -96,6 +218,62 @@ function ConnectPage() {
             Bring your ILWIR sports life into your favourite AI. Baby-step setup — no passwords, no keys.
           </p>
         </div>
+
+        {/* Live status */}
+        <Card className="mb-6 bg-black/40 border-emerald-500/20">
+          <CardContent className="pt-5 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+            <div className="flex items-center gap-3">
+              {statusLoading ? (
+                <Loader2 className="w-5 h-5 animate-spin text-emerald-300" />
+              ) : connected ? (
+                <Wifi className="w-5 h-5 text-emerald-400" />
+              ) : (
+                <WifiOff className="w-5 h-5 text-amber-400" />
+              )}
+              <div>
+                <div className="text-sm font-semibold text-emerald-100">
+                  {statusLoading
+                    ? "Checking connection…"
+                    : authed === false
+                      ? "Sign in to check status"
+                      : connected
+                        ? "Connected"
+                        : "Not connected"}
+                </div>
+                <div className="text-xs text-emerald-100/60">
+                  {connected && status
+                    ? `${status.consents} active authorization${status.consents > 1 ? "s" : ""}${
+                        status.lastToolCallAt
+                          ? ` · last activity ${new Date(status.lastToolCallAt).toLocaleString()}`
+                          : ""
+                      }`
+                    : "We check every 30s and when you return to this tab."}
+                </div>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" onClick={loadStatus} disabled={statusLoading} className="text-emerald-200/80">
+                <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${statusLoading ? "animate-spin" : ""}`} /> Refresh
+              </Button>
+              {connected && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDisconnect}
+                  disabled={disconnecting}
+                  className="border-red-500/40 text-red-200 hover:bg-red-500/10"
+                >
+                  {disconnecting ? (
+                    <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                  ) : (
+                    <LogOut className="w-3.5 h-3.5 mr-1.5" />
+                  )}
+                  Disconnect
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
 
         {/* MCP URL card */}
         <Card className="mb-6 bg-black/40 border-emerald-500/20 backdrop-blur-sm">
@@ -127,14 +305,14 @@ function ConnectPage() {
           <Button
             variant="outline"
             className="bg-black/40 border-emerald-500/30 hover:bg-emerald-500/10 text-emerald-100 h-12"
-            onClick={() => window.open("https://chat.openai.com", "_blank", "noopener,noreferrer")}
+            onClick={() => openConnector("chatgpt")}
           >
             <ExternalLink className="w-4 h-4 mr-2" /> Open ChatGPT
           </Button>
           <Button
             variant="outline"
             className="bg-black/40 border-emerald-500/30 hover:bg-emerald-500/10 text-emerald-100 h-12"
-            onClick={() => window.open("https://claude.ai", "_blank", "noopener,noreferrer")}
+            onClick={() => openConnector("claude")}
           >
             <ExternalLink className="w-4 h-4 mr-2" /> Open Claude
           </Button>
@@ -152,10 +330,10 @@ function ConnectPage() {
           </TabsList>
 
           <TabsContent value="chatgpt">
-            <GuideCard title="Connect with ChatGPT" steps={CHATGPT_STEPS} />
+            <GuideCard title="Connect with ChatGPT" steps={CHATGPT_STEPS} platform="chatgpt" />
           </TabsContent>
           <TabsContent value="claude">
-            <GuideCard title="Connect with Claude" steps={CLAUDE_STEPS} />
+            <GuideCard title="Connect with Claude" steps={CLAUDE_STEPS} platform="claude" />
           </TabsContent>
         </Tabs>
 
@@ -180,19 +358,38 @@ function ConnectPage() {
               <MessageSquare className="w-4 h-4 text-amber-400" /> Send a test prompt
             </CardTitle>
             <CardDescription className="text-emerald-100/60">
-              Copy any prompt and paste it into ChatGPT or Claude after connecting.
+              Copy, or open ChatGPT / Claude with the prompt already filled in.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
             {TEST_PROMPTS.map((p) => (
-              <button
+              <div
                 key={p}
-                onClick={() => copyPrompt(p)}
-                className="w-full text-left px-3 py-2 rounded-md bg-emerald-950/40 hover:bg-emerald-500/10 border border-emerald-500/20 hover:border-amber-400/40 transition text-sm text-emerald-100 flex items-center justify-between gap-2"
+                className="flex flex-col sm:flex-row gap-2 p-2 rounded-md bg-emerald-950/40 border border-emerald-500/20"
               >
-                <span className="font-mono">{p}</span>
-                <Copy className="w-3.5 h-3.5 text-emerald-300/60 shrink-0" />
-              </button>
+                <span className="flex-1 font-mono text-xs sm:text-sm text-emerald-100 self-center break-words">{p}</span>
+                <div className="flex gap-1.5 flex-wrap">
+                  <Button size="sm" variant="ghost" onClick={() => copyPrompt(p)} className="text-emerald-200/80">
+                    <Copy className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openWithPrompt("chatgpt", p)}
+                    className="border-emerald-500/30 text-emerald-100 text-xs"
+                  >
+                    ChatGPT
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openWithPrompt("claude", p)}
+                    className="border-emerald-500/30 text-emerald-100 text-xs"
+                  >
+                    Claude
+                  </Button>
+                </div>
+              </div>
             ))}
           </CardContent>
         </Card>
@@ -219,14 +416,16 @@ function ConnectPage() {
         </Card>
 
         {/* Fallback */}
-        <Card className="mb-6 bg-gradient-to-br from-emerald-950/60 to-black/40 border-amber-500/20">
-          <CardContent className="pt-6">
-            <p className="text-sm text-emerald-100/80">
-              <span className="font-semibold text-amber-300">Not connected?</span> You can still use Ask ILWIR
-              inside the app. ChatGPT / Claude connection is completely optional.
-            </p>
-          </CardContent>
-        </Card>
+        {!connected && !statusLoading && (
+          <Card className="mb-6 bg-gradient-to-br from-emerald-950/60 to-black/40 border-amber-500/20">
+            <CardContent className="pt-6">
+              <p className="text-sm text-emerald-100/80">
+                <span className="font-semibold text-amber-300">Not connected?</span> You can still use Ask ILWIR
+                inside the app. ChatGPT / Claude connection is completely optional.
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Safety copy */}
         <div className="rounded-lg border border-emerald-500/20 bg-black/30 p-4 space-y-2 text-xs text-emerald-100/70">
@@ -252,7 +451,7 @@ function ConnectPage() {
   );
 }
 
-function GuideCard({ title, steps }: { title: string; steps: string[] }) {
+function GuideCard({ title, steps, platform }: { title: string; steps: string[]; platform: Platform }) {
   return (
     <Card className="mt-3 bg-black/40 border-emerald-500/20">
       <CardHeader>
@@ -265,7 +464,15 @@ function GuideCard({ title, steps }: { title: string; steps: string[] }) {
               <span className="w-7 h-7 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 text-black flex items-center justify-center text-xs font-bold shrink-0">
                 {i + 1}
               </span>
-              <span className="pt-1">{step}</span>
+              <span className="pt-1 flex-1">{step}</span>
+              {i === 4 && (
+                <button
+                  onClick={() => void trackConnect("approve", { platform, ok: true, marked_by_user: true })}
+                  className="text-[10px] uppercase tracking-wide text-emerald-300/70 hover:text-amber-300 shrink-0"
+                >
+                  Mark done
+                </button>
+              )}
             </li>
           ))}
         </ol>
