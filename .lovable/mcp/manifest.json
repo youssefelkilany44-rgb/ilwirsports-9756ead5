@@ -1879,6 +1879,42 @@
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
+      },
+      {
+        "name": "run_ask_action",
+        "title": "Ask ILWIR: run action",
+        "description": "Run a shared Ask ILWIR action (join_session, leave_session, update_profile_contact, start_walkthrough). Mutating actions require confirm=true; unconfirmed calls return a structured preview. Every result includes a deep_link when the app can resume the flow.",
+        "annotations": {
+          "readOnlyHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "join_session",
+                "leave_session",
+                "update_profile_contact",
+                "start_walkthrough"
+              ],
+              "description": "One of: join_session, leave_session, update_profile_contact, start_walkthrough"
+            },
+            "input": {
+              "type": "object",
+              "additionalProperties": {},
+              "default": {},
+              "description": "Action-specific arguments; see list_ask_actions."
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
       }
     ]
   }

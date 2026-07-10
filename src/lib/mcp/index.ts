@@ -120,5 +120,6 @@ export default defineMcp({
     getMyAccountContactStatusTool,
     adminGetUserProfileSupportViewTool,
     adminUpdateUserProfileSupportTool,
+    runAskActionTool,
   ]),
 });
