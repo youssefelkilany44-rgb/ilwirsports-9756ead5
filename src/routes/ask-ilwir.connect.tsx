@@ -104,11 +104,13 @@ export const Route = createFileRoute("/ask-ilwir/connect")({
   component: ConnectPage,
 });
 
-function ConnectPage() {
+export function ConnectPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [status, setStatus] = useState<McpConnectionStatus | null>(null);
   const [statusLoading, setStatusLoading] = useState(true);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [disconnectError, setDisconnectError] = useState<string | null>(null);
+  const [disconnectAttempts, setDisconnectAttempts] = useState(0);
   const [authed, setAuthed] = useState<boolean | null>(null);
 
   const fetchStatus = useServerFn(getMcpConnectionStatus);
@@ -137,13 +139,50 @@ function ConnectPage() {
 
   useEffect(() => {
     void loadStatus();
+    if (typeof window === "undefined") return;
     const onVisible = () => {
       if (document.visibilityState === "visible") void loadStatus();
     };
+    const onFocus = () => void loadStatus();
+    // Callback path: consent route (or any surface) can broadcast approval
+    // so the pill updates immediately instead of waiting for the 30s poll.
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel("ilwir:mcp");
+      bc.onmessage = (ev) => {
+        if (ev?.data?.type === "approved" || ev?.data?.type === "revoked") void loadStatus();
+      };
+    } catch { /* older browsers: skip */ }
+    const onMsg = (ev: MessageEvent) => {
+      if ((ev?.data as { type?: string } | null)?.type === "ilwir:mcp:approved") void loadStatus();
+    };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("message", onMsg);
+
+    // Realtime: any new mcp_tool_call for this user proves the connector works.
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    void (async () => {
+      const { data: sess } = await supabase.auth.getSession();
+      const uid = sess.session?.user?.id;
+      if (!uid) return;
+      channel = supabase
+        .channel(`mcp-connect-${uid}`)
+        .on(
+          "postgres_changes" as never,
+          { event: "INSERT", schema: "public", table: "mcp_tool_calls", filter: `user_id=eq.${uid}` } as never,
+          () => void loadStatus(),
+        )
+        .subscribe();
+    })();
+
     const t = window.setInterval(() => void loadStatus(), 30_000);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("message", onMsg);
+      bc?.close();
+      if (channel) void supabase.removeChannel(channel);
       window.clearInterval(t);
     };
   }, [loadStatus]);
@@ -180,9 +219,12 @@ function ConnectPage() {
     void trackConnect("run_test", { platform, prompt, ok: true });
   }
 
-  async function handleDisconnect() {
-    if (!confirm("Disconnect Ask ILWIR from ChatGPT / Claude? You can reconnect anytime.")) return;
+  async function handleDisconnect(opts: { retry?: boolean } = {}) {
+    if (!opts.retry && !confirm("Disconnect Ask ILWIR from ChatGPT / Claude? You can reconnect anytime."))
+      return;
     setDisconnecting(true);
+    setDisconnectError(null);
+    setDisconnectAttempts((n) => n + 1);
     try {
       const res = await runDisconnect();
       toast.success("Disconnected", {
@@ -192,10 +234,21 @@ function ConnectPage() {
             : "No active authorizations found. Remove the connector in ChatGPT/Claude settings if it still appears.",
       });
       void trackConnect("disconnect", { ok: true, revoked: res.revoked });
+      try {
+        new BroadcastChannel("ilwir:mcp").postMessage({ type: "revoked" });
+      } catch { /* noop */ }
+      // Guarantee UI reverts to "Not connected" even if the reload race-loses.
+      setStatus((s) => (s ? { ...s, connected: false, consents: 0, activeClients: [] } : s));
       await loadStatus();
     } catch (e) {
-      toast.error("Disconnect failed", { description: (e as Error).message });
-      void trackConnect("disconnect", { ok: false, error: (e as Error).message });
+      const msg = (e as Error).message || "Unknown error";
+      setDisconnectError(msg);
+      toast.error("Disconnect failed", {
+        description: `${msg} — you can retry, or revoke from ChatGPT/Claude settings.`,
+      });
+      void trackConnect("disconnect", { ok: false, error: msg, attempt: disconnectAttempts + 1 });
+      // Re-sync so UI reflects true server state (still connected).
+      await loadStatus();
     } finally {
       setDisconnecting(false);
     }
@@ -259,7 +312,7 @@ function ConnectPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={handleDisconnect}
+                  onClick={() => void handleDisconnect()}
                   disabled={disconnecting}
                   className="border-red-500/40 text-red-200 hover:bg-red-500/10"
                 >
