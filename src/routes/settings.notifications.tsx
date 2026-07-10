@@ -133,6 +133,34 @@ const ROWS: {
     label: "Achievement alerts",
     hint: "Trophies, streaks, and milestones — realtime.",
     to: "/profile" },
+  {
+    key: "notif_orders",
+    icon: ShoppingBag,
+    label: "Orders & payments",
+    hint: "Order status, receipts, and payment updates.",
+    to: "/orders" },
+  {
+    key: "notif_deen",
+    icon: Moon,
+    label: "Deen reminders",
+    hint: "Prayer nudges, streak celebrations, Friday reminders.",
+    to: "/settings/barakah" },
+  {
+    key: "notif_host_updates",
+    icon: Users,
+    label: "Host updates",
+    hint: "Announcements from hosts of sessions you've joined." },
+  {
+    key: "notif_referrals",
+    icon: AtSign,
+    label: "Referrals",
+    hint: "When someone joins with your invite or you earn rewards." },
+  {
+    key: "notif_promos",
+    icon: ShoppingBag,
+    label: "Store promotions",
+    hint: "Deals, drops, and marketing offers. Off by default.",
+    to: "/store" },
 ];
 
 function NotificationsSettingsPage() {
