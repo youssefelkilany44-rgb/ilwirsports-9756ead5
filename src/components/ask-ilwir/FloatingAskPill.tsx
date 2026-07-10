@@ -270,7 +270,11 @@ function FloatingAskPillInner() {
   const [pulseOnce, setPulseOnce] = React.useState(false);
   const [voices, setVoices] = React.useState<SpeechSynthesisVoice[]>([]);
   const [voiceURI, setVoiceURI] = React.useState<string | null>(null);
+  const [chatLocale, setChatLocaleState] = React.useState<Locale | null>(null);
+  const [expanded, setExpanded] = React.useState(false);
+  const [showLangMenu, setShowLangMenu] = React.useState(false);
   const recRef = React.useRef<any>(null);
+
 
   const RecognitionCtor = React.useMemo(() => (hydrated ? detectSpeechRecognition() : null), [hydrated]);
   const synthesisAvailable = React.useMemo(() => (hydrated ? detectSpeechSynthesis() : false), [hydrated]);
