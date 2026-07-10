@@ -336,18 +336,43 @@ function FloatingAskPillInner() {
     return "I'm your ILWIR companion. Try: 'Find a session', 'How do I check in?', or 'What's my profile status?'.";
   }, []);
 
-  const send = React.useCallback((text: string) => {
+  const send = React.useCallback(async (text: string) => {
     const clean = text.trim();
-    if (!clean) return;
-    const answer = reply(clean);
-    setMessages((m) => [
-      ...m,
-      { id: safeUuid(), role: "user", text: clean },
-      { id: safeUuid(), role: "assistant", text: answer },
-    ]);
+    if (!clean || pending) return;
+    const userMsg: Msg = { id: safeUuid(), role: "user", text: clean };
+    setMessages((m) => [...m, userMsg]);
     setInput("");
+    setErrorNote(null);
+    setPending(true);
+    let answer = reply(clean);
+    try {
+      const p = clean.toLowerCase();
+      const wantsTour = /(walk|guide|tour|show me|how do i)/.test(p);
+      if (wantsTour) {
+        const target: "profile" | "sessions" | "store" | "deen" =
+          p.includes("store") || p.includes("boost") ? "store"
+          : p.includes("prayer") || p.includes("mosque") || p.includes("qibla") ? "deen"
+          : p.includes("profile") || p.includes("phone") ? "profile"
+          : "sessions";
+        const mod = await import("@/lib/ask-ilwir/actions.functions");
+        const res: any = await mod.runAskActionFn({
+          data: { action: "start_walkthrough", input: { walkthrough_id: target } },
+        });
+        if (res?.ok && res?.deep_link) {
+          answer = `Opening the ${target} walkthrough — tap here: ${res.deep_link}`;
+        } else if (res?.message) {
+          answer = res.message;
+        }
+      }
+    } catch (err) {
+      logCompanion("send_failed", { error: String(err) });
+      setErrorNote("Couldn't reach ILWIR right now — showing a quick answer instead.");
+    } finally {
+      setPending(false);
+    }
+    setMessages((m) => [...m, { id: safeUuid(), role: "assistant", text: answer }]);
     speak(answer);
-  }, [reply, speak]);
+  }, [reply, speak, pending]);
 
   const toggleMic = React.useCallback(async () => {
     setStatusNote(null);
