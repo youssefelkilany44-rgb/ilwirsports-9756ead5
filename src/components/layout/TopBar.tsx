@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Bell, Sparkles } from "lucide-react";
+import { Bell, Bot, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -185,6 +185,15 @@ export function TopBar() {
       {/* Command rail: grouped Lens/Pro/Barakah + polished bell */}
       <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
         <div className="flex items-center gap-1 rounded-full border border-border/60 bg-card/40 px-1 py-1 sm:gap-1.5 sm:px-1.5">
+          <Link
+            to="/connect"
+            aria-label="Connect ChatGPT or Claude"
+            title="Connect ChatGPT / Claude"
+            className="group flex items-center gap-1 rounded-full border border-transparent px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-mist transition-colors hover:text-pearl sm:px-3 sm:py-1.5 sm:text-[11px] sm:tracking-[0.18em]"
+          >
+            <Bot className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">Connect AI</span>
+          </Link>
           <StaffLensToggle />
           <MembershipHeaderChip />
           <motion.button
