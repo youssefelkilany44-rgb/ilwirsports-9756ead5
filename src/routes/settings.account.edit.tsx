@@ -15,6 +15,7 @@ import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 import { cn } from "@/lib/utils";
 import { BackButton } from "@/components/navigation/BackButton";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { PHONE_E164_RE, normalizePhoneInput } from "@/lib/phone-input";
 
 export const Route = createFileRoute("/settings/account/edit")({
@@ -41,7 +42,7 @@ async function fetchMyProfile(): Promise<ProfileRow | null> {
   if (!__uid) return null;
   const { data } = await supabase
     .from("profiles")
-    .select("id, display_name, username, avatar_url, bio, gender, phone")
+    .select("id, display_name, username, avatar_url, bio, gender, phone, display_tier, is_verified")
     .eq("id", __uid)
     .maybeSingle();
   return (data as ProfileRow) ?? { id: __uid, display_name: null, username: null, avatar_url: null, bio: null, gender: null, phone: null };
@@ -294,14 +295,13 @@ function EditProfilePage() {
             >
               <div className="flex flex-col items-center gap-4">
                 <div className="relative">
-                  <PlayerAvatar
+                  <AvatarTier
                     userId={profile.id}
                     avatarUrl={avatarUrl}
                     displayName={displayName || username}
                     size={112}
-                    tier="pro"
+                    tier={asDisplayTier((profile as any).display_tier)}
                     noOpen
-                    ringClassName="ring-2 ring-emerald-glow/50"
                   />
                   {uploadingAvatar && (
                     <div className="absolute inset-0 grid place-items-center rounded-full bg-obsidian/70 backdrop-blur-sm">

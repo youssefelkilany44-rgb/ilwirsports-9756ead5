@@ -26,8 +26,8 @@ type Props = {
   lastSeenAt?: string | null;
   /** Override threshold for "online" dot (ms). Default 5 min. */
   onlineThresholdMs?: number;
-  /** Premium ring for pro / verified tier. */
-  tier?: "free" | "pro" | "elite" | null;
+  /** Premium ring for membership tier (display-only hint). */
+  tier?: "free" | "plus" | "pro" | "elite" | null;
   /** Player level — renders an "LV·N" chip when >= 1 and size >= 56. */
   level?: number | null;
   /** Verified tick overlay (ILWIR verified host / KYC). */
@@ -95,7 +95,9 @@ function PlayerAvatarInner({
       ? "ring-2 ring-gold shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_18px_-2px_rgba(212,175,55,0.55)]"
       : tier === "pro"
         ? "ring-2 ring-emerald-400/80 shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_16px_-2px_rgba(52,211,153,0.5)]"
-        : (ringClassName ?? "ring-1 ring-white/10");
+        : tier === "plus"
+          ? "ring-2 ring-amber-300/70 shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_14px_-2px_rgba(251,191,36,0.45)]"
+          : (ringClassName ?? "ring-1 ring-white/10");
 
 
   const base = cn(
