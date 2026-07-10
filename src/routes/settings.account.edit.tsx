@@ -3,11 +3,10 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ArrowLeft, Camera, Image as ImageIcon, Loader2, Check, User, Mail, Phone, ShieldCheck, ShieldAlert } from "lucide-react";
+import { Camera, Image as ImageIcon, Loader2, Check, User, Mail, Phone, ShieldCheck, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getClientUserId } from "@/lib/require-auth-client";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
@@ -15,6 +14,7 @@ import { requestCameraAccess } from "@/lib/camera-permission";
 import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 import { cn } from "@/lib/utils";
 import { BackButton } from "@/components/navigation/BackButton";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 
 export const Route = createFileRoute("/settings/account/edit")({
   beforeLoad: () => requireAuthClient(),
@@ -28,6 +28,16 @@ interface ProfileRow {
   avatar_url: string | null;
   bio: string | null;
   gender: "male" | "female" | null;
+  phone: string | null;
+}
+
+// Loose global E.164: leading +, country digit 1-9, then 6–14 more digits.
+const PHONE_E164_RE = /^\+[1-9]\d{6,14}$/;
+function normalizePhoneInput(raw: string): string {
+  // Keep leading + and strip anything non-digit.
+  const hasPlus = raw.trim().startsWith("+");
+  const digits = raw.replace(/[^\d]/g, "");
+  return hasPlus ? `+${digits}` : digits ? `+${digits}` : "";
 }
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
@@ -38,10 +48,10 @@ async function fetchMyProfile(): Promise<ProfileRow | null> {
   if (!__uid) return null;
   const { data } = await supabase
     .from("profiles")
-    .select("id, display_name, username, avatar_url, bio, gender")
+    .select("id, display_name, username, avatar_url, bio, gender, phone")
     .eq("id", __uid)
     .maybeSingle();
-  return (data as ProfileRow) ?? { id: __uid, display_name: null, username: null, avatar_url: null, bio: null, gender: null };
+  return (data as ProfileRow) ?? { id: __uid, display_name: null, username: null, avatar_url: null, bio: null, gender: null, phone: null };
 }
 
 function EditProfilePage() {
@@ -56,6 +66,7 @@ function EditProfilePage() {
   const [username, setUsername] = React.useState("");
   const [bio, setBio] = React.useState("");
   const [gender, setGender] = React.useState<"male" | "female" | "">("");
+  const [phone, setPhone] = React.useState("");
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(null);
   const [pendingFile, setPendingFile] = React.useState<File | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = React.useState(false);
@@ -89,22 +100,25 @@ function EditProfilePage() {
     setBio(profile.bio ?? "");
     setGender((profile.gender ?? "") as "male" | "female" | "");
     setAvatarUrl(profile.avatar_url ?? null);
+    setPhone(profile.phone ?? "");
   }, [profile]);
 
-  const initials = (displayName || username || "IL")
-    .split(/\s+/).map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+
+
 
   const dirty =
     !!profile &&
     (displayName !== (profile.display_name ?? "") ||
       username !== (profile.username ?? "") ||
       bio !== (profile.bio ?? "") ||
-      gender !== ((profile.gender ?? "") as "male" | "female" | ""));
+      gender !== ((profile.gender ?? "") as "male" | "female" | "") ||
+      phone !== (profile.phone ?? ""));
 
   const usernameValid = username === "" || USERNAME_RE.test(username);
   const displayValid = displayName.trim().length >= 1 && displayName.trim().length <= 60;
   const bioValid = bio.length <= 160;
-  const canSave = dirty && !!username && usernameValid && displayValid && bioValid && !saving;
+  const phoneValid = phone === "" || PHONE_E164_RE.test(phone);
+  const canSave = dirty && !!username && usernameValid && displayValid && bioValid && phoneValid && !saving;
 
   const invalidateEverywhere = React.useCallback(async () => {
     await Promise.all([
@@ -223,6 +237,7 @@ function EditProfilePage() {
           username,
           bio: bio.trim() || null,
           gender: gender === "" ? null : gender,
+          phone: phone.trim() === "" ? null : phone.trim(),
         })
         .eq("id", uid);
       if (error) {
@@ -286,19 +301,15 @@ function EditProfilePage() {
             >
               <div className="flex flex-col items-center gap-4">
                 <div className="relative">
-                  <div
-                    aria-hidden
-                    className="absolute -inset-1 rounded-full opacity-70 blur-md"
-                    style={{
-                      background:
-                        "conic-gradient(from 90deg, oklch(0.78 0.18 160 / 0.7), oklch(0.42 0.12 160 / 0.2), oklch(0.78 0.18 160 / 0.7))" }}
+                  <PlayerAvatar
+                    userId={profile.id}
+                    avatarUrl={avatarUrl}
+                    displayName={displayName || username}
+                    size={112}
+                    tier="pro"
+                    noOpen
+                    ringClassName="ring-2 ring-emerald-glow/50"
                   />
-                  <Avatar className="relative h-28 w-28 border-2 border-emerald-glow/40">
-                    {avatarUrl && <AvatarImage src={avatarUrl} alt={displayName} className="object-cover" />}
-                    <AvatarFallback className="bg-card font-display text-xl font-bold text-emerald-glow">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
                   {uploadingAvatar && (
                     <div className="absolute inset-0 grid place-items-center rounded-full bg-obsidian/70 backdrop-blur-sm">
                       <Loader2 className="h-6 w-6 animate-spin text-emerald-glow" />
@@ -415,7 +426,7 @@ function EditProfilePage() {
               </Field>
             </motion.section>
 
-            {/* Contact status cards — email + phone verification */}
+            {/* Contact — email (verified via auth) + editable phone */}
             <section className="mt-5 grid gap-3 sm:grid-cols-2">
               <ContactStatusCard
                 icon={<Mail className="h-4 w-4" />}
@@ -423,12 +434,42 @@ function EditProfilePage() {
                 value={contact.email ?? "Not set"}
                 verified={contact.emailConfirmed}
               />
-              <ContactStatusCard
-                icon={<Phone className="h-4 w-4" />}
-                label="Phone"
-                value={contact.phone ?? "Not set"}
-                verified={contact.phoneConfirmed}
-              />
+              <div className="rounded-2xl border border-white/10 bg-card/40 p-4">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-mist/70">
+                    <Phone className="h-4 w-4" />
+                    <span>Phone</span>
+                  </div>
+                  {phone !== "" && (
+                    phoneValid ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400">
+                        <Check className="h-3.5 w-3.5" /> Valid format
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-medium text-amber-400">Check format</span>
+                    )
+                  )}
+                </div>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="+60123456789"
+                  value={phone}
+                  onChange={(e) => setPhone(normalizePhoneInput(e.target.value))}
+                  className={cn(
+                    "w-full rounded-xl border bg-obsidian/40 px-3 py-2 text-sm text-foreground outline-none transition",
+                    "focus:ring-2 focus:ring-emerald-glow/40",
+                    phone === "" || phoneValid
+                      ? "border-white/10 focus:border-emerald-glow/50"
+                      : "border-amber-500/50",
+                  )}
+                  aria-invalid={phone !== "" && !phoneValid}
+                />
+                <p className="mt-1.5 text-[11px] text-mist/70">
+                  Include country code (e.g. +60 for Malaysia, +44 UK, +1 US). Leave blank to remove.
+                </p>
+              </div>
             </section>
 
             {/* spacer so content never hides under sticky save */}
