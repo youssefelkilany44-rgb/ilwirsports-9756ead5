@@ -491,3 +491,38 @@ function Field({
     </div>
   );
 }
+
+function ContactStatusCard({
+  icon,
+  label,
+  value,
+  verified,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  verified: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card/50 px-4 py-3">
+      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-background/60 text-mist">
+        {icon}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">{label}</p>
+        <p className="truncate text-sm text-pearl">{value}</p>
+      </div>
+      <span
+        className={cn(
+          "flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em]",
+          verified
+            ? "border-emerald-glow/40 bg-emerald-500/10 text-emerald-glow"
+            : "border-amber-400/40 bg-amber-500/10 text-amber-300",
+        )}
+      >
+        {verified ? <ShieldCheck className="h-3 w-3" /> : <ShieldAlert className="h-3 w-3" />}
+        {verified ? "Verified" : "Unverified"}
+      </span>
+    </div>
+  );
+}
