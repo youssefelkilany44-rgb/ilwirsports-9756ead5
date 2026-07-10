@@ -142,6 +142,17 @@ function AskIlwirPage() {
               </span>
             ))}
           </div>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Link
+              to="/connect"
+              className="inline-flex items-center gap-2 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-4 py-2 text-sm font-semibold text-emerald-glow transition hover:bg-emerald-glow/15"
+            >
+              <Link2 className="h-4 w-4" /> Connect to ChatGPT or Claude
+            </Link>
+            <ClientOnly fallback={null}>
+              <ConnectionStatusBadge />
+            </ClientOnly>
+          </div>
         </div>
       </section>
 
