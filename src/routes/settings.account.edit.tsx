@@ -296,19 +296,15 @@ function EditProfilePage() {
             >
               <div className="flex flex-col items-center gap-4">
                 <div className="relative">
-                  <div
-                    aria-hidden
-                    className="absolute -inset-1 rounded-full opacity-70 blur-md"
-                    style={{
-                      background:
-                        "conic-gradient(from 90deg, oklch(0.78 0.18 160 / 0.7), oklch(0.42 0.12 160 / 0.2), oklch(0.78 0.18 160 / 0.7))" }}
+                  <PlayerAvatar
+                    userId={profile.id}
+                    avatarUrl={avatarUrl}
+                    displayName={displayName || username}
+                    size={112}
+                    tier="pro"
+                    noOpen
+                    ringClassName="ring-2 ring-emerald-glow/50"
                   />
-                  <Avatar className="relative h-28 w-28 border-2 border-emerald-glow/40">
-                    {avatarUrl && <AvatarImage src={avatarUrl} alt={displayName} className="object-cover" />}
-                    <AvatarFallback className="bg-card font-display text-xl font-bold text-emerald-glow">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
                   {uploadingAvatar && (
                     <div className="absolute inset-0 grid place-items-center rounded-full bg-obsidian/70 backdrop-blur-sm">
                       <Loader2 className="h-6 w-6 animate-spin text-emerald-glow" />
