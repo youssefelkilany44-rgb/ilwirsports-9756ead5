@@ -620,8 +620,9 @@ function FloatingAskPillInner() {
                         <button
                           key={s}
                           type="button"
-                          onClick={() => send(s)}
-                          className="rounded-xl border border-white/10 bg-neutral-900/60 px-3 py-2 text-left text-[12px] font-medium text-white/90 transition hover:border-emerald-400/50 hover:bg-emerald-500/10"
+                          onClick={() => { void send(s); }}
+                          disabled={pending}
+                          className="rounded-xl border border-white/10 bg-neutral-900/60 px-3 py-2 text-left text-[12px] font-medium text-white/90 transition hover:border-emerald-400/50 hover:bg-emerald-500/10 disabled:opacity-50"
                         >
                           {s}
                         </button>
