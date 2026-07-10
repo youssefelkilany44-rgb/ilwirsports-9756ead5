@@ -13,7 +13,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { AvatarTier } from "@/components/identity/AvatarTier";
 import { PlayerIdentityProvider } from "@/components/identity/PlayerIdentityProvider";
-import { isValidPhoneE164, normalizePhoneInput } from "@/lib/phone-input";
+import { isValidE164Phone, normalizePhoneInput } from "@/lib/phone-input";
 
 vi.mock("framer-motion", async () => {
   const actual = await vi.importActual<any>("framer-motion");
@@ -99,8 +99,8 @@ describe("Phone input — cross-country regression", () => {
     ["not a number", undefined, false],
     ["", undefined, false],
   ];
-  it.each(cases)("isValidPhoneE164(%s, %s) === %s", (raw, cc, expected) => {
+  it.each(cases)("isValidE164Phone(%s, %s) === %s", (raw, cc, expected) => {
     const normalized = normalizePhoneInput(raw, cc as any);
-    expect(isValidPhoneE164(normalized, cc as any)).toBe(expected);
+    expect(isValidE164Phone(normalized, cc as any)).toBe(expected);
   });
 });
