@@ -399,10 +399,23 @@ function FloatingAskPillInner() {
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => setSpeakOn((v) => !v)}
+                  onClick={() => {
+                    // Reduced-motion users must opt in explicitly per session.
+                    setSpeakOn((v) => !v);
+                    if (prefersReducedMotion && !speakOn) {
+                      setStatusNote("Reduced motion is on — voice enabled just for this session.");
+                      logCompanion("voice_opt_in_reduced_motion");
+                    }
+                  }}
                   disabled={!synthesisAvailable}
                   aria-label={speakOn ? "Mute voice" : "Enable voice"}
-                  title={synthesisAvailable ? "Toggle voice output" : "Voice output not supported on this device"}
+                  title={
+                    !synthesisAvailable
+                      ? "Voice output not supported on this device"
+                      : prefersReducedMotion
+                      ? "Reduced motion is on — tap to opt into voice for this session"
+                      : "Toggle voice output"
+                  }
                   className="rounded-full p-2 text-muted-foreground hover:bg-muted disabled:opacity-40"
                 >
                   {speakOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
