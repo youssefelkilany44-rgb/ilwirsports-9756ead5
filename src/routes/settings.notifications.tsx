@@ -201,7 +201,7 @@ function NotificationsSettingsPage() {
       const { data } = await supabase
         .from("profiles_private")
         .select(
-          "notif_sessions, notif_session_emails, notif_clubs, notif_messages, notif_mentions, notif_nearby, notif_silent_prayer, notif_drops, notif_achievements, notif_minimal_mode, notif_digest_mode, notif_quiet_start, notif_quiet_end, reminder_time, reminder_timezone",
+          "notif_sessions, notif_session_emails, notif_clubs, notif_messages, notif_mentions, notif_nearby, notif_silent_prayer, notif_drops, notif_achievements, notif_promos, notif_orders, notif_deen, notif_host_updates, notif_referrals, notif_minimal_mode, notif_digest_mode, notif_quiet_start, notif_quiet_end, reminder_time, reminder_timezone",
         )
         .eq("id", uid)
         .maybeSingle();
@@ -216,7 +216,12 @@ function NotificationsSettingsPage() {
         notif_nearby: (d.notif_nearby as boolean) ?? true,
         notif_silent_prayer: (d.notif_silent_prayer as boolean) ?? true,
         notif_drops: (d.notif_drops as boolean) ?? false,
-        notif_achievements: (d.notif_achievements as boolean) ?? true });
+        notif_achievements: (d.notif_achievements as boolean) ?? true,
+        notif_promos: (d.notif_promos as boolean) ?? false,
+        notif_orders: (d.notif_orders as boolean) ?? true,
+        notif_deen: (d.notif_deen as boolean) ?? true,
+        notif_host_updates: (d.notif_host_updates as boolean) ?? true,
+        notif_referrals: (d.notif_referrals as boolean) ?? true });
       setModes({
         notif_minimal_mode: !!d.notif_minimal_mode,
         notif_digest_mode: !!d.notif_digest_mode });
