@@ -52,6 +52,7 @@ import getMyAccountContactStatusTool from "./tools/get-my-account-contact-status
 import adminGetUserProfileSupportViewTool from "./tools/admin-get-user-profile-support-view";
 import adminUpdateUserProfileSupportTool from "./tools/admin-update-user-profile-support";
 import runAskActionTool from "./tools/run-ask-action";
+import adminCheckSwHealthTool from "./tools/admin-check-sw-health";
 
 // Use the direct Supabase issuer, not the .lovable.cloud proxy — mcp-js rejects
 // a proxy issuer under RFC 8414. VITE_SUPABASE_PROJECT_ID is inlined by Vite at
