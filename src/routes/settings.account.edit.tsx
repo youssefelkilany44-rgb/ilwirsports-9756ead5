@@ -3,7 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ArrowLeft, Camera, Image as ImageIcon, Loader2, Check, User } from "lucide-react";
+import { ArrowLeft, Camera, Image as ImageIcon, Loader2, Check, User, Mail, Phone, ShieldCheck, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getClientUserId } from "@/lib/require-auth-client";
@@ -61,8 +61,26 @@ function EditProfilePage() {
   const [uploadingAvatar, setUploadingAvatar] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [usernameError, setUsernameError] = React.useState<string | null>(null);
+  const [contact, setContact] = React.useState<{ email: string | null; emailConfirmed: boolean; phone: string | null; phoneConfirmed: boolean }>({
+    email: null, emailConfirmed: false, phone: null, phoneConfirmed: false,
+  });
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const cameraInputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    supabase.auth.getUser().then(({ data }) => {
+      if (cancelled || !data?.user) return;
+      const u = data.user;
+      setContact({
+        email: u.email ?? null,
+        emailConfirmed: !!u.email_confirmed_at,
+        phone: u.phone ?? null,
+        phoneConfirmed: !!u.phone_confirmed_at,
+      });
+    }).catch(() => null);
+    return () => { cancelled = true; };
+  }, []);
 
   React.useEffect(() => {
     if (!profile) return;
@@ -397,22 +415,49 @@ function EditProfilePage() {
               </Field>
             </motion.section>
 
-            <motion.button
-              type="button"
-              onClick={onSave}
-              disabled={!canSave}
-              whileTap={{ scale: 0.985 }}
-              className={cn(
-                "mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition",
-                !canSave && "opacity-50",
-              )}
-            >
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-              {saving ? "Saving" : "Save changes"}
-            </motion.button>
+            {/* Contact status cards — email + phone verification */}
+            <section className="mt-5 grid gap-3 sm:grid-cols-2">
+              <ContactStatusCard
+                icon={<Mail className="h-4 w-4" />}
+                label="Email"
+                value={contact.email ?? "Not set"}
+                verified={contact.emailConfirmed}
+              />
+              <ContactStatusCard
+                icon={<Phone className="h-4 w-4" />}
+                label="Phone"
+                value={contact.phone ?? "Not set"}
+                verified={contact.phoneConfirmed}
+              />
+            </section>
+
+            {/* spacer so content never hides under sticky save */}
+            <div aria-hidden className="h-24" />
           </>
         )}
       </main>
+
+      {/* Sticky, safe-area-aware save bar — never overlapped by pill or nav */}
+      {!isLoading && profile && (
+        <div
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/92 px-5 pt-3 backdrop-blur-md"
+          style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}
+        >
+          <motion.button
+            type="button"
+            onClick={onSave}
+            disabled={!canSave}
+            whileTap={{ scale: 0.985 }}
+            className={cn(
+              "flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition",
+              !canSave && "opacity-50",
+            )}
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+            {saving ? "Saving" : "Save changes"}
+          </motion.button>
+        </div>
+      )}
 
       <AvatarCropModal
         file={pendingFile}
@@ -443,6 +488,41 @@ function Field({
       </div>
       {children}
       {error && <p className="mt-1.5 text-[11px] text-rose-400">{error}</p>}
+    </div>
+  );
+}
+
+function ContactStatusCard({
+  icon,
+  label,
+  value,
+  verified,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  verified: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card/50 px-4 py-3">
+      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-background/60 text-mist">
+        {icon}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">{label}</p>
+        <p className="truncate text-sm text-pearl">{value}</p>
+      </div>
+      <span
+        className={cn(
+          "flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em]",
+          verified
+            ? "border-emerald-glow/40 bg-emerald-500/10 text-emerald-glow"
+            : "border-amber-400/40 bg-amber-500/10 text-amber-300",
+        )}
+      >
+        {verified ? <ShieldCheck className="h-3 w-3" /> : <ShieldAlert className="h-3 w-3" />}
+        {verified ? "Verified" : "Unverified"}
+      </span>
     </div>
   );
 }

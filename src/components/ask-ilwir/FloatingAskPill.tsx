@@ -142,10 +142,10 @@ class AskPillBoundary extends React.Component<{ children: React.ReactNode }, Bou
           role="status"
           aria-live="polite"
           data-testid="ask-pill-offline"
-          className="fixed z-40 max-w-[18rem] rounded-2xl border border-amber-500/40 bg-amber-500/95 p-3 text-[11px] font-medium text-white shadow-lg"
+          className="fixed z-[45] max-w-[18rem] rounded-2xl border border-amber-500/40 bg-amber-500/95 p-3 text-[11px] font-medium text-white shadow-lg"
           style={{
-            right: "max(env(safe-area-inset-right), 1rem)",
-            bottom: "calc(var(--bottom-nav-h, 72px) + env(safe-area-inset-bottom, 0px) + 0.75rem)",
+            right: "var(--floating-safe-right, 1rem)",
+            bottom: "var(--floating-safe-bottom, calc(72px + env(safe-area-inset-bottom, 0px) + 0.75rem))",
           }}
         >
           <div className="flex items-start gap-2">
@@ -439,12 +439,12 @@ function FloatingAskPillInner() {
           onClick={() => setOpen(true)}
           aria-label="Ask ILWIR"
           className={cn(
-            "fixed z-40 flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-neutral-900/85 px-3 py-2 text-[13px] font-semibold text-white shadow-lg shadow-emerald-950/40 backdrop-blur-md transition active:scale-95 hover:border-emerald-300/60",
+            "fixed z-[45] flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-neutral-900/85 px-3 py-2 text-[13px] font-semibold text-white shadow-lg shadow-emerald-950/40 backdrop-blur-md transition active:scale-95 hover:border-emerald-300/60",
             pulseOnce && !prefersReducedMotion && "animate-[pulse_1.2s_ease-in-out_2]",
           )}
           style={{
-            right: "max(env(safe-area-inset-right), 0.75rem)",
-            bottom: "calc(var(--bottom-nav-h, 72px) + env(safe-area-inset-bottom, 0px) + 0.75rem)",
+            right: "var(--floating-safe-right, 0.75rem)",
+            bottom: "var(--floating-safe-bottom, calc(72px + env(safe-area-inset-bottom, 0px) + 0.75rem))",
           }}
         >
           <span className="grid h-5 w-5 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-amber-300/90 text-neutral-900">
