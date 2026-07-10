@@ -19,11 +19,12 @@ export const runAskActionFn = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => InputSchema.parse(data))
   .handler(async ({ data, context }) => {
     const origin = process.env.PUBLIC_APP_ORIGIN ?? "https://ilwirsports.app";
-    return runAskAction(data.action, data.input, {
+    const result = await runAskAction(data.action, data.input, {
       supabase: (context as any).supabase,
       userId: (context as any).userId ?? null,
       appOrigin: origin,
     });
+    return result as { ok: boolean; code?: string; message?: string; data?: unknown; deep_link?: string | null; preview?: { will_happen: string[]; next_step: string } | null };
   });
 
 export const listAskActionsFn = createServerFn({ method: "GET" }).handler(async () => {
