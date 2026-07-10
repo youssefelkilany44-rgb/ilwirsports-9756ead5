@@ -15,6 +15,7 @@ import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 import { cn } from "@/lib/utils";
 import { BackButton } from "@/components/navigation/BackButton";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { PHONE_E164_RE, normalizePhoneInput } from "@/lib/phone-input";
 
 export const Route = createFileRoute("/settings/account/edit")({
   beforeLoad: () => requireAuthClient(),
@@ -31,14 +32,6 @@ interface ProfileRow {
   phone: string | null;
 }
 
-// Loose global E.164: leading +, country digit 1-9, then 6–14 more digits.
-const PHONE_E164_RE = /^\+[1-9]\d{6,14}$/;
-function normalizePhoneInput(raw: string): string {
-  // Keep leading + and strip anything non-digit.
-  const hasPlus = raw.trim().startsWith("+");
-  const digits = raw.replace(/[^\d]/g, "");
-  return hasPlus ? `+${digits}` : digits ? `+${digits}` : "";
-}
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
