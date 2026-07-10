@@ -286,3 +286,31 @@ function ConnectionStatusBadge() {
     </div>
   );
 }
+
+function CopyMcpUrlButton() {
+  const [url, setUrl] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    setUrl(new URL("/mcp", window.location.origin).toString());
+  }, []);
+  async function onCopy() {
+    if (!url) return;
+    const ok = await copyTextWithFallback(url);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={onCopy}
+      disabled={!url}
+      aria-label="Copy MCP server URL"
+      className="inline-flex items-center gap-2 rounded-full border border-pearl/20 bg-pearl/5 px-3 py-1.5 text-xs font-semibold text-pearl/80 transition hover:bg-pearl/10 disabled:opacity-50"
+    >
+      {copied ? <Check className="h-3.5 w-3.5 text-emerald-glow" /> : <Copy className="h-3.5 w-3.5" />}
+      <span className="max-w-[180px] truncate">{copied ? "Copied MCP URL" : url || "Loading…"}</span>
+    </button>
+  );
+}
