@@ -63,7 +63,7 @@ describe("ViewBreakdownCTA — premium styling + interaction", () => {
     const btn = getByRole("button", { name: /view breakdown/i });
     expect(container.innerHTML).toContain("See your reputation");
     // premium ring + emerald glow classes
-    expect(container.innerHTML).toContain("border-emerald-glow/25");
+    expect(container.innerHTML).toContain("border-emerald-glow/30");
     expect(container.innerHTML).toContain("blur-2xl");
     fireEvent.click(btn);
     expect(onClick).toHaveBeenCalledTimes(1);
