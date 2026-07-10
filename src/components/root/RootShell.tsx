@@ -46,6 +46,7 @@ export function RootShell({
       dir={documentAttributes.dir}
       className={documentAttributes.className}
       style={documentAttributes.style}
+      suppressHydrationWarning
     >
       <head>{headContent === undefined ? <HeadContent /> : headContent}</head>
       <body>
