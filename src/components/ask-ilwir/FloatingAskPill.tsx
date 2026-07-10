@@ -21,30 +21,8 @@ import * as React from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { MessageCircle, Mic, MicOff, Send, X, Volume2, VolumeX, AlertTriangle, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useI18n, type Locale } from "@/lib/i18n";
-
-/** BCP-47 preferred tag per app locale — used for both speech recognition
- * (recognizer `lang`) and voice picking (best-match against synthesis
- * voices). Falls back through wider region tags in `voicePrefsFor`. */
-const LOCALE_TO_BCP47: Record<Locale, string> = {
-  en: "en-MY",
-  ms: "ms-MY",
-  ar: "ar-SA",
-  id: "id-ID",
-  tr: "tr-TR",
-  ur: "ur-PK",
-  fr: "fr-FR",
-};
-
-/** Ordered list of language-tag prefixes to try when picking a voice. */
-function voicePrefsFor(locale: Locale): RegExp[] {
-  const primary = LOCALE_TO_BCP47[locale];
-  const base = primary.split("-")[0];
-  const extras: string[] = [];
-  if (locale === "en") extras.push("en-GB", "en-US");
-  if (locale === "ms") extras.push("id-ID"); // similar phonology fallback
-  return [primary, ...extras, base].map((p) => new RegExp(`^${p}`, "i"));
-}
+import { useI18n } from "@/lib/i18n";
+import { LOCALE_TO_BCP47, voicePrefsFor, recognizerLangFor } from "@/lib/ask-ilwir/voice-locale";
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
 const HIDDEN_PREFIXES = [
@@ -438,7 +416,7 @@ function FloatingAskPillInner() {
       return;
     }
     try {
-      rec.lang = LOCALE_TO_BCP47[locale] || navigator?.language || "en-US";
+      rec.lang = recognizerLangFor(locale, navigator?.language);
       rec.interimResults = false;
       rec.maxAlternatives = 1;
     } catch { /* noop */ }
