@@ -216,7 +216,7 @@ function AskIlwirPage() {
         </div>
       </section>
 
-      <section className="mx-auto mt-10 max-w-3xl rounded-2xl border border-emerald-glow/20 bg-emerald-glow/[0.04] mx-5 px-5 py-6">
+      <section className="mx-auto mt-10 max-w-3xl rounded-2xl border border-emerald-glow/20 bg-emerald-glow/[0.04] px-5 py-6">
         <h2 className="font-display text-lg font-bold">Safe by design</h2>
         <p className="mt-2 text-sm text-pearl/80">
           Ask ILWIR never joins or leaves a session silently. Every action shows a preview first and needs your confirmation. Your data stays yours.
