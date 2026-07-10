@@ -151,6 +151,9 @@ function AskIlwirPage() {
               <Link2 className="h-4 w-4" /> Connect to ChatGPT or Claude
             </Link>
             <ClientOnly fallback={null}>
+              <CopyMcpUrlButton />
+            </ClientOnly>
+            <ClientOnly fallback={null}>
               <ConnectionStatusBadge />
             </ClientOnly>
           </div>
