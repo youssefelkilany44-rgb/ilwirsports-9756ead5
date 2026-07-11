@@ -1,8 +1,8 @@
 {
-  "name": "ILWIR Sports",
-  "short_name": "ILWIR SPORTS",
+  "name": "ILWIR SPORTS",
+  "short_name": "ILWIR",
   "id": "/?source=pwa",
-  "description": "No Ego. Just ILWIR. Premium Islamic sports super-app.",
+  "description": "ILWIR SPORTS — find real sessions, scan in on match day, and build an earned player record. No Ego. Just ILWIR SPORTS.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
