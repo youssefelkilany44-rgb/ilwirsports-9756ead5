@@ -168,7 +168,7 @@ export function PlayerCard({
                   }}
                 >
                   {avatarUrl ? (
-                    <img src={avatarUrl} alt="" className="h-full w-full object-cover" style={{ objectPosition: "50% 25%" }} />
+                    <img src={avatarUrl} alt="" width={64} height={80} loading="lazy" decoding="async" className="h-full w-full object-cover" style={{ objectPosition: "50% 25%" }} />
                   ) : (
                     <div className="grid h-full w-full place-items-center font-display text-3xl font-black text-pearl">
                       {initial}
