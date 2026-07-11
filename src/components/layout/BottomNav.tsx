@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { motion, LayoutGroup } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -7,6 +8,12 @@ import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
 import { navLog } from "@/lib/nav-log";
 import { useChatsUnreadTotal } from "@/hooks/use-chats-unread-total";
 import { MAIN_NAV_ITEMS, type MainNavAccent, type MainNavItem } from "@/lib/main-nav";
+
+function useHydrated(): boolean {
+  const [h, setH] = useState(false);
+  useEffect(() => setH(true), []);
+  return h;
+}
 
 const tabs: readonly MainNavItem[] = MAIN_NAV_ITEMS;
 
