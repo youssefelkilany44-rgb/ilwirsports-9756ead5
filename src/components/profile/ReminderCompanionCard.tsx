@@ -333,7 +333,7 @@ export function ReminderCompanionCard({
       <motion.div
         initial={reduced ? false : { opacity: 0, y: 6 }}
         animate={reduced ? undefined : { opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-[28px] border border-border/70 bg-card/70 p-5 backdrop-blur-2xl shadow-depth-2"
+        className="relative overflow-hidden rounded-[28px] border border-border/70 bg-card/70 p-5 backdrop-blur-md shadow-depth-2"
       >
         {/* top hairline */}
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-glow/60 to-transparent" />
