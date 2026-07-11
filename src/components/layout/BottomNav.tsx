@@ -30,7 +30,10 @@ export function BottomNav() {
     >
       <LayoutGroup id="bottom-nav">
         <ul className="mx-auto flex max-w-screen-sm items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-          {MAIN_NAV_ITEMS.map(({ to, label, icon: Icon, exact, accent, ariaLabel }) => {
+          {MAIN_NAV_ITEMS.map((item) => {
+            const { to, label, icon: Icon, accent } = item;
+            const exact = "exact" in item ? item.exact : false;
+            const ariaLabel = "ariaLabel" in item ? item.ariaLabel : undefined;
             const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
             const fk = FEATURE_FOR_TAB[accent];
             const flag = fk ? flags[fk] : null;
