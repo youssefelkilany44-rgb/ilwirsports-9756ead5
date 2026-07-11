@@ -777,12 +777,15 @@ function PlayPage() {
           id="play-install-btn"
           type="button"
           onClick={installOnClick}
+          disabled={busy}
+          aria-busy={busy}
+          aria-live="polite"
           className="play-shimmer"
           style={{
             width: "100%",
             height: 56,
             borderRadius: 28,
-            background: "var(--primary)",
+            background: standalone ? "color-mix(in srgb, var(--primary) 70%, #000)" : "var(--primary)",
             color: "#000",
             fontFamily: '"Space Grotesk", sans-serif',
             fontSize: "0.95rem",
@@ -790,7 +793,8 @@ function PlayPage() {
             letterSpacing: "0.1em",
             textTransform: "uppercase",
             border: "none",
-            cursor: "pointer",
+            cursor: busy ? "wait" : "pointer",
+            opacity: busy ? 0.85 : 1,
             boxShadow:
               "0 0 30px rgba(16,185,129,0.35), 0 4px 20px rgba(0,0,0,0.3)",
             overflow: "hidden",
