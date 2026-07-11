@@ -1,0 +1,52 @@
+name: Main navigation regression
+
+on:
+  push:
+  pull_request:
+    paths:
+      - "src/lib/main-nav.ts"
+      - "src/components/layout/BottomNav.tsx"
+      - "src/routes/ask-ilwir.tsx"
+      - "src/routes/connect.tsx"
+      - "src/routes/__root.tsx"
+      - "e2e/main-nav-seven-tabs.spec.ts"
+      - "src/test/main-nav.test.ts"
+      - ".github/workflows/main-nav-regression.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: main-nav-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nav:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install deps
+        run: bun install --frozen-lockfile
+      - name: Unit guard
+        run: bunx vitest run src/test/main-nav.test.ts
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium
+      - name: Start dev server
+        run: |
+          bun run dev &
+          echo $! > .dev.pid
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8080 >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "dev server never came up" && exit 1
+      - name: Seven-tab UI regression
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+        run: bunx playwright test e2e/main-nav-seven-tabs.spec.ts --project=chromium
+      - name: Stop dev server
+        if: always()
+        run: |
+          if [ -f .dev.pid ]; then kill "$(cat .dev.pid)" || true; fi

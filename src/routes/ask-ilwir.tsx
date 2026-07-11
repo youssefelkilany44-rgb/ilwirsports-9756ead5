@@ -342,16 +342,18 @@ function ConnectionStatusBadge() {
   }
 
   return (
-    <Link
-      to="/connect"
-      aria-label="Open Connect to copy the MCP URL"
-      title="Open Connect to copy the MCP URL"
-      className={`inline-flex min-h-10 w-full items-center justify-between gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition hover:brightness-110 sm:w-auto ${tone}`}
+    <div
+      className={`inline-flex min-h-10 w-full items-center justify-between gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition hover:brightness-110 sm:w-auto ${tone}`}
     >
-      <div className="flex min-w-0 items-center gap-2">
-        <Icon className="h-3.5 w-3.5" />
+      <Link
+        to="/connect"
+        aria-label="Open Connect to copy the MCP URL"
+        title="Open Connect to copy the MCP URL"
+        className="flex min-w-0 flex-1 items-center gap-2"
+      >
+        <Icon className="h-3.5 w-3.5 shrink-0" />
         <span className="truncate">{label}</span>
-      </div>
+      </Link>
       <button
         type="button"
         onClick={retryStatus}
@@ -362,7 +364,7 @@ function ConnectionStatusBadge() {
       >
         <RefreshCw className={`h-3 w-3 ${mounted && q.isFetching ? "animate-spin" : ""}`} />
       </button>
-    </Link>
+    </div>
   );
 }
 

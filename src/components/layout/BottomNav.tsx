@@ -1,5 +1,4 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Calendar, MessageCircle, Shield, BookOpen, ShoppingBag, User, Bot } from "lucide-react";
 import { motion, LayoutGroup } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { markTabSwitchStart } from "@/lib/perf";
@@ -7,28 +6,9 @@ import { transitions, tap } from "@/lib/motion";
 import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
 import { navLog } from "@/lib/nav-log";
 import { useChatsUnreadTotal } from "@/hooks/use-chats-unread-total";
+import { MAIN_NAV_ITEMS, type MainNavAccent } from "@/lib/main-nav";
 
-type Tab = {
-  to: string;
-  label: string;
-  icon: typeof Home;
-  exact?: boolean;
-  accent: "home" | "sessions" | "chats" | "clubs" | "deen" | "store" | "profile";
-  ariaLabel?: string;
-};
-
-const tabs: Tab[] = [
-  { to: "/", label: "Home", icon: Home, exact: true, accent: "home" },
-  { to: "/sessions", label: "Sessions", icon: Calendar, accent: "sessions" },
-  { to: "/chats", label: "Chats", icon: MessageCircle, accent: "chats" },
-  { to: "/clubs", label: "Clubs", icon: Shield, accent: "clubs" },
-  { to: "/deen", label: "Deen", icon: BookOpen, accent: "deen" },
-  { to: "/store", label: "Store", icon: ShoppingBag, accent: "store" },
-  
-  { to: "/profile", label: "Profile", icon: User, accent: "profile" },
-];
-
-const FEATURE_FOR_TAB: Partial<Record<Tab["accent"], FeatureKey>> = {
+const FEATURE_FOR_TAB: Partial<Record<MainNavAccent, FeatureKey>> = {
   home: "home",
   sessions: "sessions",
   chats: "chats",
@@ -50,7 +30,7 @@ export function BottomNav() {
     >
       <LayoutGroup id="bottom-nav">
         <ul className="mx-auto flex max-w-screen-sm items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-          {tabs.map(({ to, label, icon: Icon, exact, accent, ariaLabel }) => {
+          {MAIN_NAV_ITEMS.map(({ to, label, icon: Icon, exact, accent, ariaLabel }) => {
             const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
             const fk = FEATURE_FOR_TAB[accent];
             const flag = fk ? flags[fk] : null;
@@ -64,7 +44,7 @@ export function BottomNav() {
             return (
               <li key={to} className="flex-1" data-tab-accent={accent}>
                 <Link
-                  to={to as "/"}
+                  to={to}
                   preload={false}
                   onClick={() => {
                     navLog("tab", `click ${label}`, { to, from: path, disabled });
