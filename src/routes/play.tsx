@@ -410,55 +410,101 @@ function PlayPage() {
     window.setTimeout(() => setCelebrate(false), 1800);
   };
 
-  // Install button logic — deterministic on SSR and first client render.
-  // We MUST NOT read `window`/platform/standalone during render because those
-  // change the button label/handler between SSR and hydration, causing a
-  // mismatch. Start with the neutral default (matches SSR), then detect
-  // after mount in an effect and update state.
+  // Install state machine — deterministic on SSR and first client render.
+  // SSR default renders neutral "Install App — Free" then the effect below
+  // hydrates the real platform, standalone status, and beforeinstallprompt.
+  type InstallStatus = "idle" | "prompting" | "installing" | "installed";
   const [installState, setInstallState] = useState<{
     standalone: boolean;
-    platform: "ios" | "android" | "other";
-  }>({ standalone: false, platform: "other" });
-  useEffect(() => {
-    setInstallState({
-      standalone: isStandalone(),
-      platform: detectPlatform() as "ios" | "android" | "other",
-    });
-  }, []);
-  const { standalone, platform } = installState;
+    platform: "ios" | "android" | "desktop" | "other";
+    hasBip: boolean;
+    status: InstallStatus;
+  }>({ standalone: false, platform: "other", hasBip: false, status: "idle" });
 
-  let installLabel = "📲 Install App — Free";
-  let installOnClick: () => void = () => {
-    triggerCelebrate();
-    if (typeof window !== "undefined") window.open("https://ilwirsports.app", "_blank");
-  };
-  if (standalone) {
-    installLabel = "Open ILWIR →";
-    installOnClick = () => {
+  useEffect(() => {
+    const platform = detectPlatform() as "ios" | "android" | "desktop" | "other";
+    const standalone = isStandalone();
+    setInstallState((s) => ({
+      ...s,
+      standalone,
+      platform,
+      hasBip: !!getCachedInstallPrompt(),
+      status: standalone ? "installed" : s.status,
+    }));
+    const onBip = () => setInstallState((s) => ({ ...s, hasBip: true }));
+    const onInstalled = () => {
+      setInstallState((s) => ({ ...s, standalone: true, hasBip: false, status: "installed" }));
       triggerCelebrate();
-      window.location.href = "https://ilwirsports.app";
     };
-  } else if (platform === "android") {
-    installOnClick = async () => {
-      const bip = (window as unknown as {
-        __ilwir_bip?: { prompt: () => void; userChoice?: Promise<{ outcome: string }> };
-      }).__ilwir_bip;
-      if (bip) {
+    const mq = window.matchMedia?.("(display-mode: standalone)");
+    const onDisplay = () => {
+      if (mq?.matches) setInstallState((s) => ({ ...s, standalone: true, status: "installed" }));
+    };
+    window.addEventListener("ilwir:bip-ready", onBip);
+    window.addEventListener("ilwir:installed", onInstalled);
+    window.addEventListener("appinstalled", onInstalled);
+    mq?.addEventListener?.("change", onDisplay);
+    return () => {
+      window.removeEventListener("ilwir:bip-ready", onBip);
+      window.removeEventListener("ilwir:installed", onInstalled);
+      window.removeEventListener("appinstalled", onInstalled);
+      mq?.removeEventListener?.("change", onDisplay);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const { standalone, platform, hasBip, status } = installState;
+  const busy = status === "prompting" || status === "installing";
+
+  // Honest label per real state.
+  let installLabel = "📲 Install App — Free";
+  if (status === "prompting") installLabel = "Waiting for confirmation…";
+  else if (status === "installing") installLabel = "Downloading ILWIR SPORTS…";
+  else if (standalone) installLabel = "✓ App Installed — Open ILWIR";
+  else if (platform === "ios") installLabel = "📲 Add ILWIR to Home Screen";
+  else if (platform === "android") installLabel = hasBip ? "📲 Install ILWIR SPORTS" : "📲 Open in Chrome to Install";
+  else if (platform === "desktop") installLabel = hasBip ? "💻 Install ILWIR SPORTS" : "💻 Open on Your Phone to Install";
+
+  const installOnClick: () => void = () => {
+    if (busy) return;
+    if (standalone) {
+      window.location.href = "/";
+      return;
+    }
+    if (platform === "ios") {
+      setShowIosModal(true);
+      return;
+    }
+    const bip = getCachedInstallPrompt();
+    if (bip) {
+      setInstallState((s) => ({ ...s, status: "prompting" }));
+      (async () => {
         try {
-          bip.prompt();
+          await bip.prompt();
           const choice = await bip.userChoice;
-          if (choice?.outcome === "accepted") triggerCelebrate();
+          if (choice?.outcome === "accepted") {
+            setInstallState((s) => ({ ...s, status: "installing" }));
+            // appinstalled listener will flip to "installed" + celebrate.
+          } else {
+            setInstallState((s) => ({ ...s, status: "idle" }));
+          }
         } catch {
-          /* silent */
+          setInstallState((s) => ({ ...s, status: "idle" }));
+        } finally {
+          clearCachedInstallPrompt();
+          setInstallState((s) => ({ ...s, hasBip: false }));
         }
-      } else {
-        triggerCelebrate();
-        window.open("https://ilwirsports.app", "_blank");
-      }
-    };
-  } else if (platform === "ios") {
-    installOnClick = () => setShowIosModal(true);
-  }
+      })();
+      return;
+    }
+    // No prompt available (desktop-no-bip, other) — guide honestly, don't fake install.
+    if (platform === "desktop") {
+      window.open("https://ilwirsports.app/play", "_blank");
+    } else {
+      window.location.href = "/";
+    }
+  };
+
 
 
   return (
