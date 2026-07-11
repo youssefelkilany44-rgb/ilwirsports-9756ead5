@@ -18,7 +18,7 @@
  * boundary so any runtime failure never takes down the surrounding page.
  */
 import * as React from "react";
-import { useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import {
   MessageCircle, Mic, MicOff, Send, X, Volume2, VolumeX,
   AlertTriangle, ExternalLink, Languages, Maximize2, Minimize2,
@@ -941,13 +941,13 @@ function FloatingAskPillInner() {
 
             {/* Footer link + minimize */}
             <div className="flex items-center justify-between gap-2 px-4 pb-3 pt-1">
-              <a
-                href="/ask-ilwir/connect"
+              <Link
+                to="/connect"
                 className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300/90 hover:text-emerald-200"
               >
-                Connect ChatGPT / Claude
+                Open ChatGPT / Claude setup
                 <ExternalLink className="h-3 w-3" aria-hidden />
-              </a>
+              </Link>
               <button
                 type="button"
                 onClick={() => {
