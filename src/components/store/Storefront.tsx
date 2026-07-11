@@ -411,7 +411,7 @@ function HeroBanner({
               className="absolute inset-0"
               initial={{ scale: 1.08, opacity: 0.85 }}
               animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 12, ease: "linear", repeat: Infinity, repeatType: "reverse" }}
+              transition={{ duration: 12, ease: "linear", repeat: 0, repeatType: "reverse" }}
             >
               <SmartImage
                 src={image}

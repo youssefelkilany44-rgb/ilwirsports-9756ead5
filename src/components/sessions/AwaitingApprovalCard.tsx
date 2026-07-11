@@ -42,7 +42,7 @@ export function AwaitingApprovalCard({
         aria-hidden
         className="pointer-events-none absolute -inset-12 rounded-full bg-emerald-400/10 blur-3xl"
         animate={{ opacity: [0.3, 0.65, 0.3], scale: [0.9, 1.05, 0.9] }}
-        transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: 3.2, repeat: 0, ease: "easeInOut" }}
       />
 
       <div className="relative flex items-start gap-4">
