@@ -277,7 +277,7 @@ function EditProfilePage() {
         </div>
       </header>
 
-      <main className="relative z-10 px-5">
+      <main className="relative z-10 px-5" style={{ paddingBottom: "calc(var(--bottom-nav-h, 0px) + 9rem + env(safe-area-inset-bottom, 0px))" }}>
         {isLoading || !profile ? (
           <div className="mt-5 space-y-4">
             <Skeleton className="h-32 w-full rounded-3xl" />
