@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Copy, Check, ExternalLink, Bot } from "lucide-react";
+import { MCP_SERVER_URL } from "@/lib/mcp-url";
 
 export const Route = createFileRoute("/connect")({
   ssr: false,
@@ -18,12 +19,8 @@ export const Route = createFileRoute("/connect")({
 });
 
 function ConnectPage() {
-  const [mcpUrl, setMcpUrl] = useState("");
+  const mcpUrl = MCP_SERVER_URL;
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    setMcpUrl(new URL("/mcp", window.location.origin).toString());
-  }, []);
 
   async function copy() {
     if (!mcpUrl) return;
