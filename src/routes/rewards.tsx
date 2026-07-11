@@ -179,12 +179,9 @@ function RewardsPage() {
         initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
         className="relative overflow-hidden rounded-[28px] border border-border/70 bg-card/70 p-5 backdrop-blur-md shadow-depth-2"
       >
-        {!reduced && (
-          <motion.div aria-hidden className="pointer-events-none absolute -inset-1 opacity-25"
-            style={{ background: "conic-gradient(from 0deg, transparent 0deg, color-mix(in oklab, var(--gold) 45%, transparent) 60deg, transparent 140deg)" }}
-            animate={{ rotate: 360 }} transition={{ duration: 22, repeat: Infinity, ease: "linear" }}
-          />
-        )}
+        <div aria-hidden className="pointer-events-none absolute -inset-1 opacity-25"
+          style={{ background: "conic-gradient(from 0deg, transparent 0deg, color-mix(in oklab, var(--gold) 45%, transparent) 60deg, transparent 140deg)" }}
+        />
         <div className="relative flex items-start justify-between">
           <div>
             <p className="text-[10px] uppercase tracking-[0.3em] text-mist">Your tier</p>
