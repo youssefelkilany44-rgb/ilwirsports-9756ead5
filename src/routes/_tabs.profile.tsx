@@ -443,19 +443,7 @@ function ProfilePage() {
                 animate={{ width: `${pct}%` }}
                 transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
               />
-              {!reduced && (
-                <motion.div
-                  aria-hidden
-                  className="absolute inset-y-0 w-1/3"
-                  style={{
-                    background:
-                      "linear-gradient(90deg, transparent, color-mix(in oklab, white 35%, transparent), transparent)",
-                  }}
-                  initial={{ x: "-50%" }}
-                  animate={{ x: "300%" }}
-                  transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut", repeatDelay: 1.2 }}
-                />
-              )}
+              {/* XP bar shimmer — static per motion policy */}
             </div>
             {(() => {
               if (!id) return <p className="mt-2 text-[10px] text-mist">—</p>;
