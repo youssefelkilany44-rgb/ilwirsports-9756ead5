@@ -1,12 +1,33 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link2, RefreshCw, CheckCircle2, XCircle, Copy, Check } from "lucide-react";
 import { toast } from "sonner";
-import { getMcpConnectionStatus } from "@/lib/mcp-connect.functions";
+import { getMcpConnectionStatus, type McpConnectionStatus } from "@/lib/mcp-connect.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { useAuth } from "@/lib/auth";
+import { MCP_SERVER_URL } from "@/lib/mcp-url";
+
+const STATUS_CACHE_KEY = "ilwir.mcpConnectionStatus.v1";
+type CachedStatus = { data: McpConnectionStatus | null; error: boolean; at: number };
+function readCachedStatus(): CachedStatus | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(STATUS_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as CachedStatus) : null;
+  } catch {
+    return null;
+  }
+}
+function writeCachedStatus(v: CachedStatus) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STATUS_CACHE_KEY, JSON.stringify(v));
+  } catch {
+    /* ignore */
+  }
+}
 
 export const Route = createFileRoute("/ask-ilwir")({
   head: () => ({
@@ -256,11 +277,13 @@ function AskIlwirConnectionShell({ children }: { children: ReactNode }) {
 
 function ConnectionStatusBadge() {
   const [mounted, setMounted] = useState(false);
+  const [cached, setCached] = useState<CachedStatus | null>(null);
   const { loading, isConfirmedAuthenticated } = useAuth();
   const fetchStatus = useServerFn(getMcpConnectionStatus);
 
   useEffect(() => {
     setMounted(true);
+    setCached(readCachedStatus());
   }, []);
 
   const q = useQuery({
@@ -270,28 +293,39 @@ function ConnectionStatusBadge() {
     enabled: mounted && !loading && isConfirmedAuthenticated,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
   });
 
-  const connected = mounted && q.data?.connected === true;
-  const unavailable = mounted && (q.isError || (!loading && !isConfirmedAuthenticated));
-  const label = !mounted || loading || q.isLoading
+  // Persist last successful status / error state across refreshes.
+  useEffect(() => {
+    if (!mounted) return;
+    if (q.data) writeCachedStatus({ data: q.data, error: false, at: Date.now() });
+    else if (q.isError) writeCachedStatus({ data: cached?.data ?? null, error: true, at: Date.now() });
+  }, [mounted, q.data, q.isError]);
+
+  const effective = q.data ?? cached?.data ?? null;
+  const connected = mounted && effective?.connected === true;
+  const isUnavailable = mounted && (q.isError || (!loading && !isConfirmedAuthenticated));
+  const label = !mounted || loading || (q.isLoading && !effective)
     ? "Checking connection…"
     : !isConfirmedAuthenticated
       ? "Sign in to check connection"
-      : q.isError
+      : q.isError && !effective
         ? "Connection status unavailable"
         : connected
-          ? `Connected · ${q.data?.consents ?? 0} assistant${(q.data?.consents ?? 0) === 1 ? "" : "s"}`
+          ? `Connected · ${effective?.consents ?? 0} assistant${(effective?.consents ?? 0) === 1 ? "" : "s"}`
           : "Disconnected";
   const Icon = connected ? CheckCircle2 : XCircle;
   const tone = connected
     ? "border-emerald-glow/40 bg-emerald-glow/10 text-emerald-glow"
-    : unavailable
+    : isUnavailable
       ? "border-rose-300/30 bg-rose-400/10 text-rose-100"
       : "border-pearl/20 bg-pearl/5 text-pearl/70";
   const canRetry = mounted && !loading && isConfirmedAuthenticated && !q.isFetching;
 
-  async function retryStatus() {
+  async function retryStatus(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
     if (!canRetry) return;
     const result = await q.refetch({ cancelRefetch: false });
     if (result.isError) {
@@ -308,9 +342,14 @@ function ConnectionStatusBadge() {
   }
 
   return (
-    <div className={`inline-flex min-h-10 w-full items-center justify-between gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold sm:w-auto ${tone}`}>
+    <Link
+      to="/connect"
+      aria-label="Open Connect to copy the MCP URL"
+      title="Open Connect to copy the MCP URL"
+      className={`inline-flex min-h-10 w-full items-center justify-between gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition hover:brightness-110 sm:w-auto ${tone}`}
+    >
       <div className="flex min-w-0 items-center gap-2">
-      <Icon className="h-3.5 w-3.5" />
+        <Icon className="h-3.5 w-3.5" />
         <span className="truncate">{label}</span>
       </div>
       <button
@@ -323,44 +362,54 @@ function ConnectionStatusBadge() {
       >
         <RefreshCw className={`h-3 w-3 ${mounted && q.isFetching ? "animate-spin" : ""}`} />
       </button>
-    </div>
+    </Link>
   );
 }
 
 function CopyMcpUrlButton() {
-  const [url, setUrl] = useState("");
   const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    setUrl(new URL("/mcp", window.location.origin).toString());
-  }, []);
+  const attemptsRef = useRef(0);
+  const url = MCP_SERVER_URL;
+
   async function onCopy() {
     if (!url) {
-      toast.error("MCP URL is not ready yet");
+      toast.error("MCP URL is temporarily unavailable", {
+        description: "Retrying automatically — you can also open Connect to copy manually.",
+        action: { label: "Open Connect", onClick: () => { window.location.href = "/connect"; } },
+      });
       return;
     }
     const ok = await copyTextWithFallback(url);
     if (ok) {
+      attemptsRef.current = 0;
       setCopied(true);
       toast.success("MCP URL copied", {
         description: "Paste it into ChatGPT or Claude to connect Ask ILWIR.",
       });
       setTimeout(() => setCopied(false), 1800);
-    } else {
-      toast.error("Couldn't copy MCP URL", {
-        description: "Open Connect and copy the URL manually.",
-      });
+      return;
     }
+    attemptsRef.current += 1;
+    if (attemptsRef.current < 2) {
+      toast.message("Retrying copy…", { description: "One more try — grant clipboard access if prompted." });
+      setTimeout(() => { void onCopy(); }, 400);
+      return;
+    }
+    toast.error("Couldn't copy MCP URL", {
+      description: "Open Connect to copy the URL manually.",
+      action: { label: "Open Connect", onClick: () => { window.location.href = "/connect"; } },
+    });
   }
+
   return (
     <button
       type="button"
       onClick={onCopy}
-      disabled={!url}
       aria-label="Copy MCP server URL"
-      className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full border border-pearl/20 bg-pearl/5 px-3 py-1.5 text-xs font-semibold text-pearl/80 transition hover:bg-pearl/10 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+      className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full border border-pearl/20 bg-pearl/5 px-3 py-1.5 text-xs font-semibold text-pearl/80 transition hover:bg-pearl/10 sm:w-auto"
     >
       {copied ? <Check className="h-3.5 w-3.5 text-emerald-glow" /> : <Copy className="h-3.5 w-3.5" />}
-      <span className="max-w-[220px] truncate">{copied ? "Copied MCP URL" : url ? "Copy MCP URL" : "MCP URL loading…"}</span>
+      <span className="max-w-[220px] truncate">{copied ? "Copied MCP URL" : "Copy MCP URL"}</span>
     </button>
   );
 }
