@@ -192,11 +192,9 @@ export function PlayerCard({
                     className="ml-auto flex items-center gap-1.5 rounded-full border border-border/50 bg-background/50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.22em]"
                     style={{ color: liveDot.color }}
                   >
-                    <motion.span
+                    <span
                       className="block h-1.5 w-1.5 rounded-full"
                       style={{ background: liveDot.color, boxShadow: `0 0 8px ${liveDot.color}` }}
-                      animate={{ opacity: [1, 0.4, 1] }}
-                      transition={{ duration: 1.4, repeat: Infinity }}
                     />
                     {liveDot.label}
                   </span>
