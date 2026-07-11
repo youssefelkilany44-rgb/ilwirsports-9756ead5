@@ -24,7 +24,7 @@ const tabs: Tab[] = [
   { to: "/clubs", label: "Clubs", icon: Shield, accent: "clubs" },
   { to: "/deen", label: "Deen", icon: BookOpen, accent: "deen" },
   { to: "/store", label: "Store", icon: ShoppingBag, accent: "store" },
-  { to: "/connect", label: "Connect", icon: Bot, accent: "profile", ariaLabel: "Connect ChatGPT or Claude" },
+  
   { to: "/profile", label: "Profile", icon: User, accent: "profile" },
 ];
 
