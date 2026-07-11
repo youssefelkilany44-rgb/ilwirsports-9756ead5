@@ -1151,7 +1151,7 @@ export function PremiumSessionMap(props: Props) {
         </div>
 
         {/* Floating glass venue card */}
-        <div className="absolute inset-x-3 bottom-3 rounded-2xl border border-white/10 bg-black/55 p-3 backdrop-blur-2xl">
+        <div className="absolute inset-x-3 bottom-3 rounded-2xl border border-white/10 bg-black/55 p-3 backdrop-blur-md">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">

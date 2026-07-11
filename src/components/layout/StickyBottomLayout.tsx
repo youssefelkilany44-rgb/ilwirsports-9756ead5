@@ -38,7 +38,7 @@ export interface StickyBottomLayoutProps extends React.HTMLAttributes<HTMLDivEle
 const variantShell: Record<StickyBottomVariant, string> = {
   cta: "border-t border-border/60 bg-background/85 px-4 pt-3 pb-3 backdrop-blur-xl",
   composer:
-    "border-t border-emerald-glow/15 bg-onyx/70 px-3 pt-2.5 pb-2.5 backdrop-blur-2xl",
+    "border-t border-emerald-glow/15 bg-onyx/70 px-3 pt-2.5 pb-2.5 backdrop-blur-md",
   glass: "bg-background/60 px-4 py-3 backdrop-blur-xl",
   raw: "",
 };

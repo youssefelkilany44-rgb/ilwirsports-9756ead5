@@ -177,7 +177,7 @@ function RewardsPage() {
       {/* Hero */}
       <motion.div
         initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-[28px] border border-border/70 bg-card/70 p-5 backdrop-blur-2xl shadow-depth-2"
+        className="relative overflow-hidden rounded-[28px] border border-border/70 bg-card/70 p-5 backdrop-blur-md shadow-depth-2"
       >
         {!reduced && (
           <motion.div aria-hidden className="pointer-events-none absolute -inset-1 opacity-25"
