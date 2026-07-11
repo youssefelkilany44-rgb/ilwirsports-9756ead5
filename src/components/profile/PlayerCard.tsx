@@ -115,19 +115,15 @@ export function PlayerCard({
               "linear-gradient(160deg, oklch(0.13 0.02 160) 0%, oklch(0.07 0.005 160) 55%, oklch(0.11 0.04 80 / 0.95) 100%)",
           }}
         >
-          {/* holographic sweep */}
-          {!reduced && (
-            <motion.span
-              aria-hidden
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  "linear-gradient(115deg, transparent 30%, oklch(1 0 0 / 0.12) 50%, transparent 70%)",
-              }}
-              animate={{ x: ["-40%", "60%"] }}
-              transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut", repeatDelay: 1.4 }}
-            />
-          )}
+          {/* Static holographic sheen */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(115deg, transparent 30%, oklch(1 0 0 / 0.08) 50%, transparent 70%)",
+            }}
+          />
           {/* corner glows */}
           <span
             aria-hidden
