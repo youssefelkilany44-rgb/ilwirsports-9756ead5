@@ -28,7 +28,9 @@ const FEATURE_FOR_TAB: Partial<Record<MainNavAccent, FeatureKey>> = {
 export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const flags = useFeatureFlags();
-  const chatsUnread = useChatsUnreadTotal();
+  const chatsUnreadRaw = useChatsUnreadTotal();
+  const hydrated = useHydrated();
+  const chatsUnread = hydrated ? chatsUnreadRaw : 0;
 
   return (
     <nav
