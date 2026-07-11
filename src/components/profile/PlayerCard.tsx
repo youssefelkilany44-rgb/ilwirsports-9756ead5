@@ -101,16 +101,12 @@ export function PlayerCard({
             "0 0 0 1px oklch(0.86 0.08 84 / 0.3), 0 30px 70px -25px oklch(0.78 0.17 156 / 0.45)",
         }}
       >
-        {/* floating outer glow */}
-        {!reduced && (
-          <motion.span
-            aria-hidden
-            className="pointer-events-none absolute -inset-4 rounded-[34px] blur-2xl"
-            style={{ background: "oklch(0.78 0.17 156 / 0.18)" }}
-            animate={{ opacity: [0.4, 0.7, 0.4] }}
-            transition={{ duration: 4.2, repeat: Infinity, ease: "easeInOut" }}
-          />
-        )}
+        {/* Static outer glow — per ILWIR motion policy (no ambient loops off /) */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -inset-4 rounded-[34px] blur-2xl"
+          style={{ background: "oklch(0.78 0.17 156 / 0.22)" }}
+        />
 
         <div
           className="relative overflow-hidden rounded-[26px] p-5"
@@ -119,19 +115,15 @@ export function PlayerCard({
               "linear-gradient(160deg, oklch(0.13 0.02 160) 0%, oklch(0.07 0.005 160) 55%, oklch(0.11 0.04 80 / 0.95) 100%)",
           }}
         >
-          {/* holographic sweep */}
-          {!reduced && (
-            <motion.span
-              aria-hidden
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  "linear-gradient(115deg, transparent 30%, oklch(1 0 0 / 0.12) 50%, transparent 70%)",
-              }}
-              animate={{ x: ["-40%", "60%"] }}
-              transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut", repeatDelay: 1.4 }}
-            />
-          )}
+          {/* Static holographic sheen */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(115deg, transparent 30%, oklch(1 0 0 / 0.08) 50%, transparent 70%)",
+            }}
+          />
           {/* corner glows */}
           <span
             aria-hidden
@@ -176,7 +168,7 @@ export function PlayerCard({
                   }}
                 >
                   {avatarUrl ? (
-                    <img src={avatarUrl} alt="" className="h-full w-full object-cover" style={{ objectPosition: "50% 25%" }} />
+                    <img src={avatarUrl} alt="" width={64} height={80} loading="lazy" decoding="async" className="h-full w-full object-cover" style={{ objectPosition: "50% 25%" }} />
                   ) : (
                     <div className="grid h-full w-full place-items-center font-display text-3xl font-black text-pearl">
                       {initial}
@@ -200,11 +192,9 @@ export function PlayerCard({
                     className="ml-auto flex items-center gap-1.5 rounded-full border border-border/50 bg-background/50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.22em]"
                     style={{ color: liveDot.color }}
                   >
-                    <motion.span
+                    <span
                       className="block h-1.5 w-1.5 rounded-full"
                       style={{ background: liveDot.color, boxShadow: `0 0 8px ${liveDot.color}` }}
-                      animate={{ opacity: [1, 0.4, 1] }}
-                      transition={{ duration: 1.4, repeat: Infinity }}
                     />
                     {liveDot.label}
                   </span>

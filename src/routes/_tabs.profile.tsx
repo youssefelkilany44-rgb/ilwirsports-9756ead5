@@ -352,21 +352,17 @@ function ProfilePage() {
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
           className="relative overflow-hidden rounded-[28px] border border-border/70 bg-card/70 p-5 backdrop-blur-md shadow-depth-2"
         >
-          {/* prestige sheen */}
-          {!reduced && (
-            <motion.div
-              aria-hidden
-              className="pointer-events-none absolute -inset-1 opacity-30"
-              style={{
-                background:
-                  "conic-gradient(from 120deg at 50% 50%, transparent 0deg, color-mix(in oklab, var(--gold) 35%, transparent) 60deg, transparent 120deg, color-mix(in oklab, var(--emerald-glow) 35%, transparent) 220deg, transparent 320deg)",
-                maskImage:
-                  "radial-gradient(closest-side at 50% 50%, transparent 60%, black 100%)",
-              }}
-              animate={{ rotate: 360 }}
-              transition={{ duration: 28, repeat: Infinity, ease: "linear" }}
-            />
-          )}
+          {/* Static prestige sheen (motion policy: no loops off /) */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -inset-1 opacity-30"
+            style={{
+              background:
+                "conic-gradient(from 120deg at 50% 50%, transparent 0deg, color-mix(in oklab, var(--gold) 35%, transparent) 60deg, transparent 120deg, color-mix(in oklab, var(--emerald-glow) 35%, transparent) 220deg, transparent 320deg)",
+              maskImage:
+                "radial-gradient(closest-side at 50% 50%, transparent 60%, black 100%)",
+            }}
+          />
 
           <div className="relative flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -447,19 +443,7 @@ function ProfilePage() {
                 animate={{ width: `${pct}%` }}
                 transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
               />
-              {!reduced && (
-                <motion.div
-                  aria-hidden
-                  className="absolute inset-y-0 w-1/3"
-                  style={{
-                    background:
-                      "linear-gradient(90deg, transparent, color-mix(in oklab, white 35%, transparent), transparent)",
-                  }}
-                  initial={{ x: "-50%" }}
-                  animate={{ x: "300%" }}
-                  transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut", repeatDelay: 1.2 }}
-                />
-              )}
+              {/* XP bar shimmer — static per motion policy */}
             </div>
             {(() => {
               if (!id) return <p className="mt-2 text-[10px] text-mist">—</p>;
@@ -1230,20 +1214,7 @@ function MilestoneCard({ reduced, animateEntry }: { reduced: boolean; animateEnt
       }}
     >
       <div className="relative overflow-hidden rounded-[15px] bg-onyx/85 p-4">
-        {/* Metallic sheen sweep */}
-        {!reduced && (
-          <motion.div
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2"
-            style={{
-              background:
-                "linear-gradient(120deg, transparent 0%, oklch(var(--gold) / 0.35) 50%, transparent 100%)",
-            }}
-            initial={{ x: "0%" }}
-            animate={{ x: "300%" }}
-            transition={{ duration: 3.2, repeat: Infinity, ease: "linear", repeatDelay: 2.4 }}
-          />
-        )}
+        {/* Metallic sheen — static per motion policy */}
         <div className="relative flex items-center gap-3">
           <div className="grid h-11 w-11 place-items-center rounded-xl border border-gold/40 bg-gold/15 shadow-[0_0_24px_oklch(var(--gold)/0.45)]">
             <Trophy className="h-5 w-5 text-gold" />

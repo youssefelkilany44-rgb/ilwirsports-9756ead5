@@ -245,15 +245,11 @@ function OnboardingPanel({ pending, errored, reduced }: { pending: number; error
     <div className="relative mt-5 overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-card/80 to-background/60 px-5 py-7 text-center">
       {/* Glowing orb illustration */}
       <div className="relative mx-auto mb-4 h-16 w-16">
-        {!reduced && (
-          <motion.div
-            aria-hidden
-            className="absolute inset-0 rounded-full"
-            style={{ background: "radial-gradient(closest-side, var(--emerald-glow), transparent 70%)" }}
-            animate={{ scale: [1, 1.15, 1], opacity: [0.5, 0.85, 0.5] }}
-            transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
-          />
-        )}
+        <div
+          aria-hidden
+          className="absolute inset-0 rounded-full opacity-70"
+          style={{ background: "radial-gradient(closest-side, var(--emerald-glow), transparent 70%)" }}
+        />
         <div className="absolute inset-2 grid place-items-center rounded-full border border-emerald-core/40 bg-card/80 backdrop-blur">
           <Sparkles className="h-6 w-6 text-emerald-glow" />
         </div>
