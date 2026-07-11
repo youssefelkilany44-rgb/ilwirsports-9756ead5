@@ -113,6 +113,13 @@ type BIP = Event & {
 
 let cachedPrompt: BIP | null = null;
 
+export function getCachedInstallPrompt(): BIP | null {
+  return cachedPrompt;
+}
+export function clearCachedInstallPrompt() {
+  cachedPrompt = null;
+}
+
 if (typeof window !== "undefined") {
   window.addEventListener("beforeinstallprompt", (e: Event) => {
     e.preventDefault();
