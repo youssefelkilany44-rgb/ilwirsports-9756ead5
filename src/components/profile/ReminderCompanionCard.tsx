@@ -707,15 +707,12 @@ export function ReminderCompanionCard({
 function CompanionOrb({ active, reduced }: { active: boolean; reduced: boolean }) {
   return (
     <div className="relative grid h-14 w-14 shrink-0 place-items-center">
-      {/* Outer halo — only animates when active + motion allowed */}
-      {active && !reduced && (
-        <motion.span
+      {/* Outer halo — static per motion policy */}
+      {active && (
+        <span
           aria-hidden
           className="absolute inset-0 rounded-full"
-          style={{ boxShadow: "0 0 28px 6px oklch(var(--emerald-glow) / 0.45)" }}
-          initial={{ opacity: 0.4, scale: 0.95 }}
-          animate={{ opacity: [0.4, 0.85, 0.4], scale: [0.95, 1.02, 0.95] }}
-          transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
+          style={{ boxShadow: "0 0 28px 6px oklch(var(--emerald-glow) / 0.5)" }}
         />
       )}
       {/* Core orb */}
