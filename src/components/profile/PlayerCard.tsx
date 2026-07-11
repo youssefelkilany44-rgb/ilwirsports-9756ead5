@@ -101,16 +101,12 @@ export function PlayerCard({
             "0 0 0 1px oklch(0.86 0.08 84 / 0.3), 0 30px 70px -25px oklch(0.78 0.17 156 / 0.45)",
         }}
       >
-        {/* floating outer glow */}
-        {!reduced && (
-          <motion.span
-            aria-hidden
-            className="pointer-events-none absolute -inset-4 rounded-[34px] blur-2xl"
-            style={{ background: "oklch(0.78 0.17 156 / 0.18)" }}
-            animate={{ opacity: [0.4, 0.7, 0.4] }}
-            transition={{ duration: 4.2, repeat: Infinity, ease: "easeInOut" }}
-          />
-        )}
+        {/* Static outer glow — per ILWIR motion policy (no ambient loops off /) */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -inset-4 rounded-[34px] blur-2xl"
+          style={{ background: "oklch(0.78 0.17 156 / 0.22)" }}
+        />
 
         <div
           className="relative overflow-hidden rounded-[26px] p-5"
