@@ -474,8 +474,9 @@ function EditProfilePage() {
       {/* Sticky, safe-area-aware save bar — never overlapped by pill or nav */}
       {!isLoading && profile && (
         <div
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-background/92 px-5 pt-3 backdrop-blur-md"
-          style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}
+          data-sticky-action-bar
+          className="fixed inset-x-0 z-[55] border-t border-border/60 bg-background/92 px-5 pt-3 pb-3 backdrop-blur-md"
+          style={{ bottom: "calc(var(--bottom-nav-h, 0px) + var(--kb-inset, 0px))" }}
         >
           <p className="mb-2 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-mist" aria-live="polite">
             {saving
