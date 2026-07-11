@@ -12,7 +12,12 @@ import {
   ChevronRight,
   Check,
 } from "lucide-react";
-import { detectPlatform, isStandalone } from "@/hooks/use-pwa-install";
+import {
+  detectPlatform,
+  isStandalone,
+  getCachedInstallPrompt,
+  clearCachedInstallPrompt,
+} from "@/hooks/use-pwa-install";
 import { PlaySponsorSection } from "@/components/play/PlaySponsorSection";
 
 
