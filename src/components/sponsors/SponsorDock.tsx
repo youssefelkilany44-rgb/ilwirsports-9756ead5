@@ -123,7 +123,7 @@ export function PartnerWall({
         aria-hidden
         className="pointer-events-none absolute -inset-16 opacity-60"
         animate={animate ? { opacity: [0.42, 0.72, 0.42] } : undefined}
-        transition={animate ? { duration: 7, repeat: Infinity, ease: "easeInOut" } : undefined}
+        transition={animate ? { duration: 7, repeat: 0, ease: "easeInOut" } : undefined}
         style={{
           background: `radial-gradient(55% 60% at 50% 0%, ${accent} 0%, transparent 70%), radial-gradient(50% 50% at 50% 100%, rgba(16,185,129,0.16) 0%, transparent 70%)`,
         }}
@@ -136,7 +136,7 @@ export function PartnerWall({
           className="pointer-events-none absolute inset-y-0 w-1/3"
           initial={{ x: "-130%" }}
           animate={{ x: "270%" }}
-          transition={{ duration: 8, repeat: Infinity, ease: "easeInOut", repeatDelay: 4 }}
+          transition={{ duration: 8, repeat: 0, ease: "easeInOut", repeatDelay: 4 }}
           style={{
             background:
               "linear-gradient(110deg, transparent 0%, rgba(255,255,255,0.035) 45%, rgba(255,255,255,0.10) 50%, rgba(255,255,255,0.035) 55%, transparent 100%)",
@@ -193,7 +193,7 @@ function SoloSponsor({ sponsor, animate }: { sponsor: SponsorDTO; animate: boole
     <motion.div
       className="flex flex-col items-center justify-center py-3"
       animate={animate ? { y: [0, -3, 0] } : undefined}
-      transition={animate ? { duration: 6, repeat: Infinity, ease: "easeInOut" } : undefined}
+      transition={animate ? { duration: 6, repeat: 0, ease: "easeInOut" } : undefined}
     >
       <SponsorPlate sponsor={sponsor} size="hero" />
       {sponsor.tagline && (
@@ -418,7 +418,7 @@ function Particles() {
           animate={{ y: [-0, -160], opacity: [0, 0.8, 0] }}
           transition={{
             duration: p.duration,
-            repeat: Infinity,
+            repeat: 0,
             delay: p.delay,
             ease: "easeOut",
           }}

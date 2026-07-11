@@ -73,7 +73,7 @@ export function CompletionRing({
           style={{ boxShadow: "0 0 24px 4px oklch(var(--gold) / 0.55)" }}
           initial={{ opacity: 0.0 }}
           animate={{ opacity: [0.0, 0.9, 0.4] }}
-          transition={{ duration: 1.6, repeat: Infinity, repeatType: "mirror" }}
+          transition={{ duration: 1.6, repeat: 0, repeatType: "mirror" }}
         />
       )}
     </div>

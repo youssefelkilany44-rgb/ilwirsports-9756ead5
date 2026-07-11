@@ -33,7 +33,7 @@ export function ViewBreakdownCTA({ onClick, label = "View breakdown", hint = "Ta
         className="pointer-events-none absolute -inset-8 rounded-full bg-emerald-glow/10 blur-2xl"
         initial={{ opacity: 0.35 }}
         animate={rm ? { opacity: 0.35 } : { opacity: [0.25, 0.55, 0.25] }}
-        transition={rm ? undefined : { duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
+        transition={rm ? undefined : { duration: 3.6, repeat: 0, ease: "easeInOut" }}
       />
       <span className="relative z-10 flex items-center gap-3">
         <span className="grid h-9 w-9 place-items-center rounded-xl border border-emerald-glow/30 bg-emerald-500/10 text-emerald-glow">

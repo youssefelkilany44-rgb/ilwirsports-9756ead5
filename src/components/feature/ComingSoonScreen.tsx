@@ -46,7 +46,7 @@ export function ComingSoonScreen({ flag }: { flag: FeatureFlag }) {
         >
           <motion.div
             animate={{ rotate: [0, 6, -6, 0] }}
-            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+            transition={{ duration: 6, repeat: 0, ease: "easeInOut" }}
           >
             <Icon className="h-9 w-9 text-pearl" strokeWidth={1.6} />
           </motion.div>

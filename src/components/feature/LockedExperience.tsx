@@ -353,7 +353,7 @@ function Eyebrow({ theme }: { theme: Theme }) {
       <div className="grid h-20 w-20 place-items-center rounded-3xl border border-[var(--emerald-glow)]/30 bg-gradient-to-br from-[var(--emerald-deep)]/40 to-[var(--gold)]/10 shadow-[0_30px_80px_-20px_color-mix(in_oklab,var(--emerald-glow)_40%,transparent)] backdrop-blur-xl">
         <motion.div
           animate={{ rotate: [0, 4, -4, 0], scale: [1, 1.04, 1] }}
-          transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+          transition={{ duration: 5, repeat: 0, ease: "easeInOut" }}
         >
           <Icon className="h-9 w-9 text-pearl" strokeWidth={1.6} />
         </motion.div>
@@ -443,7 +443,7 @@ function XpProgress({
           className="absolute inset-y-0 w-1/3"
           initial={{ x: "-100%" }}
           animate={{ x: "300%" }}
-          transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut", delay: 1.5 }}
+          transition={{ duration: 3.2, repeat: 0, ease: "easeInOut", delay: 1.5 }}
           style={{
             background:
               "linear-gradient(90deg, transparent, color-mix(in oklab, var(--pearl) 60%, transparent), transparent)",
@@ -746,7 +746,7 @@ function SceneBackdrop({ scene }: { scene: Theme["scene"] }) {
       <motion.div
         className="absolute inset-0 opacity-40"
         animate={{ opacity: [0.25, 0.5, 0.25] }}
-        transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+        transition={{ duration: 10, repeat: 0, ease: "easeInOut" }}
         style={{
           background:
             "conic-gradient(from 200deg at 50% 0%, transparent 0deg, color-mix(in oklab, var(--emerald-glow) 12%, transparent) 30deg, transparent 60deg, color-mix(in oklab, var(--gold) 8%, transparent) 110deg, transparent 160deg)",
@@ -797,7 +797,7 @@ function FloatingParticles() {
               opacity: [0, 1, 0],
               x: [0, (i % 2 === 0 ? 1 : -1) * 30, 0],
             }}
-            transition={{ duration: dur, delay, repeat: Infinity, ease: "easeInOut" }}
+            transition={{ duration: dur, delay, repeat: 0, ease: "easeInOut" }}
           />
         );
       })}
@@ -833,7 +833,7 @@ function FloatingGlyph({
         x: [0, 20, -10, 15, 0],
         rotate: [rotate, rotate + 25, rotate - 15, rotate + 10, rotate],
       }}
-      transition={{ duration, delay, repeat: Infinity, ease: "easeInOut" }}
+      transition={{ duration, delay, repeat: 0, ease: "easeInOut" }}
     >
       {children}
     </motion.div>
@@ -856,7 +856,7 @@ function StoreFloaters() {
     <motion.div
       className="grid h-full w-full place-items-center rounded-full border border-pearl/15 bg-gradient-to-br from-pearl/10 to-transparent backdrop-blur-md"
       animate={{ rotate: 360 }}
-      transition={{ duration: 14, repeat: Infinity, ease: "linear" }}
+      transition={{ duration: 14, repeat: 0, ease: "linear" }}
     >
       <span className="font-display text-pearl/70" style={{ fontSize: "60%" }}>⚽</span>
     </motion.div>
@@ -939,7 +939,7 @@ function Lightning({ gold = false }: { gold?: boolean }) {
     <motion.div
       className="absolute inset-x-0 top-0 h-1/2"
       animate={{ opacity: [0, 0, 0.55, 0, 0, 0.4, 0] }}
-      transition={{ duration: 7, repeat: Infinity, times: [0, 0.4, 0.42, 0.45, 0.7, 0.72, 1] }}
+      transition={{ duration: 7, repeat: 0, times: [0, 0.4, 0.42, 0.45, 0.7, 0.72, 1] }}
       style={{
         background: gold
           ? "linear-gradient(180deg, color-mix(in oklab, var(--gold-soft) 35%, transparent), transparent 70%)"

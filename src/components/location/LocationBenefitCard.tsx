@@ -61,7 +61,7 @@ export function LocationBenefitCard({
       aria-hidden
       className="absolute inset-0 rounded-2xl border border-emerald-glow/45"
       animate={{ scale: [1, 1.35, 1.6], opacity: [0.55, 0.1, 0] }}
-      transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut" }}
+      transition={{ duration: 2.2, repeat: 0, ease: "easeOut" }}
     />
   ) : null;
 
