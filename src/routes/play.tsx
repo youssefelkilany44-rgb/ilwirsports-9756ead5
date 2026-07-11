@@ -405,13 +405,27 @@ function PlayPage() {
     window.setTimeout(() => setCelebrate(false), 1800);
   };
 
-  // Install button logic
-  const standalone = typeof window !== "undefined" ? isStandalone() : false;
-  const platform = typeof window !== "undefined" ? detectPlatform() : "other";
+  // Install button logic — deterministic on SSR and first client render.
+  // We MUST NOT read `window`/platform/standalone during render because those
+  // change the button label/handler between SSR and hydration, causing a
+  // mismatch. Start with the neutral default (matches SSR), then detect
+  // after mount in an effect and update state.
+  const [installState, setInstallState] = useState<{
+    standalone: boolean;
+    platform: "ios" | "android" | "other";
+  }>({ standalone: false, platform: "other" });
+  useEffect(() => {
+    setInstallState({
+      standalone: isStandalone(),
+      platform: detectPlatform() as "ios" | "android" | "other",
+    });
+  }, []);
+  const { standalone, platform } = installState;
+
   let installLabel = "📲 Install App — Free";
   let installOnClick: () => void = () => {
     triggerCelebrate();
-    window.open("https://ilwirsports.app", "_blank");
+    if (typeof window !== "undefined") window.open("https://ilwirsports.app", "_blank");
   };
   if (standalone) {
     installLabel = "Open ILWIR →";
