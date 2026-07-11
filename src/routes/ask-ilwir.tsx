@@ -1,12 +1,33 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link2, RefreshCw, CheckCircle2, XCircle, Copy, Check } from "lucide-react";
 import { toast } from "sonner";
-import { getMcpConnectionStatus } from "@/lib/mcp-connect.functions";
+import { getMcpConnectionStatus, type McpConnectionStatus } from "@/lib/mcp-connect.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { useAuth } from "@/lib/auth";
+import { MCP_SERVER_URL } from "@/lib/mcp-url";
+
+const STATUS_CACHE_KEY = "ilwir.mcpConnectionStatus.v1";
+type CachedStatus = { data: McpConnectionStatus | null; error: boolean; at: number };
+function readCachedStatus(): CachedStatus | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(STATUS_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as CachedStatus) : null;
+  } catch {
+    return null;
+  }
+}
+function writeCachedStatus(v: CachedStatus) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STATUS_CACHE_KEY, JSON.stringify(v));
+  } catch {
+    /* ignore */
+  }
+}
 
 export const Route = createFileRoute("/ask-ilwir")({
   head: () => ({
