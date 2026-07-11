@@ -333,21 +333,20 @@ function NextUnlockCard({
         <p className="text-[12px] leading-relaxed text-mist">{nu.activitySuggestion}</p>
       </div>
 
-      {!reduced && nu.xpPerActiveDay > 0 && (
-        <motion.div
+      {/* Static intensity bar (motion policy: no looping sweeps off /) */}
+      {nu.xpPerActiveDay > 0 && (
+        <div
           aria-hidden
           className="relative mt-3 h-[2px] rounded-full overflow-hidden bg-background/60"
         >
-          <motion.div
-            className="h-full w-1/3 rounded-full"
+          <div
+            className="h-full w-2/3 rounded-full"
             style={{
               background:
                 "linear-gradient(90deg, transparent, var(--emerald-glow), transparent)",
             }}
-            animate={{ x: ["-100%", "300%"] }}
-            transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
           />
-        </motion.div>
+        </div>
       )}
     </motion.section>
   );
