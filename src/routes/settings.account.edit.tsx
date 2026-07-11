@@ -290,7 +290,7 @@ function EditProfilePage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35 }}
-              className="mt-5 rounded-3xl border border-border bg-card/50 p-5 backdrop-blur-2xl"
+              className="mt-5 rounded-3xl border border-border bg-card/50 p-5 backdrop-blur-md"
               style={{ boxShadow: "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.45)" }}
             >
               <div className="flex flex-col items-center gap-4">
@@ -338,7 +338,7 @@ function EditProfilePage() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: 0.05 }}
-              className="mt-5 rounded-3xl border border-border bg-card/50 p-5 backdrop-blur-2xl"
+              className="mt-5 rounded-3xl border border-border bg-card/50 p-5 backdrop-blur-md"
               style={{ boxShadow: "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.45)" }}
             >
               <header className="mb-4 flex items-center gap-2">

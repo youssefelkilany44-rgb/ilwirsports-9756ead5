@@ -808,7 +808,7 @@ function BottomSheet({
       }}
       animate={{ height: h || 240 }}
       transition={transitions.springSoft}
-      className="absolute inset-x-0 bottom-0 z-[15] overflow-hidden rounded-t-3xl bg-[var(--surface-glass)] backdrop-blur-2xl hairline-soft shadow-[0_-24px_60px_-20px_rgba(0,0,0,0.6)]"
+      className="absolute inset-x-0 bottom-0 z-[15] overflow-hidden rounded-t-3xl bg-[var(--surface-glass)] backdrop-blur-md hairline-soft shadow-[0_-24px_60px_-20px_rgba(0,0,0,0.6)]"
     >
       <button
         type="button"
@@ -1119,7 +1119,7 @@ function SelectedSessionSheet({
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 40, opacity: 0 }}
             transition={transitions.springSoft}
-            className="absolute inset-x-3 bottom-3 z-[19] overflow-hidden rounded-3xl bg-[var(--surface-glass)] backdrop-blur-2xl hairline-soft shadow-[0_28px_70px_-22px_rgba(0,0,0,0.75)]"
+            className="absolute inset-x-3 bottom-3 z-[19] overflow-hidden rounded-3xl bg-[var(--surface-glass)] backdrop-blur-md hairline-soft shadow-[0_28px_70px_-22px_rgba(0,0,0,0.75)]"
           >
             <div
               aria-hidden

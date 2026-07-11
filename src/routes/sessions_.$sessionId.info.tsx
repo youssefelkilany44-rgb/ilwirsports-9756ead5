@@ -702,7 +702,7 @@ function SessionInfoPage() {
       {!isPastSession && (
         <div
           data-session-action-bar
-          className="fixed inset-x-0 z-30 border-t border-white/10 bg-background/85 px-4 pt-3 backdrop-blur-2xl transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+          className="fixed inset-x-0 z-30 border-t border-white/10 bg-background/85 px-4 pt-3 backdrop-blur-md transition-[bottom] duration-300 ease-[var(--ease-spring)]"
           style={{
             bottom: "var(--kb-inset, 0px)",
             paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))",
@@ -763,7 +763,7 @@ function SessionInfoPage() {
         return (
           <div
             data-session-action-bar
-            className="fixed inset-x-0 z-30 border-t border-white/10 bg-background/85 px-4 pt-3 backdrop-blur-2xl transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+            className="fixed inset-x-0 z-30 border-t border-white/10 bg-background/85 px-4 pt-3 backdrop-blur-md transition-[bottom] duration-300 ease-[var(--ease-spring)]"
             style={{
               bottom: "var(--kb-inset, 0px)",
               paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))",
@@ -789,7 +789,7 @@ function SessionInfoPage() {
 
       {/* Confirm Leave dialog */}
       <AlertDialog open={confirmLeaveOpen} onOpenChange={setConfirmLeaveOpen}>
-        <AlertDialogContent className="border border-white/10 bg-background/95 backdrop-blur-2xl">
+        <AlertDialogContent className="border border-white/10 bg-background/95 backdrop-blur-md">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2 font-display text-pearl">
               <AlertTriangle className="h-4 w-4 text-[var(--gold)]" />

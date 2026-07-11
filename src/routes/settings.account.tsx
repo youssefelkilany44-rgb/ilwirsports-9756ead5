@@ -96,7 +96,7 @@ function AccountSettingsPage() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1], delay: 0.05 }}
-          className="mt-5 overflow-hidden rounded-3xl border border-border bg-card/50 backdrop-blur-2xl"
+          className="mt-5 overflow-hidden rounded-3xl border border-border bg-card/50 backdrop-blur-md"
           style={{
             boxShadow:
               "0 1px 0 0 oklch(1 0 0 / 0.04) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.4)" }}
@@ -161,7 +161,7 @@ function ProfileHeader() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="mt-5 flex items-center gap-4 rounded-3xl border border-border bg-card/40 p-4 backdrop-blur-2xl"
+        className="mt-5 flex items-center gap-4 rounded-3xl border border-border bg-card/40 p-4 backdrop-blur-md"
       >
         <Skeleton className="h-16 w-16 rounded-full" />
         <div className="flex-1 space-y-2">
@@ -189,7 +189,7 @@ function ProfileHeader() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 240, damping: 26 }}
-      className="relative mt-5 overflow-hidden rounded-3xl border border-border bg-card/50 p-4 backdrop-blur-2xl"
+      className="relative mt-5 overflow-hidden rounded-3xl border border-border bg-card/50 p-4 backdrop-blur-md"
       style={{
         boxShadow:
           "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.45)" }}

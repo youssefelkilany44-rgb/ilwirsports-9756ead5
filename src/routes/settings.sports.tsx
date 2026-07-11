@@ -122,7 +122,7 @@ function SectionCard({
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 220, damping: 26 }}
-      className="relative overflow-hidden rounded-3xl border border-border bg-card/50 backdrop-blur-2xl"
+      className="relative overflow-hidden rounded-3xl border border-border bg-card/50 backdrop-blur-md"
       style={{
         boxShadow:
           "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.35)" }}
