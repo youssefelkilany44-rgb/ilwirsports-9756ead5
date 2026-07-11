@@ -352,21 +352,17 @@ function ProfilePage() {
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
           className="relative overflow-hidden rounded-[28px] border border-border/70 bg-card/70 p-5 backdrop-blur-md shadow-depth-2"
         >
-          {/* prestige sheen */}
-          {!reduced && (
-            <motion.div
-              aria-hidden
-              className="pointer-events-none absolute -inset-1 opacity-30"
-              style={{
-                background:
-                  "conic-gradient(from 120deg at 50% 50%, transparent 0deg, color-mix(in oklab, var(--gold) 35%, transparent) 60deg, transparent 120deg, color-mix(in oklab, var(--emerald-glow) 35%, transparent) 220deg, transparent 320deg)",
-                maskImage:
-                  "radial-gradient(closest-side at 50% 50%, transparent 60%, black 100%)",
-              }}
-              animate={{ rotate: 360 }}
-              transition={{ duration: 28, repeat: Infinity, ease: "linear" }}
-            />
-          )}
+          {/* Static prestige sheen (motion policy: no loops off /) */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -inset-1 opacity-30"
+            style={{
+              background:
+                "conic-gradient(from 120deg at 50% 50%, transparent 0deg, color-mix(in oklab, var(--gold) 35%, transparent) 60deg, transparent 120deg, color-mix(in oklab, var(--emerald-glow) 35%, transparent) 220deg, transparent 320deg)",
+              maskImage:
+                "radial-gradient(closest-side at 50% 50%, transparent 60%, black 100%)",
+            }}
+          />
 
           <div className="relative flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
