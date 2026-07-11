@@ -44,7 +44,7 @@ export function BottomNav() {
           {tabs.map(({ to, label, icon: Icon, exact, accent, ariaLabel }) => {
             const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
             const fk = FEATURE_FOR_TAB[accent];
-            const flag = fk ? flags[fk] : null;
+            const flag = hydrated && fk ? flags[fk] : null;
             const disabled = !!flag && !flag.enabled;
             const status: "live" | "coming_soon" | "maintenance" = !flag || flag.enabled
               ? "live"
