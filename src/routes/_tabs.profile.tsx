@@ -298,7 +298,7 @@ function ProfilePage() {
           className="grid h-11 w-11 place-items-center rounded-2xl border border-gold/40 bg-onyx p-1.5"
           style={{ boxShadow: "0 0 0 1px oklch(0.86 0.08 84 / 0.25), 0 14px 30px -14px oklch(0.78 0.17 156 / 0.5)" }}
         >
-          <img src={ilwirLogo} alt="ILWIR Sports" className="h-full w-full object-contain" />
+          <img src={ilwirLogo} alt="ILWIR Sports" width={40} height={40} loading="eager" decoding="async" className="h-full w-full object-contain" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-gold">ILWIR Sports</p>
@@ -372,7 +372,7 @@ function ProfilePage() {
               )}>
                 <div className="grid h-full w-full place-items-center rounded-[22px] bg-onyx">
                   {profile?.avatar_url ? (
-                    <img src={profile.avatar_url} alt="" className="h-full w-full rounded-[22px] object-cover" />
+                    <img src={profile.avatar_url} alt="" width={88} height={88} loading="eager" decoding="async" className="h-full w-full rounded-[22px] object-cover" />
                   ) : (
                     <span className="font-display text-3xl font-bold text-pearl">{initial}</span>
                   )}
@@ -600,7 +600,7 @@ function ProfilePage() {
               >
                 <div className="grid h-12 w-12 place-items-center overflow-hidden rounded-xl bg-gradient-emerald">
                   {c.clubs?.logo_url ? (
-                    <img src={c.clubs.logo_url} alt="" className="h-full w-full object-cover" />
+                    <img src={c.clubs.logo_url} alt="" width={40} height={40} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                   ) : (
                     <Users className="h-5 w-5 text-onyx" />
                   )}
