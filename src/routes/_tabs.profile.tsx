@@ -1214,20 +1214,7 @@ function MilestoneCard({ reduced, animateEntry }: { reduced: boolean; animateEnt
       }}
     >
       <div className="relative overflow-hidden rounded-[15px] bg-onyx/85 p-4">
-        {/* Metallic sheen sweep */}
-        {!reduced && (
-          <motion.div
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2"
-            style={{
-              background:
-                "linear-gradient(120deg, transparent 0%, oklch(var(--gold) / 0.35) 50%, transparent 100%)",
-            }}
-            initial={{ x: "0%" }}
-            animate={{ x: "300%" }}
-            transition={{ duration: 3.2, repeat: Infinity, ease: "linear", repeatDelay: 2.4 }}
-          />
-        )}
+        {/* Metallic sheen — static per motion policy */}
         <div className="relative flex items-center gap-3">
           <div className="grid h-11 w-11 place-items-center rounded-xl border border-gold/40 bg-gold/15 shadow-[0_0_24px_oklch(var(--gold)/0.45)]">
             <Trophy className="h-5 w-5 text-gold" />
