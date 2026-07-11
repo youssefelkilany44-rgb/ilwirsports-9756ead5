@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { motion, LayoutGroup } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -7,6 +8,12 @@ import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
 import { navLog } from "@/lib/nav-log";
 import { useChatsUnreadTotal } from "@/hooks/use-chats-unread-total";
 import { MAIN_NAV_ITEMS, type MainNavAccent, type MainNavItem } from "@/lib/main-nav";
+
+function useHydrated(): boolean {
+  const [h, setH] = useState(false);
+  useEffect(() => setH(true), []);
+  return h;
+}
 
 const tabs: readonly MainNavItem[] = MAIN_NAV_ITEMS;
 
@@ -21,7 +28,9 @@ const FEATURE_FOR_TAB: Partial<Record<MainNavAccent, FeatureKey>> = {
 export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const flags = useFeatureFlags();
-  const chatsUnread = useChatsUnreadTotal();
+  const chatsUnreadRaw = useChatsUnreadTotal();
+  const hydrated = useHydrated();
+  const chatsUnread = hydrated ? chatsUnreadRaw : 0;
 
   return (
     <nav
@@ -35,7 +44,7 @@ export function BottomNav() {
           {tabs.map(({ to, label, icon: Icon, exact, accent, ariaLabel }) => {
             const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
             const fk = FEATURE_FOR_TAB[accent];
-            const flag = fk ? flags[fk] : null;
+            const flag = hydrated && fk ? flags[fk] : null;
             const disabled = !!flag && !flag.enabled;
             const status: "live" | "coming_soon" | "maintenance" = !flag || flag.enabled
               ? "live"
