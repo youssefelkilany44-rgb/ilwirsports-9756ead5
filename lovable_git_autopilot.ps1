@@ -160,22 +160,24 @@ while ($true) {
         if ($validationFailed) {
             Write-Host "[$currentTime] Launching Claude Code to fix failures..." -ForegroundColor Yellow
             
-            $prompt = @"
+            $promptText = @"
 The project build or tests failed after pulling Lovable cloud changes.
 Failed Command: $failedCommand
 
 Error output details:
 $errorOutput
-
-Please analyze the codebase, edit the appropriate files in '$AbsoluteProjectPath' to fix this failure, and verify that the build/lint passes. Do not stop until it is fully resolved.
 "@
+            # Write error to a file to avoid Windows max command length limits
+            $tempErrorFile = "$AbsoluteProjectPath\autopilot_error.txt"
+            $promptText | Out-File -FilePath $tempErrorFile -Encoding UTF8
             
             # Run Claude in non-interactive print mode with auto-permissions
             $originalLocation = Get-Location
             try {
                 Set-Location $AbsoluteProjectPath
-                # We use --permission-mode acceptEdits to allow editing files without prompting
-                claude -p $prompt --permission-mode acceptEdits
+                $shortPrompt = "The project build or tests failed. I have saved the exact error logs to autopilot_error.txt. Please read autopilot_error.txt, analyze the codebase, edit the appropriate files to fix the failures, and verify that the build/lint passes. Do not stop until it is fully resolved."
+                claude -p $shortPrompt --permission-mode acceptEdits
+                if (Test-Path $tempErrorFile) { Remove-Item $tempErrorFile }
             } finally {
                 Set-Location $originalLocation
             }

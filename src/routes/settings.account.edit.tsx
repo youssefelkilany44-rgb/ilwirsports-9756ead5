@@ -17,6 +17,8 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { PHONE_E164_RE, normalizePhoneInput } from "@/lib/phone-input";
+import { StickyActionBar } from "@/components/layout/StickyActionBar";
+import { SafeScrollPadding } from "@/components/layout/SafeBottomContainer";
 
 export const Route = createFileRoute("/settings/account/edit")({
   beforeLoad: () => requireAuthClient(),
@@ -258,7 +260,7 @@ function EditProfilePage() {
   };
 
   return (
-    <div className="relative min-h-dvh bg-background pb-32">
+    <div className="relative min-h-dvh bg-background">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
@@ -277,7 +279,7 @@ function EditProfilePage() {
         </div>
       </header>
 
-      <main className="relative z-10 px-5" style={{ paddingBottom: "calc(var(--bottom-nav-h, 0px) + 9rem + env(safe-area-inset-bottom, 0px))" }}>
+      <SafeScrollPadding role="main" withActionBar className="relative z-10 px-5">
         {isLoading || !profile ? (
           <div className="mt-5 space-y-4">
             <Skeleton className="h-32 w-full rounded-3xl" />
@@ -465,18 +467,15 @@ function EditProfilePage() {
               </div>
             </section>
 
-            {/* spacer so content never hides under sticky save */}
-            <div aria-hidden className="h-24" />
           </>
         )}
-      </main>
+      </SafeScrollPadding>
 
-      {/* Sticky, safe-area-aware save bar — never overlapped by pill or nav */}
+      {/* Shared keyboard-, safe-area-, and bottom-nav-aware save bar. */}
       {!isLoading && profile && (
-        <div
-          data-sticky-action-bar
-          className="fixed inset-x-0 z-[55] border-t border-border/60 bg-background/92 px-5 pt-3 pb-3 backdrop-blur-md"
-          style={{ bottom: "calc(var(--bottom-nav-h, 0px) + var(--kb-inset, 0px))" }}
+        <StickyActionBar
+          className="bg-background/92 px-5 backdrop-blur-md"
+          innerClassName="flex-col gap-0"
         >
           <p className="mb-2 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-mist" aria-live="polite">
             {saving
@@ -500,7 +499,7 @@ function EditProfilePage() {
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {saving ? "Saving" : "Save changes"}
           </motion.button>
-        </div>
+        </StickyActionBar>
       )}
 
       <AvatarCropModal
