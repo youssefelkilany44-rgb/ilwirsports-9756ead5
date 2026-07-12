@@ -27,11 +27,17 @@ interface Props {
 
 function fmtDate(iso: string | null) {
   if (!iso) return null;
-  return new Date(iso).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-MY", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export function PublicTournamentPage({ tournament: t, club }: Props) {
-  const fee = t.fee_cents && t.fee_cents > 0 ? `MYR ${(t.fee_cents / 100).toFixed(0)}` : "Free entry";
+  const fee =
+    t.fee_cents && t.fee_cents > 0 ? `MYR ${(t.fee_cents / 100).toFixed(0)}` : "Free entry";
   const citySlug = t.city ? t.city.toLowerCase().replace(/\s+/g, "-") : null;
 
   return (
@@ -46,14 +52,18 @@ export function PublicTournamentPage({ tournament: t, club }: Props) {
       )}
 
       <main className="relative z-10 mx-auto -mt-24 max-w-3xl px-6 pb-24 md:-mt-32">
-        <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">TOURNAMENT · {t.status.toUpperCase()}</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">
+          TOURNAMENT · {t.status.toUpperCase()}
+        </p>
         <h1 className="mt-2 font-display text-3xl font-bold leading-tight md:text-4xl">{t.name}</h1>
         <p className="mt-2 font-mono text-[11px] uppercase tracking-wider text-mist">
           {t.format.replace(/_/g, " ")} · up to {t.max_teams} teams
           {t.city ? ` · ${t.city}` : ""}
         </p>
 
-        {t.description && <p className="mt-6 text-sm leading-relaxed text-mist md:text-base">{t.description}</p>}
+        {t.description && (
+          <p className="mt-6 text-sm leading-relaxed text-mist md:text-base">{t.description}</p>
+        )}
 
         <dl className="mt-7 grid gap-3 rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md sm:grid-cols-2">
           <Detail label="Starts" value={fmtDate(t.starts_at) ?? "TBA"} />
@@ -87,7 +97,11 @@ export function PublicTournamentPage({ tournament: t, club }: Props) {
               className="mt-5 flex items-center gap-3 rounded-2xl border border-gold/20 bg-card/40 p-4 backdrop-blur-md transition hover:border-gold/40"
             >
               {club.logo_url ? (
-                <img src={club.logo_url} alt={club.name} className="h-12 w-12 rounded-xl border border-gold/20 object-cover" />
+                <img
+                  src={club.logo_url}
+                  alt={club.name}
+                  className="h-12 w-12 rounded-xl border border-gold/20 object-cover"
+                />
               ) : (
                 <div className="h-12 w-12 rounded-xl border border-gold/20 bg-background/40" />
               )}
@@ -107,20 +121,24 @@ export function PublicTournamentPage({ tournament: t, club }: Props) {
               : []
           }
           hubs={buildGraphHubs([
-            ...(citySlug
-              ? [{ label: `Sports in ${t.city}`, href: `/sports-malaysia` }]
-              : []),
+            ...(citySlug ? [{ label: `Sports in ${t.city}`, href: `/sports-malaysia` }] : []),
             { label: "All tournaments", href: "/tournaments" },
             { label: "Sports Malaysia", href: "/sports-malaysia" },
           ])}
         />
 
-
         <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">
           <h2 className="font-display text-2xl font-bold">Compete on {APP_BRAND}.</h2>
-          <p className="mt-2 text-sm text-mist">Brackets, standings, live scores. Premium, prayer-aware, no ego.</p>
+          <p className="mt-2 text-sm text-mist">
+            Brackets, standings, live scores. Premium, prayer-aware, no ego.
+          </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <a href="/login" className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90">Create free account</a>
+            <a
+              href="/login"
+              className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90"
+            >
+              Create free account
+            </a>
           </div>
         </section>
       </main>

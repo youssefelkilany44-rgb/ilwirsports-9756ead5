@@ -242,7 +242,12 @@ describe("evaluateToast — suppression reasons", () => {
     const r = estimateEta(0, 14, 500, new Array(14).fill(0));
     expect(r.etaDays).toBeNull();
     // Sanity: a 0-delta would be classified as below-threshold, never as fire.
-    const d = evaluateToast({ deltaDays: 0, prefs: DEFAULT_TOAST_PREFS, reducedMotion: false, now: noon });
+    const d = evaluateToast({
+      deltaDays: 0,
+      prefs: DEFAULT_TOAST_PREFS,
+      reducedMotion: false,
+      now: noon,
+    });
     expect(d.fire).toBe(false);
     expect(d.reason).toBe("below-threshold");
   });
@@ -250,7 +255,12 @@ describe("evaluateToast — suppression reasons", () => {
   it("missing pace data: same-perDay path gates toasts identically", () => {
     const r = estimateEta(120, 0, 500, []);
     expect(r.etaDays).toBeNull();
-    const d = evaluateToast({ deltaDays: 0, prefs: DEFAULT_TOAST_PREFS, reducedMotion: false, now: noon });
+    const d = evaluateToast({
+      deltaDays: 0,
+      prefs: DEFAULT_TOAST_PREFS,
+      reducedMotion: false,
+      now: noon,
+    });
     expect(d.fire).toBe(false);
   });
 

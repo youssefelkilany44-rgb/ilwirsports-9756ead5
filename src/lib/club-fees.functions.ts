@@ -38,7 +38,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const CLUB_SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/i;
 
 const ListClubPlansInput = z.object({
-  clubId: z.preprocess((value) => (typeof value === "string" ? value.trim() : value), z.string().min(1).max(64)),
+  clubId: z.preprocess(
+    (value) => (typeof value === "string" ? value.trim() : value),
+    z.string().min(1).max(64),
+  ),
   includeInactive: z.boolean().optional(),
 });
 
@@ -82,7 +85,6 @@ export const listClubPlans = createServerFn({ method: "POST" })
       return { plans: [], error: "unexpected" as const };
     }
   });
-
 
 export const upsertClubPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -223,16 +225,16 @@ export const listClubMemberships = createServerFn({ method: "POST" })
     z
       .object({
         clubId: z.string().uuid(),
-        status: z
-          .enum(["pending_payment", "active", "expired", "cancelled", "all"])
-          .default("all"),
+        status: z.enum(["pending_payment", "active", "expired", "cancelled", "all"]).default("all"),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     let q = context.supabase
       .from("club_memberships")
-      .select("id, user_id, plan_id, status, payment_method, payment_ref, started_at, expires_at, created_at")
+      .select(
+        "id, user_id, plan_id, status, payment_method, payment_ref, started_at, expires_at, created_at",
+      )
       .eq("club_id", data.clubId)
       .order("created_at", { ascending: false });
     if (data.status !== "all") q = q.eq("status", data.status);
@@ -276,7 +278,9 @@ export const approveClubMembership = createServerFn({ method: "POST" })
     if (!row) throw new Error("Membership not found");
     if (row.status === "active") return { ok: true, already: true };
 
-    const period = ((row as any).club_membership_plans?.period ?? "one_time") as z.infer<typeof Period>;
+    const period = ((row as any).club_membership_plans?.period ?? "one_time") as z.infer<
+      typeof Period
+    >;
     const startedAt = new Date();
     const expiresAt = nextExpiry(period, startedAt);
 
@@ -320,7 +324,10 @@ export const approveClubMembership = createServerFn({ method: "POST" })
         dedupeKey: `club_membership_approved:${row.id}`,
       });
     } catch (e) {
-      console.warn("[approveClubMembership] post-approve side effects failed", (e as Error).message);
+      console.warn(
+        "[approveClubMembership] post-approve side effects failed",
+        (e as Error).message,
+      );
     }
     return { ok: true };
   });
@@ -331,7 +338,11 @@ export const rejectClubMembership = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("club_memberships")
-      .update({ status: "cancelled", approved_by: context.userId, approved_at: new Date().toISOString() })
+      .update({
+        status: "cancelled",
+        approved_by: context.userId,
+        approved_at: new Date().toISOString(),
+      })
       .eq("id", data.membershipId);
     if (error) throw new Error(error.message);
     return { ok: true };

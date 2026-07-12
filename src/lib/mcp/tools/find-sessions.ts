@@ -6,14 +6,17 @@ function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 export default defineTool({
   name: "find_sessions",
   title: "Ask ILWIR: find sessions",
-  description: "Find upcoming public ILWIR sessions filtered by sport, city, date, or nearby coordinates. Returns real sessions only — never fabricated.",
+  description:
+    "Find upcoming public ILWIR sessions filtered by sport, city, date, or nearby coordinates. Returns real sessions only — never fabricated.",
   inputSchema: {
     sport: z.string().max(60).optional().describe("Sport slug or name, e.g. 'futsal'."),
     city: z.string().max(80).optional(),
@@ -26,12 +29,15 @@ export default defineTool({
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
-    if (!ctx.isAuthenticated()) return errorResult("Please sign in to ILWIR first.", "unauthenticated");
+    if (!ctx.isAuthenticated())
+      return errorResult("Please sign in to ILWIR first.", "unauthenticated");
     const sb = supabaseForUser(ctx);
     const nowIso = new Date().toISOString();
     let q = sb
       .from("sessions")
-      .select("id, title, sport_id, start_at, end_at, venue_name, city, fee_cents, currency, capacity, host_id, visibility, status, lat, lng, sports(name,slug)")
+      .select(
+        "id, title, sport_id, start_at, end_at, venue_name, city, fee_cents, currency, capacity, host_id, visibility, status, lat, lng, sports(name,slug)",
+      )
       .gte("start_at", nowIso)
       .eq("visibility", "public")
       .neq("status", "cancelled")
@@ -49,12 +55,25 @@ export default defineTool({
     let rows = (data ?? []) as any[];
     if (input.sport) {
       const s = input.sport.toLowerCase();
-      rows = rows.filter((r) => r.sports?.slug?.toLowerCase() === s || r.sports?.name?.toLowerCase().includes(s));
+      rows = rows.filter(
+        (r) => r.sports?.slug?.toLowerCase() === s || r.sports?.name?.toLowerCase().includes(s),
+      );
     }
     if (input.near_lat != null && input.near_lng != null) {
       rows = rows
-        .map((r) => ({ ...r, distance_km: r.lat && r.lng ? Number(distanceKm(input.near_lat!, input.near_lng!, r.lat, r.lng).toFixed(1)) : null }))
-        .filter((r) => input.max_distance_km == null || r.distance_km == null || r.distance_km <= input.max_distance_km)
+        .map((r) => ({
+          ...r,
+          distance_km:
+            r.lat && r.lng
+              ? Number(distanceKm(input.near_lat!, input.near_lng!, r.lat, r.lng).toFixed(1))
+              : null,
+        }))
+        .filter(
+          (r) =>
+            input.max_distance_km == null ||
+            r.distance_km == null ||
+            r.distance_km <= input.max_distance_km,
+        )
         .sort((a, b) => (a.distance_km ?? 9999) - (b.distance_km ?? 9999));
     }
     return jsonResult({ sessions: rows, count: rows.length });

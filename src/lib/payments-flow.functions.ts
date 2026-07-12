@@ -2,12 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import {
-  fetchProfilesByIds,
-  sortByProfileCompleteness,
-} from "@/lib/profile-cache.server";
+import { fetchProfilesByIds, sortByProfileCompleteness } from "@/lib/profile-cache.server";
 import { postPaymentNotice } from "@/lib/payments-notice.server";
-
 
 /** Returns the current user's payment row for a session (or null). */
 export const getMyPayment = createServerFn({ method: "POST" })
@@ -62,9 +58,7 @@ export const createSamplePayment = createServerFn({ method: "POST" })
         method,
         status: "pending",
         amount_cents: sess.fee_cents ?? 0,
-        receipt_url: isUpload
-          ? "https://placehold.co/600x800/png?text=Demo+Receipt"
-          : null,
+        receipt_url: isUpload ? "https://placehold.co/600x800/png?text=Demo+Receipt" : null,
         receipt_path: isUpload ? `demo/${data.session_id}/${targetUser}.png` : null,
         notes: `Demo ${isUpload ? "receipt" : "pay-at-venue"} — created from Payments Console`,
       })
@@ -320,10 +314,9 @@ export const submitReceipt = createServerFn({ method: "POST" })
  * Stores results in receipt_ocr, receipt_flags, receipt_analyzed_at.
  */
 async function analyzeReceiptInternal(supabase: any, paymentId: string) {
-  const { data: claimed, error: claimErr } = await supabase.rpc(
-    "claim_receipt_ocr",
-    { _payment_id: paymentId },
-  );
+  const { data: claimed, error: claimErr } = await supabase.rpc("claim_receipt_ocr", {
+    _payment_id: paymentId,
+  });
   if (claimErr) {
     console.error("[analyzeReceipt] claim error", claimErr.message);
     return;
@@ -373,9 +366,7 @@ async function analyzeReceiptInternal(supabase: any, paymentId: string) {
 async function runAnalysis(supabase: any, paymentId: string) {
   const { data: pay } = await supabase
     .from("participant_payments")
-    .select(
-      "id, session_id, receipt_path, receipt_url, sessions:session_id(fee_cents, currency)",
-    )
+    .select("id, session_id, receipt_path, receipt_url, sessions:session_id(fee_cents, currency)")
     .eq("id", paymentId)
     .single();
   if (!pay || !pay.receipt_path) {
@@ -399,8 +390,7 @@ async function runAnalysis(supabase: any, paymentId: string) {
   const imageUrl = signed?.signedUrl ?? pay.receipt_url;
   if (!imageUrl) throw new Error("Receipt image unavailable");
 
-  const expectedAmount =
-    sess.fee_cents != null ? (sess.fee_cents / 100).toFixed(2) : "(unknown)";
+  const expectedAmount = sess.fee_cents != null ? (sess.fee_cents / 100).toFixed(2) : "(unknown)";
   const expectedCurrency = sess.currency ?? "MYR";
 
   const tools = [
@@ -408,15 +398,13 @@ async function runAnalysis(supabase: any, paymentId: string) {
       type: "function",
       function: {
         name: "report_receipt",
-        description:
-          "Report structured payment-receipt details and forensic flags.",
+        description: "Report structured payment-receipt details and forensic flags.",
         parameters: {
           type: "object",
           properties: {
             amount_cents: {
               type: ["integer", "null"],
-              description:
-                "Total amount paid, in minor units (cents). Null if unreadable.",
+              description: "Total amount paid, in minor units (cents). Null if unreadable.",
             },
             currency: {
               type: ["string", "null"],
@@ -428,8 +416,7 @@ async function runAnalysis(supabase: any, paymentId: string) {
             },
             receiver_account: {
               type: ["string", "null"],
-              description:
-                "Recipient account, phone, DuitNow ID or reference shown.",
+              description: "Recipient account, phone, DuitNow ID or reference shown.",
             },
             txn_id: {
               type: ["string", "null"],
@@ -461,8 +448,7 @@ async function runAnalysis(supabase: any, paymentId: string) {
             },
             forensic_notes: {
               type: "string",
-              description:
-                "One short sentence (max 140 chars) explaining the forensic verdict.",
+              description: "One short sentence (max 140 chars) explaining the forensic verdict.",
             },
           },
           required: [
@@ -545,15 +531,13 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
   // Confidence threshold: anything under 0.5, OR any critical OCR field
   // (amount, receiver, txn id) coming back null means the model could not
   // reliably read the screenshot — route to manual review with a clear note.
-  const rawConfidence =
-    typeof parsed.confidence === "number" ? parsed.confidence : null;
+  const rawConfidence = typeof parsed.confidence === "number" ? parsed.confidence : null;
   const missing_fields: string[] = [];
   if (parsed.amount_cents == null) missing_fields.push("amount");
   if (!parsed.receiver_name) missing_fields.push("receiver");
   if (!parsed.txn_id) missing_fields.push("txn_id");
   const missingCritical = missing_fields.length > 0;
-  const low_confidence =
-    (rawConfidence != null && rawConfidence < 0.5) || missingCritical;
+  const low_confidence = (rawConfidence != null && rawConfidence < 0.5) || missingCritical;
   if (low_confidence) {
     reasons.push(
       missingCritical
@@ -570,10 +554,7 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
     confidence: rawConfidence,
     missing_fields,
     suspicious:
-      amount_mismatch ||
-      parsed.looks_ai_generated ||
-      parsed.tamper_suspected ||
-      low_confidence,
+      amount_mismatch || parsed.looks_ai_generated || parsed.tamper_suspected || low_confidence,
     reasons,
     notes: parsed.forensic_notes ?? null,
   };
@@ -589,9 +570,7 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
   };
 
   // If anything tripped, auto-flag for manual review.
-  const reviewPatch = flags.suspicious
-    ? { manual_review_status: "needs_review" }
-    : {};
+  const reviewPatch = flags.suspicious ? { manual_review_status: "needs_review" } : {};
 
   await supabase
     .from("participant_payments")
@@ -731,9 +710,7 @@ export const listSessionPayments = createServerFn({ method: "POST" })
       .from("session_participants")
       .select("user_id, moderation_status, moderation_reason, moderated_at")
       .eq("session_id", data.session_id);
-    const modByUser = new Map<string, any>(
-      (parts ?? []).map((p: any) => [p.user_id, p]),
-    );
+    const modByUser = new Map<string, any>((parts ?? []).map((p: any) => [p.user_id, p]));
     const merged = (rows ?? []).map((r: any) => {
       const m = modByUser.get(r.user_id);
       return {
@@ -798,10 +775,9 @@ export const decidePayment = createServerFn({ method: "POST" })
           decision: z.enum(["approved", "rejected", "reupload_requested"]),
           reason: z.string().trim().max(500).optional(),
         })
-        .refine(
-          (v) => v.decision === "approved" || (v.reason && v.reason.length >= 3),
-          { message: "A reason is required to reject or request a re-upload" },
-        )
+        .refine((v) => v.decision === "approved" || (v.reason && v.reason.length >= 3), {
+          message: "A reason is required to reject or request a re-upload",
+        })
         .parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -811,16 +787,14 @@ export const decidePayment = createServerFn({ method: "POST" })
       .select("session_id, user_id, status, sessions:session_id(host_id, title)")
       .eq("id", data.payment_id)
       .single();
-    if (!pay || (pay as any).sessions.host_id !== userId)
-      throw new Error("Not the host");
+    if (!pay || (pay as any).sessions.host_id !== userId) throw new Error("Not the host");
     const previousStatus = pay.status as string;
     const patch: any = {
       status: data.decision,
       approved_by: userId,
       approved_at: new Date().toISOString(),
     };
-    if (data.decision !== "approved")
-      patch.rejection_reason = data.reason ?? null;
+    if (data.decision !== "approved") patch.rejection_reason = data.reason ?? null;
     const { error } = await supabase
       .from("participant_payments")
       .update(patch)
@@ -930,12 +904,8 @@ export const listPaymentAuditLogs = createServerFn({ method: "POST" })
 
     // Hydrate actor profiles + payment owner profiles via the cache helper
     // so we never depend on PostgREST FK relationships.
-    const actorIds = auditRows
-      .map((r: any) => r.actor_id)
-      .filter((x: any): x is string => !!x);
-    const paymentIds = auditRows
-      .map((r: any) => r.payment_id)
-      .filter((x: any): x is string => !!x);
+    const actorIds = auditRows.map((r: any) => r.actor_id).filter((x: any): x is string => !!x);
+    const paymentIds = auditRows.map((r: any) => r.payment_id).filter((x: any): x is string => !!x);
 
     let paymentsById = new Map<string, any>();
     if (paymentIds.length > 0) {
@@ -953,13 +923,11 @@ export const listPaymentAuditLogs = createServerFn({ method: "POST" })
 
     return auditRows.map((r: any) => {
       const pay = r.payment_id ? paymentsById.get(r.payment_id) : null;
-      const ownerProfile = pay?.user_id ? profById.get(pay.user_id) ?? null : null;
+      const ownerProfile = pay?.user_id ? (profById.get(pay.user_id) ?? null) : null;
       return {
         ...r,
-        actor: r.actor_id ? profById.get(r.actor_id) ?? null : null,
-        payment: pay
-          ? { user_id: pay.user_id, profiles: ownerProfile }
-          : null,
+        actor: r.actor_id ? (profById.get(r.actor_id) ?? null) : null,
+        payment: pay ? { user_id: pay.user_id, profiles: ownerProfile } : null,
       };
     });
   });
@@ -983,8 +951,7 @@ export const requestRefund = createServerFn({ method: "POST" })
       .eq("id", data.payment_id)
       .single();
     if (!pay || pay.user_id !== userId) throw new Error("Not your payment");
-    if (pay.status !== "approved")
-      throw new Error("Only approved payments can request a refund");
+    if (pay.status !== "approved") throw new Error("Only approved payments can request a refund");
     const { error } = await supabase
       .from("participant_payments")
       .update({ status: "refund_requested", refund_reason: data.reason })
@@ -1009,15 +976,14 @@ export const requestRefund = createServerFn({ method: "POST" })
 /** Host marks a refund as processed (manual settlement outside the app). */
 export const processRefund = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (d: { payment_id: string; amount_cents: number; note?: string }) =>
-      z
-        .object({
-          payment_id: z.string().uuid(),
-          amount_cents: z.number().int().min(0).max(10_000_00),
-          note: z.string().trim().max(500).optional(),
-        })
-        .parse(d),
+  .inputValidator((d: { payment_id: string; amount_cents: number; note?: string }) =>
+    z
+      .object({
+        payment_id: z.string().uuid(),
+        amount_cents: z.number().int().min(0).max(10_000_00),
+        note: z.string().trim().max(500).optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -1026,8 +992,7 @@ export const processRefund = createServerFn({ method: "POST" })
       .select("session_id, user_id, sessions:session_id(host_id)")
       .eq("id", data.payment_id)
       .single();
-    if (!pay || (pay as any).sessions.host_id !== userId)
-      throw new Error("Not the host");
+    if (!pay || (pay as any).sessions.host_id !== userId) throw new Error("Not the host");
     const { error } = await supabase
       .from("participant_payments")
       .update({
@@ -1122,16 +1087,14 @@ export const reportPaymentMessage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { error } = await supabase
-      .from("payment_message_reports")
-      .upsert(
-        {
-          message_id: data.message_id,
-          reporter_id: userId,
-          reason: data.reason,
-        },
-        { onConflict: "message_id,reporter_id" },
-      );
+    const { error } = await supabase.from("payment_message_reports").upsert(
+      {
+        message_id: data.message_id,
+        reporter_id: userId,
+        reason: data.reason,
+      },
+      { onConflict: "message_id,reporter_id" },
+    );
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -1205,8 +1168,7 @@ export const sendPaymentMessage = createServerFn({ method: "POST" })
           ? `Message from host · ${sessionTitle}`
           : `Payment message · ${sessionTitle}`;
         const preview =
-          data.body?.trim()?.slice(0, 200) ||
-          (data.media_url ? "📎 Sent an image" : "New message");
+          data.body?.trim()?.slice(0, 200) || (data.media_url ? "📎 Sent an image" : "New message");
         const url = `/sessions/${data.session_id}`;
         await supabase.from("notifications").insert({
           user_id: recipientId,
@@ -1303,8 +1265,7 @@ export const markPaymentReviewed = createServerFn({ method: "POST" })
       .select("session_id, sessions:session_id(host_id)")
       .eq("id", data.payment_id)
       .single();
-    if (!pay || (pay as any).sessions?.host_id !== userId)
-      throw new Error("Not the host");
+    if (!pay || (pay as any).sessions?.host_id !== userId) throw new Error("Not the host");
     const { error } = await supabase
       .from("participant_payments")
       .update({
@@ -1377,9 +1338,7 @@ export const moderateParticipant = createServerFn({ method: "POST" })
 export const revokeParticipantQr = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { session_id: string; user_id: string }) =>
-    z
-      .object({ session_id: z.string().uuid(), user_id: z.string().uuid() })
-      .parse(d),
+    z.object({ session_id: z.string().uuid(), user_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
@@ -1395,9 +1354,7 @@ export const revokeParticipantQr = createServerFn({ method: "POST" })
 export const confirmVenuePayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { session_id: string; user_id: string }) =>
-    z
-      .object({ session_id: z.string().uuid(), user_id: z.string().uuid() })
-      .parse(d),
+    z.object({ session_id: z.string().uuid(), user_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
@@ -1477,7 +1434,9 @@ export const getPaymentAttemptAudit = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const { data: pay, error: payErr } = await supabase
       .from("participant_payments")
-      .select("id, session_id, user_id, status, rejection_reason, receipt_ocr, receipt_flags, receipt_ocr_status, receipt_ocr_error, sessions:session_id(host_id)")
+      .select(
+        "id, session_id, user_id, status, rejection_reason, receipt_ocr, receipt_flags, receipt_ocr_status, receipt_ocr_error, sessions:session_id(host_id)",
+      )
       .eq("id", data.payment_id)
       .single();
     if (payErr || !pay) throw new Error("Payment not found");
@@ -1525,60 +1484,49 @@ export const getPaymentAttemptAudit = createServerFn({ method: "POST" })
  */
 export const logScanAnalytics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: {
-    session_id?: string | null;
-    payment_id?: string | null;
-    scan_kind: "receipt_ocr" | "host_qr" | "participant_qr";
-    outcome: "success" | "low_confidence" | "rejected" | "failed" | "unreadable";
-    error_code?: string | null;
-    confidence?: number | null;
-    missing_fields?: string[] | null;
-    device_type?: "mobile" | "tablet" | "desktop" | "unknown";
-    os_family?: "ios" | "android" | "macos" | "windows" | "linux" | "other" | "unknown";
-    image_source?: "camera" | "gallery" | "screenshot" | "file" | "unknown";
-  }) =>
-    z
-      .object({
-        session_id: z.string().uuid().nullish(),
-        payment_id: z.string().uuid().nullish(),
-        scan_kind: z.enum(["receipt_ocr", "host_qr", "participant_qr"]),
-        outcome: z.enum([
-          "success",
-          "low_confidence",
-          "rejected",
-          "failed",
-          "unreadable",
-        ]),
-        error_code: z.string().max(64).nullish(),
-        confidence: z.number().min(0).max(1).nullish(),
-        missing_fields: z.array(z.string().max(32)).max(10).nullish(),
-        device_type: z
-          .enum(["mobile", "tablet", "desktop", "unknown"])
-          .optional(),
-        os_family: z
-          .enum(["ios", "android", "macos", "windows", "linux", "other", "unknown"])
-          .optional(),
-        image_source: z
-          .enum(["camera", "gallery", "screenshot", "file", "unknown"])
-          .optional(),
-      })
-      .parse(d),
+  .inputValidator(
+    (d: {
+      session_id?: string | null;
+      payment_id?: string | null;
+      scan_kind: "receipt_ocr" | "host_qr" | "participant_qr";
+      outcome: "success" | "low_confidence" | "rejected" | "failed" | "unreadable";
+      error_code?: string | null;
+      confidence?: number | null;
+      missing_fields?: string[] | null;
+      device_type?: "mobile" | "tablet" | "desktop" | "unknown";
+      os_family?: "ios" | "android" | "macos" | "windows" | "linux" | "other" | "unknown";
+      image_source?: "camera" | "gallery" | "screenshot" | "file" | "unknown";
+    }) =>
+      z
+        .object({
+          session_id: z.string().uuid().nullish(),
+          payment_id: z.string().uuid().nullish(),
+          scan_kind: z.enum(["receipt_ocr", "host_qr", "participant_qr"]),
+          outcome: z.enum(["success", "low_confidence", "rejected", "failed", "unreadable"]),
+          error_code: z.string().max(64).nullish(),
+          confidence: z.number().min(0).max(1).nullish(),
+          missing_fields: z.array(z.string().max(32)).max(10).nullish(),
+          device_type: z.enum(["mobile", "tablet", "desktop", "unknown"]).optional(),
+          os_family: z
+            .enum(["ios", "android", "macos", "windows", "linux", "other", "unknown"])
+            .optional(),
+          image_source: z.enum(["camera", "gallery", "screenshot", "file", "unknown"]).optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ data }) => {
-    const { error } = await supabaseAdmin
-      .from("payment_scan_analytics")
-      .insert({
-        session_id: data.session_id ?? null,
-        payment_id: data.payment_id ?? null,
-        scan_kind: data.scan_kind,
-        outcome: data.outcome,
-        error_code: data.error_code ?? null,
-        confidence: data.confidence ?? null,
-        missing_fields: data.missing_fields ?? null,
-        device_type: data.device_type ?? "unknown",
-        os_family: data.os_family ?? "unknown",
-        image_source: data.image_source ?? "unknown",
-      });
+    const { error } = await supabaseAdmin.from("payment_scan_analytics").insert({
+      session_id: data.session_id ?? null,
+      payment_id: data.payment_id ?? null,
+      scan_kind: data.scan_kind,
+      outcome: data.outcome,
+      error_code: data.error_code ?? null,
+      confidence: data.confidence ?? null,
+      missing_fields: data.missing_fields ?? null,
+      device_type: data.device_type ?? "unknown",
+      os_family: data.os_family ?? "unknown",
+      image_source: data.image_source ?? "unknown",
+    });
     if (error) {
       // Don't throw — analytics failure must never break payment flow.
       return { ok: false as const, error: error.message };
@@ -1606,4 +1554,3 @@ export const getScanAnalyticsSummary = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { rows: rows ?? [] };
   });
-

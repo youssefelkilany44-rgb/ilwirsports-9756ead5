@@ -138,10 +138,7 @@ describe("Venue badge + social proof — call site contract", () => {
   });
 
   it.skip("sessions.$sessionId route renders <VenueSocialProof />", () => {
-    const src = readFileSync(
-      resolve(process.cwd(), "src/routes/sessions.$sessionId.tsx"),
-      "utf8",
-    );
+    const src = readFileSync(resolve(process.cwd(), "src/routes/sessions.$sessionId.tsx"), "utf8");
     expect(src).toMatch(/<VenueSocialProof\b/);
   });
 });

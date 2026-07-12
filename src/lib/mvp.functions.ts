@@ -28,7 +28,7 @@ export const getSessionMvpAwards = createServerFn({ method: "GET" })
     if (error) throwFriendlyDataError("session_mvp_awards", error);
 
     const userIds = Array.from(new Set((rows ?? []).map((r: any) => r.user_id)));
-    let profiles: Record<string, { display_name: string | null; avatar_url: string | null }> = {};
+    const profiles: Record<string, { display_name: string | null; avatar_url: string | null }> = {};
     if (userIds.length) {
       const { data: profs } = await supabase
         .from("profiles")
@@ -147,7 +147,9 @@ export const logMvpSuggestionView = createServerFn({ method: "POST" })
 /** Public: MVP history for a player. */
 export const getUserMvpHistory = createServerFn({ method: "GET" })
   .inputValidator((d) =>
-    z.object({ user_id: z.string().uuid(), limit: z.number().int().min(1).max(100).optional() }).parse(d),
+    z
+      .object({ user_id: z.string().uuid(), limit: z.number().int().min(1).max(100).optional() })
+      .parse(d),
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
@@ -161,7 +163,7 @@ export const getUserMvpHistory = createServerFn({ method: "GET" })
     if (error) throwFriendlyDataError("session_mvp_awards", error);
 
     const sids = Array.from(new Set((rows ?? []).map((r: any) => r.session_id)));
-    let sessions: Record<string, { title: string | null; start_at: string | null }> = {};
+    const sessions: Record<string, { title: string | null; start_at: string | null }> = {};
     if (sids.length) {
       const { data: ss } = await supabase
         .from("sessions")
@@ -230,7 +232,10 @@ export const getMvpAuditLog = createServerFn({ method: "GET" })
 
     const [{ data: profs }, { data: sess }] = await Promise.all([
       userIds.size
-        ? supabase.from("profiles").select("id,display_name,avatar_url").in("id", Array.from(userIds))
+        ? supabase
+            .from("profiles")
+            .select("id,display_name,avatar_url")
+            .in("id", Array.from(userIds))
         : Promise.resolve({ data: [] as any[] }),
       sessionIds.size
         ? supabase.from("sessions").select("id,title,start_at").in("id", Array.from(sessionIds))
@@ -244,9 +249,9 @@ export const getMvpAuditLog = createServerFn({ method: "GET" })
 
     let entries = (rows ?? []).map((r: any) => ({
       ...r,
-      actor: r.actor_id ? profileMap[r.actor_id] ?? null : null,
-      target: r.target_user_id ? profileMap[r.target_user_id] ?? null : null,
-      session: r.session_id ? sessionMap[r.session_id] ?? null : null,
+      actor: r.actor_id ? (profileMap[r.actor_id] ?? null) : null,
+      target: r.target_user_id ? (profileMap[r.target_user_id] ?? null) : null,
+      session: r.session_id ? (sessionMap[r.session_id] ?? null) : null,
     }));
 
     if (data.q && data.q.trim()) {

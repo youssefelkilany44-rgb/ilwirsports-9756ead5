@@ -8,22 +8,32 @@ const ALLOWED_GENDERS = ["male", "female"] as const;
 export default defineTool({
   name: "update_my_profile_contact",
   title: "Ask ILWIR: update my contact info (with confirmation)",
-  description: "Update the signed-in player's phone, gender, or city. Runs in preview mode by default; pass confirm=true to write. Phone is normalized to E.164 and, if changed, phone verification is reset. No silent writes.",
+  description:
+    "Update the signed-in player's phone, gender, or city. Runs in preview mode by default; pass confirm=true to write. Phone is normalized to E.164 and, if changed, phone verification is reset. No silent writes.",
   inputSchema: {
     phone: z.string().trim().optional().nullable(),
     gender: z.enum(ALLOWED_GENDERS).optional().nullable(),
     city: z.string().trim().max(120).optional().nullable(),
     confirm: z.boolean().default(false),
   },
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
   handler: async ({ phone, gender, city, confirm }, ctx) => {
     if (!ctx.isAuthenticated()) return errorResult("Please sign in first.", "unauthenticated");
     const sb = supabaseForUser(ctx);
     const uid = ctx.getUserId() as string;
 
     const { data: current, error: readErr } = await sb
-      .from("profiles").select("phone, phone_verified_at, gender, city").eq("id", uid).maybeSingle();
-    if (readErr || !current) return errorResult("Could not load your profile.", "profile_read_failed");
+      .from("profiles")
+      .select("phone, phone_verified_at, gender, city")
+      .eq("id", uid)
+      .maybeSingle();
+    if (readErr || !current)
+      return errorResult("Could not load your profile.", "profile_read_failed");
 
     const warnings: string[] = [];
     const updates: Record<string, unknown> = {};
@@ -39,7 +49,8 @@ export default defineTool({
         updates.phone = norm.e164;
         if ((current as any).phone !== norm.e164) {
           updates.phone_verified_at = null;
-          if ((current as any).phone_verified_at) warnings.push("Phone verification will be reset — you'll need to re-verify.");
+          if ((current as any).phone_verified_at)
+            warnings.push("Phone verification will be reset — you'll need to re-verify.");
         }
       }
     }
@@ -72,9 +83,13 @@ export default defineTool({
     }
 
     const { data: updated, error: updErr } = await sb
-      .from("profiles").update(updates).eq("id", uid)
-      .select("phone, phone_verified_at, gender, city").maybeSingle();
-    if (updErr) return errorResult("Could not update your profile right now.", "profile_update_failed");
+      .from("profiles")
+      .update(updates)
+      .eq("id", uid)
+      .select("phone, phone_verified_at, gender, city")
+      .maybeSingle();
+    if (updErr)
+      return errorResult("Could not update your profile right now.", "profile_update_failed");
 
     return jsonResult({
       updated: true,

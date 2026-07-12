@@ -93,14 +93,9 @@ function StaffClubChipInner({ clubId }: { clubId: string }) {
       viewInAdminHref={`/admin/audit?target_table=clubs&target_id=${clubId}`}
       meta={
         <>
-          <StaffChipMetaRow
-            k="Owner"
-            v={data.owner?.display_name ?? data.owner?.username ?? "—"}
-          />
+          <StaffChipMetaRow k="Owner" v={data.owner?.display_name ?? data.owner?.username ?? "—"} />
           <StaffChipMetaRow k="Members" v={data.memberCount} />
-          {data.planCount > 0 && (
-            <StaffChipMetaRow k="Revenue" v={fmt(data.revenueCents)} />
-          )}
+          {data.planCount > 0 && <StaffChipMetaRow k="Revenue" v={fmt(data.revenueCents)} />}
           <StaffChipMetaRow
             k="Status"
             v={
@@ -205,9 +200,7 @@ function StaffClubChipInner({ clubId }: { clubId: string }) {
               <button
                 type="button"
                 disabled={
-                  transferMut.isPending ||
-                  newOwnerId.trim().length < 10 ||
-                  reason.trim().length < 3
+                  transferMut.isPending || newOwnerId.trim().length < 10 || reason.trim().length < 3
                 }
                 onClick={() =>
                   transferMut.mutate({

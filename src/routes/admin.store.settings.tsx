@@ -8,20 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  getStoreWhatsappNumber,
-  setStoreWhatsappNumber,
-} from "@/lib/store-settings.functions";
-import {
-  BADGE_TYPES,
-  BADGE_FLAG_KEY,
-  useBadgeSettings,
-} from "@/lib/store-badge-settings";
+import { getStoreWhatsappNumber, setStoreWhatsappNumber } from "@/lib/store-settings.functions";
+import { BADGE_TYPES, BADGE_FLAG_KEY, useBadgeSettings } from "@/lib/store-badge-settings";
 import { BADGE_LABEL } from "@/lib/store-badges";
 import { getStoreFeedPreview } from "@/lib/store-feed.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { Loader2 } from "lucide-react";
-
 
 export const Route = createFileRoute("/admin/store/settings")({
   component: StoreSettingsPage,
@@ -70,14 +62,10 @@ function StoreSettingsPage() {
           className="mt-2"
         />
         <p className="mt-2 text-xs text-emerald-100/50">
-          E.164 format only (e.g. <code>+60179242617</code>). Leave blank to hide the
-          WhatsApp button.
+          E.164 format only (e.g. <code>+60179242617</code>). Leave blank to hide the WhatsApp
+          button.
         </p>
-        <Button
-          className="mt-4"
-          onClick={() => save.mutate()}
-          disabled={save.isPending}
-        >
+        <Button className="mt-4" onClick={() => save.mutate()} disabled={save.isPending}>
           {save.isPending ? "Saving…" : "Save"}
         </Button>
       </div>
@@ -125,9 +113,7 @@ function FeedRow({ label, url }: { label: string; url: string }) {
               <span>
                 Last generated:{" "}
                 <b className="text-emerald-100/80">
-                  {head.data.lastModified
-                    ? new Date(head.data.lastModified).toLocaleString()
-                    : "—"}
+                  {head.data.lastModified ? new Date(head.data.lastModified).toLocaleString() : "—"}
                 </b>
               </span>
               <span className="truncate">
@@ -151,14 +137,11 @@ function FeedRow({ label, url }: { label: string; url: string }) {
           Copy URL
         </Button>
         <Button size="sm" variant="outline" asChild>
-          <a href={url} target="_blank" rel="noreferrer">Download feed</a>
+          <a href={url} target="_blank" rel="noreferrer">
+            Download feed
+          </a>
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={head.isFetching}
-          onClick={() => head.refetch()}
-        >
+        <Button size="sm" variant="ghost" disabled={head.isFetching} onClick={() => head.refetch()}>
           {head.isFetching ? "…" : "Refresh"}
         </Button>
       </div>
@@ -168,8 +151,7 @@ function FeedRow({ label, url }: { label: string; url: string }) {
 
 function ChannelFeedsPanel() {
   const PROD_ORIGIN = "https://ilwirsports.app";
-  const currentOrigin =
-    typeof window !== "undefined" ? window.location.origin : PROD_ORIGIN;
+  const currentOrigin = typeof window !== "undefined" ? window.location.origin : PROD_ORIGIN;
   const isProdHost = currentOrigin === PROD_ORIGIN;
   const feeds = [
     { label: "Google Merchant (XML)", path: "/api/public/store-feed/google.xml" },
@@ -186,7 +168,9 @@ function ChannelFeedsPanel() {
 
       <div className="mt-4">
         <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/70">
-          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 ring-1 ring-emerald-400/30">Production · submit these</span>
+          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 ring-1 ring-emerald-400/30">
+            Production · submit these
+          </span>
           <span className="text-emerald-100/50">ilwirsports.app</span>
         </div>
         <div className="space-y-2">
@@ -199,11 +183,14 @@ function ChannelFeedsPanel() {
       {!isProdHost && (
         <div className="mt-4">
           <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-200/80">
-            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 ring-1 ring-amber-400/30">Preview host · QA only</span>
+            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 ring-1 ring-amber-400/30">
+              Preview host · QA only
+            </span>
             <span className="text-amber-100/60 break-all">{currentOrigin}</span>
           </div>
           <p className="mb-2 text-[11px] text-amber-100/70">
-            Do <b>not</b> submit these to Google / Meta / TikTok — the preview host can change or go offline.
+            Do <b>not</b> submit these to Google / Meta / TikTok — the preview host can change or go
+            offline.
           </p>
           <div className="space-y-2">
             {feeds.map((f) => (
@@ -385,7 +372,12 @@ function FeedPreview() {
           }`}
         >
           Last regenerate: HTTP <b>{lastRun.httpStatus}</b>
-          {lastRun.code ? <> · <code>{lastRun.code}</code></> : null}
+          {lastRun.code ? (
+            <>
+              {" "}
+              · <code>{lastRun.code}</code>
+            </>
+          ) : null}
           {lastRun.message ? <> — {lastRun.message}</> : null}
           <span className="ml-2 text-emerald-100/40">
             {new Date(lastRun.at).toLocaleTimeString()}
@@ -408,7 +400,9 @@ function FeedPreview() {
             <span>
               Skipped: <b className="text-emerald-50">{data.skipped}</b>
             </span>
-            <span className="truncate">ETag: <code>{data.etag}</code></span>
+            <span className="truncate">
+              ETag: <code>{data.etag}</code>
+            </span>
             <span>Last-Modified: {data.lastModified}</span>
           </div>
           {data.sample.length > 0 && (
@@ -433,7 +427,12 @@ function FeedPreview() {
                         {[s.size, s.color].filter(Boolean).join(" · ") || "—"}
                       </td>
                       <td className="max-w-[240px] truncate py-1">
-                        <a href={s.link} className="text-emerald-300 hover:underline" target="_blank" rel="noreferrer">
+                        <a
+                          href={s.link}
+                          className="text-emerald-300 hover:underline"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
                           {s.link}
                         </a>
                       </td>
@@ -458,11 +457,7 @@ function FeedPreview() {
                 </ul>
               )}
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setSkippedOpen((v) => !v)}
-                >
+                <Button size="sm" variant="ghost" onClick={() => setSkippedOpen((v) => !v)}>
                   {skippedOpen ? "Hide" : "Show"} skipped products ({skippedAll.length})
                 </Button>
                 {skippedAll.length > 0 && (
@@ -471,9 +466,7 @@ function FeedPreview() {
                       size="sm"
                       variant="outline"
                       onClick={async () => {
-                        const ok = await copyTextWithFallback(
-                          JSON.stringify(skippedAll, null, 2),
-                        );
+                        const ok = await copyTextWithFallback(JSON.stringify(skippedAll, null, 2));
                         if (ok) toast.success("Skipped list copied as JSON");
                         else toast.error("Copy failed");
                       }}
@@ -490,103 +483,111 @@ function FeedPreview() {
                   </>
                 )}
               </div>
-              {skippedOpen && skippedAll.length > 0 && (() => {
-                const q = skipQuery.trim().toLowerCase();
-                const filtered = q
-                  ? skippedAll.filter(
-                      (s) =>
-                        (s.slug ?? "").toLowerCase().includes(q) ||
-                        (s.title ?? "").toLowerCase().includes(q) ||
-                        labelForReason(s.reason).toLowerCase().includes(q),
-                    )
-                  : skippedAll;
-                const pageCount = Math.max(1, Math.ceil(filtered.length / SKIP_PAGE_SIZE));
-                const page = Math.min(skipPage, pageCount - 1);
-                const pageRows = filtered.slice(page * SKIP_PAGE_SIZE, (page + 1) * SKIP_PAGE_SIZE);
-                return (
-                  <div className="mt-2">
-                    <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <Input
-                        value={skipQuery}
-                        onChange={(e) => {
-                          setSkipQuery(e.target.value);
-                          setSkipPage(0);
-                        }}
-                        placeholder="Search slug, name, or reason…"
-                        className="h-8 max-w-xs text-xs"
-                      />
-                      <span className="text-[11px] text-emerald-100/50">
-                        {filtered.length} / {skippedAll.length} matching
-                      </span>
-                    </div>
-                    <div className="max-h-72 overflow-auto rounded border border-emerald-900/20">
-                      <table className="w-full text-[11px] text-emerald-100/80">
-                        <thead className="sticky top-0 bg-black/60 text-emerald-100/50">
-                          <tr>
-                            <th className="px-2 py-1 text-left">Slug</th>
-                            <th className="px-2 py-1 text-left">Name</th>
-                            <th className="px-2 py-1 text-left">Reason</th>
-                            <th className="px-2 py-1 text-right">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {pageRows.map((s) => (
-                            <tr key={s.id} className="border-t border-emerald-900/20">
-                              <td className="px-2 py-1 font-mono text-emerald-100/70">
-                                {s.slug ?? "—"}
-                              </td>
-                              <td className="px-2 py-1">{s.title ?? "—"}</td>
-                              <td className="px-2 py-1">{labelForReason(s.reason)}</td>
-                              <td className="px-2 py-1 text-right">
-                                <a
-                                  href={`/admin/store/products?edit=${encodeURIComponent(s.id)}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-emerald-300 hover:underline"
-                                >
-                                  Edit →
-                                </a>
-                              </td>
-                            </tr>
-                          ))}
-                          {pageRows.length === 0 && (
-                            <tr>
-                              <td colSpan={4} className="px-2 py-3 text-center text-emerald-100/40">
-                                No skipped products match.
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                    {pageCount > 1 && (
-                      <div className="mt-2 flex items-center justify-between text-[11px] text-emerald-100/60">
-                        <span>
-                          Page {page + 1} of {pageCount}
+              {skippedOpen &&
+                skippedAll.length > 0 &&
+                (() => {
+                  const q = skipQuery.trim().toLowerCase();
+                  const filtered = q
+                    ? skippedAll.filter(
+                        (s) =>
+                          (s.slug ?? "").toLowerCase().includes(q) ||
+                          (s.title ?? "").toLowerCase().includes(q) ||
+                          labelForReason(s.reason).toLowerCase().includes(q),
+                      )
+                    : skippedAll;
+                  const pageCount = Math.max(1, Math.ceil(filtered.length / SKIP_PAGE_SIZE));
+                  const page = Math.min(skipPage, pageCount - 1);
+                  const pageRows = filtered.slice(
+                    page * SKIP_PAGE_SIZE,
+                    (page + 1) * SKIP_PAGE_SIZE,
+                  );
+                  return (
+                    <div className="mt-2">
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <Input
+                          value={skipQuery}
+                          onChange={(e) => {
+                            setSkipQuery(e.target.value);
+                            setSkipPage(0);
+                          }}
+                          placeholder="Search slug, name, or reason…"
+                          className="h-8 max-w-xs text-xs"
+                        />
+                        <span className="text-[11px] text-emerald-100/50">
+                          {filtered.length} / {skippedAll.length} matching
                         </span>
-                        <div className="flex gap-1">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={page <= 0}
-                            onClick={() => setSkipPage((p) => Math.max(0, p - 1))}
-                          >
-                            Prev
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={page >= pageCount - 1}
-                            onClick={() => setSkipPage((p) => Math.min(pageCount - 1, p + 1))}
-                          >
-                            Next
-                          </Button>
-                        </div>
                       </div>
-                    )}
-                  </div>
-                );
-              })()}
+                      <div className="max-h-72 overflow-auto rounded border border-emerald-900/20">
+                        <table className="w-full text-[11px] text-emerald-100/80">
+                          <thead className="sticky top-0 bg-black/60 text-emerald-100/50">
+                            <tr>
+                              <th className="px-2 py-1 text-left">Slug</th>
+                              <th className="px-2 py-1 text-left">Name</th>
+                              <th className="px-2 py-1 text-left">Reason</th>
+                              <th className="px-2 py-1 text-right">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {pageRows.map((s) => (
+                              <tr key={s.id} className="border-t border-emerald-900/20">
+                                <td className="px-2 py-1 font-mono text-emerald-100/70">
+                                  {s.slug ?? "—"}
+                                </td>
+                                <td className="px-2 py-1">{s.title ?? "—"}</td>
+                                <td className="px-2 py-1">{labelForReason(s.reason)}</td>
+                                <td className="px-2 py-1 text-right">
+                                  <a
+                                    href={`/admin/store/products?edit=${encodeURIComponent(s.id)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-emerald-300 hover:underline"
+                                  >
+                                    Edit →
+                                  </a>
+                                </td>
+                              </tr>
+                            ))}
+                            {pageRows.length === 0 && (
+                              <tr>
+                                <td
+                                  colSpan={4}
+                                  className="px-2 py-3 text-center text-emerald-100/40"
+                                >
+                                  No skipped products match.
+                                </td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                      {pageCount > 1 && (
+                        <div className="mt-2 flex items-center justify-between text-[11px] text-emerald-100/60">
+                          <span>
+                            Page {page + 1} of {pageCount}
+                          </span>
+                          <div className="flex gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={page <= 0}
+                              onClick={() => setSkipPage((p) => Math.max(0, p - 1))}
+                            >
+                              Prev
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={page >= pageCount - 1}
+                              onClick={() => setSkipPage((p) => Math.min(pageCount - 1, p + 1))}
+                            >
+                              Next
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
             </div>
           )}
         </>
@@ -594,9 +595,6 @@ function FeedPreview() {
     </div>
   );
 }
-
-
-
 
 function BadgeSettingsPanel() {
   const enabled = useBadgeSettings();
@@ -607,18 +605,16 @@ function BadgeSettingsPanel() {
     setBusy(type);
     try {
       const key = BADGE_FLAG_KEY(type);
-      const { error } = await supabase
-        .from("feature_flags")
-        .upsert(
-          {
-            key,
-            enabled: next,
-            status: "coming_soon",
-            title: `Badge: ${BADGE_LABEL[type]}`,
-            message: null,
-          },
-          { onConflict: "key" },
-        );
+      const { error } = await supabase.from("feature_flags").upsert(
+        {
+          key,
+          enabled: next,
+          status: "coming_soon",
+          title: `Badge: ${BADGE_LABEL[type]}`,
+          message: null,
+        },
+        { onConflict: "key" },
+      );
       if (error) throw error;
       await qc.invalidateQueries({ queryKey: ["badge-settings"] });
       toast.success(`${BADGE_LABEL[type]} badge ${next ? "enabled" : "hidden"}`);
@@ -631,12 +627,10 @@ function BadgeSettingsPanel() {
 
   return (
     <div className="mt-6 rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
-      <h2 className="font-display text-lg font-bold text-emerald-50">
-        Product badges
-      </h2>
+      <h2 className="font-display text-lg font-bold text-emerald-50">Product badges</h2>
       <p className="mt-1 text-xs text-emerald-100/60">
-        Toggle any badge off to hide it globally across the storefront and
-        product pages. Changes apply within seconds via realtime.
+        Toggle any badge off to hide it globally across the storefront and product pages. Changes
+        apply within seconds via realtime.
       </p>
       <div className="mt-4 space-y-3">
         {BADGE_TYPES.map((b) => (
@@ -645,9 +639,7 @@ function BadgeSettingsPanel() {
             className="flex items-center justify-between rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2"
           >
             <div>
-              <div className="text-sm font-semibold text-emerald-50">
-                {BADGE_LABEL[b]}
-              </div>
+              <div className="text-sm font-semibold text-emerald-50">{BADGE_LABEL[b]}</div>
               <div className="text-[11px] text-emerald-100/50">
                 Rule key: <code>{b}</code>
               </div>

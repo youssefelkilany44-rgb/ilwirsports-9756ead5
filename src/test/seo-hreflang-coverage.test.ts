@@ -10,12 +10,7 @@
  *    drift between routes and the locale source of truth).
  */
 import { describe, it, expect } from "vitest";
-import {
-  ALL_LOCALES,
-  DEFAULT_LOCALE,
-  parseLocale,
-  localePathPrefix,
-} from "@/lib/locales";
+import { ALL_LOCALES, DEFAULT_LOCALE, parseLocale, localePathPrefix } from "@/lib/locales";
 import { localizedPath } from "@/lib/seo-i18n";
 import { buildCitySeoHead } from "@/lib/seo-public-meta";
 

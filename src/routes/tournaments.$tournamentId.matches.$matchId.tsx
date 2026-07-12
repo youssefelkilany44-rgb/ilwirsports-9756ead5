@@ -22,7 +22,6 @@ function MatchPage() {
   const updateScore = useServerFn(updateMatchScore);
   const vote = useServerFn(castMvpVote);
 
-
   const { data: tournament } = useQuery({
     queryKey: ["t", tournamentId],
     queryFn: async () => {
@@ -82,7 +81,12 @@ function MatchPage() {
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "tournament_mvp_votes", filter: `match_id=eq.${matchId}` },
+        {
+          event: "*",
+          schema: "public",
+          table: "tournament_mvp_votes",
+          filter: `match_id=eq.${matchId}`,
+        },
         () => qc.invalidateQueries({ queryKey: ["mvp-votes", matchId] }),
       );
     safeSubscribe(ch);
@@ -94,7 +98,11 @@ function MatchPage() {
   const isHost = uid && tournament?.created_by === uid;
   const homeTeam = teams?.find((t) => t.id === match?.home_team_id);
   const awayTeam = teams?.find((t) => t.id === match?.away_team_id);
-  const candidates = [homeTeam, awayTeam].filter(Boolean) as { id: string; name: string; captain_id: string }[];
+  const candidates = [homeTeam, awayTeam].filter(Boolean) as {
+    id: string;
+    name: string;
+    captain_id: string;
+  }[];
 
   const myVote = votes?.find((v) => v.voter_id === uid)?.candidate_user_id ?? null;
   const tally = new Map<string, number>();
@@ -253,13 +261,19 @@ function ScoreRow({
       <div className="text-base font-medium truncate">{name}</div>
       <div className="flex items-center gap-2">
         {canEdit && (
-          <button onClick={onMinus} className="size-8 rounded-full border border-border inline-flex items-center justify-center">
+          <button
+            onClick={onMinus}
+            className="size-8 rounded-full border border-border inline-flex items-center justify-center"
+          >
             <Minus className="size-3.5" />
           </button>
         )}
         <div className="text-3xl font-bold tabular-nums w-10 text-center">{score}</div>
         {canEdit && (
-          <button onClick={onPlus} className="size-8 rounded-full bg-primary text-primary-foreground inline-flex items-center justify-center">
+          <button
+            onClick={onPlus}
+            className="size-8 rounded-full bg-primary text-primary-foreground inline-flex items-center justify-center"
+          >
             <Plus className="size-3.5" />
           </button>
         )}

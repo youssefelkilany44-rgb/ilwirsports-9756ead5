@@ -10,10 +10,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { authBoot, type AuthBootState } from "@/lib/auth-boot";
-import {
-  AUTH_BOOT_RETRY_EVENT,
-  buildRetryDetail,
-} from "@/lib/auth-boot-telemetry";
+import { AUTH_BOOT_RETRY_EVENT, buildRetryDetail } from "@/lib/auth-boot-telemetry";
 import { FullPageLoader } from "@/components/ui/loading";
 
 type Props = {
@@ -141,4 +138,3 @@ export function AuthBootGate({ children, label }: Props) {
 
   return <>{children}</>;
 }
-

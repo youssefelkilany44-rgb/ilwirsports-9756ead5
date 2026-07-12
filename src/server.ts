@@ -16,9 +16,13 @@ function decodeServerFnId(route: string): { file?: string; export?: string } | n
   try {
     const b64 = m[1].replace(/-/g, "+").replace(/_/g, "/");
     const pad = b64.length % 4 === 0 ? "" : "=".repeat(4 - (b64.length % 4));
-    const json = (globalThis.atob ?? ((s: string) => Buffer.from(s, "base64").toString("utf8")))(b64 + pad);
+    const json = (globalThis.atob ?? ((s: string) => Buffer.from(s, "base64").toString("utf8")))(
+      b64 + pad,
+    );
     return JSON.parse(typeof json === "string" ? json : String(json));
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 type ServerEntry = {
@@ -30,7 +34,7 @@ let serverEntryPromise: Promise<ServerEntry> | undefined;
 async function getServerEntry(): Promise<ServerEntry> {
   if (!serverEntryPromise) {
     serverEntryPromise = import("@tanstack/react-start/server-entry").then(
-      (m) => ((m as { default?: ServerEntry }).default ?? (m as unknown as ServerEntry)),
+      (m) => (m as { default?: ServerEntry }).default ?? (m as unknown as ServerEntry),
     );
   }
   return serverEntryPromise;
@@ -44,10 +48,13 @@ function brandedErrorResponse(): Response {
 }
 
 function tanstackPreflightErrorResponse(preflight = getTanstackRuntimePreflight()): Response {
-  return new Response(JSON.stringify({ error: "TANSTACK_RUNTIME_VERSION_MISMATCH", ...preflight }), {
-    status: 500,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-  });
+  return new Response(
+    JSON.stringify({ error: "TANSTACK_RUNTIME_VERSION_MISMATCH", ...preflight }),
+    {
+      status: 500,
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    },
+  );
 }
 
 function isCatastrophicSsrErrorBody(body: string, responseStatus: number): boolean {
@@ -106,12 +113,18 @@ function serverFnLookupErrorResponse(route: string): Response {
   });
 }
 
-function serverFnSoftFallbackResponse(route: string, body: string, responseStatus: number, error?: unknown): Response {
+function serverFnSoftFallbackResponse(
+  route: string,
+  body: string,
+  responseStatus: number,
+  error?: unknown,
+): Response {
   const decoded = decodeServerFnId(route);
   const endpoint = decoded?.export?.replace(/_createServerFn_handler$/, "") ?? route;
-  const message = error instanceof Error
-    ? error.message
-    : getServerFnFailureMessage(body || String(error ?? "Server function failed"));
+  const message =
+    error instanceof Error
+      ? error.message
+      : getServerFnFailureMessage(body || String(error ?? "Server function failed"));
   const payload = {
     fallback: true,
     error: "SERVER_FN_TRANSIENT_FAILURE",
@@ -122,15 +135,17 @@ function serverFnSoftFallbackResponse(route: string, body: string, responseStatu
     debugMessage: message.slice(0, 240),
     at: new Date().toISOString(),
   };
-  console.error(JSON.stringify({
-    evt: "serverfn.soft_fallback",
-    endpoint,
-    route,
-    status: responseStatus || 500,
-    message: payload.debugMessage,
-    routeKey: decoded,
-    at: payload.at,
-  }));
+  console.error(
+    JSON.stringify({
+      evt: "serverfn.soft_fallback",
+      endpoint,
+      route,
+      status: responseStatus || 500,
+      message: payload.debugMessage,
+      routeKey: decoded,
+      at: payload.at,
+    }),
+  );
   return new Response(JSON.stringify(payload), {
     status: 200,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
@@ -142,7 +157,11 @@ function getServerFnFailureMessage(body: string): string {
   if (body.includes("SERVER_FN_LOOKUP_FAILED")) return "SERVER_FN_LOOKUP_FAILED";
   try {
     const parsed = JSON.parse(body) as any;
-    return parsed?.error?.message ?? parsed?.message ?? `Server function returned 500: ${body.slice(0, 240)}`;
+    return (
+      parsed?.error?.message ??
+      parsed?.message ??
+      `Server function returned 500: ${body.slice(0, 240)}`
+    );
   } catch {
     return `Server function returned 500: ${body.slice(0, 240)}`;
   }
@@ -156,10 +175,17 @@ async function normalizeCatastrophicSsrResponse(
 ): Promise<Response> {
   if (response.status < 500) return response;
   const route = (() => {
-    try { return new URL(request.url).pathname; } catch { return "/"; }
+    try {
+      return new URL(request.url).pathname;
+    } catch {
+      return "/";
+    }
   })();
   const contentType = response.headers.get("content-type") ?? "";
-  const body = await response.clone().text().catch(() => "");
+  const body = await response
+    .clone()
+    .text()
+    .catch(() => "");
 
   if (route.startsWith("/_serverFn/")) {
     recordServerFnFailure({
@@ -209,7 +235,13 @@ export default {
     } catch (error) {
       console.error(error);
       const { message, stack } = toReport(error);
-      const route = (() => { try { return new URL(request.url).pathname; } catch { return null; } })();
+      const route = (() => {
+        try {
+          return new URL(request.url).pathname;
+        } catch {
+          return null;
+        }
+      })();
       void reportServerError({
         source: "ssr.wrapper-throw",
         message,

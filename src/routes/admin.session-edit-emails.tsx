@@ -91,8 +91,7 @@ function toCsv(events: SessionEditEvent[]): string {
       ]);
     }
   }
-  const esc = (v: string) =>
-    /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   return rows.map((r) => r.map(esc).join(",")).join("\n");
 }
 
@@ -145,18 +144,13 @@ function SessionEditEmailsPage() {
         <div>
           <h1 className="text-2xl font-semibold">Session Edit Notifications</h1>
           <p className="mt-1 text-sm text-mist">
-            Host session edit events (reschedule / venue / cancel) with email
-            dispatches (source=host) + FCM push results.
+            Host session edit events (reschedule / venue / cancel) with email dispatches
+            (source=host) + FCM push results.
           </p>
         </div>
         <button
           type="button"
-          onClick={() =>
-            download(
-              `session-edit-emails-${Date.now()}.csv`,
-              toCsv(events),
-            )
-          }
+          onClick={() => download(`session-edit-emails-${Date.now()}.csv`, toCsv(events))}
           disabled={events.length === 0}
           className="rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-widest text-amber-100 hover:bg-amber-500/20 disabled:opacity-40"
         >
@@ -230,9 +224,7 @@ function SessionEditEmailsPage() {
       </div>
 
       {q.isLoading && <p className="text-sm text-mist">Loading…</p>}
-      {q.error && (
-        <p className="text-sm text-rose-300">{(q.error as Error).message}</p>
-      )}
+      {q.error && <p className="text-sm text-rose-300">{(q.error as Error).message}</p>}
 
       <ul className="space-y-4">
         {events.map((ev, i) => (
@@ -242,9 +234,7 @@ function SessionEditEmailsPage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold">
-                  {ev.session_title ?? ev.session_id}
-                </p>
+                <p className="text-sm font-semibold">{ev.session_title ?? ev.session_id}</p>
                 <p className="text-xs text-mist">{ev.summary}</p>
                 <p className="mt-1 text-[11px] uppercase tracking-widest text-mist/70">
                   {ev.field} · {new Date(ev.created_at).toLocaleString()}
@@ -254,16 +244,10 @@ function SessionEditEmailsPage() {
                 <div>
                   FCM {ev.fcm.ok}/{ev.fcm.total}
                   {ev.fcm.failed > 0 && (
-                    <span className="text-rose-300">
-                      {" "}
-                      · {ev.fcm.failed} failed
-                    </span>
+                    <span className="text-rose-300"> · {ev.fcm.failed} failed</span>
                   )}
                   {ev.fcm.invalid_token > 0 && (
-                    <span className="text-amber-300">
-                      {" "}
-                      · {ev.fcm.invalid_token} invalid
-                    </span>
+                    <span className="text-amber-300"> · {ev.fcm.invalid_token} invalid</span>
                   )}
                 </div>
                 <button
@@ -299,19 +283,11 @@ function SessionEditEmailsPage() {
                     {ev.dispatches.map((d, di) => (
                       <tr key={di} className="border-t border-white/5">
                         <td className="px-2 py-1">{d.template_name}</td>
-                        <td className="px-2 py-1">
-                          {d.recipient_email ?? d.recipient_user_id}
-                        </td>
-                        <td
-                          className={`px-2 py-1 font-semibold ${
-                            STATUS_COLOR[d.status] ?? ""
-                          }`}
-                        >
+                        <td className="px-2 py-1">{d.recipient_email ?? d.recipient_user_id}</td>
+                        <td className={`px-2 py-1 font-semibold ${STATUS_COLOR[d.status] ?? ""}`}>
                           {d.status}
                         </td>
-                        <td className="px-2 py-1 text-mist">
-                          {d.reason ?? "—"}
-                        </td>
+                        <td className="px-2 py-1 text-mist">{d.reason ?? "—"}</td>
                         <td className="px-2 py-1 font-mono text-[10px] text-mist/70">
                           {d.idempotency_key ?? "—"}
                         </td>

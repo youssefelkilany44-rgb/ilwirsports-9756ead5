@@ -47,9 +47,10 @@ describe("failing-test → spec map is intact", () => {
   const contract = readRedirectContract();
 
   it("documents every required test file", () => {
-    expect(contract.failingTestMap.length, "Failing-test → spec map table is empty").toBeGreaterThan(
-      0,
-    );
+    expect(
+      contract.failingTestMap.length,
+      "Failing-test → spec map table is empty",
+    ).toBeGreaterThan(0);
     // These tests are load-bearing — the spec must keep pointing at them.
     const required = [
       "src/test/redirect-allowlist.test.ts",
@@ -77,9 +78,13 @@ describe("failing-test → spec map is intact", () => {
   it("this test file links back to the spec", () => {
     // Guarantees future contributors editing the parity test cannot drop
     // the doc reference that ties failures back to the contract.
-    const self = readFileSync(resolve(process.cwd(), "src/test/redirect-contract-parity.test.ts"), "utf8");
-    expect(self, "redirect-contract-parity.test.ts must reference docs/redirect-allowlist.md").toMatch(
-      /docs\/redirect-allowlist\.md/,
+    const self = readFileSync(
+      resolve(process.cwd(), "src/test/redirect-contract-parity.test.ts"),
+      "utf8",
     );
+    expect(
+      self,
+      "redirect-contract-parity.test.ts must reference docs/redirect-allowlist.md",
+    ).toMatch(/docs\/redirect-allowlist\.md/);
   });
 });

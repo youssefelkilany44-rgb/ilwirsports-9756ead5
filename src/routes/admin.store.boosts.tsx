@@ -5,7 +5,17 @@ import { useMemo } from "react";
 import { toast } from "sonner";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
-import { Zap, RefreshCw, Search, Filter, Download, X, ChevronUp, ChevronDown, Loader2 } from "lucide-react";
+import {
+  Zap,
+  RefreshCw,
+  Search,
+  Filter,
+  Download,
+  X,
+  ChevronUp,
+  ChevronDown,
+  Loader2,
+} from "lucide-react";
 import { adminListBoosts, adminGetOrderDetails } from "@/lib/store-boosts.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { downloadCSV } from "@/lib/admin-export";
@@ -117,7 +127,16 @@ function BoostsAdminPage() {
       return;
     }
     try {
-      const header = ["id", "status", "multiplier", "source", "user_id", "order_id", "expires_at", "created_at"];
+      const header = [
+        "id",
+        "status",
+        "multiplier",
+        "source",
+        "user_id",
+        "order_id",
+        "expires_at",
+        "created_at",
+      ];
       const rows: (string | number)[][] = [header];
       for (const r of paged) {
         rows.push([
@@ -138,7 +157,6 @@ function BoostsAdminPage() {
       toast.error(e?.message ?? "Export failed");
     }
   };
-
 
   return (
     <div className="p-4 md:p-8">
@@ -196,8 +214,20 @@ function BoostsAdminPage() {
             className="w-72 rounded-md border border-emerald-900/50 bg-black/30 py-1.5 pl-8 pr-3 text-sm text-emerald-50 placeholder:text-emerald-100/40 focus:border-emerald-500/60 focus:outline-none"
           />
         </div>
-        <FilterPill icon={Filter} label="Status" value={status} onChange={(v) => setSearch({ status: v, page: 0 })} options={["all", "active", "expired"]} />
-        <FilterPill icon={Filter} label="Source" value={source} onChange={(v) => setSearch({ source: v, page: 0 })} options={["all", "store", "membership"]} />
+        <FilterPill
+          icon={Filter}
+          label="Status"
+          value={status}
+          onChange={(v) => setSearch({ status: v, page: 0 })}
+          options={["all", "active", "expired"]}
+        />
+        <FilterPill
+          icon={Filter}
+          label="Source"
+          value={source}
+          onChange={(v) => setSearch({ source: v, page: 0 })}
+          options={["all", "store", "membership"]}
+        />
       </div>
 
       {error ? (
@@ -221,14 +251,44 @@ function BoostsAdminPage() {
             <table className="min-w-full text-sm">
               <thead className="bg-emerald-950/40 text-left text-[11px] uppercase tracking-wider text-emerald-100/60">
                 <tr>
-                  <SortableTh label="Status" k="active" sortKey={sortKey} sortDir={sortDir} onClick={toggleSort} />
-                  <SortableTh label="Multiplier" k="multiplier" sortKey={sortKey} sortDir={sortDir} onClick={toggleSort} />
-                  <SortableTh label="Source" k="source" sortKey={sortKey} sortDir={sortDir} onClick={toggleSort} />
+                  <SortableTh
+                    label="Status"
+                    k="active"
+                    sortKey={sortKey}
+                    sortDir={sortDir}
+                    onClick={toggleSort}
+                  />
+                  <SortableTh
+                    label="Multiplier"
+                    k="multiplier"
+                    sortKey={sortKey}
+                    sortDir={sortDir}
+                    onClick={toggleSort}
+                  />
+                  <SortableTh
+                    label="Source"
+                    k="source"
+                    sortKey={sortKey}
+                    sortDir={sortDir}
+                    onClick={toggleSort}
+                  />
                   <th className="px-3 py-2">User ID</th>
                   <th className="px-3 py-2">Order ID</th>
-                  <SortableTh label="Expires" k="expiresAt" sortKey={sortKey} sortDir={sortDir} onClick={toggleSort} />
+                  <SortableTh
+                    label="Expires"
+                    k="expiresAt"
+                    sortKey={sortKey}
+                    sortDir={sortDir}
+                    onClick={toggleSort}
+                  />
                   <th className="px-3 py-2">Remaining</th>
-                  <SortableTh label="Created" k="createdAt" sortKey={sortKey} sortDir={sortDir} onClick={toggleSort} />
+                  <SortableTh
+                    label="Created"
+                    k="createdAt"
+                    sortKey={sortKey}
+                    sortDir={sortDir}
+                    onClick={toggleSort}
+                  />
                 </tr>
               </thead>
               <tbody className="divide-y divide-emerald-900/30 text-emerald-50/90">
@@ -254,10 +314,18 @@ function BoostsAdminPage() {
                     <td className="px-3 py-2 capitalize">{r.source}</td>
                     <td className="px-3 py-2 font-mono text-xs">{r.userId}</td>
                     <td className="px-3 py-2 font-mono text-xs">
-                      {r.orderId ? <span className="underline decoration-dotted underline-offset-2">{r.orderId}</span> : "—"}
+                      {r.orderId ? (
+                        <span className="underline decoration-dotted underline-offset-2">
+                          {r.orderId}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="px-3 py-2 text-xs">{new Date(r.expiresAt).toLocaleString()}</td>
-                    <td className="px-3 py-2 text-xs">{r.active ? fmtRemaining(r.expiresAt) : "—"}</td>
+                    <td className="px-3 py-2 text-xs">
+                      {r.active ? fmtRemaining(r.expiresAt) : "—"}
+                    </td>
                     <td className="px-3 py-2 text-xs">{new Date(r.createdAt).toLocaleString()}</td>
                   </tr>
                 ))}
@@ -292,7 +360,13 @@ function BoostsAdminPage() {
                   <dd className="truncate text-right font-mono">{r.userId}</dd>
                   <dt className="text-emerald-200/50">Order</dt>
                   <dd className="truncate text-right font-mono">
-                    {r.orderId ? <span className="underline decoration-dotted underline-offset-2">{r.orderId}</span> : "—"}
+                    {r.orderId ? (
+                      <span className="underline decoration-dotted underline-offset-2">
+                        {r.orderId}
+                      </span>
+                    ) : (
+                      "—"
+                    )}
                   </dd>
                   <dt className="text-emerald-200/50">Expires</dt>
                   <dd className="text-right">{new Date(r.expiresAt).toLocaleString()}</dd>
@@ -310,10 +384,10 @@ function BoostsAdminPage() {
             ))}
           </ul>
 
-
           <div className="mt-3 flex items-center justify-between text-xs text-emerald-100/60">
             <div>
-              Showing {currentPage * PAGE_SIZE + 1}–{Math.min((currentPage + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}
+              Showing {currentPage * PAGE_SIZE + 1}–
+              {Math.min((currentPage + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -324,7 +398,9 @@ function BoostsAdminPage() {
               >
                 Prev
               </button>
-              <span>Page {currentPage + 1} / {pageCount}</span>
+              <span>
+                Page {currentPage + 1} / {pageCount}
+              </span>
               <button
                 type="button"
                 onClick={() => setSearch({ page: Math.min(pageCount - 1, currentPage + 1) })}
@@ -338,7 +414,9 @@ function BoostsAdminPage() {
         </>
       )}
 
-      {openOrderId && <OrderDetailsModal orderId={openOrderId} onClose={() => setSearch({ orderId: "" })} />}
+      {openOrderId && (
+        <OrderDetailsModal orderId={openOrderId} onClose={() => setSearch({ orderId: "" })} />
+      )}
     </div>
   );
 }
@@ -365,7 +443,13 @@ function SortableTh({
         className={`inline-flex items-center gap-1 uppercase tracking-wider ${active ? "text-emerald-200" : "text-emerald-100/60"}`}
       >
         {label}
-        {active ? (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />) : null}
+        {active ? (
+          sortDir === "asc" ? (
+            <ChevronUp className="h-3 w-3" />
+          ) : (
+            <ChevronDown className="h-3 w-3" />
+          )
+        ) : null}
       </button>
     </th>
   );
@@ -383,7 +467,10 @@ function OrderDetailsModal({ orderId, onClose }: { orderId: string; onClose: () 
     typeof cents === "number" ? `${(cents / 100).toFixed(2)} ${cur ?? ""}`.trim() : "—";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      onClick={onClose}
+    >
       <div
         className="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-emerald-800/60 bg-[#0a1512] shadow-xl"
         onClick={(e) => e.stopPropagation()}
@@ -404,26 +491,40 @@ function OrderDetailsModal({ orderId, onClose }: { orderId: string; onClose: () 
         </header>
         <div className="max-h-[70vh] overflow-y-auto p-5 text-sm text-emerald-50/90">
           {isLoading ? (
-            <p className="flex items-center gap-2 text-emerald-100/70"><Loader2 className="h-4 w-4 animate-spin" /> Loading order details…</p>
+            <p className="flex items-center gap-2 text-emerald-100/70">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading order details…
+            </p>
           ) : error ? (
-            <p className="text-rose-200">We couldn't load this order. It may have been deleted, or the connection dropped — close this and try again.</p>
+            <p className="text-rose-200">
+              We couldn't load this order. It may have been deleted, or the connection dropped —
+              close this and try again.
+            </p>
           ) : !data ? (
             <p className="text-emerald-100/70">This order is no longer available.</p>
-
           ) : (
             <>
               <dl className="grid grid-cols-2 gap-3">
                 <Info label="Status" value={data.status} />
-                <Info label="User" value={<span className="font-mono text-xs">{data.userId}</span>} />
+                <Info
+                  label="User"
+                  value={<span className="font-mono text-xs">{data.userId}</span>}
+                />
                 <Info label="Subtotal" value={money(data.subtotalCents, data.currency)} />
                 <Info label="Shipping" value={money(data.shippingCents, data.currency)} />
                 <Info label="Total" value={money(data.totalCents, data.currency)} />
                 <Info label="Tracking" value={data.trackingNumber ?? "—"} />
-                <Info label="Ship to" value={[data.shippingCity, data.shippingCountry].filter(Boolean).join(", ") || "—"} />
+                <Info
+                  label="Ship to"
+                  value={
+                    [data.shippingCity, data.shippingCountry].filter(Boolean).join(", ") || "—"
+                  }
+                />
                 <Info label="Created" value={new Date(data.createdAt).toLocaleString()} />
               </dl>
 
-              <h3 className="mt-5 mb-2 font-display text-sm font-semibold text-emerald-100">Items ({data.items.length})</h3>
+              <h3 className="mt-5 mb-2 font-display text-sm font-semibold text-emerald-100">
+                Items ({data.items.length})
+              </h3>
               <div className="overflow-hidden rounded-lg border border-emerald-900/50">
                 <table className="min-w-full text-xs">
                   <thead className="bg-emerald-950/40 text-left text-[10px] uppercase tracking-wider text-emerald-100/60">
@@ -463,7 +564,15 @@ function Info({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-function StatCard({ label, value, tone }: { label: string; value: string | number; tone?: "active" | "muted" }) {
+function StatCard({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string | number;
+  tone?: "active" | "muted";
+}) {
   const border =
     tone === "active"
       ? "border-emerald-500/40 bg-emerald-500/5"

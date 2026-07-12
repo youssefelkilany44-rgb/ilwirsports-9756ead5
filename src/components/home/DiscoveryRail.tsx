@@ -57,18 +57,18 @@ export function DiscoveryRail({
           className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] ${tone.chip}`}
         >
           {rail.tone === "urgent" && (
-            <span
-              aria-hidden
-              className="h-1.5 w-1.5 rounded-full bg-rose-300"
-            />
+            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-rose-300" />
           )}
-
           {count} live
           <ChevronRight className="h-3 w-3 opacity-70" />
         </span>
       </header>
 
-      <ScrollableRail ariaLabel={`${rail.title} sessions, use arrow keys to scroll`} storageKey={`scrollable-rail-discovery-${rail.id}`} className="flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ScrollableRail
+        ariaLabel={`${rail.title} sessions, use arrow keys to scroll`}
+        storageKey={`scrollable-rail-discovery-${rail.id}`}
+        className="flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {rail.sessions.map((s) => (
           <SmartSessionCard
             key={`${rail.id}-${s.id}`}

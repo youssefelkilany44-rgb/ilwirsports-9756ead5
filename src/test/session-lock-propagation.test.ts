@@ -15,22 +15,19 @@
  *      regardless of timezone or cross-midnight wall-clock rollovers.
  */
 import { describe, it, expect } from "vitest";
-import {
-  type SessionDraftSnapshot,
-  snapshotFromSession,
-} from "@/lib/session-editor-model";
+import { type SessionDraftSnapshot, snapshotFromSession } from "@/lib/session-editor-model";
 import type { SessionLite } from "@/components/sessions/manage-session-types";
 
 const REQUIRED_LOCK_INVALIDATION_KEYS = [
-  "session",                  // session detail (host + player)
-  "session-change-history",   // Manage Session → History
-  "session-access-state",     // Join CTA eligibility
-  "my-access-request",        // player access-request state
-  "my-access-requests",       // access-request list
-  "nearby-sessions",          // discovery / listing
-  "my-sessions-grouped",      // "my sessions" grouping
-  "my-joined-session-ids",    // Join CTA fast-path
-  "sessions",                 // catch-all listing prefix
+  "session", // session detail (host + player)
+  "session-change-history", // Manage Session → History
+  "session-access-state", // Join CTA eligibility
+  "my-access-request", // player access-request state
+  "my-access-requests", // access-request list
+  "nearby-sessions", // discovery / listing
+  "my-sessions-grouped", // "my sessions" grouping
+  "my-joined-session-ids", // Join CTA fast-path
+  "sessions", // catch-all listing prefix
 ] as const;
 
 // Mirror of the divergence check inside UnifiedEditorView. Kept in the test
@@ -98,13 +95,13 @@ describe("stale-session divergence guard", () => {
   });
 
   it.each([
-    ["title",       makeSession({ title: "Sunday futsal — moved" })],
+    ["title", makeSession({ title: "Sunday futsal — moved" })],
     ["description", makeSession({ description: "Please arrive early" })],
-    ["capacity",    makeSession({ capacity: 14 })],
-    ["fee_cents",   makeSession({ fee_cents: 1500 })],
-    ["min_skill",   makeSession({ min_skill: "intermediate" })],
-    ["start_at",    makeSession({ start_at: "2026-07-05T19:00:00.000Z" })],
-    ["end_at",      makeSession({ end_at: "2026-07-05T21:00:00.000Z" })],
+    ["capacity", makeSession({ capacity: 14 })],
+    ["fee_cents", makeSession({ fee_cents: 1500 })],
+    ["min_skill", makeSession({ min_skill: "intermediate" })],
+    ["start_at", makeSession({ start_at: "2026-07-05T19:00:00.000Z" })],
+    ["end_at", makeSession({ end_at: "2026-07-05T21:00:00.000Z" })],
   ])("fires when server row diverges on %s", (_field, changed) => {
     expect(serverDivergedFromBaseline(snapshotFromSession(changed), base)).toBe(true);
   });

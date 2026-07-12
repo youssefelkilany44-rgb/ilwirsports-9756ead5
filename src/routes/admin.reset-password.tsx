@@ -38,7 +38,6 @@ function AdminResetPassword() {
     return () => sub.subscription.unsubscribe();
   }, [authReady, user]);
 
-
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (password.length < 8) return toast.error("Password must be at least 8 characters");
@@ -71,8 +70,8 @@ function AdminResetPassword() {
 
         {!ready ? (
           <p className="mt-6 text-sm text-emerald-100/70">
-            Waiting for the recovery link… If you opened this page directly, request a new link
-            from the forgot-password page.
+            Waiting for the recovery link… If you opened this page directly, request a new link from
+            the forgot-password page.
           </p>
         ) : (
           <form onSubmit={submit} className="mt-7 space-y-3">

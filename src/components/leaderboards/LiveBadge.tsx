@@ -20,13 +20,7 @@ export function LiveBadge({ className }: { className?: string }) {
       )}
       aria-label="Live leaderboard"
     >
-      <Radio
-        className={cn(
-          "h-3 w-3 text-gold",
-          !reduced && "animate-pulse",
-        )}
-        aria-hidden
-      />
+      <Radio className={cn("h-3 w-3 text-gold", !reduced && "animate-pulse")} aria-hidden />
       <span
         className={cn(
           "bg-gradient-to-r from-[#FFE07A] via-[#FFC542] to-[#B8860B] bg-clip-text text-transparent",

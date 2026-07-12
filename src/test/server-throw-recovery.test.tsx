@@ -123,7 +123,9 @@ class ErrorCatcher extends Component<
   { error: Error | null }
 > {
   state = { error: null as Error | null };
-  static getDerivedStateFromError(error: Error) { return { error }; }
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
   componentDidCatch(error: Error) {
     // Same shape the DefaultErrorComponent uses to report.
     void reportServerError({

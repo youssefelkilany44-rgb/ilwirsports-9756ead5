@@ -16,7 +16,12 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getGscTrend } from "@/lib/seo-trend.functions";
 import { inspectUrl, type UrlInspectionResult } from "@/lib/seo-url-inspection.functions";
 import { useState } from "react";
-import { AdminTabDiagnostics, AdminTabOnboarding, RestartTourButton, useTourGate } from "@/components/admin/AdminTabDiagnostics";
+import {
+  AdminTabDiagnostics,
+  AdminTabOnboarding,
+  RestartTourButton,
+  useTourGate,
+} from "@/components/admin/AdminTabDiagnostics";
 import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 
 interface GscRow {
@@ -34,7 +39,11 @@ interface ThinPage {
   wordCount: number;
 }
 
-async function gscFetchWithBackoff(url: string, init: RequestInit, attempts = 3): Promise<Response> {
+async function gscFetchWithBackoff(
+  url: string,
+  init: RequestInit,
+  attempts = 3,
+): Promise<Response> {
   let lastErr: unknown;
   for (let i = 0; i < attempts; i++) {
     try {
@@ -63,7 +72,8 @@ async function fetchGsc(): Promise<{
 } | null> {
   const lk = process.env.LOVABLE_API_KEY;
   const ck = process.env.GOOGLE_SEARCH_CONSOLE_API_KEY;
-  if (!lk || !ck) return { rows: [], totals: { clicks: 0, impressions: 0 }, status: "missing-secret" };
+  if (!lk || !ck)
+    return { rows: [], totals: { clicks: 0, impressions: 0 }, status: "missing-secret" };
   try {
     const end = new Date().toISOString().slice(0, 10);
     const start = new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10);
@@ -77,12 +87,31 @@ async function fetchGsc(): Promise<{
       },
       body: JSON.stringify({ startDate: start, endDate: end, dimensions: ["page"], rowLimit: 200 }),
     });
-    if (r.status === 429) return { rows: [], totals: { clicks: 0, impressions: 0 }, status: "rate-limited", error: "GSC rate limit (429)" };
+    if (r.status === 429)
+      return {
+        rows: [],
+        totals: { clicks: 0, impressions: 0 },
+        status: "rate-limited",
+        error: "GSC rate limit (429)",
+      };
     if (!r.ok) {
       const body = await r.text().catch(() => "");
-      return { rows: [], totals: { clicks: 0, impressions: 0 }, status: "error", error: `HTTP ${r.status}: ${body.slice(0, 200)}` };
+      return {
+        rows: [],
+        totals: { clicks: 0, impressions: 0 },
+        status: "error",
+        error: `HTTP ${r.status}: ${body.slice(0, 200)}`,
+      };
     }
-    const j = (await r.json()) as { rows?: Array<{ keys: string[]; clicks: number; impressions: number; ctr: number; position: number }> };
+    const j = (await r.json()) as {
+      rows?: Array<{
+        keys: string[];
+        clicks: number;
+        impressions: number;
+        ctr: number;
+        position: number;
+      }>;
+    };
     const rows: GscRow[] = (j.rows ?? []).map((row) => ({
       page: row.keys[0],
       clicks: row.clicks,
@@ -106,12 +135,19 @@ async function scanThinPages(paths: string[]): Promise<ThinPage[]> {
   await Promise.all(
     limited.map(async (p) => {
       try {
-        const r = await fetch(`${SITEMAP_BASE_URL}${p}`, { headers: { "User-Agent": "ILWIR-SEO-Bot/1.0" } });
+        const r = await fetch(`${SITEMAP_BASE_URL}${p}`, {
+          headers: { "User-Agent": "ILWIR-SEO-Bot/1.0" },
+        });
         if (!r.ok) return;
         const html = await r.text();
-        const descMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i);
+        const descMatch = html.match(
+          /<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i,
+        );
         const desc = descMatch?.[1] ?? "";
-        const body = html.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, " ");
+        const body = html
+          .replace(/<script[\s\S]*?<\/script>/gi, "")
+          .replace(/<style[\s\S]*?<\/style>/gi, "")
+          .replace(/<[^>]+>/g, " ");
         const words = body.trim().split(/\s+/).filter(Boolean).length;
         if (desc.length < 80 || words < 300) {
           out.push({
@@ -131,7 +167,10 @@ async function scanThinPages(paths: string[]): Promise<ThinPage[]> {
 
 export const getSeoInsights = createServerFn({ method: "GET" }).handler(async () => {
   const [clubs, sessions] = await Promise.all([
-    supabaseAdmin.from("clubs").select("slug", { count: "exact", head: true }).eq("is_public", true),
+    supabaseAdmin
+      .from("clubs")
+      .select("slug", { count: "exact", head: true })
+      .eq("is_public", true),
     supabaseAdmin
       .from("sessions")
       .select("id", { count: "exact", head: true })
@@ -168,19 +207,27 @@ export const getSeoInsights = createServerFn({ method: "GET" }).handler(async ()
   const cityMap = new Map<string, Agg>();
   for (const row of gsc?.rows ?? []) {
     let path = "";
-    try { path = new URL(row.page).pathname; } catch { continue; }
+    try {
+      path = new URL(row.page).pathname;
+    } catch {
+      continue;
+    }
     const newHub = path.match(/^\/sports\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/);
     const legacy = path.match(/^\/([a-z]+)-([a-z-]+)$/);
     const sport = newHub?.[1] ?? legacy?.[1];
     const city = newHub?.[2] ?? legacy?.[2];
     if (sport) {
       const a = sportMap.get(sport) ?? { impressions: 0, clicks: 0, pages: 0 };
-      a.impressions += row.impressions; a.clicks += row.clicks; a.pages++;
+      a.impressions += row.impressions;
+      a.clicks += row.clicks;
+      a.pages++;
       sportMap.set(sport, a);
     }
     if (city) {
       const a = cityMap.get(city) ?? { impressions: 0, clicks: 0, pages: 0 };
-      a.impressions += row.impressions; a.clicks += row.clicks; a.pages++;
+      a.impressions += row.impressions;
+      a.clicks += row.clicks;
+      a.pages++;
       cityMap.set(city, a);
     }
   }
@@ -216,10 +263,22 @@ async function detectOrphans(paths: string[]): Promise<string[]> {
   // We treat any path that appears in our nav/footer/related-content
   // source set as linked. Conservative — flag only obvious gaps.
   const LINKED_PATHS = new Set<string>([
-    "/", "/discover", "/clubs", "/tournaments", "/blog", "/markets", "/play",
-    "/host", "/sessions/map", "/login", "/elite",
-    "/guidelines", "/privacy", "/terms",
-    "/sports-malaysia", "/sports-app-malaysia",
+    "/",
+    "/discover",
+    "/clubs",
+    "/tournaments",
+    "/blog",
+    "/markets",
+    "/play",
+    "/host",
+    "/sessions/map",
+    "/login",
+    "/elite",
+    "/guidelines",
+    "/privacy",
+    "/terms",
+    "/sports-malaysia",
+    "/sports-app-malaysia",
     ...paths, // hubs link to each other via RelatedContent
   ]);
   return paths.filter((p) => !LINKED_PATHS.has(p));
@@ -271,13 +330,15 @@ function SeoInsightsPage() {
     rows.push(`summary,gsc_status,${data.gsc?.status ?? "n/a"}`);
     rows.push("");
     rows.push("section,url,reason,word_count,description_length");
-    for (const t of data.thin) rows.push(["thin", t.url, t.reason, t.wordCount, t.descriptionLength].map(esc).join(","));
+    for (const t of data.thin)
+      rows.push(["thin", t.url, t.reason, t.wordCount, t.descriptionLength].map(esc).join(","));
     rows.push("");
     rows.push("section,url");
     for (const o of data.orphan) rows.push(`orphan,${esc(o)}`);
     rows.push("");
     rows.push("section,page,impressions,clicks,ctr,position");
-    for (const r of data.gsc?.rows ?? []) rows.push(["gsc", r.page, r.impressions, r.clicks, r.ctr, r.position].map(esc).join(","));
+    for (const r of data.gsc?.rows ?? [])
+      rows.push(["gsc", r.page, r.impressions, r.clicks, r.ctr, r.position].map(esc).join(","));
     const blob = new Blob(["\ufeff", rows.join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -296,7 +357,8 @@ function SeoInsightsPage() {
         <div>
           <h1 className="font-display text-3xl font-bold text-pearl">SEO Insights</h1>
           <p className="mt-1 text-sm text-mist">
-            Sitemap coverage, hub routes, content freshness. Live GSC impressions/clicks when the Search Console connector is linked.
+            Sitemap coverage, hub routes, content freshness. Live GSC impressions/clicks when the
+            Search Console connector is linked.
           </p>
         </div>
         <div className="flex gap-2">
@@ -327,13 +389,17 @@ function SeoInsightsPage() {
         error={error}
         onReload={() => void refetch()}
         requestParams={{ trendRange, endpoint: "getSeoInsights" }}
-        responseSummary={data ? {
-          totalSitemapUrls: data.totalSitemapUrls,
-          publicClubs: data.publicClubs,
-          upcomingPublicSessions: data.upcomingPublicSessions,
-          gscStatus: data.gsc?.status ?? null,
-          gscRows: data.gsc?.rows.length ?? 0,
-        } : null}
+        responseSummary={
+          data
+            ? {
+                totalSitemapUrls: data.totalSitemapUrls,
+                publicClubs: data.publicClubs,
+                upcomingPublicSessions: data.upcomingPublicSessions,
+                gscStatus: data.gsc?.status ?? null,
+                gscRows: data.gsc?.rows.length ?? 0,
+              }
+            : null
+        }
       />
 
       {!isLoading && data && (
@@ -362,7 +428,9 @@ function SeoInsightsPage() {
                     key={n}
                     onClick={() => setTrendRange(n as 7 | 28 | 90)}
                     className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.15em] ${
-                      trendRange === n ? "bg-gold/20 text-gold" : "bg-white/5 text-mist hover:bg-white/10"
+                      trendRange === n
+                        ? "bg-gold/20 text-gold"
+                        : "bg-white/5 text-mist hover:bg-white/10"
                     }`}
                   >
                     {n}d
@@ -373,13 +441,25 @@ function SeoInsightsPage() {
             {trend.isLoading ? (
               <p className="text-sm text-mist">Loading trend…</p>
             ) : (trend.data?.snapshots ?? 0) === 0 ? (
-              <p className="text-sm text-mist">No daily snapshots yet. The daily cron populates these.</p>
+              <p className="text-sm text-mist">
+                No daily snapshots yet. The daily cron populates these.
+              </p>
             ) : (
               <div className="grid gap-4 md:grid-cols-4">
-                <Stat label={`Impressions (${trendRange}d)`} value={trend.data!.totals.impressions} />
+                <Stat
+                  label={`Impressions (${trendRange}d)`}
+                  value={trend.data!.totals.impressions}
+                />
                 <Stat label={`Clicks (${trendRange}d)`} value={trend.data!.totals.clicks} />
-                <Stat label="Avg CTR" value={Math.round(trend.data!.averages.ctr * 1000) / 10} suffix="%" />
-                <Stat label="Avg position" value={Math.round(trend.data!.averages.position * 10) / 10} />
+                <Stat
+                  label="Avg CTR"
+                  value={Math.round(trend.data!.averages.ctr * 1000) / 10}
+                  suffix="%"
+                />
+                <Stat
+                  label="Avg position"
+                  value={Math.round(trend.data!.averages.position * 10) / 10}
+                />
               </div>
             )}
           </section>
@@ -398,20 +478,28 @@ function SeoInsightsPage() {
 
           {data.gsc?.status !== "ok" && (
             <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-              GSC: {data.gsc?.status === "missing-secret"
+              GSC:{" "}
+              {data.gsc?.status === "missing-secret"
                 ? "Connect the Google Search Console connector to populate impressions and clicks."
                 : data.gsc?.status === "rate-limited"
-                ? "Search Console rate-limited the request. Try Re-sync in a minute."
-                : `Search Console request failed (${data.gsc?.error ?? "unknown"}).`}
+                  ? "Search Console rate-limited the request. Try Re-sync in a minute."
+                  : `Search Console request failed (${data.gsc?.error ?? "unknown"}).`}
             </p>
           )}
 
           {data.hubGsc.length > 0 && (
             <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
-              <h2 className="mb-3 font-display text-lg font-semibold text-pearl">Hub performance (GSC, 28d)</h2>
+              <h2 className="mb-3 font-display text-lg font-semibold text-pearl">
+                Hub performance (GSC, 28d)
+              </h2>
               <table className="w-full text-sm text-mist">
                 <thead className="text-[10px] uppercase tracking-[0.15em] text-mist/70">
-                  <tr><th className="text-left">Page</th><th className="text-right">Impr.</th><th className="text-right">Clicks</th><th className="text-right">CTR</th></tr>
+                  <tr>
+                    <th className="text-left">Page</th>
+                    <th className="text-right">Impr.</th>
+                    <th className="text-right">Clicks</th>
+                    <th className="text-right">CTR</th>
+                  </tr>
                 </thead>
                 <tbody>
                   {data.hubGsc.map((r) => (
@@ -429,12 +517,23 @@ function SeoInsightsPage() {
 
           {(data.gsc?.rows.length ?? 0) > 0 && (
             <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
-              <h2 className="mb-3 font-display text-lg font-semibold text-pearl">Top landing pages (GSC, 28d)</h2>
+              <h2 className="mb-3 font-display text-lg font-semibold text-pearl">
+                Top landing pages (GSC, 28d)
+              </h2>
               <ul className="space-y-1 text-sm text-mist">
                 {data.gsc!.rows.slice(0, 10).map((r) => (
                   <li key={r.page} className="flex justify-between gap-3">
-                    <a href={r.page} className="truncate text-gold hover:underline" target="_blank" rel="noreferrer">{new URL(r.page).pathname}</a>
-                    <span className="shrink-0">{r.clicks} clicks · {r.impressions} impr.</span>
+                    <a
+                      href={r.page}
+                      className="truncate text-gold hover:underline"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {new URL(r.page).pathname}
+                    </a>
+                    <span className="shrink-0">
+                      {r.clicks} clicks · {r.impressions} impr.
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -442,26 +541,44 @@ function SeoInsightsPage() {
           )}
 
           <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
-            <h2 className="mb-3 font-display text-lg font-semibold text-pearl">Sport & City Hubs ({data.hubs.length})</h2>
+            <h2 className="mb-3 font-display text-lg font-semibold text-pearl">
+              Sport & City Hubs ({data.hubs.length})
+            </h2>
             <ul className="grid gap-1 text-sm text-mist md:grid-cols-2">
               {data.hubs.map((p) => (
                 <li key={p}>
-                  <a className="text-gold hover:underline" href={p} target="_blank" rel="noreferrer">{p}</a>
+                  <a
+                    className="text-gold hover:underline"
+                    href={p}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {p}
+                  </a>
                 </li>
               ))}
             </ul>
           </section>
 
           <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
-            <h2 className="mb-3 font-display text-lg font-semibold text-pearl">Thin pages ({data.thin.length})</h2>
+            <h2 className="mb-3 font-display text-lg font-semibold text-pearl">
+              Thin pages ({data.thin.length})
+            </h2>
             {data.thin.length === 0 ? (
               <p className="text-sm text-mist">No thin pages detected in the last scan.</p>
             ) : (
               <ul className="space-y-1 text-sm text-mist">
                 {data.thin.map((t) => (
-                  <li key={t.url} className="flex flex-wrap items-baseline justify-between gap-3 border-t border-white/5 py-1.5">
-                    <a className="text-gold hover:underline" href={t.url}>{t.url}</a>
-                    <span className="text-xs text-mist/80">{t.reason} · {t.wordCount}w · meta {t.descriptionLength}c</span>
+                  <li
+                    key={t.url}
+                    className="flex flex-wrap items-baseline justify-between gap-3 border-t border-white/5 py-1.5"
+                  >
+                    <a className="text-gold hover:underline" href={t.url}>
+                      {t.url}
+                    </a>
+                    <span className="text-xs text-mist/80">
+                      {t.reason} · {t.wordCount}w · meta {t.descriptionLength}c
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -469,13 +586,19 @@ function SeoInsightsPage() {
           </section>
 
           <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
-            <h2 className="mb-3 font-display text-lg font-semibold text-pearl">Orphan pages ({data.orphan.length})</h2>
+            <h2 className="mb-3 font-display text-lg font-semibold text-pearl">
+              Orphan pages ({data.orphan.length})
+            </h2>
             {data.orphan.length === 0 ? (
               <p className="text-sm text-mist">All sitemap hubs are linked.</p>
             ) : (
               <ul className="space-y-1 text-sm text-mist">
                 {data.orphan.map((u) => (
-                  <li key={u}><a className="text-gold hover:underline" href={u}>{u}</a></li>
+                  <li key={u}>
+                    <a className="text-gold hover:underline" href={u}>
+                      {u}
+                    </a>
+                  </li>
                 ))}
               </ul>
             )}
@@ -483,7 +606,9 @@ function SeoInsightsPage() {
 
           <UrlInspectionPanel />
 
-          <p className="text-xs text-mist/70">Last refreshed {new Date(data.generatedAt).toLocaleString()}</p>
+          <p className="text-xs text-mist/70">
+            Last refreshed {new Date(data.generatedAt).toLocaleString()}
+          </p>
         </>
       )}
     </div>
@@ -495,13 +620,20 @@ function Stat({ label, value, suffix }: { label: string; value: number; suffix?:
     <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
       <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-mist">{label}</p>
       <p className="mt-1 font-display text-3xl font-bold text-pearl">
-        {value.toLocaleString()}{suffix ?? ""}
+        {value.toLocaleString()}
+        {suffix ?? ""}
       </p>
     </div>
   );
 }
 
-function Breakdown({ title, rows }: { title: string; rows: Array<{ key: string; impressions: number; clicks: number; pages: number }> }) {
+function Breakdown({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: Array<{ key: string; impressions: number; clicks: number; pages: number }>;
+}) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
       <h2 className="mb-3 font-display text-lg font-semibold text-pearl">{title}</h2>
@@ -510,7 +642,12 @@ function Breakdown({ title, rows }: { title: string; rows: Array<{ key: string; 
       ) : (
         <table className="w-full text-sm text-mist">
           <thead className="text-[10px] uppercase tracking-[0.15em] text-mist/70">
-            <tr><th className="text-left">Slug</th><th className="text-right">Impr.</th><th className="text-right">Clicks</th><th className="text-right">Pages</th></tr>
+            <tr>
+              <th className="text-left">Slug</th>
+              <th className="text-right">Impr.</th>
+              <th className="text-right">Clicks</th>
+              <th className="text-right">Pages</th>
+            </tr>
           </thead>
           <tbody>
             {rows.slice(0, 12).map((r) => (
@@ -536,14 +673,21 @@ function UrlInspectionPanel() {
 
   const run = async () => {
     setBusy(true);
-    try { setResult(await inspect({ data: { url } })); }
-    catch (e) { setResult({ ok: false, status: "error", error: e instanceof Error ? e.message : String(e) }); }
-    finally { setBusy(false); }
+    try {
+      setResult(await inspect({ data: { url } }));
+    } catch (e) {
+      setResult({ ok: false, status: "error", error: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const verdict = result?.indexStatus && typeof result.indexStatus === "object" && !Array.isArray(result.indexStatus)
-    ? String((result.indexStatus as Record<string, unknown>).verdict ?? "UNKNOWN")
-    : null;
+  const verdict =
+    result?.indexStatus &&
+    typeof result.indexStatus === "object" &&
+    !Array.isArray(result.indexStatus)
+      ? String((result.indexStatus as Record<string, unknown>).verdict ?? "UNKNOWN")
+      : null;
   const pass = verdict === "PASS";
 
   const reportLinks = [
@@ -575,28 +719,53 @@ function UrlInspectionPanel() {
         </button>
       </div>
       {result && (
-        <div className={`rounded-xl border p-3 text-xs ${pass ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" : "border-amber-500/30 bg-amber-500/10 text-amber-200"}`}>
+        <div
+          className={`rounded-xl border p-3 text-xs ${pass ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" : "border-amber-500/30 bg-amber-500/10 text-amber-200"}`}
+        >
           {result.status !== "ok" ? (
             <p>Failed: {result.error}</p>
           ) : (
             <>
               <p className="mb-2 font-semibold">Verdict: {verdict ?? "n/a"}</p>
               <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-[10px] text-pearl/80">
-{JSON.stringify({ indexStatus: result.indexStatus, mobileUsability: result.mobileUsability, richResults: result.richResults }, null, 2)}
+                {JSON.stringify(
+                  {
+                    indexStatus: result.indexStatus,
+                    mobileUsability: result.mobileUsability,
+                    richResults: result.richResults,
+                  },
+                  null,
+                  2,
+                )}
               </pre>
               {result.inspectionUrl && (
-                <a className="mt-2 inline-block text-gold hover:underline" href={result.inspectionUrl} target="_blank" rel="noreferrer">Open in Search Console →</a>
+                <a
+                  className="mt-2 inline-block text-gold hover:underline"
+                  href={result.inspectionUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open in Search Console →
+                </a>
               )}
             </>
           )}
         </div>
       )}
       <div>
-        <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">CI Reports</h3>
+        <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
+          CI Reports
+        </h3>
         <div className="flex flex-wrap gap-2">
           {reportLinks.map((l) => (
-            <a key={l.href} href={l.href} target="_blank" rel="noreferrer" download
-              className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-pearl hover:bg-white/10">
+            <a
+              key={l.href}
+              href={l.href}
+              target="_blank"
+              rel="noreferrer"
+              download
+              className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-pearl hover:bg-white/10"
+            >
               ⬇ {l.label}
             </a>
           ))}
@@ -618,9 +787,18 @@ function InsightsOnboarding({ itemCount }: { itemCount: number }) {
           title="SEO Insights is quiet — let's wake it up"
           description="This tab summarises sitemap coverage, hub URLs and Google Search Console performance. Walk through these steps to get signal flowing."
           steps={[
-            { title: "Publish at least one Sport × City hub", body: "Use SEO Articles → + New article to create your first hub. Each published article adds a URL to the sitemap." },
-            { title: "Connect Google Search Console", body: "Add the GSC connector so impressions, clicks, CTR and position can be pulled." },
-            { title: "Re-sync this tab", body: "Once a hub is live, click Re-sync now — the table fills with hub URLs and the first GSC numbers appear within 24h of indexing." },
+            {
+              title: "Publish at least one Sport × City hub",
+              body: "Use SEO Articles → + New article to create your first hub. Each published article adds a URL to the sitemap.",
+            },
+            {
+              title: "Connect Google Search Console",
+              body: "Add the GSC connector so impressions, clicks, CTR and position can be pulled.",
+            },
+            {
+              title: "Re-sync this tab",
+              body: "Once a hub is live, click Re-sync now — the table fills with hub URLs and the first GSC numbers appear within 24h of indexing.",
+            },
           ]}
           actions={[
             { label: "Create first article", href: "/admin/articles", primary: true },

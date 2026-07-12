@@ -32,11 +32,7 @@ async function isStaff(supabase: any, userId: string): Promise<boolean> {
  * message when the caller lacks the required permission. Friendly text is
  * surfaced to the client toast.
  */
-async function assertPermission(
-  supabase: any,
-  userId: string,
-  required: keyof StaffPermissions,
-) {
+async function assertPermission(supabase: any, userId: string, required: keyof StaffPermissions) {
   const { isAdmin, isModerator } = await getRoles(supabase, userId);
   const perms = derivePermissions(isAdmin, isModerator);
   if (!perms[required]) {
@@ -106,9 +102,7 @@ export const getStaffUserDetail = createServerFn({ method: "POST" })
 
 export const getStaffLeagueDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { leagueId: string }) =>
-    z.object({ leagueId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { leagueId: string }) => z.object({ leagueId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     if (!(await isStaff(supabase, userId))) return null;
@@ -131,9 +125,7 @@ export const getStaffLeagueDetail = createServerFn({ method: "POST" })
       entries = (regs ?? []).length;
       const isPaid = (r: any) =>
         r.status === "approved" || r.status === "active" || !!r.payment_ref;
-      const paidIds = new Set(
-        (regs ?? []).filter(isPaid).map((r: any) => r.season_id),
-      );
+      const paidIds = new Set((regs ?? []).filter(isPaid).map((r: any) => r.season_id));
       revenueCents = (seasons ?? []).reduce((sum: number, s: any) => {
         const paidInSeason = (regs ?? []).filter(
           (r: any) => r.season_id === s.id && isPaid(r),
@@ -178,15 +170,14 @@ export const voidFlexMatch = createServerFn({ method: "POST" })
 
     // Best-effort: reverse rating history rows + recompute standings via RPC if available.
     try {
-      await supabaseAdmin
-        .from("flex_rating_history")
-        .delete()
-        .eq("match_id", data.matchId);
+      await supabaseAdmin.from("flex_rating_history").delete().eq("match_id", data.matchId);
     } catch (e) {
       console.warn("[voidFlexMatch] rating reverse failed", e);
     }
     try {
-      await (supabaseAdmin.rpc as any)("recompute_flex_standings", { _league_id: (before as any).league_id });
+      await (supabaseAdmin.rpc as any)("recompute_flex_standings", {
+        _league_id: (before as any).league_id,
+      });
     } catch {
       /* recompute RPC optional */
     }
@@ -267,9 +258,7 @@ export const forceConfirmFlexMatch = createServerFn({ method: "POST" })
 
 export const getStaffOrderDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { orderId: string }) =>
-    z.object({ orderId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { orderId: string }) => z.object({ orderId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     if (!(await isStaff(supabase, userId))) return null;
@@ -320,7 +309,10 @@ export const initiateOrderRefund = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: before } = await supabaseAdmin
-      .from("orders").select("*").eq("id", data.orderId).maybeSingle();
+      .from("orders")
+      .select("*")
+      .eq("id", data.orderId)
+      .maybeSingle();
     if (!before) throw new Error("Order not found");
 
     // Mark as pending_refund — the actual HitPay refund call is delegated to
@@ -333,7 +325,10 @@ export const initiateOrderRefund = createServerFn({ method: "POST" })
     if (error) throw error;
 
     const { data: after } = await supabaseAdmin
-      .from("orders").select("*").eq("id", data.orderId).maybeSingle();
+      .from("orders")
+      .select("*")
+      .eq("id", data.orderId)
+      .maybeSingle();
 
     try {
       const { writeAdminAudit } = await import("@/lib/admin-audit.server");
@@ -357,9 +352,7 @@ export const initiateOrderRefund = createServerFn({ method: "POST" })
 
 export const getStaffSessionDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { sessionId: string }) =>
-    z.object({ sessionId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { sessionId: string }) => z.object({ sessionId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     if (!(await isStaff(supabase, userId))) return null;
@@ -450,7 +443,10 @@ export const cancelStaffSession = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: before } = await supabaseAdmin
-      .from("sessions").select("*").eq("id", data.sessionId).maybeSingle();
+      .from("sessions")
+      .select("*")
+      .eq("id", data.sessionId)
+      .maybeSingle();
     if (!before) throw new Error("Session not found");
 
     const { error } = await supabaseAdmin
@@ -481,7 +477,10 @@ export const cancelStaffSession = createServerFn({ method: "POST" })
     }
 
     const { data: after } = await supabaseAdmin
-      .from("sessions").select("*").eq("id", data.sessionId).maybeSingle();
+      .from("sessions")
+      .select("*")
+      .eq("id", data.sessionId)
+      .maybeSingle();
 
     try {
       const { writeAdminAudit } = await import("@/lib/admin-audit.server");
@@ -504,11 +503,13 @@ export const cancelStaffSession = createServerFn({ method: "POST" })
 export const kickStaffSessionParticipant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { sessionId: string; participantId: string; reason: string }) =>
-    z.object({
-      sessionId: z.string().uuid(),
-      participantId: z.string().uuid(),
-      reason: z.string().min(3).max(500),
-    }).parse(d),
+    z
+      .object({
+        sessionId: z.string().uuid(),
+        participantId: z.string().uuid(),
+        reason: z.string().min(3).max(500),
+      })
+      .parse(d),
   )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
@@ -550,9 +551,7 @@ export const kickStaffSessionParticipant = createServerFn({ method: "POST" })
 
 export const getStaffClubDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { clubId: string }) =>
-    z.object({ clubId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { clubId: string }) => z.object({ clubId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     if (!(await isStaff(supabase, userId))) return null;
@@ -560,7 +559,9 @@ export const getStaffClubDetail = createServerFn({ method: "POST" })
 
     const { data: club } = await supabaseAdmin
       .from("clubs")
-      .select("id, name, slug, owner_id, member_count, featured, is_public, created_at, suspended, suspended_at, suspended_reason")
+      .select(
+        "id, name, slug, owner_id, member_count, featured, is_public, created_at, suspended, suspended_at, suspended_reason",
+      )
       .eq("id", data.clubId)
       .maybeSingle();
     if (!club) return null;
@@ -620,7 +621,10 @@ export const featureStaffClub = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: before } = await supabaseAdmin
-      .from("clubs").select("*").eq("id", data.clubId).maybeSingle();
+      .from("clubs")
+      .select("*")
+      .eq("id", data.clubId)
+      .maybeSingle();
     if (!before) throw new Error("Club not found");
 
     const { error } = await supabaseAdmin
@@ -630,7 +634,10 @@ export const featureStaffClub = createServerFn({ method: "POST" })
     if (error) throw error;
 
     const { data: after } = await supabaseAdmin
-      .from("clubs").select("*").eq("id", data.clubId).maybeSingle();
+      .from("clubs")
+      .select("*")
+      .eq("id", data.clubId)
+      .maybeSingle();
 
     try {
       const { writeAdminAudit } = await import("@/lib/admin-audit.server");
@@ -653,11 +660,13 @@ export const featureStaffClub = createServerFn({ method: "POST" })
 export const suspendStaffClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { clubId: string; suspended: boolean; reason: string }) =>
-    z.object({
-      clubId: z.string().uuid(),
-      suspended: z.boolean(),
-      reason: z.string().min(3).max(500),
-    }).parse(d),
+    z
+      .object({
+        clubId: z.string().uuid(),
+        suspended: z.boolean(),
+        reason: z.string().min(3).max(500),
+      })
+      .parse(d),
   )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
@@ -665,7 +674,10 @@ export const suspendStaffClub = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: before } = await supabaseAdmin
-      .from("clubs").select("*").eq("id", data.clubId).maybeSingle();
+      .from("clubs")
+      .select("*")
+      .eq("id", data.clubId)
+      .maybeSingle();
     if (!before) throw new Error("Club not found");
 
     const patch: any = data.suspended
@@ -682,14 +694,14 @@ export const suspendStaffClub = createServerFn({ method: "POST" })
           suspended_by: null,
         };
 
-    const { error } = await supabaseAdmin
-      .from("clubs")
-      .update(patch)
-      .eq("id", data.clubId);
+    const { error } = await supabaseAdmin.from("clubs").update(patch).eq("id", data.clubId);
     if (error) throw error;
 
     const { data: after } = await supabaseAdmin
-      .from("clubs").select("*").eq("id", data.clubId).maybeSingle();
+      .from("clubs")
+      .select("*")
+      .eq("id", data.clubId)
+      .maybeSingle();
 
     try {
       const { writeAdminAudit } = await import("@/lib/admin-audit.server");
@@ -712,11 +724,13 @@ export const suspendStaffClub = createServerFn({ method: "POST" })
 export const transferStaffClubOwnership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { clubId: string; newOwnerId: string; reason: string }) =>
-    z.object({
-      clubId: z.string().uuid(),
-      newOwnerId: z.string().uuid(),
-      reason: z.string().min(3).max(500),
-    }).parse(d),
+    z
+      .object({
+        clubId: z.string().uuid(),
+        newOwnerId: z.string().uuid(),
+        reason: z.string().min(3).max(500),
+      })
+      .parse(d),
   )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
@@ -724,7 +738,10 @@ export const transferStaffClubOwnership = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: before } = await supabaseAdmin
-      .from("clubs").select("*").eq("id", data.clubId).maybeSingle();
+      .from("clubs")
+      .select("*")
+      .eq("id", data.clubId)
+      .maybeSingle();
     if (!before) throw new Error("Club not found");
 
     // Verify the new owner exists.
@@ -742,7 +759,10 @@ export const transferStaffClubOwnership = createServerFn({ method: "POST" })
     if (error) throw error;
 
     const { data: after } = await supabaseAdmin
-      .from("clubs").select("*").eq("id", data.clubId).maybeSingle();
+      .from("clubs")
+      .select("*")
+      .eq("id", data.clubId)
+      .maybeSingle();
 
     try {
       const { writeAdminAudit } = await import("@/lib/admin-audit.server");

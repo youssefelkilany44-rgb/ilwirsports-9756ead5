@@ -68,10 +68,7 @@ describe("route typing smoke", () => {
   });
 
   it("route tree exposes critical route ids", () => {
-    const src = readFileSync(
-      resolve(__dirname, "..", "routeTree.gen.ts"),
-      "utf8",
-    );
+    const src = readFileSync(resolve(__dirname, "..", "routeTree.gen.ts"), "utf8");
     for (const id of [
       "/_tabs/sessions",
       "/_tabs/profile",

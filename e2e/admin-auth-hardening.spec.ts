@@ -38,7 +38,7 @@ async function instrumentNav(page: Page) {
       const u = f.url();
       seenUrls.push(u);
       // Print the chain live so it shows up in `playwright test` output.
-      // eslint-disable-next-line no-console
+
       console.log(`[nav] ${u}`);
     }
   });
@@ -47,7 +47,7 @@ async function instrumentNav(page: Page) {
     const t = msg.text();
     if (t.startsWith("[redirect]") || t.startsWith("[nav]")) {
       consoleLines.push(t);
-      // eslint-disable-next-line no-console
+
       console.log(`[page-console] ${t}`);
     }
   });
@@ -80,15 +80,12 @@ test.describe("admin auth — hardening (hard refresh + post-hydration)", () => 
       await page.goto(path, { waitUntil: "domcontentloaded" });
       await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
       // Settle any client-side redirect.
-      await page
-        .waitForURL(/\/admin\/login|\/admin\/?$/, { timeout: 5_000 })
-        .catch(() => {});
+      await page.waitForURL(/\/admin\/login|\/admin\/?$/, { timeout: 5_000 }).catch(() => {});
 
       const final = new URL(page.url()).pathname;
-      expect(
-        neverLanded(seenUrls),
-        `bounced through /login. chain=${seenUrls.join(" → ")}`,
-      ).toBe(true);
+      expect(neverLanded(seenUrls), `bounced through /login. chain=${seenUrls.join(" → ")}`).toBe(
+        true,
+      );
       // Must end on /admin/login (for protected admin paths) or the path
       // itself (for /admin/login). Never on /login.
       expect(final).not.toMatch(/^\/login(\/|$)/);
@@ -96,9 +93,7 @@ test.describe("admin auth — hardening (hard refresh + post-hydration)", () => 
     });
   }
 
-  test("post-hydration client nav between admin routes never reaches /login", async ({
-    page,
-  }) => {
+  test("post-hydration client nav between admin routes never reaches /login", async ({ page }) => {
     const { seenUrls } = await instrumentNav(page);
 
     // Land on /admin/login (the only public admin surface).
@@ -126,14 +121,12 @@ test.describe("admin auth — hardening (hard refresh + post-hydration)", () => 
     ).toBe(true);
   });
 
-  test("redirect chain trace for /admin, /admin/login, /admin/support", async ({
-    page,
-  }) => {
+  test("redirect chain trace for /admin, /admin/login, /admin/support", async ({ page }) => {
     for (const path of ["/admin", "/admin/login", "/admin/support"]) {
       const { seenUrls } = await instrumentNav(page);
       await page.goto(path, { waitUntil: "domcontentloaded" });
       await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
-      // eslint-disable-next-line no-console
+
       console.log(`[chain] ${path} -> ${seenUrls.map((u) => new URL(u).pathname).join(" → ")}`);
       expect(neverLanded(seenUrls)).toBe(true);
     }

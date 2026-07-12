@@ -112,8 +112,7 @@ export const Route = createFileRoute("/admin/users")({
     const userId = isValidUuid(rawUserId) ? rawUserId : undefined;
     // Sheet is meaningless without a valid userId — sanitized out.
     const rawSheet = typeof s.sheet === "string" ? s.sheet : "";
-    const sheet: PccSheet | undefined =
-      userId && isValidPccSheet(rawSheet) ? rawSheet : undefined;
+    const sheet: PccSheet | undefined = userId && isValidPccSheet(rawSheet) ? rawSheet : undefined;
     const cityParam =
       typeof s.city === "string" && s.city.length <= CITY_MAX
         ? s.city.trim() || undefined
@@ -121,9 +120,7 @@ export const Route = createFileRoute("/admin/users")({
     const qParam =
       typeof s.q === "string" && s.q.length <= Q_MAX ? s.q.trim() || undefined : undefined;
     const signupSince =
-      typeof s.signupSince === "string" && DATE_RE.test(s.signupSince)
-        ? s.signupSince
-        : undefined;
+      typeof s.signupSince === "string" && DATE_RE.test(s.signupSince) ? s.signupSince : undefined;
     const suspendedOnly = s.suspendedOnly === true || s.suspendedOnly === "true" || undefined;
     const includeInternalTest =
       s.includeInternalTest === true || s.includeInternalTest === "true" || undefined;
@@ -180,7 +177,9 @@ function PlayerCommandCenterPage() {
   // Local mirrors ONLY for the typing UX of text inputs. Committed to URL
   // state on submit/blur/change so refresh + back/forward restore the view.
   const [searchInput, setSearchInput] = useState(search.q ?? "");
-  React.useEffect(() => { setSearchInput(search.q ?? ""); }, [search.q]);
+  React.useEffect(() => {
+    setSearchInput(search.q ?? "");
+  }, [search.q]);
 
   const city = search.city ?? "";
   const signupSince = search.signupSince ?? "";
@@ -200,13 +199,15 @@ function PlayerCommandCenterPage() {
   const setCity = (v: string) =>
     patchSearch({ city: v.trim() ? v.trim().slice(0, 60) : undefined, page: undefined });
   const setSignupSince = (v: string) =>
-    patchSearch({ signupSince: v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined, page: undefined });
+    patchSearch({
+      signupSince: v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined,
+      page: undefined,
+    });
   const setSuspendedOnly = (v: boolean) =>
     patchSearch({ suspendedOnly: v ? true : undefined, page: undefined });
   const setIncludeInternalTest = (v: boolean) =>
     patchSearch({ includeInternalTest: v ? true : undefined });
-  const setKindFilter = (v: string) =>
-    patchSearch({ kind: v || undefined, page: undefined });
+  const setKindFilter = (v: string) => patchSearch({ kind: v || undefined, page: undefined });
   const setPage = (updater: number | ((p: number) => number)) => {
     const next = typeof updater === "function" ? updater(page) : updater;
     patchSearch({ page: next > 0 ? next : undefined });
@@ -357,21 +358,21 @@ function PlayerCommandCenterPage() {
       needs_classification: "Needs classification",
     };
     return (
-      <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${map[k] ?? "bg-emerald-950/40 text-emerald-300/60"}`}>
+      <span
+        className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${map[k] ?? "bg-emerald-950/40 text-emerald-300/60"}`}
+      >
         {label[k] ?? "Unclassified"}
       </span>
     );
   };
 
-
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 md:px-8">
       <div>
-        <h1 className="font-display text-2xl font-bold text-emerald-50">
-          Player Command Center
-        </h1>
+        <h1 className="font-display text-2xl font-bold text-emerald-50">Player Command Center</h1>
         <p className="mt-1 text-sm text-emerald-200/70">
-          Know every player, support them in context, protect the community, and grow ILWIR with real data.
+          Know every player, support them in context, protect the community, and grow ILWIR with
+          real data.
         </p>
       </div>
 
@@ -390,16 +391,28 @@ function PlayerCommandCenterPage() {
 
       <Tabs value={search.tab} onValueChange={(v) => setTab(v as PccTab)} className="space-y-4">
         <TabsList className="bg-emerald-950/40 border border-emerald-900/40">
-          <TabsTrigger value="directory" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+          <TabsTrigger
+            value="directory"
+            className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50"
+          >
             <ListIcon className="mr-1.5 h-3.5 w-3.5" /> Directory
           </TabsTrigger>
-          <TabsTrigger value="live" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+          <TabsTrigger
+            value="live"
+            className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50"
+          >
             <Radio className="mr-1.5 h-3.5 w-3.5" /> Live
           </TabsTrigger>
-          <TabsTrigger value="atlas" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+          <TabsTrigger
+            value="atlas"
+            className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50"
+          >
             <GlobeIcon className="mr-1.5 h-3.5 w-3.5" /> Growth Atlas
           </TabsTrigger>
-          <TabsTrigger value="insights" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+          <TabsTrigger
+            value="insights"
+            className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50"
+          >
             <BarChart3 className="mr-1.5 h-3.5 w-3.5" /> Insights
           </TabsTrigger>
         </TabsList>
@@ -426,13 +439,18 @@ function PlayerCommandCenterPage() {
                   />
                 </div>
               </label>
-              <Button type="submit" className="h-9">Apply</Button>
+              <Button type="submit" className="h-9">
+                Apply
+              </Button>
             </form>
             <label className="flex flex-col text-xs text-emerald-200/60">
               City
               <Input
                 value={city}
-                onChange={(e) => { setCity(e.target.value); setPage(0); }}
+                onChange={(e) => {
+                  setCity(e.target.value);
+                  setPage(0);
+                }}
                 placeholder="e.g. Kuala Lumpur"
                 className="h-9 w-48"
               />
@@ -442,7 +460,10 @@ function PlayerCommandCenterPage() {
               <Input
                 type="date"
                 value={signupSince}
-                onChange={(e) => { setSignupSince(e.target.value); setPage(0); }}
+                onChange={(e) => {
+                  setSignupSince(e.target.value);
+                  setPage(0);
+                }}
                 className="h-9 w-44"
               />
             </label>
@@ -450,7 +471,10 @@ function PlayerCommandCenterPage() {
               <input
                 type="checkbox"
                 checked={suspendedOnly}
-                onChange={(e) => { setSuspendedOnly(e.target.checked); setPage(0); }}
+                onChange={(e) => {
+                  setSuspendedOnly(e.target.checked);
+                  setPage(0);
+                }}
               />
               Suspended only
             </label>
@@ -483,7 +507,8 @@ function PlayerCommandCenterPage() {
             Review unclassified accounts before using growth screenshots or Showcase Mode.
             {countsQ.data ? (
               <span className="ml-2 text-emerald-200/50">
-                (Real {countsQ.data.counts.real} · Internal {countsQ.data.counts.internal} · Test {countsQ.data.counts.test} · Needs {countsQ.data.counts.needs_classification})
+                (Real {countsQ.data.counts.real} · Internal {countsQ.data.counts.internal} · Test{" "}
+                {countsQ.data.counts.test} · Needs {countsQ.data.counts.needs_classification})
               </span>
             ) : null}
           </div>
@@ -492,9 +517,10 @@ function PlayerCommandCenterPage() {
             <div className="rounded-lg border border-amber-900/40 bg-amber-950/20 px-3 py-2 text-xs text-amber-100/80">
               <div className="flex items-center justify-between gap-3">
                 <span>
-                  <strong>Profile integrity:</strong> {integrityQ.data.orphanCount} historical profile record(s)
-                  have no active auth identity and are excluded from real-player metrics.
-                  These records need controlled retention/remediation review; nothing is auto-modified.
+                  <strong>Profile integrity:</strong> {integrityQ.data.orphanCount} historical
+                  profile record(s) have no active auth identity and are excluded from real-player
+                  metrics. These records need controlled retention/remediation review; nothing is
+                  auto-modified.
                 </span>
                 <button
                   type="button"
@@ -520,9 +546,15 @@ function PlayerCommandCenterPage() {
                     <tbody>
                       {integrityQ.data.orphans.map((o) => (
                         <tr key={o.profile_id} className="border-t border-amber-900/30">
-                          <td className="px-2 py-1 font-mono text-amber-100/80">{o.profile_id.slice(0, 8)}…</td>
-                          <td className="px-2 py-1">{new Date(o.created_at).toISOString().slice(0, 10)}</td>
-                          <td className="px-2 py-1">{o.has_auth_identity ? "linked" : "missing"}</td>
+                          <td className="px-2 py-1 font-mono text-amber-100/80">
+                            {o.profile_id.slice(0, 8)}…
+                          </td>
+                          <td className="px-2 py-1">
+                            {new Date(o.created_at).toISOString().slice(0, 10)}
+                          </td>
+                          <td className="px-2 py-1">
+                            {o.has_auth_identity ? "linked" : "missing"}
+                          </td>
                           <td className="px-2 py-1">{o.related_sessions}</td>
                           <td className="px-2 py-1">{o.related_participations}</td>
                           <td className="px-2 py-1">{o.related_support_threads}</td>
@@ -534,8 +566,6 @@ function PlayerCommandCenterPage() {
               ) : null}
             </div>
           ) : null}
-
-
 
           <div className="overflow-x-auto rounded-lg border border-emerald-900/40 bg-emerald-950/20">
             <Table data-testid="admin-users-table">
@@ -655,15 +685,9 @@ function PlayerCommandCenterPage() {
                       <TableCell className="text-xs text-emerald-200/60">
                         {r.created_at ? new Date(r.created_at).toLocaleDateString() : "—"}
                       </TableCell>
-                      <TableCell
-                        className="text-right"
-                        onClick={(e) => e.stopPropagation()}
-                      >
+                      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end gap-2">
-                          <Button
-                            size="sm"
-                            onClick={() => setOpenUserId(r.id)}
-                          >
+                          <Button size="sm" onClick={() => setOpenUserId(r.id)}>
                             Open command sheet
                           </Button>
                           <Link
@@ -737,9 +761,7 @@ function PlayerCommandCenterPage() {
         onClose={() => setOpenUserId(null)}
         detailFn={detailFn}
         extrasFn={extrasFn}
-        onSuspend={(userId, reason) =>
-          suspendMut.mutate({ userId, action: "suspend", reason })
-        }
+        onSuspend={(userId, reason) => suspendMut.mutate({ userId, action: "suspend", reason })}
         onLift={(userId) => suspendMut.mutate({ userId, action: "lift" })}
         onRevoke={(user_id, role) => revokeMut.mutate({ user_id, role })}
         onGrant={(email, role) => grantMut.mutate({ email, role })}
@@ -825,7 +847,12 @@ function PlayerCommandSheet({
 
   return (
     <>
-      <Sheet open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
+      <Sheet
+        open={open}
+        onOpenChange={(v) => {
+          if (!v) onClose();
+        }}
+      >
         <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
           <SheetHeader className="space-y-1">
             <div className="flex items-center justify-between gap-2">
@@ -920,7 +947,9 @@ function PlayerCommandSheet({
                       <li>Sessions: {String(extras.notifOptIn.notif_sessions)}</li>
                       <li>Clubs: {String(extras.notifOptIn.notif_clubs)}</li>
                       <li>Reminders: {String(extras.notifOptIn.reminders_enabled)}</li>
-                      <li>Prayer reminders: {String(extras.notifOptIn.prayer_reminders_enabled)}</li>
+                      <li>
+                        Prayer reminders: {String(extras.notifOptIn.prayer_reminders_enabled)}
+                      </li>
                     </ul>
                   ) : (
                     <div className="text-emerald-200/50">No private preferences row.</div>
@@ -956,14 +985,17 @@ function PlayerCommandSheet({
 
               <TabsContent value="errors" className="mt-4 space-y-3">
                 <div className="rounded-md border border-emerald-900/40 bg-emerald-950/30 p-3 text-xs text-emerald-200/70">
-                  Per-player error occurrences are queried from <code>client_errors</code> via the canonical <code>/admin/errors</code> workflow. Deep-linked below by user id — never inlined here to keep one source of truth for error triage.
+                  Per-player error occurrences are queried from <code>client_errors</code> via the
+                  canonical <code>/admin/errors</code> workflow. Deep-linked below by user id —
+                  never inlined here to keep one source of truth for error triage.
                 </div>
                 <Link
                   to={"/admin/errors" as any}
                   search={{ userId } as any}
                   className="inline-flex items-center gap-1 rounded border border-emerald-900/40 bg-emerald-950/40 px-3 py-2 text-sm text-emerald-100 hover:bg-emerald-900/40"
                 >
-                  Open {displayName}’s errors in the canonical workflow <ExternalLink className="h-3 w-3" />
+                  Open {displayName}’s errors in the canonical workflow{" "}
+                  <ExternalLink className="h-3 w-3" />
                 </Link>
               </TabsContent>
 
@@ -994,22 +1026,26 @@ function PlayerCommandSheet({
                   <div className="rounded-md border border-emerald-900/40 bg-emerald-950/30 p-3 text-xs">
                     <div className="mb-1 font-semibold text-emerald-100">Account is active</div>
                     <div className="text-emerald-200/60">
-                      Suspending blocks the player from joining sessions and posting. The action writes an audit row via <code>setUserSuspension</code>.
+                      Suspending blocks the player from joining sessions and posting. The action
+                      writes an audit row via <code>setUserSuspension</code>.
                     </div>
                     <div className="mt-3">
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => setSuspendOpen(true)}
-                      >
+                      <Button size="sm" variant="destructive" onClick={() => setSuspendOpen(true)}>
                         <Ban className="mr-1 h-3 w-3" /> Suspend player…
                       </Button>
                     </div>
                   </div>
                 )}
                 <div className="rounded-md border border-emerald-900/40 bg-emerald-950/20 p-3 text-xs text-emerald-200/70">
-                  Reports against this account: <span className="font-semibold text-emerald-100">{extras?.reportsAgainst ?? 0}</span>. Full moderation workflow lives at{" "}
-                  <Link to={"/admin/reports" as any} className="text-emerald-300 underline underline-offset-2">
+                  Reports against this account:{" "}
+                  <span className="font-semibold text-emerald-100">
+                    {extras?.reportsAgainst ?? 0}
+                  </span>
+                  . Full moderation workflow lives at{" "}
+                  <Link
+                    to={"/admin/reports" as any}
+                    className="text-emerald-300 underline underline-offset-2"
+                  >
                     /admin/reports
                   </Link>
                   .
@@ -1050,7 +1086,8 @@ function PlayerCommandSheet({
                     onGrant={onGrant}
                   />
                   <p className="mt-2 text-[11px] text-emerald-200/50">
-                    Grants go through <code>grantAdminByEmail</code> (server-authorized, audited). Self-revoke is blocked upstream.
+                    Grants go through <code>grantAdminByEmail</code> (server-authorized, audited).
+                    Self-revoke is blocked upstream.
                   </p>
                 </div>
               </TabsContent>
@@ -1089,18 +1126,27 @@ function SuspendPlayerDialog({
 }) {
   const [reason, setReason] = useState("");
   const [confirmName, setConfirmName] = useState("");
-  const canConfirm =
-    reason.trim().length >= 4 && confirmName.trim() === playerName.trim();
+  const canConfirm = reason.trim().length >= 4 && confirmName.trim() === playerName.trim();
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) { setReason(""); setConfirmName(""); } }}>
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        onOpenChange(v);
+        if (!v) {
+          setReason("");
+          setConfirmName("");
+        }
+      }}
+    >
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-red-200">
             <Ban className="h-4 w-4" /> Suspend {playerName}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Suspension blocks session joins and posting immediately. This action is written to the audit log via <code>setUserSuspension</code>. Reason is required and stored.
+            Suspension blocks session joins and posting immediately. This action is written to the
+            audit log via <code>setUserSuspension</code>. Reason is required and stored.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">

@@ -97,7 +97,12 @@ export function IdentityStatsStrip({ identity, streak, tier = "free", className 
             <span className={c.tone}>{c.icon}</span>
             <span className="truncate">{c.label}</span>
           </p>
-          <p className={cn("mt-0.5 truncate font-display text-[13px] font-black leading-none", c.tone)}>
+          <p
+            className={cn(
+              "mt-0.5 truncate font-display text-[13px] font-black leading-none",
+              c.tone,
+            )}
+          >
             {c.value}
           </p>
         </div>

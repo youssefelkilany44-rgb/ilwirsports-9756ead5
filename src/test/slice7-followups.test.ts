@@ -22,11 +22,7 @@ import {
   upgradeCtaAnalyticsPayload,
 } from "@/lib/club-console-helpers";
 import { matchesFilter } from "@/lib/notifications-filter";
-import {
-  track,
-  getLastEvent,
-  __resetAnalyticsBufferForTests,
-} from "@/lib/analytics";
+import { track, getLastEvent, __resetAnalyticsBufferForTests } from "@/lib/analytics";
 
 beforeEach(() => __resetAnalyticsBufferForTests());
 

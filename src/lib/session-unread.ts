@@ -45,7 +45,8 @@ export function useSessionsUnread(sessionIds: string[]): Record<string, number> 
             .order("created_at", { ascending: false })
             .limit(1)
             .maybeSingle();
-          const since = mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
+          const since =
+            mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
           const { count } = await supabase
             .from("session_chat_messages")
             .select("id", { count: "exact", head: true })

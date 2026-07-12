@@ -68,9 +68,13 @@ function GuestCheckoutPage() {
     if (variant) return [{ variant_id: variant, quantity: Math.max(1, qty ?? 1) }];
     return readLocalCart();
   });
-  const [pay, setPay] = useState<
-    { url: string; id: string; mode: "sandbox" | "live"; order_id: string; guest_token: string } | null
-  >(null);
+  const [pay, setPay] = useState<{
+    url: string;
+    id: string;
+    mode: "sandbox" | "live";
+    order_id: string;
+    guest_token: string;
+  } | null>(null);
 
   const fetchProduct = useServerFn(getProduct);
   const productQ = useQuery({
@@ -81,20 +85,25 @@ function GuestCheckoutPage() {
   });
 
   const items = useMemo(
-    () => cart.map((l) => ({ variant_id: l.variant_id, quantity: Math.max(1, Math.min(20, l.quantity)) })),
+    () =>
+      cart.map((l) => ({
+        variant_id: l.variant_id,
+        quantity: Math.max(1, Math.min(20, l.quantity)),
+      })),
     [cart],
   );
 
   const updateQty = (variant_id: string, delta: number) => {
     setCart((prev) => {
       const next = prev
-        .map((l) => (l.variant_id === variant_id ? { ...l, quantity: Math.max(0, l.quantity + delta) } : l))
+        .map((l) =>
+          l.variant_id === variant_id ? { ...l, quantity: Math.max(0, l.quantity + delta) } : l,
+        )
         .filter((l) => l.quantity > 0);
       if (!variant) writeLocalCart(next);
       return next;
     });
   };
-
 
   const create = useServerFn(createGuestOrder);
   const start = useServerFn(startHitpayGuestCheckout);
@@ -159,21 +168,36 @@ function GuestCheckoutPage() {
       {isMulti && (
         <ul className="mt-4 divide-y divide-white/5 rounded-2xl border border-white/10 bg-black/30">
           {cart.map((l) => (
-            <li key={l.variant_id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-pearl/90">
+            <li
+              key={l.variant_id}
+              className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-pearl/90"
+            >
               <div className="min-w-0 flex-1 truncate">
-                {l.title ?? "Item"}{l.variant_label ? ` · ${l.variant_label}` : ""}
+                {l.title ?? "Item"}
+                {l.variant_label ? ` · ${l.variant_label}` : ""}
                 <span className="ml-2 text-[11px] text-pearl/40">{l.variant_id.slice(0, 8)}</span>
               </div>
               <div className="flex items-center gap-1">
-                <button type="button" onClick={() => updateQty(l.variant_id, -1)} className="h-7 w-7 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5">−</button>
+                <button
+                  type="button"
+                  onClick={() => updateQty(l.variant_id, -1)}
+                  className="h-7 w-7 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
+                >
+                  −
+                </button>
                 <span className="w-8 text-center font-mono">{l.quantity}</span>
-                <button type="button" onClick={() => updateQty(l.variant_id, +1)} className="h-7 w-7 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5">+</button>
+                <button
+                  type="button"
+                  onClick={() => updateQty(l.variant_id, +1)}
+                  className="h-7 w-7 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
+                >
+                  +
+                </button>
               </div>
             </li>
           ))}
         </ul>
       )}
-
 
       {/* Trust cues (non-blocking) */}
       <div className="mt-5 grid grid-cols-1 gap-2 text-xs text-pearl/70 sm:grid-cols-3">

@@ -18,19 +18,17 @@ import { dirname } from "node:path";
 
 const args = process.argv.slice(2);
 const dumpPath =
-  args.find((a) => a.startsWith("--dump="))?.slice(7) ??
-  "docs/db-dump/public_schema_and_data.sql";
+  args.find((a) => a.startsWith("--dump="))?.slice(7) ?? "docs/db-dump/public_schema_and_data.sql";
 
 function psql(query) {
   if (!process.env.PGHOST && !process.env.DATABASE_URL) {
     console.error("Missing DB env (PGHOST or DATABASE_URL).");
     process.exit(2);
   }
-  const r = spawnSync(
-    "psql",
-    ["-X", "-Atq", "-v", "ON_ERROR_STOP=1", "-c", query],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-  );
+  const r = spawnSync("psql", ["-X", "-Atq", "-v", "ON_ERROR_STOP=1", "-c", query], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   if (r.status !== 0) {
     console.error(r.stderr || r.stdout);
     process.exit(r.status ?? 2);
@@ -51,9 +49,7 @@ const dump = {
   tables: new Set([...sql.matchAll(reTable)].map((m) => m[1])),
   types: new Set([...sql.matchAll(reType)].map((m) => m[1])),
   functions: new Set([...sql.matchAll(reFunc)].map((m) => m[1])),
-  policies: new Set(
-    [...sql.matchAll(rePolicy)].map((m) => `${m[2]}:${m[1]}`),
-  ),
+  policies: new Set([...sql.matchAll(rePolicy)].map((m) => `${m[2]}:${m[1]}`)),
 };
 
 console.error(
@@ -143,9 +139,7 @@ const report = {
   },
   ownershipBlocked: {
     sandboxOwnedTables: [...sandboxOwned].sort(),
-    blocksApplyOfDumpItems: [...dump.tables].filter((t) =>
-      sandboxOwned.has(t),
-    ).sort(),
+    blocksApplyOfDumpItems: [...dump.tables].filter((t) => sandboxOwned.has(t)).sort(),
   },
 };
 
@@ -195,9 +189,7 @@ const md = [
   `ALTER/CREATE OR REPLACE against these will fail with SQLSTATE 42501`,
   `until support runs \`REASSIGN OWNED BY sandbox_exec TO postgres\`.`,
   ``,
-  report.ownershipBlocked.blocksApplyOfDumpItems
-    .map((t) => `- ${t}`)
-    .join("\n") || "_none_",
+  report.ownershipBlocked.blocksApplyOfDumpItems.map((t) => `- ${t}`).join("\n") || "_none_",
   ``,
 ].join("\n");
 writeFileSync(mdPath, md);

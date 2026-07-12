@@ -16,7 +16,12 @@ export const Route = createFileRoute("/settings/privacy/visibility")({
         { value: "public", label: "Public", hint: "Anyone can discover your sessions." },
         { value: "followers", label: "Followers only", hint: "Only people who follow you." },
         { value: "invite_only", label: "Invite only", hint: "Visible to people you've invited." },
-        { value: "private", label: "Private", hint: "Hidden from discovery — share link manually." },
+        {
+          value: "private",
+          label: "Private",
+          hint: "Hidden from discovery — share link manually.",
+        },
       ]}
     />
-  ) });
+  ),
+});

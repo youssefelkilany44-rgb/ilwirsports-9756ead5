@@ -11,7 +11,12 @@ const path = `${threadId}/${userA}/media.png`;
 describe("dm-media path contract", () => {
   it("accepts only {threadId}/{senderId}/{fileName}", () => {
     expect(parseDmMediaPath(path)).toEqual({ threadId, senderId: userA, fileName: "media.png" });
-    const swapped = evaluateDmMediaPolicy({ operation: "read", path: `${userA}/${threadId}/media.png`, userId: userA, thread });
+    const swapped = evaluateDmMediaPolicy({
+      operation: "read",
+      path: `${userA}/${threadId}/media.png`,
+      userId: userA,
+      thread,
+    });
     expect(swapped.allowed).toBe(false);
     expect(swapped.rule).toBe("dm_media_thread_exists");
     expect(parseDmMediaPath(`${threadId}/${userA}/nested/media.png`)).toBeNull();
@@ -19,16 +24,27 @@ describe("dm-media path contract", () => {
   });
 
   it("allows sender upload/read and peer participant read", () => {
-    expect(evaluateDmMediaPolicy({ operation: "upload", path, userId: userA, thread }).allowed).toBe(true);
-    expect(evaluateDmMediaPolicy({ operation: "read", path, userId: userA, thread }).allowed).toBe(true);
-    expect(evaluateDmMediaPolicy({ operation: "read", path, userId: userB, thread }).allowed).toBe(true);
+    expect(
+      evaluateDmMediaPolicy({ operation: "upload", path, userId: userA, thread }).allowed,
+    ).toBe(true);
+    expect(evaluateDmMediaPolicy({ operation: "read", path, userId: userA, thread }).allowed).toBe(
+      true,
+    );
+    expect(evaluateDmMediaPolicy({ operation: "read", path, userId: userB, thread }).allowed).toBe(
+      true,
+    );
   });
 
   it("blocks peer writes and outsider reads", () => {
     const peerWrite = evaluateDmMediaPolicy({ operation: "upload", path, userId: userB, thread });
     expect(peerWrite.allowed).toBe(false);
     expect(peerWrite.rule).toBe("dm_media_sender_folder");
-    const outsiderRead = evaluateDmMediaPolicy({ operation: "read", path, userId: outsider, thread });
+    const outsiderRead = evaluateDmMediaPolicy({
+      operation: "read",
+      path,
+      userId: outsider,
+      thread,
+    });
     expect(outsiderRead.allowed).toBe(false);
     expect(outsiderRead.rule).toBe("dm_media_thread_participant");
   });
@@ -42,8 +58,14 @@ describe("dm-media path contract", () => {
     ];
 
     for (const c of cases) {
-      expect(evaluateDmMediaPolicy({ operation: "upload", path, userId: c.userId, thread }).allowed, `${c.role} upload`).toBe(c.upload);
-      expect(evaluateDmMediaPolicy({ operation: "read", path, userId: c.userId, thread }).allowed, `${c.role} read`).toBe(c.read);
+      expect(
+        evaluateDmMediaPolicy({ operation: "upload", path, userId: c.userId, thread }).allowed,
+        `${c.role} upload`,
+      ).toBe(c.upload);
+      expect(
+        evaluateDmMediaPolicy({ operation: "read", path, userId: c.userId, thread }).allowed,
+        `${c.role} read`,
+      ).toBe(c.read);
     }
   });
 });

@@ -43,27 +43,30 @@ test.describe("Match lifecycle — extended (MVP, achievements, cancelled chat)"
   // C-3 + C-4: MVP awarded to a QR-attended player should unlock an achievement
   // and grant XP. Will flip green when checkInWithQr sets attended_at and the
   // achievements trigger fires on session_mvp_awards insert.
-  test.fail("host awards MVP to a QR-attended player and achievement unlocks", async ({ browser }) => {
-    const hostCtx = await browser.newContext();
-    const host = await hostCtx.newPage();
-    const playerCtx = await browser.newContext();
-    const player = await playerCtx.newPage();
+  test.fail(
+    "host awards MVP to a QR-attended player and achievement unlocks",
+    async ({ browser }) => {
+      const hostCtx = await browser.newContext();
+      const host = await hostCtx.newPage();
+      const playerCtx = await browser.newContext();
+      const player = await playerCtx.newPage();
 
-    await login(host, HOST_EMAIL!, HOST_PASSWORD!);
-    await login(player, PLAYER_EMAIL!, PLAYER_PASSWORD!);
+      await login(host, HOST_EMAIL!, HOST_PASSWORD!);
+      await login(player, PLAYER_EMAIL!, PLAYER_PASSWORD!);
 
-    await host.goto("/sessions");
-    await tryClick(host, /complete|finish|end session/i);
-    const mvpOpen = await tryClick(host, /mvp|player of the match/i);
-    expect(mvpOpen, "MVP CTA must be reachable").toBe(true);
-    await tryClick(host, /award|confirm|select/i);
+      await host.goto("/sessions");
+      await tryClick(host, /complete|finish|end session/i);
+      const mvpOpen = await tryClick(host, /mvp|player of the match/i);
+      expect(mvpOpen, "MVP CTA must be reachable").toBe(true);
+      await tryClick(host, /award|confirm|select/i);
 
-    // Player should see achievement unlock toast or row.
-    await player.goto("/profile/achievements").catch(() => {});
-    await expect(
-      player.getByText(/mvp|achievement unlocked|player of the match/i).first(),
-    ).toBeVisible({ timeout: 15_000 });
-  });
+      // Player should see achievement unlock toast or row.
+      await player.goto("/profile/achievements").catch(() => {});
+      await expect(
+        player.getByText(/mvp|achievement unlocked|player of the match/i).first(),
+      ).toBeVisible({ timeout: 15_000 });
+    },
+  );
 
   // H-2: After a session is cancelled, the chat box must reject writes
   // (RLS denial). UI should disable the composer; if it doesn't, the

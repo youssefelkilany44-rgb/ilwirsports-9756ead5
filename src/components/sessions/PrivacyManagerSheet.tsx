@@ -16,7 +16,12 @@ const VIS_OPTIONS = [
   { v: "public", l: "Public", icon: Globe2, hint: "Visible to everyone in discovery." },
   { v: "club", l: "Club only", icon: Shield, hint: "Only club members can see and join." },
   { v: "private", l: "Private invite", icon: Lock, hint: "Hidden from feeds. Invited users only." },
-  { v: "unlisted", l: "Unlisted", icon: Link2, hint: "Hidden from feeds. Anyone with link can join." },
+  {
+    v: "unlisted",
+    l: "Unlisted",
+    icon: Link2,
+    hint: "Hidden from feeds. Anyone with link can join.",
+  },
 ] as const;
 
 type Visibility = (typeof VIS_OPTIONS)[number]["v"];
@@ -52,7 +57,6 @@ export function PrivacyManagerSheet({
   // Premium invite URLs are built via the shared helper so they always live
   // on the canonical production origin as `/invite/<TOKEN>` — never as
   // `?invite=` query strings on the current host.
-
 
   if (!open) return null;
 
@@ -169,7 +173,11 @@ export function PrivacyManagerSheet({
               disabled={creating}
               className="flex items-center gap-1 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 text-[11px] font-semibold text-emerald-glow hover:border-emerald-core/70 disabled:opacity-50"
             >
-              {creating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
+              {creating ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Plus className="h-3 w-3" />
+              )}
               New link
             </button>
           </div>
@@ -192,7 +200,7 @@ export function PrivacyManagerSheet({
                     <p className="truncate text-[12px] font-semibold text-pearl">
                       {isLink
                         ? `Link · ${String(inv.token).slice(0, 8)}…`
-                        : inv.profiles?.display_name ?? "Invited user"}
+                        : (inv.profiles?.display_name ?? "Invited user")}
                     </p>
                     <p className="text-[10px] uppercase tracking-[0.18em] text-mist">
                       {revoked
@@ -233,7 +241,12 @@ export function PrivacyManagerSheet({
         </div>
 
         <div className="mt-5">
-          <PremiumButton variant="ghost" size="md" onClick={onClose} className="w-full uppercase tracking-[0.22em]">
+          <PremiumButton
+            variant="ghost"
+            size="md"
+            onClick={onClose}
+            className="w-full uppercase tracking-[0.22em]"
+          >
             Done
           </PremiumButton>
         </div>

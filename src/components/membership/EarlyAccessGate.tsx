@@ -80,9 +80,7 @@ export function EarlyAccessGate({ earlyAccessUntil, children }: Props) {
       >
         <Crown className="h-3.5 w-3.5" /> Unlock early access
       </Link>
-      {!isReady && (
-        <p className="mt-2 text-[10px] text-mist">Checking your membership…</p>
-      )}
+      {!isReady && <p className="mt-2 text-[10px] text-mist">Checking your membership…</p>}
     </div>
   );
 }

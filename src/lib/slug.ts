@@ -37,22 +37,54 @@ export function isValidSlug(slug: string): boolean {
  * this list is only used for instant client-side feedback.
  */
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
-  "admin", "api", "app", "auth", "cart", "checkout", "clubs", "deen",
-  "discover", "elite", "forgot-password", "gallery", "guidelines", "host",
-  "invite", "join", "login", "me", "new", "notifications", "onboarding",
-  "orders", "privacy", "profile", "ref", "reset-password", "rewards",
-  "saved", "session", "sessions", "settings", "share", "store", "support",
-  "terms", "u", "verify", "well-known",
+  "admin",
+  "api",
+  "app",
+  "auth",
+  "cart",
+  "checkout",
+  "clubs",
+  "deen",
+  "discover",
+  "elite",
+  "forgot-password",
+  "gallery",
+  "guidelines",
+  "host",
+  "invite",
+  "join",
+  "login",
+  "me",
+  "new",
+  "notifications",
+  "onboarding",
+  "orders",
+  "privacy",
+  "profile",
+  "ref",
+  "reset-password",
+  "rewards",
+  "saved",
+  "session",
+  "sessions",
+  "settings",
+  "share",
+  "store",
+  "support",
+  "terms",
+  "u",
+  "verify",
+  "well-known",
 ]);
 
 /** Minimal client-side profanity guard — DB / moderation handles the rest. */
 const PROFANITY = ["fuck", "shit", "bitch", "asshole", "nigger", "faggot"];
 
-export type SlugError =
-  | "too_short" | "too_long" | "invalid_chars"
-  | "reserved" | "profane";
+export type SlugError = "too_short" | "too_long" | "invalid_chars" | "reserved" | "profane";
 
-export function validateSlugStrict(raw: string): { ok: true; slug: string } | { ok: false; error: SlugError } {
+export function validateSlugStrict(
+  raw: string,
+): { ok: true; slug: string } | { ok: false; error: SlugError } {
   const slug = raw.trim().toLowerCase();
   if (slug.length < SLUG_MIN) return { ok: false, error: "too_short" };
   if (slug.length > SLUG_MAX) return { ok: false, error: "too_long" };
@@ -64,11 +96,16 @@ export function validateSlugStrict(raw: string): { ok: true; slug: string } | { 
 
 export function slugErrorMessage(err: SlugError): string {
   switch (err) {
-    case "too_short": return `At least ${SLUG_MIN} characters`;
-    case "too_long":  return `At most ${SLUG_MAX} characters`;
-    case "invalid_chars": return "Only lowercase letters, numbers and dashes — no leading/trailing dash";
-    case "reserved":  return "This name is reserved by ILWIR";
-    case "profane":   return "Choose a name that fits the ILWIR tone";
+    case "too_short":
+      return `At least ${SLUG_MIN} characters`;
+    case "too_long":
+      return `At most ${SLUG_MAX} characters`;
+    case "invalid_chars":
+      return "Only lowercase letters, numbers and dashes — no leading/trailing dash";
+    case "reserved":
+      return "This name is reserved by ILWIR";
+    case "profane":
+      return "Choose a name that fits the ILWIR tone";
   }
 }
 

@@ -15,9 +15,7 @@ async function isAdmin(supabase: any, userId: string) {
 // ─── Earnings (organizer reads own; admin reads any) ────────────────────────
 export const getOrganizerEarnings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ userId: z.string().uuid().optional() }).parse(d ?? {}),
-  )
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid().optional() }).parse(d ?? {}))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
     const target = data.userId ?? userId;
@@ -66,10 +64,20 @@ export const getOrganizerEarnings = createServerFn({ method: "POST" })
       months.set(key, cur);
     };
     for (const r of (tregRows ?? []) as any[]) {
-      bump(r.updated_at, r.amount_cents ?? 0, r.commission_cents ?? 0, r.net_to_organizer_cents ?? 0);
+      bump(
+        r.updated_at,
+        r.amount_cents ?? 0,
+        r.commission_cents ?? 0,
+        r.net_to_organizer_cents ?? 0,
+      );
     }
     for (const r of (orderRows ?? []) as any[]) {
-      bump(r.updated_at, r.total_cents ?? 0, r.commission_cents ?? 0, r.net_to_organizer_cents ?? 0);
+      bump(
+        r.updated_at,
+        r.total_cents ?? 0,
+        r.commission_cents ?? 0,
+        r.net_to_organizer_cents ?? 0,
+      );
     }
     const monthly = Array.from(months.values()).sort((a, b) => a.month.localeCompare(b.month));
 
@@ -121,7 +129,7 @@ export const listOrganizerPayouts = createServerFn({ method: "POST" })
 
     // Join organizer profiles for admin view
     const ids = Array.from(new Set((rows ?? []).map((r: any) => r.organizer_user_id)));
-    let profiles = new Map<string, any>();
+    const profiles = new Map<string, any>();
     if (admin && ids.length > 0) {
       const { data: profs } = await supabaseAdmin
         .from("profiles")
@@ -132,7 +140,10 @@ export const listOrganizerPayouts = createServerFn({ method: "POST" })
       for (const p of (profs ?? []) as any[]) profiles.set(p.id, p);
     }
     return {
-      items: (rows ?? []).map((r: any) => ({ ...r, organizer: profiles.get(r.organizer_user_id) ?? null })),
+      items: (rows ?? []).map((r: any) => ({
+        ...r,
+        organizer: profiles.get(r.organizer_user_id) ?? null,
+      })),
     };
   });
 
@@ -167,7 +178,9 @@ export const computeOrganizerPayouts = createServerFn({ method: "POST" })
 
     let q = supabaseAdmin
       .from("tournament_registrations")
-      .select("organizer_user_id,amount_cents,commission_cents,net_to_organizer_cents,updated_at,status")
+      .select(
+        "organizer_user_id,amount_cents,commission_cents,net_to_organizer_cents,updated_at,status",
+      )
       .eq("status", "confirmed")
       .not("organizer_user_id", "is", null)
       .gte("updated_at", `${data.periodStart}T00:00:00Z`)
@@ -218,7 +231,10 @@ export const computeOrganizerPayouts = createServerFn({ method: "POST" })
     for (const d of drafts) {
       const { data: row, error: e } = await supabaseAdmin
         .from("organizer_payouts")
-        .upsert(d, { onConflict: "organizer_user_id,period_start,period_end", ignoreDuplicates: true })
+        .upsert(d, {
+          onConflict: "organizer_user_id,period_start,period_end",
+          ignoreDuplicates: true,
+        })
         .select()
         .maybeSingle();
       if (!e && row) inserted.push(row);
@@ -231,7 +247,11 @@ export const computeOrganizerPayouts = createServerFn({ method: "POST" })
         action: "payout.batch_computed",
         targetTable: "organizer_payouts",
         targetId: null,
-        metadata: { period_start: data.periodStart, period_end: data.periodEnd, count: inserted.length },
+        metadata: {
+          period_start: data.periodStart,
+          period_end: data.periodEnd,
+          count: inserted.length,
+        },
       });
     } catch {}
 
@@ -403,7 +423,12 @@ export const getMyPayoutReadiness = createServerFn({ method: "GET" })
       last4: p.payout_bank_account_last4 ?? null,
       verifiedAt: p.payout_bank_verified_at ?? null,
       hasDetails: !!(p.payout_bank_name && p.payout_holder_name && p.payout_bank_account_last4),
-      ready: !!(p.payout_bank_name && p.payout_holder_name && p.payout_bank_account_last4 && p.payout_bank_verified_at),
+      ready: !!(
+        p.payout_bank_name &&
+        p.payout_holder_name &&
+        p.payout_bank_account_last4 &&
+        p.payout_bank_verified_at
+      ),
     };
   });
 

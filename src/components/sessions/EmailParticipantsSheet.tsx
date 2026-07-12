@@ -40,16 +40,52 @@ import {
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 
 const ALLOWED: { name: string; label: string; description: string; critical?: boolean }[] = [
-  { name: "session-prep", label: "24h Prep", description: "Discipline + readiness note the day before." },
+  {
+    name: "session-prep",
+    label: "24h Prep",
+    description: "Discipline + readiness note the day before.",
+  },
   { name: "session-arrival", label: "3h Arrival", description: "Final reminder a few hours out." },
   { name: "check-in-open", label: "Check-in Open", description: "Doors are open — bring the QR." },
-  { name: "session-thank-you", label: "Thank You", description: "Quiet, gracious post-session note." },
-  { name: "host-announcement", label: "Announcement", description: "A short message from you to the squad." },
-  { name: "ramadan-adjustment", label: "Ramadan Timing", description: "Updated timing for the holy month." },
-  { name: "session-rescheduled", label: "Rescheduled", description: "New time confirmed.", critical: true },
-  { name: "venue-update", label: "Venue Update", description: "Pitch / location change.", critical: true },
-  { name: "weather-alert", label: "Weather Alert", description: "Heads-up about conditions.", critical: true },
-  { name: "session-cancelled", label: "Cancelled", description: "Session is off — respectful notice.", critical: true },
+  {
+    name: "session-thank-you",
+    label: "Thank You",
+    description: "Quiet, gracious post-session note.",
+  },
+  {
+    name: "host-announcement",
+    label: "Announcement",
+    description: "A short message from you to the squad.",
+  },
+  {
+    name: "ramadan-adjustment",
+    label: "Ramadan Timing",
+    description: "Updated timing for the holy month.",
+  },
+  {
+    name: "session-rescheduled",
+    label: "Rescheduled",
+    description: "New time confirmed.",
+    critical: true,
+  },
+  {
+    name: "venue-update",
+    label: "Venue Update",
+    description: "Pitch / location change.",
+    critical: true,
+  },
+  {
+    name: "weather-alert",
+    label: "Weather Alert",
+    description: "Heads-up about conditions.",
+    critical: true,
+  },
+  {
+    name: "session-cancelled",
+    label: "Cancelled",
+    description: "Session is off — respectful notice.",
+    critical: true,
+  },
 ];
 
 type Props = {
@@ -67,7 +103,11 @@ function csvEscape(v: string | number): string {
 export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [vars, setVars] = useState<Record<string, string>>({});
-  const [batch, setBatch] = useState<{ key: string; enqueued: number; toastId: string | number } | null>(null);
+  const [batch, setBatch] = useState<{
+    key: string;
+    enqueued: number;
+    toastId: string | number;
+  } | null>(null);
   const [showDetail, setShowDetail] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   // Per-recipient resend state: "pending" while in flight, "sent" / "failed"
@@ -101,8 +141,7 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
 
   const delivery = useQuery({
     queryKey: ["session-email-delivery", sessionId, batch?.key],
-    queryFn: () =>
-      deliveryFn({ data: { session_id: sessionId, batch_key: batch!.key } }),
+    queryFn: () => deliveryFn({ data: { session_id: sessionId, batch_key: batch!.key } }),
     enabled: !!batch,
   });
 
@@ -148,11 +187,7 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
         if (status === "SUBSCRIBED") {
           setRtStatus("ok");
           setLastRtAt(Date.now());
-        } else if (
-          status === "CHANNEL_ERROR" ||
-          status === "TIMED_OUT" ||
-          status === "CLOSED"
-        ) {
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           setRtStatus("degraded");
         }
       },
@@ -176,8 +211,6 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
     setResendState({});
     setRecipientLimit(RECIPIENT_PAGE);
   }, [batch?.key]);
-
-
 
   // Toast lifecycle: queued → delivered/failed
   useEffect(() => {
@@ -206,9 +239,7 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
       }),
     onSuccess: (res: any) => {
       if (res.ok) {
-        const toastId = toast.loading(
-          `Queued for ${res.sent} — confirming delivery…`,
-        );
+        const toastId = toast.loading(`Queued for ${res.sent} — confirming delivery…`);
         setBatch({ key: res.batchKey, enqueued: res.sent, toastId });
         quota.refetch();
       } else {
@@ -260,7 +291,6 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
     }
   }
 
-
   function exportHistoryCsv() {
     const rows = history.data?.batches ?? [];
     if (rows.length === 0) {
@@ -290,7 +320,9 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
         <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/5 px-4 py-3">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-300/80">Daily quota</p>
+              <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-300/80">
+                Daily quota
+              </p>
               <p className="mt-1 text-sm font-semibold text-pearl">
                 {quota.isLoading ? "…" : `${remaining} of ${quota.data?.cap ?? 2} remaining`}
               </p>
@@ -343,7 +375,8 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
               </div>
             )}
             <p className="mt-1 text-sm font-semibold text-pearl">
-              Delivered {delivery.data.delivered} · Failed {delivery.data.failed} · Skipped {delivery.data.skipped}
+              Delivered {delivery.data.delivered} · Failed {delivery.data.failed} · Skipped{" "}
+              {delivery.data.skipped}
               {delivery.data.queued > 0 ? ` · Queued ${delivery.data.queued}` : ""}
             </p>
             {delivery.data.items.length > 0 && (
@@ -376,12 +409,17 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                       >
                         <span className="min-w-0 flex-1 truncate text-mist">{it.recipient}</span>
                         <span className="inline-flex shrink-0 items-center gap-1 text-pearl">
-                          {it.status === "delivered" && <CheckCircle2 className="h-3 w-3 text-emerald-300" />}
+                          {it.status === "delivered" && (
+                            <CheckCircle2 className="h-3 w-3 text-emerald-300" />
+                          )}
                           {failed && <XCircle className="h-3 w-3 text-rose-300" />}
                           {it.status === "queued" && <Clock className="h-3 w-3 text-amber-300" />}
                           <span className="capitalize">{it.status}</span>
                           {it.reason && (
-                            <span className="ml-1 max-w-[120px] truncate text-mist" title={it.reason}>
+                            <span
+                              className="ml-1 max-w-[120px] truncate text-mist"
+                              title={it.reason}
+                            >
                               · {it.reason}
                             </span>
                           )}
@@ -429,12 +467,12 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                     onClick={() => setRecipientLimit((n) => n + RECIPIENT_PAGE)}
                     className="mt-2 w-full rounded-lg border border-border/60 bg-card/40 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist hover:text-pearl"
                   >
-                    Show {Math.min(RECIPIENT_PAGE, delivery.data.items.length - recipientLimit)} more
+                    Show {Math.min(RECIPIENT_PAGE, delivery.data.items.length - recipientLimit)}{" "}
+                    more
                   </button>
                 )}
               </>
             )}
-
 
             {delivery.data.settled && (
               <button
@@ -496,7 +534,9 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
             <div className="rounded-2xl border border-border bg-card p-4">
               <p className="text-[10px] uppercase tracking-[0.28em] text-mist">Template</p>
               <p className="mt-1 text-sm font-semibold text-pearl">{pickedEntry.label}</p>
-              <p className="mt-2 text-[12px] leading-relaxed text-mist">{pickedEntry.description}</p>
+              <p className="mt-2 text-[12px] leading-relaxed text-mist">
+                {pickedEntry.description}
+              </p>
             </div>
 
             {pickedEntry.name === "host-announcement" && (
@@ -598,7 +638,8 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                 <>
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
-                      Showing {Math.min(historyLimit, history.data!.batches.length)} of {history.data!.batches.length} batches
+                      Showing {Math.min(historyLimit, history.data!.batches.length)} of{" "}
+                      {history.data!.batches.length} batches
                     </p>
                     <button
                       type="button"
@@ -615,7 +656,9 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                         className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card/60 px-3 py-2 text-[11px]"
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold text-pearl">{b.template_name}</span>
+                          <span className="block truncate font-semibold text-pearl">
+                            {b.template_name}
+                          </span>
                           <span className="block text-mist">
                             {new Date(b.created_at).toLocaleString()}
                           </span>
@@ -641,7 +684,6 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                   )}
                 </>
               )}
-
             </div>
           )}
         </div>

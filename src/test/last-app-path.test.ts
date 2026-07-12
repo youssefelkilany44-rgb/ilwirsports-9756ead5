@@ -13,8 +13,12 @@ import { getLastAppPath, recordAppPath } from "@/lib/last-app-path";
 const KEY = "ilwir.lastAppPath";
 
 function clearStorage() {
-  try { window.sessionStorage.clear(); } catch {}
-  try { window.localStorage.clear(); } catch {}
+  try {
+    window.sessionStorage.clear();
+  } catch {}
+  try {
+    window.localStorage.clear();
+  } catch {}
 }
 
 describe("last-app-path", () => {

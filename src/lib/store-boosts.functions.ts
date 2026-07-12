@@ -86,9 +86,7 @@ export const adminListBoosts = createServerFn({ method: "GET" })
 
 export const adminGetOrderDetails = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { orderId: string }) =>
-    z.object({ orderId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { orderId: string }) => z.object({ orderId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const { data: isAdmin } = await supabase.rpc("has_role", {

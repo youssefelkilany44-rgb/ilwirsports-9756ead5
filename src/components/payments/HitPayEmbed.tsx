@@ -124,14 +124,13 @@ export function HitPayEmbed({
       )}
       {status === "ready" && (
         <div className="text-[12px] text-muted-foreground">
-          Secure checkout opened. Complete payment in the panel above — your spot is confirmed automatically.
+          Secure checkout opened. Complete payment in the panel above — your spot is confirmed
+          automatically.
         </div>
       )}
       {status === "error" && (
         <div className="space-y-2">
-          <div className="text-[12px] text-rose-300">
-            Could not open the embedded checkout.
-          </div>
+          <div className="text-[12px] text-rose-300">Could not open the embedded checkout.</div>
           <button
             type="button"
             onClick={retry}

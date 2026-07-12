@@ -75,8 +75,10 @@ for (const r of ROUTES) {
     const consoleErrors: ConsoleMessage[] = [];
     const pageErrors: Error[] = [];
     page.on("console", (m) => {
-      if ((m.type() === "error" || m.type() === "warning") &&
-          !CONSOLE_IGNORE.some((re) => re.test(m.text()))) {
+      if (
+        (m.type() === "error" || m.type() === "warning") &&
+        !CONSOLE_IGNORE.some((re) => re.test(m.text()))
+      ) {
         consoleErrors.push(m);
       }
     });
@@ -87,19 +89,23 @@ for (const r of ROUTES) {
     expect(status, `${r.path} should return 200`).toBe(200);
 
     await expect(page).toHaveTitle(r.title);
-    const desc = await page
-      .locator('head meta[name="description"]')
-      .getAttribute("content");
+    const desc = await page.locator('head meta[name="description"]').getAttribute("content");
     expect(desc ?? "").toMatch(r.description);
 
     await expect(page.locator("h1")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Questions" })).toBeVisible();
 
     // Validate FAQ JSON-LD locally
-    const blobs = await page
-      .locator('head script[type="application/ld+json"]')
-      .allTextContents();
-    const parsed = blobs.map((s) => { try { return JSON.parse(s); } catch { return null; } }).filter(Boolean);
+    const blobs = await page.locator('head script[type="application/ld+json"]').allTextContents();
+    const parsed = blobs
+      .map((s) => {
+        try {
+          return JSON.parse(s);
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean);
     const faq = parsed
       .flatMap((p) => (Array.isArray(p?.["@graph"]) ? p["@graph"] : [p]))
       .find((n) => n?.["@type"] === "FAQPage");
@@ -133,11 +139,15 @@ for (const r of ROUTES) {
 
 test("root JSON-LD Organization includes upgraded fields + sameAs", async ({ page }) => {
   await page.goto("/");
-  const scripts = await page
-    .locator('head script[type="application/ld+json"]')
-    .allTextContents();
+  const scripts = await page.locator('head script[type="application/ld+json"]').allTextContents();
   const org = scripts
-    .map((s) => { try { return JSON.parse(s); } catch { return null; } })
+    .map((s) => {
+      try {
+        return JSON.parse(s);
+      } catch {
+        return null;
+      }
+    })
     .find((o) => {
       const t = o?.["@type"];
       return Array.isArray(t) ? t.includes("Organization") : t === "Organization";
@@ -168,7 +178,10 @@ test("sitemap.xml lists all three new SEO landing pages (no duplicates, correct 
     expect(matches?.length ?? 0, `${r.path} should appear exactly once`).toBe(1);
 
     // Each <url> block should include changefreq (lastmod optional but if present must be ISO date).
-    const block = new RegExp(`<url>[\\s\\S]*?<loc>${loc.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</loc>[\\s\\S]*?</url>`).exec(xml)?.[0] ?? "";
+    const block =
+      new RegExp(
+        `<url>[\\s\\S]*?<loc>${loc.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</loc>[\\s\\S]*?</url>`,
+      ).exec(xml)?.[0] ?? "";
     expect(block).toMatch(/<changefreq>/);
     const lastmod = /<lastmod>([^<]+)<\/lastmod>/.exec(block)?.[1];
     if (lastmod) expect(lastmod).toMatch(/^\d{4}-\d{2}-\d{2}/);
@@ -201,9 +214,15 @@ th{background:#16161a}</style>
 <th>Description</th><th>FAQ JSON-LD</th><th>In sitemap</th><th>Console errors</th>
 </tr></thead><tbody>${rows}</tbody></table>`;
   fs.writeFileSync(path.join(REPORT_DIR, "seo-check-report.html"), html);
-  fs.writeFileSync(path.join(REPORT_DIR, "seo-check-report.json"), JSON.stringify(REPORT_ROWS, null, 2));
+  fs.writeFileSync(
+    path.join(REPORT_DIR, "seo-check-report.json"),
+    JSON.stringify(REPORT_ROWS, null, 2),
+  );
 });
 
 function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+  return s.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  );
 }

@@ -37,7 +37,7 @@ const results: Result[] = [];
 
 function record(name: string, pass: boolean, detail?: string) {
   results.push({ name, pass, detail });
-  // eslint-disable-next-line no-console
+
   console.log(`${pass ? "✓" : "✗"} ${name}${detail ? `  — ${detail}` : ""}`);
 }
 
@@ -65,11 +65,7 @@ async function main() {
     .from("session_fixtures")
     .select("id,version")
     .eq("session_id", sessionId);
-  record(
-    "participant reads session_fixtures",
-    Array.isArray(pFx),
-    `${pFx?.length ?? 0} rows`,
-  );
+  record("participant reads session_fixtures", Array.isArray(pFx), `${pFx?.length ?? 0} rows`);
 
   // 2. Participant CANNOT insert into session_fixtures (host-only).
   const { error: pInsErr } = await part.from("session_fixtures").insert({
@@ -78,11 +74,7 @@ async function main() {
     generation_method: "manual",
     version: 9999,
   });
-  record(
-    "participant blocked from inserting session_fixtures",
-    !!pInsErr,
-    pInsErr?.message,
-  );
+  record("participant blocked from inserting session_fixtures", !!pInsErr, pInsErr?.message);
 
   // 3. Participant can read session_teams; cannot update team_name.
   const { data: teams } = await part
@@ -99,11 +91,7 @@ async function main() {
       .eq("id", teams[0].id)
       .select("id");
     const blocked = !!upErr || !upd || upd.length === 0;
-    record(
-      "participant blocked from updating session_teams.team_name",
-      blocked,
-      upErr?.message,
-    );
+    record("participant blocked from updating session_teams.team_name", blocked, upErr?.message);
   }
 
   // 4. Participant can read their own session_team_members row, cannot move themselves.
@@ -123,11 +111,7 @@ async function main() {
       .eq("id", myMember.id)
       .select("id");
     const blocked = !!mvErr || !moved || moved.length === 0;
-    record(
-      "participant blocked from self-reassigning team_members",
-      blocked,
-      mvErr?.message,
-    );
+    record("participant blocked from self-reassigning team_members", blocked, mvErr?.message);
   }
 
   // 5. session_team_switch_requests — requester can read their own.
@@ -157,23 +141,16 @@ async function main() {
       upErr?.message,
     );
   } else {
-    record(
-      "no foreign switch requests to probe (skipped)",
-      true,
-      "create one to fully verify",
-    );
+    record("no foreign switch requests to probe (skipped)", true, "create one to fully verify");
   }
 
   const failed = results.filter((r) => !r.pass);
-  // eslint-disable-next-line no-console
-  console.log(
-    `\nRLS smoke: ${results.length - failed.length}/${results.length} passed.`,
-  );
+
+  console.log(`\nRLS smoke: ${results.length - failed.length}/${results.length} passed.`);
   process.exit(failed.length === 0 ? 0 : 1);
 }
 
 main().catch((e) => {
-  // eslint-disable-next-line no-console
   console.error("RLS smoke crashed:", e);
   process.exit(2);
 });

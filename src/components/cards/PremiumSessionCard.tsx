@@ -17,12 +17,7 @@
 import * as React from "react";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useOnceAction } from "@/hooks/use-once-action";
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-  type Variants,
-} from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
 import {
   MapPin,
   Clock,
@@ -115,21 +110,59 @@ export type PremiumSession = {
   /** Fair host-count validation: true when ≥1 non-host player scanned in. */
   is_validated_session?: boolean | null;
   validated_attendance_count?: number | null;
-
-
 };
 
 type Tone = "emerald" | "gold" | "sky" | "rose" | "violet" | "amber" | "cyan" | "lime";
 
 const TONE: Record<Tone, { core: string; glow: string; soft: string; ink: string }> = {
-  emerald: { core: "oklch(0.68 0.16 158)", glow: "oklch(0.82 0.17 156)", soft: "oklch(0.82 0.17 156 / 0.18)", ink: "oklch(0.96 0.02 156)" },
-  gold:    { core: "oklch(0.78 0.12 82)",  glow: "oklch(0.88 0.10 84)",  soft: "oklch(0.86 0.10 84 / 0.18)",  ink: "oklch(0.18 0.02 80)"  },
-  sky:     { core: "oklch(0.72 0.13 230)", glow: "oklch(0.85 0.13 225)", soft: "oklch(0.82 0.13 230 / 0.18)", ink: "oklch(0.96 0.02 225)" },
-  rose:    { core: "oklch(0.70 0.18 18)",  glow: "oklch(0.84 0.16 18)",  soft: "oklch(0.82 0.16 18 / 0.18)",  ink: "oklch(0.96 0.02 18)"  },
-  violet:  { core: "oklch(0.65 0.20 295)", glow: "oklch(0.80 0.18 295)", soft: "oklch(0.78 0.18 295 / 0.18)", ink: "oklch(0.96 0.02 295)" },
-  amber:   { core: "oklch(0.78 0.16 65)",  glow: "oklch(0.88 0.14 78)",  soft: "oklch(0.86 0.14 70 / 0.20)",  ink: "oklch(0.18 0.02 70)"  },
-  cyan:    { core: "oklch(0.72 0.13 200)", glow: "oklch(0.85 0.13 198)", soft: "oklch(0.82 0.13 200 / 0.18)", ink: "oklch(0.96 0.02 200)" },
-  lime:    { core: "oklch(0.80 0.18 130)", glow: "oklch(0.88 0.18 130)", soft: "oklch(0.85 0.18 130 / 0.18)", ink: "oklch(0.18 0.02 130)" },
+  emerald: {
+    core: "oklch(0.68 0.16 158)",
+    glow: "oklch(0.82 0.17 156)",
+    soft: "oklch(0.82 0.17 156 / 0.18)",
+    ink: "oklch(0.96 0.02 156)",
+  },
+  gold: {
+    core: "oklch(0.78 0.12 82)",
+    glow: "oklch(0.88 0.10 84)",
+    soft: "oklch(0.86 0.10 84 / 0.18)",
+    ink: "oklch(0.18 0.02 80)",
+  },
+  sky: {
+    core: "oklch(0.72 0.13 230)",
+    glow: "oklch(0.85 0.13 225)",
+    soft: "oklch(0.82 0.13 230 / 0.18)",
+    ink: "oklch(0.96 0.02 225)",
+  },
+  rose: {
+    core: "oklch(0.70 0.18 18)",
+    glow: "oklch(0.84 0.16 18)",
+    soft: "oklch(0.82 0.16 18 / 0.18)",
+    ink: "oklch(0.96 0.02 18)",
+  },
+  violet: {
+    core: "oklch(0.65 0.20 295)",
+    glow: "oklch(0.80 0.18 295)",
+    soft: "oklch(0.78 0.18 295 / 0.18)",
+    ink: "oklch(0.96 0.02 295)",
+  },
+  amber: {
+    core: "oklch(0.78 0.16 65)",
+    glow: "oklch(0.88 0.14 78)",
+    soft: "oklch(0.86 0.14 70 / 0.20)",
+    ink: "oklch(0.18 0.02 70)",
+  },
+  cyan: {
+    core: "oklch(0.72 0.13 200)",
+    glow: "oklch(0.85 0.13 198)",
+    soft: "oklch(0.82 0.13 200 / 0.18)",
+    ink: "oklch(0.96 0.02 200)",
+  },
+  lime: {
+    core: "oklch(0.80 0.18 130)",
+    glow: "oklch(0.88 0.18 130)",
+    soft: "oklch(0.85 0.18 130 / 0.18)",
+    ink: "oklch(0.18 0.02 130)",
+  },
 };
 
 // Sport-specific visual personality applied on top of the unified ILWIR
@@ -142,30 +175,63 @@ type Personality = {
   accent?: "neon" | "bold" | "light" | "energetic";
 };
 const SPORT_PERSONALITY: Record<string, Personality> = {
-  Football:   { glow: 1.25, pulseDur: 1.4, accent: "energetic" },
+  Football: { glow: 1.25, pulseDur: 1.4, accent: "energetic" },
   Basketball: { glow: 1.45, pulseDur: 1.6, accent: "bold" },
-  Badminton:  { glow: 0.7,  pulseDur: 2.4, accent: "light" },
-  Futsal:     { glow: 1.6,  pulseDur: 1.15, accent: "neon" },
+  Badminton: { glow: 0.7, pulseDur: 2.4, accent: "light" },
+  Futsal: { glow: 1.6, pulseDur: 1.15, accent: "neon" },
 };
 
 const SPORT_MOTION: Record<string, Variants> = {
-  Football:        { idle: { rotate: 0 },  hover: { rotate: 360, transition: { duration: 1.4, ease: "easeInOut" } } },
-  Futsal:          { idle: { rotate: 0 },  hover: { rotate: -360, transition: { duration: 1.2, ease: "easeInOut" } } },
-  Basketball:      { idle: { y: 0 },       hover: { y: [0, -6, 0, -3, 0], transition: { duration: 0.9, ease: "easeOut" } } },
-  Volleyball:      { idle: { y: 0 },       hover: { y: [0, -8, 0], transition: { duration: 0.7 } } },
-  Badminton:       { idle: { rotate: 0 },  hover: { rotate: [0, -18, 18, -10, 0], transition: { duration: 0.9 } } },
-  Tennis:          { idle: { x: 0 },       hover: { x: [0, -4, 4, -2, 0], transition: { duration: 0.7 } } },
-  Padel:           { idle: { x: 0 },       hover: { x: [0, 4, -4, 2, 0], transition: { duration: 0.7 } } },
-  Pickleball:      { idle: { rotate: 0 },  hover: { rotate: [0, 12, -8, 4, 0], transition: { duration: 0.7 } } },
-  Netball:         { idle: { scale: 1 },   hover: { scale: [1, 1.18, 0.96, 1.08, 1], transition: { duration: 0.7 } } },
-  Cricket:         { idle: { rotate: 0 },  hover: { rotate: [0, -25, 0], transition: { duration: 0.6 } } },
-  Rugby:           { idle: { rotate: 0 },  hover: { rotate: [0, 25, -10, 0], transition: { duration: 0.7 } } },
-  "Sepak Takraw":  { idle: { rotate: 0 },  hover: { rotate: 360, transition: { duration: 1.6, ease: "easeInOut" } } },
-  "Table Tennis":  { idle: { x: 0 },       hover: { x: [0, -6, 6, -3, 3, 0], transition: { duration: 0.6 } } },
-  Running:         { idle: { x: 0 },       hover: { x: [0, 4, 0], transition: { duration: 0.5, repeat: 1 } } },
-  Cycling:         { idle: { rotate: 0 },  hover: { rotate: 360, transition: { duration: 1.0, ease: "linear" } } },
-  Hiking:          { idle: { rotate: 0 },  hover: { rotate: [0, -10, 10, 0], transition: { duration: 0.8 } } },
-  "Gym/Fitness":   { idle: { scale: 1 },   hover: { scale: [1, 1.18, 1], transition: { duration: 0.5, repeat: 1 } } },
+  Football: {
+    idle: { rotate: 0 },
+    hover: { rotate: 360, transition: { duration: 1.4, ease: "easeInOut" } },
+  },
+  Futsal: {
+    idle: { rotate: 0 },
+    hover: { rotate: -360, transition: { duration: 1.2, ease: "easeInOut" } },
+  },
+  Basketball: {
+    idle: { y: 0 },
+    hover: { y: [0, -6, 0, -3, 0], transition: { duration: 0.9, ease: "easeOut" } },
+  },
+  Volleyball: { idle: { y: 0 }, hover: { y: [0, -8, 0], transition: { duration: 0.7 } } },
+  Badminton: {
+    idle: { rotate: 0 },
+    hover: { rotate: [0, -18, 18, -10, 0], transition: { duration: 0.9 } },
+  },
+  Tennis: { idle: { x: 0 }, hover: { x: [0, -4, 4, -2, 0], transition: { duration: 0.7 } } },
+  Padel: { idle: { x: 0 }, hover: { x: [0, 4, -4, 2, 0], transition: { duration: 0.7 } } },
+  Pickleball: {
+    idle: { rotate: 0 },
+    hover: { rotate: [0, 12, -8, 4, 0], transition: { duration: 0.7 } },
+  },
+  Netball: {
+    idle: { scale: 1 },
+    hover: { scale: [1, 1.18, 0.96, 1.08, 1], transition: { duration: 0.7 } },
+  },
+  Cricket: { idle: { rotate: 0 }, hover: { rotate: [0, -25, 0], transition: { duration: 0.6 } } },
+  Rugby: { idle: { rotate: 0 }, hover: { rotate: [0, 25, -10, 0], transition: { duration: 0.7 } } },
+  "Sepak Takraw": {
+    idle: { rotate: 0 },
+    hover: { rotate: 360, transition: { duration: 1.6, ease: "easeInOut" } },
+  },
+  "Table Tennis": {
+    idle: { x: 0 },
+    hover: { x: [0, -6, 6, -3, 3, 0], transition: { duration: 0.6 } },
+  },
+  Running: { idle: { x: 0 }, hover: { x: [0, 4, 0], transition: { duration: 0.5, repeat: 1 } } },
+  Cycling: {
+    idle: { rotate: 0 },
+    hover: { rotate: 360, transition: { duration: 1.0, ease: "linear" } },
+  },
+  Hiking: {
+    idle: { rotate: 0 },
+    hover: { rotate: [0, -10, 10, 0], transition: { duration: 0.8 } },
+  },
+  "Gym/Fitness": {
+    idle: { scale: 1 },
+    hover: { scale: [1, 1.18, 1], transition: { duration: 0.5, repeat: 1 } },
+  },
 };
 
 import {
@@ -174,7 +240,6 @@ import {
   formatTimeZone,
   formatRelativeStart as relativeStart,
 } from "@/lib/format-datetime";
-
 
 function PremiumSessionCardImpl({
   s,
@@ -230,7 +295,9 @@ function PremiumSessionCardImpl({
       unit: distUnit,
       precision: distPrecision,
       away: true,
-    }) ?? area ?? "Nearby";
+    }) ??
+    area ??
+    "Nearby";
 
   // Realtime joined count -----------------------------------------------------
   // Track count + loading + error + subscription health so the capacity row
@@ -309,8 +376,15 @@ function PremiumSessionCardImpl({
       (ch) =>
         ch.on(
           "postgres_changes",
-          { event: "*", schema: "public", table: "session_participants", filter: `session_id=eq.${s.id}` },
-          () => { if (!cancelled) fetchCount(); },
+          {
+            event: "*",
+            schema: "public",
+            table: "session_participants",
+            filter: `session_id=eq.${s.id}`,
+          },
+          () => {
+            if (!cancelled) fetchCount();
+          },
         ),
       (status) => {
         if (cancelled) return;
@@ -320,11 +394,7 @@ function PremiumSessionCardImpl({
           setRetryAttempt(0);
           setNextRetryAt(null);
           reportSub("live");
-        } else if (
-          status === "CHANNEL_ERROR" ||
-          status === "TIMED_OUT" ||
-          status === "CLOSED"
-        ) {
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           setSubStatus("error");
           setCapError("Live updates disconnected");
           reportSub("error", { reason: status });
@@ -382,7 +452,8 @@ function PremiumSessionCardImpl({
 
   // Derived numbers via shared pure helper (unit-tested separately).
   const capacityState = computeCapacity({ capacity: s.capacity, joinedCount: liveCount });
-  const { hasCapacity, total, rawTaken, taken, remaining, pct, full, almostFull, oversold } = capacityState;
+  const { hasCapacity, total, rawTaken, taken, remaining, pct, full, almostFull, oversold } =
+    capacityState;
 
   const retrySecondsLeft =
     subStatus === "error" && nextRetryAt !== null
@@ -403,17 +474,30 @@ function PremiumSessionCardImpl({
         : pct >= 30
           ? "warm"
           : "quiet");
-  const energyMeta: Record<typeof energy, { label: string; bg: string; fg: string; pulse?: boolean }> = {
-    hot:     { label: "Hot",     bg: "color-mix(in oklab, oklch(0.70 0.20 25) 22%, transparent)", fg: "oklch(0.88 0.15 25)", pulse: true },
-    buzzing: { label: "Buzzing", bg: "color-mix(in oklab, var(--gold) 18%, transparent)",          fg: "var(--gold)" },
-    warm:    { label: "Warm",    bg: "var(--card-soft)",                                            fg: "var(--card-glow)" },
-    quiet:   { label: "Chill",   bg: "var(--surface-glass)",                                        fg: "var(--mist)" },
+  const energyMeta: Record<
+    typeof energy,
+    { label: string; bg: string; fg: string; pulse?: boolean }
+  > = {
+    hot: {
+      label: "Hot",
+      bg: "color-mix(in oklab, oklch(0.70 0.20 25) 22%, transparent)",
+      fg: "oklch(0.88 0.15 25)",
+      pulse: true,
+    },
+    buzzing: {
+      label: "Buzzing",
+      bg: "color-mix(in oklab, var(--gold) 18%, transparent)",
+      fg: "var(--gold)",
+    },
+    warm: { label: "Warm", bg: "var(--card-soft)", fg: "var(--card-glow)" },
+    quiet: { label: "Chill", bg: "var(--surface-glass)", fg: "var(--mist)" },
   } as const;
   const eMeta = energyMeta[energy];
 
-  const fee = (s.fee_cents ?? 0) > 0
-    ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)}`
-    : "Free";
+  const fee =
+    (s.fee_cents ?? 0) > 0
+      ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)}`
+      : "Free";
   // Location display via shared formatter — long addresses wrap to two
   // lines with a stable min-height so the card never shifts or overflows.
   const location = formatSessionLocation({
@@ -435,7 +519,6 @@ function PremiumSessionCardImpl({
   const isPrivateOrClub = s.visibility === "private" || s.visibility === "club";
 
   // UI state ------------------------------------------------------------------
-  
 
   // Tap-lock: ignore rapid duplicate taps so frantic double-clicks never
   // dispatch two navigations (which previously caused a visible "stutter").
@@ -466,9 +549,10 @@ function PremiumSessionCardImpl({
       transition={transitions.spring}
       style={{
         ...styleVars,
-        boxShadow: persona.glow > 1
-          ? `0 ${10 * persona.glow}px ${28 * persona.glow}px -18px color-mix(in oklab, var(--card-glow) ${Math.round(40 * persona.glow)}%, transparent)`
-          : undefined,
+        boxShadow:
+          persona.glow > 1
+            ? `0 ${10 * persona.glow}px ${28 * persona.glow}px -18px color-mix(in oklab, var(--card-glow) ${Math.round(40 * persona.glow)}%, transparent)`
+            : undefined,
       }}
       data-testid="premium-session-card"
       data-sport-accent={persona.accent ?? "calm"}
@@ -547,14 +631,19 @@ function PremiumSessionCardImpl({
                 "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 30%, transparent), 0 8px 24px -12px color-mix(in oklab, var(--card-core) 60%, transparent)",
             }}
           >
-            <span className="drop-shadow-sm" aria-hidden>{emoji}</span>
+            <span className="drop-shadow-sm" aria-hidden>
+              {emoji}
+            </span>
             {isLive && (
               <span
                 aria-hidden
                 className="absolute -right-1 -top-1 h-3 w-3 rounded-full"
                 style={{ background: "var(--card-glow)", boxShadow: "0 0 0 3px var(--card-soft)" }}
               >
-                <span className="absolute inset-0 animate-ping rounded-full" style={{ background: "var(--card-glow)" }} />
+                <span
+                  className="absolute inset-0 animate-ping rounded-full"
+                  style={{ background: "var(--card-glow)" }}
+                />
               </span>
             )}
           </motion.div>
@@ -570,7 +659,8 @@ function PremiumSessionCardImpl({
                   aria-label="AI recommended for you"
                   className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em]"
                   style={{
-                    background: "linear-gradient(135deg, color-mix(in oklab, var(--gold) 28%, transparent), color-mix(in oklab, var(--card-glow) 24%, transparent))",
+                    background:
+                      "linear-gradient(135deg, color-mix(in oklab, var(--gold) 28%, transparent), color-mix(in oklab, var(--card-glow) 24%, transparent))",
                     color: "var(--gold)",
                     boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--gold) 40%, transparent)",
                   }}
@@ -603,7 +693,9 @@ function PremiumSessionCardImpl({
                 {s.end_at ? ` – ${fmtTime(s.end_at)}` : ""}
                 <span className="ml-1 text-[10px] text-mist/60">{formatTimeZone(s.start_at)}</span>
               </span>
-              <span className="text-[10px] uppercase tracking-[0.2em] text-mist/70">{relativeStart(s.start_at)}</span>
+              <span className="text-[10px] uppercase tracking-[0.2em] text-mist/70">
+                {relativeStart(s.start_at)}
+              </span>
             </p>
           </div>
 
@@ -645,9 +737,16 @@ function PremiumSessionCardImpl({
               title={`${venueName}${secondaryLocation ? ` · ${secondaryLocation}` : ""}`}
             >
               <MapPin className="mt-[2px] h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
-              <span className={cn("min-w-0 line-clamp-2 break-words font-medium", hasAnyLocation ? "text-pearl/90" : "italic text-mist/70")}>
+              <span
+                className={cn(
+                  "min-w-0 line-clamp-2 break-words font-medium",
+                  hasAnyLocation ? "text-pearl/90" : "italic text-mist/70",
+                )}
+              >
                 {venueName}
-                {secondaryLocation ? <span className="text-mist/70"> · {secondaryLocation}</span> : null}
+                {secondaryLocation ? (
+                  <span className="text-mist/70"> · {secondaryLocation}</span>
+                ) : null}
               </span>
               {s.venue_badge ? (
                 <VenueBadgeChip kind={s.venue_badge} className="ml-1 shrink-0" />
@@ -718,10 +817,7 @@ function PremiumSessionCardImpl({
               is_completed: isPast,
               // Append min-games as a synthetic tag so it flows through the
               // same overflow/dedup pipeline as everything else.
-              tags: [
-                ...(s.tags ?? []),
-                ...(minGamesLabel ? [minGamesLabel] : []),
-              ],
+              tags: [...(s.tags ?? []), ...(minGamesLabel ? [minGamesLabel] : [])],
             }}
             max={8}
             density="default"
@@ -753,11 +849,16 @@ function PremiumSessionCardImpl({
                 <span className="text-mist/70">/ {hasCapacity ? total : "—"} joined</span>
               </span>
             ) : capError && liveCount === null ? (
-              <span className="inline-flex items-center gap-1.5 text-rose-300" data-testid="capacity-error">
+              <span
+                className="inline-flex items-center gap-1.5 text-rose-300"
+                data-testid="capacity-error"
+              >
                 <AlertCircle className="h-3 w-3" />
                 <span className="font-semibold">Couldn't load</span>
                 {retrySecondsLeft > 0 && (
-                  <span className="text-[10px] text-rose-200/80">retrying in {retrySecondsLeft}s</span>
+                  <span className="text-[10px] text-rose-200/80">
+                    retrying in {retrySecondsLeft}s
+                  </span>
                 )}
                 <button
                   type="button"
@@ -795,7 +896,9 @@ function PremiumSessionCardImpl({
                   }
                   className="ml-1 grid h-5 w-5 place-items-center rounded-full text-mist/60 hover:bg-muted hover:text-pearl"
                 >
-                  <RefreshCw className={cn("h-2.5 w-2.5", subStatus === "joining" && "animate-spin")} />
+                  <RefreshCw
+                    className={cn("h-2.5 w-2.5", subStatus === "joining" && "animate-spin")}
+                  />
                 </button>
                 {subStatus === "live" && (
                   <span
@@ -809,8 +912,16 @@ function PremiumSessionCardImpl({
                 )}
                 {subStatus === "error" && (
                   <span
-                    aria-label={retrySecondsLeft > 0 ? `Live updates offline · retrying in ${retrySecondsLeft}s` : "Live updates offline · tap refresh"}
-                    title={retrySecondsLeft > 0 ? `Reconnecting in ${retrySecondsLeft}s` : "Live updates offline · tap refresh"}
+                    aria-label={
+                      retrySecondsLeft > 0
+                        ? `Live updates offline · retrying in ${retrySecondsLeft}s`
+                        : "Live updates offline · tap refresh"
+                    }
+                    title={
+                      retrySecondsLeft > 0
+                        ? `Reconnecting in ${retrySecondsLeft}s`
+                        : "Live updates offline · tap refresh"
+                    }
                     className="ml-0.5 inline-flex items-center gap-1"
                   >
                     <span className="inline-block h-1.5 w-1.5 rounded-full bg-rose-400/80" />
@@ -823,7 +934,13 @@ function PremiumSessionCardImpl({
             )}
             <span
               className="text-[10px] font-bold uppercase tracking-[0.2em]"
-              style={{ color: full ? "oklch(0.85 0.15 22)" : almostFull ? "var(--gold)" : "var(--card-glow)" }}
+              style={{
+                color: full
+                  ? "oklch(0.85 0.15 22)"
+                  : almostFull
+                    ? "var(--gold)"
+                    : "var(--card-glow)",
+              }}
             >
               {!hasCapacity
                 ? "Open"
@@ -860,137 +977,142 @@ function PremiumSessionCardImpl({
             s._my_part_status === "kicked") &&
           s.status !== "cancelled" &&
           !full && (
-          <div
-            role="status"
-            aria-label={s._my_part_status === "kicked" ? "You were removed from this session" : "You left this session"}
-            className="mt-4 flex w-full flex-col items-center gap-0.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-center"
-          >
-            <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-200">
-              {s._my_part_status === "kicked" ? "You were removed" : "You left this session"}
-            </span>
-            <span className="text-[10px] text-mist">
-              {s._my_part_status === "kicked"
-                ? "The host removed you. Contact the host if this looks wrong."
-                : "Your spot was released. Tap below to rejoin while seats remain."}
-            </span>
-          </div>
-        )}
+            <div
+              role="status"
+              aria-label={
+                s._my_part_status === "kicked"
+                  ? "You were removed from this session"
+                  : "You left this session"
+              }
+              className="mt-4 flex w-full flex-col items-center gap-0.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-center"
+            >
+              <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-200">
+                {s._my_part_status === "kicked" ? "You were removed" : "You left this session"}
+              </span>
+              <span className="text-[10px] text-mist">
+                {s._my_part_status === "kicked"
+                  ? "The host removed you. Contact the host if this looks wrong."
+                  : "Your spot was released. Tap below to rejoin while seats remain."}
+              </span>
+            </div>
+          )}
 
         {/* Primary CTA — full-width, gold, navigates to detail.
             For past/cancelled sessions, render a status panel that explains
             why joining is unavailable and surfaces the end time. */}
-        {isPast ? (() => {
-          const cancelled = s.status === "cancelled";
-          const endIso = s.end_at ?? s.start_at;
-          const endLabel = `${fmtDate(endIso)} · ${fmtTime(endIso)} ${formatTimeZone(endIso)}`.trim();
-          return (
-            <div
-              role="status"
-              aria-label={cancelled ? "Session cancelled" : "Session ended"}
-              className="mt-4 flex w-full flex-col items-center gap-0.5 rounded-2xl border border-zinc-700/40 bg-zinc-800/40 px-4 py-3 text-center"
-            >
-              <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-zinc-200">
-                {cancelled ? "Session cancelled" : "Session ended"}
-              </span>
-              <span className="text-[10px] text-mist">
-                {cancelled
-                  ? `Joining and chat are closed. Originally ${endLabel}.`
-                  : `Joining and chat are closed. Ended ${endLabel}.`}
-              </span>
-            </div>
-          );
-        })() : (
-          (() => {
-            // Unified lock/cancel messaging — single source of truth so cards,
-            // Manage Session, host overview, player detail, and Join CTA all
-            // read identical badge + description strings without a refresh.
-            const lc = sessionLockCopy(s as any, "player");
-            if (lc.isBlocked) {
+        {isPast
+          ? (() => {
+              const cancelled = s.status === "cancelled";
+              const endIso = s.end_at ?? s.start_at;
+              const endLabel =
+                `${fmtDate(endIso)} · ${fmtTime(endIso)} ${formatTimeZone(endIso)}`.trim();
               return (
                 <div
                   role="status"
-                  aria-label={lc.badge}
-                  className="mt-3 flex w-full flex-col items-center gap-0.5 rounded-2xl border border-zinc-700/40 bg-zinc-800/40 px-4 py-3 text-center"
+                  aria-label={cancelled ? "Session cancelled" : "Session ended"}
+                  className="mt-4 flex w-full flex-col items-center gap-0.5 rounded-2xl border border-zinc-700/40 bg-zinc-800/40 px-4 py-3 text-center"
                 >
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-zinc-200">
-                    <Lock className="h-3 w-3" /> {lc.badge}
+                  <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-zinc-200">
+                    {cancelled ? "Session cancelled" : "Session ended"}
                   </span>
-                  <span className="text-[10px] text-mist">{lc.description}</span>
+                  <span className="text-[10px] text-mist">
+                    {cancelled
+                      ? `Joining and chat are closed. Originally ${endLabel}.`
+                      : `Joining and chat are closed. Ended ${endLabel}.`}
+                  </span>
                 </div>
               );
-            }
-            return (
-          <motion.button
-            type="button"
-            onClick={open}
-            whileHover={reduce ? undefined : { x: 2 }}
-            whileTap={{ scale: 0.97 }}
-            transition={transitions.spring}
-            aria-label={
-              full
-                ? `Join waitlist for ${s.title}`
-                : isPrivateOrClub
-                  ? `Request to join ${s.title}`
-                  : `View and join ${s.title}`
-            }
-            aria-describedby={`cta-hint-${s.id}`}
-            className="group/cta relative mt-3 flex w-full items-center justify-between gap-3 overflow-hidden rounded-2xl px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            style={{
-              background:
-                "linear-gradient(90deg, color-mix(in oklab, var(--card-core) 12%, transparent) 0%, color-mix(in oklab, var(--card-glow) 6%, transparent) 100%)",
-              boxShadow:
-                "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 24%, transparent)",
-            }}
-          >
-            <span id={`cta-hint-${s.id}`} className="sr-only">
-              Tap or swipe right on the card to open this session.
-            </span>
-            <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
-              <span
-                className="absolute -inset-y-2 -left-1/3 w-1/3 -skew-x-12 opacity-0 transition-all duration-700 group-hover/cta:left-[110%] group-hover/cta:opacity-100 motion-reduce:hidden"
-                style={{
-                  background:
-                    "linear-gradient(90deg, transparent, color-mix(in oklab, var(--card-glow) 35%, transparent), transparent)",
-                  filter: "blur(8px)",
-                }}
-              />
-            </span>
+            })()
+          : (() => {
+              // Unified lock/cancel messaging — single source of truth so cards,
+              // Manage Session, host overview, player detail, and Join CTA all
+              // read identical badge + description strings without a refresh.
+              const lc = sessionLockCopy(s as any, "player");
+              if (lc.isBlocked) {
+                return (
+                  <div
+                    role="status"
+                    aria-label={lc.badge}
+                    className="mt-3 flex w-full flex-col items-center gap-0.5 rounded-2xl border border-zinc-700/40 bg-zinc-800/40 px-4 py-3 text-center"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-zinc-200">
+                      <Lock className="h-3 w-3" /> {lc.badge}
+                    </span>
+                    <span className="text-[10px] text-mist">{lc.description}</span>
+                  </div>
+                );
+              }
+              return (
+                <motion.button
+                  type="button"
+                  onClick={open}
+                  whileHover={reduce ? undefined : { x: 2 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={transitions.spring}
+                  aria-label={
+                    full
+                      ? `Join waitlist for ${s.title}`
+                      : isPrivateOrClub
+                        ? `Request to join ${s.title}`
+                        : `View and join ${s.title}`
+                  }
+                  aria-describedby={`cta-hint-${s.id}`}
+                  className="group/cta relative mt-3 flex w-full items-center justify-between gap-3 overflow-hidden rounded-2xl px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, color-mix(in oklab, var(--card-core) 12%, transparent) 0%, color-mix(in oklab, var(--card-glow) 6%, transparent) 100%)",
+                    boxShadow:
+                      "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 24%, transparent)",
+                  }}
+                >
+                  <span id={`cta-hint-${s.id}`} className="sr-only">
+                    Tap or swipe right on the card to open this session.
+                  </span>
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl"
+                  >
+                    <span
+                      className="absolute -inset-y-2 -left-1/3 w-1/3 -skew-x-12 opacity-0 transition-all duration-700 group-hover/cta:left-[110%] group-hover/cta:opacity-100 motion-reduce:hidden"
+                      style={{
+                        background:
+                          "linear-gradient(90deg, transparent, color-mix(in oklab, var(--card-glow) 35%, transparent), transparent)",
+                        filter: "blur(8px)",
+                      }}
+                    />
+                  </span>
 
-            <span className="flex min-w-0 flex-col">
-              <span
-                className="text-[9px] font-bold uppercase tracking-[0.28em]"
-                style={{ color: "var(--card-glow)" }}
-              >
-                {full ? "Waitlist" : isPrivateOrClub ? "Request" : "Join"}
-              </span>
-              <span className="truncate text-[12px] font-semibold text-pearl/95">
-                {full
-                  ? "Add me to the waitlist"
-                  : isPrivateOrClub
-                    ? "Send a join request"
-                    : "Tap to view & join"}
-              </span>
-            </span>
+                  <span className="flex min-w-0 flex-col">
+                    <span
+                      className="text-[9px] font-bold uppercase tracking-[0.28em]"
+                      style={{ color: "var(--card-glow)" }}
+                    >
+                      {full ? "Waitlist" : isPrivateOrClub ? "Request" : "Join"}
+                    </span>
+                    <span className="truncate text-[12px] font-semibold text-pearl/95">
+                      {full
+                        ? "Add me to the waitlist"
+                        : isPrivateOrClub
+                          ? "Send a join request"
+                          : "Tap to view & join"}
+                    </span>
+                  </span>
 
-            <motion.span
-              aria-hidden
-              className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full"
-              style={{
-                background: full
-                  ? "linear-gradient(135deg, oklch(0.65 0.20 25), oklch(0.78 0.18 22))"
-                  : "linear-gradient(135deg, var(--card-core), var(--card-glow))",
-                color: full ? "white" : "oklch(0.14 0.02 160)",
-              }}
-            >
-              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover/cta:translate-x-0.5 motion-reduce:transition-none" />
-            </motion.span>
-
-          </motion.button>
-            );
-          })()
-        )}
-
-
+                  <motion.span
+                    aria-hidden
+                    className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full"
+                    style={{
+                      background: full
+                        ? "linear-gradient(135deg, oklch(0.65 0.20 25), oklch(0.78 0.18 22))"
+                        : "linear-gradient(135deg, var(--card-core), var(--card-glow))",
+                      color: full ? "white" : "oklch(0.14 0.02 160)",
+                    }}
+                  >
+                    <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover/cta:translate-x-0.5 motion-reduce:transition-none" />
+                  </motion.span>
+                </motion.button>
+              );
+            })()}
       </div>
     </motion.div>
   );
@@ -1054,8 +1176,13 @@ function PhotographerChip({ speed = 3.2, intensity = 0.85 }: PhotographerChipCon
   // Static-premium: never play the per-card infinite flash/shine/tilt loop.
   // The chip still visually distinguishes itself via gold gradient + glow.
   const staticFallback = true;
-  void reduce; void forcedColors; void flashOpacity; void sheenOpacity; void tiltDeg; void scaleAmp; void period;
-
+  void reduce;
+  void forcedColors;
+  void flashOpacity;
+  void sheenOpacity;
+  void tiltDeg;
+  void scaleAmp;
+  void period;
 
   return (
     <motion.span
@@ -1065,9 +1192,7 @@ function PhotographerChip({ speed = 3.2, intensity = 0.85 }: PhotographerChipCon
       initial={staticFallback ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
       animate={staticFallback ? { opacity: 1 } : { opacity: 1, scale: 1 }}
       transition={
-        staticFallback
-          ? { duration: 0.18 }
-          : { type: "spring", stiffness: 380, damping: 22 }
+        staticFallback ? { duration: 0.18 } : { type: "spring", stiffness: 380, damping: 22 }
       }
       className="relative inline-flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-100 max-w-full align-middle forced-colors:bg-[ButtonFace] forced-colors:text-[ButtonText] forced-colors:border forced-colors:border-[ButtonText]"
       style={{
@@ -1090,7 +1215,12 @@ function PhotographerChip({ speed = 3.2, intensity = 0.85 }: PhotographerChipCon
             className="pointer-events-none absolute inset-0"
             initial={{ opacity: 0 }}
             animate={{ opacity: [0, 1, 0.35, 0] }}
-            transition={{ duration: period, repeat: Infinity, ease: "easeOut", times: [0, 0.06, 0.18, 0.5] }}
+            transition={{
+              duration: period,
+              repeat: Infinity,
+              ease: "easeOut",
+              times: [0, 0.06, 0.18, 0.5],
+            }}
             style={{
               background:
                 "radial-gradient(circle at 22% 50%, oklch(1 0 0 / 1) 0%, oklch(1 0.04 95 / 0.6) 18%, oklch(1 0 0 / 0.15) 40%, transparent 70%)",
@@ -1103,7 +1233,12 @@ function PhotographerChip({ speed = 3.2, intensity = 0.85 }: PhotographerChipCon
             className="pointer-events-none absolute left-1.5 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full"
             initial={{ scale: 0.4, opacity: 0 }}
             animate={{ scale: [0.4, 3.2, 4], opacity: [0, flashOpacity, 0] }}
-            transition={{ duration: period, repeat: Infinity, ease: "easeOut", times: [0, 0.18, 0.55] }}
+            transition={{
+              duration: period,
+              repeat: Infinity,
+              ease: "easeOut",
+              times: [0, 0.18, 0.55],
+            }}
             style={{
               background: "oklch(1 0 0 / 0.9)",
               boxShadow: "0 0 14px 4px oklch(1 0.04 95 / 0.85)",

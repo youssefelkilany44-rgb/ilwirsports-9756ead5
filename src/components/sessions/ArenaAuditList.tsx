@@ -30,7 +30,7 @@ export function ArenaAuditList({ sessionId }: { sessionId: string }) {
         .order("created_at", { ascending: false })
         .limit(50);
       if (cancelled) return;
-      setRows(((data ?? []) as Entry[]));
+      setRows((data ?? []) as Entry[]);
       setLoading(false);
     }
     void load();
@@ -39,13 +39,22 @@ export function ArenaAuditList({ sessionId }: { sessionId: string }) {
       .channel(`arena-audit:${sessionId}`)
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "session_chat_messages", filter: `session_id=eq.${sessionId}` },
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "session_chat_messages",
+          filter: `session_id=eq.${sessionId}`,
+        },
         () => void load(),
       )
       .subscribe();
     return () => {
       cancelled = true;
-      try { supabase.removeChannel(ch); } catch {/* */}
+      try {
+        supabase.removeChannel(ch);
+      } catch {
+        /* */
+      }
     };
   }, [sessionId]);
 
@@ -57,9 +66,7 @@ export function ArenaAuditList({ sessionId }: { sessionId: string }) {
       {loading ? (
         <p className="text-center text-[11px] text-white/50">Loading audit…</p>
       ) : rows.length === 0 ? (
-        <p className="text-center text-[11px] text-white/50">
-          No edits or reopens yet.
-        </p>
+        <p className="text-center text-[11px] text-white/50">No edits or reopens yet.</p>
       ) : (
         <div className="max-h-[40vh] overflow-y-auto">
           {rows.map((r) => (

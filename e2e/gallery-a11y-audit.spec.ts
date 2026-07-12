@@ -20,18 +20,21 @@ const GALLERY_E2E = {
 };
 
 test.describe("gallery accessibility audit", () => {
-  test.skip(
-    !GALLERY_E2E.email || !GALLERY_E2E.password,
-    "GALLERY_E2E creds not set",
-  );
+  test.skip(!GALLERY_E2E.email || !GALLERY_E2E.password, "GALLERY_E2E creds not set");
 
   test("/gallery passes baseline a11y checks", async ({ page }) => {
     const probe = collectHydrationConsoleErrors(page);
 
     await page.goto("/auth");
     await page.getByLabel(/email/i).first().fill(GALLERY_E2E.email!);
-    await page.getByLabel(/password/i).first().fill(GALLERY_E2E.password!);
-    await page.getByRole("button", { name: /sign in|log in|continue/i }).first().click();
+    await page
+      .getByLabel(/password/i)
+      .first()
+      .fill(GALLERY_E2E.password!);
+    await page
+      .getByRole("button", { name: /sign in|log in|continue/i })
+      .first()
+      .click();
     await page.waitForURL((u) => !u.pathname.startsWith("/auth"), { timeout: 15_000 });
 
     await page.goto("/gallery");
@@ -43,9 +46,7 @@ test.describe("gallery accessibility audit", () => {
       document.querySelectorAll(INTERACTIVE.join(",")).forEach((el) => {
         const ancestor = el.parentElement?.closest(INTERACTIVE.join(","));
         if (ancestor && ancestor !== el) {
-          nested.push(
-            `${ancestor.tagName.toLowerCase()} > ${el.tagName.toLowerCase()}`,
-          );
+          nested.push(`${ancestor.tagName.toLowerCase()} > ${el.tagName.toLowerCase()}`);
         }
       });
 
@@ -72,8 +73,13 @@ test.describe("gallery accessibility audit", () => {
     });
 
     expect(report.nested, `nested interactive: ${report.nested.join(", ")}`).toEqual([]);
-    expect(report.unnamedButtons, `icon-only buttons without name:\n${report.unnamedButtons.join("\n")}`).toEqual([]);
-    expect(report.imgsMissingAlt, `imgs without alt:\n${report.imgsMissingAlt.join("\n")}`).toEqual([]);
+    expect(
+      report.unnamedButtons,
+      `icon-only buttons without name:\n${report.unnamedButtons.join("\n")}`,
+    ).toEqual([]);
+    expect(report.imgsMissingAlt, `imgs without alt:\n${report.imgsMissingAlt.join("\n")}`).toEqual(
+      [],
+    );
     expect(report.mainCount, "expected exactly one <main> landmark").toBe(1);
     expect(probe.errors, probe.errors.join("\n")).toEqual([]);
   });

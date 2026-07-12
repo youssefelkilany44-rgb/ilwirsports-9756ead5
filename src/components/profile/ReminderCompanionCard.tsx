@@ -21,8 +21,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  Bell, Sparkles, Calendar, ChevronDown, Loader2, Wand2, Moon,
-  Compass, Flame, Heart, Brain, History, CheckCircle2, MinusCircle,
+  Bell,
+  Sparkles,
+  Calendar,
+  ChevronDown,
+  Loader2,
+  Wand2,
+  Moon,
+  Compass,
+  Flame,
+  Heart,
+  Brain,
+  History,
+  CheckCircle2,
+  MinusCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -35,14 +47,22 @@ type Personality = "gentle" | "focused" | "competitive" | "spiritual";
 // Mirrors the cron's copy bank in send_weekly_plan_reminders(). Keep in sync —
 // this is what the preview panel renders so users see the exact notification.
 const NOTIF_COPY: Record<Personality, { title: string; body: string }> = {
-  gentle:      { title: "Your week of identity awaits",
-                 body: "A calm nudge — tick off one Sport or Deen mission to keep your rhythm." },
-  focused:     { title: "Two missions. Pick one.",
-                 body: "Open ILWIR, choose your sharpest mission, and start the timer." },
-  competitive: { title: "Streak alive — protect it",
-                 body: "Today is the difference between a 3-week and a 4-week run. Tick one mission now." },
-  spiritual:   { title: "Train with ikhlas",
-                 body: "Allah sees the effort behind the rep. A small action today = barakah for the week." },
+  gentle: {
+    title: "Your week of identity awaits",
+    body: "A calm nudge — tick off one Sport or Deen mission to keep your rhythm.",
+  },
+  focused: {
+    title: "Two missions. Pick one.",
+    body: "Open ILWIR, choose your sharpest mission, and start the timer.",
+  },
+  competitive: {
+    title: "Streak alive — protect it",
+    body: "Today is the difference between a 3-week and a 4-week run. Tick one mission now.",
+  },
+  spiritual: {
+    title: "Train with ikhlas",
+    body: "Allah sees the effort behind the rep. A small action today = barakah for the week.",
+  },
 };
 const INACTIVE_COPY = {
   title: "We saved your spot",
@@ -57,18 +77,38 @@ const PERSONALITIES: Array<{
   Icon: React.ComponentType<{ className?: string }>;
   tone: "emerald" | "gold";
 }> = [
-  { key: "gentle", label: "Gentle", blurb: "Calm nudges, low pressure.",
+  {
+    key: "gentle",
+    label: "Gentle",
+    blurb: "Calm nudges, low pressure.",
     sample: "A small intention today goes far. Begin when ready.",
-    Icon: Heart, tone: "emerald" },
-  { key: "focused", label: "Focused", blurb: "Direct, distraction-free.",
+    Icon: Heart,
+    tone: "emerald",
+  },
+  {
+    key: "focused",
+    label: "Focused",
+    blurb: "Direct, distraction-free.",
     sample: "Two missions today. Choose one. Start the timer.",
-    Icon: Compass, tone: "emerald" },
-  { key: "competitive", label: "Competitive", blurb: "Sharp, momentum-driven.",
+    Icon: Compass,
+    tone: "emerald",
+  },
+  {
+    key: "competitive",
+    label: "Competitive",
+    blurb: "Sharp, momentum-driven.",
     sample: "Streak alive. Don't let today be the break.",
-    Icon: Flame, tone: "gold" },
-  { key: "spiritual", label: "Spiritual", blurb: "Faith-first, grounded.",
+    Icon: Flame,
+    tone: "gold",
+  },
+  {
+    key: "spiritual",
+    label: "Spiritual",
+    blurb: "Faith-first, grounded.",
     sample: "Train with ikhlas. Allah sees the effort behind the rep.",
-    Icon: Moon, tone: "gold" },
+    Icon: Moon,
+    tone: "gold",
+  },
 ];
 
 const PERSONALITY_LS_KEY = "ilwir.companion.personality";
@@ -78,7 +118,9 @@ function loadPersonality(): Personality {
   try {
     const v = window.localStorage.getItem(PERSONALITY_LS_KEY);
     if (v === "gentle" || v === "focused" || v === "competitive" || v === "spiritual") return v;
-  } catch { /* storage unavailable */ }
+  } catch {
+    /* storage unavailable */
+  }
   return "gentle";
 }
 
@@ -96,9 +138,8 @@ export function ReminderCompanionCard({
 
   // Auto-detected browser timezone is used as the source of truth UNLESS the
   // user has previously overridden it in Advanced Controls.
-  const browserTz = typeof Intl !== "undefined"
-    ? Intl.DateTimeFormat().resolvedOptions().timeZone
-    : "UTC";
+  const browserTz =
+    typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
 
   // Mount gate + 30s ticker, so SSR + initial hydration don't disagree on
   // dynamic countdown text.
@@ -114,14 +155,22 @@ export function ReminderCompanionCard({
   // Settings state (mirrors profile row; saved as a single mutation)
   const [enabled, setEnabled] = useState<boolean>(profile?.reminders_enabled ?? true);
   const [time, setTime] = useState<string>(profile?.reminder_time?.slice(0, 5) ?? "09:00");
-  const [frequency, setFrequency] = useState<"daily" | "once">(profile?.reminder_frequency ?? "daily");
+  const [frequency, setFrequency] = useState<"daily" | "once">(
+    profile?.reminder_frequency ?? "daily",
+  );
   const [tz, setTz] = useState<string>(profile?.reminder_timezone ?? browserTz);
   const [expiryDays, setExpiryDays] = useState<number>(profile?.expiry_alert_days ?? 7);
-  const [expiryAlertsEnabled, setExpiryAlertsEnabled] = useState<boolean>(profile?.reward_expiry_alerts_enabled ?? true);
-  const [expiryChannel, setExpiryChannel] = useState<"in_app" | "email" | "push">(profile?.expiry_alert_channel ?? "in_app");
+  const [expiryAlertsEnabled, setExpiryAlertsEnabled] = useState<boolean>(
+    profile?.reward_expiry_alerts_enabled ?? true,
+  );
+  const [expiryChannel, setExpiryChannel] = useState<"in_app" | "email" | "push">(
+    profile?.expiry_alert_channel ?? "in_app",
+  );
   const [prayerOn, setPrayerOn] = useState<boolean>(profile?.prayer_reminders_enabled ?? true);
   const [checkinOn, setCheckinOn] = useState<boolean>(profile?.checkin_reminders_enabled ?? true);
-  const [inactivityDays, setInactivityDays] = useState<number>(profile?.inactivity_pause_days ?? 14);
+  const [inactivityDays, setInactivityDays] = useState<number>(
+    profile?.inactivity_pause_days ?? 14,
+  );
 
   // Personality: DB is source of truth; localStorage is a legacy fallback for
   // accounts that picked one before Phase B persistence shipped.
@@ -134,7 +183,11 @@ export function ReminderCompanionCard({
   }, [profile?.reminder_personality]);
   const choosePersonality = (p: Personality) => {
     setPersonality(p);
-    try { window.localStorage.setItem(PERSONALITY_LS_KEY, p); } catch { /* */ }
+    try {
+      window.localStorage.setItem(PERSONALITY_LS_KEY, p);
+    } catch {
+      /* */
+    }
   };
   const activePersonality = PERSONALITIES.find((p) => p.key === personality) ?? PERSONALITIES[0];
 
@@ -161,10 +214,15 @@ export function ReminderCompanionCard({
   const reminderEventsFn = useServerFn(fetchReminderEvents);
   const auditQuery = useQuery({
     queryKey: ["reminder-events", user?.id],
-    queryFn: () => callServerFnWithRetry<any>("fetchReminderEvents", () => reminderEventsFn(), {
-      fallback: { events: [], error: "Reminder history temporarily unavailable.", fallback: true as const },
-      maxRetries: 2,
-    }),
+    queryFn: () =>
+      callServerFnWithRetry<any>("fetchReminderEvents", () => reminderEventsFn(), {
+        fallback: {
+          events: [],
+          error: "Reminder history temporarily unavailable.",
+          fallback: true as const,
+        },
+        maxRetries: 2,
+      }),
     enabled: !!user?.id && auditOpen,
     staleTime: 30_000,
   });
@@ -182,19 +240,34 @@ export function ReminderCompanionCard({
   const previewCopy = isInactive ? INACTIVE_COPY : NOTIF_COPY[personality];
 
   const save = useMutation({
-    mutationFn: () => callServerFnWithRetry<any>("updateReminderSettings", () => fn({ data: {
-        reminder_time: time, reminder_timezone: tz, reminders_enabled: enabled,
-        reminder_frequency: frequency, expiry_alert_days: expiryDays,
-        reward_expiry_alerts_enabled: expiryAlertsEnabled,
-        expiry_alert_channel: expiryChannel,
-        prayer_reminders_enabled: prayerOn,
-        checkin_reminders_enabled: checkinOn,
-        reminder_personality: personality,
-        inactivity_pause_days: inactivityDays,
-      } }), {
-        fallback: { ok: false, error: "Companion settings temporarily unavailable.", fallback: true as const },
-        maxRetries: 2,
-      }),
+    mutationFn: () =>
+      callServerFnWithRetry<any>(
+        "updateReminderSettings",
+        () =>
+          fn({
+            data: {
+              reminder_time: time,
+              reminder_timezone: tz,
+              reminders_enabled: enabled,
+              reminder_frequency: frequency,
+              expiry_alert_days: expiryDays,
+              reward_expiry_alerts_enabled: expiryAlertsEnabled,
+              expiry_alert_channel: expiryChannel,
+              prayer_reminders_enabled: prayerOn,
+              checkin_reminders_enabled: checkinOn,
+              reminder_personality: personality,
+              inactivity_pause_days: inactivityDays,
+            },
+          }),
+        {
+          fallback: {
+            ok: false,
+            error: "Companion settings temporarily unavailable.",
+            fallback: true as const,
+          },
+          maxRetries: 2,
+        },
+      ),
     onSuccess: (r: any) => {
       if (r?.ok === false) toast.error(r.error ?? "Could not save");
       else {
@@ -209,9 +282,19 @@ export function ReminderCompanionCard({
   // Timezone shortlist for the advanced selector.
   const tzOptions = useMemo(() => {
     const base = [
-      "UTC", "Asia/Kuala_Lumpur", "Asia/Singapore", "Asia/Jakarta", "Asia/Dubai",
-      "Asia/Karachi", "Asia/Riyadh", "Asia/Istanbul", "Europe/London", "Europe/Paris",
-      "America/New_York", "America/Los_Angeles", "Australia/Sydney",
+      "UTC",
+      "Asia/Kuala_Lumpur",
+      "Asia/Singapore",
+      "Asia/Jakarta",
+      "Asia/Dubai",
+      "Asia/Karachi",
+      "Asia/Riyadh",
+      "Asia/Istanbul",
+      "Europe/London",
+      "Europe/Paris",
+      "America/New_York",
+      "America/Los_Angeles",
+      "Australia/Sydney",
     ];
     if (browserTz && !base.includes(browserTz)) base.unshift(browserTz);
     return base;
@@ -222,33 +305,56 @@ export function ReminderCompanionCard({
     if (!enabled) return null;
     const m = /^(\d{2}):(\d{2})$/.exec(time);
     if (!m) return null;
-    const targetH = +m[1], targetMin = +m[2];
+    const targetH = +m[1],
+      targetMin = +m[2];
 
     const tzOffsetMin = (ms: number, zone: string): number | null => {
       try {
         const parts = new Intl.DateTimeFormat("en-GB", {
-          timeZone: zone, hour12: true,
-          year: "numeric", month: "2-digit", day: "2-digit",
-          hour: "2-digit", minute: "2-digit", second: "2-digit",
+          timeZone: zone,
+          hour12: true,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
         }).formatToParts(new Date(ms));
         const get = (t: string) => +(parts.find((p) => p.type === t)?.value ?? "0");
-        const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"),
-                               get("hour"), get("minute"), get("second"));
+        const asUtc = Date.UTC(
+          get("year"),
+          get("month") - 1,
+          get("day"),
+          get("hour"),
+          get("minute"),
+          get("second"),
+        );
         return Math.round((asUtc - ms) / 60000);
-      } catch { return null; }
+      } catch {
+        return null;
+      }
     };
 
     let parts: Intl.DateTimeFormatPart[];
     try {
       parts = new Intl.DateTimeFormat("en-GB", {
-        timeZone: tz, hour12: true,
-        year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit",
+        timeZone: tz,
+        hour12: true,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
       }).formatToParts(new Date(nowTick));
-    } catch { return null; }
+    } catch {
+      return null;
+    }
     const get = (t: string) => +(parts.find((p) => p.type === t)?.value ?? "0");
-    const y = get("year"), mo = get("month"), d = get("day");
-    const h = get("hour"), mi = get("minute");
+    const y = get("year"),
+      mo = get("month"),
+      d = get("day");
+    const h = get("hour"),
+      mi = get("minute");
     const localMins = h * 60 + mi;
     const targetMins = targetH * 60 + targetMin;
 
@@ -264,27 +370,38 @@ export function ReminderCompanionCard({
 
     if (frequency === "once") {
       const tParts = new Intl.DateTimeFormat("en-GB", {
-        timeZone: tz, weekday: "short",
+        timeZone: tz,
+        weekday: "short",
       }).formatToParts(new Date(triggerMs));
-      const wd = (tParts.find((p) => p.type === "weekday")?.value ?? "Mon");
-      const map: Record<string, number> = { Mon:1, Tue:2, Wed:3, Thu:4, Fri:5, Sat:6, Sun:7 };
+      const wd = tParts.find((p) => p.type === "weekday")?.value ?? "Mon";
+      const map: Record<string, number> = {
+        Mon: 1,
+        Tue: 2,
+        Wed: 3,
+        Thu: 4,
+        Fri: 5,
+        Sat: 6,
+        Sun: 7,
+      };
       const wIdx = map[wd] ?? 1;
-      const daysToMon = wIdx === 1 ? 0 : (8 - wIdx);
+      const daysToMon = wIdx === 1 ? 0 : 8 - wIdx;
       if (daysToMon > 0) triggerMs = buildTrigger((localMins >= targetMins ? 1 : 0) + daysToMon);
     }
 
     const dateStr = new Intl.DateTimeFormat(undefined, {
-      timeZone: tz, weekday: "short", day: "numeric", month: "short",
-      hour: "2-digit", minute: "2-digit",
+      timeZone: tz,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
     }).format(new Date(triggerMs));
     const diffMs = triggerMs - nowTick;
     const totalMins = Math.max(0, Math.round(diffMs / 60_000));
     const days = Math.floor(totalMins / 1440);
     const hrs = Math.floor((totalMins % 1440) / 60);
     const mins = totalMins % 60;
-    const shortLabel = days > 0
-      ? `${days}d ${hrs}h`
-      : hrs >= 1 ? `${hrs}h ${mins}m` : `${mins}m`;
+    const shortLabel = days > 0 ? `${days}d ${hrs}h` : hrs >= 1 ? `${hrs}h ${mins}m` : `${mins}m`;
     return { dateStr, shortLabel, days, hrs, mins };
   }, [enabled, time, tz, frequency, nowTick]);
 
@@ -295,9 +412,10 @@ export function ReminderCompanionCard({
     const wp = weeklyProgress;
     // Order: high-signal cues first.
     if (wp && wp.total > 0 && wp.done >= wp.total) return "Full week complete — carry it forward.";
-    if (wp && wp.total > 0 && wp.done >= wp.total - 1) return "One mission from the weekly milestone.";
+    if (wp && wp.total > 0 && wp.done >= wp.total - 1)
+      return "One mission from the weekly milestone.";
     if (wp && wp.total > 0 && wp.done >= Math.ceil(wp.total / 2)) return "Momentum is rising.";
-    if (hour >= 4 && hour < 7)  return "Best after Fajr — quiet, undistracted.";
+    if (hour >= 4 && hour < 7) return "Best after Fajr — quiet, undistracted.";
     if (hour >= 7 && hour < 11) return "Morning clarity — pick the hardest mission first.";
     if (hour >= 11 && hour < 15) return "Midday reset — small action beats no action.";
     if (hour >= 15 && hour < 18) return "Workrate > hype.";
@@ -325,7 +443,9 @@ export function ReminderCompanionCard({
               AI
             </span>
           </div>
-          <p className="mt-1 text-[11px] text-mist">Stay consistent in sport and deen — without pressure.</p>
+          <p className="mt-1 text-[11px] text-mist">
+            Stay consistent in sport and deen — without pressure.
+          </p>
         </div>
       </div>
 
@@ -356,17 +476,24 @@ export function ReminderCompanionCard({
               >
                 {enabled ? "Active" : "Paused"}
               </span>
-              <span className="text-[10px] uppercase tracking-[0.22em] text-mist" suppressHydrationWarning>
+              <span
+                className="text-[10px] uppercase tracking-[0.22em] text-mist"
+                suppressHydrationWarning
+              >
                 tz auto · {mounted ? browserTz : "—"}
               </span>
             </div>
 
             <p className="mt-2 font-display text-base font-bold text-pearl">
-              {enabled && mounted && nextReminder
-                ? <>Next nudge in <span className="text-emerald-glow">{nextReminder.shortLabel}</span></>
-                : enabled
-                  ? "Companion ready"
-                  : "Companion paused"}
+              {enabled && mounted && nextReminder ? (
+                <>
+                  Next nudge in <span className="text-emerald-glow">{nextReminder.shortLabel}</span>
+                </>
+              ) : enabled ? (
+                "Companion ready"
+              ) : (
+                "Companion paused"
+              )}
             </p>
             <p className="mt-0.5 text-[11px] text-mist">{statusLine}</p>
             {enabled && mounted && nextReminder && (
@@ -400,7 +527,9 @@ export function ReminderCompanionCard({
         {/* ===== Default controls ===== */}
         <div className="mt-5 grid grid-cols-2 gap-3">
           <label className="block">
-            <span className="block text-[10px] uppercase tracking-[0.22em] text-mist">Reminder time</span>
+            <span className="block text-[10px] uppercase tracking-[0.22em] text-mist">
+              Reminder time
+            </span>
             <input
               type="time"
               value={time}
@@ -410,7 +539,9 @@ export function ReminderCompanionCard({
             />
           </label>
           <div className="block">
-            <span className="block text-[10px] uppercase tracking-[0.22em] text-mist">Reminder rhythm</span>
+            <span className="block text-[10px] uppercase tracking-[0.22em] text-mist">
+              Reminder rhythm
+            </span>
             <div className="mt-1 inline-flex w-full overflow-hidden rounded-xl border border-border bg-background/60">
               {(["daily", "once"] as const).map((opt) => (
                 <button
@@ -420,7 +551,9 @@ export function ReminderCompanionCard({
                   onClick={() => setFrequency(opt)}
                   className={cn(
                     "flex-1 py-2 text-[12px] font-display font-semibold uppercase tracking-[0.18em] transition disabled:opacity-50",
-                    frequency === opt ? "bg-emerald-core/25 text-emerald-glow" : "text-mist hover:text-pearl",
+                    frequency === opt
+                      ? "bg-emerald-core/25 text-emerald-glow"
+                      : "text-mist hover:text-pearl",
                   )}
                   aria-pressed={frequency === opt}
                 >
@@ -434,7 +567,9 @@ export function ReminderCompanionCard({
         {/* ===== Personalities ===== */}
         <div className="mt-5">
           <div className="flex items-baseline justify-between">
-            <span className="font-display text-[10px] uppercase tracking-[0.28em] text-mist">Reminder personality</span>
+            <span className="font-display text-[10px] uppercase tracking-[0.28em] text-mist">
+              Reminder personality
+            </span>
             <span className="text-[10px] text-mist/70">{activePersonality.blurb}</span>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -464,7 +599,9 @@ export function ReminderCompanionCard({
                   >
                     <p.Icon className="h-3.5 w-3.5" />
                   </div>
-                  <span className="truncate font-display text-[12px] font-semibold text-pearl">{p.label}</span>
+                  <span className="truncate font-display text-[12px] font-semibold text-pearl">
+                    {p.label}
+                  </span>
                 </button>
               );
             })}
@@ -479,7 +616,9 @@ export function ReminderCompanionCard({
           >
             <Brain className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow" />
             <p className="text-[11px] leading-relaxed text-pearl/80">
-              <span className="font-bold uppercase tracking-[0.18em] text-emerald-glow">Preview · </span>
+              <span className="font-bold uppercase tracking-[0.18em] text-emerald-glow">
+                Preview ·{" "}
+              </span>
               {activePersonality.sample}
             </p>
           </motion.div>
@@ -488,15 +627,21 @@ export function ReminderCompanionCard({
         {/* ===== Per-channel toggles ===== */}
         <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <ChannelToggle
-            Icon={Sparkles} tone="emerald"
-            label="Prayer Companion" sub="Gentle nudge at your reminder time."
-            value={prayerOn} disabled={!enabled}
+            Icon={Sparkles}
+            tone="emerald"
+            label="Prayer Companion"
+            sub="Gentle nudge at your reminder time."
+            value={prayerOn}
+            disabled={!enabled}
             onToggle={() => setPrayerOn((v) => !v)}
           />
           <ChannelToggle
-            Icon={Calendar} tone="gold"
-            label="Session Momentum" sub="Soft nudge before sessions you joined."
-            value={checkinOn} disabled={!enabled}
+            Icon={Calendar}
+            tone="gold"
+            label="Session Momentum"
+            sub="Soft nudge before sessions you joined."
+            value={checkinOn}
+            disabled={!enabled}
             onToggle={() => setCheckinOn((v) => !v)}
           />
         </div>
@@ -533,14 +678,20 @@ export function ReminderCompanionCard({
                 <div className="space-y-4 border-t border-border/70 p-4">
                   {/* Timezone override */}
                   <label className="block">
-                    <span className="block text-[10px] uppercase tracking-[0.22em] text-mist">Timezone (override)</span>
+                    <span className="block text-[10px] uppercase tracking-[0.22em] text-mist">
+                      Timezone (override)
+                    </span>
                     <select
                       value={tz}
                       disabled={!enabled}
                       onChange={(e) => setTz(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-border bg-background/60 px-2 py-2 text-sm text-pearl disabled:opacity-50"
                     >
-                    {tzOptions.map((z) => <option key={z} value={z}>{z}</option>)}
+                      {tzOptions.map((z) => (
+                        <option key={z} value={z}>
+                          {z}
+                        </option>
+                      ))}
                     </select>
                   </label>
 
@@ -551,16 +702,21 @@ export function ReminderCompanionCard({
                     </span>
                     <div className="mt-1 flex items-center gap-2">
                       <input
-                        type="number" min={1} max={90}
+                        type="number"
+                        min={1}
+                        max={90}
                         value={inactivityDays}
                         disabled={!enabled}
-                        onChange={(e) => setInactivityDays(Math.max(1, Math.min(90, +e.target.value || 14)))}
+                        onChange={(e) =>
+                          setInactivityDays(Math.max(1, Math.min(90, +e.target.value || 14)))
+                        }
                         className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-sm text-pearl disabled:opacity-50"
                       />
                       <span className="text-[11px] text-mist whitespace-nowrap">days quiet</span>
                     </div>
                     <p className="mt-1 text-[10px] text-mist/70">
-                      After this many days without activity, nudges become calmer — no streak pressure.
+                      After this many days without activity, nudges become calmer — no streak
+                      pressure.
                     </p>
                   </label>
 
@@ -568,8 +724,12 @@ export function ReminderCompanionCard({
                   <div className="rounded-2xl border border-border/70 bg-background/40 p-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-display text-sm font-semibold text-pearl">XP reward reminder</p>
-                        <p className="text-[11px] text-mist">In-app heads-up before an unlocked code expires.</p>
+                        <p className="font-display text-sm font-semibold text-pearl">
+                          XP reward reminder
+                        </p>
+                        <p className="text-[11px] text-mist">
+                          In-app heads-up before an unlocked code expires.
+                        </p>
                       </div>
                       <MasterToggle
                         enabled={expiryAlertsEnabled}
@@ -580,28 +740,37 @@ export function ReminderCompanionCard({
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-3">
                       <label className="block">
-                        <span className="block text-[10px] uppercase tracking-[0.22em] text-mist">Lead time</span>
+                        <span className="block text-[10px] uppercase tracking-[0.22em] text-mist">
+                          Lead time
+                        </span>
                         <div className="mt-1 flex items-center gap-2">
                           <input
-                            type="number" min={1} max={60}
+                            type="number"
+                            min={1}
+                            max={60}
                             value={expiryDays}
                             disabled={!expiryAlertsEnabled}
-                            onChange={(e) => setExpiryDays(Math.max(1, Math.min(60, +e.target.value || 1)))}
+                            onChange={(e) =>
+                              setExpiryDays(Math.max(1, Math.min(60, +e.target.value || 1)))
+                            }
                             className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-sm text-pearl disabled:opacity-50"
                           />
                           <span className="text-[11px] text-mist">days</span>
                         </div>
                       </label>
                       <label className="block">
-                        <span className="block text-[10px] uppercase tracking-[0.22em] text-mist">How should ILWIR remind you?</span>
+                        <span className="block text-[10px] uppercase tracking-[0.22em] text-mist">
+                          How should ILWIR remind you?
+                        </span>
                         <select
                           value={expiryChannel}
                           disabled={!expiryAlertsEnabled}
-                          onChange={(e) => setExpiryChannel(e.target.value as "in_app" | "email" | "push")}
+                          onChange={(e) =>
+                            setExpiryChannel(e.target.value as "in_app" | "email" | "push")
+                          }
                           className="mt-1 w-full rounded-xl border border-border bg-background/60 px-2 py-2 text-sm text-pearl disabled:opacity-50"
                         >
                           <option value="in_app">In-app only</option>
-
                         </select>
                       </label>
                     </div>
@@ -640,9 +809,7 @@ export function ReminderCompanionCard({
           <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-mist">
             <span className="uppercase tracking-[0.18em] text-mist/70">Next scheduled</span>
             <span className="font-mono text-pearl">
-              {!enabled
-                ? "Paused"
-                : (mounted && nextReminder ? nextReminder.dateStr : "—")}
+              {!enabled ? "Paused" : mounted && nextReminder ? nextReminder.dateStr : "—"}
             </span>
           </div>
         </div>
@@ -687,14 +854,17 @@ export function ReminderCompanionCard({
           </AnimatePresence>
         </div>
 
-
         {/* ===== Save ===== */}
         <button
           onClick={() => save.mutate()}
           disabled={save.isPending}
           className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-emerald px-4 py-3 font-display text-xs font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft transition active:scale-[0.99] disabled:opacity-60"
         >
-          {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bell className="h-3.5 w-3.5" />}
+          {save.isPending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Bell className="h-3.5 w-3.5" />
+          )}
           {save.isPending ? "Saving…" : "Save companion"}
         </button>
       </motion.div>
@@ -731,7 +901,10 @@ function CompanionOrb({ active, reduced }: { active: boolean; reduced: boolean }
 }
 
 function MasterToggle({
-  enabled, onToggle, tone = "emerald", size = "md",
+  enabled,
+  onToggle,
+  tone = "emerald",
+  size = "md",
 }: {
   enabled: boolean;
   onToggle: () => void;
@@ -766,21 +939,27 @@ function MasterToggle({
 }
 
 function ChannelToggle({
-  Icon, tone, label, sub, value, disabled, onToggle,
+  Icon,
+  tone,
+  label,
+  sub,
+  value,
+  disabled,
+  onToggle,
 }: {
   Icon: React.ComponentType<{ className?: string }>;
   tone: "emerald" | "gold";
-  label: string; sub: string;
-  value: boolean; disabled: boolean;
+  label: string;
+  sub: string;
+  value: boolean;
+  disabled: boolean;
   onToggle: () => void;
 }) {
   return (
     <div
       className={cn(
         "flex items-center gap-3 rounded-2xl border bg-background/40 px-3 py-3",
-        value
-          ? tone === "gold" ? "border-gold/40" : "border-emerald-glow/40"
-          : "border-border",
+        value ? (tone === "gold" ? "border-gold/40" : "border-emerald-glow/40") : "border-border",
       )}
     >
       <div
@@ -795,12 +974,7 @@ function ChannelToggle({
         <p className="truncate font-display text-sm font-semibold text-pearl">{label}</p>
         <p className="truncate text-[11px] text-mist">{sub}</p>
       </div>
-      <MasterToggle
-        enabled={value}
-        onToggle={onToggle}
-        tone={tone}
-        size="sm"
-      />
+      <MasterToggle enabled={value} onToggle={onToggle} tone={tone} size="sm" />
     </div>
   );
 }
@@ -820,9 +994,14 @@ function fmtWhen(iso: string | null | undefined) {
   if (!iso) return "—";
   try {
     return new Intl.DateTimeFormat(undefined, {
-      day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
     }).format(new Date(iso));
-  } catch { return "—"; }
+  } catch {
+    return "—";
+  }
 }
 
 function AuditList({
@@ -851,7 +1030,8 @@ function AuditList({
   if (!events.length) {
     return (
       <p className="px-1 py-3 text-[11px] text-mist/70">
-        No reminder events logged yet. As soon as your Companion runs, you'll see sends and skipped reasons here.
+        No reminder events logged yet. As soon as your Companion runs, you'll see sends and skipped
+        reasons here.
       </p>
     );
   }
@@ -867,9 +1047,11 @@ function AuditList({
                 sent ? "bg-emerald-core/20 text-emerald-glow" : "bg-background/60 text-mist",
               )}
             >
-              {sent
-                ? <CheckCircle2 className="h-3.5 w-3.5" />
-                : <MinusCircle className="h-3.5 w-3.5" />}
+              {sent ? (
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              ) : (
+                <MinusCircle className="h-3.5 w-3.5" />
+              )}
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">

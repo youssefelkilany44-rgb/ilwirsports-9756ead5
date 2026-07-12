@@ -85,8 +85,7 @@ function fieldError(spec: InputSpec, value: string): string | null {
   if (!value.length) return null;
   if (spec.type === "boolean" && !["true", "false"].includes(value))
     return "must be 'true' or 'false'";
-  if (spec.type === "number" && !/^-?\d+(\.\d+)?$/.test(value))
-    return "must be a number";
+  if (spec.type === "number" && !/^-?\d+(\.\d+)?$/.test(value)) return "must be a number";
   if (spec.type === "choice" && spec.options && !spec.options.includes(value))
     return `must be one of: ${spec.options.join(", ")}`;
   return null;
@@ -208,7 +207,11 @@ function SeoDispatchPage() {
               label="SEO_DISPATCH_KEY"
               hint={diag.env?.seoDispatchKeyReason ?? "Custom shared secret (≥16 chars)"}
             />
-            <Row ok={!!diag.workflowOk} label="Workflow file" hint={diag.workflow ? `${diag.workflow} @ ${diag.ref}` : null} />
+            <Row
+              ok={!!diag.workflowOk}
+              label="Workflow file"
+              hint={diag.workflow ? `${diag.workflow} @ ${diag.ref}` : null}
+            />
             <Row
               ok={!!diag.dispatchOk}
               label="workflow_dispatch trigger"

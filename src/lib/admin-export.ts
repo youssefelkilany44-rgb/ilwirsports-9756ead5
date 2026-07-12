@@ -13,11 +13,7 @@ export type ExportSummary = {
 };
 
 export function buildExportSummary(s: ExportSummary): string {
-  const lines = [
-    `Export "${s.label}"`,
-    "",
-    `Date range: ${s.from || "—"} → ${s.to || "—"}`,
-  ];
+  const lines = [`Export "${s.label}"`, "", `Date range: ${s.from || "—"} → ${s.to || "—"}`];
   if (s.filters) {
     for (const [k, v] of Object.entries(s.filters)) {
       if (v === undefined || v === null || v === "") continue;

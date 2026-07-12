@@ -185,7 +185,7 @@ function GuideBody({ entry, className }: { entry: AdminRouteEntry; className?: s
               ? "Action verification pending — do not claim writes are audited."
               : entry.actionTrace === "read_only"
                 ? "No writes — read-only monitoring."
-                : entry.auditDestination ?? "Audit destination not recorded."
+                : (entry.auditDestination ?? "Audit destination not recorded.")
           }
         />
         <Block label="Freshness / tracking" body={humanFreshness(entry.freshnessModel)} />

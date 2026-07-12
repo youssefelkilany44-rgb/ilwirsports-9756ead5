@@ -83,8 +83,8 @@ function PerformanceTable({ dimension }: { dimension: Dim }) {
             {(error as Error).message}
           </p>
           <p className="text-xs text-muted-foreground mt-3">
-            If the site isn't verified yet in Search Console for ilwirsports.app,
-            Google may return a 403/404. Verification meta tag is already on the root.
+            If the site isn't verified yet in Search Console for ilwirsports.app, Google may return
+            a 403/404. Verification meta tag is already on the root.
           </p>
         </Card>
       ) : null}
@@ -92,10 +92,26 @@ function PerformanceTable({ dimension }: { dimension: Dim }) {
       {data ? (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <KpiCard icon={<MousePointerClick className="h-4 w-4" />} label="UK Clicks" value={fmtNum(data.totals.clicks)} />
-            <KpiCard icon={<Eye className="h-4 w-4" />} label="UK Impressions" value={fmtNum(data.totals.impressions)} />
-            <KpiCard icon={<Target className="h-4 w-4" />} label="UK CTR" value={fmtPct(data.totals.ctr)} />
-            <KpiCard icon={<TrendingUp className="h-4 w-4" />} label="Avg Position" value={fmtPos(data.totals.avgPosition)} />
+            <KpiCard
+              icon={<MousePointerClick className="h-4 w-4" />}
+              label="UK Clicks"
+              value={fmtNum(data.totals.clicks)}
+            />
+            <KpiCard
+              icon={<Eye className="h-4 w-4" />}
+              label="UK Impressions"
+              value={fmtNum(data.totals.impressions)}
+            />
+            <KpiCard
+              icon={<Target className="h-4 w-4" />}
+              label="UK CTR"
+              value={fmtPct(data.totals.ctr)}
+            />
+            <KpiCard
+              icon={<TrendingUp className="h-4 w-4" />}
+              label="Avg Position"
+              value={fmtPos(data.totals.avgPosition)}
+            />
           </div>
 
           <Card className="overflow-hidden">
@@ -115,7 +131,10 @@ function PerformanceTable({ dimension }: { dimension: Dim }) {
                 <tbody>
                   {data.rows.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground text-sm">
+                      <td
+                        colSpan={5}
+                        className="px-4 py-8 text-center text-muted-foreground text-sm"
+                      >
                         No UK impressions in this window yet — site is still being indexed.
                       </td>
                     </tr>
@@ -138,7 +157,9 @@ function PerformanceTable({ dimension }: { dimension: Dim }) {
                           )}
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums">{fmtNum(r.clicks)}</td>
-                        <td className="px-4 py-2 text-right tabular-nums">{fmtNum(r.impressions)}</td>
+                        <td className="px-4 py-2 text-right tabular-nums">
+                          {fmtNum(r.impressions)}
+                        </td>
                         <td className="px-4 py-2 text-right tabular-nums">{fmtPct(r.ctr)}</td>
                         <td className="px-4 py-2 text-right tabular-nums">{fmtPos(r.position)}</td>
                       </tr>
@@ -149,12 +170,14 @@ function PerformanceTable({ dimension }: { dimension: Dim }) {
             </div>
           </Card>
           <p className="text-xs text-muted-foreground">
-            Source: Google Search Console · Country = United Kingdom ·{" "}
-            {data.range.startDate} → {data.range.endDate}
+            Source: Google Search Console · Country = United Kingdom · {data.range.startDate} →{" "}
+            {data.range.endDate}
           </p>
         </>
       ) : isLoading ? (
-        <Card className="p-8 text-center text-sm text-muted-foreground">Loading UK Search Console data…</Card>
+        <Card className="p-8 text-center text-sm text-muted-foreground">
+          Loading UK Search Console data…
+        </Card>
       ) : null}
     </div>
   );
@@ -180,11 +203,13 @@ function CompetitorPanel() {
             <Activity className="h-4 w-4" /> UK Competitor Monitoring
           </h3>
           <p className="text-sm text-muted-foreground mt-1">
-            Tracks ranking deltas vs the UK sports-booking landscape. Connect Semrush
-            to enable daily rank tracking + alerts on major position changes.
+            Tracks ranking deltas vs the UK sports-booking landscape. Connect Semrush to enable
+            daily rank tracking + alerts on major position changes.
           </p>
         </div>
-        <Badge variant="outline" className="shrink-0">Awaiting Semrush</Badge>
+        <Badge variant="outline" className="shrink-0">
+          Awaiting Semrush
+        </Badge>
       </div>
       <div className="grid sm:grid-cols-2 gap-2">
         {COMPETITORS.map((c) => (
@@ -208,9 +233,9 @@ function CompetitorPanel() {
         ))}
       </div>
       <div className="text-xs text-muted-foreground border-t border-border/40 pt-3">
-        Once the Semrush connector is linked, this panel will surface daily Position
-        Tracking deltas (visibility, position changes ≥ 3, new keyword wins/losses)
-        for ILWIR vs the four competitors above, scoped to <code>uk</code> database.
+        Once the Semrush connector is linked, this panel will surface daily Position Tracking deltas
+        (visibility, position changes ≥ 3, new keyword wins/losses) for ILWIR vs the four
+        competitors above, scoped to <code>uk</code> database.
       </div>
     </Card>
   );
@@ -225,8 +250,8 @@ function UkSeoDashboard() {
         </p>
         <h1 className="text-2xl font-bold">UK SEO Dashboard</h1>
         <p className="text-sm text-muted-foreground">
-          Google Search Console performance for <strong>ilwirsports.app</strong>,
-          filtered to the United Kingdom.
+          Google Search Console performance for <strong>ilwirsports.app</strong>, filtered to the
+          United Kingdom.
         </p>
       </header>
 

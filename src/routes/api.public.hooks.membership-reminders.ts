@@ -44,28 +44,30 @@ export const Route = createFileRoute("/api/public/hooks/membership-reminders")({
         // 2. T-3 reminders.
         const inHours = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
         const windowStart = inHours(60); // 2.5 days from now
-        const windowEnd = inHours(84);   // 3.5 days from now
+        const windowEnd = inHours(84); // 3.5 days from now
 
         try {
           const { data: rows, error } = await supabaseAdmin
             .from("memberships")
-            .select("user_id, tier, status, period_end, cancel_at_period_end, renewal_reminder_period_end")
+            .select(
+              "user_id, tier, status, period_end, cancel_at_period_end, renewal_reminder_period_end",
+            )
             .in("status", ["active", "cancelled"])
             .gte("period_end", windowStart)
             .lte("period_end", windowEnd);
           if (error) errors.push(`fetch: ${error.message}`);
 
           if (rows && rows.length) {
-            const { sendMembershipRenewalReminder } = await import(
-              "@/lib/membership-emails.server"
-            );
+            const { sendMembershipRenewalReminder } =
+              await import("@/lib/membership-emails.server");
             for (const row of rows) {
               // Skip if already reminded for THIS cycle's period_end.
               if (
                 row.renewal_reminder_period_end &&
                 new Date(row.renewal_reminder_period_end).toISOString() ===
                   new Date(row.period_end as string).toISOString()
-              ) continue;
+              )
+                continue;
               const cancelling = !!row.cancel_at_period_end || row.status === "cancelled";
               const res = await sendMembershipRenewalReminder({
                 userId: row.user_id as string,

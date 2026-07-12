@@ -84,7 +84,12 @@ function formatCloseAt(ms: number): string {
   return closeAtTimeFmt.format(new Date(ms));
 }
 
-type Profile = { display_name: string | null; avatar_url: string | null; display_tier?: string | null; is_verified?: boolean | null };
+type Profile = {
+  display_name: string | null;
+  avatar_url: string | null;
+  display_tier?: string | null;
+  is_verified?: boolean | null;
+};
 type Msg = {
   id: string;
   user_id: string;
@@ -127,11 +132,35 @@ function ChatPage() {
     chat_read_only: boolean;
     chat_locked_at: string | null;
     chat_archived_at: string | null;
-    chat_ended_summary: { messages?: number; players?: number; peak_hour?: string; closing_line?: string } | null;
+    chat_ended_summary: {
+      messages?: number;
+      players?: number;
+      peak_hour?: string;
+      closing_line?: string;
+    } | null;
     chat_unlocked_until: string | null;
-  }>({ start_at: null, end_at: null, venue_name: null, status: null, host_id: null, participants: 0, isHost: false, chat_status: "active", chat_read_only: false, chat_locked_at: null, chat_archived_at: null, chat_ended_summary: null, chat_unlocked_until: null });
+  }>({
+    start_at: null,
+    end_at: null,
+    venue_name: null,
+    status: null,
+    host_id: null,
+    participants: 0,
+    isHost: false,
+    chat_status: "active",
+    chat_read_only: false,
+    chat_locked_at: null,
+    chat_archived_at: null,
+    chat_ended_summary: null,
+    chat_unlocked_until: null,
+  });
   const [participantList, setParticipantList] = useState<
-    Array<{ user_id: string; display_name: string | null; avatar_url: string | null; isHost: boolean }>
+    Array<{
+      user_id: string;
+      display_name: string | null;
+      avatar_url: string | null;
+      isHost: boolean;
+    }>
   >([]);
   const [participantsVisible, setParticipantsVisible] = useState(12);
   const [failedUploads, setFailedUploads] = useState<
@@ -146,11 +175,15 @@ function ChatPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [reads, setReads] = useState<Record<string, string>>({});
-  const [typingUsers, setTypingUsers] = useState<Record<string, { name: string; until: number }>>({});
+  const [typingUsers, setTypingUsers] = useState<Record<string, { name: string; until: number }>>(
+    {},
+  );
   const [mounted, setMounted] = useState(false);
   const [initialReadAt, setInitialReadAt] = useState<string | null>(null);
   const firstUnreadScrolledRef = useRef(false);
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   const [, force] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const profileCache = useRef<Map<string, Profile>>(new Map());
@@ -188,7 +221,9 @@ function ChatPage() {
 
       const { data: s } = await supabase
         .from("sessions")
-        .select("id, title, host_id, start_at, end_at, venue_name, status, chat_status, chat_read_only, chat_locked_at, chat_archived_at, chat_ended_summary, chat_unlocked_until")
+        .select(
+          "id, title, host_id, start_at, end_at, venue_name, status, chat_status, chat_read_only, chat_locked_at, chat_archived_at, chat_ended_summary, chat_unlocked_until",
+        )
         .eq("id", sessionId)
         .maybeSingle();
       if (!active) return;
@@ -204,12 +239,9 @@ function ChatPage() {
       // load messages and participants either way — render decides whether
       // the composer + reactions appear.
       const startMs = s.start_at ? new Date(s.start_at).getTime() : 0;
-      const endMs = s.end_at
-        ? new Date(s.end_at).getTime()
-        : startMs + 3 * 60 * 60 * 1000;
+      const endMs = s.end_at ? new Date(s.end_at).getTime() : startMs + 3 * 60 * 60 * 1000;
       const isCancelled = s.status === "cancelled";
-      const isPast =
-        isCancelled || s.status === "completed" || (endMs > 0 && Date.now() > endMs);
+      const isPast = isCancelled || s.status === "completed" || (endMs > 0 && Date.now() > endMs);
       const chatCloseAtMs = isPast ? endMs + CHAT_GRACE_MS : Number.POSITIVE_INFINITY;
       const chatExpiredAtMount = isPast && Date.now() >= chatCloseAtMs;
       if (isPast) {
@@ -225,7 +257,13 @@ function ChatPage() {
         .in("status", ["joined", "attended"])
         .limit(50);
       const partIds = (parts ?? []).map((p) => p.user_id);
-      let partProfiles: Array<{ id: string; display_name: string | null; avatar_url: string | null; display_tier?: string | null; is_verified?: boolean | null }> = [];
+      let partProfiles: Array<{
+        id: string;
+        display_name: string | null;
+        avatar_url: string | null;
+        display_tier?: string | null;
+        is_verified?: boolean | null;
+      }> = [];
       if (partIds.length) {
         const { data: profs } = await supabase
           .from("profiles")
@@ -233,7 +271,12 @@ function ChatPage() {
           .in("id", partIds);
         partProfiles = (profs ?? []) as typeof partProfiles;
         for (const p of partProfiles) {
-          profileCache.current.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url, display_tier: p.display_tier ?? null, is_verified: !!p.is_verified });
+          profileCache.current.set(p.id, {
+            display_name: p.display_name,
+            avatar_url: p.avatar_url,
+            display_tier: p.display_tier ?? null,
+            is_verified: !!p.is_verified,
+          });
         }
       }
       const enriched = partProfiles.map((p) => ({
@@ -305,7 +348,13 @@ function ChatPage() {
           .from("profiles")
           .select("id, display_name, avatar_url, display_tier, is_verified")
           .in("id", ids);
-        for (const p of (profs ?? []) as Array<{ id: string; display_name: string | null; avatar_url: string | null; display_tier?: string | null; is_verified?: boolean | null }>) {
+        for (const p of (profs ?? []) as Array<{
+          id: string;
+          display_name: string | null;
+          avatar_url: string | null;
+          display_tier?: string | null;
+          is_verified?: boolean | null;
+        }>) {
           profileCache.current.set(p.id, {
             display_name: p.display_name,
             avatar_url: p.avatar_url,
@@ -369,7 +418,6 @@ function ChatPage() {
     };
   }, [sessionId]);
 
-
   const didInitialScrollRef = useRef(false);
   const atBottomRef = useRef(true);
   // Track every message id we've already accounted for so refetches/re-renders
@@ -388,9 +436,7 @@ function ChatPage() {
     overscan: 8,
     getItemKey: (index) => messages[index]?.id ?? index,
     measureElement:
-      typeof ResizeObserver !== "undefined"
-        ? (el) => el.getBoundingClientRect().height
-        : undefined,
+      typeof ResizeObserver !== "undefined" ? (el) => el.getBoundingClientRect().height : undefined,
   });
 
   function scrollToBottom(behavior: ScrollBehavior = "smooth") {
@@ -446,15 +492,12 @@ function ChatPage() {
         }
       }
       const targetIdx =
-        firstUnread >= 0 && !firstUnreadScrolledRef.current
-          ? firstUnread
-          : messages.length - 1;
+        firstUnread >= 0 && !firstUnreadScrolledRef.current ? firstUnread : messages.length - 1;
       const align: "center" | "end" =
         firstUnread >= 0 && !firstUnreadScrolledRef.current ? "center" : "end";
       if (firstUnread >= 0) firstUnreadScrolledRef.current = true;
       if (firstUnread < 0) setUnreadCount(0);
-      const snap = () =>
-        rowVirtualizer.scrollToIndex(targetIdx, { align, behavior: "auto" });
+      const snap = () => rowVirtualizer.scrollToIndex(targetIdx, { align, behavior: "auto" });
       requestAnimationFrame(() => {
         snap();
         requestAnimationFrame(() => {
@@ -465,11 +508,7 @@ function ChatPage() {
       return;
     }
 
-    const { newMessages } = reconcileUnread(
-      seenIdsRef.current,
-      messages,
-      meId,
-    );
+    const { newMessages } = reconcileUnread(seenIdsRef.current, messages, meId);
     if (newMessages.length === 0) return;
 
     const newest = newMessages[newMessages.length - 1];
@@ -494,7 +533,6 @@ function ChatPage() {
       }
       setUnreadCount(n);
     }
-
   }, [loading, messages, meId, rowVirtualizer, initialReadAt]);
 
   // Mark read when window regains focus
@@ -606,15 +644,13 @@ function ChatPage() {
     const currentReplyTo = replyTo?.id ?? null;
     setReplyTo(null);
     optimistic.reply_to_id = currentReplyTo;
-    const { error } = await supabase
-      .from("session_chat_messages")
-      .insert({
-        session_id: sessionId,
-        user_id: meId,
-        body,
-        kind: "text",
-        reply_to_id: currentReplyTo,
-      });
+    const { error } = await supabase.from("session_chat_messages").insert({
+      session_id: sessionId,
+      user_id: meId,
+      body,
+      kind: "text",
+      reply_to_id: currentReplyTo,
+    });
     setSending(false);
     if (error) {
       // Mark the optimistic bubble as failed so the user can see + retry.
@@ -718,9 +754,7 @@ function ChatPage() {
       });
     };
 
-    const up = await supabase.storage
-      .from("chat-media")
-      .upload(path, file, { contentType: type });
+    const up = await supabase.storage.from("chat-media").upload(path, file, { contentType: type });
     if (up.error) return fail(up.error.message);
 
     const { data: signed, error: signErr } = await supabase.storage
@@ -812,7 +846,6 @@ function ChatPage() {
       .insert({ message_id: messageId, user_id: meId, emoji });
   }
 
-
   async function softDelete(id: string) {
     const { error } = await supabase.rpc("host_delete_message", { _message_id: id });
     if (error) toast.error(error.message);
@@ -844,10 +877,19 @@ function ChatPage() {
     (effectiveCloseAtMs > 0 && now > effectiveCloseAtMs);
   const chatCloseAtMs = effectiveCloseAtMs > 0 ? effectiveCloseAtMs : null;
   const graceMsLeft = chatCloseAtMs != null ? chatCloseAtMs - now : null;
-  const inGrace = !isCancelled && !isHostLocked && graceMsLeft != null && graceMsLeft > 0 && (endMsLive > 0 && now > endMsLive);
+  const inGrace =
+    !isCancelled &&
+    !isHostLocked &&
+    graceMsLeft != null &&
+    graceMsLeft > 0 &&
+    endMsLive > 0 &&
+    now > endMsLive;
   const readOnly = isHostLocked || isCancelled || (isPastLive && !inGrace);
-  const closingReason: "ended" | "cancelled" | "locked" =
-    isCancelled ? "cancelled" : sessionMeta.chat_status === "locked" ? "locked" : "ended";
+  const closingReason: "ended" | "cancelled" | "locked" = isCancelled
+    ? "cancelled"
+    : sessionMeta.chat_status === "locked"
+      ? "locked"
+      : "ended";
 
   // Messages / reactions / reads / typing channel — keyed on readOnly so a
   // host reopen instantly re-subscribes and players who loaded the page
@@ -896,8 +938,12 @@ function ChatPage() {
         // Preserve still-pending optimistic rows + any local-only rows
         // (e.g. realtime INSERTs that arrived after our select snapshot).
         const knownIds = new Set(hydrated.map((h) => h.id));
-        const extras = prev.filter((p) => !knownIds.has(p.id) && (p.pending || p.id.startsWith("tmp_")));
-        const tail = prev.filter((p) => !knownIds.has(p.id) && !p.pending && !p.id.startsWith("tmp_"));
+        const extras = prev.filter(
+          (p) => !knownIds.has(p.id) && (p.pending || p.id.startsWith("tmp_")),
+        );
+        const tail = prev.filter(
+          (p) => !knownIds.has(p.id) && !p.pending && !p.id.startsWith("tmp_"),
+        );
         return [...hydrated, ...tail, ...extras];
       });
     };
@@ -911,7 +957,12 @@ function ChatPage() {
 
       ch.on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "session_chat_messages", filter: `session_id=eq.${sessionId}` },
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "session_chat_messages",
+          filter: `session_id=eq.${sessionId}`,
+        },
         async (payload) => {
           const m = payload.new as Msg;
           let prof = profileCache.current.get(m.user_id) ?? null;
@@ -956,10 +1007,17 @@ function ChatPage() {
 
       ch.on(
         "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "session_chat_messages", filter: `session_id=eq.${sessionId}` },
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "session_chat_messages",
+          filter: `session_id=eq.${sessionId}`,
+        },
         (payload) => {
           const m = payload.new as Msg;
-          setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, ...m, profiles: x.profiles } : x)));
+          setMessages((prev) =>
+            prev.map((x) => (x.id === m.id ? { ...x, ...m, profiles: x.profiles } : x)),
+          );
         },
       );
 
@@ -982,9 +1040,17 @@ function ChatPage() {
 
       ch.on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "session_chat_reads", filter: `session_id=eq.${sessionId}` },
+        {
+          event: "*",
+          schema: "public",
+          table: "session_chat_reads",
+          filter: `session_id=eq.${sessionId}`,
+        },
         (payload) => {
-          const r = (payload.new ?? payload.old) as { user_id: string; last_read_at: string } | null;
+          const r = (payload.new ?? payload.old) as {
+            user_id: string;
+            last_read_at: string;
+          } | null;
           if (!r) return;
           setReads((prev) => ({ ...prev, [r.user_id]: r.last_read_at }));
         },
@@ -1002,7 +1068,9 @@ function ChatPage() {
         void ch.subscribe((status) => {
           if (status === "SUBSCRIBED") void resyncMessages();
         });
-      } catch { /* swallow */ }
+      } catch {
+        /* swallow */
+      }
       channelRef.current = ch;
     } catch {
       channelRef.current = null;
@@ -1011,7 +1079,9 @@ function ChatPage() {
     // Network-aware resync: if the browser briefly drops offline, resync as
     // soon as we're back online (covers cases where the socket stays open
     // but missed inserts during the gap).
-    const onOnline = () => { void resyncMessages(); };
+    const onOnline = () => {
+      void resyncMessages();
+    };
     const onVisible = () => {
       if (document.visibilityState === "visible") void resyncMessages();
     };
@@ -1023,51 +1093,52 @@ function ChatPage() {
       window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisible);
       if (ch) {
-        try { supabase.removeChannel(ch); } catch { /* swallow */ }
+        try {
+          supabase.removeChannel(ch);
+        } catch {
+          /* swallow */
+        }
       }
       if (channelRef.current === ch) channelRef.current = null;
     };
   }, [sessionId, meId, allowed, readOnly]);
-
 
   // Subscribe to session row changes so chat_status flips propagate instantly.
   // Toast only fires on a REAL chat_status transition — the sessions row touch
   // trigger updates many fields and would otherwise cause phantom toasts.
   useEffect(() => {
     if (!sessionId) return;
-    return createSafeChannel(
-      `session-lifecycle:${sessionId}`,
-      (ch) =>
-        ch.on(
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
-          (payload) => {
-            const s: any = payload.new;
-            setSessionMeta((prev) => {
-              const nextStatus = (s.chat_status ?? prev.chat_status) as string;
-              if (prev.chat_status !== nextStatus) {
-                // Respect per-user pref for system-message toasts; the durable
-                // SystemRow audit entry still renders regardless.
-                if (chatSystemNotifs) {
-                  if (nextStatus === "locked") toast("Chat locked by host");
-                  else if (nextStatus === "ended") toast("Session chat archived");
-                  else if (nextStatus === "cancelled") toast.error("Session cancelled — chat closed");
-                  else if (nextStatus === "active") toast.success("Chat reopened");
-                }
+    return createSafeChannel(`session-lifecycle:${sessionId}`, (ch) =>
+      ch.on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
+        (payload) => {
+          const s: any = payload.new;
+          setSessionMeta((prev) => {
+            const nextStatus = (s.chat_status ?? prev.chat_status) as string;
+            if (prev.chat_status !== nextStatus) {
+              // Respect per-user pref for system-message toasts; the durable
+              // SystemRow audit entry still renders regardless.
+              if (chatSystemNotifs) {
+                if (nextStatus === "locked") toast("Chat locked by host");
+                else if (nextStatus === "ended") toast("Session chat archived");
+                else if (nextStatus === "cancelled") toast.error("Session cancelled — chat closed");
+                else if (nextStatus === "active") toast.success("Chat reopened");
               }
-              return {
-                ...prev,
-                status: s.status ?? prev.status,
-                chat_status: nextStatus,
-                chat_read_only: !!s.chat_read_only,
-                chat_locked_at: s.chat_locked_at ?? null,
-                chat_archived_at: s.chat_archived_at ?? null,
-                chat_ended_summary: s.chat_ended_summary ?? null,
-                chat_unlocked_until: s.chat_unlocked_until ?? null,
-              };
-            });
-          },
-        ),
+            }
+            return {
+              ...prev,
+              status: s.status ?? prev.status,
+              chat_status: nextStatus,
+              chat_read_only: !!s.chat_read_only,
+              chat_locked_at: s.chat_locked_at ?? null,
+              chat_archived_at: s.chat_archived_at ?? null,
+              chat_ended_summary: s.chat_ended_summary ?? null,
+              chat_unlocked_until: s.chat_unlocked_until ?? null,
+            };
+          });
+        },
+      ),
     );
   }, [sessionId, chatSystemNotifs]);
 
@@ -1099,7 +1170,10 @@ function ChatPage() {
       chat_archived_at: null,
       chat_unlocked_until: until,
     }));
-    const { error } = await supabase.rpc("host_unlock_chat", { _session_id: sessionId, _extend_minutes: 60 });
+    const { error } = await supabase.rpc("host_unlock_chat", {
+      _session_id: sessionId,
+      _extend_minutes: 60,
+    });
     if (error) {
       setSessionMeta(snap);
       toast.error(error.message);
@@ -1125,572 +1199,563 @@ function ChatPage() {
     }
   }
 
-
   return (
     <>
-    <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/chat" />
-    <div
-      data-tab-accent="chats"
-      data-chat-detached
-      className="relative flex min-h-[100dvh] flex-col bg-background"
-      style={{
-        // This screen opts out of the bottom tab bar (sessions_ underscore route),
-        // so the composer floats above the safe area + keyboard only — NOT above
-        // an imaginary tab bar. Override the global composer vars locally.
-        ["--composer-offset" as any]:
-          "calc(env(safe-area-inset-bottom) + var(--bottom-safe-gap) + var(--kb-inset, 0px))",
-        ["--composer-clearance" as any]:
-          "calc(env(safe-area-inset-bottom) + var(--bottom-safe-gap) + var(--kb-inset, 0px) + 4.5rem)",
-        paddingBottom: "var(--composer-clearance)",
-      }}
-    >
+      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/chat" />
+      <div
+        data-tab-accent="chats"
+        data-chat-detached
+        className="relative flex min-h-[100dvh] flex-col bg-background"
+        style={{
+          // This screen opts out of the bottom tab bar (sessions_ underscore route),
+          // so the composer floats above the safe area + keyboard only — NOT above
+          // an imaginary tab bar. Override the global composer vars locally.
+          ["--composer-offset" as any]:
+            "calc(env(safe-area-inset-bottom) + var(--bottom-safe-gap) + var(--kb-inset, 0px))",
+          ["--composer-clearance" as any]:
+            "calc(env(safe-area-inset-bottom) + var(--bottom-safe-gap) + var(--kb-inset, 0px) + 4.5rem)",
+          paddingBottom: "var(--composer-clearance)",
+        }}
+      >
+        <header className="sticky top-0 z-20 border-b border-white/10 bg-background/85 backdrop-blur-md">
+          <div className="relative px-3 pt-3 pb-2.5">
+            <div className="flex items-start gap-3">
+              <BackButton fallbackTo={`/sessions/${sessionId}`} />
 
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-background/85 backdrop-blur-md">
-
-        <div className="relative px-3 pt-3 pb-2.5">
-          <div className="flex items-start gap-3">
-            <BackButton fallbackTo={`/sessions/${sessionId}`} />
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-mist">
-                  {sessionMeta.isHost ? "Host room" : "Squad room"}
-                </p>
-                {sessionMeta.isHost && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
-                    <Crown className="h-2.5 w-2.5" /> You
-                  </span>
-                )}
-              </div>
-              <h1 className="mt-0.5 truncate font-display text-lg font-bold text-pearl tracking-tight">
-                {sessionTitle}
-              </h1>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                {isLive ? (
-                  <motion.span
-                    initial={{ opacity: 0, y: -2 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="inline-flex items-center gap-1 rounded-full bg-[var(--emerald-core)]/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)] ring-1 ring-[var(--emerald-glow)]/30"
-                  >
-                    <span className="relative inline-flex h-1.5 w-1.5">
-                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald-glow)]" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-mist">
+                    {sessionMeta.isHost ? "Host room" : "Squad room"}
+                  </p>
+                  {sessionMeta.isHost && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
+                      <Crown className="h-2.5 w-2.5" /> You
                     </span>
-                    Live
-                  </motion.span>
-                ) : countdown ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-pearl ring-1 ring-white/10">
-                    <Clock className="h-2.5 w-2.5 text-[var(--gold)]" /> {countdown}
-                  </span>
-                ) : null}
+                  )}
+                </div>
+                <h1 className="mt-0.5 truncate font-display text-lg font-bold text-pearl tracking-tight">
+                  {sessionTitle}
+                </h1>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  {isLive ? (
+                    <motion.span
+                      initial={{ opacity: 0, y: -2 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="inline-flex items-center gap-1 rounded-full bg-[var(--emerald-core)]/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)] ring-1 ring-[var(--emerald-glow)]/30"
+                    >
+                      <span className="relative inline-flex h-1.5 w-1.5">
+                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald-glow)]" />
+                      </span>
+                      Live
+                    </motion.span>
+                  ) : countdown ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-pearl ring-1 ring-white/10">
+                      <Clock className="h-2.5 w-2.5 text-[var(--gold)]" /> {countdown}
+                    </span>
+                  ) : null}
 
-                {sessionMeta.venue_name && (
-                  <span className="inline-flex max-w-[150px] items-center gap-1 truncate rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-mist ring-1 ring-white/10">
-                    <MapPin className="h-2.5 w-2.5 shrink-0 text-[var(--emerald-glow)]" />
-                    <span className="truncate">{sessionMeta.venue_name}</span>
-                  </span>
-                )}
+                  {sessionMeta.venue_name && (
+                    <span className="inline-flex max-w-[150px] items-center gap-1 truncate rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-mist ring-1 ring-white/10">
+                      <MapPin className="h-2.5 w-2.5 shrink-0 text-[var(--emerald-glow)]" />
+                      <span className="truncate">{sessionMeta.venue_name}</span>
+                    </span>
+                  )}
 
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-mist ring-1 ring-white/10">
-                  <Users className="h-2.5 w-2.5 text-pearl" /> {sessionMeta.participants}
-                </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-mist ring-1 ring-white/10">
+                    <Users className="h-2.5 w-2.5 text-pearl" /> {sessionMeta.participants}
+                  </span>
+                </div>
               </div>
+
+              <Link
+                to="/sessions/$sessionId/info"
+                params={{ sessionId }}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/[0.08] to-transparent text-[var(--gold)] backdrop-blur-xl transition active:scale-95"
+                aria-label="Session info"
+              >
+                <Sparkles className="h-4 w-4" />
+              </Link>
             </div>
 
+            {/* Typing strip in header for high visibility */}
+            <AnimatePresence>
+              {typingNow.length > 0 && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--emerald-core)]/10 px-2.5 py-1 text-[10px] text-[var(--emerald-glow)]"
+                >
+                  <Radio className="h-3 w-3" />
+                  {typingNow.slice(0, 2).join(", ")}
+                  {typingNow.length > 2 ? ` +${typingNow.length - 2}` : ""} typing…
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Participant avatar row */}
+            {participantList.length > 0 && (
+              <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                {participantList.slice(0, participantsVisible).map((p) => (
+                  <div
+                    key={p.user_id}
+                    className="relative flex shrink-0 flex-col items-center gap-0.5"
+                    title={p.display_name ?? "Player"}
+                  >
+                    <PlayerAvatar
+                      userId={p.user_id}
+                      avatarUrl={p.avatar_url}
+                      displayName={p.display_name}
+                      size={28}
+                      ringClassName={
+                        p.isHost
+                          ? "ring-2 ring-[var(--gold)]/70 bg-[var(--gold)]/15"
+                          : "ring-1 ring-white/10 bg-emerald-core/20"
+                      }
+                      badge={
+                        p.isHost ? (
+                          <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 grid h-3 w-3 place-items-center rounded-full bg-[var(--gold)] text-[7px] text-onyx ring-1 ring-background">
+                            <Crown className="h-2 w-2" />
+                          </span>
+                        ) : null
+                      }
+                    />
+                  </div>
+                ))}
+                {participantList.length > participantsVisible && (
+                  <button
+                    type="button"
+                    onClick={() => setParticipantsVisible((n) => n + 12)}
+                    className="shrink-0 rounded-full bg-white/[0.06] px-2 py-1 text-[9px] font-bold text-mist transition hover:bg-white/[0.12] active:scale-95"
+                    aria-label={`Show ${participantList.length - participantsVisible} more participants`}
+                  >
+                    +{participantList.length - participantsVisible}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </header>
+
+        {loading ? (
+          <div className="flex-1 px-4 py-4 space-y-3" aria-busy="true" aria-label="Loading chat">
+            {[
+              { w: "65%", mine: false },
+              { w: "40%", mine: true },
+              { w: "78%", mine: false },
+              { w: "55%", mine: true },
+              { w: "48%", mine: false },
+            ].map((r, i) => (
+              <div key={i} className={cn("flex", r.mine ? "justify-end" : "justify-start")}>
+                <div
+                  className={cn(
+                    "relative h-9 overflow-hidden rounded-2xl",
+                    r.mine
+                      ? "bg-gradient-to-r from-[var(--emerald-core)]/30 to-[var(--emerald-glow)]/20"
+                      : "bg-white/[0.06]",
+                  )}
+                  style={{ width: r.w }}
+                >
+                  <Shimmer />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : allowed === false ? (
+          <div className="m-5 flex flex-col items-center gap-3 rounded-2xl border border-border bg-card p-8 text-center">
+            <Lock className="h-6 w-6 text-emerald-core" />
+            <p className="font-display text-lg font-bold text-pearl">
+              {closedReason === "cancelled"
+                ? "Chat closed — session cancelled"
+                : closedReason === "ended"
+                  ? "Chat closed — session ended"
+                  : "Players only"}
+            </p>
+            <p className="text-sm text-mist">
+              {closedReason === "cancelled"
+                ? `This session was cancelled${chatCloseAtMs ? ` and the chat closed at ${formatCloseAt(chatCloseAtMs)}` : ""}. New messages are no longer accepted.`
+                : closedReason === "ended"
+                  ? `This session has ended${chatCloseAtMs ? ` and the chat closed at ${formatCloseAt(chatCloseAtMs)}` : ""}. The conversation is read-only history now.`
+                  : "Join this session to unlock its chat with the rest of the players."}
+            </p>
             <Link
-              to="/sessions/$sessionId/info"
+              to="/sessions/$sessionId"
               params={{ sessionId }}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/[0.08] to-transparent text-[var(--gold)] backdrop-blur-xl transition active:scale-95"
-              aria-label="Session info"
+              className="mt-2 rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
             >
-              <Sparkles className="h-4 w-4" />
+              Back to session
             </Link>
           </div>
-
-          {/* Typing strip in header for high visibility */}
-          <AnimatePresence>
-            {typingNow.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--emerald-core)]/10 px-2.5 py-1 text-[10px] text-[var(--emerald-glow)]"
-              >
-                <Radio className="h-3 w-3" />
-                {typingNow.slice(0, 2).join(", ")}
-                {typingNow.length > 2 ? ` +${typingNow.length - 2}` : ""} typing…
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Participant avatar row */}
-          {participantList.length > 0 && (
-            <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              {participantList.slice(0, participantsVisible).map((p) => (
-                <div
-                  key={p.user_id}
-                  className="relative flex shrink-0 flex-col items-center gap-0.5"
-                  title={p.display_name ?? "Player"}
-                >
-                  <PlayerAvatar
-                    userId={p.user_id}
-                    avatarUrl={p.avatar_url}
-                    displayName={p.display_name}
-                    size={28}
-                    ringClassName={
-                      p.isHost
-                        ? "ring-2 ring-[var(--gold)]/70 bg-[var(--gold)]/15"
-                        : "ring-1 ring-white/10 bg-emerald-core/20"
-                    }
-                    badge={
-                      p.isHost ? (
-                        <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 grid h-3 w-3 place-items-center rounded-full bg-[var(--gold)] text-[7px] text-onyx ring-1 ring-background">
-                          <Crown className="h-2 w-2" />
-                        </span>
-                      ) : null
-                    }
-                  />
-                </div>
-              ))}
-              {participantList.length > participantsVisible && (
-                <button
-                  type="button"
-                  onClick={() => setParticipantsVisible((n) => n + 12)}
-                  className="shrink-0 rounded-full bg-white/[0.06] px-2 py-1 text-[9px] font-bold text-mist transition hover:bg-white/[0.12] active:scale-95"
-                  aria-label={`Show ${participantList.length - participantsVisible} more participants`}
-                >
-                  +{participantList.length - participantsVisible}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </header>
-
-      {loading ? (
-        <div className="flex-1 px-4 py-4 space-y-3" aria-busy="true" aria-label="Loading chat">
-          {[
-            { w: "65%", mine: false },
-            { w: "40%", mine: true },
-            { w: "78%", mine: false },
-            { w: "55%", mine: true },
-            { w: "48%", mine: false },
-          ].map((r, i) => (
-            <div key={i} className={cn("flex", r.mine ? "justify-end" : "justify-start")}>
+        ) : (
+          <>
+            {readOnly && (
               <div
+                role="status"
+                aria-live="polite"
                 className={cn(
-                  "relative h-9 overflow-hidden rounded-2xl",
-                  r.mine
-                    ? "bg-gradient-to-r from-[var(--emerald-core)]/30 to-[var(--emerald-glow)]/20"
-                    : "bg-white/[0.06]",
+                  "mx-4 mt-3 flex flex-col gap-1 rounded-2xl border border-[var(--emerald-core)]/20 bg-gradient-to-br from-[var(--emerald-core)]/[0.06] to-white/[0.02] px-3 py-2.5 text-center",
+                  motionReduced ? "shadow-none" : "shadow-[0_0_30px_-15px_rgba(16,185,129,0.4)]",
                 )}
-                style={{ width: r.w }}
               >
-                <Shimmer />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : allowed === false ? (
-        <div className="m-5 flex flex-col items-center gap-3 rounded-2xl border border-border bg-card p-8 text-center">
-          <Lock className="h-6 w-6 text-emerald-core" />
-          <p className="font-display text-lg font-bold text-pearl">
-            {closedReason === "cancelled"
-              ? "Chat closed — session cancelled"
-              : closedReason === "ended"
-                ? "Chat closed — session ended"
-                : "Players only"}
-          </p>
-          <p className="text-sm text-mist">
-            {closedReason === "cancelled"
-              ? `This session was cancelled${chatCloseAtMs ? ` and the chat closed at ${formatCloseAt(chatCloseAtMs)}` : ""}. New messages are no longer accepted.`
-              : closedReason === "ended"
-                ? `This session has ended${chatCloseAtMs ? ` and the chat closed at ${formatCloseAt(chatCloseAtMs)}` : ""}. The conversation is read-only history now.`
-                : "Join this session to unlock its chat with the rest of the players."}
-          </p>
-          <Link
-            to="/sessions/$sessionId"
-            params={{ sessionId }}
-            className="mt-2 rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
-          >
-            Back to session
-          </Link>
-        </div>
-      ) : (
-        <>
-          {readOnly && (
-            <div
-              role="status"
-              aria-live="polite"
-              className={cn(
-                "mx-4 mt-3 flex flex-col gap-1 rounded-2xl border border-[var(--emerald-core)]/20 bg-gradient-to-br from-[var(--emerald-core)]/[0.06] to-white/[0.02] px-3 py-2.5 text-center",
-                motionReduced ? "shadow-none" : "shadow-[0_0_30px_-15px_rgba(16,185,129,0.4)]",
-              )}
-            >
-              <span className="inline-flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl">
-                <Lock className="h-3 w-3 text-[var(--emerald-glow)]" />
-                {closingReason === "cancelled"
-                  ? "Session cancelled • Chat closed"
-                  : closingReason === "locked"
-                    ? "Chat locked by host"
-                    : "Session ended • Chat archived for squad history"}
-              </span>
-              {chatCloseAtMs != null && closingReason !== "locked" && (
-                <span className="text-[11px] text-mist">
-                  Closed at {formatCloseAt(chatCloseAtMs)}
+                <span className="inline-flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl">
+                  <Lock className="h-3 w-3 text-[var(--emerald-glow)]" />
+                  {closingReason === "cancelled"
+                    ? "Session cancelled • Chat closed"
+                    : closingReason === "locked"
+                      ? "Chat locked by host"
+                      : "Session ended • Chat archived for squad history"}
                 </span>
-              )}
-              {sessionMeta.chat_ended_summary && (
-                <div className="mt-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] text-mist">
-                  <Sparkles className="mr-1 inline h-3 w-3 text-[var(--gold)]" />
-                  {sessionMeta.chat_ended_summary.players ?? 0} players •{" "}
-                  {sessionMeta.chat_ended_summary.messages ?? 0} messages
-                  {sessionMeta.chat_ended_summary.peak_hour ? (
-                    <> • peak {sessionMeta.chat_ended_summary.peak_hour}</>
-                  ) : null}
-                  {sessionMeta.chat_ended_summary.closing_line && (
-                    <p className="mt-1 italic text-pearl/80">
-                      {sessionMeta.chat_ended_summary.closing_line}
-                    </p>
+                {chatCloseAtMs != null && closingReason !== "locked" && (
+                  <span className="text-[11px] text-mist">
+                    Closed at {formatCloseAt(chatCloseAtMs)}
+                  </span>
+                )}
+                {sessionMeta.chat_ended_summary && (
+                  <div className="mt-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] text-mist">
+                    <Sparkles className="mr-1 inline h-3 w-3 text-[var(--gold)]" />
+                    {sessionMeta.chat_ended_summary.players ?? 0} players •{" "}
+                    {sessionMeta.chat_ended_summary.messages ?? 0} messages
+                    {sessionMeta.chat_ended_summary.peak_hour ? (
+                      <> • peak {sessionMeta.chat_ended_summary.peak_hour}</>
+                    ) : null}
+                    {sessionMeta.chat_ended_summary.closing_line && (
+                      <p className="mt-1 italic text-pearl/80">
+                        {sessionMeta.chat_ended_summary.closing_line}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {sessionMeta.isHost &&
+                  (closingReason === "locked" || closingReason === "ended") && (
+                    <button
+                      type="button"
+                      onClick={hostUnlock}
+                      className="mx-auto mt-1 inline-flex items-center gap-1.5 rounded-full border border-[var(--emerald-core)]/40 bg-[var(--emerald-core)]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)] transition hover:bg-[var(--emerald-core)]/20"
+                    >
+                      <Unlock className="h-3 w-3" /> Reopen for 1h
+                    </button>
                   )}
-                </div>
-              )}
-              {sessionMeta.isHost && (closingReason === "locked" || closingReason === "ended") && (
+              </div>
+            )}
+            {sessionMeta.isHost && !readOnly && (
+              <div className="mx-4 mt-3 flex items-center justify-end gap-1.5">
                 <button
                   type="button"
-                  onClick={hostUnlock}
-                  className="mx-auto mt-1 inline-flex items-center gap-1.5 rounded-full border border-[var(--emerald-core)]/40 bg-[var(--emerald-core)]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)] transition hover:bg-[var(--emerald-core)]/20"
+                  onClick={hostLock}
+                  className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
+                  aria-label="Lock chat now"
                 >
-                  <Unlock className="h-3 w-3" /> Reopen for 1h
+                  <Lock className="h-3 w-3" /> Lock
                 </button>
-              )}
-            </div>
-          )}
-          {sessionMeta.isHost && !readOnly && (
-            <div className="mx-4 mt-3 flex items-center justify-end gap-1.5">
-              <button
-                type="button"
-                onClick={hostLock}
-                className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
-                aria-label="Lock chat now"
+                <button
+                  type="button"
+                  onClick={hostEnd}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--gold)]/30 bg-[var(--gold)]/[0.08] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--gold)] transition hover:bg-[var(--gold)]/[0.14]"
+                  aria-label="End chat"
+                >
+                  <ShieldAlert className="h-3 w-3" /> End chat
+                </button>
+              </div>
+            )}
+            {inGrace && chatCloseAtMs != null && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mx-4 mt-3 flex flex-col gap-0.5 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/[0.08] px-3 py-2 text-center"
               >
-                <Lock className="h-3 w-3" /> Lock
-              </button>
-              <button
-                type="button"
-                onClick={hostEnd}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--gold)]/30 bg-[var(--gold)]/[0.08] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--gold)] transition hover:bg-[var(--gold)]/[0.14]"
-                aria-label="End chat"
-              >
-                <ShieldAlert className="h-3 w-3" /> End chat
-              </button>
-            </div>
-          )}
-          {inGrace && chatCloseAtMs != null && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="mx-4 mt-3 flex flex-col gap-0.5 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/[0.08] px-3 py-2 text-center"
-            >
-              <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--gold)]">
-                {closingReason === "cancelled"
-                  ? "Session cancelled — chat closing soon"
-                  : "Session ended — chat closing soon"}
-              </span>
-              <span className="text-[11px] text-pearl">
-                Chat closes in{" "}
-                <span className="font-bold text-[var(--gold)]">
-                  {formatGraceCountdown(graceMsLeft ?? 0)}
+                <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--gold)]">
+                  {closingReason === "cancelled"
+                    ? "Session cancelled — chat closing soon"
+                    : "Session ended — chat closing soon"}
                 </span>
-                {" · "}
-                <span className="text-mist">at {formatCloseAt(chatCloseAtMs)}</span>
-              </span>
-            </div>
-          )}
-          <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
-            {messages.length === 0 ? (
-              <div className="mt-12 mx-auto max-w-sm rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.04] to-transparent backdrop-blur-xl px-6 py-10 text-center">
-                <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-[var(--emerald-core)]/40 to-[var(--gold)]/20 glow-emerald-sm">
-                  <Radio className="h-6 w-6 text-pearl" />
+                <span className="text-[11px] text-pearl">
+                  Chat closes in{" "}
+                  <span className="font-bold text-[var(--gold)]">
+                    {formatGraceCountdown(graceMsLeft ?? 0)}
+                  </span>
+                  {" · "}
+                  <span className="text-mist">at {formatCloseAt(chatCloseAtMs)}</span>
+                </span>
+              </div>
+            )}
+            <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
+              {messages.length === 0 ? (
+                <div className="mt-12 mx-auto max-w-sm rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.04] to-transparent backdrop-blur-xl px-6 py-10 text-center">
+                  <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-[var(--emerald-core)]/40 to-[var(--gold)]/20 glow-emerald-sm">
+                    <Radio className="h-6 w-6 text-pearl" />
+                  </div>
+                  <h3 className="mt-4 font-display text-xl text-pearl">The room is open.</h3>
+                  <p className="mt-1 text-sm text-mist">
+                    Drop a salam, share the game plan, or fire a voice note to ignite the squad.
+                  </p>
                 </div>
-                <h3 className="mt-4 font-display text-xl text-pearl">The room is open.</h3>
-                <p className="mt-1 text-sm text-mist">
-                  Drop a salam, share the game plan, or fire a voice note to ignite the squad.
-                </p>
+              ) : (
+                <div
+                  style={{
+                    height: `${rowVirtualizer.getTotalSize()}px`,
+                    width: "100%",
+                    position: "relative",
+                  }}
+                >
+                  {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                    const m = messages[virtualRow.index];
+                    if (!m) return null;
+                    const mine = m.user_id === meId;
+                    const prev = messages[virtualRow.index - 1];
+                    const next = messages[virtualRow.index + 1];
+                    const showHeader =
+                      !prev ||
+                      prev.user_id !== m.user_id ||
+                      prev.kind === "system" ||
+                      !isSameLocalDay(prev.created_at, m.created_at);
+                    const showAvatar =
+                      !next ||
+                      next.user_id !== m.user_id ||
+                      next.kind === "system" ||
+                      !isSameLocalDay(next.created_at, m.created_at);
+                    const showDay = !prev || !isSameLocalDay(prev.created_at, m.created_at);
+                    const rx = reactionsByMsg.get(m.id) ?? [];
+                    const readers = readersByMsg.get(m.id) ?? [];
+                    const quotedRaw = m.reply_to_id
+                      ? messages.find((x) => x.id === m.reply_to_id)
+                      : null;
+                    const quoted: QuoteSource | null = quotedRaw
+                      ? {
+                          id: quotedRaw.id,
+                          user_id: quotedRaw.user_id,
+                          body: quotedRaw.body,
+                          kind: quotedRaw.kind,
+                          authorName: quotedRaw.profiles?.display_name ?? null,
+                        }
+                      : null;
+                    return (
+                      <div
+                        key={virtualRow.key}
+                        data-index={virtualRow.index}
+                        ref={rowVirtualizer.measureElement}
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          left: 0,
+                          width: "100%",
+                          transform: `translateY(${virtualRow.start}px)`,
+                        }}
+                      >
+                        {showDay && <DateDivider label={formatDayLabel(m.created_at)} />}
+                        {virtualRow.index === firstUnreadIdx && (
+                          <div className="my-2 flex items-center gap-2 px-1">
+                            <span className="h-px flex-1 bg-emerald-glow/30" />
+                            <span className="rounded-full bg-emerald-core/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow ring-1 ring-emerald-glow/30">
+                              New messages
+                            </span>
+                            <span className="h-px flex-1 bg-emerald-glow/30" />
+                          </div>
+                        )}
+                        {m.kind === "system" ? (
+                          <SystemRow body={m.body} createdAt={m.created_at} />
+                        ) : (
+                          <ChatBubble
+                            variant="group"
+                            msg={m}
+                            mine={mine}
+                            showHeader={showHeader}
+                            showAvatar={showAvatar}
+                            reactions={rx}
+                            meId={meId}
+                            readers={readers}
+                            quoted={quoted}
+                            canDelete={mine || sessionMeta.isHost}
+                            readOnly={readOnly}
+                            pickerOpen={pickerFor === m.id}
+                            onOpenPicker={() => setPickerFor(m.id)}
+                            onClosePicker={() => setPickerFor(null)}
+                            onPickEmoji={(emoji) => {
+                              setPickerFor(null);
+                              void toggleReaction(m.id, emoji);
+                            }}
+                            onToggleReaction={(emoji) =>
+                              readOnly ? undefined : void toggleReaction(m.id, emoji)
+                            }
+                            onDelete={() => softDelete(m.id)}
+                            onReply={() =>
+                              setReplyTo({
+                                id: m.id,
+                                user_id: m.user_id,
+                                body: m.body,
+                                kind: m.kind,
+                                authorName: m.profiles?.display_name ?? null,
+                              })
+                            }
+                            onJumpToQuoted={quoted ? () => jumpToMessage(quoted.id) : undefined}
+                            bubbleRef={(el) => {
+                              if (el) msgRefs.current.set(m.id, el);
+                              else msgRefs.current.delete(m.id);
+                            }}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <TypingDots names={typingNow} />
+            </div>
+
+            <AnimatePresence>
+              {!atBottom && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                  className="fixed left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+                  style={{ bottom: "calc(var(--composer-offset) + 4.75rem)" }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => scrollToBottom("smooth")}
+                    className="flex items-center gap-2 rounded-full border border-white/10 bg-onyx/80 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl shadow-2xl backdrop-blur-xl"
+                    aria-label="Scroll to newest message"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5 text-[var(--emerald-glow)]" />
+                    {unreadCount > 0 ? (
+                      <>
+                        <span>{unreadCount} new</span>
+                        <span className="grid h-4 min-w-4 place-items-center rounded-full bg-gradient-to-br from-[var(--emerald-core)] to-[var(--gold)] px-1 text-[9px] font-bold text-onyx">
+                          {unreadCount}
+                        </span>
+                      </>
+                    ) : (
+                      "Jump to latest"
+                    )}
+                  </button>
+                  <UnreadHelpButton count={unreadCount} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {failedUploads.length > 0 && (
+              <div
+                className="fixed inset-x-0 z-30 mx-3 space-y-1.5 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+                style={{ bottom: "calc(var(--composer-offset) + 4rem)" }}
+              >
+                {failedUploads.map((u) => (
+                  <div
+                    key={u.id}
+                    className="flex items-center gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 px-3 py-2 backdrop-blur-xl"
+                  >
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-red-500/20 text-[10px] font-bold text-red-200">
+                      !
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[11px] font-bold text-pearl">
+                        Image upload failed
+                      </p>
+                      <p className="truncate text-[10px] text-mist">{u.reason}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void sendImage(u.file, u.id)}
+                      className="rounded-full bg-gradient-emerald px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-primary-foreground"
+                    >
+                      Retry
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFailedUploads((prev) => prev.filter((x) => x.id !== u.id))}
+                      className="rounded-full px-2 py-1 text-[10px] text-mist"
+                      aria-label="Dismiss"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {readOnly ? (
+              <div
+                className="fixed inset-x-0 z-30 px-3 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+                style={{ bottom: "var(--composer-offset)" }}
+              >
+                {/* Soft divider fade above so messages breathe into the bar */}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 -top-6 h-6"
+                  style={{
+                    background:
+                      "linear-gradient(to top, color-mix(in oklab, var(--background) 85%, transparent), transparent)",
+                  }}
+                />
+                <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-onyx/90 px-4 py-3 text-center text-[11px] font-bold uppercase tracking-[0.22em] text-mist shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] backdrop-blur-md">
+                  <Lock className="h-3.5 w-3.5" />
+                  Chat closed — read-only history
+                </div>
               </div>
             ) : (
-              <div
-                style={{
-                  height: `${rowVirtualizer.getTotalSize()}px`,
-                  width: "100%",
-                  position: "relative",
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void send();
                 }}
+                className="fixed inset-x-0 z-30 px-3 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+                style={{ bottom: "var(--composer-offset)" }}
               >
-                {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                  const m = messages[virtualRow.index];
-                  if (!m) return null;
-                  const mine = m.user_id === meId;
-                  const prev = messages[virtualRow.index - 1];
-                  const next = messages[virtualRow.index + 1];
-                  const showHeader =
-                    !prev ||
-                    prev.user_id !== m.user_id ||
-                    prev.kind === "system" ||
-                    !isSameLocalDay(prev.created_at, m.created_at);
-                  const showAvatar =
-                    !next ||
-                    next.user_id !== m.user_id ||
-                    next.kind === "system" ||
-                    !isSameLocalDay(next.created_at, m.created_at);
-                  const showDay = !prev || !isSameLocalDay(prev.created_at, m.created_at);
-                  const rx = reactionsByMsg.get(m.id) ?? [];
-                  const readers = readersByMsg.get(m.id) ?? [];
-                  const quotedRaw = m.reply_to_id
-                    ? messages.find((x) => x.id === m.reply_to_id)
-                    : null;
-                  const quoted: QuoteSource | null = quotedRaw
-                    ? {
-                        id: quotedRaw.id,
-                        user_id: quotedRaw.user_id,
-                        body: quotedRaw.body,
-                        kind: quotedRaw.kind,
-                        authorName: quotedRaw.profiles?.display_name ?? null,
-                      }
-                    : null;
-                  return (
-                    <div
-                      key={virtualRow.key}
-                      data-index={virtualRow.index}
-                      ref={rowVirtualizer.measureElement}
-                      style={{
-                        position: "absolute",
-                        top: 0,
-                        left: 0,
-                        width: "100%",
-                        transform: `translateY(${virtualRow.start}px)`,
-                      }}
-                    >
-                      {showDay && <DateDivider label={formatDayLabel(m.created_at)} />}
-                      {virtualRow.index === firstUnreadIdx && (
-                        <div className="my-2 flex items-center gap-2 px-1">
-                          <span className="h-px flex-1 bg-emerald-glow/30" />
-                          <span className="rounded-full bg-emerald-core/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow ring-1 ring-emerald-glow/30">
-                            New messages
-                          </span>
-                          <span className="h-px flex-1 bg-emerald-glow/30" />
-                        </div>
-                      )}
-                      {m.kind === "system" ? (
-                        <SystemRow body={m.body} createdAt={m.created_at} />
-
-                      ) : (
-                        <ChatBubble
-                          variant="group"
-                          msg={m}
-                          mine={mine}
-                          showHeader={showHeader}
-                          showAvatar={showAvatar}
-                          reactions={rx}
-                          meId={meId}
-                          readers={readers}
-                          quoted={quoted}
-                          canDelete={mine || sessionMeta.isHost}
-                          readOnly={readOnly}
-                          pickerOpen={pickerFor === m.id}
-                          onOpenPicker={() => setPickerFor(m.id)}
-                          onClosePicker={() => setPickerFor(null)}
-                          onPickEmoji={(emoji) => {
-                            setPickerFor(null);
-                            void toggleReaction(m.id, emoji);
-                          }}
-                          onToggleReaction={(emoji) =>
-                            readOnly ? undefined : void toggleReaction(m.id, emoji)
-                          }
-                          onDelete={() => softDelete(m.id)}
-                          onReply={() =>
-                            setReplyTo({
-                              id: m.id,
-                              user_id: m.user_id,
-                              body: m.body,
-                              kind: m.kind,
-                              authorName: m.profiles?.display_name ?? null,
-                            })
-                          }
-                          onJumpToQuoted={
-                            quoted ? () => jumpToMessage(quoted.id) : undefined
-                          }
-                          bubbleRef={(el) => {
-                            if (el) msgRefs.current.set(m.id, el);
-                            else msgRefs.current.delete(m.id);
-                          }}
-                        />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            <TypingDots names={typingNow} />
-          </div>
-
-          <AnimatePresence>
-            {!atBottom && (
-              <motion.div
-                initial={{ opacity: 0, y: 8, scale: 0.95 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 8, scale: 0.95 }}
-                className="fixed left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
-                style={{ bottom: "calc(var(--composer-offset) + 4.75rem)" }}
-              >
-                <button
-                  type="button"
-                  onClick={() => scrollToBottom("smooth")}
-                  className="flex items-center gap-2 rounded-full border border-white/10 bg-onyx/80 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl shadow-2xl backdrop-blur-xl"
-                  aria-label="Scroll to newest message"
-                >
-                  <ArrowDown className="h-3.5 w-3.5 text-[var(--emerald-glow)]" />
-                  {unreadCount > 0 ? (
-                    <>
-                      <span>{unreadCount} new</span>
-                      <span className="grid h-4 min-w-4 place-items-center rounded-full bg-gradient-to-br from-[var(--emerald-core)] to-[var(--gold)] px-1 text-[9px] font-bold text-onyx">
-                        {unreadCount}
-                      </span>
-                    </>
-                  ) : (
-                    "Jump to latest"
-                  )}
-                </button>
-                <UnreadHelpButton count={unreadCount} />
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {failedUploads.length > 0 && (
-            <div
-              className="fixed inset-x-0 z-30 mx-3 space-y-1.5 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
-              style={{ bottom: "calc(var(--composer-offset) + 4rem)" }}
-            >
-              {failedUploads.map((u) => (
+                {/* Cinematic fade so chat content dissolves into composer */}
                 <div
-                  key={u.id}
-                  className="flex items-center gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 px-3 py-2 backdrop-blur-xl"
-                >
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-red-500/20 text-[10px] font-bold text-red-200">
-                    !
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[11px] font-bold text-pearl">
-                      Image upload failed
-                    </p>
-                    <p className="truncate text-[10px] text-mist">{u.reason}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void sendImage(u.file, u.id)}
-                    className="rounded-full bg-gradient-emerald px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-primary-foreground"
-                  >
-                    Retry
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setFailedUploads((prev) => prev.filter((x) => x.id !== u.id))
-                    }
-                    className="rounded-full px-2 py-1 text-[10px] text-mist"
-                    aria-label="Dismiss"
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {readOnly ? (
-            <div
-              className="fixed inset-x-0 z-30 px-3 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
-              style={{ bottom: "var(--composer-offset)" }}
-            >
-              {/* Soft divider fade above so messages breathe into the bar */}
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 -top-6 h-6"
-                style={{
-                  background:
-                    "linear-gradient(to top, color-mix(in oklab, var(--background) 85%, transparent), transparent)",
-                }}
-              />
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-onyx/90 px-4 py-3 text-center text-[11px] font-bold uppercase tracking-[0.22em] text-mist shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] backdrop-blur-md">
-                <Lock className="h-3.5 w-3.5" />
-                Chat closed — read-only history
-              </div>
-            </div>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void send();
-              }}
-              className="fixed inset-x-0 z-30 px-3 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
-              style={{ bottom: "var(--composer-offset)" }}
-            >
-              {/* Cinematic fade so chat content dissolves into composer */}
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 -top-8 h-8"
-                style={{
-                  background:
-                    "linear-gradient(to top, color-mix(in oklab, var(--background) 88%, transparent), transparent)",
-                }}
-              />
-              {/* Emerald hairline divider */}
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-6 -top-px h-px"
-                style={{
-                  background:
-                    "linear-gradient(90deg, transparent, color-mix(in oklab, var(--emerald-glow) 55%, transparent), transparent)",
-                }}
-              />
-              {replyTo && (
-                <ReplyPreviewStrip quote={replyTo} onCancel={() => setReplyTo(null)} />
-              )}
-              <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-onyx/90 p-1.5 shadow-[0_22px_50px_-22px_rgba(0,0,0,0.85)] backdrop-blur-md">
-                <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
-                <input
-                  value={text}
-                  onChange={(e) => {
-                    setText(e.target.value);
-                    broadcastTyping();
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 -top-8 h-8"
+                  style={{
+                    background:
+                      "linear-gradient(to top, color-mix(in oklab, var(--background) 88%, transparent), transparent)",
                   }}
-                  placeholder={isLive ? "Talk to the squad — they're live" : "Send a message…"}
-                  maxLength={2000}
-                  className="flex-1 bg-transparent px-2 py-2.5 text-sm text-pearl placeholder:text-mist/70 focus:outline-none"
                 />
-                {text.trim() ? (
-                  <motion.button
-                    whileTap={{ scale: 0.92 }}
-                    type="submit"
-                    disabled={sending}
-                    className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm disabled:opacity-50"
-                    aria-label="Send"
-                  >
-                    {sending ? (
-                      <Loader2 className={cn("h-4 w-4", mounted && "animate-spin")} />
-                    ) : (
-                      <Send className="h-4 w-4" strokeWidth={2.6} />
-                    )}
-                  </motion.button>
-                ) : (
-                  <RecorderButton onRecorded={sendVoice} disabled={!meId} />
-                )}
-              </div>
-            </form>
-          )}
-        </>
-      )}
-      {/* unused import suppression */}
-      <span className="hidden">{REACTIONS.length}</span>
-    </div>
+                {/* Emerald hairline divider */}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-6 -top-px h-px"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, transparent, color-mix(in oklab, var(--emerald-glow) 55%, transparent), transparent)",
+                  }}
+                />
+                {replyTo && <ReplyPreviewStrip quote={replyTo} onCancel={() => setReplyTo(null)} />}
+                <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-onyx/90 p-1.5 shadow-[0_22px_50px_-22px_rgba(0,0,0,0.85)] backdrop-blur-md">
+                  <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
+                  <input
+                    value={text}
+                    onChange={(e) => {
+                      setText(e.target.value);
+                      broadcastTyping();
+                    }}
+                    placeholder={isLive ? "Talk to the squad — they're live" : "Send a message…"}
+                    maxLength={2000}
+                    className="flex-1 bg-transparent px-2 py-2.5 text-sm text-pearl placeholder:text-mist/70 focus:outline-none"
+                  />
+                  {text.trim() ? (
+                    <motion.button
+                      whileTap={{ scale: 0.92 }}
+                      type="submit"
+                      disabled={sending}
+                      className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm disabled:opacity-50"
+                      aria-label="Send"
+                    >
+                      {sending ? (
+                        <Loader2 className={cn("h-4 w-4", mounted && "animate-spin")} />
+                      ) : (
+                        <Send className="h-4 w-4" strokeWidth={2.6} />
+                      )}
+                    </motion.button>
+                  ) : (
+                    <RecorderButton onRecorded={sendVoice} disabled={!meId} />
+                  )}
+                </div>
+              </form>
+            )}
+          </>
+        )}
+        {/* unused import suppression */}
+        <span className="hidden">{REACTIONS.length}</span>
+      </div>
     </>
   );
 }
@@ -1793,7 +1858,8 @@ function UnreadHelpButton({ count }: { count: number }) {
               </button>
             </div>
             <p id="unread-help-desc" className="mt-2 text-xs text-mist">
-              You currently have <strong className="text-pearl">{count}</strong> unread message{count === 1 ? "" : "s"}.
+              You currently have <strong className="text-pearl">{count}</strong> unread message
+              {count === 1 ? "" : "s"}.
             </p>
             <dl className="mt-3 space-y-3 text-xs text-mist">
               <div>
@@ -1802,15 +1868,22 @@ function UnreadHelpButton({ count }: { count: number }) {
               </div>
               <div>
                 <dt className="font-semibold text-pearl">What doesn't count</dt>
-                <dd>Your own messages and system notices (joins, pins, status changes) are excluded.</dd>
+                <dd>
+                  Your own messages and system notices (joins, pins, status changes) are excluded.
+                </dd>
               </div>
               <div>
                 <dt className="font-semibold text-pearl">When it clears</dt>
-                <dd>Scrolling to the bottom or tapping "Jump to latest" marks everything as read.</dd>
+                <dd>
+                  Scrolling to the bottom or tapping "Jump to latest" marks everything as read.
+                </dd>
               </div>
               <div>
                 <dt className="font-semibold text-pearl">Why the badge matches the list</dt>
-                <dd>The badge and the message list both read from the same "last read" timestamp, so they stay in sync.</dd>
+                <dd>
+                  The badge and the message list both read from the same "last read" timestamp, so
+                  they stay in sync.
+                </dd>
               </div>
             </dl>
           </div>
@@ -1819,4 +1892,3 @@ function UnreadHelpButton({ count }: { count: number }) {
     </>
   );
 }
-

@@ -13,13 +13,23 @@ import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import {
-  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
 } from "@/components/ui/select";
 import { createOrganizerLeague, createOrganizerTournament } from "@/lib/organizer.functions";
 
@@ -54,7 +64,8 @@ export function CreateCompetitionDialog({
       }
       return createTournament({
         data: {
-          name, sport,
+          name,
+          sport,
           format: format as any,
           city: city || null,
           description: description || null,
@@ -71,11 +82,20 @@ export function CreateCompetitionDialog({
           : "Submitted for review",
       );
       onOpenChange(false);
-      setName(""); setCity(""); setDescription("");
+      setName("");
+      setCity("");
+      setDescription("");
       if (kind === "league" && res.leagueId) {
-        navigate({ to: "/leagues/$leagueId/console", params: { leagueId: res.leagueId }, search: { tab: undefined } });
+        navigate({
+          to: "/leagues/$leagueId/console",
+          params: { leagueId: res.leagueId },
+          search: { tab: undefined },
+        });
       } else if (kind === "tournament" && res.tournamentId) {
-        navigate({ to: "/tournaments/$tournamentId/manage", params: { tournamentId: res.tournamentId } });
+        navigate({
+          to: "/tournaments/$tournamentId/manage",
+          params: { tournamentId: res.tournamentId },
+        });
       }
     },
     onError: (e: any) => toast.error(e?.message ?? "Failed to create"),
@@ -97,24 +117,41 @@ export function CreateCompetitionDialog({
         <div className="grid gap-3">
           <div className="grid gap-1.5">
             <Label htmlFor="name">Name</Label>
-            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={`e.g. KL ${kind === "league" ? "Tennis Ladder" : "Open Cup"}`} />
+            <Input
+              id="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={`e.g. KL ${kind === "league" ? "Tennis Ladder" : "Open Cup"}`}
+            />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label>Sport</Label>
               <Select value={sport} onValueChange={setSport}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  {SPORTS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                  {SPORTS.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="grid gap-1.5">
               <Label>Format</Label>
               <Select value={format} onValueChange={setFormat}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  {formats.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+                  {formats.map((f) => (
+                    <SelectItem key={f} value={f}>
+                      {f}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -126,16 +163,30 @@ export function CreateCompetitionDialog({
           {kind === "tournament" && (
             <div className="grid gap-1.5">
               <Label htmlFor="maxTeams">Max teams</Label>
-              <Input id="maxTeams" type="number" min={2} max={256} value={maxTeams} onChange={(e) => setMaxTeams(Number(e.target.value) || 8)} />
+              <Input
+                id="maxTeams"
+                type="number"
+                min={2}
+                max={256}
+                value={maxTeams}
+                onChange={(e) => setMaxTeams(Number(e.target.value) || 8)}
+              />
             </div>
           )}
           <div className="grid gap-1.5">
             <Label htmlFor="description">Description (optional)</Label>
-            <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
+            <Textarea
+              id="description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={3}
+            />
           </div>
         </div>
         <div className="mt-2 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
           <Button
             onClick={() => submit.mutate()}
             disabled={submit.isPending || name.trim().length < 3}

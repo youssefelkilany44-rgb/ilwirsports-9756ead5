@@ -6,7 +6,8 @@ const PROD = "https://ilwirsports.app";
 export default defineTool({
   name: "admin_get_channel_feed_status",
   title: "Admin: channel feed status",
-  description: "Admin-only. Canonical Google/Meta/TikTok feed URLs + included/skipped counts and reason breakdown.",
+  description:
+    "Admin-only. Canonical Google/Meta/TikTok feed URLs + included/skipped counts and reason breakdown.",
   inputSchema: {},
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (_input, ctx) => {
@@ -20,15 +21,18 @@ export default defineTool({
         const r = s.reason ?? "unknown";
         reasons[r] = (reasons[r] ?? 0) + 1;
       }
-      return jsonResult({
-        production: {
-          google: `${PROD}/api/public/feeds/google.xml`,
-          meta: `${PROD}/api/public/feeds/meta.csv`,
-          tiktok: `${PROD}/api/public/feeds/tiktok.csv`,
+      return jsonResult(
+        {
+          production: {
+            google: `${PROD}/api/public/feeds/google.xml`,
+            meta: `${PROD}/api/public/feeds/meta.csv`,
+            tiktok: `${PROD}/api/public/feeds/tiktok.csv`,
+          },
+          counts: { included: feed.items.length, skipped: (feed.skipped ?? []).length },
+          skipped_reasons: reasons,
         },
-        counts: { included: feed.items.length, skipped: (feed.skipped ?? []).length },
-        skipped_reasons: reasons,
-      }, "feed_status");
+        "feed_status",
+      );
     } catch {
       return errorResult("Could not load feed status", "feed_failed");
     }

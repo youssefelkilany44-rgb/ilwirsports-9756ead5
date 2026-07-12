@@ -15,7 +15,8 @@ const PILLARS = ["Sports", "Brotherhood", "Community", "Deen", "Identity"];
 export default defineTool({
   name: "ilwir_generate_video_prompt",
   title: "ILWIR: generate video prompt",
-  description: "Admin-only. Brand-safe video prompt blocks + captions for Seedance / Omni / Canva / generic engines.",
+  description:
+    "Admin-only. Brand-safe video prompt blocks + captions for Seedance / Omni / Canva / generic engines.",
   inputSchema: {
     product_id: z.string().uuid().optional(),
     feature_key: z.string().max(80).optional(),
@@ -25,12 +26,17 @@ export default defineTool({
   handler: async ({ product_id, feature_key, engine }, ctx) => {
     const g = await requireAdmin(ctx);
     if (!g.ok) return guardError(g);
-    if (!product_id && !feature_key) return errorResult("Provide product_id or feature_key", "bad_input");
+    if (!product_id && !feature_key)
+      return errorResult("Provide product_id or feature_key", "bad_input");
     let subject = feature_key ?? "ILWIR";
     if (product_id) {
       try {
         const sb = supabaseServiceRole();
-        const { data: p } = await sb.from("products").select("title").eq("id", product_id).maybeSingle();
+        const { data: p } = await sb
+          .from("products")
+          .select("title")
+          .eq("id", product_id)
+          .maybeSingle();
         if (p?.title) subject = p.title;
       } catch {}
     }
@@ -51,6 +57,9 @@ export default defineTool({
       canva: { format: "9:16 short video", subject, brand: BRAND, scenes, captions },
       generic: { subject, brand_rules: BRAND, scenes, captions },
     }[engine];
-    return jsonResult({ is_draft: true, engine, subject, prompt: enginePrompt, captions, brand_rules: BRAND }, "video_prompt");
+    return jsonResult(
+      { is_draft: true, engine, subject, prompt: enginePrompt, captions, brand_rules: BRAND },
+      "video_prompt",
+    );
   },
 });

@@ -24,9 +24,7 @@ const SessionIdInput = z.object({ session_id: z.string().uuid() });
 async function loadSession(supabase: any, sessionId: string) {
   const { data, error } = await supabase
     .from("sessions")
-    .select(
-      "id,title,status,host_id,mvp_user_id,mvp_resolved_at,mvp_voting_closes_at,end_at",
-    )
+    .select("id,title,status,host_id,mvp_user_id,mvp_resolved_at,mvp_voting_closes_at,end_at")
     .eq("id", sessionId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -127,25 +125,20 @@ export const castMvpVote = createServerFn({ method: "POST" })
 
     const s = await loadSession(supabase, data.session_id);
     if (s.mvp_resolved_at) return { ok: false as const, error: "voting_closed" };
-    if (
-      s.mvp_voting_closes_at &&
-      new Date(s.mvp_voting_closes_at).getTime() < Date.now()
-    ) {
+    if (s.mvp_voting_closes_at && new Date(s.mvp_voting_closes_at).getTime() < Date.now()) {
       return { ok: false as const, error: "voting_expired" };
     }
 
     // Upsert vote (one per voter per scope).
-    const { error } = await supabase
-      .from("session_mvp_votes")
-      .upsert(
-        {
-          session_id: data.session_id,
-          game_number: data.game_number ?? null,
-          voter_user_id: userId,
-          nominee_user_id: data.nominee_user_id,
-        },
-        { onConflict: "session_id,game_number,voter_user_id" },
-      );
+    const { error } = await supabase.from("session_mvp_votes").upsert(
+      {
+        session_id: data.session_id,
+        game_number: data.game_number ?? null,
+        voter_user_id: userId,
+        nominee_user_id: data.nominee_user_id,
+      },
+      { onConflict: "session_id,game_number,voter_user_id" },
+    );
     if (error) return { ok: false as const, error: error.message };
 
     // Award engagement XP (capped once per session via xp_events idempotency).
@@ -217,11 +210,7 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
       .map((p) => p.user_id as string);
 
     const profileIds = Array.from(
-      new Set<string>([
-        ...attended,
-        ...tally.keys(),
-        ...(s.mvp_user_id ? [s.mvp_user_id] : []),
-      ]),
+      new Set<string>([...attended, ...tally.keys(), ...(s.mvp_user_id ? [s.mvp_user_id] : [])]),
     );
     let pmap = new Map<string, any>();
     if (profileIds.length) {
@@ -253,10 +242,7 @@ export const getMvpVoteState = createServerFn({ method: "GET" })
 
     const iAmAttended = attended.includes(userId);
     const closesAt = s.mvp_voting_closes_at as string | null;
-    const isOpen =
-      !s.mvp_resolved_at &&
-      !!closesAt &&
-      new Date(closesAt).getTime() > Date.now();
+    const isOpen = !s.mvp_resolved_at && !!closesAt && new Date(closesAt).getTime() > Date.now();
 
     return {
       session_id: data.session_id,
@@ -351,7 +337,9 @@ export async function _resolveSessionMvpInternal(
     if (counts.size > 0) {
       let max = 0;
       for (const n of counts.values()) if (n > max) max = n;
-      const tied = Array.from(counts.entries()).filter(([, n]) => n === max).map(([uid]) => uid);
+      const tied = Array.from(counts.entries())
+        .filter(([, n]) => n === max)
+        .map(([uid]) => uid);
       if (tied.length === 1) {
         winner = tied[0];
       } else if (isHost) {
@@ -391,7 +379,9 @@ export async function _resolveSessionMvpInternal(
         awarded_by: args.caller_user_id ?? s.host_id ?? winner,
         category: "mvp",
       } as any);
-    } catch {/* unique conflict ok */}
+    } catch {
+      /* unique conflict ok */
+    }
 
     // MVP win XP via existing award_xp RPC.
     try {

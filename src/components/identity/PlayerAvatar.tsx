@@ -99,7 +99,6 @@ function PlayerAvatarInner({
           ? "ring-2 ring-amber-300/70 shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_14px_-2px_rgba(251,191,36,0.45)]"
           : (ringClassName ?? "ring-1 ring-white/10");
 
-
   const base = cn(
     "relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15",
     "outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx",
@@ -142,9 +141,18 @@ function PlayerAvatarInner({
       aria-label="Verified"
       title="Verified"
       className="absolute -top-0.5 -right-0.5 grid place-items-center rounded-full bg-emerald-glow text-onyx ring-2 ring-onyx"
-      style={{ width: Math.max(14, Math.round(size * 0.28)), height: Math.max(14, Math.round(size * 0.28)) }}
+      style={{
+        width: Math.max(14, Math.round(size * 0.28)),
+        height: Math.max(14, Math.round(size * 0.28)),
+      }}
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} className="h-2/3 w-2/3">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={3}
+        className="h-2/3 w-2/3"
+      >
         <path strokeLinecap="round" strokeLinejoin="round" d="M5 12l5 5L20 7" />
       </svg>
     </span>
@@ -187,4 +195,3 @@ function PlayerAvatarInner({
 }
 
 export const PlayerAvatar = memo(PlayerAvatarInner);
-

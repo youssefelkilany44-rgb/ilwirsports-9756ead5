@@ -43,8 +43,9 @@ async function fetchOrderItemsSummary(orderId: string): Promise<string> {
   const rows = (data ?? []) as any[];
   if (rows.length === 0) return "Your ILWIR order";
   return rows
-    .map((r) =>
-      `${r.product_title ?? "Item"}${r.variant_label ? ` (${r.variant_label})` : ""} × ${r.quantity ?? 1}`,
+    .map(
+      (r) =>
+        `${r.product_title ?? "Item"}${r.variant_label ? ` (${r.variant_label})` : ""} × ${r.quantity ?? 1}`,
     )
     .join(" · ");
 }
@@ -59,9 +60,7 @@ async function findAuthUserIdByEmail(email: string): Promise<string | null> {
       perPage: 1000,
     });
     if (error) throw new Error(error.message);
-    const hit = data.users.find(
-      (u) => (u.email ?? "").trim().toLowerCase() === target,
-    );
+    const hit = data.users.find((u) => (u.email ?? "").trim().toLowerCase() === target);
     if (hit) return hit.id;
     if (data.users.length < 1000) return null;
   }

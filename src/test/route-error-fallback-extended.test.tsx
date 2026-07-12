@@ -20,7 +20,14 @@ vi.mock("@/lib/analytics", () => ({ track: (...a: unknown[]) => trackMock(...a) 
 vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ invalidate: vi.fn(async () => {}) }),
   Link: ({ to, children, onClick, ...rest }: any) => (
-    <a href={typeof to === "string" ? to : "#"} onClick={(e) => { e.preventDefault(); onClick?.(e); }} {...rest}>
+    <a
+      href={typeof to === "string" ? to : "#"}
+      onClick={(e) => {
+        e.preventDefault();
+        onClick?.(e);
+      }}
+      {...rest}
+    >
       {children}
     </a>
   ),
@@ -57,9 +64,9 @@ describe("RouteErrorFallback — payload redaction", () => {
       />,
     );
     expect(reportClientError).toHaveBeenCalledTimes(1);
-    const payload = (reportClientError.mock.calls[0] as unknown as [
-      { message: string; stack: string | null },
-    ])[0];
+    const payload = (
+      reportClientError.mock.calls[0] as unknown as [{ message: string; stack: string | null }]
+    )[0];
     const blob = `${payload.message}\n${payload.stack ?? ""}`;
     expect(blob).not.toContain(raw);
     expect(blob).toContain("[redacted]");
@@ -117,9 +124,7 @@ describe("RouteErrorFallback — mobile a11y", () => {
     // 4. No focus trap — the only tabbable controls are heading + CTAs and
     //    none of them is `aria-hidden` or `tabindex > 0`.
     const tabbables = Array.from(
-      document.querySelectorAll<HTMLElement>(
-        "a[href], button:not([disabled]), [tabindex]",
-      ),
+      document.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), [tabindex]"),
     );
     expect(tabbables.length).toBeGreaterThanOrEqual(3); // heading + 2 CTAs
     for (const el of tabbables) {

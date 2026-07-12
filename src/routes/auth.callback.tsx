@@ -7,7 +7,9 @@ import { safeRedirectOr } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
 
 export const Route = createFileRoute("/auth/callback")({
-  head: () => ({ meta: [{ title: "Signing you in — ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [{ title: "Signing you in — ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
+  }),
   component: CallbackPage,
 });
 
@@ -38,7 +40,10 @@ function CallbackPage() {
             console.error("PKCE exchange failed:", error.message);
             return navigate({
               to: "/login",
-              search: { oauth_error: "exchange_failed", oauth_error_description: error.message } as any,
+              search: {
+                oauth_error: "exchange_failed",
+                oauth_error_description: error.message,
+              } as any,
             });
           }
         }

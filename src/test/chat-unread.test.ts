@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  pruneDeleted,
-  reconcileUnread,
-  seedSeen,
-  type ChatMsgLite,
-} from "@/lib/chat-unread";
+import { pruneDeleted, reconcileUnread, seedSeen, type ChatMsgLite } from "@/lib/chat-unread";
 
 const msg = (id: string, user_id: string | null = "u-other"): ChatMsgLite => ({
   id,
@@ -39,11 +34,7 @@ describe("chat unread badge", () => {
     const seen = new Set<string>();
     seedSeen(seen, [msg("a")]);
 
-    const r = reconcileUnread(
-      seen,
-      [msg("a"), msg("b"), msg("c"), msg("d", "me")],
-      "me",
-    );
+    const r = reconcileUnread(seen, [msg("a"), msg("b"), msg("c"), msg("d", "me")], "me");
     // b and c are from others, d is mine -> +2
     expect(r.unreadDelta).toBe(2);
     expect(r.newMessages.map((m) => m.id)).toEqual(["b", "c", "d"]);
@@ -86,11 +77,7 @@ describe("chat unread badge", () => {
 
     // Even if the deleted id somehow reappears (e.g. restore), it counts as
     // exactly one new message — not double-counted from history.
-    const r3 = reconcileUnread(
-      seen,
-      [msg("a"), msg("b"), msg("c")],
-      "me",
-    );
+    const r3 = reconcileUnread(seen, [msg("a"), msg("b"), msg("c")], "me");
     expect(r3.unreadDelta).toBe(1);
     expect(r3.newMessages.map((m) => m.id)).toEqual(["b"]);
   });

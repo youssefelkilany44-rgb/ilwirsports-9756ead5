@@ -27,20 +27,13 @@ import { useAuth } from "@/lib/auth";
 import { computeCapacity, type CapacityState } from "@/lib/capacity";
 import { looksLikeUuid } from "@/lib/routes";
 
-export type MyParticipation =
-  | "joined"
-  | "waitlist"
-  | "left"
-  | "kicked"
-  | "attended"
-  | null;
+export type MyParticipation = "joined" | "waitlist" | "left" | "kicked" | "attended" | null;
 
 export type ParticipationError =
   | { kind: "invalid_id"; sessionId: string; message: string }
   | { kind: "bad_request"; sessionId: string; message: string; code?: string }
   | { kind: "fetch_failed"; message: string }
   | null;
-
 
 export type ParticipationState = CapacityState & {
   joined: number;
@@ -146,7 +139,6 @@ export function useSessionParticipation(opts: {
               });
             }
           }
-
         }
       } finally {
         if (!cancelled) setLoaded(true);
@@ -154,19 +146,19 @@ export function useSessionParticipation(opts: {
     };
 
     refetch();
-    const cleanup = createSafeChannel(
-      `participation:${sessionId}`,
-      (ch) =>
-        ch.on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "session_participants",
-            filter: `session_id=eq.${sessionId}`,
-          },
-          () => { if (!cancelled) refetch(); },
-        ),
+    const cleanup = createSafeChannel(`participation:${sessionId}`, (ch) =>
+      ch.on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_participants",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        () => {
+          if (!cancelled) refetch();
+        },
+      ),
     );
 
     return () => {

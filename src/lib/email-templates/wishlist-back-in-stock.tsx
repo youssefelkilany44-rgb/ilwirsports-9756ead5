@@ -3,7 +3,17 @@
  * from stock=0 to stock>0.
  */
 import * as React from "react";
-import { Body, Container, Head, Heading, Html, Link, Preview, Section, Text } from "@react-email/components";
+import {
+  Body,
+  Container,
+  Head,
+  Heading,
+  Html,
+  Link,
+  Preview,
+  Section,
+  Text,
+} from "@react-email/components";
 import { BRAND, styles as s } from "./_styles";
 import type { TemplateEntry } from "./registry";
 
@@ -14,7 +24,12 @@ export interface WishlistBackInStockProps {
   unsubscribeUrl: string;
 }
 
-const Email: React.FC<WishlistBackInStockProps> = ({ productTitle, productUrl, newPrice, unsubscribeUrl }) => (
+const Email: React.FC<WishlistBackInStockProps> = ({
+  productTitle,
+  productUrl,
+  newPrice,
+  unsubscribeUrl,
+}) => (
   <Html lang="en" dir="ltr">
     <Head />
     <Preview>{productTitle} is back in stock — move quick.</Preview>
@@ -34,12 +49,18 @@ const Email: React.FC<WishlistBackInStockProps> = ({ productTitle, productUrl, n
           </Section>
         ) : null}
         <Section style={{ marginTop: 24 }}>
-          <Link href={productUrl} style={s.buttonPrimary}>Shop now</Link>
+          <Link href={productUrl} style={s.buttonPrimary}>
+            Shop now
+          </Link>
         </Section>
         <Text style={s.footer}>{BRAND.signature}</Text>
-        <Text style={s.motto}>{BRAND.motto} · {BRAND.url}</Text>
+        <Text style={s.motto}>
+          {BRAND.motto} · {BRAND.url}
+        </Text>
         <Text style={s.footer}>
-          <Link href={unsubscribeUrl} style={{ color: "rgba(180,200,190,0.6)" }}>Manage alerts or unsubscribe</Link>
+          <Link href={unsubscribeUrl} style={{ color: "rgba(180,200,190,0.6)" }}>
+            Manage alerts or unsubscribe
+          </Link>
         </Text>
       </Container>
     </Body>

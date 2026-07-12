@@ -61,7 +61,12 @@ vi.mock("@/integrations/supabase/client", () => {
   const channelsRegistry: FakeChannel[] = [];
   return {
     supabase: {
-      auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, from: () => ({
+      auth: {
+        getSession: async () => ({ data: { session: null }, error: null }),
+        getUser: async () => ({ data: { user: null }, error: null }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      },
+      from: () => ({
         select: () => ({
           eq: () => ({ is: () => Promise.resolve({ count: 0 }) }),
         }),

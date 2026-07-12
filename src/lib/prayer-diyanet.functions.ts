@@ -66,7 +66,11 @@ export function selectDiyanetRowForDate<T extends { MiladiTarihKisa?: unknown }>
 
 /** Map a Diyanet row to normalized timings; returns null on missing fields. */
 export function extractDiyanetRow(row: any): {
-  Fajr: string; Dhuhr: string; Asr: string; Maghrib: string; Isha: string
+  Fajr: string;
+  Dhuhr: string;
+  Asr: string;
+  Maghrib: string;
+  Isha: string;
 } | null {
   if (!row || typeof row !== "object") return null;
   const fajr = toHHmm(row.Imsak);

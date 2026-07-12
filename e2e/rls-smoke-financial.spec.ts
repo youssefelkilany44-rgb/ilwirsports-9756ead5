@@ -12,9 +12,7 @@ import { createClient } from "@supabase/supabase-js";
  *   a different user that has at least one row in either table).
  */
 const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL!;
-const key =
-  process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-  process.env.SUPABASE_PUBLISHABLE_KEY!;
+const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY!;
 const email = process.env.NON_STAFF_E2E_EMAIL!;
 const password = process.env.NON_STAFF_E2E_PASSWORD!;
 const otherUserId = process.env.OTHER_USER_ID || "00000000-0000-0000-0000-000000000000";
@@ -25,7 +23,8 @@ test.describe("RLS smoke — orders & participant_payments", () => {
   test("user can only see own rows", async () => {
     const sb = createClient(url, key, { auth: { persistSession: false } });
     const { data: auth, error: authErr } = await sb.auth.signInWithPassword({
-      email, password,
+      email,
+      password,
     });
     expect(authErr, authErr?.message).toBeNull();
     const uid = auth!.user!.id;

@@ -46,7 +46,9 @@ test.describe("@smoke membership page", () => {
     }
 
     // 4) At least one Subscribe / Upgrade CTA is present
-    const cta = page.getByRole("button", { name: /(subscribe|upgrade|get plus|get pro|get elite)/i }).first();
+    const cta = page
+      .getByRole("button", { name: /(subscribe|upgrade|get plus|get pro|get elite)/i })
+      .first();
     await expect(cta).toBeVisible();
   });
 });

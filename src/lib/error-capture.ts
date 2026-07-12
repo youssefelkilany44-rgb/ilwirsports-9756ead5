@@ -33,12 +33,7 @@ function toReportable(error: unknown): { message: string; stack?: string } {
   }
 }
 
-function postFallback(payload: {
-  message: string;
-  stack?: string;
-  source: string;
-  phase: string;
-}) {
+function postFallback(payload: { message: string; stack?: string; source: string; phase: string }) {
   try {
     fetch("/api/public/log-error", {
       method: "POST",
@@ -46,8 +41,7 @@ function postFallback(payload: {
       body: JSON.stringify({
         ...payload,
         url: typeof window !== "undefined" ? window.location.href : undefined,
-        userAgent:
-          typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : undefined,
+        userAgent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : undefined,
       }),
       keepalive: true,
     }).catch(() => {});

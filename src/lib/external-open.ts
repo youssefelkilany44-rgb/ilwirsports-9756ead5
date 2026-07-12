@@ -122,10 +122,7 @@ export function isEmbeddedPreviewContext(): boolean {
   }
 }
 
-export function openExternal(
-  url: string,
-  opts: OpenExternalOptions = {},
-): OpenExternalResult {
+export function openExternal(url: string, opts: OpenExternalOptions = {}): OpenExternalResult {
   const ctx = opts.context ?? "unknown";
   const methods = opts.methods ?? ["window_open", "anchor", "window_top"];
   const allowTopNavigation = opts.allowTopNavigation ?? true;
@@ -139,13 +136,17 @@ export function openExternal(
           track("external_open", { method: "window_open", context: ctx, url });
           return { ok: true, method: "window_open" };
         }
-      } catch { /* try next */ }
+      } catch {
+        /* try next */
+      }
     } else if (method === "location_href") {
       try {
         window.location.href = url;
         track("external_open", { method: "location_href", context: ctx, url });
         return { ok: true, method: "location_href" };
-      } catch { /* try next */ }
+      } catch {
+        /* try next */
+      }
     } else if (method === "anchor") {
       try {
         const a = document.createElement("a");
@@ -158,13 +159,17 @@ export function openExternal(
         a.remove();
         track("external_open", { method: "anchor", context: ctx, url });
         return { ok: true, method: "anchor" };
-      } catch { /* try next */ }
+      } catch {
+        /* try next */
+      }
     } else if (method === "window_top" && allowTopNavigation) {
       try {
         (window.top ?? window).location.href = url;
         track("external_open", { method: "window_top", context: ctx, url });
         return { ok: true, method: "window_top" };
-      } catch { /* try next */ }
+      } catch {
+        /* try next */
+      }
     }
   }
 
@@ -219,7 +224,11 @@ export function openWhatsAppShare(
   const strategy = pickWhatsAppLaunchStrategy(platform, webview);
 
   track("whatsapp_share_flow", {
-    stage: "start", context, platform, embedded, webview,
+    stage: "start",
+    context,
+    platform,
+    embedded,
+    webview,
     strategy: strategy.primary,
   });
   toast.success("Opening WhatsApp ⚡");
@@ -237,13 +246,21 @@ export function openWhatsAppShare(
     if (ok) {
       lastMethod = method;
       track("whatsapp_share_flow", {
-        stage: "opened", context, platform, method, webview, embedded,
+        stage: "opened",
+        context,
+        platform,
+        method,
+        webview,
+        embedded,
       });
       // Webviews routinely accept the navigation but never actually hand off
       // to WhatsApp. The visibility watchdog catches this case.
       if (opts.detectSchemeDenial ?? true) {
         watchForSchemeDenial(text, {
-          context, platform, webview, method,
+          context,
+          platform,
+          webview,
+          method,
           timeoutMs: opts.schemeDenialTimeoutMs ?? 1600,
         });
       }
@@ -262,7 +279,11 @@ function tryLaunch(method: LaunchMethod, url: string): boolean {
     if (method === "window_open") {
       const w = window.open(url, "_blank", "noopener,noreferrer");
       if (!w) return false;
-      try { w.opener = null; } catch { /* ignore */ }
+      try {
+        w.opener = null;
+      } catch {
+        /* ignore */
+      }
       return true;
     }
     if (method === "anchor") {
@@ -341,9 +362,7 @@ function watchForSchemeDenial(text: string, ctx: DenialCtx) {
   const timer = setTimeout(() => {
     // Still visible after timeout → either denied silently (no app) or
     // blocked by the webview shell.
-    const reason: WhatsAppShareFailureReason = ctx.webview
-      ? "webview_no_handoff"
-      : "scheme_denied";
+    const reason: WhatsAppShareFailureReason = ctx.webview ? "webview_no_handoff" : "scheme_denied";
     settle(reason);
   }, ctx.timeoutMs);
 
@@ -358,7 +377,13 @@ function watchForSchemeDenial(text: string, ctx: DenialCtx) {
 
 function trackFailure(
   reason: WhatsAppShareFailureReason,
-  ctx: { context: string; platform: WhatsAppPlatform; webview: InAppWebViewKind; method?: OpenExternalMethod; url?: string },
+  ctx: {
+    context: string;
+    platform: WhatsAppPlatform;
+    webview: InAppWebViewKind;
+    method?: OpenExternalMethod;
+    url?: string;
+  },
 ) {
   track("whatsapp_share_failed", { reason, ...ctx });
   track("whatsapp_share_flow", { stage: "failed", reason, ...ctx });
@@ -374,15 +399,19 @@ function actionableFallback(
   reason: WhatsAppShareFailureReason,
   ctx: { context: string; platform: WhatsAppPlatform; webview: InAppWebViewKind },
 ) {
-  try { void navigator.clipboard?.writeText(text); } catch { /* ignore */ }
+  try {
+    void navigator.clipboard?.writeText(text);
+  } catch {
+    /* ignore */
+  }
   const shareUrl = whatsappNativeUrl(text);
   toast.success("Caption copied — paste into WhatsApp", {
     description:
       reason === "webview_no_handoff"
         ? "This in-app browser is blocking WhatsApp. Tap “Open WhatsApp” to try anyway, or paste in WhatsApp manually."
         : reason === "scheme_denied"
-        ? "WhatsApp didn't open. Tap “Open WhatsApp” to retry, or paste it manually."
-        : "Tap “Open WhatsApp” to try again, or paste it in WhatsApp.",
+          ? "WhatsApp didn't open. Tap “Open WhatsApp” to retry, or paste it manually."
+          : "Tap “Open WhatsApp” to try again, or paste it in WhatsApp.",
     duration: 7000,
     action: {
       label: "Open WhatsApp",
@@ -391,7 +420,11 @@ function actionableFallback(
         try {
           (window.top ?? window).location.href = shareUrl;
         } catch {
-          try { window.location.href = shareUrl; } catch { /* ignore */ }
+          try {
+            window.location.href = shareUrl;
+          } catch {
+            /* ignore */
+          }
         }
       },
     },

@@ -3,15 +3,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { getArticle, upsertArticle, deleteArticle, validateArticleLinks } from "@/lib/admin-articles.functions";
+import {
+  getArticle,
+  upsertArticle,
+  deleteArticle,
+  validateArticleLinks,
+} from "@/lib/admin-articles.functions";
 import { generateArticleDraft } from "@/lib/admin-articles-ai.functions";
 import { previewArticleJsonLd } from "@/lib/admin-articles-preview.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { SPORTS, COUNTRIES, citySlug } from "@/lib/seo-taxonomy";
 
 export const Route = createFileRoute("/admin/articles/$id")({
-  beforeLoad: async ({ location }) =>
-    requireAdminSession("admin-article-edit", location.pathname),
+  beforeLoad: async ({ location }) => requireAdminSession("admin-article-edit", location.pathname),
   component: ArticleEditor,
 });
 
@@ -19,18 +23,31 @@ type Status = "draft" | "scheduled" | "published" | "archived";
 type FaqItem = { q: string; a: string };
 
 const EMPTY = {
-  id: undefined as string | undefined, slug: "", title: "", excerpt: "",
-  body_md: "", hero_url: "", author_name: "", sport_slug: "", country_code: "",
-  city: "", status: "draft" as Status,
+  id: undefined as string | undefined,
+  slug: "",
+  title: "",
+  excerpt: "",
+  body_md: "",
+  hero_url: "",
+  author_name: "",
+  sport_slug: "",
+  country_code: "",
+  city: "",
+  status: "draft" as Status,
   published_at: null as string | null,
   featured: false,
-  seo_title: "", meta_description: "",
+  seo_title: "",
+  meta_description: "",
   faq: [] as FaqItem[],
 };
 
 function slugify(s: string) {
-  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 function ArticleEditor() {
@@ -44,12 +61,22 @@ function ArticleEditor() {
   const aiFn = useServerFn(generateArticleDraft);
   const previewFn = useServerFn(previewArticleJsonLd);
   const linksFn = useServerFn(validateArticleLinks);
-  const [preview, setPreview] = useState<{ ok: boolean; errors: string[]; graph: any } | null>(null);
+  const [preview, setPreview] = useState<{ ok: boolean; errors: string[]; graph: any } | null>(
+    null,
+  );
   const [previewBusy, setPreviewBusy] = useState(false);
   const [linkReport, setLinkReport] = useState<{
     score: number;
     verdict: "ok" | "warn" | "block";
-    checks: { key: string; label: string; category: string; weight: number; ok: boolean; detail: string; fixHint?: string }[];
+    checks: {
+      key: string;
+      label: string;
+      category: string;
+      weight: number;
+      ok: boolean;
+      detail: string;
+      fixHint?: string;
+    }[];
     chain?: { key: string; label: string; ok: boolean }[];
     ok: string[];
     issues: { field: string; label: string; reason: string }[];
@@ -115,29 +142,49 @@ function ArticleEditor() {
   }
 
   async function runPreview() {
-    if (!form.slug || !form.title) { toast.error("Slug + title required"); return; }
+    if (!form.slug || !form.title) {
+      toast.error("Slug + title required");
+      return;
+    }
     setPreviewBusy(true);
     try {
-      const r = await previewFn({ data: {
-        slug: form.slug, title: form.title,
-        excerpt: form.excerpt || null, hero_url: form.hero_url || null,
-        author_name: form.author_name || null,
-        published_at: form.published_at || null,
-        faq: form.faq ?? [],
-      } });
+      const r = await previewFn({
+        data: {
+          slug: form.slug,
+          title: form.title,
+          excerpt: form.excerpt || null,
+          hero_url: form.hero_url || null,
+          author_name: form.author_name || null,
+          published_at: form.published_at || null,
+          faq: form.faq ?? [],
+        },
+      });
       setPreview(r);
       if (!r.ok) toast.error(`JSON-LD issues: ${r.errors.length}`);
       else toast.success("JSON-LD schema valid");
-    } catch (e: any) { toast.error(e.message); }
-    finally { setPreviewBusy(false); }
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setPreviewBusy(false);
+    }
   }
 
   const [heroStatus, setHeroStatus] = useState<string>("");
-  const [heroJob, setHeroJob] = useState<{ status: string | null; error: string | null; started_at: string | null } | null>(null);
+  const [heroJob, setHeroJob] = useState<{
+    status: string | null;
+    error: string | null;
+    started_at: string | null;
+  } | null>(null);
 
   async function generateHero(opts?: { confirm?: boolean }) {
-    if (!form.slug) { toast.error("Save a slug first"); return; }
-    if (!form.id) { toast.error("Save the article first so the hero job can be tracked"); return; }
+    if (!form.slug) {
+      toast.error("Save a slug first");
+      return;
+    }
+    if (!form.id) {
+      toast.error("Save the article first so the hero job can be tracked");
+      return;
+    }
     if (opts?.confirm) {
       const ok = window.confirm(
         heroJob?.status === "failed"
@@ -230,10 +277,15 @@ function ArticleEditor() {
     enabled: !isNew,
   });
   const [form, setForm] = useState(EMPTY);
-  useEffect(() => { if (data) setForm({ ...EMPTY, ...(data as any) }); }, [data]);
+  useEffect(() => {
+    if (data) setForm({ ...EMPTY, ...(data as any) });
+  }, [data]);
 
   useEffect(() => {
-    if (!form.id) { setHeroJob(null); return; }
+    if (!form.id) {
+      setHeroJob(null);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
@@ -241,13 +293,21 @@ function ArticleEditor() {
         const sess = await currentSession();
         const token = sess?.access_token;
         if (!token) return;
-        const s = await fetch(`/api/admin/generate-hero?id=${form.id}`, { headers: { Authorization: `Bearer ${token}` } });
+        const s = await fetch(`/api/admin/generate-hero?id=${form.id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
         if (!s.ok || cancelled) return;
         const row = await s.json();
-        setHeroJob({ status: row?.hero_job_status ?? null, error: row?.hero_job_error ?? null, started_at: row?.hero_job_started_at ?? null });
+        setHeroJob({
+          status: row?.hero_job_status ?? null,
+          error: row?.hero_job_error ?? null,
+          started_at: row?.hero_job_started_at ?? null,
+        });
       } catch {}
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [form.id, heroBusy]);
 
   const set = (k: keyof typeof EMPTY) => (e: any) =>
@@ -273,15 +333,22 @@ function ArticleEditor() {
       const row = await saveFn({ data: payload });
       setForm((f) => ({ ...f, ...(overrides ?? {}) }));
       toast.success(
-        overrides?.status === "published" ? "Published" :
-        overrides?.status === "scheduled" ? "Scheduled" :
-        overrides?.status === "draft" ? "Saved as draft" : "Saved",
+        overrides?.status === "published"
+          ? "Published"
+          : overrides?.status === "scheduled"
+            ? "Scheduled"
+            : overrides?.status === "draft"
+              ? "Saved as draft"
+              : "Saved",
       );
       qc.invalidateQueries({ queryKey: ["admin-articles-list"] });
       if (row && isNew) navigate({ to: "/admin/articles/$id", params: { id: (row as any).id } });
     } catch (e: any) {
       const msg = String(e?.message ?? "Save failed");
-      toast.error(msg.split("\n")[0], { description: msg.includes("\n") ? msg.split("\n").slice(1).join("\n") : undefined, duration: 8000 });
+      toast.error(msg.split("\n")[0], {
+        description: msg.includes("\n") ? msg.split("\n").slice(1).join("\n") : undefined,
+        duration: 8000,
+      });
       try {
         const r = await linksFn({ data: readinessPayload() });
         setLinkReport(r);
@@ -312,20 +379,33 @@ function ArticleEditor() {
       if (r.verdict === "ok") toast.success(`SEO Readiness ${r.score}/100`);
       else if (r.verdict === "warn") toast.warning(`SEO Readiness ${r.score}/100 — fixable issues`);
       else toast.error(`SEO Readiness ${r.score}/100 — publish blocked`);
-    } catch (e: any) { toast.error(e.message); }
-    finally { setLinksBusy(false); }
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setLinksBusy(false);
+    }
   }
 
   function publish() {
     save({ status: "published", published_at: form.published_at || new Date().toISOString() });
   }
   function schedule() {
-    if (!form.published_at) { toast.error("Set a publish date first"); return; }
-    if (new Date(form.published_at) <= new Date()) { toast.error("Publish date must be in the future"); return; }
+    if (!form.published_at) {
+      toast.error("Set a publish date first");
+      return;
+    }
+    if (new Date(form.published_at) <= new Date()) {
+      toast.error("Publish date must be in the future");
+      return;
+    }
     save({ status: "scheduled" });
   }
-  function saveDraft() { save({ status: "draft" }); }
-  function unpublish() { save({ status: "draft" }); }
+  function saveDraft() {
+    save({ status: "draft" });
+  }
+  function unpublish() {
+    save({ status: "draft" });
+  }
 
   async function destroy() {
     if (!form.id || !confirm("Delete this article?")) return;
@@ -333,7 +413,9 @@ function ArticleEditor() {
       await delFn({ data: { id: form.id } });
       toast.success("Deleted");
       navigate({ to: "/admin/articles" });
-    } catch (e: any) { toast.error(e.message); }
+    } catch (e: any) {
+      toast.error(e.message);
+    }
   }
 
   return (
@@ -344,7 +426,9 @@ function ArticleEditor() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <div className="text-sm font-semibold text-emerald-200">AI Draft Generator</div>
-            <div className="text-xs text-muted-foreground">Pick sport + country + city below, then generate. Edit anything before publishing.</div>
+            <div className="text-xs text-muted-foreground">
+              Pick sport + country + city below, then generate. Edit anything before publishing.
+            </div>
           </div>
           <button
             type="button"
@@ -364,69 +448,143 @@ function ArticleEditor() {
       </div>
       <div className="mt-6 space-y-4">
         <Field label="Title">
-          <input className="input w-full" value={form.title}
-            onChange={(e) => { const t = e.target.value; setForm((f) => ({ ...f, title: t, slug: f.slug || slugify(t) })); }} />
+          <input
+            className="input w-full"
+            value={form.title}
+            onChange={(e) => {
+              const t = e.target.value;
+              setForm((f) => ({ ...f, title: t, slug: f.slug || slugify(t) }));
+            }}
+          />
         </Field>
-        <Field label="Slug"><input className="input w-full" value={form.slug} onChange={set("slug")} /></Field>
-        <Field label="Excerpt"><textarea className="input w-full" rows={2} value={form.excerpt ?? ""} onChange={set("excerpt")} /></Field>
+        <Field label="Slug">
+          <input className="input w-full" value={form.slug} onChange={set("slug")} />
+        </Field>
+        <Field label="Excerpt">
+          <textarea
+            className="input w-full"
+            rows={2}
+            value={form.excerpt ?? ""}
+            onChange={set("excerpt")}
+          />
+        </Field>
         <Field label="Hero image URL">
           <div className="flex gap-2">
-            <input className="input w-full" value={form.hero_url ?? ""} onChange={set("hero_url")} />
-            <button type="button" onClick={() => generateHero({ confirm: true })} disabled={heroBusy}
-              className="shrink-0 rounded-md bg-amber-500/20 px-3 py-1 text-xs font-medium text-amber-100 hover:bg-amber-500/30 disabled:opacity-50">
+            <input
+              className="input w-full"
+              value={form.hero_url ?? ""}
+              onChange={set("hero_url")}
+            />
+            <button
+              type="button"
+              onClick={() => generateHero({ confirm: true })}
+              disabled={heroBusy}
+              className="shrink-0 rounded-md bg-amber-500/20 px-3 py-1 text-xs font-medium text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
+            >
               {heroBusy ? "Generating…" : "AI hero"}
             </button>
           </div>
-          {heroStatus && (
-            <div className="mt-1 text-[11px] text-amber-200/80">{heroStatus}</div>
-          )}
+          {heroStatus && <div className="mt-1 text-[11px] text-amber-200/80">{heroStatus}</div>}
           {heroJob && heroJob.status && (
-            <div className={
-              "mt-2 rounded-md border px-2.5 py-1.5 text-[11px] " +
-              (heroJob.status === "completed" ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-100" :
-               heroJob.status === "failed" ? "border-rose-500/40 bg-rose-500/10 text-rose-100" :
-               heroJob.status === "processing" ? "border-amber-500/30 bg-amber-500/10 text-amber-100" :
-               "border-border bg-card/40 text-muted-foreground")
-            }>
+            <div
+              className={
+                "mt-2 rounded-md border px-2.5 py-1.5 text-[11px] " +
+                (heroJob.status === "completed"
+                  ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-100"
+                  : heroJob.status === "failed"
+                    ? "border-rose-500/40 bg-rose-500/10 text-rose-100"
+                    : heroJob.status === "processing"
+                      ? "border-amber-500/30 bg-amber-500/10 text-amber-100"
+                      : "border-border bg-card/40 text-muted-foreground")
+              }
+            >
               <div className="flex items-center justify-between gap-2">
-                <span>Hero job: <span className="font-semibold">{heroJob.status}</span>{heroJob.started_at && <span className="opacity-70"> · {new Date(heroJob.started_at).toLocaleString()}</span>}</span>
+                <span>
+                  Hero job: <span className="font-semibold">{heroJob.status}</span>
+                  {heroJob.started_at && (
+                    <span className="opacity-70">
+                      {" "}
+                      · {new Date(heroJob.started_at).toLocaleString()}
+                    </span>
+                  )}
+                </span>
                 {heroJob.status === "failed" && (
-                  <button type="button" onClick={() => generateHero({ confirm: true })} disabled={heroBusy}
-                    className="rounded-md bg-rose-500/20 px-2 py-0.5 text-[11px] font-medium text-rose-100 hover:bg-rose-500/30 disabled:opacity-50">
+                  <button
+                    type="button"
+                    onClick={() => generateHero({ confirm: true })}
+                    disabled={heroBusy}
+                    className="rounded-md bg-rose-500/20 px-2 py-0.5 text-[11px] font-medium text-rose-100 hover:bg-rose-500/30 disabled:opacity-50"
+                  >
                     Re-run failed job
                   </button>
                 )}
                 {heroJob.status === "processing" && (
-                  <span className="rounded-md bg-amber-500/20 px-2 py-0.5 text-[11px] text-amber-100">Concurrent re-runs blocked</span>
+                  <span className="rounded-md bg-amber-500/20 px-2 py-0.5 text-[11px] text-amber-100">
+                    Concurrent re-runs blocked
+                  </span>
                 )}
               </div>
               {heroJob.error && <div className="mt-0.5 opacity-90">→ {heroJob.error}</div>}
             </div>
           )}
         </Field>
-        <Field label="Author name"><input className="input w-full" value={form.author_name ?? ""} onChange={set("author_name")} /></Field>
+        <Field label="Author name">
+          <input
+            className="input w-full"
+            value={form.author_name ?? ""}
+            onChange={set("author_name")}
+          />
+        </Field>
         <div className="grid grid-cols-3 gap-3">
           <Field label="Sport">
-            <select className="input w-full" value={form.sport_slug ?? ""} onChange={set("sport_slug")}>
+            <select
+              className="input w-full"
+              value={form.sport_slug ?? ""}
+              onChange={set("sport_slug")}
+            >
               <option value="">—</option>
-              {SPORTS.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
+              {SPORTS.map((s) => (
+                <option key={s.slug} value={s.slug}>
+                  {s.name}
+                </option>
+              ))}
             </select>
           </Field>
           <Field label="Country">
-            <select className="input w-full" value={form.country_code ?? ""} onChange={set("country_code")}>
+            <select
+              className="input w-full"
+              value={form.country_code ?? ""}
+              onChange={set("country_code")}
+            >
               <option value="">—</option>
-              {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+              {COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
             </select>
           </Field>
           <Field label="City">
-            <input className="input w-full" value={form.city ?? ""}
+            <input
+              className="input w-full"
+              value={form.city ?? ""}
               onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
-              onBlur={(e) => setForm((f) => ({ ...f, city: citySlug(e.target.value) || e.target.value }))} />
+              onBlur={(e) =>
+                setForm((f) => ({ ...f, city: citySlug(e.target.value) || e.target.value }))
+              }
+            />
           </Field>
         </div>
-        <Field label="Body (Markdown)"><textarea className="input w-full font-mono text-sm" rows={20} value={form.body_md} onChange={set("body_md")} /></Field>
+        <Field label="Body (Markdown)">
+          <textarea
+            className="input w-full font-mono text-sm"
+            rows={20}
+            value={form.body_md}
+            onChange={set("body_md")}
+          />
+        </Field>
         <div className="grid grid-cols-2 gap-3">
-        <Field label="Status">
+          <Field label="Status">
             <select className="input w-full" value={form.status} onChange={set("status")}>
               <option value="draft">Draft</option>
               <option value="scheduled">Scheduled</option>
@@ -435,103 +593,184 @@ function ArticleEditor() {
             </select>
           </Field>
           <Field label="Publish date (used for Scheduled / future Published)">
-            <input className="input w-full" type="datetime-local"
+            <input
+              className="input w-full"
+              type="datetime-local"
               value={form.published_at ? form.published_at.slice(0, 16) : ""}
-              onChange={(e) => setForm((f) => ({ ...f, published_at: e.target.value ? new Date(e.target.value).toISOString() : null }))} />
+              onChange={(e) =>
+                setForm((f) => ({
+                  ...f,
+                  published_at: e.target.value ? new Date(e.target.value).toISOString() : null,
+                }))
+              }
+            />
           </Field>
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={form.featured} onChange={(e) => setForm((f) => ({ ...f, featured: e.target.checked }))} />
+          <input
+            type="checkbox"
+            checked={form.featured}
+            onChange={(e) => setForm((f) => ({ ...f, featured: e.target.checked }))}
+          />
           <span>Featured</span>
         </label>
         <Field label="SEO Title (overrides title in <head>)">
-          <input className="input w-full" maxLength={200} value={form.seo_title ?? ""} onChange={set("seo_title")} />
+          <input
+            className="input w-full"
+            maxLength={200}
+            value={form.seo_title ?? ""}
+            onChange={set("seo_title")}
+          />
         </Field>
         <Field label="Meta Description">
-          <textarea className="input w-full" rows={2} maxLength={320} value={form.meta_description ?? ""} onChange={set("meta_description")} />
+          <textarea
+            className="input w-full"
+            rows={2}
+            maxLength={320}
+            value={form.meta_description ?? ""}
+            onChange={set("meta_description")}
+          />
         </Field>
         <FaqEditor faq={form.faq} onChange={(faq) => setForm((f) => ({ ...f, faq }))} />
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-2">
-        <button onClick={saveDraft} className="rounded-md border border-border px-4 py-2 text-sm">Save draft</button>
-        <button onClick={runPreview} disabled={previewBusy}
-          className="rounded-md border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-sm text-sky-200 disabled:opacity-50">
+        <button onClick={saveDraft} className="rounded-md border border-border px-4 py-2 text-sm">
+          Save draft
+        </button>
+        <button
+          onClick={runPreview}
+          disabled={previewBusy}
+          className="rounded-md border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-sm text-sky-200 disabled:opacity-50"
+        >
           {previewBusy ? "Checking…" : "Preview JSON-LD"}
         </button>
-        <button onClick={checkLinks} disabled={linksBusy}
-          className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-200 disabled:opacity-50">
+        <button
+          onClick={checkLinks}
+          disabled={linksBusy}
+          className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-200 disabled:opacity-50"
+        >
           {linksBusy ? "Scoring…" : "SEO Readiness"}
         </button>
-        <button onClick={autoFixIssues} disabled={autoFixBusy || aiBusy || heroBusy}
+        <button
+          onClick={autoFixIssues}
+          disabled={autoFixBusy || aiBusy || heroBusy}
           title="Auto-generates body, FAQs, internal links and hero image, then re-runs SEO readiness"
-          className="rounded-md border border-fuchsia-500/40 bg-fuchsia-500/10 px-4 py-2 text-sm text-fuchsia-200 disabled:opacity-50">
-          {autoFixBusy ? (autoFixStep || "Auto-fixing…") : "Auto-fix issues"}
+          className="rounded-md border border-fuchsia-500/40 bg-fuchsia-500/10 px-4 py-2 text-sm text-fuchsia-200 disabled:opacity-50"
+        >
+          {autoFixBusy ? autoFixStep || "Auto-fixing…" : "Auto-fix issues"}
         </button>
-        <button onClick={schedule} className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">Schedule</button>
-        <button onClick={publish} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Publish now</button>
+        <button
+          onClick={schedule}
+          className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200"
+        >
+          Schedule
+        </button>
+        <button
+          onClick={publish}
+          className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground"
+        >
+          Publish now
+        </button>
         {form.status === "published" && (
-          <button onClick={unpublish} className="rounded-md border border-border px-4 py-2 text-sm">Unpublish</button>
+          <button onClick={unpublish} className="rounded-md border border-border px-4 py-2 text-sm">
+            Unpublish
+          </button>
         )}
         <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-          Status: <span className="rounded-full border border-border px-2 py-0.5 capitalize">{form.status}</span>
+          Status:{" "}
+          <span className="rounded-full border border-border px-2 py-0.5 capitalize">
+            {form.status}
+          </span>
         </div>
-        {!isNew && <button onClick={destroy} className="rounded-md border border-rose-500/40 px-4 py-2 text-sm text-rose-200">Delete</button>}
+        {!isNew && (
+          <button
+            onClick={destroy}
+            className="rounded-md border border-rose-500/40 px-4 py-2 text-sm text-rose-200"
+          >
+            Delete
+          </button>
+        )}
       </div>
       {preview && (
         <div className="mt-4 rounded-xl border border-border bg-card/40 p-4">
           <div className="flex items-center justify-between">
             <div className="text-sm font-semibold">
-              JSON-LD preview {preview.ok
-                ? <span className="ml-2 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs text-emerald-200">VALID</span>
-                : <span className="ml-2 rounded-full bg-rose-500/20 px-2 py-0.5 text-xs text-rose-200">{preview.errors.length} issue(s)</span>}
+              JSON-LD preview{" "}
+              {preview.ok ? (
+                <span className="ml-2 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs text-emerald-200">
+                  VALID
+                </span>
+              ) : (
+                <span className="ml-2 rounded-full bg-rose-500/20 px-2 py-0.5 text-xs text-rose-200">
+                  {preview.errors.length} issue(s)
+                </span>
+              )}
             </div>
-            <button onClick={() => setPreview(null)} className="text-xs text-muted-foreground">close</button>
+            <button onClick={() => setPreview(null)} className="text-xs text-muted-foreground">
+              close
+            </button>
           </div>
           {preview.errors.length > 0 && (
             <ul className="mt-2 list-disc pl-5 text-xs text-rose-300">
-              {preview.errors.map((e) => <li key={e}>{e}</li>)}
+              {preview.errors.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
             </ul>
           )}
-          <pre className="mt-3 max-h-[400px] overflow-auto rounded-md bg-black/30 p-3 text-[11px] leading-snug text-emerald-100">{JSON.stringify(preview.graph, null, 2)}</pre>
+          <pre className="mt-3 max-h-[400px] overflow-auto rounded-md bg-black/30 p-3 text-[11px] leading-snug text-emerald-100">
+            {JSON.stringify(preview.graph, null, 2)}
+          </pre>
         </div>
       )}
       {linkReport && (
         <div className="mt-4 rounded-xl border border-border bg-card/40 p-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className={
-                "flex h-14 w-14 items-center justify-center rounded-full text-lg font-bold " +
-                (linkReport.verdict === "ok"
-                  ? "bg-emerald-500/20 text-emerald-200"
-                  : linkReport.verdict === "warn"
-                  ? "bg-amber-500/20 text-amber-200"
-                  : "bg-rose-500/20 text-rose-200")
-              }>
+              <div
+                className={
+                  "flex h-14 w-14 items-center justify-center rounded-full text-lg font-bold " +
+                  (linkReport.verdict === "ok"
+                    ? "bg-emerald-500/20 text-emerald-200"
+                    : linkReport.verdict === "warn"
+                      ? "bg-amber-500/20 text-amber-200"
+                      : "bg-rose-500/20 text-rose-200")
+                }
+              >
                 {linkReport.score}
               </div>
               <div>
                 <div className="text-sm font-semibold">SEO Readiness</div>
                 <div className="text-xs text-muted-foreground">
                   {linkReport.verdict === "ok" && "Score ≥ 80 — publish allowed."}
-                  {linkReport.verdict === "warn" && "Score 60–79 — fixable issues, publish still allowed."}
-                  {linkReport.verdict === "block" && "Score < 60 — publish blocked until issues are fixed."}
+                  {linkReport.verdict === "warn" &&
+                    "Score 60–79 — fixable issues, publish still allowed."}
+                  {linkReport.verdict === "block" &&
+                    "Score < 60 — publish blocked until issues are fixed."}
                 </div>
               </div>
             </div>
-            <button onClick={() => setLinkReport(null)} className="text-xs text-muted-foreground">close</button>
+            <button onClick={() => setLinkReport(null)} className="text-xs text-muted-foreground">
+              close
+            </button>
           </div>
 
           {linkReport.chain && linkReport.chain.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
               {linkReport.chain.map((n, i) => (
                 <span key={n.key} className="flex items-center gap-1.5">
-                  <span className={
-                    "rounded-md border px-2 py-1 " +
-                    (n.ok ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100" : "border-rose-500/40 bg-rose-500/10 text-rose-100")
-                  }>
+                  <span
+                    className={
+                      "rounded-md border px-2 py-1 " +
+                      (n.ok
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100"
+                        : "border-rose-500/40 bg-rose-500/10 text-rose-100")
+                    }
+                  >
                     {n.ok ? "✓" : "✗"} {n.label}
                   </span>
-                  {i < linkReport.chain!.length - 1 && <span className="text-muted-foreground">→</span>}
+                  {i < linkReport.chain!.length - 1 && (
+                    <span className="text-muted-foreground">→</span>
+                  )}
                 </span>
               ))}
             </div>
@@ -540,22 +779,38 @@ function ArticleEditor() {
           {(["graph", "links", "content", "authority"] as const).map((cat) => {
             const items = linkReport.checks.filter((c) => c.category === cat);
             if (items.length === 0) return null;
-            const catLabel = { graph: "Knowledge Graph", links: "Internal Links", content: "Content Quality", authority: "Authority Signals" }[cat];
+            const catLabel = {
+              graph: "Knowledge Graph",
+              links: "Internal Links",
+              content: "Content Quality",
+              authority: "Authority Signals",
+            }[cat];
             return (
               <div key={cat} className="mt-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{catLabel}</div>
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {catLabel}
+                </div>
                 <ul className="mt-1.5 space-y-1.5 text-xs">
                   {items.map((c) => (
-                    <li key={c.key} className={
-                      "rounded-md border p-2 " +
-                      (c.ok ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-100" : "border-rose-500/30 bg-rose-500/10 text-rose-100")
-                    }>
+                    <li
+                      key={c.key}
+                      className={
+                        "rounded-md border p-2 " +
+                        (c.ok
+                          ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-100"
+                          : "border-rose-500/30 bg-rose-500/10 text-rose-100")
+                      }
+                    >
                       <div className="flex items-center justify-between gap-2">
-                        <span>{c.ok ? "✓" : "✗"} <span className="font-semibold">{c.label}</span></span>
+                        <span>
+                          {c.ok ? "✓" : "✗"} <span className="font-semibold">{c.label}</span>
+                        </span>
                         <span className="text-[10px] opacity-70">+{c.weight}</span>
                       </div>
                       <div className="mt-0.5 opacity-80">{c.detail}</div>
-                      {!c.ok && c.fixHint && <div className="mt-0.5 text-[11px] opacity-90">→ {c.fixHint}</div>}
+                      {!c.ok && c.fixHint && (
+                        <div className="mt-0.5 text-[11px] opacity-90">→ {c.fixHint}</div>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -570,7 +825,12 @@ function ArticleEditor() {
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block"><span className="text-xs uppercase text-muted-foreground">{label}</span><div className="mt-1">{children}</div></label>;
+  return (
+    <label className="block">
+      <span className="text-xs uppercase text-muted-foreground">{label}</span>
+      <div className="mt-1">{children}</div>
+    </label>
+  );
 }
 
 function FaqEditor({ faq, onChange }: { faq: FaqItem[]; onChange: (faq: FaqItem[]) => void }) {
@@ -581,13 +841,36 @@ function FaqEditor({ faq, onChange }: { faq: FaqItem[]; onChange: (faq: FaqItem[
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <span className="text-xs uppercase text-muted-foreground">FAQ</span>
-        <button type="button" className="text-xs text-primary" onClick={() => onChange([...list, { q: "", a: "" }])}>+ Add</button>
+        <button
+          type="button"
+          className="text-xs text-primary"
+          onClick={() => onChange([...list, { q: "", a: "" }])}
+        >
+          + Add
+        </button>
       </div>
       {list.map((item, i) => (
         <div key={i} className="rounded-md border border-border p-3 space-y-2">
-          <input className="input w-full" placeholder="Question" value={item.q} onChange={(e) => update(i, { q: e.target.value })} />
-          <textarea className="input w-full" rows={2} placeholder="Answer" value={item.a} onChange={(e) => update(i, { a: e.target.value })} />
-          <button type="button" className="text-xs text-rose-300" onClick={() => onChange(list.filter((_, idx) => idx !== i))}>Remove</button>
+          <input
+            className="input w-full"
+            placeholder="Question"
+            value={item.q}
+            onChange={(e) => update(i, { q: e.target.value })}
+          />
+          <textarea
+            className="input w-full"
+            rows={2}
+            placeholder="Answer"
+            value={item.a}
+            onChange={(e) => update(i, { a: e.target.value })}
+          />
+          <button
+            type="button"
+            className="text-xs text-rose-300"
+            onClick={() => onChange(list.filter((_, idx) => idx !== i))}
+          >
+            Remove
+          </button>
         </div>
       ))}
     </div>

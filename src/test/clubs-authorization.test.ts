@@ -18,7 +18,7 @@ describe("club authorization guards", () => {
   it("forces create/delete through the current authenticated user's owner_id", () => {
     expect(source).toContain("owner_id: userId");
     expect(source).toContain("export const deleteClub");
-    expect(source).toContain('club.owner_id !== userId');
+    expect(source).toContain("club.owner_id !== userId");
     expect(source).toContain('.eq("owner_id", userId)');
   });
 

@@ -55,11 +55,7 @@ function isInQuietHours(start?: string | null, end?: string | null, now = new Da
 export const sendSessionEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (d: {
-      session_id: string;
-      template_name: string;
-      template_data?: Record<string, any>;
-    }) =>
+    (d: { session_id: string; template_name: string; template_data?: Record<string, any> }) =>
       z
         .object({
           session_id: z.string().uuid(),
@@ -120,13 +116,19 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
       if (p.user_id) recipientIds.add(p.user_id);
     }
     if (recipientIds.size === 0) {
-      return { ok: false, reason: "no_recipients", message: "No active participants to email yet." } as const;
+      return {
+        ok: false,
+        reason: "no_recipients",
+        message: "No active participants to email yet.",
+      } as const;
     }
 
     const ids = Array.from(recipientIds);
     const { data: profs } = await supabaseAdmin
       .from("profiles_private")
-      .select("id, notif_minimal_mode, notif_quiet_start, notif_quiet_end, notif_sessions, notif_session_emails")
+      .select(
+        "id, notif_minimal_mode, notif_quiet_start, notif_quiet_end, notif_sessions, notif_session_emails",
+      )
       .in("id", ids);
     const prefByUser = new Map<string, any>((profs ?? []).map((p: any) => [p.id, p]));
     const emailByUser = new Map<string, string>();
@@ -284,14 +286,14 @@ export const getSessionEmailDelivery = createServerFn({ method: "POST" })
 
     const { data: rows } = await supabaseAdmin
       .from("session_email_dispatches")
-      .select("recipient_email, recipient_user_id, status, reason, message_id, idempotency_key, created_at")
+      .select(
+        "recipient_email, recipient_user_id, status, reason, message_id, idempotency_key, created_at",
+      )
       .eq("session_id", data.session_id)
       .like("idempotency_key", `${data.batch_key}:%`);
 
     const dispatches = (rows ?? []) as any[];
-    const messageIds = dispatches
-      .map((r) => r.message_id)
-      .filter((m): m is string => !!m);
+    const messageIds = dispatches.map((r) => r.message_id).filter((m): m is string => !!m);
 
     // Latest email_send_log row per message_id (dedupe by message_id).
     const logByMsgId = new Map<string, { status: string; error_message: string | null }>();
@@ -390,7 +392,9 @@ export const getSessionEmailHistory = createServerFn({ method: "POST" })
 
     const { data: rows } = await supabaseAdmin
       .from("session_email_dispatches")
-      .select("template_name, status, reason, message_id, idempotency_key, recipient_email, created_at")
+      .select(
+        "template_name, status, reason, message_id, idempotency_key, recipient_email, created_at",
+      )
       .eq("session_id", data.session_id)
       .eq("source", "host")
       .order("created_at", { ascending: false })
@@ -504,7 +508,8 @@ export const resendSessionEmail = createServerFn({ method: "POST" })
       base.reason = reason;
     }
     await supabaseAdmin.from("session_email_dispatches").insert(base as any);
-    return { ok: res.sent === true, reason: res.sent ? null : (res as any).reason ?? null } as const;
+    return {
+      ok: res.sent === true,
+      reason: res.sent ? null : ((res as any).reason ?? null),
+    } as const;
   });
-
-

@@ -37,10 +37,13 @@ export function EarningsTab() {
   return (
     <div className="space-y-4 p-4">
       <Card className="p-6">
-        <div className="text-xs uppercase tracking-wide text-muted-foreground">This period · net</div>
+        <div className="text-xs uppercase tracking-wide text-muted-foreground">
+          This period · net
+        </div>
         <div className="mt-1 text-4xl font-bold">{rm(thisMonth?.net ?? 0)}</div>
         <div className="mt-1 text-sm text-muted-foreground">
-          Gross {rm(thisMonth?.gross ?? 0)} · ILWIR fee {rm(thisMonth?.commission ?? 0)} · {thisMonth?.count ?? 0} entries
+          Gross {rm(thisMonth?.gross ?? 0)} · ILWIR fee {rm(thisMonth?.commission ?? 0)} ·{" "}
+          {thisMonth?.count ?? 0} entries
         </div>
       </Card>
 
@@ -73,13 +76,18 @@ export function EarningsTab() {
                 <SheetTitle>How is commission calculated?</SheetTitle>
               </SheetHeader>
               <div className="mt-4 space-y-2 text-sm">
-                <p>ILWIR is the merchant of record. We collect the full entry fee and keep a small platform fee, then pay the rest to you.</p>
+                <p>
+                  ILWIR is the merchant of record. We collect the full entry fee and keep a small
+                  platform fee, then pay the rest to you.
+                </p>
                 <ul className="ml-4 list-disc">
                   <li>Free tier: 10% platform fee</li>
                   <li>Pro tier: 8% platform fee</li>
                   <li>Elite tier: 5% platform fee</li>
                 </ul>
-                <p className="text-muted-foreground">Your rate is locked at the moment each entry is paid.</p>
+                <p className="text-muted-foreground">
+                  Your rate is locked at the moment each entry is paid.
+                </p>
               </div>
             </SheetContent>
           </Sheet>
@@ -108,7 +116,10 @@ export function EarningsTab() {
           <span className="text-muted-foreground"> · Pending payout: </span>
           <span className="font-semibold">{rm(data.pending_payout_cents)}</span>
         </div>
-        <a href="/me/organizing/payouts" className="mt-2 inline-block text-xs text-primary underline">
+        <a
+          href="/me/organizing/payouts"
+          className="mt-2 inline-block text-xs text-primary underline"
+        >
           View all payouts →
         </a>
       </Card>

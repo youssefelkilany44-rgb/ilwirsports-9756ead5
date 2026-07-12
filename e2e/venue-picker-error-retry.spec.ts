@@ -25,8 +25,7 @@ async function installAnalyticsCollector(page: Page) {
 
 async function readEvents(page: Page) {
   return page.evaluate(
-    () =>
-      (window as any).__events as Array<{ name: string; props: any; ts: number }>,
+    () => (window as any).__events as Array<{ name: string; props: any; ts: number }>,
   );
 }
 
@@ -80,9 +79,7 @@ test.describe("Venue picker — error state + retry", () => {
 
     // Bucket-error analytics fires with the right shape.
     const errEvents = await readEvents(page);
-    const bucketError = errEvents.find(
-      (e) => e.name === "venue_picker_bucket_error",
-    );
+    const bucketError = errEvents.find((e) => e.name === "venue_picker_bucket_error");
     expect(bucketError, "expected venue_picker_bucket_error").toBeTruthy();
     expect(bucketError!.props).toHaveProperty("category");
     expect(bucketError!.props).toHaveProperty("sport_id");
@@ -107,9 +104,7 @@ test.describe("Venue picker — error state + retry", () => {
 });
 
 test.describe("Venue picker — category persistence across open/close", () => {
-  test("selected Trending chip remains active after closing & reopening", async ({
-    page,
-  }) => {
+  test("selected Trending chip remains active after closing & reopening", async ({ page }) => {
     await gotoOrSkip(page, "/sessions/new");
     const sheet = await openPicker(page);
     const trending = sheet.locator('[data-testid="venue-picker-cat-trending"]');
@@ -120,9 +115,10 @@ test.describe("Venue picker — category persistence across open/close", () => {
     await closePicker(page, sheet);
 
     const sheet2 = await openPicker(page);
-    await expect(
-      sheet2.locator('[data-testid="venue-picker-cat-trending"]'),
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(sheet2.locator('[data-testid="venue-picker-cat-trending"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 });
 
@@ -132,9 +128,7 @@ test.describe("Venue picker — skeleton time budget", () => {
   // where loading hangs and the empty hint flashes after multiple seconds.
   const SKELETON_BUDGET_MS = 15_000;
 
-  test("skeletons clear and content/empty resolves within budget", async ({
-    page,
-  }) => {
+  test("skeletons clear and content/empty resolves within budget", async ({ page }) => {
     await page.addInitScript(() => {
       try {
         localStorage.setItem("ilwir:venue-picker:category", "trending");
@@ -159,8 +153,6 @@ test.describe("Venue picker — skeleton time budget", () => {
       )
       .toBe(true);
     const elapsed = Date.now() - start;
-    expect(elapsed, `skeleton→content took ${elapsed}ms`).toBeLessThan(
-      SKELETON_BUDGET_MS,
-    );
+    expect(elapsed, `skeleton→content took ${elapsed}ms`).toBeLessThan(SKELETON_BUDGET_MS);
   });
 });

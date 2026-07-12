@@ -29,7 +29,11 @@ vi.mock("@tanstack/react-start", async (importOriginal) => {
   return { ...actual, useServerFn: () => async () => ({ ...status }) };
 });
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, children, ...rest }: any) => <a href={to} {...rest}>{children}</a>,
+  Link: ({ to, children, ...rest }: any) => (
+    <a href={to} {...rest}>
+      {children}
+    </a>
+  ),
 }));
 
 import { useStaffLens } from "@/hooks/use-staff-lens";
@@ -49,7 +53,9 @@ function Probe() {
     <div>
       <span data-testid="enabled">{String(s.enabled)}</span>
       <span data-testid="kill">{String(s.killSwitchEnabled)}</span>
-      <StaffOnly><span data-testid="overlay">overlay</span></StaffOnly>
+      <StaffOnly>
+        <span data-testid="overlay">overlay</span>
+      </StaffOnly>
       <StaffLensToggle />
     </div>
   );
@@ -57,7 +63,9 @@ function Probe() {
 
 async function flush() {
   // Allow useQuery promise + state updates to settle.
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
 }
 
 describe("Staff Lens — malformed localStorage values disable safely", () => {
@@ -100,11 +108,9 @@ describe("Staff Lens — malformed localStorage values disable safely", () => {
   }
 
   it("throwing localStorage.getItem → lens disabled, no crash", async () => {
-    const spy = vi
-      .spyOn(Storage.prototype, "getItem")
-      .mockImplementation(() => {
-        throw new Error("quota / sandboxed");
-      });
+    const spy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("quota / sandboxed");
+    });
     render(<Probe />, { wrapper });
     await flush();
     expect(screen.getByTestId("enabled").textContent).toBe("false");
@@ -148,7 +154,9 @@ describe("Staff Lens — kill-switch toggled mid-session mounts/unmounts overlay
   it("flipping killSwitchEnabled OFF unmounts overlay and disables toggle", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <QueryClientProvider client={qc}><Probe /></QueryClientProvider>,
+      <QueryClientProvider client={qc}>
+        <Probe />
+      </QueryClientProvider>,
     );
     await flush();
     expect(screen.queryByTestId("overlay")).not.toBeNull();

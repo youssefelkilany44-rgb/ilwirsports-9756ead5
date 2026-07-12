@@ -5,7 +5,16 @@ import { getMyOrders } from "@/lib/orders.functions";
 import { CheckCircle2, Circle, ExternalLink, Download } from "lucide-react";
 
 function downloadChecklistCsv(rows: Array<Record<string, any>>) {
-  const cols = ["rail", "step", "done", "order_id", "order_status", "payment_status", "payment_provider", "provider_ref"];
+  const cols = [
+    "rail",
+    "step",
+    "done",
+    "order_id",
+    "order_status",
+    "payment_status",
+    "payment_provider",
+    "provider_ref",
+  ];
   const esc = (v: any) => {
     if (v == null) return "";
     const s = String(v);
@@ -59,14 +68,86 @@ function SandboxChecklist() {
   const dnPayment = latestDuitnow?.payments?.find((p: any) => p.provider === "duitnow");
 
   const checklistRows = [
-    { rail: "hitpay", step: "checkout submitted", done: !!latestHitpay, order_id: latestHitpay?.id, order_status: latestHitpay?.status, payment_status: hpPayment?.status, payment_provider: hpPayment?.provider, provider_ref: hpPayment?.provider_ref },
-    { rail: "hitpay", step: "payment row created", done: !!hpPayment, order_id: latestHitpay?.id, order_status: latestHitpay?.status, payment_status: hpPayment?.status, payment_provider: hpPayment?.provider, provider_ref: hpPayment?.provider_ref },
-    { rail: "hitpay", step: "payment succeeded", done: hpPayment?.status === "succeeded", order_id: latestHitpay?.id, order_status: latestHitpay?.status, payment_status: hpPayment?.status, payment_provider: hpPayment?.provider, provider_ref: hpPayment?.provider_ref },
-    { rail: "hitpay", step: "order paid", done: latestHitpay?.status === "paid", order_id: latestHitpay?.id, order_status: latestHitpay?.status, payment_status: hpPayment?.status, payment_provider: hpPayment?.provider, provider_ref: hpPayment?.provider_ref },
-    { rail: "duitnow", step: "receipt uploaded", done: !!latestDuitnow, order_id: latestDuitnow?.id, order_status: latestDuitnow?.status, payment_status: dnPayment?.status, payment_provider: dnPayment?.provider, provider_ref: dnPayment?.provider_ref },
-    { rail: "duitnow", step: "payment row created", done: !!dnPayment, order_id: latestDuitnow?.id, order_status: latestDuitnow?.status, payment_status: dnPayment?.status, payment_provider: dnPayment?.provider, provider_ref: dnPayment?.provider_ref },
-    { rail: "duitnow", step: "order pending_review", done: latestDuitnow?.status === "pending_review", order_id: latestDuitnow?.id, order_status: latestDuitnow?.status, payment_status: dnPayment?.status, payment_provider: dnPayment?.provider, provider_ref: dnPayment?.provider_ref },
-    { rail: "duitnow", step: "order paid", done: latestDuitnow?.status === "paid", order_id: latestDuitnow?.id, order_status: latestDuitnow?.status, payment_status: dnPayment?.status, payment_provider: dnPayment?.provider, provider_ref: dnPayment?.provider_ref },
+    {
+      rail: "hitpay",
+      step: "checkout submitted",
+      done: !!latestHitpay,
+      order_id: latestHitpay?.id,
+      order_status: latestHitpay?.status,
+      payment_status: hpPayment?.status,
+      payment_provider: hpPayment?.provider,
+      provider_ref: hpPayment?.provider_ref,
+    },
+    {
+      rail: "hitpay",
+      step: "payment row created",
+      done: !!hpPayment,
+      order_id: latestHitpay?.id,
+      order_status: latestHitpay?.status,
+      payment_status: hpPayment?.status,
+      payment_provider: hpPayment?.provider,
+      provider_ref: hpPayment?.provider_ref,
+    },
+    {
+      rail: "hitpay",
+      step: "payment succeeded",
+      done: hpPayment?.status === "succeeded",
+      order_id: latestHitpay?.id,
+      order_status: latestHitpay?.status,
+      payment_status: hpPayment?.status,
+      payment_provider: hpPayment?.provider,
+      provider_ref: hpPayment?.provider_ref,
+    },
+    {
+      rail: "hitpay",
+      step: "order paid",
+      done: latestHitpay?.status === "paid",
+      order_id: latestHitpay?.id,
+      order_status: latestHitpay?.status,
+      payment_status: hpPayment?.status,
+      payment_provider: hpPayment?.provider,
+      provider_ref: hpPayment?.provider_ref,
+    },
+    {
+      rail: "duitnow",
+      step: "receipt uploaded",
+      done: !!latestDuitnow,
+      order_id: latestDuitnow?.id,
+      order_status: latestDuitnow?.status,
+      payment_status: dnPayment?.status,
+      payment_provider: dnPayment?.provider,
+      provider_ref: dnPayment?.provider_ref,
+    },
+    {
+      rail: "duitnow",
+      step: "payment row created",
+      done: !!dnPayment,
+      order_id: latestDuitnow?.id,
+      order_status: latestDuitnow?.status,
+      payment_status: dnPayment?.status,
+      payment_provider: dnPayment?.provider,
+      provider_ref: dnPayment?.provider_ref,
+    },
+    {
+      rail: "duitnow",
+      step: "order pending_review",
+      done: latestDuitnow?.status === "pending_review",
+      order_id: latestDuitnow?.id,
+      order_status: latestDuitnow?.status,
+      payment_status: dnPayment?.status,
+      payment_provider: dnPayment?.provider,
+      provider_ref: dnPayment?.provider_ref,
+    },
+    {
+      rail: "duitnow",
+      step: "order paid",
+      done: latestDuitnow?.status === "paid",
+      order_id: latestDuitnow?.id,
+      order_status: latestDuitnow?.status,
+      payment_status: dnPayment?.status,
+      payment_provider: dnPayment?.provider,
+      provider_ref: dnPayment?.provider_ref,
+    },
   ];
 
   return (
@@ -77,8 +158,8 @@ function SandboxChecklist() {
             Sandbox Test Checklist
           </h1>
           <p className="text-sm text-emerald-100/60">
-            Polls your most recent orders every 4s. Each step ticks itself when the corresponding
-            DB row appears.
+            Polls your most recent orders every 4s. Each step ticks itself when the corresponding DB
+            row appears.
           </p>
         </div>
         <button
@@ -104,8 +185,8 @@ function SandboxChecklist() {
             <code>{hpPayment?.status ?? "—"}</code>
           </Step>
           <Step done={hpPayment?.status === "succeeded"}>
-            Complete sandbox payment → webhook flips payment to <code>succeeded</code> and order
-            to <code>paid</code>.
+            Complete sandbox payment → webhook flips payment to <code>succeeded</code> and order to{" "}
+            <code>paid</code>.
           </Step>
           <Step done={latestHitpay?.status === "paid"}>
             Order <code>{latestHitpay?.id?.slice(0, 8) ?? "—"}</code> status =
@@ -114,7 +195,10 @@ function SandboxChecklist() {
         </ol>
         <p className="mt-3 text-xs text-emerald-100/50">
           Inspect HMAC + payload at{" "}
-          <Link to="/admin/webhook-logs" className="inline-flex items-center gap-1 text-emerald-300">
+          <Link
+            to="/admin/webhook-logs"
+            className="inline-flex items-center gap-1 text-emerald-300"
+          >
             /admin/webhook-logs <ExternalLink className="h-3 w-3" />
           </Link>
         </p>
@@ -129,7 +213,9 @@ function SandboxChecklist() {
           <Step done={!!dnPayment}>
             Payment row created · provider=<code>duitnow</code> · status=
             <code>{dnPayment?.status ?? "—"}</code> · reference =
-            <code>{dnPayment?.provider_ref ? " " + dnPayment.provider_ref.slice(0, 24) + "…" : " —"}</code>
+            <code>
+              {dnPayment?.provider_ref ? " " + dnPayment.provider_ref.slice(0, 24) + "…" : " —"}
+            </code>
           </Step>
           <Step done={latestDuitnow?.status === "pending_review"}>
             Order moves to <code>pending_review</code> automatically.

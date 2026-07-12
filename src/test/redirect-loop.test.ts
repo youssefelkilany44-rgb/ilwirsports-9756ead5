@@ -34,9 +34,7 @@ afterEach(() => {
 describe("redirect-trace loop detection", () => {
   it("allows up to MAX_REDIRECT_HOPS consecutive redirects", () => {
     for (let i = 0; i < MAX_REDIRECT_HOPS; i++) {
-      expect(() =>
-        traceRedirect("test", "/admin/login", { i }),
-      ).not.toThrow();
+      expect(() => traceRedirect("test", "/admin/login", { i })).not.toThrow();
     }
     expect(getRedirectHopCount()).toBe(MAX_REDIRECT_HOPS);
   });
@@ -66,9 +64,7 @@ describe("redirect-trace loop detection", () => {
     expect(getRedirectHopCount()).toBe(0);
     // Should now tolerate another full batch without throwing.
     for (let i = 0; i < MAX_REDIRECT_HOPS; i++) {
-      expect(() =>
-        traceRedirect("test", "/admin/login", { i }),
-      ).not.toThrow();
+      expect(() => traceRedirect("test", "/admin/login", { i })).not.toThrow();
     }
   });
 

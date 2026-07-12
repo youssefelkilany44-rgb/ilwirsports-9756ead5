@@ -17,8 +17,14 @@ const GALLERY_E2E = {
 async function signIn(page: import("@playwright/test").Page) {
   await page.goto("/auth");
   await page.getByLabel(/email/i).first().fill(GALLERY_E2E.email!);
-  await page.getByLabel(/password/i).first().fill(GALLERY_E2E.password!);
-  await page.getByRole("button", { name: /sign in|log in|continue/i }).first().click();
+  await page
+    .getByLabel(/password/i)
+    .first()
+    .fill(GALLERY_E2E.password!);
+  await page
+    .getByRole("button", { name: /sign in|log in|continue/i })
+    .first()
+    .click();
   await page.waitForURL((u) => !u.pathname.startsWith("/auth"), { timeout: 15_000 });
 }
 

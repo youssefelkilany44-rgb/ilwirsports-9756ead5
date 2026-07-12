@@ -16,12 +16,7 @@
 import { logScanAnalytics } from "@/lib/payments-flow.functions";
 
 export type ScanKind = "receipt_ocr" | "host_qr" | "participant_qr";
-export type ScanOutcome =
-  | "success"
-  | "low_confidence"
-  | "rejected"
-  | "failed"
-  | "unreadable";
+export type ScanOutcome = "success" | "low_confidence" | "rejected" | "failed" | "unreadable";
 export type ImageSource = "camera" | "gallery" | "screenshot" | "file" | "unknown";
 
 export function getDeviceClass(): {
@@ -57,10 +52,7 @@ export function getDeviceClass(): {
  *  - Mobile + JPEG / HEIC + large size → likely gallery photo.
  *  - PNG and naming hints we deliberately ignore (we don't read file names).
  */
-export function inferImageSource(opts: {
-  file?: File | null;
-  capture?: boolean;
-}): ImageSource {
+export function inferImageSource(opts: { file?: File | null; capture?: boolean }): ImageSource {
   if (opts.capture) return "camera";
   const f = opts.file;
   if (!f) return "unknown";

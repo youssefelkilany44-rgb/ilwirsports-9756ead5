@@ -27,9 +27,18 @@ try {
 
 const errs = [];
 const typeOf = (v) =>
-  v === null ? "null" : Array.isArray(v) ? "array" : Number.isFinite(v) && typeof v === "number" ? "number" : typeof v;
+  v === null
+    ? "null"
+    : Array.isArray(v)
+      ? "array"
+      : Number.isFinite(v) && typeof v === "number"
+        ? "number"
+        : typeof v;
 const expect = (cond, fieldPath, expected, value) => {
-  if (!cond) errs.push(`  ✗ ${fieldPath}: expected ${expected}, got ${typeOf(value)} (${JSON.stringify(value)})`);
+  if (!cond)
+    errs.push(
+      `  ✗ ${fieldPath}: expected ${expected}, got ${typeOf(value)} (${JSON.stringify(value)})`,
+    );
 };
 const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
 const isStr = (v) => typeof v === "string";
@@ -68,27 +77,37 @@ if (isObj(doc)) {
 // Non-fatal warnings — only fail CI when --strict / SEVEN_TABS_VALIDATE_STRICT=1.
 const warns = [];
 if (isObj(doc)) {
-  if (Array.isArray(doc.top) && doc.top.length === 0) warns.push(`$.top: empty array (no steps aggregated)`);
+  if (Array.isArray(doc.top) && doc.top.length === 0)
+    warns.push(`$.top: empty array (no steps aggregated)`);
   if (doc.runsConsidered === 0) warns.push(`$.runsConsidered: 0 runs considered`);
-  if (doc.runsConsidered > doc.runsTotal) warns.push(`$.runsConsidered (${doc.runsConsidered}) > $.runsTotal (${doc.runsTotal})`);
+  if (doc.runsConsidered > doc.runsTotal)
+    warns.push(`$.runsConsidered (${doc.runsConsidered}) > $.runsTotal (${doc.runsTotal})`);
 }
 
 const strict = process.argv.includes("--strict") || process.env.SEVEN_TABS_VALIDATE_STRICT === "1";
 
 if (errs.length || (strict && warns.length)) {
   if (errs.length) {
-    console.error(`FATAL: ${path} failed schema validation (${errs.length} error${errs.length === 1 ? "" : "s"}):`);
+    console.error(
+      `FATAL: ${path} failed schema validation (${errs.length} error${errs.length === 1 ? "" : "s"}):`,
+    );
     for (const e of errs) console.error(e);
   }
   if (warns.length) {
-    console.error(`${strict ? "FATAL" : "WARN"}: ${warns.length} warning${warns.length === 1 ? "" : "s"}${strict ? " (strict mode)" : ""}:`);
+    console.error(
+      `${strict ? "FATAL" : "WARN"}: ${warns.length} warning${warns.length === 1 ? "" : "s"}${strict ? " (strict mode)" : ""}:`,
+    );
     for (const w of warns) console.error(`  ! ${w}`);
   }
-  console.error(`\nSee README › "Cross-run trend reports" for the full schema, or scripts/validate-trend-json.mjs.`);
+  console.error(
+    `\nSee README › "Cross-run trend reports" for the full schema, or scripts/validate-trend-json.mjs.`,
+  );
   process.exit(2);
 }
 if (warns.length) {
-  console.warn(`WARN: ${warns.length} warning${warns.length === 1 ? "" : "s"} (pass --strict to fail on these):`);
+  console.warn(
+    `WARN: ${warns.length} warning${warns.length === 1 ? "" : "s"} (pass --strict to fail on these):`,
+  );
   for (const w of warns) console.warn(`  ! ${w}`);
 }
 console.log(

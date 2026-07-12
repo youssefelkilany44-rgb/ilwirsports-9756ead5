@@ -63,7 +63,10 @@ import {
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { friendlyError } from "@/lib/friendly-error";
-import { logManageSession, installManageSessionHydrationProbe } from "@/lib/debug/manage-session-log";
+import {
+  logManageSession,
+  installManageSessionHydrationProbe,
+} from "@/lib/debug/manage-session-log";
 import { useAuthReady } from "@/hooks/use-user-id";
 
 import type { SessionLite } from "@/components/sessions/manage-session-types";
@@ -79,7 +82,6 @@ import {
   localInputToIso,
 } from "@/lib/session-editor-model";
 
-
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -90,14 +92,7 @@ installManageSessionHydrationProbe("ManageSessionSheet");
 
 type EditorSection = "essentials" | "schedule" | "communication";
 
-type View =
-  | "menu"
-  | "editor"
-  | "venue"
-  | "format"
-  | "access"
-  | "history"
-  | "cancel";
+type View = "menu" | "editor" | "venue" | "format" | "access" | "history" | "cancel";
 
 export function ManageSessionSheet({ open, onClose, session }: Props) {
   const [view, setView] = useState<View>("menu");
@@ -106,7 +101,6 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
   // Persist the last opened sub-view across open/close while the sheet
   // stays mounted. Reopening the sheet restores the same context (e.g.
   // Update venue) rather than snapping back to the root menu.
-
 
   const openEditor = (focus: EditorSection) => {
     setEditorFocus(focus);
@@ -139,7 +133,6 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
                     ? "Change history"
                     : "Cancel session"
       }
-
     >
       {/*
        * Shared "‹ Back to menu" affordance rendered ONCE at the sheet level
@@ -155,7 +148,9 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
           className="mb-3 -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 py-1 text-[13px] font-semibold text-mist transition-colors hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60 motion-safe:transition-transform motion-safe:active:scale-95"
           aria-label="Back to Manage session menu"
         >
-          <span aria-hidden="true" className="text-base leading-none">‹</span>
+          <span aria-hidden="true" className="text-base leading-none">
+            ‹
+          </span>
           Back to menu
         </button>
       )}
@@ -170,59 +165,38 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
         key={view}
         className="motion-safe:animate-fade-in motion-safe:[animation-duration:220ms] motion-reduce:animate-none"
       >
-      {view === "menu" && (
-        <MenuView
-          session={session}
-          setView={setView}
-          openEditor={openEditor}
-          onClose={onClose}
-        />
-      )}
-      {view === "editor" && (
-        <UnifiedEditorView
-          session={session}
-          initialSection={editorFocus}
-          onDone={onClose}
-          onBack={() => setView("menu")}
-        />
-      )}
-      {view === "venue" && (
-        <VenueView
-          session={session}
-          onDone={onClose}
-          onBack={() => setView("menu")}
-        />
-      )}
-      {view === "format" && (
-        <FormatView
-          session={session}
-          onBack={() => setView("menu")}
-        />
-      )}
-      {view === "access" && (
-        <AccessView
-          session={session}
-          onBack={() => setView("menu")}
-          onOpenHistory={() => setView("history")}
-        />
-      )}
-      {/* Player note now lives inside UnifiedEditorView → Communication section. */}
+        {view === "menu" && (
+          <MenuView session={session} setView={setView} openEditor={openEditor} onClose={onClose} />
+        )}
+        {view === "editor" && (
+          <UnifiedEditorView
+            session={session}
+            initialSection={editorFocus}
+            onDone={onClose}
+            onBack={() => setView("menu")}
+          />
+        )}
+        {view === "venue" && (
+          <VenueView session={session} onDone={onClose} onBack={() => setView("menu")} />
+        )}
+        {view === "format" && <FormatView session={session} onBack={() => setView("menu")} />}
+        {view === "access" && (
+          <AccessView
+            session={session}
+            onBack={() => setView("menu")}
+            onOpenHistory={() => setView("history")}
+          />
+        )}
+        {/* Player note now lives inside UnifiedEditorView → Communication section. */}
 
-      {view === "history" && (
-        <HistoryView session={session} onBack={() => setView("menu")} />
-      )}
-      {view === "cancel" && (
-        <CancelView
-          session={session}
-          onDone={onClose}
-          onBack={() => setView("menu")}
-        />
-      )}
+        {view === "history" && <HistoryView session={session} onBack={() => setView("menu")} />}
+        {view === "cancel" && (
+          <CancelView session={session} onDone={onClose} onBack={() => setView("menu")} />
+        )}
       </div>
     </PremiumSheet>
   );
 }
-
 
 /* -------------------------------------------------------------------------- */
 /* Menu                                                                       */
@@ -283,7 +257,10 @@ function MenuView({
         if (!prev?.session) return prev;
         return { ...prev, session: { ...prev.session, joins_locked: targetLocked } };
       });
-      logManageSession(session.id, "cache:patch", { key: ["session", session.id], joins_locked: targetLocked });
+      logManageSession(session.id, "cache:patch", {
+        key: ["session", session.id],
+        joins_locked: targetLocked,
+      });
       toast.loading(action === "lock" ? "Locking joins…" : "Reopening joins…", {
         id: `lock-${session.id}`,
       });
@@ -336,7 +313,10 @@ function MenuView({
       console.error("[manage-session] lock error", e);
       if (ctx?.previous !== undefined) {
         qc.setQueryData(["session", session.id], ctx.previous);
-        logManageSession(session.id, "cache:patch", { key: ["session", session.id], rollback: true });
+        logManageSession(session.id, "cache:patch", {
+          key: ["session", session.id],
+          rollback: true,
+        });
       }
       toast.dismiss(`lock-${session.id}`);
       const f = friendlyError(e, "update joins");
@@ -348,7 +328,11 @@ function MenuView({
           action: {
             label: "Back to sessions",
             onClick: () => {
-              try { window.location.assign("/sessions"); } catch { /* noop */ }
+              try {
+                window.location.assign("/sessions");
+              } catch {
+                /* noop */
+              }
             },
           },
         });
@@ -387,7 +371,6 @@ function MenuView({
       setPendingAction(null);
     },
   });
-
 
   const items: Array<{
     icon: any;
@@ -434,13 +417,14 @@ function MenuView({
       // Pending label is derived from the ACTION the host took (captured in
       // onMutate), not the optimistically-flipped `locked` state — otherwise
       // clicking "Lock joins" would flash "Reopening joins…".
-      label: lockMut.isPending && pendingAction
-        ? pendingAction === "lock"
-          ? "Locking joins…"
-          : "Reopening joins…"
-        : locked
-          ? "Unlock joins"
-          : "Lock joins",
+      label:
+        lockMut.isPending && pendingAction
+          ? pendingAction === "lock"
+            ? "Locking joins…"
+            : "Reopening joins…"
+          : locked
+            ? "Unlock joins"
+            : "Lock joins",
       hint: locked
         ? "Squad locked"
         : !authReady
@@ -512,53 +496,53 @@ function MenuView({
         </div>
       )}
       <ul className="space-y-2">
-      {items.map((item) => {
-        const Icon = item.icon;
-        const danger = item.tone === "danger";
-        return (
-          <li key={item.label}>
-            <button
-              type="button"
-              onClick={item.onClick}
-              disabled={item.label.includes("joins") && (lockMut.isPending || !authReady || !session?.id)}
-              data-session-lock-button={item.label.includes("joins") ? "true" : undefined}
-              data-session-id={item.label.includes("joins") ? session.id : undefined}
-              className={`group flex w-full items-center gap-3 rounded-2xl border bg-card/60 p-3 text-left transition active:scale-[0.99] ${
-                danger
-                  ? "border-destructive/30 hover:border-destructive/60"
-                  : "border-border hover:border-emerald-core/60"
-              }`}
-            >
-              <div
-                className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+        {items.map((item) => {
+          const Icon = item.icon;
+          const danger = item.tone === "danger";
+          return (
+            <li key={item.label}>
+              <button
+                type="button"
+                onClick={item.onClick}
+                disabled={
+                  item.label.includes("joins") && (lockMut.isPending || !authReady || !session?.id)
+                }
+                data-session-lock-button={item.label.includes("joins") ? "true" : undefined}
+                data-session-id={item.label.includes("joins") ? session.id : undefined}
+                className={`group flex w-full items-center gap-3 rounded-2xl border bg-card/60 p-3 text-left transition active:scale-[0.99] ${
                   danger
-                    ? "bg-destructive/15 text-destructive"
-                    : "bg-emerald-core/15 text-emerald-glow"
+                    ? "border-destructive/30 hover:border-destructive/60"
+                    : "border-border hover:border-emerald-core/60"
                 }`}
               >
-                {lockMut.isPending && item.label.includes("joins") ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Icon className="h-4 w-4" />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p
-                  className={`font-display text-sm font-bold ${
-                    danger ? "text-destructive" : "text-pearl"
+                <div
+                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+                    danger
+                      ? "bg-destructive/15 text-destructive"
+                      : "bg-emerald-core/15 text-emerald-glow"
                   }`}
                 >
-                  {item.label}
-                </p>
-                <p className="mt-0.5 truncate text-[11px] text-mist">
-                  {item.hint}
-                </p>
-              </div>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+                  {lockMut.isPending && item.label.includes("joins") ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Icon className="h-4 w-4" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p
+                    className={`font-display text-sm font-bold ${
+                      danger ? "text-destructive" : "text-pearl"
+                    }`}
+                  >
+                    {item.label}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-mist">{item.hint}</p>
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }
@@ -623,8 +607,8 @@ function UnifiedEditorView({
   // Latest server snapshot (updates every time the session prop refetches).
   // Separate from `snapshot` (the editor baseline) so we can detect
   // "changed elsewhere" divergence while the user is editing.
-  const [serverSnapshot, setServerSnapshot] = useState<SessionDraftSnapshot>(
-    () => snapshotFromSession(session),
+  const [serverSnapshot, setServerSnapshot] = useState<SessionDraftSnapshot>(() =>
+    snapshotFromSession(session),
   );
 
   // If the persisted session prop changes underneath us AND the editor has
@@ -639,7 +623,15 @@ function UnifiedEditorView({
       return noLocalEdits ? nextSnap : prev;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.title, session.description, session.capacity, session.fee_cents, session.min_skill, session.start_at, session.end_at]);
+  }, [
+    session.title,
+    session.description,
+    session.capacity,
+    session.fee_cents,
+    session.min_skill,
+    session.start_at,
+    session.end_at,
+  ]);
 
   // Server diverged from the baseline the user is editing against.
   const serverDivergedFromBaseline = useMemo(() => {
@@ -692,7 +684,6 @@ function UnifiedEditorView({
     el?.scrollIntoView({ block: "start", behavior: "auto" });
   }, [initialSection]);
 
-
   const mut = useMutation({
     mutationFn: () => {
       if (!dirty) throw new Error("Nothing changed");
@@ -731,29 +722,31 @@ function UnifiedEditorView({
   const capNum = capacity === "" ? NaN : Number(capacity);
   const feeNum = fee === "" ? NaN : Number(fee);
   const fieldErrors = {
-    title: trimmedTitle.length === 0
-      ? "Title is required"
-      : trimmedTitle.length > 120
-        ? "Title is too long (max 120)"
-        : null,
-    capacity: capacity === "" || !Number.isFinite(capNum)
-      ? "Capacity is required"
-      : capNum < 2
-        ? "Capacity must be at least 2"
-        : capNum > 200
-          ? "Capacity max is 200"
+    title:
+      trimmedTitle.length === 0
+        ? "Title is required"
+        : trimmedTitle.length > 120
+          ? "Title is too long (max 120)"
           : null,
-    fee: fee === "" || !Number.isFinite(feeNum)
-      ? "Fee is required"
-      : feeNum < 0
-        ? "Fee cannot be negative"
-        : null,
+    capacity:
+      capacity === "" || !Number.isFinite(capNum)
+        ? "Capacity is required"
+        : capNum < 2
+          ? "Capacity must be at least 2"
+          : capNum > 200
+            ? "Capacity max is 200"
+            : null,
+    fee:
+      fee === "" || !Number.isFinite(feeNum)
+        ? "Fee is required"
+        : feeNum < 0
+          ? "Fee cannot be negative"
+          : null,
     end: endBeforeStart ? "End must be after start" : null,
   } as const;
   const hasFieldErrors = Object.values(fieldErrors).some((v) => v);
 
   const impact = computeChangeImpact(patch);
-
 
   const jumpTo = (section: EditorSection) => {
     const el =
@@ -774,11 +767,25 @@ function UnifiedEditorView({
     { key: "essentials", label: "Essentials", status: "active" },
     { key: "schedule", label: "Schedule", status: "active" },
     { key: "communication", label: "Communication", status: "active" },
-    { key: "venue", label: "Venue", status: "deferred", deferredCopy: "Open “Update venue” from the Manage menu" },
-    { key: "history", label: "History", status: "deferred", deferredCopy: "Open Change History from the Manage menu" },
-    { key: "danger", label: "Danger zone", status: "deferred", deferredCopy: "Cancel session lives in the Manage menu" },
+    {
+      key: "venue",
+      label: "Venue",
+      status: "deferred",
+      deferredCopy: "Open “Update venue” from the Manage menu",
+    },
+    {
+      key: "history",
+      label: "History",
+      status: "deferred",
+      deferredCopy: "Open Change History from the Manage menu",
+    },
+    {
+      key: "danger",
+      label: "Danger zone",
+      status: "deferred",
+      deferredCopy: "Cancel session lives in the Manage menu",
+    },
   ];
-
 
   // Stale-session detection: server row (session prop) has diverged from
   // the editor baseline (snapshot) while the draft is dirty. When clean,
@@ -787,7 +794,8 @@ function UnifiedEditorView({
     const serverSnap = snapshotFromSession(session);
     const changed: string[] = [];
     if (serverSnap.title !== snapshot.title) changed.push("Title");
-    if ((serverSnap.description ?? null) !== (snapshot.description ?? null)) changed.push("Description");
+    if ((serverSnap.description ?? null) !== (snapshot.description ?? null))
+      changed.push("Description");
     if (serverSnap.capacity !== snapshot.capacity) changed.push("Capacity");
     if (serverSnap.fee_cents !== snapshot.fee_cents) changed.push("Fee");
     if ((serverSnap.min_skill ?? null) !== (snapshot.min_skill ?? null)) changed.push("Skill");
@@ -821,7 +829,8 @@ function UnifiedEditorView({
                 key={s.key}
                 type="button"
                 onClick={() =>
-                  (s.key === "essentials" || s.key === "schedule" || s.key === "communication") && jumpTo(s.key)
+                  (s.key === "essentials" || s.key === "schedule" || s.key === "communication") &&
+                  jumpTo(s.key)
                 }
                 className="shrink-0 rounded-lg border border-border bg-card/50 px-3 py-2 text-left text-[12px] text-pearl transition hover:border-emerald-core/60"
               >
@@ -845,233 +854,214 @@ function UnifiedEditorView({
       </aside>
 
       <div className="flex flex-col gap-4 pb-[calc(env(safe-area-inset-bottom)+6.5rem)]">
-      {showStaleBanner && (
-        <div
-          role="status"
-          className="rounded-xl border border-gold/40 bg-gold/10 p-3 text-[12px] text-pearl"
-        >
-          <p className="font-semibold text-gold">
-            This session changed elsewhere.
-          </p>
-          <p className="mt-1 text-mist">
-            Review the latest details before saving. Changed on server:{" "}
-            <span className="text-pearl">{serverDivergent.join(", ")}</span>.
-          </p>
-          <div className="mt-2 flex gap-2">
-            <button
-              type="button"
-              onClick={adoptServerBaseline}
-              className="rounded-md border border-gold/60 bg-gold/20 px-3 py-1 text-[11px] font-bold text-gold hover:bg-gold/30"
-            >
-              Review latest
-            </button>
-            <button
-              type="button"
-              onClick={() => setStaleDismissed(true)}
-              className="rounded-md border border-border bg-card/50 px-3 py-1 text-[11px] text-pearl hover:border-emerald-core/60"
-            >
-              Keep editing
-            </button>
-          </div>
-        </div>
-      )}
-      {mut.isError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[12px] text-pearl"
-        >
-          <p className="font-semibold text-destructive">Couldn't save your changes</p>
-          <p className="mt-1 text-mist">
-            {friendlyError(mut.error, "save your changes").description}
-            {" "}Your draft is preserved.
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => mut.mutate()}
-              disabled={mut.isPending || hasFieldErrors || !dirty}
-              className="rounded-md border border-emerald-core/60 bg-emerald-core/20 px-3 py-1 text-[11px] font-bold text-emerald-glow hover:bg-emerald-core/30 disabled:opacity-50"
-            >
-              Try again
-            </button>
-            <button
-              type="button"
-              onClick={adoptServerBaseline}
-              className="rounded-md border border-gold/60 bg-gold/20 px-3 py-1 text-[11px] font-bold text-gold hover:bg-gold/30"
-            >
-              Review latest
-            </button>
-            <button
-              type="button"
-              onClick={() => mut.reset()}
-              className="rounded-md border border-border bg-card/50 px-3 py-1 text-[11px] text-pearl hover:border-emerald-core/60"
-            >
-              Keep editing
-            </button>
-          </div>
-        </div>
-      )}
-      {/* ESSENTIALS ------------------------------------------------------ */}
-      <section ref={essentialsRef} className="space-y-3">
-        <SectionHeader label="Essentials" hint="Title, capacity, fee, level" />
-        <Field label="Title">
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} aria-invalid={!!fieldErrors.title} />
-          {fieldErrors.title && (
-            <p className="mt-1 text-[11px] text-destructive">{fieldErrors.title}</p>
-          )}
-        </Field>
-        <Field label="Description" hint="Cosmetic edits won't notify the squad.">
-          <Textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={3}
-          />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Capacity">
-            <Input
-              type="number"
-              min={2}
-              max={200}
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
-              aria-invalid={!!fieldErrors.capacity}
-            />
-            {fieldErrors.capacity && (
-              <p className="mt-1 text-[11px] text-destructive">{fieldErrors.capacity}</p>
-            )}
-          </Field>
-          <Field label={`Fee (${session.currency})`}>
-            <Input
-              type="number"
-              min={0}
-              step="0.50"
-              value={fee}
-              onChange={(e) => setFee(e.target.value)}
-              aria-invalid={!!fieldErrors.fee}
-            />
-            {fieldErrors.fee && (
-              <p className="mt-1 text-[11px] text-destructive">{fieldErrors.fee}</p>
-            )}
-          </Field>
-        </div>
-        <Field label="Minimum skill">
-          <select
-            value={minSkill}
-            onChange={(e) => setMinSkill(e.target.value)}
-            className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm text-pearl"
+        {showStaleBanner && (
+          <div
+            role="status"
+            className="rounded-xl border border-gold/40 bg-gold/10 p-3 text-[12px] text-pearl"
           >
-            <option value="">Any level</option>
-            <option value="beginner">Beginner</option>
-            <option value="intermediate">Intermediate</option>
-            <option value="advanced">Advanced</option>
-            <option value="pro">Pro</option>
-          </select>
-        </Field>
-      </section>
-
-      {/* SCHEDULE -------------------------------------------------------- */}
-      <section ref={scheduleRef} className="space-y-3">
-        <SectionHeader label="Schedule" hint="Kickoff and end time" />
-        <Field label="Kickoff">
-          <Input
-            type="datetime-local"
-            value={start}
-            onChange={(e) => setStart(e.target.value)}
-          />
-          <p className="mt-1 text-[10px] text-mist">{formatIsoHuman(startIso)}</p>
-        </Field>
-        <Field label="End time (optional)">
-          <Input
-            type="datetime-local"
-            value={end}
-            onChange={(e) => setEnd(e.target.value)}
-          />
-          <p className="mt-1 text-[10px] text-mist">{formatIsoHuman(endIso)}</p>
-        </Field>
-        <div className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
-          Duration:{" "}
-          <span className={endBeforeStart ? "text-destructive" : "text-pearl"}>
-            {startIso ? durationLabel(startIso, endIso) : "—"}
-          </span>
-          {endBeforeStart && (
-            <span className="ml-2 text-destructive">End is before start.</span>
-          )}
-        </div>
-      </section>
-
-      {/* COMMUNICATION --------------------------------------------------- */}
-      <section ref={communicationRef} className="space-y-3">
-        <SectionHeader
-          label="Communication"
-          hint="Send a one-time player update (separate from Save changes)"
-        />
-        <NoteView
-          session={session}
-          embedded
-          onDone={onDone}
-          onBack={() => {}}
-        />
-      </section>
-
-
-      {/* CHANGE IMPACT --------------------------------------------------- */}
-      {impact.length > 0 && (
-        <section className="space-y-2 rounded-xl border border-gold/30 bg-gold/5 p-3">
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
-            Change impact
-          </p>
-          <ul className="space-y-1 text-[12px] text-pearl">
-            {impact.map((line, i) => (
-              <li key={i}>• {line}</li>
-            ))}
-          </ul>
+            <p className="font-semibold text-gold">This session changed elsewhere.</p>
+            <p className="mt-1 text-mist">
+              Review the latest details before saving. Changed on server:{" "}
+              <span className="text-pearl">{serverDivergent.join(", ")}</span>.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={adoptServerBaseline}
+                className="rounded-md border border-gold/60 bg-gold/20 px-3 py-1 text-[11px] font-bold text-gold hover:bg-gold/30"
+              >
+                Review latest
+              </button>
+              <button
+                type="button"
+                onClick={() => setStaleDismissed(true)}
+                className="rounded-md border border-border bg-card/50 px-3 py-1 text-[11px] text-pearl hover:border-emerald-core/60"
+              >
+                Keep editing
+              </button>
+            </div>
+          </div>
+        )}
+        {mut.isError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[12px] text-pearl"
+          >
+            <p className="font-semibold text-destructive">Couldn't save your changes</p>
+            <p className="mt-1 text-mist">
+              {friendlyError(mut.error, "save your changes").description} Your draft is preserved.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => mut.mutate()}
+                disabled={mut.isPending || hasFieldErrors || !dirty}
+                className="rounded-md border border-emerald-core/60 bg-emerald-core/20 px-3 py-1 text-[11px] font-bold text-emerald-glow hover:bg-emerald-core/30 disabled:opacity-50"
+              >
+                Try again
+              </button>
+              <button
+                type="button"
+                onClick={adoptServerBaseline}
+                className="rounded-md border border-gold/60 bg-gold/20 px-3 py-1 text-[11px] font-bold text-gold hover:bg-gold/30"
+              >
+                Review latest
+              </button>
+              <button
+                type="button"
+                onClick={() => mut.reset()}
+                className="rounded-md border border-border bg-card/50 px-3 py-1 text-[11px] text-pearl hover:border-emerald-core/60"
+              >
+                Keep editing
+              </button>
+            </div>
+          </div>
+        )}
+        {/* ESSENTIALS ------------------------------------------------------ */}
+        <section ref={essentialsRef} className="space-y-3">
+          <SectionHeader label="Essentials" hint="Title, capacity, fee, level" />
+          <Field label="Title">
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              aria-invalid={!!fieldErrors.title}
+            />
+            {fieldErrors.title && (
+              <p className="mt-1 text-[11px] text-destructive">{fieldErrors.title}</p>
+            )}
+          </Field>
+          <Field label="Description" hint="Cosmetic edits won't notify the squad.">
+            <Textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={3}
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Capacity">
+              <Input
+                type="number"
+                min={2}
+                max={200}
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+                aria-invalid={!!fieldErrors.capacity}
+              />
+              {fieldErrors.capacity && (
+                <p className="mt-1 text-[11px] text-destructive">{fieldErrors.capacity}</p>
+              )}
+            </Field>
+            <Field label={`Fee (${session.currency})`}>
+              <Input
+                type="number"
+                min={0}
+                step="0.50"
+                value={fee}
+                onChange={(e) => setFee(e.target.value)}
+                aria-invalid={!!fieldErrors.fee}
+              />
+              {fieldErrors.fee && (
+                <p className="mt-1 text-[11px] text-destructive">{fieldErrors.fee}</p>
+              )}
+            </Field>
+          </div>
+          <Field label="Minimum skill">
+            <select
+              value={minSkill}
+              onChange={(e) => setMinSkill(e.target.value)}
+              className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm text-pearl"
+            >
+              <option value="">Any level</option>
+              <option value="beginner">Beginner</option>
+              <option value="intermediate">Intermediate</option>
+              <option value="advanced">Advanced</option>
+              <option value="pro">Pro</option>
+            </select>
+          </Field>
         </section>
-      )}
 
-      {/* STALE-SESSION BANNER -------------------------------------------- */}
-      {serverDivergedFromBaseline && (
-        <section className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
-          <p className="text-[12px] font-semibold text-amber-200">
-            This session changed elsewhere. Review the latest details before saving.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const fresh = serverSnapshot;
-                setSnapshot(fresh);
-                setDraft(draftFromSnapshot(fresh));
-              }}
-              className="rounded-lg border border-amber-500/50 bg-amber-500/15 px-3 py-1.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/25"
-            >
-              Review latest
-            </button>
-            <button
-              type="button"
-              onClick={() => setSnapshot(serverSnapshot)}
-              className="rounded-lg border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-mist hover:text-pearl"
-            >
-              Keep editing
-            </button>
+        {/* SCHEDULE -------------------------------------------------------- */}
+        <section ref={scheduleRef} className="space-y-3">
+          <SectionHeader label="Schedule" hint="Kickoff and end time" />
+          <Field label="Kickoff">
+            <Input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+            <p className="mt-1 text-[10px] text-mist">{formatIsoHuman(startIso)}</p>
+          </Field>
+          <Field label="End time (optional)">
+            <Input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <p className="mt-1 text-[10px] text-mist">{formatIsoHuman(endIso)}</p>
+          </Field>
+          <div className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
+            Duration:{" "}
+            <span className={endBeforeStart ? "text-destructive" : "text-pearl"}>
+              {startIso ? durationLabel(startIso, endIso) : "—"}
+            </span>
+            {endBeforeStart && <span className="ml-2 text-destructive">End is before start.</span>}
           </div>
         </section>
-      )}
 
-      {/* STICKY ACTIONS -------------------------------------------------- */}
-      <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-md">
-        {dirty && (
-          <p className="mb-2 text-center text-[11px] text-gold">
-            Unsaved changes
-          </p>
+        {/* COMMUNICATION --------------------------------------------------- */}
+        <section ref={communicationRef} className="space-y-3">
+          <SectionHeader
+            label="Communication"
+            hint="Send a one-time player update (separate from Save changes)"
+          />
+          <NoteView session={session} embedded onDone={onDone} onBack={() => {}} />
+        </section>
+
+        {/* CHANGE IMPACT --------------------------------------------------- */}
+        {impact.length > 0 && (
+          <section className="space-y-2 rounded-xl border border-gold/30 bg-gold/5 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+              Change impact
+            </p>
+            <ul className="space-y-1 text-[12px] text-pearl">
+              {impact.map((line, i) => (
+                <li key={i}>• {line}</li>
+              ))}
+            </ul>
+          </section>
         )}
-        <Actions
-          onBack={() => guard(onBack)}
-          onSave={() => mut.mutate()}
-          saving={mut.isPending}
-          saveDisabled={!dirty || hasFieldErrors || mut.isPending || serverDivergedFromBaseline}
-        />
-      </div>
+
+        {/* STALE-SESSION BANNER -------------------------------------------- */}
+        {serverDivergedFromBaseline && (
+          <section className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
+            <p className="text-[12px] font-semibold text-amber-200">
+              This session changed elsewhere. Review the latest details before saving.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const fresh = serverSnapshot;
+                  setSnapshot(fresh);
+                  setDraft(draftFromSnapshot(fresh));
+                }}
+                className="rounded-lg border border-amber-500/50 bg-amber-500/15 px-3 py-1.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/25"
+              >
+                Review latest
+              </button>
+              <button
+                type="button"
+                onClick={() => setSnapshot(serverSnapshot)}
+                className="rounded-lg border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-mist hover:text-pearl"
+              >
+                Keep editing
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* STICKY ACTIONS -------------------------------------------------- */}
+        <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-md">
+          {dirty && <p className="mb-2 text-center text-[11px] text-gold">Unsaved changes</p>}
+          <Actions
+            onBack={() => guard(onBack)}
+            onSave={() => mut.mutate()}
+            saving={mut.isPending}
+            saveDisabled={!dirty || hasFieldErrors || mut.isPending || serverDivergedFromBaseline}
+          />
+        </div>
       </div>
     </div>
   );
@@ -1080,8 +1070,6 @@ function UnifiedEditorView({
 /* -------------------------------------------------------------------------- */
 /* Venue                                                                      */
 /* -------------------------------------------------------------------------- */
-
-
 
 function VenueView({
   session,
@@ -1107,25 +1095,29 @@ function VenueView({
   // Confirmation card derives "Unsaved venue change" from this via
   // deriveVenueSelectionState. Reset after every successful save.
   const [persistedBaseline, setPersistedBaseline] = useState<VenueDraftSnapshot>(() =>
-    snapshotVenueDraft(venueDraftFromSessionValue({
-      venue_id: session.venue_id ?? null,
-      venue_name: session.venue_name ?? "",
-      venue_address: session.venue_address ?? "",
-      venue_city: session.venue_city ?? null,
-      lat: session.lat ?? null,
-      lng: session.lng ?? null,
-      venue_type: (session.venue_type as "indoor" | "outdoor") ?? null,
-    })),
+    snapshotVenueDraft(
+      venueDraftFromSessionValue({
+        venue_id: session.venue_id ?? null,
+        venue_name: session.venue_name ?? "",
+        venue_address: session.venue_address ?? "",
+        venue_city: session.venue_city ?? null,
+        lat: session.lat ?? null,
+        lng: session.lng ?? null,
+        venue_type: (session.venue_type as "indoor" | "outdoor") ?? null,
+      }),
+    ),
   );
-  const [validity, setValidity] = useState<{ valid: boolean; ready: boolean; error: string | null; issues: string[] }>(
-    { valid: true, ready: false, error: null, issues: [] },
-  );
+  const [validity, setValidity] = useState<{
+    valid: boolean;
+    ready: boolean;
+    error: string | null;
+    issues: string[];
+  }>({ valid: true, ready: false, error: null, issues: [] });
   const [attemptedSave, setAttemptedSave] = useState(false);
   // Inline error banner state — surfaced above the venue field so the user
   // sees exactly what failed to save (server error, network issue, or
   // client-side validation). Cleared on any successful save or field edit.
   const [saveError, setSaveError] = useState<string | null>(null);
-
 
   const dirty =
     (venue.venue_id ?? null) !== (session.venue_id ?? null) ||
@@ -1140,8 +1132,7 @@ function VenueView({
   const mut = useMutation({
     mutationFn: () => {
       const patch: any = {};
-      if ((venue.venue_id ?? null) !== (session.venue_id ?? null))
-        patch.venue_id = venue.venue_id;
+      if ((venue.venue_id ?? null) !== (session.venue_id ?? null)) patch.venue_id = venue.venue_id;
       if ((venue.venue_name.trim() || null) !== (session.venue_name ?? null))
         patch.venue_name = venue.venue_name.trim() || null;
       if ((venue.venue_address.trim() || null) !== (session.venue_address ?? null))
@@ -1201,7 +1192,6 @@ function VenueView({
       setSaveError(f.description);
       toast.error(f.title, { description: f.description });
     },
-
   });
 
   const saveDisabled = !dirty || !validity.valid || !validity.ready || mut.isPending;
@@ -1212,8 +1202,8 @@ function VenueView({
       style={{ maxHeight: "calc(100dvh - 8rem)", overflowY: "auto" }}
     >
       <p className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
-        Search an address, pick a nearby venue, or drop a pin on the map.
-        Players see the new venue + map instantly — no refresh needed.
+        Search an address, pick a nearby venue, or drop a pin on the map. Players see the new venue
+        + map instantly — no refresh needed.
       </p>
       {/* Inline error banner — server or client-side failure detail. Cleared
           automatically when the user edits a venue field or a save succeeds. */}
@@ -1245,7 +1235,10 @@ function VenueView({
 
       <SessionVenueField
         value={venue}
-        onChange={(v) => { setSaveError(null); setVenue(v); }}
+        onChange={(v) => {
+          setSaveError(null);
+          setVenue(v);
+        }}
         sportId={session.sport_id ?? null}
         sportSlug={session.sport_slug ?? null}
         sportLabel={session.sport_name ?? null}
@@ -1256,9 +1249,7 @@ function VenueView({
       {!validity.ready && (
         <p className="text-[11px] text-mist/70">Map initialising — hang tight…</p>
       )}
-      {dirty && (
-        <p className="text-[11px] text-gold">Unsaved changes</p>
-      )}
+      {dirty && <p className="text-[11px] text-gold">Unsaved changes</p>}
       <div className="sticky bottom-0 -mx-1 border-t border-border bg-background/95 px-1 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-md">
         <Actions
           onBack={() => guard(onBack)}
@@ -1298,7 +1289,6 @@ function NoteView({
   onDone: () => void;
   embedded?: boolean;
 }) {
-
   const qc = useQueryClient();
   const send = useServerFn(sendSessionPlayerUpdate);
   const [note, setNote] = useState("");
@@ -1329,9 +1319,7 @@ function NoteView({
     },
 
     onSuccess: (res: any) => {
-      toast.success(
-        res?.idempotent ? "Update already sent" : "Update sent to squad",
-      );
+      toast.success(res?.idempotent ? "Update already sent" : "Update sent to squad");
       setNote("");
       // Rotate key so the next intended send is its own request.
       requestIdRef.current =
@@ -1347,18 +1335,16 @@ function NoteView({
     },
   });
 
-
   const disabled = !trimmed || tooLong || mut.isPending;
 
   return (
     <div className="space-y-3">
       <p className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
         <span className="block font-semibold text-pearl">Player update — one-time broadcast</span>
-        Posts a system card in session chat, records a Change History entry,
-        and enqueues an in-app notification for joined, attended, and
-        waitlisted players (host excluded). Push/email delivery depends on
-        each player's notification preferences and is not guaranteed.
-        This does not modify title, time, venue, capacity, fee, or join lock.
+        Posts a system card in session chat, records a Change History entry, and enqueues an in-app
+        notification for joined, attended, and waitlisted players (host excluded). Push/email
+        delivery depends on each player's notification preferences and is not guaranteed. This does
+        not modify title, time, venue, capacity, fee, or join lock.
       </p>
       <Field label="Message">
         <Textarea
@@ -1398,8 +1384,6 @@ function NoteView({
     </div>
   );
 }
-
-
 
 /* -------------------------------------------------------------------------- */
 /* Change history                                                             */
@@ -1449,7 +1433,16 @@ const HISTORY_CATEGORIES: Record<
   reschedule: { label: "Reschedule", fields: ["start_at", "end_at"] },
   venue: {
     label: "Venue",
-    fields: ["venue", "venue_name", "venue_address", "venue_city", "venue_id", "venue_type", "venue_pin", "map_pin"],
+    fields: [
+      "venue",
+      "venue_name",
+      "venue_address",
+      "venue_city",
+      "venue_id",
+      "venue_type",
+      "venue_pin",
+      "map_pin",
+    ],
   },
   access: {
     label: "Access",
@@ -1469,13 +1462,7 @@ function categorizeHistoryEntry(field: string | null | undefined): HistoryFilter
   return null;
 }
 
-function HistoryView({
-  session,
-  onBack,
-}: {
-  session: SessionLite;
-  onBack: () => void;
-}) {
+function HistoryView({ session, onBack }: { session: SessionLite; onBack: () => void }) {
   const fn = useServerFn(getSessionChangeHistory);
   const query = useQuery({
     queryKey: ["session-change-history", session.id],
@@ -1486,9 +1473,8 @@ function HistoryView({
   const [filter, setFilter] = useState<HistoryFilter>("all");
 
   const entries = (data?.entries ?? []) as Array<any>;
-  const filtered = filter === "all"
-    ? entries
-    : entries.filter((e) => categorizeHistoryEntry(e.field) === filter);
+  const filtered =
+    filter === "all" ? entries : entries.filter((e) => categorizeHistoryEntry(e.field) === filter);
 
   return (
     <div className="space-y-3">
@@ -1531,17 +1517,12 @@ function HistoryView({
         </div>
       ) : !filtered.length ? (
         <p className="rounded-xl border border-border bg-card/50 p-4 text-center text-[12px] text-mist">
-          {entries.length === 0
-            ? "No session updates yet."
-            : "No updates in this filter yet."}
+          {entries.length === 0 ? "No session updates yet." : "No updates in this filter yet."}
         </p>
       ) : (
         <ol className="space-y-2">
           {filtered.map((e: any) => (
-            <li
-              key={e.id}
-              className="rounded-xl border border-border bg-card/60 p-3"
-            >
+            <li key={e.id} className="rounded-xl border border-border bg-card/60 p-3">
               <div className="flex items-center gap-2">
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
@@ -1554,14 +1535,19 @@ function HistoryView({
                 />
                 <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
                   {HISTORY_FIELD_LABEL[e.field as string] ??
-                    (e.priority === "high" ? "Update" : e.priority === "medium" ? "Update" : "Note")}
+                    (e.priority === "high"
+                      ? "Update"
+                      : e.priority === "medium"
+                        ? "Update"
+                        : "Note")}
                 </p>
                 <p className="ml-auto text-[10px] text-mist">
                   {new Date(e.created_at).toLocaleString(undefined, {
                     day: "numeric",
                     month: "short",
                     hour: "numeric",
-                    minute: "2-digit", hour12: true,
+                    minute: "2-digit",
+                    hour12: true,
                   })}
                 </p>
               </div>
@@ -1600,7 +1586,11 @@ function LatestUpdateSummary({ session }: { session: SessionLite }) {
   if (!latest) return null;
   const label = HISTORY_FIELD_LABEL[latest.field as string] ?? "Update";
   const when = new Date(latest.created_at).toLocaleString(undefined, {
-    day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true,
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
   });
   return (
     <div className="mb-2 rounded-2xl border border-border/60 bg-card/40 px-3 py-2">
@@ -1608,7 +1598,10 @@ function LatestUpdateSummary({ session }: { session: SessionLite }) {
         Latest update · {label}
       </p>
       <p className="mt-0.5 truncate text-[12px] text-pearl">{latest.summary}</p>
-      <p className="text-[10px] text-mist">{when}{latest.actor_name ? ` · ${latest.actor_name}` : ""}</p>
+      <p className="text-[10px] text-mist">
+        {when}
+        {latest.actor_name ? ` · ${latest.actor_name}` : ""}
+      </p>
     </div>
   );
 }
@@ -1628,9 +1621,7 @@ function CancelView({
 }) {
   const qc = useQueryClient();
   const fn = useServerFn(cancelSessionWithBroadcast);
-  const [reason, setReason] = useState<"host" | "weather" | "venue" | "other">(
-    "host",
-  );
+  const [reason, setReason] = useState<"host" | "weather" | "venue" | "other">("host");
   const [note, setNote] = useState("");
   const [confirm, setConfirm] = useState(false);
 
@@ -1670,8 +1661,8 @@ function CancelView({
       <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-[12px] text-destructive">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
         <p>
-          Players will be notified immediately. The session chat will be
-          archived and joins frozen. This cannot be undone.
+          Players will be notified immediately. The session chat will be archived and joins frozen.
+          This cannot be undone.
         </p>
       </div>
       <Field label="Reason">
@@ -1815,12 +1806,13 @@ const PLAY_FORMAT_OPTIONS: Record<string, string[]> = {
   Futsal: ["4v4", "5v5", "6v6"],
 };
 
-const GAME_TEMPLATES: Array<{ v: "casual" | "king_stay" | "league" | "mini_playoff"; l: string }> = [
-  { v: "casual", l: "Casual" },
-  { v: "king_stay", l: "King Stay" },
-  { v: "league", l: "League" },
-  { v: "mini_playoff", l: "Mini Playoff" },
-];
+const GAME_TEMPLATES: Array<{ v: "casual" | "king_stay" | "league" | "mini_playoff"; l: string }> =
+  [
+    { v: "casual", l: "Casual" },
+    { v: "king_stay", l: "King Stay" },
+    { v: "league", l: "League" },
+    { v: "mini_playoff", l: "Mini Playoff" },
+  ];
 
 function Pill({
   active,
@@ -1846,13 +1838,7 @@ function Pill({
   );
 }
 
-function FormatView({
-  session,
-  onBack,
-}: {
-  session: SessionLite;
-  onBack: () => void;
-}) {
+function FormatView({ session, onBack }: { session: SessionLite; onBack: () => void }) {
   const qc = useQueryClient();
   const editFn = useServerFn(updateSessionFields);
   const sportFn = useServerFn(updateSessionSportSettings);
@@ -1869,7 +1855,9 @@ function FormatView({
   const isFootballish = sportName === "Football" || sportName === "Futsal";
   const formatOpts = sportName ? (PLAY_FORMAT_OPTIONS[sportName] ?? []) : [];
 
-  const [gameTemplate, setGameTemplate] = useState<null | "casual" | "king_stay" | "league" | "mini_playoff">(null);
+  const [gameTemplate, setGameTemplate] = useState<
+    null | "casual" | "king_stay" | "league" | "mini_playoff"
+  >(null);
   const [playFormat, setPlayFormat] = useState<string | null>(null);
   const [minGames, setMinGames] = useState<number | null>(null);
   const [includeHost, setIncludeHost] = useState<boolean>(true);
@@ -1914,7 +1902,9 @@ function FormatView({
 
       let sportChanged = false;
       if (JSON.stringify(extras?.sport_settings ?? {}) !== JSON.stringify(sportSettings)) {
-        const res = await sportFn({ data: { id: session.id, sport_settings: sportSettings as any } });
+        const res = await sportFn({
+          data: { id: session.id, sport_settings: sportSettings as any },
+        });
         sportChanged = !!(res as any)?.changed;
       }
       return { fieldChanges, sportChanged };
@@ -2000,11 +1990,19 @@ function FormatView({
 
       <Field
         label="Player setup"
-        hint={includeHost ? `Host counts as 1 of ${session.capacity}` : `Host excluded (${session.capacity + 1} with host)`}
+        hint={
+          includeHost
+            ? `Host counts as 1 of ${session.capacity}`
+            : `Host excluded (${session.capacity + 1} with host)`
+        }
       >
         <div className="grid grid-cols-2 gap-1.5">
-          <Pill active={includeHost} onClick={() => setIncludeHost(true)}>Include host</Pill>
-          <Pill active={!includeHost} onClick={() => setIncludeHost(false)}>Exclude host</Pill>
+          <Pill active={includeHost} onClick={() => setIncludeHost(true)}>
+            Include host
+          </Pill>
+          <Pill active={!includeHost} onClick={() => setIncludeHost(false)}>
+            Exclude host
+          </Pill>
         </div>
       </Field>
 
@@ -2018,11 +2016,7 @@ function FormatView({
         </div>
       )}
 
-      <Actions
-        onBack={onBack}
-        onSave={() => saveMut.mutate()}
-        saving={saveMut.isPending}
-      />
+      <Actions onBack={onBack} onSave={() => saveMut.mutate()} saving={saveMut.isPending} />
     </div>
   );
 }
@@ -2065,9 +2059,16 @@ function AccessView({
   });
 
   const extras = extrasQ.data as any;
-  const clubs = (clubsQ.data ?? []) as Array<{ id: string; name: string; logo_url: string | null; role: string }>;
+  const clubs = (clubsQ.data ?? []) as Array<{
+    id: string;
+    name: string;
+    logo_url: string | null;
+    role: string;
+  }>;
 
-  const [visibility, setVisibility] = useState<"public" | "private" | "club" | "unlisted">("public");
+  const [visibility, setVisibility] = useState<"public" | "private" | "club" | "unlisted">(
+    "public",
+  );
   const [access, setAccess] = useState<"open" | "private">("open");
   const [gender, setGender] = useState<"any" | "male" | "female">("any");
   const [photographer, setPhotographer] = useState(false);
@@ -2082,7 +2083,6 @@ function AccessView({
   const [lastSavedFields, setLastSavedFields] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const qrInputRef = useRef<HTMLInputElement>(null);
-
 
   useEffect(() => {
     if (extras && !hydrated) {
@@ -2114,16 +2114,27 @@ function AccessView({
     setHydrated(false);
   };
 
-  const ACCEPTED_MIME = new Set(["image/png", "image/jpeg", "image/jpg", "image/heic", "image/heif", "image/webp"]);
+  const ACCEPTED_MIME = new Set([
+    "image/png",
+    "image/jpeg",
+    "image/jpg",
+    "image/heic",
+    "image/heif",
+    "image/webp",
+  ]);
   const MAX_QR_BYTES = 5 * 1024 * 1024;
 
   function humanizeError(e: any): string {
     const raw = String(e?.message ?? e ?? "").trim();
     console.error("[manage-session] humanizeError raw:", raw, e);
     if (!raw) return friendlyError(e).description;
-    if (/row-level security|violates row-level|permission denied|not authorized|Forbidden/i.test(raw)) {
-      if (/club/i.test(raw)) return "You don't have permission to post to that club (owner or admin required).";
-      if (/manual-payments|payment_qr|storage/i.test(raw)) return "Payment QR upload was rejected. Only images uploaded here are accepted.";
+    if (
+      /row-level security|violates row-level|permission denied|not authorized|Forbidden/i.test(raw)
+    ) {
+      if (/club/i.test(raw))
+        return "You don't have permission to post to that club (owner or admin required).";
+      if (/manual-payments|payment_qr|storage/i.test(raw))
+        return "Payment QR upload was rejected. Only images uploaded here are accepted.";
       return "You don't have permission to perform this action.";
     }
     // Only the following curated messages are safe to surface verbatim.
@@ -2136,7 +2147,6 @@ function AccessView({
     // Anything else — hide raw DB/server text behind friendly copy.
     return friendlyError(e).description;
   }
-
 
   async function uploadQr(file: File) {
     setQrError(null);
@@ -2254,11 +2264,20 @@ function AccessView({
       }
       const patch: Record<string, unknown> = {};
       const patchFields: string[] = [];
-      if ((extras?.gender ?? "any") !== gender) { patch.gender = gender; patchFields.push("gender"); }
-      if (!!extras?.photographer !== photographer) { patch.photographer = photographer; patchFields.push("photographer"); }
+      if ((extras?.gender ?? "any") !== gender) {
+        patch.gender = gender;
+        patchFields.push("gender");
+      }
+      if (!!extras?.photographer !== photographer) {
+        patch.photographer = photographer;
+        patchFields.push("photographer");
+      }
       const curRec = extras?.recurrence_rule ?? "";
       const nextRec = recurrence.trim();
-      if (curRec !== nextRec) { patch.recurrence_rule = nextRec === "" ? null : nextRec; patchFields.push("recurrence"); }
+      if (curRec !== nextRec) {
+        patch.recurrence_rule = nextRec === "" ? null : nextRec;
+        patchFields.push("recurrence");
+      }
       if (Object.keys(patch).length) {
         await editFn({ data: { session_id: session.id, patch: patch as any } });
         changed.push(...patchFields);
@@ -2290,7 +2309,6 @@ function AccessView({
     recurrence: "Recurrence",
     payment_qr: "Payment QR",
   };
-
 
   if (extrasQ.isLoading) {
     return (
@@ -2338,12 +2356,19 @@ function AccessView({
         </div>
       )}
       <Field label="Visibility" hint="Who can discover this session in feeds">
-
         <div className="grid grid-cols-2 gap-1.5">
-          <Pill active={visibility === "public"} onClick={() => setVisibility("public")}>Public</Pill>
-          <Pill active={visibility === "unlisted"} onClick={() => setVisibility("unlisted")}>Unlisted</Pill>
-          <Pill active={visibility === "club"} onClick={() => setVisibility("club")}>Club</Pill>
-          <Pill active={visibility === "private"} onClick={() => setVisibility("private")}>Private</Pill>
+          <Pill active={visibility === "public"} onClick={() => setVisibility("public")}>
+            Public
+          </Pill>
+          <Pill active={visibility === "unlisted"} onClick={() => setVisibility("unlisted")}>
+            Unlisted
+          </Pill>
+          <Pill active={visibility === "club"} onClick={() => setVisibility("club")}>
+            Club
+          </Pill>
+          <Pill active={visibility === "private"} onClick={() => setVisibility("private")}>
+            Private
+          </Pill>
         </div>
       </Field>
 
@@ -2356,7 +2381,8 @@ function AccessView({
             </div>
           ) : clubs.length === 0 ? (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-              You don't own or admin any clubs yet. Pick a different visibility, or create a club first.
+              You don't own or admin any clubs yet. Pick a different visibility, or create a club
+              first.
             </div>
           ) : (
             <div className="grid gap-1.5">
@@ -2387,25 +2413,45 @@ function AccessView({
         </Field>
       )}
 
-      <Field label="Access" hint="Open = anyone can join instantly · Private = host approves each request">
+      <Field
+        label="Access"
+        hint="Open = anyone can join instantly · Private = host approves each request"
+      >
         <div className="grid grid-cols-2 gap-1.5">
-          <Pill active={access === "open"} onClick={() => setAccess("open")}>Open</Pill>
-          <Pill active={access === "private"} onClick={() => setAccess("private")}>Private (approval)</Pill>
+          <Pill active={access === "open"} onClick={() => setAccess("open")}>
+            Open
+          </Pill>
+          <Pill active={access === "private"} onClick={() => setAccess("private")}>
+            Private (approval)
+          </Pill>
         </div>
       </Field>
 
       <Field label="Gender rule" hint="Applies to who may join">
         <div className="grid grid-cols-3 gap-1.5">
-          <Pill active={gender === "any"} onClick={() => setGender("any")}>Mixed</Pill>
-          <Pill active={gender === "male"} onClick={() => setGender("male")}>Men</Pill>
-          <Pill active={gender === "female"} onClick={() => setGender("female")}>Women</Pill>
+          <Pill active={gender === "any"} onClick={() => setGender("any")}>
+            Mixed
+          </Pill>
+          <Pill active={gender === "male"} onClick={() => setGender("male")}>
+            Men
+          </Pill>
+          <Pill active={gender === "female"} onClick={() => setGender("female")}>
+            Women
+          </Pill>
         </div>
       </Field>
 
-      <Field label="Photographer" hint={photographer ? "A photographer will cover the session" : "No photographer"}>
+      <Field
+        label="Photographer"
+        hint={photographer ? "A photographer will cover the session" : "No photographer"}
+      >
         <div className="grid grid-cols-2 gap-1.5">
-          <Pill active={photographer} onClick={() => setPhotographer(true)}>Yes</Pill>
-          <Pill active={!photographer} onClick={() => setPhotographer(false)}>No</Pill>
+          <Pill active={photographer} onClick={() => setPhotographer(true)}>
+            Yes
+          </Pill>
+          <Pill active={!photographer} onClick={() => setPhotographer(false)}>
+            No
+          </Pill>
         </div>
       </Field>
 
@@ -2469,7 +2515,11 @@ function AccessView({
                     disabled={qrBusy}
                     className="flex items-center gap-1 rounded-lg border border-border bg-card/60 px-2 py-1 text-[11px] font-semibold text-mist hover:text-pearl disabled:opacity-50"
                   >
-                    {qrBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
+                    {qrBusy ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Upload className="h-3 w-3" />
+                    )}
                     Replace
                   </button>
                   <button
@@ -2522,16 +2572,12 @@ function AccessView({
         <p className="mt-1 text-[10px] text-mist/70">PNG, JPG, HEIC, or WebP · up to 5&nbsp;MB</p>
       </Field>
 
-
       <p className="rounded-xl border border-border/60 bg-card/40 p-2.5 text-[11px] text-mist">
-        Fee &amp; currency edits live in <span className="text-pearl">Edit session</span> — server validates the amount before writing.
+        Fee &amp; currency edits live in <span className="text-pearl">Edit session</span> — server
+        validates the amount before writing.
       </p>
 
-      <Actions
-        onBack={onBack}
-        onSave={() => saveMut.mutate()}
-        saving={saveMut.isPending}
-      />
+      <Actions onBack={onBack} onSave={() => saveMut.mutate()} saving={saveMut.isPending} />
     </div>
   );
 }

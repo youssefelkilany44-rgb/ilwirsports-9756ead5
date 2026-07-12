@@ -10,17 +10,22 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Search, RefreshCw, Plus, Trash2, Wand2, Download, Copy, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  Loader2,
+  Search,
+  RefreshCw,
+  Plus,
+  Trash2,
+  Wand2,
+  Download,
+  Copy,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -53,8 +58,7 @@ import { Label } from "@/components/ui/label";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 export const Route = createFileRoute("/admin/ai-calls")({
-  beforeLoad: ({ location }) =>
-    requireAdminSession("/admin/ai-calls", location.pathname),
+  beforeLoad: ({ location }) => requireAdminSession("/admin/ai-calls", location.pathname),
   head: () => ({
     meta: [
       { title: "AI Confirm Calls · ILWIR Admin" },
@@ -97,13 +101,14 @@ function AiCallsAdminScreen() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6">
       <header className="space-y-1">
-        <h1 className="font-display text-2xl font-bold text-pearl">
-          AI Confirm Calls
-        </h1>
+        <h1 className="font-display text-2xl font-bold text-pearl">AI Confirm Calls</h1>
         <p className="text-sm text-mist">
           Global kill switch lives at{" "}
-          <a href="/admin/features" className="underline">/admin/features</a>{" "}
-          (the <span className="font-mono">ai_calls</span> flag). Test to yourself before enabling for hosts.
+          <a href="/admin/features" className="underline">
+            /admin/features
+          </a>{" "}
+          (the <span className="font-mono">ai_calls</span> flag). Test to yourself before enabling
+          for hosts.
         </p>
       </header>
       <AdminSurfaceGuide routePattern="/admin/ai-calls" />
@@ -140,9 +145,14 @@ function FlagStatusBanner() {
     refresh();
     // Live poll every 15s so admins see flag flips without reloading.
     const iv = setInterval(refresh, 15_000);
-    const onVis = () => { if (document.visibilityState === "visible") refresh(); };
+    const onVis = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
     document.addEventListener("visibilitychange", onVis);
-    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", onVis); };
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener("visibilitychange", onVis);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -185,9 +195,7 @@ function FlagStatusBanner() {
               ? "Hosts can trigger AI calls; the T-30m cron will place calls for enabled sessions."
               : "Host panel is hidden and the T-30m cron branch is being skipped."}{" "}
             <span className="font-mono">{state.cron_branch}</span>
-            {state.updated_at && (
-              <> · updated {new Date(state.updated_at).toLocaleString()}</>
-            )}
+            {state.updated_at && <> · updated {new Date(state.updated_at).toLocaleString()}</>}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -274,7 +282,8 @@ function AiCallHistoryPanel() {
       if (filter !== "all" && r.kind !== filter) return false;
       if (outcome !== "any" && (r.status ?? "calling") !== outcome) return false;
       if (!needle) return true;
-      const hay = `${r.subject} ${r.detail} ${r.bland_call_id ?? ""} ${r.status ?? ""} ${r.answer ?? ""}`.toLowerCase();
+      const hay =
+        `${r.subject} ${r.detail} ${r.bland_call_id ?? ""} ${r.status ?? ""} ${r.answer ?? ""}`.toLowerCase();
       return hay.includes(needle);
     });
   }, [rows, filter, outcome, q]);
@@ -287,12 +296,18 @@ function AiCallHistoryPanel() {
             <CardTitle>Recent AI call history</CardTitle>
             <CardDescription>
               Last 100 rows across placed, skipped, and self-test calls — auto-refreshes every 20s.
-              Filter by kind / outcome / Bland ID, then click any row for the full payload + script + transcript.
+              Filter by kind / outcome / Bland ID, then click any row for the full payload + script
+              + transcript.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
-              {loading ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <RefreshCw className="mr-1 h-3 w-3" />} Refresh
+              {loading ? (
+                <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+              ) : (
+                <RefreshCw className="mr-1 h-3 w-3" />
+              )}{" "}
+              Refresh
             </Button>
           </div>
         </div>
@@ -305,7 +320,9 @@ function AiCallHistoryPanel() {
             onChange={(e) => setQ(e.target.value)}
           />
           <Select value={filter} onValueChange={(v: any) => setFilter(v)}>
-            <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All calls</SelectItem>
               <SelectItem value="session">Session only</SelectItem>
@@ -313,10 +330,14 @@ function AiCallHistoryPanel() {
             </SelectContent>
           </Select>
           <Select value={outcome} onValueChange={setOutcome}>
-            <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               {HISTORY_OUTCOMES.map((o) => (
-                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -356,7 +377,10 @@ function AiCallHistoryPanel() {
                     tabIndex={0}
                     onClick={() => setDetail(r)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetail(r); }
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setDetail(r);
+                      }
                     }}
                     aria-label={`Open details for ${r.subject}`}
                   >
@@ -364,9 +388,7 @@ function AiCallHistoryPanel() {
                       {new Date(r.created_at).toLocaleString()}
                     </td>
                     <td className="px-2 py-2">
-                      <Badge variant={r.kind === "test" ? "outline" : "secondary"}>
-                        {r.kind}
-                      </Badge>
+                      <Badge variant={r.kind === "test" ? "outline" : "secondary"}>{r.kind}</Badge>
                     </td>
                     <td className="px-2 py-2 text-pearl">{r.subject}</td>
                     <td className="px-2 py-2">
@@ -394,7 +416,11 @@ function AiCallHistoryPanel() {
           </div>
         )}
       </CardContent>
-      <HistoryDetailDialog row={detail} scriptTemplate={scriptTemplate} onClose={() => setDetail(null)} />
+      <HistoryDetailDialog
+        row={detail}
+        scriptTemplate={scriptTemplate}
+        onClose={() => setDetail(null)}
+      />
     </Card>
   );
 }
@@ -424,12 +450,19 @@ function HistoryDetailDialog({
       <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            {row ? <Badge variant={row.kind === "test" ? "outline" : "secondary"}>{row.kind}</Badge> : null}
+            {row ? (
+              <Badge variant={row.kind === "test" ? "outline" : "secondary"}>{row.kind}</Badge>
+            ) : null}
             <span>{row?.subject ?? "Call detail"}</span>
           </DialogTitle>
           <DialogDescription>
             {row ? new Date(row.created_at).toLocaleString() : ""}
-            {row?.bland_call_id ? <> · <span className="font-mono">{row.bland_call_id}</span></> : null}
+            {row?.bland_call_id ? (
+              <>
+                {" "}
+                · <span className="font-mono">{row.bland_call_id}</span>
+              </>
+            ) : null}
           </DialogDescription>
         </DialogHeader>
         {row && (
@@ -437,7 +470,9 @@ function HistoryDetailDialog({
             <div className="flex flex-wrap gap-2">
               <Badge>Status: {row.status ?? "—"}</Badge>
               {row.answer ? <Badge>Answer: {row.answer}</Badge> : null}
-              {row.raw?.duration_seconds != null ? <Badge>Duration: {row.raw.duration_seconds}s</Badge> : null}
+              {row.raw?.duration_seconds != null ? (
+                <Badge>Duration: {row.raw.duration_seconds}s</Badge>
+              ) : null}
               {row.raw?.try_number ? <Badge>Try: {row.raw.try_number}/3</Badge> : null}
             </div>
             {summary && (
@@ -491,8 +526,6 @@ function HistoryDetailDialog({
     </Dialog>
   );
 }
-
-
 
 /* ─────────── Config panel (voice + script + marketing line) ─────────── */
 
@@ -554,8 +587,8 @@ function AiCallConfigPanel() {
           <Wand2 className="h-4 w-4" /> AI Call settings
         </CardTitle>
         <CardDescription>
-          Voice, confirmation script and optional marketing line. One source of truth
-          for both self-test calls and production reminders. Placeholders:
+          Voice, confirmation script and optional marketing line. One source of truth for both
+          self-test calls and production reminders. Placeholders:
           <span className="font-mono"> {"{playerName} {sport} {time} {venue}"}</span>
         </CardDescription>
       </CardHeader>
@@ -569,10 +602,14 @@ function AiCallConfigPanel() {
             <div className="grid gap-2 md:grid-cols-[220px_1fr]">
               <Label>Voice</Label>
               <Select value={voice} onValueChange={setVoice}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   {VOICE_OPTIONS.map((v) => (
-                    <SelectItem key={v.value} value={v.value}>{v.label}</SelectItem>
+                    <SelectItem key={v.value} value={v.value}>
+                      {v.label}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -646,7 +683,9 @@ function ScriptPreviewBlock({ config }: { config: AiCallConfig }) {
     try {
       const rendered = previewCallScript(config, PREVIEW_PLACEHOLDERS);
       setPreview({ raw: config.script_template, rendered });
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
   }, [config.script_template, config.voice, config.marketing_enabled, config.marketing_line]);
 
   const copy = async () => {
@@ -693,8 +732,6 @@ function ScriptPreviewBlock({ config }: { config: AiCallConfig }) {
   );
 }
 
-
-
 function AiCallTestPanel() {
   const place = useServerFn(placeAdminTestCall);
   const load = useServerFn(getAdminTestCall);
@@ -711,14 +748,18 @@ function AiCallTestPanel() {
   const [polling, setPolling] = useState(false);
 
   useEffect(() => {
-    cfgLoad().then((cfg: any) => setVoice(cfg.voice)).catch(() => {});
+    cfgLoad()
+      .then((cfg: any) => setVoice(cfg.voice))
+      .catch(() => {});
     // Prefill phone via get_my_phone.
     (async () => {
       try {
         const mod = await import("@/integrations/supabase/client");
         const { data } = await mod.supabase.rpc("get_my_phone");
         if (data && typeof data === "string") setPhone(data);
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     })();
   }, [cfgLoad]);
 
@@ -729,13 +770,24 @@ function AiCallTestPanel() {
       try {
         const r = await load({ data: { test_id: testId } });
         setResult(r);
-        if (r && (r.status === "answered" || r.status === "voicemail" || r.status === "no_answer" || r.status === "failed")) {
+        if (
+          r &&
+          (r.status === "answered" ||
+            r.status === "voicemail" ||
+            r.status === "no_answer" ||
+            r.status === "failed")
+        ) {
           clearInterval(iv);
           setPolling(false);
         }
-      } catch { /* keep polling */ }
+      } catch {
+        /* keep polling */
+      }
     }, 4000);
-    return () => { clearInterval(iv); setPolling(false); };
+    return () => {
+      clearInterval(iv);
+      setPolling(false);
+    };
   }, [testId, load]);
 
   const onPlace = async () => {
@@ -762,8 +814,8 @@ function AiCallTestPanel() {
           <PhoneIconWrap /> Test call (to yourself)
         </CardTitle>
         <CardDescription>
-          Places a REAL Bland call using the production script + selected voice.
-          Test mode isolates the outcome — no session RSVP is ever touched. Capped at 5 tests / 24h per admin.
+          Places a REAL Bland call using the production script + selected voice. Test mode isolates
+          the outcome — no session RSVP is ever touched. Capped at 5 tests / 24h per admin.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -775,10 +827,14 @@ function AiCallTestPanel() {
           <div>
             <Label>Voice override</Label>
             <Select value={voice} onValueChange={setVoice}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 {VOICE_OPTIONS.map((v) => (
-                  <SelectItem key={v.value} value={v.value}>{v.label}</SelectItem>
+                  <SelectItem key={v.value} value={v.value}>
+                    {v.label}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -812,7 +868,9 @@ function AiCallTestPanel() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge>Status: {result?.status ?? "calling"}</Badge>
               {result?.answer && <Badge>Answer: {result.answer}</Badge>}
-              {result?.duration_seconds != null && <Badge>Duration: {result.duration_seconds}s</Badge>}
+              {result?.duration_seconds != null && (
+                <Badge>Duration: {result.duration_seconds}s</Badge>
+              )}
               {(result?.bland_call_id || testId) && (
                 <span className="font-mono text-[11px] text-mist">
                   bland: {result?.bland_call_id ?? "—"} · test: {testId ?? "—"}
@@ -820,9 +878,7 @@ function AiCallTestPanel() {
               )}
               {polling && <span className="text-[11px] text-mist">Polling for outcome…</span>}
             </div>
-            {result?.summary && (
-              <p className="mt-2 text-[12px] text-pearl">{result.summary}</p>
-            )}
+            {result?.summary && <p className="mt-2 text-[12px] text-pearl">{result.summary}</p>}
             {result?.transcript && (
               <pre className="mt-2 max-h-64 overflow-auto rounded bg-onyx/60 p-2 text-[11px] text-mist">
                 {result.transcript}
@@ -842,7 +898,11 @@ function AiCallTestPanel() {
 }
 
 function PhoneIconWrap() {
-  return <span aria-hidden><Wand2 className="h-4 w-4" /></span>;
+  return (
+    <span aria-hidden>
+      <Wand2 className="h-4 w-4" />
+    </span>
+  );
 }
 
 function TestExportButtons({ result, testId }: { result: any; testId: string | null }) {
@@ -884,15 +944,27 @@ function TestExportButtons({ result, testId }: { result: any; testId: string | n
     <div className="mt-3 space-y-2">
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onClick={() => run("json")} disabled={busy !== null}>
-          {busy === "json" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Download className="mr-1 h-3 w-3" />}
+          {busy === "json" ? (
+            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+          ) : (
+            <Download className="mr-1 h-3 w-3" />
+          )}
           Download JSON
         </Button>
         <Button variant="outline" size="sm" onClick={() => run("txt")} disabled={busy !== null}>
-          {busy === "txt" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Download className="mr-1 h-3 w-3" />}
+          {busy === "txt" ? (
+            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+          ) : (
+            <Download className="mr-1 h-3 w-3" />
+          )}
           Download transcript (.txt)
         </Button>
         <Button variant="outline" size="sm" onClick={copy} disabled={busy !== null}>
-          {busy === "copy" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Copy className="mr-1 h-3 w-3" />}
+          {busy === "copy" ? (
+            <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+          ) : (
+            <Copy className="mr-1 h-3 w-3" />
+          )}
           Copy transcript
         </Button>
       </div>
@@ -905,11 +977,7 @@ function TestExportButtons({ result, testId }: { result: any; testId: string | n
   );
 }
 
-function downloadTestArtifact(
-  result: any,
-  testId: string | null,
-  kind: "json" | "txt",
-) {
+function downloadTestArtifact(result: any, testId: string | null, kind: "json" | "txt") {
   if (!result) {
     throw new Error("Nothing to export yet — wait for Bland to return the transcript.");
   }
@@ -963,7 +1031,6 @@ function downloadTestArtifact(
   URL.revokeObjectURL(url);
   toast.success(`Downloaded ${fname}`);
 }
-
 
 /* ───────────────────────── Audit panel ───────────────────────── */
 
@@ -1026,9 +1093,19 @@ function AuditPanel() {
 
   const rowsToCsv = (data: AuditRow[]) => {
     const headers = [
-      "created_at", "action", "actor_id", "actor_email", "actor_name",
-      "session_id", "user_id", "bland_call_id", "status", "answer",
-      "try_number", "error", "metadata_json",
+      "created_at",
+      "action",
+      "actor_id",
+      "actor_email",
+      "actor_name",
+      "session_id",
+      "user_id",
+      "bland_call_id",
+      "status",
+      "answer",
+      "try_number",
+      "error",
+      "metadata_json",
     ];
     const esc = (v: any) => {
       if (v === null || v === undefined) return "";
@@ -1038,18 +1115,25 @@ function AuditPanel() {
     const lines = [headers.join(",")];
     for (const r of data) {
       const m = r.metadata ?? {};
-      lines.push([
-        r.created_at, r.action, r.actor_id ?? "", r.actor_email ?? "",
-        r.actor?.display_name ?? "",
-        (m.session_id as string) ?? r.resource_id ?? "",
-        (m.user_id as string) ?? "",
-        (m.bland_call_id as string) ?? "",
-        (m.status as string) ?? "",
-        (m.answer as string) ?? "",
-        m.try_number ?? "",
-        m.error ?? "",
-        JSON.stringify(m),
-      ].map(esc).join(","));
+      lines.push(
+        [
+          r.created_at,
+          r.action,
+          r.actor_id ?? "",
+          r.actor_email ?? "",
+          r.actor?.display_name ?? "",
+          (m.session_id as string) ?? r.resource_id ?? "",
+          (m.user_id as string) ?? "",
+          (m.bland_call_id as string) ?? "",
+          (m.status as string) ?? "",
+          (m.answer as string) ?? "",
+          m.try_number ?? "",
+          m.error ?? "",
+          JSON.stringify(m),
+        ]
+          .map(esc)
+          .join(","),
+      );
     }
     return lines.join("\n");
   };
@@ -1098,7 +1182,6 @@ function AuditPanel() {
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-
   return (
     <Card>
       <CardHeader>
@@ -1119,7 +1202,6 @@ function AuditPanel() {
             onKeyDown={(e) => {
               if (e.key === "Enter") applyFilters();
             }}
-
           />
           <Input
             placeholder="Session ID (UUID)"
@@ -1196,7 +1278,11 @@ function AuditPanel() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={applyFilters} disabled={loading}>
-            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+            {loading ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="mr-2 h-4 w-4" />
+            )}
             Apply filters
           </Button>
           <Button
@@ -1219,7 +1305,11 @@ function AuditPanel() {
             Reset
           </Button>
           <Button variant="outline" onClick={exportAllCsv} disabled={exporting || total === 0}>
-            {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+            {exporting ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="mr-2 h-4 w-4" />
+            )}
             Export all matching ({total})
           </Button>
           <div className="ml-auto flex items-center gap-2 text-xs text-mist">
@@ -1255,7 +1345,6 @@ function AuditPanel() {
             </Button>
           </div>
         </div>
-
 
         {error && (
           <p role="alert" className="rounded-md bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
@@ -1320,10 +1409,18 @@ function AuditPanel() {
                     </td>
                     <td className="px-3 py-2 text-mist">
                       {answer && <span className="mr-2 text-pearl">answer: {answer}</span>}
-                      {meta.try_number ? <span className="mr-2">try {meta.try_number}/3</span> : null}
-                      {meta.error ? <span className="mr-2 text-rose-300">err: {String(meta.error).slice(0, 80)}</span> : null}
+                      {meta.try_number ? (
+                        <span className="mr-2">try {meta.try_number}/3</span>
+                      ) : null}
+                      {meta.error ? (
+                        <span className="mr-2 text-rose-300">
+                          err: {String(meta.error).slice(0, 80)}
+                        </span>
+                      ) : null}
                       {blandId ? (
-                        <span className="font-mono text-[10px] text-mist/70">bland:{blandId.slice(0, 10)}</span>
+                        <span className="font-mono text-[10px] text-mist/70">
+                          bland:{blandId.slice(0, 10)}
+                        </span>
                       ) : null}
                     </td>
                   </tr>
@@ -1338,13 +1435,7 @@ function AuditPanel() {
   );
 }
 
-function AuditDetailDialog({
-  row,
-  onClose,
-}: {
-  row: AuditRow | null;
-  onClose: () => void;
-}) {
+function AuditDetailDialog({ row, onClose }: { row: AuditRow | null; onClose: () => void }) {
   const meta = row?.metadata ?? {};
   const json = row ? JSON.stringify(row.metadata ?? {}, null, 2) : "";
   const copyJson = async () => {
@@ -1360,7 +1451,9 @@ function AuditDetailDialog({
       <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            {row ? <ActionBadge action={row.action} status={(meta.status as string) ?? null} /> : null}
+            {row ? (
+              <ActionBadge action={row.action} status={(meta.status as string) ?? null} />
+            ) : null}
             <span>Audit event</span>
           </DialogTitle>
           <DialogDescription>
@@ -1386,13 +1479,13 @@ function AuditDetailDialog({
                   {(meta.bland_call_id as string) ?? "—"}
                 </code>
               </DT>
-              <DT label="Try">
-                {meta.try_number ? `${meta.try_number} / 3` : "—"}
-              </DT>
+              <DT label="Try">{meta.try_number ? `${meta.try_number} / 3` : "—"}</DT>
               <DT label="Retry scheduled">{meta.retry_scheduled ? "yes" : "no"}</DT>
               <DT label="Webhook status">{(meta.status as string) ?? "—"}</DT>
               <DT label="Answer">{(meta.answer as string) ?? "—"}</DT>
-              <DT label="Skip reason">{(meta.skip_reason as string) ?? (meta.reason as string) ?? "—"}</DT>
+              <DT label="Skip reason">
+                {(meta.skip_reason as string) ?? (meta.reason as string) ?? "—"}
+              </DT>
             </dl>
             {meta.error ? (
               <p className="rounded-md bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
@@ -1401,9 +1494,7 @@ function AuditDetailDialog({
             ) : null}
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-[10px] uppercase tracking-wide text-mist">
-                  Full metadata
-                </span>
+                <span className="text-[10px] uppercase tracking-wide text-mist">Full metadata</span>
                 <Button size="sm" variant="ghost" onClick={copyJson}>
                   <Copy className="mr-1 h-3 w-3" /> Copy JSON
                 </Button>
@@ -1438,7 +1529,9 @@ function ActionBadge({ action, status }: { action: string; status: string | null
     "ai_call.toggle": "bg-pearl/10 text-pearl",
   };
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${map[action] ?? "bg-pearl/10 text-pearl"}`}>
+    <span
+      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${map[action] ?? "bg-pearl/10 text-pearl"}`}
+    >
       {action.replace("ai_call.", "")}
       {status ? ` · ${status}` : ""}
     </span>
@@ -1490,7 +1583,9 @@ function SimulatePanel() {
         data: { players, already_placed_in_session: placedAlready, host_has_pro: hasPro },
       });
       setResult(res);
-      toast.success(`Dry-run: ${res.summary.will_call} would call · ${res.summary.will_skip} would skip`);
+      toast.success(
+        `Dry-run: ${res.summary.will_call} would call · ${res.summary.will_skip} would skip`,
+      );
     } catch (e: any) {
       toast.error(e?.message ?? "Simulation failed");
     } finally {
@@ -1509,8 +1604,8 @@ function SimulatePanel() {
           <Wand2 className="h-4 w-4" /> Simulate pending players
         </CardTitle>
         <CardDescription>
-          Dry-run only — projects what would happen if these players hit the AI confirm
-          pipeline. No Bland calls placed, no RSVP changes.
+          Dry-run only — projects what would happen if these players hit the AI confirm pipeline. No
+          Bland calls placed, no RSVP changes.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -1527,11 +1622,7 @@ function SimulatePanel() {
             />
           </label>
           <label className="flex items-center gap-2 text-sm text-mist">
-            <input
-              type="checkbox"
-              checked={hasPro}
-              onChange={(e) => setHasPro(e.target.checked)}
-            />
+            <input type="checkbox" checked={hasPro} onChange={(e) => setHasPro(e.target.checked)} />
             Host has Pro+ (or trial)
           </label>
         </div>
@@ -1587,7 +1678,9 @@ function SimulatePanel() {
                 min={0}
                 max={3}
                 value={p.prior_tries}
-                onChange={(e) => update(i, { prior_tries: Math.max(0, Number(e.target.value) || 0) })}
+                onChange={(e) =>
+                  update(i, { prior_tries: Math.max(0, Number(e.target.value) || 0) })
+                }
                 aria-label="prior tries"
               />
               <Button
@@ -1621,8 +1714,8 @@ function SimulatePanel() {
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-mist">
                 <strong className="text-pearl">{result.summary.will_call}</strong> would call ·{" "}
-                <strong className="text-pearl">{result.summary.will_skip}</strong> would skip · session
-                usage after:{" "}
+                <strong className="text-pearl">{result.summary.will_skip}</strong> would skip ·
+                session usage after:{" "}
                 <strong className="text-pearl">
                   {result.summary.session_used_after}/{result.summary.session_cap}
                 </strong>
@@ -1648,9 +1741,7 @@ function SimulatePanel() {
                     decisions: result.decisions.map((d: any, i: number) => ({
                       ...d,
                       bland_call_id:
-                        d.decision.action === "call"
-                          ? `sim_call_${sessionId}_${i}`
-                          : null,
+                        d.decision.action === "call" ? `sim_call_${sessionId}_${i}` : null,
                     })),
                   };
                   const text = JSON.stringify(diag, null, 2);
@@ -1674,7 +1765,10 @@ function SimulatePanel() {
             </div>
             <ul className="space-y-1 text-xs">
               {result.decisions.map((d: any, i: number) => (
-                <li key={i} className="flex flex-wrap items-center gap-2 rounded-md bg-pearl/[0.02] px-2 py-1.5">
+                <li
+                  key={i}
+                  className="flex flex-wrap items-center gap-2 rounded-md bg-pearl/[0.02] px-2 py-1.5"
+                >
                   <span className="font-semibold text-pearl">{d.player}</span>
                   {d.decision.action === "call" ? (
                     <>
@@ -1686,7 +1780,9 @@ function SimulatePanel() {
                     <>
                       <Badge variant="secondary">SKIP</Badge>
                       <span className="text-rose-200">{d.decision.reason}</span>
-                      {d.decision.detail ? <span className="text-mist">— {d.decision.detail}</span> : null}
+                      {d.decision.detail ? (
+                        <span className="text-mist">— {d.decision.detail}</span>
+                      ) : null}
                     </>
                   )}
                   <span className="ml-auto text-[10px] text-mist">→ rsvp: {d.projected_rsvp}</span>
@@ -1695,7 +1791,6 @@ function SimulatePanel() {
             </ul>
           </div>
         ) : null}
-
       </CardContent>
     </Card>
   );

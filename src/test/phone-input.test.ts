@@ -23,16 +23,16 @@ describe("normalizePhoneInput", () => {
 describe("isValidE164Phone / PHONE_E164_RE", () => {
   it("accepts real E.164 numbers from many countries", () => {
     const valid = [
-      "+60123456789",   // Malaysia
-      "+6591234567",    // Singapore
-      "+14155552671",   // United States
-      "+442079460958",  // United Kingdom
-      "+61412345678",   // Australia
-      "+819012345678",  // Japan
-      "+971501234567",  // UAE
-      "+919876543210",  // India
+      "+60123456789", // Malaysia
+      "+6591234567", // Singapore
+      "+14155552671", // United States
+      "+442079460958", // United Kingdom
+      "+61412345678", // Australia
+      "+819012345678", // Japan
+      "+971501234567", // UAE
+      "+919876543210", // India
       "+8613912345678", // China
-      "+491512345678",  // Germany
+      "+491512345678", // Germany
     ];
     for (const n of valid) {
       expect(isValidE164Phone(n), `${n} should be valid`).toBe(true);
@@ -42,14 +42,14 @@ describe("isValidE164Phone / PHONE_E164_RE", () => {
 
   it("rejects malformed or out-of-range numbers", () => {
     const invalid = [
-      "",              // empty
-      "123456",        // no '+' and too short
-      "+0123456789",   // country code cannot start with 0
-      "+1",            // too short
+      "", // empty
+      "123456", // no '+' and too short
+      "+0123456789", // country code cannot start with 0
+      "+1", // too short
       "+1234567890123456", // too long (>15 digits)
-      "+44 20 7946 0958",  // spaces not allowed post-normalize
-      "+1-415-555-2671",   // dashes not allowed post-normalize
-      "notaphone",     // letters
+      "+44 20 7946 0958", // spaces not allowed post-normalize
+      "+1-415-555-2671", // dashes not allowed post-normalize
+      "notaphone", // letters
       "++60123456789", // double plus
     ];
     for (const n of invalid) {

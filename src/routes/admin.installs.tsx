@@ -43,9 +43,8 @@ function InstallAnalyticsPage() {
     if (!events) return null;
     const by = (key: string) => events.filter((e) => e.event === key).length;
     const byPlatform = (platform: string) =>
-      events.filter(
-        (e) => e.event === "installed" && (e.platform || "").toLowerCase() === platform,
-      ).length;
+      events.filter((e) => e.event === "installed" && (e.platform || "").toLowerCase() === platform)
+        .length;
     const shown = by("prompt_shown");
     const accepted = by("accepted") + by("installed");
     const dismissed = by("dismissed");
@@ -60,8 +59,7 @@ function InstallAnalyticsPage() {
       ios: byPlatform("ios"),
       desktop: byPlatform("desktop") + byPlatform("windows") + byPlatform("macos"),
       conversionRate: shown > 0 ? Math.round((accepted / shown) * 100) : 0,
-      updateAcceptanceRate:
-        updateShown > 0 ? Math.round((updateAccepted / updateShown) * 100) : 0,
+      updateAcceptanceRate: updateShown > 0 ? Math.round((updateAccepted / updateShown) * 100) : 0,
     };
   }, [events]);
 

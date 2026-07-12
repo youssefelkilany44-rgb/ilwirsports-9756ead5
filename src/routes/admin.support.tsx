@@ -80,12 +80,15 @@ function AdminSupportPage() {
 
   return (
     <div className="relative min-h-dvh bg-background pb-10">
-      <div className="px-5 pt-5"><AdminSurfaceGuide routePattern="/admin/support" /></div>
+      <div className="px-5 pt-5">
+        <AdminSurfaceGuide routePattern="/admin/support" />
+      </div>
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
-
         <BackButton fallbackTo="/chats" />
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Admin</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+            Admin
+          </p>
           <h1 className="font-display text-2xl font-bold text-pearl">Support inbox</h1>
         </div>
       </header>
@@ -96,7 +99,9 @@ function AdminSupportPage() {
             <Inbox className="h-3.5 w-3.5" /> Threads ({threads.length})
           </div>
           {loading ? (
-            <div className="grid place-items-center py-8"><Loader2 className="h-4 w-4 animate-spin text-emerald-glow" /></div>
+            <div className="grid place-items-center py-8">
+              <Loader2 className="h-4 w-4 animate-spin text-emerald-glow" />
+            </div>
           ) : threads.length === 0 ? (
             <p className="px-3 py-6 text-sm text-mist">No support threads yet.</p>
           ) : (
@@ -106,12 +111,16 @@ function AdminSupportPage() {
                   <button
                     onClick={() => setSelected(t.id)}
                     className={`flex w-full items-center justify-between gap-2 border-b border-border/40 px-3 py-2 text-left text-sm transition ${
-                      selected === t.id ? "bg-emerald-glow/10 text-pearl" : "text-mist hover:bg-card/60 hover:text-pearl"
+                      selected === t.id
+                        ? "bg-emerald-glow/10 text-pearl"
+                        : "text-mist hover:bg-card/60 hover:text-pearl"
                     }`}
                   >
                     <div className="min-w-0">
                       <p className="truncate font-medium">User {t.user_id.slice(0, 8)}</p>
-                      <p className="text-[11px] text-mist">{new Date(t.last_message_at).toLocaleString()}</p>
+                      <p className="text-[11px] text-mist">
+                        {new Date(t.last_message_at).toLocaleString()}
+                      </p>
                     </div>
                     {t.admin_unread_count > 0 && (
                       <span className="rounded-full bg-emerald-glow px-2 py-0.5 text-[10px] font-bold text-black">

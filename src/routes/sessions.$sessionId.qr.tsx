@@ -18,10 +18,7 @@ export const Route = createFileRoute("/sessions/$sessionId/qr")({
     });
   },
   head: () => ({
-    meta: [
-      { title: "Check-in QR · ILWIR" },
-      { name: "robots", content: "noindex,nofollow" },
-    ],
+    meta: [{ title: "Check-in QR · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   component: () => null,
 });

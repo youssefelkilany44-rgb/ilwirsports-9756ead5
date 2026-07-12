@@ -19,7 +19,11 @@ export type IlwirPillarQuote = {
 /** Pillar-tagged pool. 2–4 lines per pillar. Locker-room voice. */
 export const ILWIR_PILLAR_QUOTES: ReadonlyArray<IlwirPillarQuote> = [
   // Iman
-  { pillar: "Iman", line: "Play like it counts — because it does.", sub: "Every rep is witnessed." },
+  {
+    pillar: "Iman",
+    line: "Play like it counts — because it does.",
+    sub: "Every rep is witnessed.",
+  },
   { pillar: "Iman", line: "Belief on the whistle. Belief on the buzzer." },
   { pillar: "Iman", line: "Bigger than the scoreboard.", sub: "Play with purpose." },
 
@@ -73,7 +77,10 @@ export function pickIlwirPillarQuote(
   if (lastPillar && pool[i]!.pillar === lastPillar) {
     for (let step = 1; step < n; step++) {
       const j = (i + step) % n;
-      if (pool[j]!.pillar !== lastPillar) { i = j; break; }
+      if (pool[j]!.pillar !== lastPillar) {
+        i = j;
+        break;
+      }
     }
   }
   return pool[i]!;

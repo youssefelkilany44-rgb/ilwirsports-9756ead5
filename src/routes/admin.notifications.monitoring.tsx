@@ -3,9 +3,17 @@ import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Activity, AlertTriangle, ChevronLeft, Download, ArrowUpDown } from "lucide-react";
-import { listMonitoring, listRecentFailures, cancelCampaign, logMonitoringExport } from "@/lib/campaigns.functions";
+import {
+  listMonitoring,
+  listRecentFailures,
+  cancelCampaign,
+  logMonitoringExport,
+} from "@/lib/campaigns.functions";
 import { sendTestNotificationToSelf } from "@/lib/admin-notif-test.functions";
-import { listNotificationEvents, listEventNotifications } from "@/lib/notification-events.functions";
+import {
+  listNotificationEvents,
+  listEventNotifications,
+} from "@/lib/notification-events.functions";
 import { getFcmStatus } from "@/lib/fcm.functions";
 import { toast } from "sonner";
 
@@ -144,9 +152,10 @@ function FcmServiceAccountPanel({ status }: { status: FcmStatus | undefined }) {
   if (!status) return null;
   const healthy = status.serviceAccount;
   const code = status.serviceAccountErrorCode ?? "";
-  const hint = code && SA_ERROR_HINTS[code]
-    ? SA_ERROR_HINTS[code]
-    : "Inspect server logs for [fcm.server] entries and verify all FIREBASE_* secrets are present.";
+  const hint =
+    code && SA_ERROR_HINTS[code]
+      ? SA_ERROR_HINTS[code]
+      : "Inspect server logs for [fcm.server] entries and verify all FIREBASE_* secrets are present.";
 
   return (
     <section
@@ -354,11 +363,16 @@ function MonitoringPage() {
     <div className="mx-auto max-w-6xl space-y-6 p-6 pb-24">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link to={"/admin/notifications" as never} className="text-emerald-200/60 hover:text-emerald-200">
+          <Link
+            to={"/admin/notifications" as never}
+            className="text-emerald-200/60 hover:text-emerald-200"
+          >
             <ChevronLeft className="h-5 w-5" />
           </Link>
           <div>
-            <h1 className="font-display text-2xl font-black text-emerald-50">Delivery Monitoring</h1>
+            <h1 className="font-display text-2xl font-black text-emerald-50">
+              Delivery Monitoring
+            </h1>
             <p className="text-sm text-emerald-100/60">
               Live campaign performance · {rows.length} of {allRows.length} campaigns shown
             </p>
@@ -545,14 +559,30 @@ function MonitoringPage() {
         <table className="w-full text-left text-sm">
           <thead className="bg-emerald-500/5 text-xs uppercase tracking-wider text-emerald-200/60">
             <tr>
-              <th className="px-3 py-2"><SortHeader k="title" label="Campaign" /></th>
-              <th className="px-3 py-2"><SortHeader k="status" label="Status" /></th>
-              <th className="px-3 py-2"><SortHeader k="sent_count" label="Sent" /></th>
-              <th className="px-3 py-2"><SortHeader k="delivered_count" label="Delivered" /></th>
-              <th className="px-3 py-2"><SortHeader k="opened_count" label="Opened" /></th>
-              <th className="px-3 py-2"><SortHeader k="clicked_count" label="Clicked" /></th>
-              <th className="px-3 py-2"><SortHeader k="failed_count" label="Failed" /></th>
-              <th className="px-3 py-2"><SortHeader k="ctr" label="CTR" /></th>
+              <th className="px-3 py-2">
+                <SortHeader k="title" label="Campaign" />
+              </th>
+              <th className="px-3 py-2">
+                <SortHeader k="status" label="Status" />
+              </th>
+              <th className="px-3 py-2">
+                <SortHeader k="sent_count" label="Sent" />
+              </th>
+              <th className="px-3 py-2">
+                <SortHeader k="delivered_count" label="Delivered" />
+              </th>
+              <th className="px-3 py-2">
+                <SortHeader k="opened_count" label="Opened" />
+              </th>
+              <th className="px-3 py-2">
+                <SortHeader k="clicked_count" label="Clicked" />
+              </th>
+              <th className="px-3 py-2">
+                <SortHeader k="failed_count" label="Failed" />
+              </th>
+              <th className="px-3 py-2">
+                <SortHeader k="ctr" label="CTR" />
+              </th>
               <th className="px-3 py-2"></th>
             </tr>
           </thead>
@@ -615,7 +645,12 @@ function MonitoringPage() {
         </div>
         <ul className="mt-3 space-y-1 text-xs text-rose-100/70">
           {(failures?.rows ?? []).map((f) => {
-            const row = f as { id: string; title: string | null; category: string | null; delivered_at: string };
+            const row = f as {
+              id: string;
+              title: string | null;
+              category: string | null;
+              delivered_at: string;
+            };
             return (
               <li key={row.id} className="font-mono">
                 {new Date(row.delivered_at).toLocaleString()} · {row.category ?? "?"} · {row.title}
@@ -646,10 +681,7 @@ function NotificationEventsDoc() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  const categories = useMemo(
-    () => Array.from(new Set(rows.map((r) => r.category))).sort(),
-    [rows],
-  );
+  const categories = useMemo(() => Array.from(new Set(rows.map((r) => r.category))).sort(), [rows]);
   const filtered = rows.filter(
     (r) =>
       (categoryFilter === "all" || r.category === categoryFilter) &&
@@ -667,7 +699,15 @@ function NotificationEventsDoc() {
     <section className="rounded-2xl border border-emerald-500/15 bg-[#04140a] p-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-emerald-50">Notification Events <Link to={"/admin/notifications/hitpay-simulator" as never} className="ml-2 rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-200 hover:bg-emerald-500/25">HitPay simulator →</Link></h2>
+          <h2 className="text-sm font-semibold text-emerald-50">
+            Notification Events{" "}
+            <Link
+              to={"/admin/notifications/hitpay-simulator" as never}
+              className="ml-2 rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-200 hover:bg-emerald-500/25"
+            >
+              HitPay simulator →
+            </Link>
+          </h2>
           <p className="text-xs text-emerald-200/60">
             Registry of every transactional event the app can fire. Click a row to inspect recent
             <code className="mx-1 rounded bg-black/30 px-1">notification_history</code> deliveries.
@@ -681,7 +721,9 @@ function NotificationEventsDoc() {
           >
             <option value="all">All categories</option>
             {categories.map((c) => (
-              <option key={c} value={c}>{c}</option>
+              <option key={c} value={c}>
+                {c}
+              </option>
             ))}
           </select>
           <select
@@ -778,18 +820,31 @@ function NotificationEventsDoc() {
                                     </td>
                                     <td className="px-2 py-1">{h.status}</td>
                                     <td className="px-2 py-1 text-emerald-200/70">
-                                      {h.delivered_at ? new Date(h.delivered_at).toLocaleTimeString() : "—"}
+                                      {h.delivered_at
+                                        ? new Date(h.delivered_at).toLocaleTimeString()
+                                        : "—"}
                                     </td>
                                     <td className="px-2 py-1 text-emerald-200/70">
-                                      {h.opened_at ? new Date(h.opened_at).toLocaleTimeString() : "—"}
+                                      {h.opened_at
+                                        ? new Date(h.opened_at).toLocaleTimeString()
+                                        : "—"}
                                     </td>
                                     <td className="px-2 py-1 text-emerald-200/70">
-                                      {h.clicked_at ? new Date(h.clicked_at).toLocaleTimeString() : "—"}
+                                      {h.clicked_at
+                                        ? new Date(h.clicked_at).toLocaleTimeString()
+                                        : "—"}
                                     </td>
                                   </tr>
                                 ))}
                                 {(drill?.rows ?? []).length === 0 && (
-                                  <tr><td colSpan={7} className="px-2 py-3 text-center text-emerald-200/40">No deliveries yet.</td></tr>
+                                  <tr>
+                                    <td
+                                      colSpan={7}
+                                      className="px-2 py-3 text-center text-emerald-200/40"
+                                    >
+                                      No deliveries yet.
+                                    </td>
+                                  </tr>
                                 )}
                               </tbody>
                             </table>

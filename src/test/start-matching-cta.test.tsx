@@ -17,7 +17,13 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 vi.mock("@tanstack/react-start", () => {
-  const chain: any = { middleware: () => chain, inputValidator: () => chain, client: () => chain, server: () => chain, handler: () => (async () => undefined) };
+  const chain: any = {
+    middleware: () => chain,
+    inputValidator: () => chain,
+    client: () => chain,
+    server: () => chain,
+    handler: () => async () => undefined,
+  };
   return {
     useServerFn: (fn: unknown) => fn,
     createMiddleware: () => chain,
@@ -31,7 +37,12 @@ vi.mock("@/lib/sessions.functions", () => ({
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, channel: () => ({
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+    channel: () => ({
       on: () => ({ subscribe: () => ({}) }),
     }),
     removeChannel: () => {},
@@ -43,8 +54,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("framer-motion", () => {
   const passthrough = (tag: string) =>
     React.forwardRef<HTMLElement, any>(
-      ({ children, whileHover, whileTap, animate, initial, exit, transition, variants, ...rest }, ref) =>
-        React.createElement(tag, { ref, ...rest }, children),
+      (
+        { children, whileHover, whileTap, animate, initial, exit, transition, variants, ...rest },
+        ref,
+      ) => React.createElement(tag, { ref, ...rest }, children),
     );
   const motion = new Proxy(
     {},
@@ -158,11 +171,7 @@ describe("PremiumSessionCard › Start matching CTA", () => {
   });
 
   it("primary CTA reads 'Request to Join' for private/club sessions", () => {
-    render(
-      <PremiumSessionCard
-        s={{ ...baseSession, id: "sess-4", visibility: "private" }}
-      />,
-    );
+    render(<PremiumSessionCard s={{ ...baseSession, id: "sess-4", visibility: "private" }} />);
     expect(screen.getByLabelText(/request to join/i)).toBeTruthy();
   });
 

@@ -62,9 +62,7 @@ export function ReactionPill({
         </button>
       ))}
       {total > 1 && (
-        <span className="px-0.5 text-[10px] font-semibold tabular-nums text-pearl/90">
-          {total}
-        </span>
+        <span className="px-0.5 text-[10px] font-semibold tabular-nums text-pearl/90">{total}</span>
       )}
     </div>
   );

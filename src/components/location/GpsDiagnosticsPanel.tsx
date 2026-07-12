@@ -26,13 +26,7 @@ function labelFor(
   return { label: "Locating", tone: "mist" as const };
 }
 
-export function GpsDiagnosticsPanel({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+export function GpsDiagnosticsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const status = useGeoStore((s) => s.status);
   const confidence = useGeoStore((s) => s.confidence);
   const fromCache = useGeoStore((s) => s.fromCache);
@@ -150,8 +144,8 @@ export function GpsDiagnosticsPanel({
             <div className="mt-3 rounded-2xl border border-border/60 bg-onyx/40 p-3 text-[12px] leading-snug text-mist">
               {status === "denied" ? (
                 <>
-                  Location is blocked. Enable it for ILWIR in your browser/site settings, then
-                  press <span className="text-pearl">Try again</span>.
+                  Location is blocked. Enable it for ILWIR in your browser/site settings, then press{" "}
+                  <span className="text-pearl">Try again</span>.
                 </>
               ) : status === "unavailable" ? (
                 <>This device does not expose a GPS API to ILWIR.</>
@@ -180,7 +174,9 @@ export function GpsDiagnosticsPanel({
               disabled={status === "loading"}
               className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-core/50 bg-emerald-core/10 px-4 py-2.5 text-[13px] font-semibold uppercase tracking-[0.18em] text-emerald-glow transition hover:bg-emerald-core/20 disabled:opacity-50"
             >
-              <RefreshCw className={"h-3.5 w-3.5 " + (status === "loading" ? "animate-spin" : "")} />
+              <RefreshCw
+                className={"h-3.5 w-3.5 " + (status === "loading" ? "animate-spin" : "")}
+              />
               {status === "loading" ? "Locating…" : "Refresh GPS"}
             </button>
           </motion.div>
@@ -190,15 +186,7 @@ export function GpsDiagnosticsPanel({
   );
 }
 
-function DiagRow({
-  icon,
-  label,
-  value,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-}) {
+function DiagRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="rounded-2xl border border-border/60 bg-onyx/40 px-3 py-2">
       <p className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-mist">

@@ -70,7 +70,8 @@ export function InlineStatExplainer({
                 {stat.key} · {stat.label}
               </p>
               <p className="mt-1 text-sm leading-relaxed text-pearl/90">
-                {personalize(stat.tip, isSelf, playerName) || "This reputation stat grows through consistent ILWIR activity."}
+                {personalize(stat.tip, isSelf, playerName) ||
+                  "This reputation stat grows through consistent ILWIR activity."}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">

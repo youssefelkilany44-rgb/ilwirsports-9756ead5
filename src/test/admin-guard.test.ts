@@ -47,9 +47,7 @@ beforeEach(async () => {
       /* noop */
     }
   }
-  const { __resetRedirectAuditLogForTests } = await import(
-    "@/lib/redirect-trace"
-  );
+  const { __resetRedirectAuditLogForTests } = await import("@/lib/redirect-trace");
   __resetRedirectAuditLogForTests();
 });
 

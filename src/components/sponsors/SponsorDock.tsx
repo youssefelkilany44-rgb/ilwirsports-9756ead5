@@ -52,11 +52,7 @@ function SponsorDockInner({ className, label = "Powered by" }: SponsorDockProps)
 
   if (!sponsors || sponsors.length === 0) return null;
 
-
-
-  return (
-    <PartnerWall sponsors={sponsors} className={className} label={label} />
-  );
+  return <PartnerWall sponsors={sponsors} className={className} label={label} />;
 }
 
 export const SponsorDock = memo(SponsorDockInner);
@@ -113,8 +109,7 @@ export function PartnerWall({
         aria-hidden
         className="pointer-events-none absolute inset-[1px] rounded-[25px] opacity-40"
         style={{
-          boxShadow:
-            "inset 0 0 0 1px color-mix(in oklab, var(--gold,#d4af37) 18%, transparent)",
+          boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--gold,#d4af37) 18%, transparent)",
         }}
       />
 
@@ -215,16 +210,12 @@ function SponsorMarquee({ sponsors, animate }: { sponsors: SponsorDTO[]; animate
 
   useEffect(() => {
     if (!animate || sponsors.length <= 1) return;
-    const id = window.setInterval(
-      () => setIdx((i) => (i + 1) % sponsors.length),
-      ROTATE_MS,
-    );
+    const id = window.setInterval(() => setIdx((i) => (i + 1) % sponsors.length), ROTATE_MS);
     return () => window.clearInterval(id);
   }, [animate, sponsors.length]);
 
   const current = sponsors[idx] ?? sponsors[0];
   if (!current) return null;
-
 
   return (
     <div className="relative mx-auto flex w-full flex-col items-center">
@@ -270,7 +261,10 @@ type PlateSize = "md" | "hero";
 
 // Logo targets ~90% fill. Padding tuned per-variant so non-square logos
 // (wordmarks, tall badges) letterbox cleanly without touching the frame.
-const plateDims: Record<PlateSize, { wrap: string; logoH: number; logoMaxWPct: number; pad: string }> = {
+const plateDims: Record<
+  PlateSize,
+  { wrap: string; logoH: number; logoMaxWPct: number; pad: string }
+> = {
   // md: slightly tighter side padding, more vertical breathing for wordmarks
   md: { wrap: "h-[110px] w-full max-w-[280px]", logoH: 96, logoMaxWPct: 92, pad: "px-3 py-2" },
   // hero: generous side padding so wide wordmarks never kiss the gold ring
@@ -310,8 +304,7 @@ export function SponsorPlate({ sponsor, size }: { sponsor: SponsorDTO; size: Pla
         aria-hidden
         className="pointer-events-none absolute inset-x-3 top-0 h-1/2 rounded-t-2xl opacity-50"
         style={{
-          background:
-            "linear-gradient(180deg, rgba(255,255,255,0.08), transparent)",
+          background: "linear-gradient(180deg, rgba(255,255,255,0.08), transparent)",
         }}
       />
 
@@ -325,7 +318,6 @@ export function SponsorPlate({ sponsor, size }: { sponsor: SponsorDTO; size: Pla
           loading="lazy"
           surface="sponsor-dock"
           onError={(e) => {
-            // eslint-disable-next-line no-console
             console.warn("[SponsorPlate] logo failed", {
               sponsor: sponsor.name,
               id: sponsor.id,
@@ -376,10 +368,7 @@ function InitialsFallback({ name, size }: { name: string; size: PlateSize }) {
   return (
     <div className="relative flex items-center gap-2">
       <span
-        className={cn(
-          "font-display font-bold uppercase tracking-[0.22em]",
-          fs,
-        )}
+        className={cn("font-display font-bold uppercase tracking-[0.22em]", fs)}
         style={{
           color: "color-mix(in oklab, var(--gold,#d4af37) 70%, white 30%)",
           textShadow: "0 2px 12px rgba(0,0,0,0.6)",
@@ -412,8 +401,7 @@ function Particles() {
             bottom: "-6px",
             background:
               "radial-gradient(circle, color-mix(in oklab, var(--gold,#d4af37) 80%, white 20%) 0%, transparent 70%)",
-            boxShadow:
-              "0 0 8px color-mix(in oklab, var(--gold,#d4af37) 60%, transparent)",
+            boxShadow: "0 0 8px color-mix(in oklab, var(--gold,#d4af37) 60%, transparent)",
           }}
           animate={{ y: [-0, -160], opacity: [0, 0.8, 0] }}
           transition={{

@@ -1,4 +1,3 @@
-
 /**
  * FlexActivityFeed — Step 19v2 4b: premium activity feed for a flex season.
  *
@@ -36,17 +35,30 @@ type FeedEntry = {
   setsLabel: string;
   winnerDelta: number | null;
   winner: { display_name: string | null; avatar_url: string | null; display_tier: string | null };
-  loser:  { display_name: string | null; avatar_url: string | null; display_tier: string | null };
+  loser: { display_name: string | null; avatar_url: string | null; display_tier: string | null };
 };
 
 type ReactionRow = { match_id: string; user_id: string; emoji: string };
 
 export function FlexActivityFeed({
-  seasonId, divisionId, leagueName,
-}: { seasonId: string | null; divisionId: string | null; leagueName: string }) {
+  seasonId,
+  divisionId,
+  leagueName,
+}: {
+  seasonId: string | null;
+  divisionId: string | null;
+  leagueName: string;
+}) {
   const [tick, setTick] = useState(0);
 
-  const { data: entries = [], isLoading, isError, error, refetch, isFetching } = useQuery({
+  const {
+    data: entries = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery({
     queryKey: ["flex-feed", seasonId, divisionId, tick],
     enabled: !!seasonId,
     retry: 1,
@@ -73,12 +85,20 @@ export function FlexActivityFeed({
       if (resErr) throw resErr;
       if (!results?.length) return [];
 
-      const userIds = Array.from(new Set(
-        (matches ?? []).flatMap((m: any) => [m.side_a_player_id, m.side_b_player_id]).filter(Boolean),
-      ));
+      const userIds = Array.from(
+        new Set(
+          (matches ?? [])
+            .flatMap((m: any) => [m.side_a_player_id, m.side_b_player_id])
+            .filter(Boolean),
+        ),
+      );
       const [profRes, histRes] = await Promise.all([
-        supabase.from("profiles").select("id, display_name, avatar_url, display_tier").in("id", userIds),
-        supabase.from("flex_rating_history")
+        supabase
+          .from("profiles")
+          .select("id, display_name, avatar_url, display_tier")
+          .in("id", userIds),
+        supabase
+          .from("flex_rating_history")
           .select("user_id, match_id, rating_before, rating_after")
           .in("match_id", matchIds),
       ]);
@@ -87,45 +107,60 @@ export function FlexActivityFeed({
       const profs = profRes.data;
       const history = histRes.data;
       const profMap: Record<string, any> = {};
-      (profs ?? []).forEach((p: any) => { profMap[p.id] = p; });
+      (profs ?? []).forEach((p: any) => {
+        profMap[p.id] = p;
+      });
       const histMap: Record<string, { before: number; after: number }> = {};
       (history ?? []).forEach((h: any) => {
-        histMap[`${h.match_id}:${h.user_id}`] = { before: Number(h.rating_before), after: Number(h.rating_after) };
+        histMap[`${h.match_id}:${h.user_id}`] = {
+          before: Number(h.rating_before),
+          after: Number(h.rating_after),
+        };
       });
       const matchMap: Record<string, any> = {};
-      (matches ?? []).forEach((m: any) => { matchMap[m.id] = m; });
+      (matches ?? []).forEach((m: any) => {
+        matchMap[m.id] = m;
+      });
 
-      return results.map((r: any): FeedEntry | null => {
-        const m = matchMap[r.match_id];
-        if (!m) return null;
-        const winnerId = r.winner_side === "a" ? m.side_a_player_id : m.side_b_player_id;
-        const loserId  = r.winner_side === "a" ? m.side_b_player_id : m.side_a_player_id;
-        if (!winnerId || !loserId) return null;
-        const setsArr: Array<{ a: number; b: number }> = Array.isArray(r.sets) ? r.sets : [];
-        const setsLabel = setsArr
-          .map((s) => r.winner_side === "a" ? `${s.a}-${s.b}` : `${s.b}-${s.a}`)
-          .join(" ");
-        const h = histMap[`${r.match_id}:${winnerId}`];
-        const delta = h ? Math.round(h.after - h.before) : null;
-        return {
-          matchId: m.id,
-          resultId: r.id,
-          confirmedAt: r.confirmed_at,
-          winnerId, loserId, setsLabel,
-          winnerDelta: delta,
-          winner: profMap[winnerId] ?? {},
-          loser:  profMap[loserId]  ?? {},
-        };
-      }).filter(Boolean) as FeedEntry[];
+      return results
+        .map((r: any): FeedEntry | null => {
+          const m = matchMap[r.match_id];
+          if (!m) return null;
+          const winnerId = r.winner_side === "a" ? m.side_a_player_id : m.side_b_player_id;
+          const loserId = r.winner_side === "a" ? m.side_b_player_id : m.side_a_player_id;
+          if (!winnerId || !loserId) return null;
+          const setsArr: Array<{ a: number; b: number }> = Array.isArray(r.sets) ? r.sets : [];
+          const setsLabel = setsArr
+            .map((s) => (r.winner_side === "a" ? `${s.a}-${s.b}` : `${s.b}-${s.a}`))
+            .join(" ");
+          const h = histMap[`${r.match_id}:${winnerId}`];
+          const delta = h ? Math.round(h.after - h.before) : null;
+          return {
+            matchId: m.id,
+            resultId: r.id,
+            confirmedAt: r.confirmed_at,
+            winnerId,
+            loserId,
+            setsLabel,
+            winnerDelta: delta,
+            winner: profMap[winnerId] ?? {},
+            loser: profMap[loserId] ?? {},
+          };
+        })
+        .filter(Boolean) as FeedEntry[];
     },
   });
 
   useEffect(() => {
     if (!seasonId) return;
     return createSafeChannel(`flex-feed-${seasonId}`, (ch) =>
-      ch.on("postgres_changes",
+      ch.on(
+        "postgres_changes",
         { event: "*", schema: "public", table: "flex_match_results" },
-        () => { setTick((t) => t + 1); refetch(); },
+        () => {
+          setTick((t) => t + 1);
+          refetch();
+        },
       ),
     );
   }, [seasonId, refetch]);
@@ -172,11 +207,15 @@ export function FlexActivityFeed({
   useEffect(() => {
     if (!matchIds.length) return;
     return createSafeChannel(`flex-feed-rx-${seasonId ?? "all"}`, (ch) =>
-      ch.on("postgres_changes",
+      ch.on(
+        "postgres_changes",
         { event: "*", schema: "public", table: "flex_feed_reactions" },
         () => {
           queryClient.invalidateQueries({ queryKey: ["flex-feed-reactions", matchIdsKey] });
-          if (firstSyncRef.current) { firstSyncRef.current = false; return; }
+          if (firstSyncRef.current) {
+            firstSyncRef.current = false;
+            return;
+          }
           setSyncedAt(Date.now());
           if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
           syncTimerRef.current = setTimeout(() => setSyncedAt(null), 2000);
@@ -227,7 +266,8 @@ export function FlexActivityFeed({
         >
           <div className="text-sm font-semibold">No confirmed results yet</div>
           <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-sm mx-auto">
-            Every confirmed match shows up here with rating changes, reactions, and a one-tap share to your story.
+            Every confirmed match shows up here with rating changes, reactions, and a one-tap share
+            to your story.
           </p>
           <div className="mt-4 flex items-center justify-center gap-2">
             <button
@@ -238,7 +278,9 @@ export function FlexActivityFeed({
               <RefreshCw className="size-3.5" aria-hidden /> Refresh
             </button>
             <button
-              onClick={() => { if (typeof window !== "undefined") window.history.back(); }}
+              onClick={() => {
+                if (typeof window !== "undefined") window.history.back();
+              }}
               className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground"
             >
               Go back
@@ -253,13 +295,15 @@ export function FlexActivityFeed({
     if (!myId) return;
     const hasMine = byMatch.mine[matchId]?.has(em) ?? false;
     if (hasMine) {
-      await supabase.from("flex_feed_reactions")
+      await supabase
+        .from("flex_feed_reactions")
         .delete()
         .eq("match_id", matchId)
         .eq("user_id", myId)
         .eq("emoji", em);
     } else {
-      await supabase.from("flex_feed_reactions")
+      await supabase
+        .from("flex_feed_reactions")
         .insert({ match_id: matchId, user_id: myId, emoji: em });
     }
     queryClient.invalidateQueries({ queryKey: ["flex-feed-reactions", matchIdsKey] });
@@ -335,7 +379,12 @@ function FeedLoadingSkeleton() {
 }
 
 function FeedCard({
-  entry, leagueName, counts, mine, canReact, onToggle,
+  entry,
+  leagueName,
+  counts,
+  mine,
+  canReact,
+  onToggle,
 }: {
   entry: FeedEntry;
   leagueName: string;
@@ -351,13 +400,14 @@ function FeedCard({
   const winnerTier = asDisplayTier(entry.winner.display_tier ?? "free");
   const loserTier = asDisplayTier(entry.loser.display_tier ?? "free");
   const winnerName = entry.winner.display_name ?? "Player";
-  const loserName  = entry.loser.display_name  ?? "Player";
+  const loserName = entry.loser.display_name ?? "Player";
 
   const runShare = async () => {
     setSharing(true);
     try {
       const blob = await renderFeedCardPNG({
-        winnerName, loserName,
+        winnerName,
+        loserName,
         sets: entry.setsLabel,
         delta: entry.winnerDelta,
         league: leagueName,
@@ -376,7 +426,9 @@ function FeedCard({
         duration: 8000,
         action: {
           label: "Try again",
-          onClick: () => { void runShare(); },
+          onClick: () => {
+            void runShare();
+          },
         },
         cancel: {
           label: "Copy caption",
@@ -417,8 +469,7 @@ function FeedCard({
             {entry.setsLabel}
             {entry.winnerDelta != null && (
               <span className="ml-2 inline-flex items-center gap-0.5 text-emerald-glow">
-                <TrendingUp className="size-3" />
-                +{entry.winnerDelta}
+                <TrendingUp className="size-3" />+{entry.winnerDelta}
               </span>
             )}
           </div>
@@ -444,7 +495,9 @@ function FeedCard({
                 disabled={!canReact}
                 data-testid={`flex-feed-reaction-${entry.matchId}-${em}`}
                 className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs border transition-colors disabled:opacity-50 ${
-                  isMine ? "border-emerald-glow/60 bg-emerald-glow/10 text-emerald-glow" : "border-border text-muted-foreground"
+                  isMine
+                    ? "border-emerald-glow/60 bg-emerald-glow/10 text-emerald-glow"
+                    : "border-border text-muted-foreground"
                 }`}
                 aria-pressed={isMine}
                 aria-label={`React with ${em}`}
@@ -472,18 +525,24 @@ function FeedCard({
 /* ── PNG render for share-to-story ────────────────────────────────────── */
 
 async function renderFeedCardPNG(p: {
-  winnerName: string; loserName: string;
-  sets: string; delta: number | null; league: string;
+  winnerName: string;
+  loserName: string;
+  sets: string;
+  delta: number | null;
+  league: string;
 }): Promise<Blob> {
-  const W = 1080, H = 1920;
+  const W = 1080,
+    H = 1920;
   const canvas = document.createElement("canvas");
-  canvas.width = W; canvas.height = H;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext("2d")!;
   // Bg gradient
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, "#0a1a14");
   g.addColorStop(1, "#021008");
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
   // Accent ring
   ctx.strokeStyle = "rgba(48,222,156,0.35)";
   ctx.lineWidth = 6;
@@ -529,7 +588,14 @@ async function renderFeedCardPNG(p: {
   );
 }
 
-function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number) {
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  lineHeight: number,
+) {
   const words = text.split(/\s+/);
   let line = "";
   let yy = y;

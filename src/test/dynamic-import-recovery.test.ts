@@ -22,10 +22,7 @@ vi.mock("sonner", () => ({
   toast: (...a: unknown[]) => toastMock(...a),
 }));
 
-import {
-  recoverFromDynamicImportFailure,
-  safeClientImport,
-} from "@/lib/dynamic-import-recovery";
+import { recoverFromDynamicImportFailure, safeClientImport } from "@/lib/dynamic-import-recovery";
 
 const reloadSpy = vi.fn();
 
@@ -34,9 +31,7 @@ async function flushMicrotasks() {
 }
 
 function chunkError(extra = "") {
-  return new Error(
-    `Failed to fetch dynamically imported module: /assets/Index-abc123.js${extra}`,
-  );
+  return new Error(`Failed to fetch dynamically imported module: /assets/Index-abc123.js${extra}`);
 }
 
 beforeEach(() => {
@@ -113,13 +108,15 @@ describe.skip("recoverFromDynamicImportFailure — reporting contract", () => {
     expect(reportClientError).toHaveBeenCalledTimes(1);
     expect(reloadSpy).not.toHaveBeenCalled();
 
-    const payload = (reportClientError.mock.calls[0] as unknown as [
-      {
-        source: string;
-        message: string;
-        context?: { url?: string };
-      },
-    ])[0];
+    const payload = (
+      reportClientError.mock.calls[0] as unknown as [
+        {
+          source: string;
+          message: string;
+          context?: { url?: string };
+        },
+      ]
+    )[0];
     expect(payload.source).toBe("chunk-load");
     expect(payload.message).toMatch(/^ChunkLoadError on route \/sessions\/abc/);
     expect(payload.context?.url).toBe("https://app.example.com/sessions/abc");
@@ -154,9 +151,11 @@ describe.skip("recoverFromDynamicImportFailure — reporting contract", () => {
     });
     recoverFromDynamicImportFailure(chunkError(), "safeClientImport");
     await flushMicrotasks();
-    const payload = (reportClientError.mock.calls[0] as unknown as [
-      { message: string; context?: Record<string, unknown> },
-    ])[0];
+    const payload = (
+      reportClientError.mock.calls[0] as unknown as [
+        { message: string; context?: Record<string, unknown> },
+      ]
+    )[0];
     const blob = JSON.stringify(payload);
     expect(blob).not.toContain(SECRET);
     // sanity: known token-shape regex

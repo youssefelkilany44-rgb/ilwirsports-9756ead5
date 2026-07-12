@@ -110,7 +110,14 @@ export const registerForTournament = createServerFn({ method: "POST" })
       .single();
     if (regErr) throw new Error(regErr.message);
 
-    return { team_id: team.id, registration_id: reg.id, status: reg.status, amount_cents: amount, discount_pct, discount_source_tier };
+    return {
+      team_id: team.id,
+      registration_id: reg.id,
+      status: reg.status,
+      amount_cents: amount,
+      discount_pct,
+      discount_source_tier,
+    };
   });
 
 export const listRegistrations = createServerFn({ method: "GET" })
@@ -135,7 +142,9 @@ export const listRegistrations = createServerFn({ method: "GET" })
         : Promise.resolve({ data: [] as { id: string; name: string }[] }),
       userIds.length
         ? supabase.from("profiles").select("id, display_name, avatar_url").in("id", userIds)
-        : Promise.resolve({ data: [] as { id: string; display_name: string | null; avatar_url: string | null }[] }),
+        : Promise.resolve({
+            data: [] as { id: string; display_name: string | null; avatar_url: string | null }[],
+          }),
     ]);
     const teamById = new Map((teams ?? []).map((x) => [x.id, x]));
     const profById = new Map((profiles ?? []).map((x) => [x.id, x]));
@@ -275,4 +284,3 @@ export const cancelTournamentRegistration = createServerFn({ method: "POST" })
     }
     return res as { ok: boolean; registration_id: string; cancelled_at: string };
   });
-

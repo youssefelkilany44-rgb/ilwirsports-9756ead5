@@ -4,7 +4,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ShoppingBag, Trash2, Minus, Plus, ArrowRight, RefreshCw, Gift, ShieldCheck, Truck, MessageCircle, Crown } from "lucide-react";
+import {
+  ShoppingBag,
+  Trash2,
+  Minus,
+  Plus,
+  ArrowRight,
+  RefreshCw,
+  Gift,
+  ShieldCheck,
+  Truck,
+  MessageCircle,
+  Crown,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FullPageLoader } from "@/components/ui/loading";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
@@ -20,7 +32,12 @@ import {
 } from "@/lib/store-preview.functions";
 import type { StorefrontSource, StorefrontMode } from "./types";
 import { useMembership } from "@/hooks/use-membership";
-import { applyMemberPrice, memberDiscountPct, formatPriceCents, eliteGetsFreeShipping } from "@/lib/store-pricing";
+import {
+  applyMemberPrice,
+  memberDiscountPct,
+  formatPriceCents,
+  eliteGetsFreeShipping,
+} from "@/lib/store-pricing";
 import { TIER_LABEL } from "@/lib/membership-perks";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
 import { computeGwpState, computeVolumeDiscount, formatMoney } from "@/lib/store-offers";
@@ -36,7 +53,13 @@ type NormalizedCartItem = {
   quantity: number;
   unit_price_cents: number;
   line_cents: number;
-  product: { title: string; image_url: string | null; currency: string; id: string | null; kind?: "physical" | "power_up" };
+  product: {
+    title: string;
+    image_url: string | null;
+    currency: string;
+    id: string | null;
+    kind?: "physical" | "power_up";
+  };
   variant: { size?: string | null; color?: string | null };
 };
 
@@ -196,7 +219,6 @@ export function Cart({ source, mode }: CartProps) {
   const gwpState = computeGwpState(data?.subtotal_cents ?? 0, offers.data?.gwp ?? null);
   const volumeState = computeVolumeDiscount(cartLinesForOffers, offers.data?.tiers ?? []);
 
-
   const updateMut = useMutation({
     mutationFn: async (v: { id: string; quantity: number }) => {
       if (source === "preview") return previewUpdate({ data: v });
@@ -249,7 +271,9 @@ export function Cart({ source, mode }: CartProps) {
     <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">ILWIR Atelier</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">
+            ILWIR Atelier
+          </p>
           <h1 className="font-display text-3xl font-bold text-pearl">Your bag</h1>
         </div>
         {mode === "sandbox" && (
@@ -265,7 +289,9 @@ export function Cart({ source, mode }: CartProps) {
             <ShoppingBag className="h-6 w-6 text-gold" />
           </div>
           <p className="mt-4 font-display text-lg text-pearl">Your bag awaits.</p>
-          <p className="mt-1 text-xs text-mist">Curated kits, courtside essentials, limited drops.</p>
+          <p className="mt-1 text-xs text-mist">
+            Curated kits, courtside essentials, limited drops.
+          </p>
           <Link
             to={storeHref as any}
             className="mt-5 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold hover:bg-gold/20"
@@ -339,8 +365,10 @@ export function Cart({ source, mode }: CartProps) {
             <div className="mt-5 flex items-start gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-gold/10 via-gold/5 to-transparent p-3 text-pearl">
               <Gift className="mt-0.5 h-4 w-4 text-gold" />
               <p className="text-[12px] leading-snug">
-                Level {level}: your <span className="font-mono font-bold text-gold">{bestReward.percent}%</span> code{" "}
-                <span className="font-mono font-bold">{bestReward.code}</span> is active — apply it at checkout.
+                Level {level}: your{" "}
+                <span className="font-mono font-bold text-gold">{bestReward.percent}%</span> code{" "}
+                <span className="font-mono font-bold">{bestReward.code}</span> is active — apply it
+                at checkout.
               </p>
             </div>
           )}
@@ -368,10 +396,7 @@ export function Cart({ source, mode }: CartProps) {
             />
             <MemberSavingsRow subtotalCents={data?.subtotal_cents ?? 0} currency={currency} />
             {(data?.bundle_discount ?? 0) > 0 && (
-              <Row
-                label="Bundle discount"
-                value={`− ${fmt(data!.bundle_discount!, currency)}`}
-              />
+              <Row label="Bundle discount" value={`− ${fmt(data!.bundle_discount!, currency)}`} />
             )}
             {(data?.signup_discount ?? 0) > 0 && (
               <Row
@@ -389,10 +414,7 @@ export function Cart({ source, mode }: CartProps) {
             <Row
               label="Total"
               value={fmt(
-                Math.max(
-                  0,
-                  (data?.total_cents ?? 0) - volumeState.discount_cents,
-                ),
+                Math.max(0, (data?.total_cents ?? 0) - volumeState.discount_cents),
                 currency,
               )}
               bold
@@ -447,7 +469,13 @@ function Row({ label, value, bold }: { label: string; value: string; bold?: bool
   );
 }
 
-function MemberSavingsRow({ subtotalCents, currency }: { subtotalCents: number; currency: string }) {
+function MemberSavingsRow({
+  subtotalCents,
+  currency,
+}: {
+  subtotalCents: number;
+  currency: string;
+}) {
   const { tier } = useMembership();
   const pct = memberDiscountPct(tier);
   if (pct <= 0 || subtotalCents <= 0) {
@@ -494,7 +522,9 @@ function FreeShipBar({
           {reached ? "🎉 Free shipping unlocked" : "Free shipping"}
         </span>
         <span className="font-mono text-pearl/70">
-          {reached ? "" : `Add ${new Intl.NumberFormat("en-MY", { style: "currency", currency }).format(remaining / 100)} more`}
+          {reached
+            ? ""
+            : `Add ${new Intl.NumberFormat("en-MY", { style: "currency", currency }).format(remaining / 100)} more`}
         </span>
       </div>
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-onyx">
@@ -557,4 +587,3 @@ function GwpProgress({
     </div>
   );
 }
-

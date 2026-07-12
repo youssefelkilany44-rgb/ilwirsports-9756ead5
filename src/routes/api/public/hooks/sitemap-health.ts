@@ -23,13 +23,22 @@ const FETCH_TIMEOUT_MS = 8000;
 function withTimeout(p: Promise<Response>, ms: number): Promise<Response> {
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error("timeout")), ms);
-    p.then((r) => { clearTimeout(t); resolve(r); }).catch((e) => { clearTimeout(t); reject(e); });
+    p.then((r) => {
+      clearTimeout(t);
+      resolve(r);
+    }).catch((e) => {
+      clearTimeout(t);
+      reject(e);
+    });
   });
 }
 
 async function head(url: string): Promise<number> {
   try {
-    const res = await withTimeout(fetch(url, { method: "HEAD", redirect: "manual" }), FETCH_TIMEOUT_MS);
+    const res = await withTimeout(
+      fetch(url, { method: "HEAD", redirect: "manual" }),
+      FETCH_TIMEOUT_MS,
+    );
     return res.status;
   } catch {
     return 0;
@@ -78,7 +87,10 @@ export const Route = createFileRoute("/api/public/hooks/sitemap-health")({
           else legacy.push(url);
         }
 
-        const perLocale: Record<string, { sampled: number; ok: number; client: number; server: number; failed: number }> = {};
+        const perLocale: Record<
+          string,
+          { sampled: number; ok: number; client: number; server: number; failed: number }
+        > = {};
         for (const l of ALL_LOCALES) {
           const key = l.code.toLowerCase();
           const urls = (byLocale[key] ?? []).slice(0, MAX_PER_LOCALE);
@@ -93,9 +105,9 @@ export const Route = createFileRoute("/api/public/hooks/sitemap-health")({
           perLocale[key] = stat;
         }
 
-        const missingLocales = ALL_LOCALES
-          .map((l) => l.code.toLowerCase())
-          .filter((c) => (byLocale[c] ?? []).length === 0);
+        const missingLocales = ALL_LOCALES.map((l) => l.code.toLowerCase()).filter(
+          (c) => (byLocale[c] ?? []).length === 0,
+        );
 
         const report = {
           ok: true,

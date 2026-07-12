@@ -58,7 +58,10 @@ function AdminSupportInChats() {
       .channel("chats-admin-support-list")
       .on("postgres_changes", { event: "*", schema: "public", table: "support_threads" }, load);
     safeSubscribe(ch);
-    return () => { cancel = true; safeRemoveChannel(ch); };
+    return () => {
+      cancel = true;
+      safeRemoveChannel(ch);
+    };
   }, [isAdmin]);
 
   const filtered = threads.filter((t) => {
@@ -91,7 +94,9 @@ function AdminSupportInChats() {
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <BackButton fallbackTo="/chats" />
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Chats · Admin</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+            Chats · Admin
+          </p>
           <h1 className="font-display text-xl font-bold text-pearl">Support inbox</h1>
         </div>
       </header>
@@ -116,10 +121,13 @@ function AdminSupportInChats() {
       <main className="relative z-10 mx-auto mt-3 grid max-w-5xl gap-4 px-5 md:grid-cols-[300px_1fr]">
         <aside className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
           <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2 text-xs uppercase tracking-wider text-mist">
-            <Inbox className="h-3.5 w-3.5" /> {filtered.length} thread{filtered.length === 1 ? "" : "s"}
+            <Inbox className="h-3.5 w-3.5" /> {filtered.length} thread
+            {filtered.length === 1 ? "" : "s"}
           </div>
           {loading ? (
-            <div className="grid place-items-center py-8"><Loader2 className="h-4 w-4 animate-spin text-emerald-glow" /></div>
+            <div className="grid place-items-center py-8">
+              <Loader2 className="h-4 w-4 animate-spin text-emerald-glow" />
+            </div>
           ) : filtered.length === 0 ? (
             <p className="px-3 py-6 text-sm text-mist">No threads in this filter.</p>
           ) : (
@@ -129,14 +137,25 @@ function AdminSupportInChats() {
                   <button
                     onClick={() => setSelected(t.id)}
                     className={`flex w-full items-center justify-between gap-2 border-b border-white/5 px-3 py-3 text-left text-sm transition ${
-                      selected === t.id ? "bg-emerald-glow/10 text-pearl" : "text-mist hover:bg-white/[0.04] hover:text-pearl"
+                      selected === t.id
+                        ? "bg-emerald-glow/10 text-pearl"
+                        : "text-mist hover:bg-white/[0.04] hover:text-pearl"
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-pearl">User {t.user_id.slice(0, 8)}</p>
+                      <p className="truncate font-medium text-pearl">
+                        User {t.user_id.slice(0, 8)}
+                      </p>
                       <p className="text-[11px] text-mist">
-                        {t.status === "resolved" ? "Resolved · " : `Waiting ${waitingMins(t.last_message_at)} · `}
-                        {new Date(t.last_message_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                        {t.status === "resolved"
+                          ? "Resolved · "
+                          : `Waiting ${waitingMins(t.last_message_at)} · `}
+                        {new Date(t.last_message_at).toLocaleString([], {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
                       </p>
                     </div>
                     {t.admin_unread_count > 0 && (

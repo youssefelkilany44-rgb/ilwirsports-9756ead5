@@ -5,17 +5,23 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { TrendingDown, Users, Trophy, Loader2, Download, RefreshCw, AlertTriangle, Bug } from "lucide-react";
+import {
+  TrendingDown,
+  Users,
+  Trophy,
+  Loader2,
+  Download,
+  RefreshCw,
+  AlertTriangle,
+  Bug,
+} from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UsersEngagementAnalytics } from "@/components/admin/UsersEngagementAnalytics";
 import {
   isAnalyticsDebugEnabled,
   setAnalyticsDebugEnabled,
 } from "@/components/AnalyticsDebugOverlay";
-import {
-  getOnboardingFunnelHealth,
-  debugUserOnboarding,
-} from "@/lib/admin.functions";
+import { getOnboardingFunnelHealth, debugUserOnboarding } from "@/lib/admin.functions";
 import { getAdminAccountsTruth } from "@/lib/admin-truth.functions";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { toast } from "sonner";
@@ -97,7 +103,7 @@ function summarizeCohort(bundle: CohortBundle): CohortSummary {
   const started = stepUsers[ONBOARDING_STEPS[0]?.index ?? 0]?.size ?? bundle.cohort.size;
   const stepCounts = ONBOARDING_STEPS.map((s, i) => {
     const count = stepUsers[s.index]?.size ?? 0;
-    const prev = i === 0 ? count : stepUsers[ONBOARDING_STEPS[i - 1].index]?.size ?? 0;
+    const prev = i === 0 ? count : (stepUsers[ONBOARDING_STEPS[i - 1].index]?.size ?? 0);
     const drop = i === 0 ? 0 : Math.max(0, prev - count);
     const dropPct = prev ? Math.round((drop / prev) * 100) : 0;
     return { step: s.index, label: s.founderLabel, count, drop, dropPct };
@@ -146,8 +152,6 @@ export const Route = createFileRoute("/admin/analytics")({
   component: AdminAnalyticsPage,
 });
 
-
-
 function AdminAnalyticsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -160,7 +164,6 @@ function AdminAnalyticsPage() {
   const [compareEnabled, setCompareEnabled] = useState<boolean>(false);
   const [compareFrom, setCompareFrom] = useState<string>(() => shiftDate(defaultFromDate(), -30));
   const [compareTo, setCompareTo] = useState<string>(() => shiftDate(defaultToDate(), -30));
-
 
   useEffect(() => {
     (async () => {
@@ -260,9 +263,7 @@ function AdminAnalyticsPage() {
       const filtered =
         filterSport === "all"
           ? users
-          : new Set(
-              [...users].filter((uid) => pickedByUser.get(uid)?.has(filterSport)),
-            );
+          : new Set([...users].filter((uid) => pickedByUser.get(uid)?.has(filterSport)));
       return { step: s.index, key: s.key, label: s.founderLabel, count: filtered.size };
     });
     const completed =
@@ -273,7 +274,6 @@ function AdminAnalyticsPage() {
     const allSports = Object.keys(sportPickers).sort();
     return { steps, completed, sportPicks, droppedAfterPick, allSports };
   }, [filteredRows, filterSport]);
-
 
   if (err) {
     return <div className="p-6 text-rose-300">Failed to load: {err}</div>;
@@ -316,13 +316,16 @@ function AdminAnalyticsPage() {
   ];
 
   const exportFunnel = () => {
-    if (!confirmAdminExport({
-      label: "Wizard funnel CSV",
-      rowCount: funnel.steps.length,
-      from: filterFrom,
-      to: filterTo,
-      filters: sharedFilters,
-    })) return;
+    if (
+      !confirmAdminExport({
+        label: "Wizard funnel CSV",
+        rowCount: funnel.steps.length,
+        from: filterFrom,
+        to: filterTo,
+        filters: sharedFilters,
+      })
+    )
+      return;
     const data: (string | number)[][] = [
       ...csvMeta("Wizard funnel CSV"),
       ["Step", "Label", "Users", "Drop", "Drop %"],
@@ -337,20 +340,25 @@ function AdminAnalyticsPage() {
   };
 
   const exportDropoff = () => {
-    if (!confirmAdminExport({
-      label: "Drop-off CSV",
-      rowCount: sportRows.length,
-      from: filterFrom,
-      to: filterTo,
-      filters: sharedFilters,
-    })) return;
-    const data: (string | number)[][] = [...csvMeta("Drop-off CSV"), ["Sport", "Picks", "Dropped", "Drop rate %"]];
+    if (
+      !confirmAdminExport({
+        label: "Drop-off CSV",
+        rowCount: sportRows.length,
+        from: filterFrom,
+        to: filterTo,
+        filters: sharedFilters,
+      })
+    )
+      return;
+    const data: (string | number)[][] = [
+      ...csvMeta("Drop-off CSV"),
+      ["Sport", "Picks", "Dropped", "Drop rate %"],
+    ];
     sportRows.forEach((r) =>
       data.push([r.sport, r.picks, r.dropped, Math.round(r.dropRate * 100)]),
     );
     downloadCSV(`onboarding-dropoff-${new Date().toISOString().slice(0, 10)}.csv`, data);
   };
-
 
   const exportEvents = () => {
     if (!filteredRows) return;
@@ -362,26 +370,23 @@ function AdminAnalyticsPage() {
       }
       return true;
     });
-    if (!confirmAdminExport({
-      label: "Events CSV",
-      rowCount: filtered.length,
-      from: filterFrom,
-      to: filterTo,
-      filters: sharedFilters,
-    })) return;
+    if (
+      !confirmAdminExport({
+        label: "Events CSV",
+        rowCount: filtered.length,
+        from: filterFrom,
+        to: filterTo,
+        filters: sharedFilters,
+      })
+    )
+      return;
     const data: (string | number)[][] = [
       ...csvMeta("Events CSV"),
       ["Created At", "Event", "Step", "User ID", "Props"],
     ];
     filtered.forEach((r) => {
       const s = (r.props && (r.props as any).step) as number | undefined;
-      data.push([
-        r.created_at,
-        r.name,
-        s ?? "",
-        r.user_id ?? "",
-        JSON.stringify(r.props ?? {}),
-      ]);
+      data.push([r.created_at, r.name, s ?? "", r.user_id ?? "", JSON.stringify(r.props ?? {})]);
     });
     const tag = [filterFrom || "all", filterTo || "all", filterStep].join("_");
     downloadCSV(`onboarding-events-${tag}.csv`, data);
@@ -411,16 +416,15 @@ function AdminAnalyticsPage() {
           Manifest locked
         </span>
         <span className="text-emerald-200/80">
-          Onboarding flow: <b>{ONBOARDING_TOTAL_STEPS} steps</b> · Manifest version: <b>{ONBOARDING_VERSION}</b>
+          Onboarding flow: <b>{ONBOARDING_TOTAL_STEPS} steps</b> · Manifest version:{" "}
+          <b>{ONBOARDING_VERSION}</b>
         </span>
       </div>
       <AccountsTruthCards from={filterFrom} to={filterTo} />
 
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-emerald-50">
-            Onboarding Funnel
-          </h1>
+          <h1 className="font-display text-2xl font-bold text-emerald-50">Onboarding Funnel</h1>
           <p className="mt-1 text-sm text-emerald-200/50">
             Step-by-step drop-off and sport selection analysis.
           </p>
@@ -468,13 +472,14 @@ function AdminAnalyticsPage() {
             >
               <option value="all">All sports</option>
               {funnel.allSports.map((s) => (
-                <option key={s} value={s}>{s}</option>
+                <option key={s} value={s}>
+                  {s}
+                </option>
               ))}
             </select>
           </label>
           <button
             onClick={exportEvents}
-
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
           >
             <Download className="h-3.5 w-3.5" /> Events CSV
@@ -503,18 +508,29 @@ function AdminAnalyticsPage() {
           Range in sync
         </span>
         <span className="text-emerald-200/80">
-          On-screen funnel + all CSV exports use <b>{filterFrom || "—"}</b> → <b>{filterTo || "—"}</b>
-          {filterSport !== "all" && <> · sport = <b>{filterSport}</b></>}
-          {filterStep !== "all" && <> · step filter (events CSV) = <b>{filterStep}</b></>}
+          On-screen funnel + all CSV exports use <b>{filterFrom || "—"}</b> →{" "}
+          <b>{filterTo || "—"}</b>
+          {filterSport !== "all" && (
+            <>
+              {" "}
+              · sport = <b>{filterSport}</b>
+            </>
+          )}
+          {filterStep !== "all" && (
+            <>
+              {" "}
+              · step filter (events CSV) = <b>{filterStep}</b>
+            </>
+          )}
           {" · "}
           <b>{filteredRows?.length ?? 0}</b> events in window
           {" · "}
-          Browser telemetry without <b>{ONBOARDING_VERSION}</b> is legacy advisory data matched by step index only
+          Browser telemetry without <b>{ONBOARDING_VERSION}</b> is legacy advisory data matched by
+          step index only
         </span>
       </div>
 
       <Tabs defaultValue="onboarding">
-
         <TabsList>
           <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
           <TabsTrigger value="users">Users</TabsTrigger>
@@ -541,157 +557,162 @@ function AdminAnalyticsPage() {
             initialInput={pendingInspect}
           />
 
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <Stat icon={Users} label="Started (Step 1)" value={stepStart} />
+            <Stat icon={Trophy} label="Browser finish events" value={funnel.completed} />
+            <Stat
+              icon={TrendingDown}
+              label="Browser finish rate"
+              value={`${stepStart ? Math.round((funnel.completed / stepStart) * 100) : 0}%`}
+            />
+          </section>
 
+          <TrendChartsSection series={dailySeries} from={filterFrom} to={filterTo} />
 
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <Stat icon={Users} label="Started (Step 1)" value={stepStart} />
-        <Stat icon={Trophy} label="Browser finish events" value={funnel.completed} />
-        <Stat
-          icon={TrendingDown}
-          label="Browser finish rate"
-          value={`${stepStart ? Math.round((funnel.completed / stepStart) * 100) : 0}%`}
-        />
-      </section>
+          <CompareRangeSection
+            enabled={compareEnabled}
+            setEnabled={setCompareEnabled}
+            primaryFrom={filterFrom}
+            primaryTo={filterTo}
+            compareFrom={compareFrom}
+            compareTo={compareTo}
+            setCompareFrom={setCompareFrom}
+            setCompareTo={setCompareTo}
+            primary={primarySummary}
+            compare={compareSummary}
+          />
 
-      <TrendChartsSection series={dailySeries} from={filterFrom} to={filterTo} />
+          <PerStepDropoffSection summary={primarySummary} />
 
-      <CompareRangeSection
-        enabled={compareEnabled}
-        setEnabled={setCompareEnabled}
-        primaryFrom={filterFrom}
-        primaryTo={filterTo}
-        compareFrom={compareFrom}
-        compareTo={compareTo}
-        setCompareFrom={setCompareFrom}
-        setCompareTo={setCompareTo}
-        primary={primarySummary}
-        compare={compareSummary}
-      />
-
-      <PerStepDropoffSection summary={primarySummary} />
-
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xs uppercase tracking-[0.2em] text-emerald-200/60">
-            Per-step unique users {filterSport !== "all" && <span className="ml-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] normal-case tracking-normal text-emerald-100">sport: {filterSport}</span>}
-          </h2>
-          <span className="text-[10px] text-emerald-200/50">Same date range as CSV exports</span>
-        </div>
-        <div className="mb-6 flex h-32 items-end gap-2 rounded-xl border border-emerald-900/40 bg-black/30 p-3">
-          {funnel.steps.map((s) => {
-            const max = Math.max(1, ...funnel.steps.map((x) => x.count));
-            const h = (s.count / max) * 100;
-            return (
-              <div key={s.step} className="flex flex-1 flex-col items-center gap-1">
-                <div className="flex w-full flex-1 items-end">
-                  <div
-                    className="w-full rounded-t bg-gradient-to-t from-emerald-600 to-emerald-300 transition-all"
-                    style={{ height: `${h}%`, minHeight: s.count > 0 ? "2px" : "0" }}
-                    title={`${s.label}: ${s.count} users`}
-                  />
-                </div>
-                <div className="text-[9px] text-emerald-100">{s.count}</div>
-                <div className="w-full truncate text-center text-[9px] uppercase tracking-widest text-emerald-200/50">
-                  {s.step + 1}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
-          Funnel
-        </h2>
-
-        <div className="space-y-2">
-          {funnel.steps.map((s, i) => {
-            const prev = i === 0 ? s.count : funnel.steps[i - 1].count;
-            const drop = prev - s.count;
-            const dropPct = prev ? Math.round((drop / prev) * 100) : 0;
-            const widthPct = stepStart ? (s.count / stepStart) * 100 : 0;
-            return (
-              <div
-                key={s.step}
-                className="rounded-xl border border-emerald-900/40 bg-black/30 p-3"
-              >
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-emerald-50">
-                    Step {s.step + 1} · {s.label}
+          <section>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+                Per-step unique users{" "}
+                {filterSport !== "all" && (
+                  <span className="ml-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] normal-case tracking-normal text-emerald-100">
+                    sport: {filterSport}
                   </span>
-                  <span className="text-emerald-200/70">
-                    {s.count} users
-                    {i > 0 && drop > 0 && (
-                      <span className="ml-2 text-rose-300/80">
-                        −{drop} ({dropPct}%)
-                      </span>
-                    )}
-                  </span>
-                </div>
-                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-emerald-950/60">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300"
-                    style={{ width: `${widthPct}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/[0.04] p-3">
-          <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="text-amber-100">Browser finish events</span>
-            <span className="text-amber-100/80">{funnel.completed} users</span>
-          </div>
-          <p className="mt-1 text-[11px] text-amber-100/70">
-            Advisory telemetry only. The canonical outcome is the separate <b>{ONBOARDING_OUTCOME.founderLabel}</b> truth card above from <code>{ONBOARDING_OUTCOME.source}</code>.
-          </p>
-        </div>
-      </section>
-
-      <section>
-        <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
-          Drop-off by Sport Selection
-        </h2>
-        <div className="overflow-hidden rounded-xl border border-emerald-900/40 bg-black/30">
-          <table className="w-full text-sm">
-            <thead className="bg-emerald-950/40 text-emerald-200/60">
-              <tr>
-                <th className="px-3 py-2 text-left font-medium">Sport</th>
-                <th className="px-3 py-2 text-right font-medium">Picks</th>
-                <th className="px-3 py-2 text-right font-medium">Dropped</th>
-                <th className="px-3 py-2 text-right font-medium">Drop rate</th>
-                <th className="px-3 py-2 text-left font-medium">Volume</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sportRows.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-3 py-6 text-center text-emerald-200/40">
-                    No sport selections recorded yet.
-                  </td>
-                </tr>
-              )}
-              {sportRows.map((r) => (
-                <tr key={r.sport} className="border-t border-emerald-900/30">
-                  <td className="px-3 py-2 text-emerald-50">{r.sport}</td>
-                  <td className="px-3 py-2 text-right text-emerald-100">{r.picks}</td>
-                  <td className="px-3 py-2 text-right text-rose-300/80">{r.dropped}</td>
-                  <td className="px-3 py-2 text-right text-emerald-200/70">
-                    {Math.round(r.dropRate * 100)}%
-                  </td>
-                  <td className="px-3 py-2">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-950/60">
+                )}
+              </h2>
+              <span className="text-[10px] text-emerald-200/50">
+                Same date range as CSV exports
+              </span>
+            </div>
+            <div className="mb-6 flex h-32 items-end gap-2 rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+              {funnel.steps.map((s) => {
+                const max = Math.max(1, ...funnel.steps.map((x) => x.count));
+                const h = (s.count / max) * 100;
+                return (
+                  <div key={s.step} className="flex flex-1 flex-col items-center gap-1">
+                    <div className="flex w-full flex-1 items-end">
                       <div
-                        className="h-full bg-emerald-400"
-                        style={{ width: `${(r.picks / maxSport) * 100}%` }}
+                        className="w-full rounded-t bg-gradient-to-t from-emerald-600 to-emerald-300 transition-all"
+                        style={{ height: `${h}%`, minHeight: s.count > 0 ? "2px" : "0" }}
+                        title={`${s.label}: ${s.count} users`}
                       />
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                    <div className="text-[9px] text-emerald-100">{s.count}</div>
+                    <div className="w-full truncate text-center text-[9px] uppercase tracking-widest text-emerald-200/50">
+                      {s.step + 1}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">Funnel</h2>
+
+            <div className="space-y-2">
+              {funnel.steps.map((s, i) => {
+                const prev = i === 0 ? s.count : funnel.steps[i - 1].count;
+                const drop = prev - s.count;
+                const dropPct = prev ? Math.round((drop / prev) * 100) : 0;
+                const widthPct = stepStart ? (s.count / stepStart) * 100 : 0;
+                return (
+                  <div
+                    key={s.step}
+                    className="rounded-xl border border-emerald-900/40 bg-black/30 p-3"
+                  >
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-emerald-50">
+                        Step {s.step + 1} · {s.label}
+                      </span>
+                      <span className="text-emerald-200/70">
+                        {s.count} users
+                        {i > 0 && drop > 0 && (
+                          <span className="ml-2 text-rose-300/80">
+                            −{drop} ({dropPct}%)
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-emerald-950/60">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300"
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/[0.04] p-3">
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-amber-100">Browser finish events</span>
+                <span className="text-amber-100/80">{funnel.completed} users</span>
+              </div>
+              <p className="mt-1 text-[11px] text-amber-100/70">
+                Advisory telemetry only. The canonical outcome is the separate{" "}
+                <b>{ONBOARDING_OUTCOME.founderLabel}</b> truth card above from{" "}
+                <code>{ONBOARDING_OUTCOME.source}</code>.
+              </p>
+            </div>
+          </section>
+
+          <section>
+            <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+              Drop-off by Sport Selection
+            </h2>
+            <div className="overflow-hidden rounded-xl border border-emerald-900/40 bg-black/30">
+              <table className="w-full text-sm">
+                <thead className="bg-emerald-950/40 text-emerald-200/60">
+                  <tr>
+                    <th className="px-3 py-2 text-left font-medium">Sport</th>
+                    <th className="px-3 py-2 text-right font-medium">Picks</th>
+                    <th className="px-3 py-2 text-right font-medium">Dropped</th>
+                    <th className="px-3 py-2 text-right font-medium">Drop rate</th>
+                    <th className="px-3 py-2 text-left font-medium">Volume</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sportRows.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-3 py-6 text-center text-emerald-200/40">
+                        No sport selections recorded yet.
+                      </td>
+                    </tr>
+                  )}
+                  {sportRows.map((r) => (
+                    <tr key={r.sport} className="border-t border-emerald-900/30">
+                      <td className="px-3 py-2 text-emerald-50">{r.sport}</td>
+                      <td className="px-3 py-2 text-right text-emerald-100">{r.picks}</td>
+                      <td className="px-3 py-2 text-right text-rose-300/80">{r.dropped}</td>
+                      <td className="px-3 py-2 text-right text-emerald-200/70">
+                        {Math.round(r.dropRate * 100)}%
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-950/60">
+                          <div
+                            className="h-full bg-emerald-400"
+                            style={{ width: `${(r.picks / maxSport) * 100}%` }}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </TabsContent>
 
         <TabsContent value="users">
@@ -702,15 +723,7 @@ function AdminAnalyticsPage() {
   );
 }
 
-function Stat({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: any;
-  label: string;
-  value: string | number;
-}) {
+function Stat({ icon: Icon, label, value }: { icon: any; label: string; value: string | number }) {
   return (
     <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
       <div className="flex items-center gap-2 text-emerald-200/60 text-xs uppercase tracking-[0.18em]">
@@ -737,8 +750,8 @@ function DebugOverlayToggle() {
             Analytics debug overlay
           </h2>
           <p className="mt-1 text-xs text-emerald-200/60">
-            Show a floating panel of recent analytics events on every page. Stored
-            locally in this browser only.
+            Show a floating panel of recent analytics events on every page. Stored locally in this
+            browser only.
           </p>
         </div>
         <button
@@ -770,9 +783,12 @@ function AccountsTruthCards({ from, to }: { from: string; to: string }) {
     <section className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.03] p-4">
       <div className="mb-3 flex items-center justify-between">
         <div>
-          <h2 className="font-display text-sm font-bold text-emerald-50">Truth cards — real profile data</h2>
+          <h2 className="font-display text-sm font-bold text-emerald-50">
+            Truth cards — real profile data
+          </h2>
           <p className="mt-0.5 text-[11px] text-emerald-200/60">
-            Source: <code>profiles.created_at</code> · <code>profiles.onboarded</code>. Range: <b>{from || "all-time"}</b> → <b>{to || "now"}</b>.
+            Source: <code>profiles.created_at</code> · <code>profiles.onboarded</code>. Range:{" "}
+            <b>{from || "all-time"}</b> → <b>{to || "now"}</b>.
             {dataUpdatedAt ? ` · updated ${new Date(dataUpdatedAt).toLocaleTimeString()}` : ""}
           </p>
         </div>
@@ -784,22 +800,43 @@ function AccountsTruthCards({ from, to }: { from: string; to: string }) {
         </button>
       </div>
       {error && <AdminAccessDeniedNotice surface="Accounts truth read" error={error} />}
-      {error && !isAdminDenied(error) && <p className="text-xs text-rose-300">{(error as Error).message}</p>}
+      {error && !isAdminDenied(error) && (
+        <p className="text-xs text-rose-300">{(error as Error).message}</p>
+      )}
       {isLoading || !c ? (
         <div className="grid gap-3 sm:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-20 animate-pulse rounded-lg border border-emerald-900/30 bg-emerald-500/[0.02]" />
+            <div
+              key={i}
+              className="h-20 animate-pulse rounded-lg border border-emerald-900/30 bg-emerald-500/[0.02]"
+            />
           ))}
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-4">
-          <TruthCard label="Accounts created" value={c.accounts_created} hint="profiles.created_at" />
-          <TruthCard label={ONBOARDING_OUTCOME.founderLabel} value={c.onboarding_complete} hint={`${ONBOARDING_OUTCOME.source} = true`} />
-          <TruthCard label="Still onboarding" value={c.still_onboarding} hint="created − onboarded" />
+          <TruthCard
+            label="Accounts created"
+            value={c.accounts_created}
+            hint="profiles.created_at"
+          />
+          <TruthCard
+            label={ONBOARDING_OUTCOME.founderLabel}
+            value={c.onboarding_complete}
+            hint={`${ONBOARDING_OUTCOME.source} = true`}
+          />
+          <TruthCard
+            label="Still onboarding"
+            value={c.still_onboarding}
+            hint="created − onboarded"
+          />
           <TruthCard
             label="Browser event coverage"
             value={c.observed_event_coverage}
-            hint={c.telemetry_gap > 0 ? `Gap: ${c.telemetry_gap} onboarded users with no event` : "In sync"}
+            hint={
+              c.telemetry_gap > 0
+                ? `Gap: ${c.telemetry_gap} onboarded users with no event`
+                : "In sync"
+            }
             tone={c.telemetry_gap > 0 ? "warn" : "ok"}
           />
         </div>
@@ -814,11 +851,25 @@ function AccountsTruthCards({ from, to }: { from: string; to: string }) {
   );
 }
 
-function TruthCard({ label, value, hint, tone = "ok" }: { label: string; value: number; hint: string; tone?: "ok" | "warn" }) {
+function TruthCard({
+  label,
+  value,
+  hint,
+  tone = "ok",
+}: {
+  label: string;
+  value: number;
+  hint: string;
+  tone?: "ok" | "warn";
+}) {
   return (
-    <div className={`rounded-lg border p-3 ${tone === "warn" ? "border-amber-500/30 bg-amber-500/[0.04]" : "border-emerald-500/20 bg-black/30"}`}>
+    <div
+      className={`rounded-lg border p-3 ${tone === "warn" ? "border-amber-500/30 bg-amber-500/[0.04]" : "border-emerald-500/20 bg-black/30"}`}
+    >
       <p className="text-[10px] uppercase tracking-widest text-emerald-200/60">{label}</p>
-      <p className="mt-1 font-display text-2xl font-bold text-emerald-50">{value.toLocaleString()}</p>
+      <p className="mt-1 font-display text-2xl font-bold text-emerald-50">
+        {value.toLocaleString()}
+      </p>
       <p className="mt-0.5 truncate text-[10px] text-emerald-200/50">{hint}</p>
     </div>
   );
@@ -844,14 +895,19 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-emerald-50">
-            {drift ? <AlertTriangle className="h-4 w-4 text-amber-300" /> : <Trophy className="h-4 w-4 text-emerald-300" />}
+            {drift ? (
+              <AlertTriangle className="h-4 w-4 text-amber-300" />
+            ) : (
+              <Trophy className="h-4 w-4 text-emerald-300" />
+            )}
             Telemetry coverage gap (read-only)
           </h2>
           <p className="mt-1 text-xs text-emerald-200/60">
             Compares real onboarded profiles against the observed
-            <code className="mx-1 text-emerald-200">onboarding_completed</code> browser events.
-            A gap means the browser event was dropped — <b>not</b> that the user failed to sign up.
-            Backfill has been retired; the source of truth for accounts is <code className="text-emerald-200">profiles.created_at</code>.
+            <code className="mx-1 text-emerald-200">onboarding_completed</code> browser events. A
+            gap means the browser event was dropped — <b>not</b> that the user failed to sign up.
+            Backfill has been retired; the source of truth for accounts is{" "}
+            <code className="text-emerald-200">profiles.created_at</code>.
           </p>
           {isLoading ? (
             <p className="mt-3 text-xs text-emerald-200/50">Checking…</p>
@@ -860,7 +916,11 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
               <Metric label="Completed events" value={data.completed_user_count} />
               <Metric label="PFC events" value={data.profile_fields_completed_user_count} />
               <Metric label="Onboarded profiles" value={data.onboarded_profile_count} />
-              <Metric label="Telemetry gap" value={data.missing_completed_count} tone={drift ? "warn" : "ok"} />
+              <Metric
+                label="Telemetry gap"
+                value={data.missing_completed_count}
+                tone={drift ? "warn" : "ok"}
+              />
             </div>
           ) : null}
           {data && data.sample_missing_user_ids.length > 0 && (
@@ -870,7 +930,10 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
               </summary>
               <ul className="mt-2 space-y-1 font-mono text-[10px]">
                 {data.sample_missing_user_ids.map((id: string) => (
-                  <li key={id} className="flex items-center justify-between gap-2 rounded border border-emerald-900/30 bg-black/30 px-2 py-1">
+                  <li
+                    key={id}
+                    className="flex items-center justify-between gap-2 rounded border border-emerald-900/30 bg-black/30 px-2 py-1"
+                  >
                     <span className="truncate text-emerald-200/70">{id}</span>
                     <button
                       type="button"
@@ -885,8 +948,8 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
             </details>
           )}
           <p className="mt-3 rounded border border-amber-500/20 bg-amber-500/[0.03] px-2 py-1.5 text-[10px] text-amber-200/80">
-            Recommended action for a gap: investigate the onboarding step where the event is missing.
-            Do NOT emit synthetic events. The retired backfill button has been removed.
+            Recommended action for a gap: investigate the onboarding step where the event is
+            missing. Do NOT emit synthetic events. The retired backfill button has been removed.
           </p>
         </div>
         <div className="flex flex-col gap-2">
@@ -902,24 +965,13 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
   );
 }
 
-function Metric({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone?: "ok" | "warn";
-}) {
+function Metric({ label, value, tone }: { label: string; value: number; tone?: "ok" | "warn" }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-widest text-emerald-200/50">
-        {label}
-      </div>
+      <div className="text-[10px] uppercase tracking-widest text-emerald-200/50">{label}</div>
       <div
         className={
-          "font-display text-base " +
-          (tone === "warn" ? "text-amber-200" : "text-emerald-50")
+          "font-display text-base " + (tone === "warn" ? "text-amber-200" : "text-emerald-50")
         }
       >
         {value}
@@ -956,11 +1008,9 @@ function UserDebugPanel({
     highlight === kind
       ? "ring-2 ring-emerald-400/70 shadow-[0_0_0_4px_rgba(16,185,129,0.15)] transition-shadow duration-500"
       : "transition-shadow duration-500";
-  const isUuid =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      input.trim(),
-    );
-
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    input.trim(),
+  );
 
   const { data, isFetching, error } = useQuery({
     queryKey: ["onboarding-user-debug", target],
@@ -999,7 +1049,10 @@ function UserDebugPanel({
   });
 
   return (
-    <section id="user-debug-panel" className="rounded-xl border border-emerald-900/40 bg-black/30 p-4 scroll-mt-4">
+    <section
+      id="user-debug-panel"
+      className="rounded-xl border border-emerald-900/40 bg-black/30 p-4 scroll-mt-4"
+    >
       <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-emerald-50">
@@ -1008,8 +1061,7 @@ function UserDebugPanel({
           </h2>
           <p className="mt-1 text-xs text-emerald-200/60">
             Inspect every onboarding event a user emitted, plus the localStorage
-            <code className="mx-1 text-emerald-200">trackOnce</code> keys we
-            expect for them.
+            <code className="mx-1 text-emerald-200">trackOnce</code> keys we expect for them.
           </p>
         </div>
       </div>
@@ -1032,14 +1084,20 @@ function UserDebugPanel({
             <span className="text-emerald-200/50 uppercase tracking-widest">Jump:</span>
             <a
               href="#user-debug-client-errors"
-              onClick={(e) => { e.preventDefault(); jumpTo("client"); }}
+              onClick={(e) => {
+                e.preventDefault();
+                jumpTo("client");
+              }}
               className="rounded border border-emerald-900/50 bg-black/40 px-2 py-0.5 text-emerald-100 hover:bg-emerald-500/10"
             >
               client_errors
             </a>
             <a
               href="#user-debug-motivation-errors"
-              onClick={(e) => { e.preventDefault(); jumpTo("motivation"); }}
+              onClick={(e) => {
+                e.preventDefault();
+                jumpTo("motivation");
+              }}
               className="rounded border border-emerald-900/50 bg-black/40 px-2 py-0.5 text-emerald-100 hover:bg-emerald-500/10"
             >
               motivation_errors
@@ -1048,11 +1106,7 @@ function UserDebugPanel({
         )}
       </div>
 
-
-
-      {error && (
-        <p className="mt-3 text-xs text-rose-300">{(error as any).message}</p>
-      )}
+      {error && <p className="mt-3 text-xs text-rose-300">{(error as any).message}</p>}
       {isFetching && (
         <p className="mt-3 flex items-center gap-1.5 text-xs text-emerald-200/60">
           <Loader2 className="h-3 w-3 animate-spin" /> Loading…
@@ -1061,9 +1115,7 @@ function UserDebugPanel({
       {data && (
         <div className="mt-4 space-y-4 text-[11px] text-emerald-200/80">
           <div>
-            <div className="text-[10px] uppercase tracking-widest text-emerald-200/50">
-              Profile
-            </div>
+            <div className="text-[10px] uppercase tracking-widest text-emerald-200/50">Profile</div>
             <pre className="mt-1 max-h-32 overflow-auto rounded-md border border-emerald-900/30 bg-black/40 p-2 font-mono text-[10px] text-emerald-100">
               {JSON.stringify(data.profile, null, 2)}
             </pre>
@@ -1098,11 +1150,7 @@ function UserDebugPanel({
               const events: any[] = data.events ?? [];
               const hasCompleted = events.some((e) => e.name === "onboarding_completed");
               const sportsInEvents = Array.from(
-                new Set(
-                  events
-                    .map((e) => String(e.props?.sport ?? ""))
-                    .filter(Boolean),
-                ),
+                new Set(events.map((e) => String(e.props?.sport ?? "")).filter(Boolean)),
               ).sort();
               const completionMatch =
                 qfCompletion === "all" ||
@@ -1123,7 +1171,9 @@ function UserDebugPanel({
               return (
                 <>
                   <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] uppercase tracking-widest text-emerald-200/50">Quick filters</span>
+                    <span className="text-[10px] uppercase tracking-widest text-emerald-200/50">
+                      Quick filters
+                    </span>
                     <select
                       value={qfStep}
                       onChange={(e) => setQfStep(e.target.value)}
@@ -1131,7 +1181,9 @@ function UserDebugPanel({
                     >
                       <option value="all">Any step</option>
                       {ONBOARDING_STEPS.map((s) => (
-                        <option key={s.key} value={s.index}>Step {s.index + 1}. {s.founderLabel}</option>
+                        <option key={s.key} value={s.index}>
+                          Step {s.index + 1}. {s.founderLabel}
+                        </option>
                       ))}
                     </select>
                     <select
@@ -1141,7 +1193,9 @@ function UserDebugPanel({
                     >
                       <option value="all">Any sport</option>
                       {sportsInEvents.map((s) => (
-                        <option key={s} value={s}>{s}</option>
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
                       ))}
                     </select>
                     <select
@@ -1156,7 +1210,11 @@ function UserDebugPanel({
                     {(qfStep !== "all" || qfSport !== "all" || qfCompletion !== "all") && (
                       <button
                         type="button"
-                        onClick={() => { setQfStep("all"); setQfSport("all"); setQfCompletion("all"); }}
+                        onClick={() => {
+                          setQfStep("all");
+                          setQfSport("all");
+                          setQfCompletion("all");
+                        }}
                         className="rounded border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-200/70 hover:bg-emerald-900/30"
                       >
                         Reset
@@ -1164,7 +1222,9 @@ function UserDebugPanel({
                     )}
                   </div>
                   <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-emerald-200/50">
-                    <span>Events ({filtered.length} of {data.counts.total})</span>
+                    <span>
+                      Events ({filtered.length} of {data.counts.total})
+                    </span>
                     <span>{data.counts.unique_names} unique names</span>
                   </div>
                   <div className="mt-1 max-h-72 overflow-auto rounded-md border border-emerald-900/30">
@@ -1206,8 +1266,10 @@ function UserDebugPanel({
       )}
       {target && (
         <div className="mt-6 space-y-4 text-[11px] text-emerald-200/80">
-          <div id="user-debug-client-errors" className={`scroll-mt-4 rounded-md ${highlightCls("client")}`}>
-
+          <div
+            id="user-debug-client-errors"
+            className={`scroll-mt-4 rounded-md ${highlightCls("client")}`}
+          >
             <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
               Client errors ({clientErrs?.length ?? 0}) — from client_errors
             </div>
@@ -1224,15 +1286,23 @@ function UserDebugPanel({
                 </thead>
                 <tbody>
                   {(clientErrs ?? []).length === 0 ? (
-                    <tr><td colSpan={5} className="px-2 py-3 text-center text-emerald-200/40">No client errors for this user.</td></tr>
+                    <tr>
+                      <td colSpan={5} className="px-2 py-3 text-center text-emerald-200/40">
+                        No client errors for this user.
+                      </td>
+                    </tr>
                   ) : (
                     (clientErrs ?? []).map((e: any) => (
                       <tr key={e.id} className="border-t border-emerald-900/30">
-                        <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">{new Date(e.last_seen_at).toISOString().slice(0, 19).replace("T", " ")}</td>
+                        <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">
+                          {new Date(e.last_seen_at).toISOString().slice(0, 19).replace("T", " ")}
+                        </td>
                         <td className="px-2 py-1 text-emerald-100">{e.source ?? "—"}</td>
                         <td className="px-2 py-1 text-emerald-200/70">{e.route ?? "—"}</td>
                         <td className="px-2 py-1 text-emerald-200/70">{e.message ?? "—"}</td>
-                        <td className="px-2 py-1 text-right text-emerald-200/60">{e.occurrences ?? 1}</td>
+                        <td className="px-2 py-1 text-right text-emerald-200/60">
+                          {e.occurrences ?? 1}
+                        </td>
                       </tr>
                     ))
                   )}
@@ -1240,10 +1310,13 @@ function UserDebugPanel({
               </table>
             </div>
           </div>
-          <div id="user-debug-motivation-errors" className={`scroll-mt-4 rounded-md ${highlightCls("motivation")}`}>
-
+          <div
+            id="user-debug-motivation-errors"
+            className={`scroll-mt-4 rounded-md ${highlightCls("motivation")}`}
+          >
             <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
-              Personal-motivation errors ({motivationErrs?.length ?? 0}) — from personal_motivation_errors
+              Personal-motivation errors ({motivationErrs?.length ?? 0}) — from
+              personal_motivation_errors
             </div>
             <div className="max-h-56 overflow-auto rounded-md border border-emerald-900/30">
               <table className="w-full text-left font-mono text-[10px]">
@@ -1258,11 +1331,17 @@ function UserDebugPanel({
                 </thead>
                 <tbody>
                   {(motivationErrs ?? []).length === 0 ? (
-                    <tr><td colSpan={5} className="px-2 py-3 text-center text-emerald-200/40">No personal-motivation errors for this user.</td></tr>
+                    <tr>
+                      <td colSpan={5} className="px-2 py-3 text-center text-emerald-200/40">
+                        No personal-motivation errors for this user.
+                      </td>
+                    </tr>
                   ) : (
                     (motivationErrs ?? []).map((e: any, i: number) => (
                       <tr key={i} className="border-t border-emerald-900/30">
-                        <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">{new Date(e.at).toISOString().slice(0, 19).replace("T", " ")}</td>
+                        <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">
+                          {new Date(e.at).toISOString().slice(0, 19).replace("T", " ")}
+                        </td>
                         <td className="px-2 py-1 text-emerald-100">{e.reason ?? "—"}</td>
                         <td className="px-2 py-1 text-emerald-200/70">{e.surface ?? "—"}</td>
                         <td className="px-2 py-1 text-emerald-200/70">{e.path ?? "—"}</td>
@@ -1303,8 +1382,8 @@ function TrendChartsSection({
       tone === "amber"
         ? "from-amber-500 to-amber-300"
         : tone === "sky"
-        ? "from-sky-500 to-sky-300"
-        : "from-emerald-500 to-emerald-300";
+          ? "from-sky-500 to-sky-300"
+          : "from-emerald-500 to-emerald-300";
     return (
       <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-3">
         <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-widest text-emerald-200/60">
@@ -1335,8 +1414,20 @@ function TrendChartsSection({
         </span>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
-        {chart("Started", series.map((d) => d.started), maxStarted, (n) => String(n), "emerald")}
-        {chart("Completed", series.map((d) => d.completed), maxCompleted, (n) => String(n), "sky")}
+        {chart(
+          "Started",
+          series.map((d) => d.started),
+          maxStarted,
+          (n) => String(n),
+          "emerald",
+        )}
+        {chart(
+          "Completed",
+          series.map((d) => d.completed),
+          maxCompleted,
+          (n) => String(n),
+          "sky",
+        )}
         {chart(
           "Completion rate",
           series.map((d) => Math.round(d.rate * 100)),
@@ -1524,5 +1615,3 @@ function PerStepDropoffSection({ summary }: { summary: CohortSummary | null }) {
     </section>
   );
 }
-
-

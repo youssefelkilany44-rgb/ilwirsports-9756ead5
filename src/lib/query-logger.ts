@@ -20,7 +20,6 @@ export function logQueryError(
         ? e.statusCode
         : undefined;
 
-  // eslint-disable-next-line no-console
   console.error("[query-error]", {
     queryKey,
     message,

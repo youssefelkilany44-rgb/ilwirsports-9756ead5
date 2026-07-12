@@ -18,7 +18,12 @@ export const Route = createFileRoute("/admin/leagues/")({
 });
 
 function slugify(s: string) {
-  return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 80);
+  return s
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "")
+    .slice(0, 80);
 }
 
 function AdminLeaguesList() {
@@ -34,9 +39,13 @@ function AdminLeaguesList() {
     <div className="mx-auto max-w-6xl space-y-6 p-6 pb-24">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300/60">Mission Control</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300/60">
+            Mission Control
+          </p>
           <h1 className="mt-1 font-display text-3xl font-black text-emerald-50">Leagues</h1>
-          <p className="mt-1 text-sm text-emerald-100/60">Create leagues, manage seasons, control entry fees.</p>
+          <p className="mt-1 text-sm text-emerald-100/60">
+            Create leagues, manage seasons, control entry fees.
+          </p>
         </div>
         <div className="flex gap-2">
           <button
@@ -57,7 +66,6 @@ function AdminLeaguesList() {
       </header>
 
       <AdminSurfaceGuide entryId="leagues" />
-
 
       {error && (
         <div className="rounded-md border border-rose-500/30 bg-rose-500/5 p-3 text-sm text-rose-100">
@@ -80,10 +88,18 @@ function AdminLeaguesList() {
           </thead>
           <tbody className="divide-y divide-emerald-500/10">
             {isLoading && (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-emerald-100/50">Loading…</td></tr>
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-emerald-100/50">
+                  Loading…
+                </td>
+              </tr>
             )}
             {!isLoading && (data?.leagues ?? []).length === 0 && (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-emerald-100/50">No leagues yet. Create one to get started.</td></tr>
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-emerald-100/50">
+                  No leagues yet. Create one to get started.
+                </td>
+              </tr>
             )}
             {(data?.leagues ?? []).map((l: any) => (
               <tr key={l.id} className="hover:bg-emerald-500/5">
@@ -95,13 +111,18 @@ function AdminLeaguesList() {
                   <div className="text-[11px] text-emerald-200/40">{l.slug}</div>
                 </td>
                 <td className="px-4 py-3 capitalize">{l.sport}</td>
-                <td className="px-4 py-3"><FormatBadge format={l.format} /></td>
-                <td className="px-4 py-3"><StatusBadge status={l.status} /></td>
+                <td className="px-4 py-3">
+                  <FormatBadge format={l.format} />
+                </td>
+                <td className="px-4 py-3">
+                  <StatusBadge status={l.status} />
+                </td>
                 <td className="px-4 py-3 text-right tabular-nums">{l.seasonCount}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{l.playerCount}</td>
                 <td className="px-4 py-3 text-right">
                   <Link
-                    to="/admin/leagues/$leagueId" params={{ leagueId: l.id }}
+                    to="/admin/leagues/$leagueId"
+                    params={{ leagueId: l.id }}
                     className="inline-flex items-center gap-1 text-xs text-emerald-300 hover:text-emerald-200"
                   >
                     Manage <ArrowRight className="h-3 w-3" />
@@ -127,14 +148,21 @@ function AdminLeaguesList() {
 }
 
 function FormatBadge({ format }: { format: string }) {
-  const label = format === "flex_singles" ? "Singles" : format === "flex_doubles" ? "Doubles" : "Team";
+  const label =
+    format === "flex_singles" ? "Singles" : format === "flex_doubles" ? "Doubles" : "Team";
   const cls =
     format === "flex_doubles"
       ? "bg-violet-500/10 text-violet-200 ring-violet-400/20"
       : format === "flex_singles"
-      ? "bg-sky-500/10 text-sky-200 ring-sky-400/20"
-      : "bg-amber-500/10 text-amber-200 ring-amber-400/20";
-  return <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${cls}`}>{label}</span>;
+        ? "bg-sky-500/10 text-sky-200 ring-sky-400/20"
+        : "bg-amber-500/10 text-amber-200 ring-amber-400/20";
+  return (
+    <span
+      className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${cls}`}
+    >
+      {label}
+    </span>
+  );
 }
 function StatusBadge({ status }: { status: string }) {
   return (
@@ -172,22 +200,35 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
         } as any,
       });
     },
-    onSuccess: () => { toast.success("League created"); onCreated(); },
+    onSuccess: () => {
+      toast.success("League created");
+      onCreated();
+    },
     onError: (e: any) => toast.error(e?.message ?? "Create failed"),
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      onClick={onClose}
+    >
       <div
         className="w-full max-w-lg rounded-2xl border border-emerald-500/20 bg-[#02080a] p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="font-display text-xl font-bold text-emerald-50">Create league</h2>
-        <p className="mt-1 text-xs text-emerald-100/50">Divisions E/A/B/C/V are seeded automatically. Add a season after creating.</p>
+        <p className="mt-1 text-xs text-emerald-100/50">
+          Divisions E/A/B/C/V are seeded automatically. Add a season after creating.
+        </p>
 
         <div className="mt-5 space-y-4">
           <Field label="Name">
-            <input value={name} onChange={(e) => setName(e.target.value)} className={inp} placeholder="Penang Tennis Singles" />
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className={inp}
+              placeholder="Penang Tennis Singles"
+            />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Sport">
@@ -204,14 +245,26 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
             </Field>
             <Field label="Format">
               <div className="flex gap-2">
-                <FormatChoice active={format === "flex_singles"} onClick={() => setFormat("flex_singles")} label="Singles" />
-                <FormatChoice active={format === "flex_doubles"} onClick={() => setFormat("flex_doubles")} label="Doubles" />
+                <FormatChoice
+                  active={format === "flex_singles"}
+                  onClick={() => setFormat("flex_singles")}
+                  label="Singles"
+                />
+                <FormatChoice
+                  active={format === "flex_doubles"}
+                  onClick={() => setFormat("flex_doubles")}
+                  label="Doubles"
+                />
               </div>
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="City"><input value={city} onChange={(e) => setCity(e.target.value)} className={inp} /></Field>
-            <Field label="Region"><input value={region} onChange={(e) => setRegion(e.target.value)} className={inp} /></Field>
+            <Field label="City">
+              <input value={city} onChange={(e) => setCity(e.target.value)} className={inp} />
+            </Field>
+            <Field label="Region">
+              <input value={region} onChange={(e) => setRegion(e.target.value)} className={inp} />
+            </Field>
           </div>
           <Field label="Entry fee (RM)">
             <input
@@ -225,13 +278,21 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
             />
           </Field>
           <Field label="Description (optional)">
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} className={`${inp} h-20`} />
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className={`${inp} h-20`}
+            />
           </Field>
         </div>
 
-
         <div className="mt-6 flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-emerald-100 hover:border-emerald-400/40">Cancel</button>
+          <button
+            onClick={onClose}
+            className="rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-emerald-100 hover:border-emerald-400/40"
+          >
+            Cancel
+          </button>
           <button
             onClick={() => m.mutate()}
             disabled={m.isPending}
@@ -246,16 +307,27 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
   );
 }
 
-const inp = "w-full rounded-md border border-emerald-500/20 bg-[#04100c] px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-400/60";
+const inp =
+  "w-full rounded-md border border-emerald-500/20 bg-[#04100c] px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-400/60";
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] uppercase tracking-wider text-emerald-200/60">{label}</span>
+      <span className="mb-1 block text-[11px] uppercase tracking-wider text-emerald-200/60">
+        {label}
+      </span>
       {children}
     </label>
   );
 }
-function FormatChoice({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
+function FormatChoice({
+  active,
+  onClick,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+}) {
   return (
     <button
       type="button"

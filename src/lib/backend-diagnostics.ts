@@ -18,10 +18,19 @@ export type BackendFailureDiagnostic = {
   userMessage: string;
 };
 
-function readBodyMessage(bodyText: string): { message: string; code: string | null; hint: string | null } {
+function readBodyMessage(bodyText: string): {
+  message: string;
+  code: string | null;
+  hint: string | null;
+} {
   if (!bodyText) return { message: "", code: null, hint: null };
   try {
-    const parsed = JSON.parse(bodyText) as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown };
+    const parsed = JSON.parse(bodyText) as {
+      message?: unknown;
+      details?: unknown;
+      hint?: unknown;
+      code?: unknown;
+    };
     const message = [parsed.message, parsed.details]
       .filter((v): v is string => typeof v === "string" && v.length > 0)
       .join(" — ");
@@ -65,7 +74,10 @@ function inferTableFromMessage(message: string): string | null {
   return null;
 }
 
-function classifyFailure(status: number, message: string): { kind: BackendFailureKind; rule: string | null } {
+function classifyFailure(
+  status: number,
+  message: string,
+): { kind: BackendFailureKind; rule: string | null } {
   const lower = message.toLowerCase();
   if (status === 401 || lower.includes("jwt") || lower.includes("not authenticated")) {
     return { kind: "UNAUTHENTICATED", rule: "Authentication header/session" };
@@ -91,7 +103,8 @@ export function parseBackendFailure(input: {
   const rawMessage = body.message || input.fallbackMessage || `Request failed (${input.status})`;
   const { kind, rule } = classifyFailure(input.status, rawMessage);
   const table = inferTableFromMessage(rawMessage) ?? inferTableFromUrl(input.url);
-  const prefix = kind === "HTTP_ERROR" ? `Request failed (${input.status})` : kind.replace(/_/g, " ");
+  const prefix =
+    kind === "HTTP_ERROR" ? `Request failed (${input.status})` : kind.replace(/_/g, " ");
   const target = table ? ` on ${table}` : "";
   return {
     kind,

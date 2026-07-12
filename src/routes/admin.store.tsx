@@ -84,7 +84,9 @@ function StoreShell() {
       </div>
 
       <div className="flex-1">
-        {isRoot ? <StoreOverview /> : (
+        {isRoot ? (
+          <StoreOverview />
+        ) : (
           <>
             <SubTabGuidance pathname={pathname} />
             <Outlet />
@@ -106,12 +108,14 @@ const SUB_TAB_NOTE: Record<string, string> = {
     "Preview shows the staged DRAFT — what customers WILL see after the next Deploy live. Carts/orders are sandboxed. No real charges.",
   "/admin/store/offers":
     "Offers apply at checkout on the live store immediately. Test each code in Preview before sharing — no drafts here.",
-  "/admin/store/analytics": "Analytics reflect the live store only — drafts don't generate traffic. Wide tables scroll sideways on mobile.",
+  "/admin/store/analytics":
+    "Analytics reflect the live store only — drafts don't generate traffic. Wide tables scroll sideways on mobile.",
   "/admin/store/brain":
     "Plain-language weekly read of your store data. Suggestions here are DRAFT experiments only — nothing auto-publishes.",
   "/admin/store/versions":
     "Each deploy creates an immutable snapshot here. Rollback restores the full catalog snapshot from that version to the live store — products, variants, images, collections, and homepage sections.",
-  "/admin/store/audit": "Read-only trail of every store change — products, prices, deploys, rollbacks, order transitions.",
+  "/admin/store/audit":
+    "Read-only trail of every store change — products, prices, deploys, rollbacks, order transitions.",
   "/admin/store/boosts":
     "Power-Ups activate only on paid, digital, no-shipping orders. No fake boosts — if an order isn't eligible, it won't appear here.",
   "/admin/store/wishlist":
@@ -119,7 +123,6 @@ const SUB_TAB_NOTE: Record<string, string> = {
   "/admin/store/settings":
     "Settings apply immediately to the live store — they are NOT part of the draft/deploy pipeline. Double-check before saving.",
 };
-
 
 function SubTabGuidance({ pathname }: { pathname: string }) {
   const key = Object.keys(SUB_TAB_NOTE).find((k) => pathname.startsWith(k));
@@ -153,20 +156,14 @@ function StagingBar() {
   useEffect(() => {
     const channel = supabase
       .channel("admin-store-deployment")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "store_deployment" },
-        () => {
-          qc.invalidateQueries({ queryKey: ["staging-state"] });
-          qc.invalidateQueries({ queryKey: ["store-audit-log"] });
-          qc.invalidateQueries({ queryKey: ["admin-products"] });
-          qc.invalidateQueries({ queryKey: ["store-schedule"] });
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "store_versions" },
-        () => qc.invalidateQueries({ queryKey: ["staging-state"] }),
+      .on("postgres_changes", { event: "*", schema: "public", table: "store_deployment" }, () => {
+        qc.invalidateQueries({ queryKey: ["staging-state"] });
+        qc.invalidateQueries({ queryKey: ["store-audit-log"] });
+        qc.invalidateQueries({ queryKey: ["admin-products"] });
+        qc.invalidateQueries({ queryKey: ["store-schedule"] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "store_versions" }, () =>
+        qc.invalidateQueries({ queryKey: ["staging-state"] }),
       );
     safeSubscribe(channel);
     return () => {
@@ -316,7 +313,8 @@ function StagingBar() {
             </button>
             <h2 className="font-display text-xl font-bold text-emerald-50">Deploy live</h2>
             <p className="mt-1 text-xs text-emerald-200/60">
-              This snapshots all draft content, promotes it to published, and points the active deployment to the new version.
+              This snapshots all draft content, promotes it to published, and points the active
+              deployment to the new version.
             </p>
             <label className="mt-4 block">
               <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
@@ -374,8 +372,8 @@ function StagingBar() {
             <h2 className="font-display text-xl font-bold text-amber-100">Preview rollback</h2>
             <p className="mt-1 text-xs text-emerald-200/60">
               This will restore the full catalog snapshot from{" "}
-              <span className="text-emerald-100">{rollbackPreview?.version?.label ?? "…"}</span>{" "}
-              to the live store. Records not in the snapshot will be archived.
+              <span className="text-emerald-100">{rollbackPreview?.version?.label ?? "…"}</span> to
+              the live store. Records not in the snapshot will be archived.
             </p>
 
             {rbLoading && <p className="mt-4 text-xs text-emerald-200/50">Loading snapshot…</p>}
@@ -387,27 +385,55 @@ function StagingBar() {
                     Will be restored from snapshot
                   </div>
                   <ul className="grid grid-cols-2 gap-2 text-xs text-emerald-100">
-                    <li>Products <span className="float-right font-mono text-emerald-300">{rollbackPreview.restore.products}</span></li>
-                    <li>Variants <span className="float-right font-mono text-emerald-300">{rollbackPreview.restore.variants}</span></li>
-                    <li>Images <span className="float-right font-mono text-emerald-300">{rollbackPreview.restore.images}</span></li>
-                    <li>Collections <span className="float-right font-mono text-emerald-300">{rollbackPreview.restore.collections}</span></li>
-                    <li className="col-span-2">Homepage sections <span className="float-right font-mono text-emerald-300">{rollbackPreview.restore.homepage_sections}</span></li>
+                    <li>
+                      Products{" "}
+                      <span className="float-right font-mono text-emerald-300">
+                        {rollbackPreview.restore.products}
+                      </span>
+                    </li>
+                    <li>
+                      Variants{" "}
+                      <span className="float-right font-mono text-emerald-300">
+                        {rollbackPreview.restore.variants}
+                      </span>
+                    </li>
+                    <li>
+                      Images{" "}
+                      <span className="float-right font-mono text-emerald-300">
+                        {rollbackPreview.restore.images}
+                      </span>
+                    </li>
+                    <li>
+                      Collections{" "}
+                      <span className="float-right font-mono text-emerald-300">
+                        {rollbackPreview.restore.collections}
+                      </span>
+                    </li>
+                    <li className="col-span-2">
+                      Homepage sections{" "}
+                      <span className="float-right font-mono text-emerald-300">
+                        {rollbackPreview.restore.homepage_sections}
+                      </span>
+                    </li>
                   </ul>
                 </div>
                 <div className="rounded-2xl border border-amber-900/40 bg-amber-500/5 p-4 text-xs text-amber-100/80">
                   Currently live: {rollbackPreview.live.products} products ·{" "}
                   {rollbackPreview.live.collections} collections ·{" "}
-                  {rollbackPreview.live.homepage_sections} homepage sections. Any live
-                  record missing from the snapshot will be archived.
+                  {rollbackPreview.live.homepage_sections} homepage sections. Any live record
+                  missing from the snapshot will be archived.
                 </div>
               </div>
             )}
 
             {(() => {
               const r = rollbackPreview?.restore;
-              const totalRestore = r ? r.products + r.variants + r.images + r.collections + r.homepage_sections : 0;
+              const totalRestore = r
+                ? r.products + r.variants + r.images + r.collections + r.homepage_sections
+                : 0;
               const empty = !!rollbackPreview && totalRestore === 0;
-              const noProducts = !!rollbackPreview && r!.products === 0 && (rollbackPreview.live.products ?? 0) > 0;
+              const noProducts =
+                !!rollbackPreview && r!.products === 0 && (rollbackPreview.live.products ?? 0) > 0;
               const invalid = empty || noProducts;
               return (
                 <>
@@ -419,7 +445,9 @@ function StagingBar() {
                     </p>
                   )}
                   {rollbackMut.error && (
-                    <p className="mt-2 text-xs text-rose-400">{(rollbackMut.error as any).message}</p>
+                    <p className="mt-2 text-xs text-rose-400">
+                      {(rollbackMut.error as any).message}
+                    </p>
                   )}
                   <div className="mt-5 flex justify-end gap-2">
                     <button
@@ -433,7 +461,9 @@ function StagingBar() {
                       disabled={rollbackMut.isPending || rbLoading || !rollbackPreview || invalid}
                       className="rounded-full bg-amber-500 px-5 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-400 disabled:opacity-50"
                     >
-                      {rollbackMut.isPending ? "Restoring…" : `Confirm rollback (${totalRestore} items)`}
+                      {rollbackMut.isPending
+                        ? "Restoring…"
+                        : `Confirm rollback (${totalRestore} items)`}
                     </button>
                   </div>
                 </>
@@ -457,7 +487,9 @@ function StoreOverview() {
         >
           <t.icon className="h-7 w-7 text-emerald-300" />
           <h3 className="mt-4 font-display text-xl font-bold text-emerald-50">{t.label}</h3>
-          <p className="mt-1 text-xs text-emerald-200/50">Open the {t.label.toLowerCase()} workspace</p>
+          <p className="mt-1 text-xs text-emerald-200/50">
+            Open the {t.label.toLowerCase()} workspace
+          </p>
         </Link>
       ))}
     </div>

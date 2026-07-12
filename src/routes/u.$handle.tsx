@@ -27,17 +27,9 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { resolveUserHandle } from "@/lib/slug.functions";
-import {
-  getPlayerQuickProfile,
-  type PlayerQuickProfile,
-} from "@/lib/player-identity.functions";
+import { getPlayerQuickProfile, type PlayerQuickProfile } from "@/lib/player-identity.functions";
 import { getFullProfile, type FullProfileExtras } from "@/lib/profile-full.functions";
-import {
-  requestFriend,
-  respondFriend,
-  unfriend,
-  toggleFollow,
-} from "@/lib/social.functions";
+import { requestFriend, respondFriend, unfriend, toggleFollow } from "@/lib/social.functions";
 import { SmartImage } from "@/components/SmartImage";
 import { EliteIdentityCard } from "@/components/identity/EliteIdentityCard";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
@@ -78,7 +70,10 @@ export const Route = createFileRoute("/u/$handle")({
         { title: `${name} — ${APP_BRAND}` },
         { name: "description", content: `${name} on ILWIR SPORTS. No Ego. Just ILWIR.` },
         { property: "og:title", content: `${name} — ${APP_BRAND}` },
-        { property: "og:description", content: "A premium, prayer-aware sports identity on ILWIR." },
+        {
+          property: "og:description",
+          content: "A premium, prayer-aware sports identity on ILWIR.",
+        },
         { property: "og:url", content: shareUrl.user(params.handle) },
         { property: "og:image", content: ogImage },
         { property: "og:image:secure_url", content: ogImage },
@@ -89,7 +84,10 @@ export const Route = createFileRoute("/u/$handle")({
         { property: "og:type", content: "profile" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: `${name} — ${APP_BRAND}` },
-        { name: "twitter:description", content: "A premium, prayer-aware sports identity on ILWIR." },
+        {
+          name: "twitter:description",
+          content: "A premium, prayer-aware sports identity on ILWIR.",
+        },
         { name: "twitter:image", content: ogImage },
       ],
       links: [{ rel: "canonical", href: shareUrl.user(params.handle) }],
@@ -111,14 +109,28 @@ export const Route = createFileRoute("/u/$handle")({
                   identifier: params.handle,
                   url: shareUrl.user(params.handle),
                   image: ogImage,
-                  memberOf: { "@type": "SportsOrganization", name: APP_BRAND, url: "https://ilwirsports.app" },
+                  memberOf: {
+                    "@type": "SportsOrganization",
+                    name: APP_BRAND,
+                    url: "https://ilwirsports.app",
+                  },
                 },
               },
               {
                 "@type": "BreadcrumbList",
                 itemListElement: [
-                  { "@type": "ListItem", position: 1, name: "Home", item: "https://ilwirsports.app" },
-                  { "@type": "ListItem", position: 2, name: "Athletes", item: "https://ilwirsports.app/discover" },
+                  {
+                    "@type": "ListItem",
+                    position: 1,
+                    name: "Home",
+                    item: "https://ilwirsports.app",
+                  },
+                  {
+                    "@type": "ListItem",
+                    position: 2,
+                    name: "Athletes",
+                    item: "https://ilwirsports.app/discover",
+                  },
                   { "@type": "ListItem", position: 3, name, item: shareUrl.user(params.handle) },
                 ],
               },
@@ -128,17 +140,26 @@ export const Route = createFileRoute("/u/$handle")({
                   {
                     "@type": "Question",
                     name: `How do I message ${name} on ${APP_BRAND}?`,
-                    acceptedAnswer: { "@type": "Answer", text: `Open ${name}'s profile, tap follow, then DM. Messages stay private and prayer-aware on ${APP_BRAND}.` },
+                    acceptedAnswer: {
+                      "@type": "Answer",
+                      text: `Open ${name}'s profile, tap follow, then DM. Messages stay private and prayer-aware on ${APP_BRAND}.`,
+                    },
                   },
                   {
                     "@type": "Question",
                     name: `What sports does ${name} play?`,
-                    acceptedAnswer: { "@type": "Answer", text: `${name}'s sport identity, skill level and positions are listed on their ILWIR profile. Sign in to see full stats and shared sessions.` },
+                    acceptedAnswer: {
+                      "@type": "Answer",
+                      text: `${name}'s sport identity, skill level and positions are listed on their ILWIR profile. Sign in to see full stats and shared sessions.`,
+                    },
                   },
                   {
                     "@type": "Question",
                     name: `Can I invite ${name} to a session?`,
-                    acceptedAnswer: { "@type": "Answer", text: `Yes. Once you follow each other, you can invite ${name} to any session you host on ${APP_BRAND}.` },
+                    acceptedAnswer: {
+                      "@type": "Answer",
+                      text: `Yes. Once you follow each other, you can invite ${name} to any session you host on ${APP_BRAND}.`,
+                    },
                   },
                 ],
               },
@@ -157,7 +178,9 @@ function NotFoundView() {
   return (
     <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">{APP_BRAND}</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+          {APP_BRAND}
+        </p>
         <h1 className="mt-3 font-display text-3xl font-bold text-pearl">No such player</h1>
         <p className="mt-2 text-sm text-mist">This ILWIR handle isn't taken yet.</p>
         <Link
@@ -177,7 +200,10 @@ function ErrorView({ error }: { error: Error }) {
       <div className="max-w-sm">
         <h1 className="font-display text-2xl font-bold text-pearl">Couldn't load profile</h1>
         <p className="mt-2 text-sm text-mist">{error.message.slice(0, 200)}</p>
-        <Link to="/" className="mt-6 inline-block text-xs font-bold uppercase tracking-[0.2em] text-emerald-glow">
+        <Link
+          to="/"
+          className="mt-6 inline-block text-xs font-bold uppercase tracking-[0.2em] text-emerald-glow"
+        >
           Back to ILWIR
         </Link>
       </div>
@@ -201,7 +227,9 @@ function PublicProfilePage() {
       if (!ref) return;
       // Only persist when the visitor is not already signed-in as the sharer.
       import("@/lib/card-referral").then((m) => m.captureCardRef(handle));
-    } catch { /* swallow */ }
+    } catch {
+      /* swallow */
+    }
   }, [handle]);
 
   if (!authed) {
@@ -209,7 +237,6 @@ function PublicProfilePage() {
   }
   return <AuthedProfile handle={handle} userId={userId} fallbackName={displayName ?? handle} />;
 }
-
 
 function PublicShell({ name, handle }: { name: string; handle: string }) {
   return (
@@ -223,7 +250,9 @@ function PublicShell({ name, handle }: { name: string; handle: string }) {
         }}
       />
       <main className="relative z-10 mx-auto max-w-md px-6 pt-20 text-center">
-        <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-emerald-glow">{APP_BRAND}</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-emerald-glow">
+          {APP_BRAND}
+        </p>
         <h1 className="mt-4 font-display text-4xl font-bold text-pearl">{name}</h1>
         <p className="mt-1 text-sm text-mist">@{handle}</p>
 
@@ -231,7 +260,8 @@ function PublicShell({ name, handle }: { name: string; handle: string }) {
           <Sparkles className="mx-auto h-5 w-5 text-gold" />
           <p className="mt-3 font-display text-sm font-bold text-pearl">No Ego. Just ILWIR.</p>
           <p className="mt-2 text-[12px] text-mist">
-            A premium, prayer-aware sports identity. Sign in to follow, message, or invite to a session.
+            A premium, prayer-aware sports identity. Sign in to follow, message, or invite to a
+            session.
           </p>
           <Link
             to="/login"
@@ -269,7 +299,8 @@ function AuthedProfile({
   });
 
   if (baseQ.isLoading) return <ProfileSkeleton />;
-  if (baseQ.isError || !baseQ.data) return <ErrorView error={(baseQ.error as Error) ?? new Error("Failed")} />;
+  if (baseQ.isError || !baseQ.data)
+    return <ErrorView error={(baseQ.error as Error) ?? new Error("Failed")} />;
 
   return (
     <ProfileView
@@ -367,7 +398,6 @@ function ProfileView({
 
       <StaffUserChipWrapper userId={profile.id} handle={handle} />
 
-
       {/* Hero — Elite Identity Card */}
       <div className="relative">
         <div
@@ -405,7 +435,6 @@ function ProfileView({
             }}
           />
 
-
           {/* Sports title chip */}
           <div className="mt-4 flex items-center justify-center">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gradient-to-r from-gold/10 to-emerald-core/10 px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
@@ -438,8 +467,7 @@ function ProfileView({
 
           {/* Mutual */}
           {!profile.mutual.is_self &&
-            (profile.mutual.sessions_together > 0 ||
-              profile.mutual.shared_clubs.length > 0) && (
+            (profile.mutual.sessions_together > 0 || profile.mutual.shared_clubs.length > 0) && (
               <div className="mt-4 rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.06] px-3 py-2.5">
                 <p className="font-display text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
                   Shared ground
@@ -464,7 +492,6 @@ function ProfileView({
             )}
         </div>
       </div>
-
 
       {/* Stat grid */}
       <section className="mt-5 px-5">
@@ -508,8 +535,6 @@ function ProfileView({
 
       {/* Flex leagues (public — visible on every profile) */}
       <FlexProfileSection userId={profile.id} />
-
-
 
       {/* Sport identity */}
       {profile.sports.length > 0 && (
@@ -631,9 +656,7 @@ function ProfileView({
             label: c.name,
           }))}
           hubs={buildGraphHubs(
-            profile.city
-              ? [{ label: `Sports in ${profile.city}`, href: `/sports-malaysia` }]
-              : [],
+            profile.city ? [{ label: `Sports in ${profile.city}`, href: `/sports-malaysia` }] : [],
           )}
         />
       </div>
@@ -644,7 +667,6 @@ function ProfileView({
     </div>
   );
 }
-
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -747,12 +769,13 @@ function AthleteReputationSection({ userId, name }: { userId: string; name?: str
   }
   if (!data) return null;
 
-
   // Derived AI insights (no LLM — pure rule-based, premium-feeling copy)
   const insights: string[] = [];
   if (data.totals.hosted >= 3) insights.push("Your hosting consistency is becoming elite.");
-  if (data.consistency >= 80) insights.push(`Attendance ${data.consistency}% — outperforming most players.`);
-  if (data.streak.current >= 5) insights.push(`On a ${data.streak.current}-day streak. Brotherhood energy.`);
+  if (data.consistency >= 80)
+    insights.push(`Attendance ${data.consistency}% — outperforming most players.`);
+  if (data.streak.current >= 5)
+    insights.push(`On a ${data.streak.current}-day streak. Brotherhood energy.`);
   if (!insights.length) insights.push("Show up this week to ignite your reputation.");
 
   return (
@@ -772,8 +795,6 @@ function AthleteReputationSection({ userId, name }: { userId: string; name?: str
         />
       </section>
 
-
-
       <section className="mt-6 px-5">
         <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
           AI Insights
@@ -785,13 +806,10 @@ function AthleteReputationSection({ userId, name }: { userId: string; name?: str
               <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
                 Pro perk
               </div>
-              <p className="font-display text-sm font-bold text-pearl">
-                AI coaching is a Pro perk
-              </p>
+              <p className="font-display text-sm font-bold text-pearl">AI coaching is a Pro perk</p>
               <p className="mt-1 text-[11px] leading-relaxed text-mist">
-                Unlock personalised insights that tell you the single next move
-                to raise your OVR fastest — your weakest axis, your best
-                upcoming session, and your streak risk.
+                Unlock personalised insights that tell you the single next move to raise your OVR
+                fastest — your weakest axis, your best upcoming session, and your streak risk.
               </p>
               <Link
                 to={"/membership" as never}
@@ -816,7 +834,6 @@ function AthleteReputationSection({ userId, name }: { userId: string; name?: str
             </p>
           </div>
         </PerkGate>
-
       </section>
 
       <section className="mt-6 px-5">
@@ -995,4 +1012,3 @@ function SocialBar({ profile }: { profile: PlayerQuickProfile }) {
     </div>
   );
 }
-

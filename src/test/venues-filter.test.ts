@@ -80,12 +80,10 @@ describe("rankVenues", () => {
 
 describe("isVenueCompatibleWithSport", () => {
   it("rejects mismatched sport", () => {
-    expect(
-      isVenueCompatibleWithSport({ sport_slugs: ["badminton"] }, "football"),
-    ).toBe(false);
-    expect(
-      isVenueCompatibleWithSport({ sport_slugs: ["football", "futsal"] }, "football"),
-    ).toBe(true);
+    expect(isVenueCompatibleWithSport({ sport_slugs: ["badminton"] }, "football")).toBe(false);
+    expect(isVenueCompatibleWithSport({ sport_slugs: ["football", "futsal"] }, "football")).toBe(
+      true,
+    );
     expect(isVenueCompatibleWithSport(null, "football")).toBe(false);
     expect(isVenueCompatibleWithSport({ sport_slugs: ["football"] }, null)).toBe(false);
   });

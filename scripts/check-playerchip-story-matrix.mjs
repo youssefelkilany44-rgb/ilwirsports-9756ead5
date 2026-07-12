@@ -19,15 +19,25 @@ const FILE = "src/components/identity/PlayerChip.stories.tsx";
 
 const REQUIRED = [
   // Slot axis
-  "SlotFull", "SlotAvatarOnly", "SlotNameOnly",
+  "SlotFull",
+  "SlotAvatarOnly",
+  "SlotNameOnly",
   // Layout × size
-  "RowSm", "RowMd", "RowLg", "Stacked",
+  "RowSm",
+  "RowMd",
+  "RowLg",
+  "Stacked",
   // Special
-  "TruncatesLongName", "WithMeta",
+  "TruncatesLongName",
+  "WithMeta",
   // Tier axis
-  "TierFree", "TierPlus", "TierPro", "TierElite",
+  "TierFree",
+  "TierPlus",
+  "TierPro",
+  "TierElite",
   // Viewport spotlights
-  "StackedMobile", "RowDesktop",
+  "StackedMobile",
+  "RowDesktop",
   // 10 documented exceptions
   "ExceptionChatBubble",
   "ExceptionMoverCard",
@@ -47,9 +57,7 @@ if (!existsSync(FILE)) {
 }
 
 const src = readFileSync(FILE, "utf8");
-const missing = REQUIRED.filter(
-  (name) => !new RegExp(`export\\s+const\\s+${name}\\b`).test(src),
-);
+const missing = REQUIRED.filter((name) => !new RegExp(`export\\s+const\\s+${name}\\b`).test(src));
 
 if (missing.length) {
   console.error(
@@ -63,6 +71,4 @@ if (missing.length) {
   process.exit(1);
 }
 
-console.log(
-  `[story-matrix] OK — all ${REQUIRED.length} required PlayerChip stories present.`,
-);
+console.log(`[story-matrix] OK — all ${REQUIRED.length} required PlayerChip stories present.`);

@@ -20,7 +20,14 @@ interface Props {
   onShown?: () => void;
 }
 
-export function ChampionCelebration({ when, storageKey, title, subtitle, durationMs = 4200, onShown }: Props) {
+export function ChampionCelebration({
+  when,
+  storageKey,
+  title,
+  subtitle,
+  durationMs = 4200,
+  onShown,
+}: Props) {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -31,7 +38,11 @@ export function ChampionCelebration({ when, storageKey, title, subtitle, duratio
       return;
     }
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    try { window.localStorage.setItem(storageKey, "1"); } catch { /* noop */ }
+    try {
+      window.localStorage.setItem(storageKey, "1");
+    } catch {
+      /* noop */
+    }
     onShown?.();
     if (reduced) return; // honored: no animation, no overlay
     setShow(true);

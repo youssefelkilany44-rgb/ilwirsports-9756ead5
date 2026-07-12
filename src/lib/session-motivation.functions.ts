@@ -2,7 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-
 /**
  * AI-generated short motivational labels for session cards / hero.
  * Personalized using the user's sport preferences and participation history.
@@ -48,50 +47,55 @@ export const generateSessionMotivations = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const sessions: Array<z.infer<typeof SessionInput>> = data.sessions;
     const fallbackResult = () => ({
-      labels: Object.fromEntries(sessions.map((s) => [s.id, fallbackLabel(s.id)])) as Record<string, string>,
+      labels: Object.fromEntries(sessions.map((s) => [s.id, fallbackLabel(s.id)])) as Record<
+        string,
+        string
+      >,
     });
     try {
-    const { supabase, userId } = context as { supabase: any; userId: string };
-    if (sessions.length === 0) return { labels: {} as Record<string, string> };
+      const { supabase, userId } = context as { supabase: any; userId: string };
+      if (sessions.length === 0) return { labels: {} as Record<string, string> };
 
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) {
-      return {
-        labels: Object.fromEntries(sessions.map((s) => [s.id, fallbackLabel(s.id)])) as Record<string, string>,
-      };
-    }
+      const apiKey = process.env.LOVABLE_API_KEY;
+      if (!apiKey) {
+        return {
+          labels: Object.fromEntries(sessions.map((s) => [s.id, fallbackLabel(s.id)])) as Record<
+            string,
+            string
+          >,
+        };
+      }
 
-    // Pull lightweight user context: top sports + completed count.
-    const [{ data: parts }, { data: prefs }] = await Promise.all([
-      supabase
-        .from("session_participants")
-        .select("status, session:session_id(sports(name))")
-        .eq("user_id", userId)
-        .limit(80),
-      supabase
-        .from("profiles_private")
-        .select("location")
-        .eq("id", userId)
-        .maybeSingle(),
-    ]);
+      // Pull lightweight user context: top sports + completed count.
+      const [{ data: parts }, { data: prefs }] = await Promise.all([
+        supabase
+          .from("session_participants")
+          .select("status, session:session_id(sports(name))")
+          .eq("user_id", userId)
+          .limit(80),
+        supabase.from("profiles_private").select("location").eq("id", userId).maybeSingle(),
+      ]);
 
-    const tally = new Map<string, number>();
-    let attended = 0;
-    for (const r of (parts ?? []) as any[]) {
-      const n = r?.session?.sports?.name;
-      if (n) tally.set(n, (tally.get(n) ?? 0) + 1);
-      if (r.status === "attended") attended++;
-    }
-    const topSports = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n);
+      const tally = new Map<string, number>();
+      let attended = 0;
+      for (const r of (parts ?? []) as any[]) {
+        const n = r?.session?.sports?.name;
+        if (n) tally.set(n, (tally.get(n) ?? 0) + 1);
+        if (r.status === "attended") attended++;
+      }
+      const topSports = [...tally.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([n]) => n);
 
-    const lines = sessions
-      .map(
-        (s, i) =>
-          `${i + 1}. id=${s.id} | sport=${s.sport ?? "?"} | title="${s.title ?? ""}" | ${s.joined ?? 0}/${s.capacity ?? 0} joined${s.is_host ? " | hosting" : ""}`,
-      )
-      .join("\n");
+      const lines = sessions
+        .map(
+          (s, i) =>
+            `${i + 1}. id=${s.id} | sport=${s.sport ?? "?"} | title="${s.title ?? ""}" | ${s.joined ?? 0}/${s.capacity ?? 0} joined${s.is_host ? " | hosting" : ""}`,
+        )
+        .join("\n");
 
-    const prompt = `You are ILWIR's premium session-card copywriter for a Muslim athlete.
+      const prompt = `You are ILWIR's premium session-card copywriter for a Muslim athlete.
 User context:
 - Top sports: ${topSports.join(", ") || "exploring"}
 - Completed sessions: ${attended}
@@ -103,36 +107,40 @@ Output STRICT JSON: { "labels": { "<id>": "<tagline>", ... } } — keys MUST mat
 Sessions:
 ${lines}`;
 
-    try {
-      const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "google/gemini-2.5-flash",
-          messages: [
-            { role: "system", content: "You return ONLY valid JSON, no prose, no code fences." },
-            { role: "user", content: prompt },
-          ],
-        }),
-      });
-      if (!r.ok) {
-        return {
-          labels: Object.fromEntries(sessions.map((s) => [s.id, fallbackLabel(s.id)])) as Record<string, string>,
-        };
+      try {
+        const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-flash",
+            messages: [
+              { role: "system", content: "You return ONLY valid JSON, no prose, no code fences." },
+              { role: "user", content: prompt },
+            ],
+          }),
+        });
+        if (!r.ok) {
+          return {
+            labels: Object.fromEntries(sessions.map((s) => [s.id, fallbackLabel(s.id)])) as Record<
+              string,
+              string
+            >,
+          };
+        }
+        const j = await r.json();
+        const content = j?.choices?.[0]?.message?.content ?? "";
+        const cleaned = content.replace(/^```json\s*|\s*```$/g, "").trim();
+        const parsed = JSON.parse(cleaned);
+        const out: Record<string, string> = {};
+        for (const s of sessions) {
+          const v = parsed?.labels?.[s.id];
+          out[s.id] =
+            typeof v === "string" && v.trim() ? v.trim().slice(0, 60) : fallbackLabel(s.id);
+        }
+        return { labels: out };
+      } catch {
+        return fallbackResult();
       }
-      const j = await r.json();
-      const content = j?.choices?.[0]?.message?.content ?? "";
-      const cleaned = content.replace(/^```json\s*|\s*```$/g, "").trim();
-      const parsed = JSON.parse(cleaned);
-      const out: Record<string, string> = {};
-      for (const s of sessions) {
-        const v = parsed?.labels?.[s.id];
-        out[s.id] = typeof v === "string" && v.trim() ? v.trim().slice(0, 60) : fallbackLabel(s.id);
-      }
-      return { labels: out };
-    } catch {
-      return fallbackResult();
-    }
     } catch {
       return fallbackResult();
     }

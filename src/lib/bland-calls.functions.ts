@@ -23,7 +23,6 @@ import { normalizeToE164, describeNormalizeError } from "@/lib/phone-e164";
 export const MAX_TRIES_PER_PLAYER = 3;
 export const MAX_CALLS_PER_SESSION = 8;
 
-
 const BLAND_BASE = "https://api.bland.ai/v1/calls";
 
 const DEFAULT_SCRIPT =
@@ -207,7 +206,15 @@ export async function runPlaceConfirmCall(
   ok: boolean;
   attempt_id?: string;
   bland_call_id?: string | null;
-  skipped?: "no_phone" | "bad_phone" | "opted_out" | "already_confirmed" | "cap_player" | "cap_session" | "no_api_key" | "failed";
+  skipped?:
+    | "no_phone"
+    | "bad_phone"
+    | "opted_out"
+    | "already_confirmed"
+    | "cap_player"
+    | "cap_session"
+    | "no_api_key"
+    | "failed";
   reason?: string;
 }> {
   const apiKey = process.env.BLAND_API_KEY;
@@ -244,7 +251,12 @@ export async function runPlaceConfirmCall(
     .eq("session_id", session_id)
     .eq("user_id", user_id)
     .maybeSingle();
-  if (part && (part as any).rsvp_status && ((part as any).rsvp_status === "in" || (part as any).rsvp_status === "late") && (part as any).reconfirmed_at) {
+  if (
+    part &&
+    (part as any).rsvp_status &&
+    ((part as any).rsvp_status === "in" || (part as any).rsvp_status === "late") &&
+    (part as any).reconfirmed_at
+  ) {
     return { ok: false, skipped: "already_confirmed" };
   }
 
@@ -264,7 +276,6 @@ export async function runPlaceConfirmCall(
     return { ok: false, skipped: "bad_phone", reason: describeNormalizeError(normalized) };
   }
   const e164Phone = normalized.e164;
-
 
   // Session context
   const { data: session } = await supabaseAdmin
@@ -354,7 +365,7 @@ export async function runPlaceConfirmCall(
         user_id,
         try_number,
         bland_call_id: res.call_id ?? null,
-        error: res.ok ? null : res.error ?? null,
+        error: res.ok ? null : (res.error ?? null),
         phone_masked: e164Phone.replace(/.(?=.{4})/g, "•"),
       },
     });
@@ -377,7 +388,6 @@ export async function runPlaceConfirmCall(
   }
   return { ok: true, attempt_id: attemptId, bland_call_id: res.call_id };
 }
-
 
 /**
  * Host-facing report: latest attempt per player + counts.
@@ -405,7 +415,9 @@ export const getCallReport = createServerFn({ method: "GET" })
 
     const { data: rows } = await supabase
       .from("session_call_attempts")
-      .select("id, user_id, status, try_number, answer, summary, bland_call_id, created_at, updated_at")
+      .select(
+        "id, user_id, status, try_number, answer, summary, bland_call_id, created_at, updated_at",
+      )
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false })
       .limit(200);
@@ -419,7 +431,7 @@ export const getCallReport = createServerFn({ method: "GET" })
       triesByUser.set(uid, (triesByUser.get(uid) ?? 0) + 1);
     }
     const userIds = Array.from(latest.keys());
-    let names = new Map<string, string>();
+    const names = new Map<string, string>();
     if (userIds.length) {
       const { data: profs } = await supabase
         .from("profiles")
@@ -448,7 +460,6 @@ export const getCallReport = createServerFn({ method: "GET" })
         updated_at: a.updated_at as string,
       };
     });
-
 
     // Allowance — session cap remaining + per-player cap + tier/trial info.
     const sessionTotal = rows?.length ?? 0;
@@ -491,7 +502,6 @@ export const getCallReport = createServerFn({ method: "GET" })
       },
     };
   });
-
 
 /**
  * Player toggle — allow/deny AI calls.
@@ -538,7 +548,9 @@ export const setSessionAiCallsEnabled = createServerFn({ method: "POST" })
           .maybeSingle();
         const trialUsed = (prof as any)?.ai_call_trial_session_id ?? null;
         if (trialUsed && trialUsed !== data.session_id) {
-          throw new Error("AI Confirm Calls require Pro+. Your free trial was already used on another session.");
+          throw new Error(
+            "AI Confirm Calls require Pro+. Your free trial was already used on another session.",
+          );
         }
         if (!trialUsed) {
           await supabase
@@ -589,16 +601,14 @@ export const updateAiCallConfig = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("ai_call_config")
-      .upsert({
-        id: "default",
-        voice: data.voice,
-        script_template: data.script_template,
-        marketing_line: data.marketing_line,
-        marketing_enabled: data.marketing_enabled,
-        updated_by: context.userId,
-      });
+    const { error } = await supabaseAdmin.from("ai_call_config").upsert({
+      id: "default",
+      voice: data.voice,
+      script_template: data.script_template,
+      marketing_line: data.marketing_line,
+      marketing_enabled: data.marketing_enabled,
+      updated_by: context.userId,
+    });
     if (error) throw error;
     try {
       const { logAiCallAudit } = await import("@/lib/ai-call-audit.server");
@@ -613,7 +623,9 @@ export const updateAiCallConfig = createServerFn({ method: "POST" })
           marketing_len: data.marketing_line.length,
         },
       });
-    } catch { /* best-effort */ }
+    } catch {
+      /* best-effort */
+    }
     return { ok: true, config: await loadAiCallConfig() };
   });
 
@@ -718,7 +730,9 @@ export const placeAdminTestCall = createServerFn({ method: "POST" })
           phone_masked: normalized.e164.replace(/.(?=.{4})/g, "•"),
         },
       });
-    } catch { /* best-effort */ }
+    } catch {
+      /* best-effort */
+    }
 
     return {
       ok: res.ok,
@@ -736,7 +750,9 @@ export const getAdminTestCall = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
       .from("admin_test_calls")
-      .select("id, admin_id, phone, voice, status, answer, summary, transcript, bland_call_id, duration_seconds, error, created_at, updated_at")
+      .select(
+        "id, admin_id, phone, voice, status, answer, summary, transcript, bland_call_id, duration_seconds, error, created_at, updated_at",
+      )
       .eq("id", data.test_id)
       .maybeSingle();
     if (!row) throw new Error("Test call not found.");
@@ -779,12 +795,16 @@ export const listRecentAiCalls = createServerFn({ method: "GET" })
     const [tests, attempts, cfg] = await Promise.all([
       supabaseAdmin
         .from("admin_test_calls")
-        .select("id, admin_id, phone, voice, status, answer, bland_call_id, duration_seconds, error, summary, transcript, created_at")
+        .select(
+          "id, admin_id, phone, voice, status, answer, bland_call_id, duration_seconds, error, summary, transcript, created_at",
+        )
         .order("created_at", { ascending: false })
         .limit(50),
       supabaseAdmin
         .from("session_call_attempts")
-        .select("id, session_id, user_id, try_number, status, answer, bland_call_id, summary, created_at")
+        .select(
+          "id, session_id, user_id, try_number, status, answer, bland_call_id, summary, created_at",
+        )
         .order("created_at", { ascending: false })
         .limit(50),
       supabaseAdmin
@@ -826,7 +846,9 @@ export const listRecentAiCalls = createServerFn({ method: "GET" })
         answer: r.answer,
         bland_call_id: r.bland_call_id,
         subject: `Session · try ${r.try_number}`,
-        detail: r.summary ?? `session: ${String(r.session_id).slice(0, 8)} · user: ${String(r.user_id).slice(0, 8)}`,
+        detail:
+          r.summary ??
+          `session: ${String(r.session_id).slice(0, 8)} · user: ${String(r.user_id).slice(0, 8)}`,
         raw: r,
       });
     }
@@ -852,5 +874,3 @@ export function previewCallScript(
   }
   return base;
 }
-
-

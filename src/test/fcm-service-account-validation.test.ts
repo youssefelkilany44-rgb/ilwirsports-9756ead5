@@ -57,15 +57,24 @@ describe("fcm.server service-account validation", () => {
   });
 
   it("validateServiceAccount: missing_client_email / missing_private_key / missing_project_id", async () => {
-    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = JSON.stringify({ private_key: "x", project_id: "p" });
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = JSON.stringify({
+      private_key: "x",
+      project_id: "p",
+    });
     let mod = await freshImport();
     expect(mod.validateServiceAccount()).toMatchObject({ ok: false, code: "missing_client_email" });
 
-    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = JSON.stringify({ client_email: "a@b", project_id: "p" });
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = JSON.stringify({
+      client_email: "a@b",
+      project_id: "p",
+    });
     mod = await freshImport();
     expect(mod.validateServiceAccount()).toMatchObject({ ok: false, code: "missing_private_key" });
 
-    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = JSON.stringify({ client_email: "a@b", private_key: "x" });
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = JSON.stringify({
+      client_email: "a@b",
+      private_key: "x",
+    });
     mod = await freshImport();
     expect(mod.validateServiceAccount()).toMatchObject({ ok: false, code: "missing_project_id" });
   });

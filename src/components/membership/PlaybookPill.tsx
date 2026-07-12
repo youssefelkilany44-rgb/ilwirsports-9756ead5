@@ -53,7 +53,6 @@ export function PlaybookPill() {
   if (pathname.startsWith("/membership/playbook")) return null;
   if (pathname.startsWith("/membership/success")) return null;
 
-
   const { done: d, total } = playbookProgress(tier, done);
 
   return (

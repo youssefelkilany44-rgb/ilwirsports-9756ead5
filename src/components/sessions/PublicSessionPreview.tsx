@@ -6,15 +6,7 @@
  */
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-  Sparkles,
-  MapPin,
-  Calendar,
-  Users,
-  ShieldCheck,
-  Trophy,
-  Loader2,
-} from "lucide-react";
+import { Sparkles, MapPin, Calendar, Users, ShieldCheck, Trophy, Loader2 } from "lucide-react";
 import { APP_BRAND } from "@/lib/routes";
 import { InstalledAppBanner } from "@/components/InstalledAppBanner";
 import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
@@ -156,9 +148,7 @@ export function PublicSessionPreview({
             Sign in to join. Your spot stays attached to this link.
           </p>
           <button
-            onClick={() =>
-              navigate({ to: "/login", search: { redirect: redirectPath } as never })
-            }
+            onClick={() => navigate({ to: "/login", search: { redirect: redirectPath } as never })}
             className="mt-3 block w-full rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow py-3.5 font-display text-xs font-bold uppercase tracking-[0.25em] text-background shadow-emerald-soft"
           >
             {kind === "join" ? "Sign in to join" : "Sign in to open"}

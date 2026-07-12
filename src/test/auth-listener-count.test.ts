@@ -32,20 +32,23 @@ describe("auth listener count", () => {
   beforeEach(async () => {
     vi.resetModules();
     const mod = await import("@/integrations/supabase/client");
-    (mod as unknown as {
-      supabase: { auth: { onAuthStateChange: { mockClear: () => void } } };
-    }).supabase.auth.onAuthStateChange.mockClear();
+    (
+      mod as unknown as {
+        supabase: { auth: { onAuthStateChange: { mockClear: () => void } } };
+      }
+    ).supabase.auth.onAuthStateChange.mockClear();
   });
-
 
   it("registers exactly one onAuthStateChange subscriber when auth-boot loads", async () => {
     const mod = await import("@/integrations/supabase/client");
     await import("@/lib/auth-boot");
     // Allow microtask queue (boot kicks off async).
     await new Promise((r) => setTimeout(r, 0));
-    const onAuthStateChange = (mod as unknown as {
-      supabase: { auth: { onAuthStateChange: { mock: { calls: unknown[] } } } };
-    }).supabase.auth.onAuthStateChange;
+    const onAuthStateChange = (
+      mod as unknown as {
+        supabase: { auth: { onAuthStateChange: { mock: { calls: unknown[] } } } };
+      }
+    ).supabase.auth.onAuthStateChange;
     expect(onAuthStateChange.mock.calls.length).toBe(1);
   });
 
@@ -54,9 +57,11 @@ describe("auth listener count", () => {
     await import("@/lib/auth-boot");
     await import("@/lib/auth"); // exports useAuth
     await new Promise((r) => setTimeout(r, 0));
-    const onAuthStateChange = (mod as unknown as {
-      supabase: { auth: { onAuthStateChange: { mock: { calls: unknown[] } } } };
-    }).supabase.auth.onAuthStateChange;
+    const onAuthStateChange = (
+      mod as unknown as {
+        supabase: { auth: { onAuthStateChange: { mock: { calls: unknown[] } } } };
+      }
+    ).supabase.auth.onAuthStateChange;
     expect(onAuthStateChange.mock.calls.length).toBe(1);
   });
 });

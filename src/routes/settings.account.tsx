@@ -11,7 +11,8 @@ import {
   MonitorSmartphone,
   ShieldCheck,
   User,
-  type LucideIcon } from "lucide-react";
+  type LucideIcon,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -22,7 +23,8 @@ import { BackButton } from "@/components/navigation/BackButton";
 export const Route = createFileRoute("/settings/account")({
   beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Account · Settings — ILWIR" }] }),
-  component: AccountSettingsPage });
+  component: AccountSettingsPage,
+});
 
 const BASE_PATH = "/settings/account";
 
@@ -49,22 +51,26 @@ function AccountSettingsPage() {
       icon: User,
       label: "Edit profile",
       subtitle: "Manage your profile and personal info.",
-      to: "/settings/account/edit" },
+      to: "/settings/account/edit",
+    },
     {
       icon: KeyRound,
       label: "Change password",
       subtitle: "Update password and security settings.",
-      to: "/settings/account/change-password" },
+      to: "/settings/account/change-password",
+    },
     {
       icon: MonitorSmartphone,
       label: "Login sessions",
       subtitle: "Manage active devices and logins.",
-      to: "/settings/account/sessions" },
+      to: "/settings/account/sessions",
+    },
     {
       icon: Link2,
       label: "Connected accounts",
       subtitle: "Link Google, Apple, Discord, GitHub.",
-      to: "/settings/account/connections" },
+      to: "/settings/account/connections",
+    },
   ];
 
   return (
@@ -74,7 +80,8 @@ function AccountSettingsPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.32), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.32), transparent 70%)",
+        }}
       />
 
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
@@ -99,7 +106,8 @@ function AccountSettingsPage() {
           className="mt-5 overflow-hidden rounded-3xl border border-border bg-card/50 backdrop-blur-md"
           style={{
             boxShadow:
-              "0 1px 0 0 oklch(1 0 0 / 0.04) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.4)" }}
+              "0 1px 0 0 oklch(1 0 0 / 0.04) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.4)",
+          }}
         >
           <header className="flex items-center gap-2 px-5 pt-4 pb-2">
             <User className="h-3.5 w-3.5 text-gold" />
@@ -144,7 +152,8 @@ async function fetchProfile(): Promise<ProfileData | null> {
       display_name: sessUser?.email?.split("@")[0] ?? null,
       username: null,
       avatar_url: null,
-      onboarded: false };
+      onboarded: false,
+    };
   }
   return data as ProfileData;
 }
@@ -153,7 +162,8 @@ function ProfileHeader() {
   const { data, isLoading } = useQuery({
     queryKey: ["settings", "account", "profile-header"],
     queryFn: fetchProfile,
-    staleTime: 60_000 });
+    staleTime: 60_000,
+  });
 
   if (isLoading || !data) {
     return (
@@ -192,22 +202,29 @@ function ProfileHeader() {
       className="relative mt-5 overflow-hidden rounded-3xl border border-border bg-card/50 p-4 backdrop-blur-md"
       style={{
         boxShadow:
-          "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.45)" }}
+          "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.45)",
+      }}
     >
       <div
         aria-hidden
         className="pointer-events-none absolute -top-12 -right-12 h-40 w-40 rounded-full opacity-60 blur-3xl"
-        style={{ background: "radial-gradient(circle, oklch(0.42 0.12 160 / 0.45), transparent 70%)" }}
+        style={{
+          background: "radial-gradient(circle, oklch(0.42 0.12 160 / 0.45), transparent 70%)",
+        }}
       />
       <div className="relative flex items-center gap-4">
-        <motion.div whileHover={{ scale: 1.04 }} transition={{ type: "spring", stiffness: 300, damping: 18 }}>
+        <motion.div
+          whileHover={{ scale: 1.04 }}
+          transition={{ type: "spring", stiffness: 300, damping: 18 }}
+        >
           <div className="relative">
             <div
               aria-hidden
               className="absolute -inset-1 rounded-full opacity-70 blur-md"
               style={{
                 background:
-                  "conic-gradient(from 90deg, oklch(0.78 0.18 160 / 0.7), oklch(0.42 0.12 160 / 0.2), oklch(0.78 0.18 160 / 0.7))" }}
+                  "conic-gradient(from 90deg, oklch(0.78 0.18 160 / 0.7), oklch(0.42 0.12 160 / 0.2), oklch(0.78 0.18 160 / 0.7))",
+              }}
             />
             <Avatar className="relative h-16 w-16 border-2 border-emerald-glow/40">
               {data.avatar_url && <AvatarImage src={data.avatar_url} alt={displayName} />}
@@ -278,7 +295,8 @@ function AccountRowItem({ row, index }: { row: AccountRow; index: number }) {
         transition={{ duration: 0.25 }}
         style={{
           background:
-            "linear-gradient(90deg, oklch(0.42 0.12 160 / 0.18) 0%, oklch(0.42 0.12 160 / 0.04) 60%, transparent 100%)" }}
+            "linear-gradient(90deg, oklch(0.42 0.12 160 / 0.18) 0%, oklch(0.42 0.12 160 / 0.04) 60%, transparent 100%)",
+        }}
       />
 
       {/* `preload={false}` equivalent: use plain anchor (avoids router preload crash) */}
@@ -295,7 +313,8 @@ function AccountRowItem({ row, index }: { row: AccountRow; index: number }) {
               boxShadow: hover
                 ? "0 0 0 1px oklch(0.78 0.18 160 / 0.45), 0 0 18px oklch(0.78 0.18 160 / 0.35)"
                 : "0 0 0 1px transparent, 0 0 0 transparent",
-              borderColor: hover ? "oklch(0.78 0.18 160 / 0.55)" : "var(--border)" }}
+              borderColor: hover ? "oklch(0.78 0.18 160 / 0.55)" : "var(--border)",
+            }}
             transition={{ duration: 0.25 }}
           >
             <Icon className="h-4 w-4" />

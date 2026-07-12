@@ -91,7 +91,10 @@ function fitDims(w: number, h: number, longest: number): { w: number; h: number 
   return { w: Math.max(1, Math.round(w * r)), h: Math.max(1, Math.round(h * r)) };
 }
 
-async function uploadJpeg(bytes: Uint8Array, suffix: string): Promise<{ publicUrl: string; path: string }> {
+async function uploadJpeg(
+  bytes: Uint8Array,
+  suffix: string,
+): Promise<{ publicUrl: string; path: string }> {
   const path = `products/${suffix}-${crypto.randomUUID()}.jpg`;
   const { error } = await supabaseAdmin.storage
     .from("store-assets")
@@ -161,11 +164,21 @@ export const brandImageForStore = createServerFn({ method: "POST" })
     } catch (e) {
       console.error("[brand-image] transform failed, keeping plain", e);
     } finally {
-      try { img?.free(); } catch {}
-      try { resized?.free(); } catch {}
-      try { padded?.free(); } catch {}
-      try { framed?.free(); } catch {}
-      try { wm?.free(); } catch {}
+      try {
+        img?.free();
+      } catch {}
+      try {
+        resized?.free();
+      } catch {}
+      try {
+        padded?.free();
+      } catch {}
+      try {
+        framed?.free();
+      } catch {}
+      try {
+        wm?.free();
+      } catch {}
     }
 
     return {

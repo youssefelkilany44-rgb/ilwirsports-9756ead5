@@ -73,7 +73,9 @@ export async function computeBestSellerIds(
 }
 
 /** Sum real variant stock; null if variants array is missing. */
-export function sumStock(variants: Array<{ stock: number | null }> | null | undefined): number | null {
+export function sumStock(
+  variants: Array<{ stock: number | null }> | null | undefined,
+): number | null {
   if (!variants) return null;
   let total = 0;
   for (const v of variants) total += Math.max(0, Number(v?.stock ?? 0));

@@ -11,7 +11,17 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Lock, Phone, PhoneCall, PhoneMissed, Voicemail, Check, X as XIcon, RefreshCw } from "lucide-react";
+import {
+  Loader2,
+  Lock,
+  Phone,
+  PhoneCall,
+  PhoneMissed,
+  Voicemail,
+  Check,
+  X as XIcon,
+  RefreshCw,
+} from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useMembership } from "@/hooks/use-membership";
@@ -34,7 +44,6 @@ type ReportPlayer = {
   updated_at: string;
 };
 
-
 type Allowance = {
   tier: string;
   has_pro: boolean;
@@ -46,7 +55,6 @@ type Allowance = {
   per_player_cap: number;
   can_call_now: boolean;
 };
-
 
 function StatusBadge({ status, tries }: { status: string; tries: number }) {
   if (status === "calling") {
@@ -128,8 +136,6 @@ export function AiConfirmCallsPanel({
     [loadReport, sessionId],
   );
 
-
-
   useEffect(() => {
     refresh();
   }, [refresh]);
@@ -175,7 +181,6 @@ export function AiConfirmCallsPanel({
       }
     };
   }, [autoPoll, refresh]);
-
 
   const onToggle = async () => {
     setToggling(true);
@@ -223,8 +228,8 @@ export function AiConfirmCallsPanel({
           </div>
         </div>
         <p className="mt-1 text-[12px] leading-relaxed text-mist">
-          ILWIR will call players who don't reply, so you never chase anyone.
-          Warm, short, in their language. Enabling for hosts shortly.
+          ILWIR will call players who don't reply, so you never chase anyone. Warm, short, in their
+          language. Enabling for hosts shortly.
         </p>
       </div>
     );
@@ -270,7 +275,10 @@ export function AiConfirmCallsPanel({
       </div>
 
       {error && (
-        <p role="alert" className="mt-3 rounded-lg bg-rose-500/10 px-3 py-2 text-[12px] text-rose-200">
+        <p
+          role="alert"
+          className="mt-3 rounded-lg bg-rose-500/10 px-3 py-2 text-[12px] text-rose-200"
+        >
           {error}
         </p>
       )}
@@ -280,8 +288,8 @@ export function AiConfirmCallsPanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
               <span className="font-semibold text-pearl">{allowance.session_remaining}</span> of{" "}
-              {allowance.session_cap} calls left this session · max{" "}
-              {allowance.per_player_cap} tries/player
+              {allowance.session_cap} calls left this session · max {allowance.per_player_cap}{" "}
+              tries/player
             </span>
             <span className="rounded-full border border-pearl/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.15em]">
               {allowance.has_pro
@@ -303,7 +311,11 @@ export function AiConfirmCallsPanel({
           disabled={calling || (allowance ? !allowance.can_call_now : false)}
           className="inline-flex items-center gap-2 rounded-full bg-gold px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx hover:bg-gold/90 disabled:opacity-50"
         >
-          {calling ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" /> : <Phone className="h-3 w-3" />}
+          {calling ? (
+            <Loader2 className="h-3 w-3 motion-safe:animate-spin" />
+          ) : (
+            <Phone className="h-3 w-3" />
+          )}
           Call now
         </button>
         <button
@@ -344,11 +356,11 @@ export function AiConfirmCallsPanel({
         )}
       </div>
 
-
       {players.length > 0 ? (
         <div className="mt-4 space-y-2">
           <p className="text-[11px] uppercase tracking-[0.18em] text-mist">
-            Live status — {summary.answered} answered · {summary.vm} voicemail · {summary.noAns} no answer
+            Live status — {summary.answered} answered · {summary.vm} voicemail · {summary.noAns} no
+            answer
           </p>
           <ul className="space-y-1">
             {players.map((p) => (
@@ -364,7 +376,11 @@ export function AiConfirmCallsPanel({
                       <span className="ml-2 text-[11px] text-mist">
                         — said{" "}
                         <span className="font-semibold text-pearl">
-                          {p.answer === "yes" ? "on the way" : p.answer === "late" ? "running late" : "can't make it"}
+                          {p.answer === "yes"
+                            ? "on the way"
+                            : p.answer === "late"
+                              ? "running late"
+                              : "can't make it"}
                         </span>
                       </span>
                     )}
@@ -373,8 +389,12 @@ export function AiConfirmCallsPanel({
                 </button>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-mist/80">
                   <span>tries {p.tries_used}/3</span>
-                  {p.latest_status === "calling" && <span className="text-amber-300">waiting on webhook…</span>}
-                  {p.retry_scheduled && <span className="text-sky-300">retry scheduled ({p.tries_remaining} left)</span>}
+                  {p.latest_status === "calling" && (
+                    <span className="text-amber-300">waiting on webhook…</span>
+                  )}
+                  {p.retry_scheduled && (
+                    <span className="text-sky-300">retry scheduled ({p.tries_remaining} left)</span>
+                  )}
                   {p.skip_reason && <span className="text-rose-300">skip: {p.skip_reason}</span>}
                   {p.bland_call_id && (
                     <span className="font-mono text-mist/60">
@@ -389,7 +409,6 @@ export function AiConfirmCallsPanel({
                 )}
               </li>
             ))}
-
           </ul>
         </div>
       ) : (

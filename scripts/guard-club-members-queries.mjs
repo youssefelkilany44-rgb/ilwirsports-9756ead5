@@ -10,10 +10,7 @@
 import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 
-const files = execSync(
-  `rg -l "from\\([\\"']club_members[\\"']\\)" src`,
-  { encoding: "utf8" },
-)
+const files = execSync(`rg -l "from\\([\\"']club_members[\\"']\\)" src`, { encoding: "utf8" })
   .split("\n")
   .filter(Boolean);
 

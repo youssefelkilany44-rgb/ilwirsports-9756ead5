@@ -20,7 +20,8 @@ export const Route = createFileRoute("/api/public/hooks/venue-coverage-snapshot"
         } catch {
           body = {};
         }
-        const kind = body.kind === "monthly" ? "monthly" : body.kind === "manual" ? "manual" : "daily";
+        const kind =
+          body.kind === "monthly" ? "monthly" : body.kind === "manual" ? "manual" : "daily";
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -39,7 +40,16 @@ export const Route = createFileRoute("/api/public/hooks/venue-coverage-snapshot"
             .limit(10_000);
           if (vErr) throw vErr;
 
-          const cityBucket = new Map<string, { ecosystem: string | null; country: string; state: string | null; city: string | null; venue_count: number }>();
+          const cityBucket = new Map<
+            string,
+            {
+              ecosystem: string | null;
+              country: string;
+              state: string | null;
+              city: string | null;
+              venue_count: number;
+            }
+          >();
           for (const v of (venues ?? []) as any[]) {
             const eco = (v.ecosystem ?? null) as string | null;
             const c = String(v.country ?? "").toLowerCase() || "unknown";
@@ -48,11 +58,16 @@ export const Route = createFileRoute("/api/public/hooks/venue-coverage-snapshot"
             const key = `${eco ?? ""}|${c}|${st ?? ""}|${city ?? ""}`;
             const cur = cityBucket.get(key);
             if (cur) cur.venue_count += 1;
-            else cityBucket.set(key, { ecosystem: eco, country: c, state: st, city, venue_count: 1 });
+            else
+              cityBucket.set(key, { ecosystem: eco, country: c, state: st, city, venue_count: 1 });
           }
           const rows = [...cityBucket.values()];
           const coveredCountries = new Set(rows.map((r) => r.country));
-          const coveredCities = new Set(rows.filter((r) => r.city).map((r) => `${r.country}|${(r.city as string).toLowerCase()}`));
+          const coveredCities = new Set(
+            rows
+              .filter((r) => r.city)
+              .map((r) => `${r.country}|${(r.city as string).toLowerCase()}`),
+          );
 
           const { data: targets } = await supabaseAdmin
             .from("country_sports")
@@ -72,7 +87,8 @@ export const Route = createFileRoute("/api/public/hooks/venue-coverage-snapshot"
             const code = String(r.country ?? "").toLowerCase();
             const city = (r.default_city ?? "").toString().trim();
             if (!code || !city) continue;
-            if (!coveredCities.has(`${code}|${city.toLowerCase()}`)) empty_cities.push({ country: code, city });
+            if (!coveredCities.has(`${code}|${city.toLowerCase()}`))
+              empty_cities.push({ country: code, city });
           }
 
           const totals = {

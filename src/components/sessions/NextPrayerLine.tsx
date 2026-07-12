@@ -68,9 +68,7 @@ export function NextPrayerLine(props: NextPrayerLineProps) {
         )}
         <div className="mt-1 font-display text-base font-bold text-pearl">
           {name} · {timeLabel}
-          {tzLabel && (
-            <span className="ml-1 text-[10px] font-medium text-mist">{tzLabel}</span>
-          )}
+          {tzLabel && <span className="ml-1 text-[10px] font-medium text-mist">{tzLabel}</span>}
         </div>
         {delta && <div className="text-[11px] text-mist">{delta}</div>}
       </>

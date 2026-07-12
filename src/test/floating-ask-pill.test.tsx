@@ -47,12 +47,9 @@ describe("FloatingAskPill — auto-hide route guards", () => {
     expect(shouldHide(p)).toBe(true);
   });
 
-  it.each(["/", "/sessions", "/sessions/abc123", "/profile", "/clubs"])(
-    "shows on %s",
-    (p) => {
-      expect(shouldHide(p)).toBe(false);
-    },
-  );
+  it.each(["/", "/sessions", "/sessions/abc123", "/profile", "/clubs"])("shows on %s", (p) => {
+    expect(shouldHide(p)).toBe(false);
+  });
 });
 
 describe("FloatingAskPill — rendering", () => {

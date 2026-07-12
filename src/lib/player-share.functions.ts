@@ -12,12 +12,7 @@ import { throwFriendlyDataError } from "@/lib/data-errors";
  *  - getCommunityBuilderStats   → shares / referrals / level for the current user
  */
 
-export type PlayerShareMood =
-  | "joined"
-  | "squad_needed"
-  | "last_spots"
-  | "live"
-  | "mvp_completed";
+export type PlayerShareMood = "joined" | "squad_needed" | "last_spots" | "live" | "mvp_completed";
 
 export type PlayerShareChannel =
   | "whatsapp"
@@ -128,7 +123,10 @@ Return ONLY the line, nothing else.`;
         body: JSON.stringify({
           model: "google/gemini-2.5-flash",
           messages: [
-            { role: "system", content: "Return only the requested short line. No prose, no formatting." },
+            {
+              role: "system",
+              content: "Return only the requested short line. No prose, no formatting.",
+            },
             { role: "user", content: prompt },
           ],
         }),
@@ -184,9 +182,7 @@ export const recordPlayerShare = createServerFn({ method: "POST" })
 // ─────────────────────────────────────────────────────────────────────────
 export const recordShareReferral = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ token: z.string().min(8).max(64) }).parse(d),
-  )
+  .inputValidator((d: unknown) => z.object({ token: z.string().min(8).max(64) }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase } = context as { supabase: any };
     const { data: res, error } = await supabase.rpc("record_share_referral", {
@@ -381,7 +377,9 @@ export const recordPlayerCardShare = createServerFn({ method: "POST" })
         name: "player_card_share",
         props: { channel: data.channel, aspect: data.aspect ?? null },
       });
-    } catch { /* swallow */ }
+    } catch {
+      /* swallow */
+    }
 
     // Daily cap — one player_shared XP per user per UTC day for the card surface.
     const since = new Date();
@@ -397,7 +395,9 @@ export const recordPlayerCardShare = createServerFn({ method: "POST" })
         .gte("created_at", since.toISOString())
         .limit(1);
       alreadyAwarded = Array.isArray(rows) && rows.length > 0;
-    } catch { alreadyAwarded = true; /* fail closed — don't double-grant */ }
+    } catch {
+      alreadyAwarded = true; /* fail closed — don't double-grant */
+    }
 
     if (alreadyAwarded) return { awarded: false, amount: 0, reason: "daily_cap" };
 
@@ -410,7 +410,9 @@ export const recordPlayerCardShare = createServerFn({ method: "POST" })
         _ref_id: null,
         _meta: { channel: data.channel, aspect: data.aspect ?? null },
       });
-    } catch { return { awarded: false, amount: 0, reason: "award_failed" }; }
+    } catch {
+      return { awarded: false, amount: 0, reason: "award_failed" };
+    }
 
     return { awarded: true, amount: 5 };
   });
@@ -422,9 +424,7 @@ export const recordPlayerCardShare = createServerFn({ method: "POST" })
 // ─────────────────────────────────────────────────────────────────────────
 export const recordCardReferral = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ sharerHandle: z.string().min(1).max(64) }).parse(d),
-  )
+  .inputValidator((d: unknown) => z.object({ sharerHandle: z.string().min(1).max(64) }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase } = context as { supabase: any };
     const { data: res, error } = await supabase.rpc("record_card_referral", {
@@ -440,9 +440,7 @@ export const recordCardReferral = createServerFn({ method: "POST" })
 // ─────────────────────────────────────────────────────────────────────────
 export const getCardReferralCount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ userId: z.string().uuid().optional() }).parse(d ?? {}),
-  )
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid().optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     const target = data.userId ?? userId;

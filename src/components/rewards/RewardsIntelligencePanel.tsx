@@ -122,11 +122,11 @@ export const RewardsIntelligencePanel = memo(function RewardsIntelligencePanel()
     }
     if (deltaPct > 0 && last7Xp > 0) {
       const dayKey = new Date().toISOString().slice(0, 10);
-      trackOnce(
-        `rewards_xp_gain:${dayKey}`,
-        "rewards_xp_gain",
-        { deltaPct, last7Xp, prev7Xp: data.momentum.prev7Xp },
-      );
+      trackOnce(`rewards_xp_gain:${dayKey}`, "rewards_xp_gain", {
+        deltaPct,
+        last7Xp,
+        prev7Xp: data.momentum.prev7Xp,
+      });
     }
   }, [data]);
 
@@ -208,12 +208,7 @@ function MomentumCard({
             </p>
           )}
         </div>
-        <div
-          className={cn(
-            "shrink-0 rounded-2xl border px-3 py-2 text-right",
-            style.chip,
-          )}
-        >
+        <div className={cn("shrink-0 rounded-2xl border px-3 py-2 text-right", style.chip)}>
           <p className="text-[9px] uppercase tracking-[0.22em] opacity-80">Streak</p>
           <p className="font-display text-lg font-bold tabular-nums leading-none text-pearl">
             {m.streakDays}d
@@ -228,11 +223,7 @@ function MomentumCard({
           value={`${m.deltaPct >= 0 ? "+" : ""}${m.deltaPct}%`}
           tone={m.deltaPct >= 0 ? "emerald" : "destructive"}
         />
-        <MiniStat
-          label="Active days /14"
-          value={`${m.activeDaysLast14}`}
-          tone="gold"
-        />
+        <MiniStat label="Active days /14" value={`${m.activeDaysLast14}`} tone="gold" />
       </div>
 
       {/* Momentum pulse bar — visualises last7 vs prev7. */}
@@ -273,12 +264,9 @@ function NextUnlockCard({
         className="relative overflow-hidden rounded-3xl border border-gold/30 bg-gradient-to-br from-card/70 to-gold/5 p-5 backdrop-blur-2xl"
       >
         <p className="text-[10px] uppercase tracking-[0.3em] text-gold">Next unlock</p>
-        <h3 className="mt-1 font-display text-lg font-bold text-pearl">
-          Legend status confirmed
-        </h3>
+        <h3 className="mt-1 font-display text-lg font-bold text-pearl">Legend status confirmed</h3>
         <p className="mt-1 text-[12px] text-mist">
-          Every reward tier unlocked. Keep the cadence — your discipline is the
-          flex now.
+          Every reward tier unlocked. Keep the cadence — your discipline is the flex now.
         </p>
       </motion.section>
     );
@@ -301,7 +289,9 @@ function NextUnlockCard({
       <div
         aria-hidden
         className="pointer-events-none absolute -bottom-20 left-[-40px] h-56 w-56 rounded-full opacity-25 blur-3xl"
-        style={{ background: "radial-gradient(closest-side, var(--emerald-glow), transparent 70%)" }}
+        style={{
+          background: "radial-gradient(closest-side, var(--emerald-glow), transparent 70%)",
+        }}
       />
       <header className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -342,8 +332,7 @@ function NextUnlockCard({
           <div
             className="h-full w-2/3 rounded-full"
             style={{
-              background:
-                "linear-gradient(90deg, transparent, var(--emerald-glow), transparent)",
+              background: "linear-gradient(90deg, transparent, var(--emerald-glow), transparent)",
             }}
           />
         </div>
@@ -410,11 +399,7 @@ function InsightsCard({ insights, reduced }: { insights: string[]; reduced: bool
   );
 }
 
-function TimelineCard({
-  timeline,
-}: {
-  timeline: RewardsIntelligence["timeline"];
-}) {
+function TimelineCard({ timeline }: { timeline: RewardsIntelligence["timeline"] }) {
   if (!timeline || timeline.length === 0) {
     return (
       <motion.section
@@ -528,7 +513,9 @@ function MiniStat({
         ? "border-gold/30 text-gold"
         : "border-destructive/40 text-destructive";
   return (
-    <div className={cn("flex flex-col gap-1 rounded-2xl border bg-background/40 px-3 py-2", toneCls)}>
+    <div
+      className={cn("flex flex-col gap-1 rounded-2xl border bg-background/40 px-3 py-2", toneCls)}
+    >
       <span className="text-[9px] uppercase tracking-[0.18em] opacity-80">{label}</span>
       <span className="font-display text-sm font-bold text-pearl tabular-nums">{value}</span>
     </div>

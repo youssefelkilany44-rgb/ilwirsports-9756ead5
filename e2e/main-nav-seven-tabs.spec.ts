@@ -16,7 +16,9 @@ async function assertSevenTabs(page: import("@playwright/test").Page) {
   await expect(links).toHaveCount(7);
 
   const labels = await links.evaluateAll((els) =>
-    (els as HTMLAnchorElement[]).map((el) => (el.getAttribute("aria-label") || el.textContent || "").trim()),
+    (els as HTMLAnchorElement[]).map((el) =>
+      (el.getAttribute("aria-label") || el.textContent || "").trim(),
+    ),
   );
   const hrefs = await links.evaluateAll((els) =>
     (els as HTMLAnchorElement[]).map((el) => el.getAttribute("href") || ""),
@@ -45,7 +47,9 @@ test.describe("primary bottom navigation", () => {
     });
   }
 
-  test("/connect remains reachable from Ask ILWIR CTA, status badge, and footer", async ({ page }) => {
+  test("/connect remains reachable from Ask ILWIR CTA, status badge, and footer", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await page.goto("/ask-ilwir", { waitUntil: "domcontentloaded" });
     await assertSevenTabs(page);
@@ -60,7 +64,9 @@ test.describe("primary bottom navigation", () => {
     await assertSevenTabs(page);
 
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    const footerSetupLink = page.locator('footer[aria-label="Explore the network"] a[href="/connect"]').first();
+    const footerSetupLink = page
+      .locator('footer[aria-label="Explore the network"] a[href="/connect"]')
+      .first();
     await expect(footerSetupLink).toHaveText(/ask ilwir setup/i);
     await footerSetupLink.scrollIntoViewIfNeeded();
     await footerSetupLink.click();

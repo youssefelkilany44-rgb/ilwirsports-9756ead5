@@ -3,7 +3,17 @@
  * a paid guest order. Includes a magic link to activate the account.
  */
 import * as React from "react";
-import { Body, Container, Head, Heading, Html, Link, Preview, Section, Text } from "@react-email/components";
+import {
+  Body,
+  Container,
+  Head,
+  Heading,
+  Html,
+  Link,
+  Preview,
+  Section,
+  Text,
+} from "@react-email/components";
 import { BRAND, styles as s, deepLink } from "./_styles";
 import type { TemplateEntry } from "./registry";
 
@@ -46,7 +56,9 @@ const GuestWelcome: React.FC<GuestWelcomeProps> = ({
             </Link>
           </Section>
           <Text style={s.footer}>{BRAND.signature}</Text>
-          <Text style={s.motto}>{BRAND.motto} · {BRAND.url}</Text>
+          <Text style={s.motto}>
+            {BRAND.motto} · {BRAND.url}
+          </Text>
         </Container>
       </Body>
     </Html>
@@ -56,7 +68,9 @@ const GuestWelcome: React.FC<GuestWelcomeProps> = ({
 export const template = {
   component: GuestWelcome,
   subject: (d: Record<string, any>) =>
-    d?.hasExistingAccount ? "Sign in to view your ILWIR order" : "Welcome to ILWIR — activate your account",
+    d?.hasExistingAccount
+      ? "Sign in to view your ILWIR order"
+      : "Welcome to ILWIR — activate your account",
   displayName: "Guest welcome",
   previewData: {
     shippingName: "Yusuf",

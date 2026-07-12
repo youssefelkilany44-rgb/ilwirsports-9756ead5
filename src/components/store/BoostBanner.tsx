@@ -74,9 +74,7 @@ export function BoostBanner({ className = "" }: { className?: string }) {
       aria-label={`XP boosted ${data.multiplier}x from ${sourceLabel}`}
     >
       <Zap className="h-3.5 w-3.5 text-amber-300" />
-      <span className="font-display font-semibold tracking-widest">
-        BOOSTED x{data.multiplier}
-      </span>
+      <span className="font-display font-semibold tracking-widest">BOOSTED x{data.multiplier}</span>
       <span className="text-amber-100/80">· {formatRemaining(remaining)}</span>
       <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-amber-200/90">
         {sourceLabel}

@@ -15,23 +15,11 @@
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, waitFor, cleanup } from "@testing-library/react";
-import {
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-} from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import React from "react";
 
-import {
-  withAuthFallback,
-  withAuthFallbackArray,
-  isAuthError,
-} from "@/lib/query-client";
-import {
-  isAuthLapsed,
-  clearAuthLapse,
-  __resetAuthLapseForTests,
-} from "@/lib/auth-lapse";
+import { withAuthFallback, withAuthFallbackArray, isAuthError } from "@/lib/query-client";
+import { isAuthLapsed, clearAuthLapse, __resetAuthLapseForTests } from "@/lib/auth-lapse";
 
 class HttpError extends Error {
   status: number;
@@ -42,9 +30,7 @@ class HttpError extends Error {
 }
 
 function renderWith(qc: QueryClient, ui: React.ReactNode) {
-  return render(
-    <QueryClientProvider client={qc}>{ui}</QueryClientProvider>,
-  );
+  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
 function makeClient() {
@@ -104,7 +90,9 @@ const CASES: Case[] = [
   {
     name: "cart",
     key: ["cart"],
-    server: vi.fn(async () => { throw new HttpError(401); }),
+    server: vi.fn(async () => {
+      throw new HttpError(401);
+    }),
     status: 401,
     fallback: { items: [], subtotal: 0, total: 0, shipping: 0 },
     isEmpty: (d) => !d || (d.items?.length ?? 0) === 0,
@@ -113,7 +101,9 @@ const CASES: Case[] = [
   {
     name: "my-clubs",
     key: ["my-clubs"],
-    server: vi.fn(async () => { throw new HttpError(403); }),
+    server: vi.fn(async () => {
+      throw new HttpError(403);
+    }),
     status: 403,
     array: true,
     isEmpty: (d) => (d?.length ?? 0) === 0,
@@ -122,7 +112,9 @@ const CASES: Case[] = [
   {
     name: "clubs",
     key: ["clubs", ""],
-    server: vi.fn(async () => { throw new HttpError(401); }),
+    server: vi.fn(async () => {
+      throw new HttpError(401);
+    }),
     status: 401,
     array: true,
     isEmpty: (d) => (d?.length ?? 0) === 0,
@@ -131,7 +123,9 @@ const CASES: Case[] = [
   {
     name: "deen-feed",
     key: ["deen-feed"],
-    server: vi.fn(async () => { throw new HttpError(401); }),
+    server: vi.fn(async () => {
+      throw new HttpError(401);
+    }),
     status: 401,
     isEmpty: (d) => d == null,
     emptyText: "session expired",
@@ -139,7 +133,9 @@ const CASES: Case[] = [
   {
     name: "my-orders",
     key: ["my-orders"],
-    server: vi.fn(async () => { throw new HttpError(401); }),
+    server: vi.fn(async () => {
+      throw new HttpError(401);
+    }),
     status: 401,
     array: true,
     isEmpty: (d) => (d?.length ?? 0) === 0,
@@ -148,7 +144,9 @@ const CASES: Case[] = [
   {
     name: "nearby-sessions",
     key: ["nearby-sessions", { sportId: null }],
-    server: vi.fn(async () => { throw new HttpError(401); }),
+    server: vi.fn(async () => {
+      throw new HttpError(401);
+    }),
     status: 401,
     fallback: { items: [], nextCursor: null },
     isEmpty: (d) => !d || (d.items?.length ?? 0) === 0,
@@ -157,7 +155,9 @@ const CASES: Case[] = [
   {
     name: "sports",
     key: ["sports"],
-    server: vi.fn(async () => { throw new HttpError(403); }),
+    server: vi.fn(async () => {
+      throw new HttpError(403);
+    }),
     status: 403,
     array: true,
     isEmpty: (d) => (d?.length ?? 0) === 0,

@@ -38,45 +38,207 @@ type Entry = {
 
 const ENTRIES: Entry[] = [
   // Account
-  { label: "Edit profile", hint: "Name, handle, avatar", to: "/settings/account", icon: User, keywords: "account profile name avatar handle" },
-  { label: "Change password", hint: "Update sign-in credentials", to: "/settings/account/change-password", icon: KeyRound, keywords: "password security credentials" },
-  { label: "Active sessions", hint: "Devices signed in to ILWIR", to: "/settings/account/sessions", icon: Smartphone, keywords: "sessions devices logout security" },
-  { label: "Connected accounts", hint: "Google, Apple, identities", to: "/settings/account/connections", icon: Link2, keywords: "connections google oauth identities link" },
-  { label: "Sports identity", hint: "Your sports, levels, vibe", to: "/settings/sports", icon: Trophy, keywords: "sports identity levels vibe" },
+  {
+    label: "Edit profile",
+    hint: "Name, handle, avatar",
+    to: "/settings/account",
+    icon: User,
+    keywords: "account profile name avatar handle",
+  },
+  {
+    label: "Change password",
+    hint: "Update sign-in credentials",
+    to: "/settings/account/change-password",
+    icon: KeyRound,
+    keywords: "password security credentials",
+  },
+  {
+    label: "Active sessions",
+    hint: "Devices signed in to ILWIR",
+    to: "/settings/account/sessions",
+    icon: Smartphone,
+    keywords: "sessions devices logout security",
+  },
+  {
+    label: "Connected accounts",
+    hint: "Google, Apple, identities",
+    to: "/settings/account/connections",
+    icon: Link2,
+    keywords: "connections google oauth identities link",
+  },
+  {
+    label: "Sports identity",
+    hint: "Your sports, levels, vibe",
+    to: "/settings/sports",
+    icon: Trophy,
+    keywords: "sports identity levels vibe",
+  },
 
   // Barakah
-  { label: "Barakah mode", hint: "Spiritual ambience & pacing", to: "/settings/barakah", icon: Moon, keywords: "barakah islamic spiritual ambience" },
-  { label: "Islamic reminders", hint: "Prayer, dhikr, dua nudges", to: "/settings/barakah", icon: Bell, keywords: "prayer dhikr dua reminder islamic" },
-  { label: "Quiet during prayer", hint: "Silence non-urgent alerts", to: "/settings/barakah", icon: Moon, keywords: "quiet prayer silence" },
-  { label: "Ramadan auto-detect", hint: "Auto ambience in Ramadan", to: "/settings/barakah", icon: CloudMoon, keywords: "ramadan holy month auto" },
-  { label: "Jumu'ah reminders", hint: "Friday cues", to: "/settings/barakah", icon: CalendarDays, keywords: "friday jumuah jumah" },
-  { label: "Golden glow", hint: "Subtle gold halo", to: "/settings/barakah", icon: Sun, keywords: "glow gold halo ambience" },
-  { label: "Motion preference", hint: "Reduce or boost animations", to: "/settings/barakah", icon: Sparkles, keywords: "motion animation reduce performance" },
+  {
+    label: "Barakah mode",
+    hint: "Spiritual ambience & pacing",
+    to: "/settings/barakah",
+    icon: Moon,
+    keywords: "barakah islamic spiritual ambience",
+  },
+  {
+    label: "Islamic reminders",
+    hint: "Prayer, dhikr, dua nudges",
+    to: "/settings/barakah",
+    icon: Bell,
+    keywords: "prayer dhikr dua reminder islamic",
+  },
+  {
+    label: "Quiet during prayer",
+    hint: "Silence non-urgent alerts",
+    to: "/settings/barakah",
+    icon: Moon,
+    keywords: "quiet prayer silence",
+  },
+  {
+    label: "Ramadan auto-detect",
+    hint: "Auto ambience in Ramadan",
+    to: "/settings/barakah",
+    icon: CloudMoon,
+    keywords: "ramadan holy month auto",
+  },
+  {
+    label: "Jumu'ah reminders",
+    hint: "Friday cues",
+    to: "/settings/barakah",
+    icon: CalendarDays,
+    keywords: "friday jumuah jumah",
+  },
+  {
+    label: "Golden glow",
+    hint: "Subtle gold halo",
+    to: "/settings/barakah",
+    icon: Sun,
+    keywords: "glow gold halo ambience",
+  },
+  {
+    label: "Motion preference",
+    hint: "Reduce or boost animations",
+    to: "/settings/barakah",
+    icon: Sparkles,
+    keywords: "motion animation reduce performance",
+  },
 
   // Notifications
-  { label: "Notification preferences", hint: "Per-category alerts", to: "/settings/notifications", icon: Bell, keywords: "notifications alerts push email" },
-  { label: "Quiet hours", hint: "Hold alerts at night", to: "/settings/notifications", icon: Moon, keywords: "quiet hours night sleep dnd" },
-  { label: "Test notification", hint: "Send yourself a sample", to: "/settings/notifications", icon: Bell, keywords: "test push sample notification" },
-  { label: "Mentions", hint: "When someone @ you", to: "/settings/notifications", icon: AtSign, keywords: "mention at tag" },
+  {
+    label: "Notification preferences",
+    hint: "Per-category alerts",
+    to: "/settings/notifications",
+    icon: Bell,
+    keywords: "notifications alerts push email",
+  },
+  {
+    label: "Quiet hours",
+    hint: "Hold alerts at night",
+    to: "/settings/notifications",
+    icon: Moon,
+    keywords: "quiet hours night sleep dnd",
+  },
+  {
+    label: "Test notification",
+    hint: "Send yourself a sample",
+    to: "/settings/notifications",
+    icon: Bell,
+    keywords: "test push sample notification",
+  },
+  {
+    label: "Mentions",
+    hint: "When someone @ you",
+    to: "/settings/notifications",
+    icon: AtSign,
+    keywords: "mention at tag",
+  },
 
   // Privacy
-  { label: "Profile visibility", hint: "Who can see your profile", to: "/settings/privacy/visibility", icon: Eye, keywords: "visibility privacy profile public" },
-  { label: "Online status", hint: "Show when you're active", to: "/settings/privacy/online", icon: EyeOff, keywords: "online status presence" },
-  { label: "Who can invite you", hint: "Invite permissions", to: "/settings/privacy/invites", icon: Users, keywords: "invites permission requests" },
-  { label: "Blocked users", hint: "Manage block list", to: "/settings/privacy/blocked", icon: ShieldAlert, keywords: "block blocked users hide" },
+  {
+    label: "Profile visibility",
+    hint: "Who can see your profile",
+    to: "/settings/privacy/visibility",
+    icon: Eye,
+    keywords: "visibility privacy profile public",
+  },
+  {
+    label: "Online status",
+    hint: "Show when you're active",
+    to: "/settings/privacy/online",
+    icon: EyeOff,
+    keywords: "online status presence",
+  },
+  {
+    label: "Who can invite you",
+    hint: "Invite permissions",
+    to: "/settings/privacy/invites",
+    icon: Users,
+    keywords: "invites permission requests",
+  },
+  {
+    label: "Blocked users",
+    hint: "Manage block list",
+    to: "/settings/privacy/blocked",
+    icon: ShieldAlert,
+    keywords: "block blocked users hide",
+  },
 
   // Data
-  { label: "Export my data", hint: "Download a JSON archive", to: "/settings/data/export", icon: Download, keywords: "export data download gdpr archive" },
-  { label: "Delete account", hint: "30-day grace period", to: "/settings/data/delete", icon: Trash2, keywords: "delete account remove gdpr danger" },
+  {
+    label: "Export my data",
+    hint: "Download a JSON archive",
+    to: "/settings/data/export",
+    icon: Download,
+    keywords: "export data download gdpr archive",
+  },
+  {
+    label: "Delete account",
+    hint: "30-day grace period",
+    to: "/settings/data/delete",
+    icon: Trash2,
+    keywords: "delete account remove gdpr danger",
+  },
 
   // Locale
-  { label: "Language", hint: "App language", to: "/settings", icon: Languages, keywords: "language locale english arabic rtl" },
-  { label: "Region", hint: "Your country & timezone", to: "/settings", icon: Globe, keywords: "region country timezone locale" },
+  {
+    label: "Language",
+    hint: "App language",
+    to: "/settings",
+    icon: Languages,
+    keywords: "language locale english arabic rtl",
+  },
+  {
+    label: "Region",
+    hint: "Your country & timezone",
+    to: "/settings",
+    icon: Globe,
+    keywords: "region country timezone locale",
+  },
 
   // Support / legal
-  { label: "Support", hint: "Get help from the team", to: "/settings/support", icon: LifeBuoy, keywords: "help support contact email" },
-  { label: "Privacy policy", hint: "How we handle your data", to: "/privacy", icon: ShieldCheck, keywords: "privacy policy gdpr legal" },
-  { label: "Terms of service", hint: "Our terms", to: "/terms", icon: FileText, keywords: "terms legal tos service" },
+  {
+    label: "Support",
+    hint: "Get help from the team",
+    to: "/settings/support",
+    icon: LifeBuoy,
+    keywords: "help support contact email",
+  },
+  {
+    label: "Privacy policy",
+    hint: "How we handle your data",
+    to: "/privacy",
+    icon: ShieldCheck,
+    keywords: "privacy policy gdpr legal",
+  },
+  {
+    label: "Terms of service",
+    hint: "Our terms",
+    to: "/terms",
+    icon: FileText,
+    keywords: "terms legal tos service",
+  },
 ];
 
 export function SettingsSearch() {
@@ -111,7 +273,9 @@ export function SettingsSearch() {
           {results.length === 0 ? (
             <div className="px-5 py-6 text-center">
               <p className="text-sm text-mist">No matching settings</p>
-              <p className="mt-1 text-[11px] text-mist/70">Try "password", "ramadan", "notifications"…</p>
+              <p className="mt-1 text-[11px] text-mist/70">
+                Try "password", "ramadan", "notifications"…
+              </p>
             </div>
           ) : (
             <ul className="divide-y divide-border/60">

@@ -16,13 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -65,8 +59,7 @@ import {
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 export const Route = createFileRoute("/admin/security-findings")({
-  beforeLoad: ({ location }) =>
-    requireAdminSession("/admin/security-findings", location.pathname),
+  beforeLoad: ({ location }) => requireAdminSession("/admin/security-findings", location.pathname),
   head: () => ({
     meta: [
       { title: "Security Findings · ILWIR Admin" },
@@ -101,7 +94,9 @@ function SecurityFindingsScreen() {
   const fnMeta = useServerFn(setSecurityScanMeta);
 
   const [fPage, setFPage] = useState(1);
-  const [fSort, setFSort] = useState<"added_at" | "updated_at" | "severity" | "status" | "title" | "scanner_name">("added_at");
+  const [fSort, setFSort] = useState<
+    "added_at" | "updated_at" | "severity" | "status" | "title" | "scanner_name"
+  >("added_at");
   const [fDir, setFDir] = useState<"asc" | "desc">("desc");
   const [fStatus, setFStatus] = useState<"all" | "open" | "fixed" | "ignored">("all");
   const [wPage, setWPage] = useState(1);
@@ -136,8 +131,11 @@ function SecurityFindingsScreen() {
   const warnings = data?.warnings ?? [];
   const findingsTotal = data?.findingsTotal ?? findings.length;
   const warningsTotal = data?.warningsTotal ?? warnings.length;
-  const meta: ScanMetaRow =
-    data?.meta ?? { last_scan_at: null, last_scan_status: "idle", last_scan_note: "" };
+  const meta: ScanMetaRow = data?.meta ?? {
+    last_scan_at: null,
+    last_scan_status: "idle",
+    last_scan_note: "",
+  };
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["admin", "security-findings"] });
 
@@ -146,7 +144,10 @@ function SecurityFindingsScreen() {
 
   const addM = useMutation({
     mutationFn: (input: any) => fnAdd({ data: input }),
-    onSuccess: () => { invalidate(); toast.success("Finding tracked"); },
+    onSuccess: () => {
+      invalidate();
+      toast.success("Finding tracked");
+    },
     onError: (e: any) => toast.error(e?.message ?? "Failed to add finding"),
   });
   const updM = useMutation({
@@ -161,7 +162,10 @@ function SecurityFindingsScreen() {
   });
   const addWM = useMutation({
     mutationFn: (input: any) => fnAddW({ data: input }),
-    onSuccess: () => { invalidate(); toast.success("Linter warning tracked"); },
+    onSuccess: () => {
+      invalidate();
+      toast.success("Linter warning tracked");
+    },
     onError: (e: any) => toast.error(e?.message ?? "Failed to add warning"),
   });
   const delWM = useMutation({
@@ -170,10 +174,7 @@ function SecurityFindingsScreen() {
     onError: (e: any) => toast.error(e?.message ?? "Failed to delete warning"),
   });
 
-  const markScan = async (
-    status: ScanMetaRow["last_scan_status"],
-    note = "",
-  ) => {
+  const markScan = async (status: ScanMetaRow["last_scan_status"], note = "") => {
     try {
       await fnMeta({ data: { last_scan_status: status, last_scan_note: note } });
       invalidate();
@@ -226,24 +227,63 @@ function SecurityFindingsScreen() {
     const rows: string[] = [];
     rows.push(
       [
-        "kind", "id", "internal_id", "scanner_name", "severity", "status",
-        "title", "description", "target", "added_at", "updated_at",
+        "kind",
+        "id",
+        "internal_id",
+        "scanner_name",
+        "severity",
+        "status",
+        "title",
+        "description",
+        "target",
+        "added_at",
+        "updated_at",
       ].join(","),
     );
     for (const f of findings) {
-      rows.push([
-        "finding", f.id, f.internal_id, f.scanner_name, f.severity, f.status,
-        f.title, f.description, "", f.added_at, f.updated_at,
-      ].map(esc).join(","));
+      rows.push(
+        [
+          "finding",
+          f.id,
+          f.internal_id,
+          f.scanner_name,
+          f.severity,
+          f.status,
+          f.title,
+          f.description,
+          "",
+          f.added_at,
+          f.updated_at,
+        ]
+          .map(esc)
+          .join(","),
+      );
     }
     for (const w of warnings) {
-      rows.push([
-        "linter", w.id, w.code, "supabase_linter", "info", "open",
-        w.label, w.note ?? "", w.target, w.seen_at, w.seen_at,
-      ].map(esc).join(","));
+      rows.push(
+        [
+          "linter",
+          w.id,
+          w.code,
+          "supabase_linter",
+          "info",
+          "open",
+          w.label,
+          w.note ?? "",
+          w.target,
+          w.seen_at,
+          w.seen_at,
+        ]
+          .map(esc)
+          .join(","),
+      );
     }
     if (findings.length === 0 && warnings.length === 0) {
-      rows.push(["empty", "", "", "", "", "", "No findings or warnings tracked", "", "", nowIso(), nowIso()].map(esc).join(","));
+      rows.push(
+        ["empty", "", "", "", "", "", "No findings or warnings tracked", "", "", nowIso(), nowIso()]
+          .map(esc)
+          .join(","),
+      );
     }
     const blob = new Blob([rows.join("\n")], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -287,9 +327,9 @@ function SecurityFindingsScreen() {
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-emerald-100/60">
             Manual security register — <strong>not</strong> an automated scanner. Paste findings
-            from the external Supabase security tool or pen-tests, and mark them fixed as
-            they're resolved. An empty list means <strong>nothing has been recorded</strong> — it
-            is <strong>not</strong> proof that the app has no vulnerabilities.
+            from the external Supabase security tool or pen-tests, and mark them fixed as they're
+            resolved. An empty list means <strong>nothing has been recorded</strong> — it is{" "}
+            <strong>not</strong> proof that the app has no vulnerabilities.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -299,7 +339,9 @@ function SecurityFindingsScreen() {
             disabled={refreshing || isFetching}
             title="Reload findings and warnings from the database"
           >
-            <RefreshCw className={`mr-2 h-4 w-4 ${refreshing || isFetching ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`mr-2 h-4 w-4 ${refreshing || isFetching ? "animate-spin" : ""}`}
+            />
             {refreshing || isFetching ? "Reloading…" : "Reload from DB"}
           </Button>
           <Button
@@ -322,8 +364,8 @@ function SecurityFindingsScreen() {
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/[0.05] p-4 text-sm text-amber-100">
           <p className="font-semibold">No findings recorded.</p>
           <p className="mt-1 text-[12px] text-amber-100/80">
-            This is a manual security register, not proof that the app has no vulnerabilities.
-            Run the external scanner and paste results here, or record any pen-test findings.
+            This is a manual security register, not proof that the app has no vulnerabilities. Run
+            the external scanner and paste results here, or record any pen-test findings.
           </p>
         </div>
       )}
@@ -358,9 +400,18 @@ function SecurityFindingsScreen() {
         dir={fDir}
         status={fStatus}
         onPageChange={setFPage}
-        onSortChange={(s) => { setFSort(s); setFPage(1); }}
-        onDirChange={(d) => { setFDir(d); setFPage(1); }}
-        onStatusChange={(s) => { setFStatus(s); setFPage(1); }}
+        onSortChange={(s) => {
+          setFSort(s);
+          setFPage(1);
+        }}
+        onDirChange={(d) => {
+          setFDir(d);
+          setFPage(1);
+        }}
+        onStatusChange={(s) => {
+          setFStatus(s);
+          setFPage(1);
+        }}
         onAdd={(f) => addM.mutate(f)}
         onUpdate={(id, patch) => updM.mutate({ id, ...patch })}
         onRemove={(id) => delM.mutate(id)}
@@ -375,12 +426,17 @@ function SecurityFindingsScreen() {
         sort={wSort}
         dir={wDir}
         onPageChange={setWPage}
-        onSortChange={(s) => { setWSort(s); setWPage(1); }}
-        onDirChange={(d) => { setWDir(d); setWPage(1); }}
+        onSortChange={(s) => {
+          setWSort(s);
+          setWPage(1);
+        }}
+        onDirChange={(d) => {
+          setWDir(d);
+          setWPage(1);
+        }}
         onAdd={(w) => addWM.mutate(w)}
         onRemove={(id) => delWM.mutate(id)}
       />
-
 
       <FindingDetailDialog finding={detail} onClose={() => setDetail(null)} />
     </div>
@@ -410,23 +466,44 @@ function FindingDetailDialog({
             </DialogHeader>
             <div className="space-y-3 text-sm">
               <div className="grid grid-cols-2 gap-2 text-xs text-emerald-100/70">
-                <div>Status: <span className="text-emerald-50">{finding.status}</span></div>
-                <div>Added: <span className="text-emerald-50">{new Date(finding.added_at).toLocaleString()}</span></div>
-                <div>Updated: <span className="text-emerald-50">{new Date(finding.updated_at).toLocaleString()}</span></div>
-                <div>ID: <span className="font-mono text-emerald-50">{finding.id}</span></div>
+                <div>
+                  Status: <span className="text-emerald-50">{finding.status}</span>
+                </div>
+                <div>
+                  Added:{" "}
+                  <span className="text-emerald-50">
+                    {new Date(finding.added_at).toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  Updated:{" "}
+                  <span className="text-emerald-50">
+                    {new Date(finding.updated_at).toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  ID: <span className="font-mono text-emerald-50">{finding.id}</span>
+                </div>
               </div>
               <div>
-                <div className="text-[11px] uppercase tracking-wider text-emerald-100/50">Description</div>
+                <div className="text-[11px] uppercase tracking-wider text-emerald-100/50">
+                  Description
+                </div>
                 <p className="mt-1 whitespace-pre-wrap text-emerald-50/90">
                   {finding.description || "No description recorded."}
                 </p>
               </div>
               <div className="rounded-lg border border-emerald-500/10 bg-slate-900/40 p-3">
-                <div className="text-[11px] uppercase tracking-wider text-emerald-100/50">Remediation guidance</div>
+                <div className="text-[11px] uppercase tracking-wider text-emerald-100/50">
+                  Remediation guidance
+                </div>
                 <ol className="mt-1 list-decimal space-y-1 pl-5 text-emerald-50/90">
                   <li>Confirm the finding is still reproducible in the latest external scan.</li>
                   <li>Apply the fix (RLS policy, GRANT, edge function check, etc.).</li>
-                  <li>Mark <code>{finding.internal_id}</code> as fixed here and in the external scanner.</li>
+                  <li>
+                    Mark <code>{finding.internal_id}</code> as fixed here and in the external
+                    scanner.
+                  </li>
                   <li>Rerun the external scanner and verify the finding no longer appears.</li>
                 </ol>
               </div>
@@ -574,39 +651,75 @@ function FindingsSection({
       <CardHeader>
         <CardTitle className="text-base">Persisted findings ({total})</CardTitle>
         <CardDescription>
-          Tracked by <code className="text-emerald-300">internal_id</code> in the database so they survive across devices and admins.
+          Tracked by <code className="text-emerald-300">internal_id</code> in the database so they
+          survive across devices and admins.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/10 bg-slate-900/40 p-2 text-xs text-emerald-100/70">
           <span className="uppercase tracking-wider text-emerald-100/50">Sort</span>
           <Select value={sort} onValueChange={(v) => onSortChange(v as FindingSortKey)}>
-            <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 w-40">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
-              {(["added_at","updated_at","severity","status","title","scanner_name"] as FindingSortKey[]).map((k) => (
-                <SelectItem key={k} value={k}>{k}</SelectItem>
+              {(
+                [
+                  "added_at",
+                  "updated_at",
+                  "severity",
+                  "status",
+                  "title",
+                  "scanner_name",
+                ] as FindingSortKey[]
+              ).map((k) => (
+                <SelectItem key={k} value={k}>
+                  {k}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={dir} onValueChange={(v) => onDirChange(v as SortDir)}>
-            <SelectTrigger className="h-8 w-24"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 w-24">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="desc">desc</SelectItem>
               <SelectItem value="asc">asc</SelectItem>
             </SelectContent>
           </Select>
           <Select value={status} onValueChange={(v) => onStatusChange(v as FindingStatusFilter)}>
-            <SelectTrigger className="h-8 w-28"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 w-28">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
-              {(["all","open","fixed","ignored"] as FindingStatusFilter[]).map((s) => (
-                <SelectItem key={s} value={s}>{s}</SelectItem>
+              {(["all", "open", "fixed", "ignored"] as FindingStatusFilter[]).map((s) => (
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <div className="ml-auto flex items-center gap-1">
-            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>Prev</Button>
-            <span className="px-2">Page {page} / {pageCount}</span>
-            <Button size="sm" variant="outline" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)}>Next</Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page <= 1}
+              onClick={() => onPageChange(page - 1)}
+            >
+              Prev
+            </Button>
+            <span className="px-2">
+              Page {page} / {pageCount}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page >= pageCount}
+              onClick={() => onPageChange(page + 1)}
+            >
+              Next
+            </Button>
           </div>
         </div>
 
@@ -657,7 +770,8 @@ function FindingsSection({
         {findings.length === 0 ? (
           <div className="rounded-lg border border-dashed border-emerald-500/20 bg-slate-900/30 p-6 text-center text-sm text-emerald-100/60">
             No findings tracked. When persisted findings exist, list them by{" "}
-            <code>internal_id</code> above. Reports still export with full details when this list is empty.
+            <code>internal_id</code> above. Reports still export with full details when this list is
+            empty.
           </div>
         ) : (
           <ul className="space-y-2">
@@ -788,31 +902,54 @@ function LinterSection({
           Linter diagnostics ({total})
         </CardTitle>
         <CardDescription>
-          Non-persisted warnings (e.g. RLS Policy Always True, Extension in Public) captured from the external linter.
+          Non-persisted warnings (e.g. RLS Policy Always True, Extension in Public) captured from
+          the external linter.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/10 bg-slate-900/40 p-2 text-xs text-emerald-100/70">
           <span className="uppercase tracking-wider text-emerald-100/50">Sort</span>
           <Select value={sort} onValueChange={(v) => onSortChange(v as WarningSortKey)}>
-            <SelectTrigger className="h-8 w-32"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 w-32">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
-              {(["seen_at","code","label","target"] as WarningSortKey[]).map((k) => (
-                <SelectItem key={k} value={k}>{k}</SelectItem>
+              {(["seen_at", "code", "label", "target"] as WarningSortKey[]).map((k) => (
+                <SelectItem key={k} value={k}>
+                  {k}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={dir} onValueChange={(v) => onDirChange(v as SortDir)}>
-            <SelectTrigger className="h-8 w-24"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 w-24">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="desc">desc</SelectItem>
               <SelectItem value="asc">asc</SelectItem>
             </SelectContent>
           </Select>
           <div className="ml-auto flex items-center gap-1">
-            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>Prev</Button>
-            <span className="px-2">Page {page} / {pageCount}</span>
-            <Button size="sm" variant="outline" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)}>Next</Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page <= 1}
+              onClick={() => onPageChange(page - 1)}
+            >
+              Prev
+            </Button>
+            <span className="px-2">
+              Page {page} / {pageCount}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page >= pageCount}
+              onClick={() => onPageChange(page + 1)}
+            >
+              Next
+            </Button>
           </div>
         </div>
 
@@ -871,9 +1008,7 @@ function LinterSection({
                     </Badge>
                     <span className="font-mono text-xs text-emerald-100/70">{w.target}</span>
                   </div>
-                  {w.note && (
-                    <p className="mt-1 text-sm text-emerald-100/70">{w.note}</p>
-                  )}
+                  {w.note && <p className="mt-1 text-sm text-emerald-100/70">{w.note}</p>}
                   <div className="mt-1 text-[11px] text-emerald-100/40">
                     {new Date(w.seen_at).toLocaleString()}
                   </div>

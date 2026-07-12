@@ -117,7 +117,14 @@ export const ExceptionChatBubble: StoryObj = {
   name: "Exception 1 — ChatBubble (fixed avatar gutter)",
   render: () => (
     <div className="flex max-w-md items-start gap-2 p-3">
-      <AvatarTier userId={BASE.userId!} size={36} displayName="Yusuf" avatarUrl={null} tier="pro" noOpen />
+      <AvatarTier
+        userId={BASE.userId!}
+        size={36}
+        displayName="Yusuf"
+        avatarUrl={null}
+        tier="pro"
+        noOpen
+      />
       <div className="min-w-0">
         <p className="text-[11px] text-emerald-300">Yusuf</p>
         <div className="rounded-2xl rounded-tl-sm bg-white/10 px-3 py-2 text-sm text-pearl">
@@ -133,7 +140,14 @@ export const ExceptionMoverCard: StoryObj = {
   render: () => (
     <div className="w-40 rounded-2xl border border-white/10 bg-white/5 p-3 text-center">
       <div className="mx-auto inline-block">
-        <AvatarTier userId={BASE.userId!} size={56} displayName={BASE.displayName!} avatarUrl={null} tier="pro" noOpen />
+        <AvatarTier
+          userId={BASE.userId!}
+          size={56}
+          displayName={BASE.displayName!}
+          avatarUrl={null}
+          tier="pro"
+          noOpen
+        />
       </div>
       <TierName name={BASE.displayName} tier="pro" />
       <p className="mt-1 text-[11px] text-mist">#3 · +220 XP</p>
@@ -146,7 +160,14 @@ export const ExceptionPeopleYouMightKnow: StoryObj = {
   render: () => (
     <div className="w-36 rounded-2xl border border-white/10 bg-white/5 p-3 text-center">
       <div className="relative mx-auto inline-block">
-        <AvatarTier userId={BASE.userId!} size={48} displayName={BASE.displayName!} avatarUrl={null} tier="plus" noOpen />
+        <AvatarTier
+          userId={BASE.userId!}
+          size={48}
+          displayName={BASE.displayName!}
+          avatarUrl={null}
+          tier="plus"
+          noOpen
+        />
         <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-onyx bg-emerald-400" />
       </div>
       <p className="mt-2 truncate text-[12px] text-pearl">Yusuf I.</p>
@@ -173,7 +194,14 @@ export const ExceptionMembershipTierPreview: StoryObj = {
   name: "Exception 5 — Membership tier preview (forced tier)",
   render: () => (
     <div className="w-[104px] text-center">
-      <AvatarTier userId={BASE.userId!} size={64} displayName={BASE.displayName!} avatarUrl={null} tier="elite" noOpen />
+      <AvatarTier
+        userId={BASE.userId!}
+        size={64}
+        displayName={BASE.displayName!}
+        avatarUrl={null}
+        tier="elite"
+        noOpen
+      />
       <div className="mt-1 font-display text-sm font-bold">
         <TierName name="You" tier="elite" />
       </div>
@@ -187,7 +215,14 @@ export const ExceptionChatsThreadRow: StoryObj = {
   render: () => (
     <div className="space-y-2 p-3">
       <div className="flex items-center gap-3 rounded-2xl bg-white/5 p-2">
-        <AvatarTier userId={BASE.userId!} size={40} displayName="Yusuf" avatarUrl={null} tier="pro" noOpen />
+        <AvatarTier
+          userId={BASE.userId!}
+          size={40}
+          displayName="Yusuf"
+          avatarUrl={null}
+          tier="pro"
+          noOpen
+        />
         <div className="min-w-0 flex-1">
           <p className="text-sm text-pearl">
             Yusuf · <span className="text-[10px] text-emerald-300">typing…</span>
@@ -196,7 +231,9 @@ export const ExceptionChatsThreadRow: StoryObj = {
         </div>
       </div>
       <div className="flex items-center gap-3 rounded-2xl bg-white/5 p-2 opacity-60 grayscale">
-        <div className="grid h-10 w-10 place-items-center rounded-full bg-white/10 text-xs font-bold">FC</div>
+        <div className="grid h-10 w-10 place-items-center rounded-full bg-white/10 text-xs font-bold">
+          FC
+        </div>
         <p className="text-sm text-mist">Futsal Crew · archived</p>
       </div>
     </div>
@@ -208,7 +245,14 @@ export const ExceptionDmHeaderPresence: StoryObj = {
   render: () => (
     <div className="flex items-center gap-3 p-3">
       <div className="relative">
-        <AvatarTier userId={BASE.userId!} size={40} displayName={BASE.displayName!} avatarUrl={null} tier="pro" noOpen />
+        <AvatarTier
+          userId={BASE.userId!}
+          size={40}
+          displayName={BASE.displayName!}
+          avatarUrl={null}
+          tier="pro"
+          noOpen
+        />
         <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-onyx bg-emerald-400" />
       </div>
       <div>
@@ -223,7 +267,14 @@ export const ExceptionDmHeaderInlineChip: StoryObj = {
   name: "Exception 8 — Session DM header inline mutual chip",
   render: () => (
     <div className="flex items-center gap-3 p-3">
-      <AvatarTier userId={BASE.userId!} size={40} displayName={BASE.displayName!} avatarUrl={null} tier="pro" noOpen />
+      <AvatarTier
+        userId={BASE.userId!}
+        size={40}
+        displayName={BASE.displayName!}
+        avatarUrl={null}
+        tier="pro"
+        noOpen
+      />
       <div className="flex items-center gap-2">
         <p className="text-sm font-semibold text-pearl">{BASE.displayName}</p>
         <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
@@ -240,7 +291,14 @@ export const ExceptionRosterHostRing: StoryObj = {
     <div className="flex items-center gap-2 p-3">
       <div className="relative">
         <div className="rounded-full ring-2 ring-amber-300 ring-offset-2 ring-offset-onyx">
-          <AvatarTier userId={BASE.userId!} size={28} displayName="Host" avatarUrl={null} tier="pro" noOpen />
+          <AvatarTier
+            userId={BASE.userId!}
+            size={28}
+            displayName="Host"
+            avatarUrl={null}
+            tier="pro"
+            noOpen
+          />
         </div>
         <Crown className="absolute -top-2 left-1/2 h-3 w-3 -translate-x-1/2 text-amber-300" />
       </div>
@@ -259,7 +317,14 @@ export const ExceptionLeagueStandingsCell: StoryObj = {
           <td className="py-2 pr-3 text-mist">#1</td>
           <td className="py-2">
             <div className="flex items-center gap-2">
-              <AvatarTier userId={BASE.userId!} size={28} displayName={BASE.displayName!} avatarUrl={null} tier="pro" noOpen />
+              <AvatarTier
+                userId={BASE.userId!}
+                size={28}
+                displayName={BASE.displayName!}
+                avatarUrl={null}
+                tier="pro"
+                noOpen
+              />
               <TierName name={BASE.displayName} tier="pro" />
             </div>
           </td>

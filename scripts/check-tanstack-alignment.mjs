@@ -30,7 +30,11 @@ console.log(`react-start peer requires react-router: ${peerRange ?? "(none)"}`);
 
 if (peerRange) {
   // Lightweight semver-minor comparison (avoids new dep).
-  const peerMinor = peerRange.replace(/^[^\d]*/, "").split(".").slice(0, 2).join(".");
+  const peerMinor = peerRange
+    .replace(/^[^\d]*/, "")
+    .split(".")
+    .slice(0, 2)
+    .join(".");
   const haveMinor = installedRouter.split(".").slice(0, 2).join(".");
   if (peerMinor !== haveMinor) {
     console.error(

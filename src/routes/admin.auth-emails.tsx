@@ -3,12 +3,25 @@ import { useEffect, useMemo, useState } from "react";
 import { listAuthEmailSendLog } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/admin/auth-emails")({
-  head: () => ({ meta: [{ title: "Auth Emails · Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [
+      { title: "Auth Emails · Admin · ILWIR" },
+      { name: "robots", content: "noindex,nofollow" },
+    ],
+  }),
   component: AuthEmailsPage,
 });
 
 type AuthTemplate = "all" | "recovery" | "signup" | "otp";
-type AuthStatus = "all" | "pending" | "sent" | "failed" | "dlq" | "suppressed" | "bounced" | "complained";
+type AuthStatus =
+  | "all"
+  | "pending"
+  | "sent"
+  | "failed"
+  | "dlq"
+  | "suppressed"
+  | "bounced"
+  | "complained";
 
 type LogRow = {
   id: string;
@@ -46,21 +59,35 @@ function csvEscape(v: unknown): string {
 }
 
 function downloadCsv(rows: LogRow[]) {
-  const headers = ["created_at", "template_name", "status", "recipient_email", "message_id", "subject", "sender", "error_message", "metadata"];
+  const headers = [
+    "created_at",
+    "template_name",
+    "status",
+    "recipient_email",
+    "message_id",
+    "subject",
+    "sender",
+    "error_message",
+    "metadata",
+  ];
   const lines = [headers.join(",")];
   for (const r of rows) {
     const meta = (r.metadata ?? {}) as Record<string, any>;
-    lines.push([
-      r.created_at,
-      r.template_name,
-      r.status,
-      r.recipient_email ?? "",
-      r.message_id ?? "",
-      meta.subject ?? "",
-      meta.from ?? meta.sender ?? meta.from_email ?? "",
-      r.error_message ?? "",
-      r.metadata ? JSON.stringify(r.metadata) : "",
-    ].map(csvEscape).join(","));
+    lines.push(
+      [
+        r.created_at,
+        r.template_name,
+        r.status,
+        r.recipient_email ?? "",
+        r.message_id ?? "",
+        meta.subject ?? "",
+        meta.from ?? meta.sender ?? meta.from_email ?? "",
+        r.error_message ?? "",
+        r.metadata ? JSON.stringify(r.metadata) : "",
+      ]
+        .map(csvEscape)
+        .join(","),
+    );
   }
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -76,9 +103,12 @@ function downloadCsv(rows: LogRow[]) {
 function ForgotPasswordHint() {
   return (
     <div className="mb-4 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-100">
-      <strong className="font-semibold">Hook health check:</strong> trigger a “Forgot password” from the login page, then click Refresh.
-      A row with <code className="rounded bg-black/40 px-1">template_name=recovery</code> should appear in seconds — first as <code>pending</code>, then <code>sent</code>.
-      If nothing appears, the Supabase Send Email Hook is not registered (Cloud → Emails → Rerun Setup is still blocked by the pending database ownership fix).
+      <strong className="font-semibold">Hook health check:</strong> trigger a “Forgot password” from
+      the login page, then click Refresh. A row with{" "}
+      <code className="rounded bg-black/40 px-1">template_name=recovery</code> should appear in
+      seconds — first as <code>pending</code>, then <code>sent</code>. If nothing appears, the
+      Supabase Send Email Hook is not registered (Cloud → Emails → Rerun Setup is still blocked by
+      the pending database ownership fix).
     </div>
   );
 }
@@ -86,7 +116,11 @@ function ForgotPasswordHint() {
 function AuthEmailsPage() {
   const [rows, setRows] = useState<LogRow[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
-  const [byTemplate, setByTemplate] = useState<Record<string, number>>({ recovery: 0, signup: 0, otp: 0 });
+  const [byTemplate, setByTemplate] = useState<Record<string, number>>({
+    recovery: 0,
+    signup: 0,
+    otp: 0,
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState({
@@ -98,7 +132,10 @@ function AuthEmailsPage() {
     since_hours: 24 * 7,
   });
 
-  const latest = useMemo(() => rows[0]?.created_at ? new Date(rows[0].created_at).toLocaleString() : "—", [rows]);
+  const latest = useMemo(
+    () => (rows[0]?.created_at ? new Date(rows[0].created_at).toLocaleString() : "—"),
+    [rows],
+  );
 
   async function load() {
     setLoading(true);
@@ -135,7 +172,9 @@ function AuthEmailsPage() {
     <div className="px-4 py-6 md:px-8">
       <header className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-300/60">Email delivery</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-300/60">
+            Email delivery
+          </p>
           <h1 className="font-display text-2xl font-bold text-emerald-100">Auth Emails</h1>
           <p className="mt-1 max-w-2xl text-sm text-emerald-200/60">
             Monitor password reset, signup verification, and OTP entries from email_send_log.
@@ -248,21 +287,37 @@ function AuthEmailsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-emerald-900/20 text-emerald-100/90">
-            {loading && <tr><td colSpan={6} className="px-3 py-6 text-center text-emerald-200/50">Loading…</td></tr>}
+            {loading && (
+              <tr>
+                <td colSpan={6} className="px-3 py-6 text-center text-emerald-200/50">
+                  Loading…
+                </td>
+              </tr>
+            )}
             {!loading && rows.length === 0 && (
-              <tr><td colSpan={6} className="px-3 py-6 text-center text-emerald-200/40">No auth email entries in this window.</td></tr>
+              <tr>
+                <td colSpan={6} className="px-3 py-6 text-center text-emerald-200/40">
+                  No auth email entries in this window.
+                </td>
+              </tr>
             )}
             {rows.map((row) => (
               <tr key={row.id} className="hover:bg-emerald-500/5">
-                <td className="whitespace-nowrap px-3 py-2 text-emerald-200/70">{new Date(row.created_at).toLocaleString()}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-emerald-200/70">
+                  {new Date(row.created_at).toLocaleString()}
+                </td>
                 <td className="px-3 py-2 font-mono text-[11px]">{row.template_name}</td>
                 <td className="px-3 py-2">
-                  <span className={`rounded px-1.5 py-0.5 text-[10px] ring-1 ring-inset ${STATUS_COLOR[row.status] ?? "bg-emerald-500/10 text-emerald-100/80 ring-emerald-400/20"}`}>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] ring-1 ring-inset ${STATUS_COLOR[row.status] ?? "bg-emerald-500/10 text-emerald-100/80 ring-emerald-400/20"}`}
+                  >
                     {row.status}
                   </span>
                 </td>
                 <td className="px-3 py-2 font-mono text-[11px]">{redact(row.recipient_email)}</td>
-                <td className="px-3 py-2 font-mono text-[10px] text-emerald-200/50">{row.message_id ?? "—"}</td>
+                <td className="px-3 py-2 font-mono text-[10px] text-emerald-200/50">
+                  {row.message_id ?? "—"}
+                </td>
                 <td className="max-w-xs px-3 py-2 text-rose-100/80">{row.error_message ?? "—"}</td>
               </tr>
             ))}

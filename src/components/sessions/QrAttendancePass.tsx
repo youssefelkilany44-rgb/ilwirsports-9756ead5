@@ -75,7 +75,6 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
   const meId = useUserId();
   const me = meId ?? null;
 
-
   useEffect(() => {
     if (!me) return;
     const ch = supabase
@@ -136,7 +135,11 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
       // Visible confirmation the SCAN→attended flip succeeded — the player
       // gets the cinematic XP burst, plus a toast so the host (looking at
       // the same screen during scan) sees the check-in confirmation too.
-      try { toast.success("✓ Checked in — marked attended"); } catch {/* */}
+      try {
+        toast.success("✓ Checked in — marked attended");
+      } catch {
+        /* */
+      }
       trackOnce(`xp_granted:${sessionId}`, "xp_granted", {
         session_id: sessionId,
         source: "attendance",
@@ -184,9 +187,7 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
           <div className="grid h-20 w-20 place-items-center rounded-full bg-emerald-core/20">
             <CheckCircle2 className="h-10 w-10 text-emerald-glow" />
           </div>
-          <h3 className="mt-5 font-display text-xl font-bold text-pearl">
-            Attendance confirmed
-          </h3>
+          <h3 className="mt-5 font-display text-xl font-bold text-pearl">Attendance confirmed</h3>
           <p className="mt-2 text-sm text-mist">Barakah maintained. XP secured.</p>
         </PassFrame>
         <XpCelebration open={celebrate} onDone={() => setCelebrate(false)} />
@@ -244,9 +245,7 @@ function UnlockedPass({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [online, setOnline] = useState(
-    typeof navigator !== "undefined" ? navigator.onLine : true,
-  );
+  const [online, setOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -284,7 +283,8 @@ function UnlockedPass({
         QR Attendance Pass
       </p>
       <p className="mt-1 max-w-[28ch] text-center text-xs text-mist">
-        Scan upon arrival to confirm attendance, unlock XP rewards, and continue your Barakah streak.
+        Scan upon arrival to confirm attendance, unlock XP rewards, and continue your Barakah
+        streak.
       </p>
 
       <div className="relative mt-5">
@@ -380,11 +380,7 @@ function UnlockedPass({
             okLabel="Online"
             badLabel="Offline"
           />
-          <StatusPill
-            ok={!expired && ready}
-            okLabel="Validated"
-            badLabel="Re-issuing"
-          />
+          <StatusPill ok={!expired && ready} okLabel="Validated" badLabel="Re-issuing" />
         </div>
       </div>
 
@@ -411,22 +407,18 @@ function StatusPill({
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${
-        ok
-          ? "bg-emerald-core/15 text-emerald-glow"
-          : "bg-destructive/15 text-destructive"
+        ok ? "bg-emerald-core/15 text-emerald-glow" : "bg-destructive/15 text-destructive"
       }`}
     >
-      {ok ? (
-        okIcon ?? (
-          <motion.span
-            className="h-1.5 w-1.5 rounded-full bg-emerald-glow"
-            animate={{ opacity: [1, 0.3, 1] }}
-            transition={{ duration: 1.4, repeat: Infinity }}
-          />
-        )
-      ) : (
-        badIcon ?? <span className="h-1.5 w-1.5 rounded-full bg-destructive" />
-      )}
+      {ok
+        ? (okIcon ?? (
+            <motion.span
+              className="h-1.5 w-1.5 rounded-full bg-emerald-glow"
+              animate={{ opacity: [1, 0.3, 1] }}
+              transition={{ duration: 1.4, repeat: Infinity }}
+            />
+          ))
+        : (badIcon ?? <span className="h-1.5 w-1.5 rounded-full bg-destructive" />)}
       {ok ? okLabel : badLabel}
     </span>
   );
@@ -498,13 +490,7 @@ function LockedPass({
   );
 }
 
-function PassFrame({
-  tone,
-  children,
-}: {
-  tone: "emerald" | "gold";
-  children: React.ReactNode;
-}) {
+function PassFrame({ tone, children }: { tone: "emerald" | "gold"; children: React.ReactNode }) {
   const accent = tone === "emerald" ? "oklch(0.62 0.16 160)" : "oklch(0.78 0.13 80)";
   return (
     <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-6 shadow-elegant">

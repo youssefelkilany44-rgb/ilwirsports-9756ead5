@@ -17,12 +17,7 @@ import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview
 import { RelatedContent } from "@/components/seo/RelatedContent";
 import { stashDeepLink } from "@/lib/deferred-deeplink";
 import { track } from "@/lib/analytics";
-import {
-  parseLocale,
-  DEFAULT_LOCALE,
-  ALL_LOCALES,
-  type Locale,
-} from "@/lib/locales";
+import { parseLocale, DEFAULT_LOCALE, ALL_LOCALES, type Locale } from "@/lib/locales";
 import { localizedPath } from "@/lib/seo-i18n";
 
 function hreflangLinks(slug: string) {
@@ -70,7 +65,9 @@ export const Route = createFileRoute("/$locale/session/$slug")({
       if (!iso) return "";
       try {
         return new Date(iso).toLocaleDateString(locale.code, { day: "numeric", month: "short" });
-      } catch { return ""; }
+      } catch {
+        return "";
+      }
     };
     const titleCore = p
       ? [p.sportName, p.venueName, fmtDate(p.startAt)].filter(Boolean).join(" · ")
@@ -78,25 +75,27 @@ export const Route = createFileRoute("/$locale/session/$slug")({
     const title = `${titleCore} — ${APP_BRAND}`.slice(0, 60);
     const description = p?.description?.slice(0, 155) ?? `Join this ${APP_BRAND} session.`;
     const scripts = p
-      ? [{
-          type: "application/ld+json",
-          children: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "SportsEvent",
-            name: p.title,
-            ...(p.sportName ? { sport: p.sportName } : {}),
-            startDate: p.startAt,
-            ...(p.endAt ? { endDate: p.endAt } : {}),
-            ...(p.description ? { description: p.description } : {}),
-            ...(p.venueName ? { location: { "@type": "Place", name: p.venueName } } : {}),
-            ...(p.hostName ? { organizer: { "@type": "Person", name: p.hostName } } : {}),
-            eventStatus: "https://schema.org/EventScheduled",
-            eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-            url: canonical,
-            image: ogImage,
-            inLanguage: locale.code,
-          }),
-        }]
+      ? [
+          {
+            type: "application/ld+json",
+            children: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "SportsEvent",
+              name: p.title,
+              ...(p.sportName ? { sport: p.sportName } : {}),
+              startDate: p.startAt,
+              ...(p.endAt ? { endDate: p.endAt } : {}),
+              ...(p.description ? { description: p.description } : {}),
+              ...(p.venueName ? { location: { "@type": "Place", name: p.venueName } } : {}),
+              ...(p.hostName ? { organizer: { "@type": "Person", name: p.hostName } } : {}),
+              eventStatus: "https://schema.org/EventScheduled",
+              eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+              url: canonical,
+              image: ogImage,
+              inLanguage: locale.code,
+            }),
+          },
+        ]
       : undefined;
     return {
       meta: [
@@ -113,10 +112,7 @@ export const Route = createFileRoute("/$locale/session/$slug")({
         { name: "twitter:description", content: description },
         { name: "twitter:image", content: ogImage },
       ],
-      links: [
-        { rel: "canonical", href: canonical },
-        ...hreflangLinks(params.slug),
-      ],
+      links: [{ rel: "canonical", href: canonical }, ...hreflangLinks(params.slug)],
       ...(scripts ? { scripts } : {}),
     };
   },
@@ -149,9 +145,16 @@ function LocaleSessionRoute() {
     return (
       <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">{APP_BRAND}</p>
-          <h1 className="mt-3 font-display text-3xl font-bold text-pearl">This session no longer exists</h1>
-          <Link to="/sessions/map" className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background">
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+            {APP_BRAND}
+          </p>
+          <h1 className="mt-3 font-display text-3xl font-bold text-pearl">
+            This session no longer exists
+          </h1>
+          <Link
+            to="/sessions/map"
+            className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"
+          >
             <Compass className="h-4 w-4" /> Discover sessions
           </Link>
         </div>

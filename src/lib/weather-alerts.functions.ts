@@ -50,7 +50,6 @@ export const notifyOutdoorWeatherRisk = createServerFn({ method: "POST" })
 
     // Dedupe is enforced per-recipient by `enqueue_notification` via dedupKey.
 
-
     // Resolve recipients: host + every joined / active participant.
     const { data: parts } = await supabaseAdmin
       .from("session_participants")
@@ -67,7 +66,9 @@ export const notifyOutdoorWeatherRisk = createServerFn({ method: "POST" })
     if (recipients.size === 0) return { sent: 0, skipped: "no_recipients" as const };
 
     const titleVisible =
-      data.tone === "storm" ? `⚡ Weather alert · ${session.title}` : `🌧 Weather note · ${session.title}`;
+      data.tone === "storm"
+        ? `⚡ Weather alert · ${session.title}`
+        : `🌧 Weather note · ${session.title}`;
 
     // Route through the central notification dispatcher so quiet hours,
     // fatigue caps, and dedupe apply per recipient.

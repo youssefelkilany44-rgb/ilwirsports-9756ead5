@@ -103,8 +103,10 @@ export function classifyVenueBadge(
   if (v.featured === true) return "featured";
   if ((v.recent_session_count ?? 0) >= T.TRENDING_RECENT_SESSIONS) return "trending";
   if ((v.favorite_count ?? 0) >= T.COMMUNITY_FAVORITES) return "community";
-  if ((v.session_count ?? 0) >= T.POPULAR_SESSIONS || (v.popularity_score ?? 0) >= T.POPULAR_SCORE) return "popular";
-  if ((v.popularity_score ?? 0) >= T.FEATURED_SCORE || venueActivityScore(v) >= T.FEATURED_ACTIVITY) return "featured";
+  if ((v.session_count ?? 0) >= T.POPULAR_SESSIONS || (v.popularity_score ?? 0) >= T.POPULAR_SCORE)
+    return "popular";
+  if ((v.popularity_score ?? 0) >= T.FEATURED_SCORE || venueActivityScore(v) >= T.FEATURED_ACTIVITY)
+    return "featured";
   if ((v.repeat_host_count ?? 0) >= T.HOST_REPEAT || v.source === "host") return "host";
   if (v.verified === true) return "verified";
   return null;
@@ -112,13 +114,20 @@ export function classifyVenueBadge(
 
 export function venueBadgeLabel(b: VenueBadgeKind): string | null {
   switch (b) {
-    case "trending": return "Trending";
-    case "popular": return "Most Popular";
-    case "featured": return "Featured";
-    case "community": return "Community Pick";
-    case "host": return "Host Favourite";
-    case "verified": return "Verified";
-    default: return null;
+    case "trending":
+      return "Trending";
+    case "popular":
+      return "Most Popular";
+    case "featured":
+      return "Featured";
+    case "community":
+      return "Community Pick";
+    case "host":
+      return "Host Favourite";
+    case "verified":
+      return "Verified";
+    default:
+      return null;
   }
 }
 
@@ -145,8 +154,7 @@ export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; l
   const dLng = toRad(b.lng - a.lng);
   const lat1 = toRad(a.lat);
   const lat2 = toRad(b.lat);
-  const x =
-    Math.sin(dLat / 2) ** 2 + Math.sin(dLng / 2) ** 2 * Math.cos(lat1) * Math.cos(lat2);
+  const x = Math.sin(dLat / 2) ** 2 + Math.sin(dLng / 2) ** 2 * Math.cos(lat1) * Math.cos(lat2);
   return 2 * R * Math.asin(Math.sqrt(x));
 }
 
@@ -162,13 +170,7 @@ export function searchVenues(rows: VenueRow[], query: string) {
   const q = query.trim().toLowerCase();
   if (!q) return rows;
   return rows.filter((v) => {
-    const hay = [
-      v.name,
-      v.city ?? "",
-      v.state ?? "",
-      v.address ?? "",
-      ...v.sport_slugs,
-    ]
+    const hay = [v.name, v.city ?? "", v.state ?? "", v.address ?? "", ...v.sport_slugs]
       .join(" ")
       .toLowerCase();
     return hay.includes(q);
@@ -181,10 +183,7 @@ export function searchVenues(rows: VenueRow[], query: string) {
  * then popularity_score, then name. Activity is the primary signal whenever
  * the picker has hydrated counts via getVenueActivityCountsFn.
  */
-export function rankVenues(
-  rows: VenueRow[],
-  geo: { lat: number; lng: number } | null,
-): VenueRow[] {
+export function rankVenues(rows: VenueRow[], geo: { lat: number; lng: number } | null): VenueRow[] {
   const enriched = rows.map((v) => {
     if (geo && v.lat != null && v.lng != null) {
       return { ...v, distance_km: haversineKm(geo, { lat: v.lat, lng: v.lng }) };
@@ -265,7 +264,9 @@ export function loadRecentQueries(): string[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((s: unknown) => typeof s === "string" && s.trim().length > 0).slice(0, RECENT_QUERY_CAP);
+    return parsed
+      .filter((s: unknown) => typeof s === "string" && s.trim().length > 0)
+      .slice(0, RECENT_QUERY_CAP);
   } catch {
     return [];
   }

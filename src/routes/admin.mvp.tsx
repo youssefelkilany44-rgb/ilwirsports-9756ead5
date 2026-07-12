@@ -2,21 +2,8 @@ import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  Crown,
-  Loader2,
-  RotateCcw,
-  Eye,
-  Sparkles,
-  Search,
-  X,
-  Filter,
-} from "lucide-react";
-import {
-  getMvpAuditLog,
-  searchProfilesForAudit,
-  MVP_CATEGORIES,
-} from "@/lib/mvp.functions";
+import { Crown, Loader2, RotateCcw, Eye, Sparkles, Search, X, Filter } from "lucide-react";
+import { getMvpAuditLog, searchProfilesForAudit, MVP_CATEGORIES } from "@/lib/mvp.functions";
 
 export const Route = createFileRoute("/admin/mvp")({
   head: () => ({ meta: [{ title: "MVP Audit · ILWIR" }] }),
@@ -69,9 +56,7 @@ function ProfilePicker({
 
   return (
     <div className="relative">
-      <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-        {label}
-      </label>
+      <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{label}</label>
       {value ? (
         <div className="mt-1 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2">
           <span className="flex-1 truncate text-sm text-pearl">
@@ -167,8 +152,7 @@ function MvpAuditPage() {
   });
 
   const entries = (data as any)?.entries ?? [];
-  const hasFilters =
-    !!from || !!to || !!category || !!action || !!host || !!target || !!debouncedQ;
+  const hasFilters = !!from || !!to || !!category || !!action || !!host || !!target || !!debouncedQ;
 
   const clearAll = () => {
     setFrom("");
@@ -219,7 +203,9 @@ function MvpAuditPage() {
 
         <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">From</label>
+            <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+              From
+            </label>
             <input
               type="date"
               value={from}
@@ -228,7 +214,9 @@ function MvpAuditPage() {
             />
           </div>
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">To</label>
+            <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+              To
+            </label>
             <input
               type="date"
               value={to}
@@ -237,7 +225,9 @@ function MvpAuditPage() {
             />
           </div>
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">Category</label>
+            <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+              Category
+            </label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
@@ -252,7 +242,9 @@ function MvpAuditPage() {
             </select>
           </div>
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">Action</label>
+            <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+              Action
+            </label>
             <select
               value={action}
               onChange={(e) => setAction(e.target.value)}
@@ -269,7 +261,9 @@ function MvpAuditPage() {
           <ProfilePicker label="Affected player" value={target} onChange={setTarget} />
 
           <div className="md:col-span-2">
-            <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">Search</label>
+            <label className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+              Search
+            </label>
             <div className="relative mt-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mist" />
               <input
@@ -283,7 +277,9 @@ function MvpAuditPage() {
         </div>
 
         <div className="mt-3 flex items-center justify-between text-[10px] uppercase tracking-[0.22em] text-mist">
-          <span>{entries.length} {entries.length === 1 ? "entry" : "entries"}</span>
+          <span>
+            {entries.length} {entries.length === 1 ? "entry" : "entries"}
+          </span>
           {isFetching && !isLoading && (
             <span className="inline-flex items-center gap-1">
               <Loader2 className="h-3 w-3 animate-spin" /> Updating
@@ -320,16 +316,17 @@ function MvpAuditPage() {
             </thead>
             <tbody>
               {entries.map((e: any) => {
-                const meta =
-                  ACTION_META[e.action] ?? {
-                    label: e.action,
-                    tone: "border-border bg-card text-mist",
-                    icon: Sparkles,
-                  };
+                const meta = ACTION_META[e.action] ?? {
+                  label: e.action,
+                  tone: "border-border bg-card text-mist",
+                  icon: Sparkles,
+                };
                 const Icon = meta.icon;
                 return (
                   <tr key={e.id} className="border-t border-border/60 align-top">
-                    <td className="whitespace-nowrap px-4 py-3 text-mist">{fmtDateTime(e.created_at)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-mist">
+                      {fmtDateTime(e.created_at)}
+                    </td>
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] ${meta.tone}`}

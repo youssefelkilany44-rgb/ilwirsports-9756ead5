@@ -57,9 +57,7 @@ describe("recordHitpayWebhookEvent — idempotency", () => {
 
   it("other DB errors are treated as soft (processing continues)", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { admin } = makeAdmin([
-      { error: { code: "08006", message: "connection lost" } },
-    ]);
+    const { admin } = makeAdmin([{ error: { code: "08006", message: "connection lost" } }]);
     const res = await recordHitpayWebhookEvent(admin, {
       paymentRequestId: "pr_soft",
       eventType: "completed",

@@ -103,7 +103,6 @@ function SeoAuditDashboard() {
     }
   }
 
-
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-6">
       <SeoTabsQuickLinks current="/admin/seo-audit" />
@@ -111,7 +110,8 @@ function SeoAuditDashboard() {
         <div>
           <h1 className="text-2xl font-bold">SEO Audit Trend</h1>
           <p className="text-sm text-muted-foreground">
-            Per-run history written by <code>scripts/seo-audit.mjs</code> and uploaded as a CI artifact.
+            Per-run history written by <code>scripts/seo-audit.mjs</code> and uploaded as a CI
+            artifact.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -255,33 +255,44 @@ function SeoAuditDashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible
-                    .slice((page - 1) * pageSize, page * pageSize)
-                    .map((p) => (
-                      <tr key={p.ts} className="border-t">
-                        <td className="p-3 font-mono text-xs">{new Date(p.ts).toLocaleString()}</td>
-                        <td className={`p-3 text-right ${p.errors ? "text-destructive" : ""}`}>{p.errors}</td>
-                        <td className="p-3 text-right">{p.warnings}</td>
-                        <td className={`p-3 text-right ${p.thin ? "text-amber-500" : ""}`}>{p.thin}</td>
-                        <td className={`p-3 text-right ${p.canonicalFailures ? "text-destructive" : ""}`}>
-                          {p.canonicalFailures}
-                        </td>
-                        <td className={`p-3 text-right ${p.robotsFailures ? "text-destructive" : ""}`}>
-                          {p.robotsFailures}
-                        </td>
-                        <td className="p-3 text-right">{p.pages}</td>
-                        <td className="p-3 text-right">{p.sitemapUrls}</td>
-                        <td className="p-3 text-right">
-                          {p.runUrl ? (
-                            <a href={p.runUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                              #{p.runId ?? "open"}
-                            </a>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                  {visible.slice((page - 1) * pageSize, page * pageSize).map((p) => (
+                    <tr key={p.ts} className="border-t">
+                      <td className="p-3 font-mono text-xs">{new Date(p.ts).toLocaleString()}</td>
+                      <td className={`p-3 text-right ${p.errors ? "text-destructive" : ""}`}>
+                        {p.errors}
+                      </td>
+                      <td className="p-3 text-right">{p.warnings}</td>
+                      <td className={`p-3 text-right ${p.thin ? "text-amber-500" : ""}`}>
+                        {p.thin}
+                      </td>
+                      <td
+                        className={`p-3 text-right ${p.canonicalFailures ? "text-destructive" : ""}`}
+                      >
+                        {p.canonicalFailures}
+                      </td>
+                      <td
+                        className={`p-3 text-right ${p.robotsFailures ? "text-destructive" : ""}`}
+                      >
+                        {p.robotsFailures}
+                      </td>
+                      <td className="p-3 text-right">{p.pages}</td>
+                      <td className="p-3 text-right">{p.sitemapUrls}</td>
+                      <td className="p-3 text-right">
+                        {p.runUrl ? (
+                          <a
+                            href={p.runUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-primary hover:underline"
+                          >
+                            #{p.runId ?? "open"}
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

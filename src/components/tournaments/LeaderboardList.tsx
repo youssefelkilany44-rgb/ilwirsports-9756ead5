@@ -27,9 +27,7 @@ export function LeaderboardList({ mvps }: { mvps: MvpEntry[] }) {
           key={m.user_id}
           className="rounded-xl border border-border bg-card/60 p-3 flex items-center gap-3"
         >
-          <div className="w-6 text-center text-sm tabular-nums text-muted-foreground">
-            {i + 1}
-          </div>
+          <div className="w-6 text-center text-sm tabular-nums text-muted-foreground">{i + 1}</div>
           <div className="flex-1 min-w-0">
             <PlayerChip
               userId={m.user_id}
@@ -41,13 +39,10 @@ export function LeaderboardList({ mvps }: { mvps: MvpEntry[] }) {
           </div>
           <div className="text-sm tabular-nums">
             <span className="font-semibold text-primary">{m.count}</span>
-            <span className="text-muted-foreground ml-1">
-              {m.count === 1 ? "MVP" : "MVPs"}
-            </span>
+            <span className="text-muted-foreground ml-1">{m.count === 1 ? "MVP" : "MVPs"}</span>
           </div>
         </div>
       ))}
     </div>
   );
 }
-

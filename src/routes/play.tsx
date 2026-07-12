@@ -20,7 +20,6 @@ import {
 } from "@/hooks/use-pwa-install";
 import { PlaySponsorSection } from "@/components/play/PlaySponsorSection";
 
-
 import { getPlayPageStats, getPlayPageConfig } from "@/lib/play-page.functions";
 import { useMarqueeFps } from "@/hooks/use-marquee-fps";
 
@@ -56,13 +55,83 @@ const ICON_MAP: Record<string, (props: { size?: number; color?: string }) => Rea
 export const PLAY_LINK_ICON_KEYS = Object.keys(ICON_MAP);
 
 export const DEFAULT_PLAY_LINKS: PlayLink[] = [
-  { id: "card-shop", label: "SHOP THE KIT", subtitle: "Members only", href: "/store", external: false, enabled: true, icon_key: "shopping-bag", stripe_color: "var(--accent)", order: 1 },
-  { id: "card-sessions", label: "FIND A SESSION", subtitle: "Near you in KL", href: "/sessions", external: false, enabled: true, icon_key: "calendar", stripe_color: "var(--primary)", order: 2 },
-  { id: "card-whatsapp", label: "WHATSAPP", subtitle: "Join the group", href: "https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3", external: true, enabled: true, icon_key: "message-circle", stripe_color: "#25D366", order: 3 },
-  { id: "card-instagram", label: "INSTAGRAM", subtitle: "@ilwirsports", href: "https://www.instagram.com/ilwirsports?igsh=YTY0MDE3am1xdWZo", external: true, enabled: true, icon_key: "camera", stripe_color: "linear-gradient(90deg, #833ab4, #fd1d1d, #fcb045)", order: 4 },
-  { id: "card-youtube", label: "YOUTUBE", subtitle: "Watch & subscribe", href: "https://youtube.com/@ilwirsports", external: true, enabled: true, icon_key: "youtube", stripe_color: "#FF0000", order: 5 },
-  { id: "card-facebook", label: "FACEBOOK", subtitle: "Follow our page", href: "https://facebook.com/ilwirsports", external: true, enabled: true, icon_key: "facebook", stripe_color: "#1877F2", order: 6 },
-  { id: "card-tiktok", label: "TIKTOK", subtitle: "@ilwirsports", href: "https://tiktok.com/@ilwirsports", external: true, enabled: true, icon_key: TIKTOK_SVG_KEY, stripe_color: "linear-gradient(90deg, #010101 0%, #69C9D0 50%, #EE1D52 100%)", order: 7 },
+  {
+    id: "card-shop",
+    label: "SHOP THE KIT",
+    subtitle: "Members only",
+    href: "/store",
+    external: false,
+    enabled: true,
+    icon_key: "shopping-bag",
+    stripe_color: "var(--accent)",
+    order: 1,
+  },
+  {
+    id: "card-sessions",
+    label: "FIND A SESSION",
+    subtitle: "Near you in KL",
+    href: "/sessions",
+    external: false,
+    enabled: true,
+    icon_key: "calendar",
+    stripe_color: "var(--primary)",
+    order: 2,
+  },
+  {
+    id: "card-whatsapp",
+    label: "WHATSAPP",
+    subtitle: "Join the group",
+    href: "https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3",
+    external: true,
+    enabled: true,
+    icon_key: "message-circle",
+    stripe_color: "#25D366",
+    order: 3,
+  },
+  {
+    id: "card-instagram",
+    label: "INSTAGRAM",
+    subtitle: "@ilwirsports",
+    href: "https://www.instagram.com/ilwirsports?igsh=YTY0MDE3am1xdWZo",
+    external: true,
+    enabled: true,
+    icon_key: "camera",
+    stripe_color: "linear-gradient(90deg, #833ab4, #fd1d1d, #fcb045)",
+    order: 4,
+  },
+  {
+    id: "card-youtube",
+    label: "YOUTUBE",
+    subtitle: "Watch & subscribe",
+    href: "https://youtube.com/@ilwirsports",
+    external: true,
+    enabled: true,
+    icon_key: "youtube",
+    stripe_color: "#FF0000",
+    order: 5,
+  },
+  {
+    id: "card-facebook",
+    label: "FACEBOOK",
+    subtitle: "Follow our page",
+    href: "https://facebook.com/ilwirsports",
+    external: true,
+    enabled: true,
+    icon_key: "facebook",
+    stripe_color: "#1877F2",
+    order: 6,
+  },
+  {
+    id: "card-tiktok",
+    label: "TIKTOK",
+    subtitle: "@ilwirsports",
+    href: "https://tiktok.com/@ilwirsports",
+    external: true,
+    enabled: true,
+    icon_key: TIKTOK_SVG_KEY,
+    stripe_color: "linear-gradient(90deg, #010101 0%, #69C9D0 50%, #EE1D52 100%)",
+    order: 7,
+  },
 ];
 
 export function normalizePlayLinks(raw: unknown): PlayLink[] {
@@ -89,7 +158,6 @@ export function normalizePlayLinks(raw: unknown): PlayLink[] {
   }
   return cleaned.length > 0 ? cleaned : DEFAULT_PLAY_LINKS;
 }
-
 
 export const Route = createFileRoute("/play")({
   head: () => ({
@@ -213,23 +281,21 @@ const PILLAR_ITEMS: PillarItem[] = [
   { label: "RESPECT", icon: "🤝" },
 ];
 
-const PILLAR_TONES: Record<
-  PillarTone,
-  { border: string; text: string; bg: string; glow: string }
-> = {
-  gold: {
-    border: "rgba(212,175,55,0.45)",
-    text: "rgba(245,210,122,0.95)",
-    bg: "linear-gradient(135deg, rgba(212,175,55,0.14), rgba(212,175,55,0.04))",
-    glow: "0 0 18px rgba(212,175,55,0.25), inset 0 1px 0 rgba(255,255,255,0.08)",
-  },
-  emerald: {
-    border: "rgba(16,185,129,0.45)",
-    text: "rgba(122,240,193,0.95)",
-    bg: "linear-gradient(135deg, rgba(16,185,129,0.16), rgba(16,185,129,0.04))",
-    glow: "0 0 18px rgba(16,185,129,0.28), inset 0 1px 0 rgba(255,255,255,0.08)",
-  },
-};
+const PILLAR_TONES: Record<PillarTone, { border: string; text: string; bg: string; glow: string }> =
+  {
+    gold: {
+      border: "rgba(212,175,55,0.45)",
+      text: "rgba(245,210,122,0.95)",
+      bg: "linear-gradient(135deg, rgba(212,175,55,0.14), rgba(212,175,55,0.04))",
+      glow: "0 0 18px rgba(212,175,55,0.25), inset 0 1px 0 rgba(255,255,255,0.08)",
+    },
+    emerald: {
+      border: "rgba(16,185,129,0.45)",
+      text: "rgba(122,240,193,0.95)",
+      bg: "linear-gradient(135deg, rgba(16,185,129,0.16), rgba(16,185,129,0.04))",
+      glow: "0 0 18px rgba(16,185,129,0.28), inset 0 1px 0 rgba(255,255,255,0.08)",
+    },
+  };
 
 function PillarPill({ item, tone }: { item: PillarItem; tone: PillarTone }) {
   const t = PILLAR_TONES[tone];
@@ -254,11 +320,7 @@ function PillarPill({ item, tone }: { item: PillarItem; tone: PillarTone }) {
         backdropFilter: "blur(4px)",
       }}
     >
-      <span
-        aria-hidden
-        className="play-pillar-icon"
-        style={{ fontSize: "1.15rem", lineHeight: 1 }}
-      >
+      <span aria-hidden className="play-pillar-icon" style={{ fontSize: "1.15rem", lineHeight: 1 }}>
         {item.icon}
       </span>
       {item.label}
@@ -384,7 +446,11 @@ function PlayPage() {
   const configQ = useQuery({
     queryKey: ["play-page-config"],
     queryFn: async () => {
-      try { return await fetchConfig(); } catch { return {} as Record<string, unknown>; }
+      try {
+        return await fetchConfig();
+      } catch {
+        return {} as Record<string, unknown>;
+      }
     },
     staleTime: 60_000,
     retry: 1,
@@ -450,7 +516,6 @@ function PlayPage() {
       window.removeEventListener("appinstalled", onInstalled);
       mq?.removeEventListener?.("change", onDisplay);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const { standalone, platform, hasBip, status } = installState;
@@ -462,8 +527,10 @@ function PlayPage() {
   else if (status === "installing") installLabel = "Downloading ILWIR SPORTS…";
   else if (standalone) installLabel = "✓ App Installed — Open ILWIR";
   else if (platform === "ios") installLabel = "📲 Add ILWIR to Home Screen";
-  else if (platform === "android") installLabel = hasBip ? "📲 Install ILWIR SPORTS" : "📲 Open in Chrome to Install";
-  else if (platform === "desktop") installLabel = hasBip ? "💻 Install ILWIR SPORTS" : "💻 Open on Your Phone to Install";
+  else if (platform === "android")
+    installLabel = hasBip ? "📲 Install ILWIR SPORTS" : "📲 Open in Chrome to Install";
+  else if (platform === "desktop")
+    installLabel = hasBip ? "💻 Install ILWIR SPORTS" : "💻 Open on Your Phone to Install";
 
   const installOnClick: () => void = () => {
     if (busy) return;
@@ -504,8 +571,6 @@ function PlayPage() {
       window.location.href = "/";
     }
   };
-
-
 
   return (
     <div
@@ -618,8 +683,7 @@ function PlayPage() {
             top: "50%",
             left: "50%",
             transform: "translate(-50%, -50%)",
-            background:
-              "radial-gradient(circle, rgba(16,185,129,0.12) 0%, transparent 70%)",
+            background: "radial-gradient(circle, rgba(16,185,129,0.12) 0%, transparent 70%)",
             pointerEvents: "none",
             zIndex: 0,
           }}
@@ -656,8 +720,7 @@ function PlayPage() {
               display: "block",
               lineHeight: 0.85,
               marginTop: 4,
-              textShadow:
-                "0 0 80px rgba(212,175,55,0.4), 0 0 20px rgba(212,175,55,0.2)",
+              textShadow: "0 0 80px rgba(212,175,55,0.4), 0 0 20px rgba(212,175,55,0.2)",
             }}
           >
             IMAN.
@@ -682,13 +745,11 @@ function PlayPage() {
         className="play-pillars"
         style={{
           padding: "14px 0",
-          background:
-            "linear-gradient(180deg, rgba(0,0,0,0.65), rgba(0,0,0,0.4))",
+          background: "linear-gradient(180deg, rgba(0,0,0,0.65), rgba(0,0,0,0.4))",
           borderTop: "1px solid rgba(255,255,255,0.05)",
           borderBottom: "1px solid rgba(255,255,255,0.05)",
           overflow: "hidden",
-          maskImage:
-            "linear-gradient(to right, transparent, #000 10%, #000 90%, transparent)",
+          maskImage: "linear-gradient(to right, transparent, #000 10%, #000 90%, transparent)",
           WebkitMaskImage:
             "linear-gradient(to right, transparent, #000 10%, #000 90%, transparent)",
           display: "flex",
@@ -703,10 +764,7 @@ function PlayPage() {
             { dir: "right", tone: "emerald" },
           ] as const
         ).map((row) => (
-          <div
-            key={row.dir}
-            style={{ overflow: "hidden", width: "100%" }}
-          >
+          <div key={row.dir} style={{ overflow: "hidden", width: "100%" }}>
             <div
               className={`play-pillars-track play-pillars-${row.dir}`}
               style={{
@@ -785,7 +843,9 @@ function PlayPage() {
             width: "100%",
             height: 56,
             borderRadius: 28,
-            background: standalone ? "color-mix(in srgb, var(--primary) 70%, #000)" : "var(--primary)",
+            background: standalone
+              ? "color-mix(in srgb, var(--primary) 70%, #000)"
+              : "var(--primary)",
             color: "#000",
             fontFamily: '"Space Grotesk", sans-serif',
             fontSize: "0.95rem",
@@ -795,8 +855,7 @@ function PlayPage() {
             border: "none",
             cursor: busy ? "wait" : "pointer",
             opacity: busy ? 0.85 : 1,
-            boxShadow:
-              "0 0 30px rgba(16,185,129,0.35), 0 4px 20px rgba(0,0,0,0.3)",
+            boxShadow: "0 0 30px rgba(16,185,129,0.35), 0 4px 20px rgba(0,0,0,0.3)",
             overflow: "hidden",
             position: "relative",
           }}
@@ -898,12 +957,8 @@ function PlayPage() {
           ) : stats.data ? (
             <>
               {[
-                stats.data.playerCount != null
-                  ? `${stats.data.playerCount}+ Players`
-                  : null,
-                stats.data.sessionCount != null
-                  ? `${stats.data.sessionCount} Sessions`
-                  : null,
+                stats.data.playerCount != null ? `${stats.data.playerCount}+ Players` : null,
+                stats.data.sessionCount != null ? `${stats.data.sessionCount} Sessions` : null,
                 "Kuala Lumpur",
               ]
                 .filter((v): v is string => Boolean(v))
@@ -939,10 +994,17 @@ function PlayPage() {
                 href={l.href}
                 external={l.external}
                 stripeBackground={l.stripe_color}
-                icon={<IconFn size={22} color={l.stripe_color.startsWith("linear-gradient") ? "white" : l.stripe_color} />}
+                icon={
+                  <IconFn
+                    size={22}
+                    color={l.stripe_color.startsWith("linear-gradient") ? "white" : l.stripe_color}
+                  />
+                }
                 title={l.label}
                 subtitle={l.subtitle}
-                chevronColor={l.stripe_color.startsWith("linear-gradient") ? "white" : l.stripe_color}
+                chevronColor={
+                  l.stripe_color.startsWith("linear-gradient") ? "white" : l.stripe_color
+                }
               />
             );
           })}
@@ -993,7 +1055,6 @@ function PlayPage() {
           </a>
         ))}
       </section>
-
 
       {/* SECTION 6 — FAQ */}
       <section className="play-faq" style={{ padding: "28px 24px 8px" }}>
@@ -1075,8 +1136,6 @@ function PlayPage() {
       {/* SECTION 7 — SPONSORS → GOOGLE ADSENSE → ADSTERRA (three stacked blocks) */}
       <PlaySponsorSection />
 
-
-
       {/* SECTION 8 — FOOTER */}
 
       <footer
@@ -1104,17 +1163,11 @@ function PlayPage() {
             color: "var(--muted-foreground)",
           }}
         >
-          <a
-            href="/privacy"
-            style={{ color: "var(--muted-foreground)", textDecoration: "none" }}
-          >
+          <a href="/privacy" style={{ color: "var(--muted-foreground)", textDecoration: "none" }}>
             Privacy
           </a>{" "}
           ·{" "}
-          <a
-            href="/terms"
-            style={{ color: "var(--muted-foreground)", textDecoration: "none" }}
-          >
+          <a href="/terms" style={{ color: "var(--muted-foreground)", textDecoration: "none" }}>
             Terms
           </a>
         </div>
@@ -1178,15 +1231,16 @@ function PlayPage() {
                   color: "var(--foreground)",
                 }}
               >
-                <span style={{ color: "var(--primary)", fontWeight: 700 }}>
-                  {i + 1}.
-                </span>
+                <span style={{ color: "var(--primary)", fontWeight: 700 }}>{i + 1}.</span>
                 <span>{step}</span>
               </div>
             ))}
             <button
               type="button"
-              onClick={() => { setShowIosModal(false); triggerCelebrate(); }}
+              onClick={() => {
+                setShowIosModal(false);
+                triggerCelebrate();
+              }}
               style={{
                 width: "100%",
                 height: 48,

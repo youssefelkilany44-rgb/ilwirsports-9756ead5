@@ -14,7 +14,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, waitFor, act } from "@testing-library/react";
 import React from "react";
 
-type Listener = (s: { ready: boolean; user: unknown; session: unknown; optimisticUser: unknown }) => void;
+type Listener = (s: {
+  ready: boolean;
+  user: unknown;
+  session: unknown;
+  optimisticUser: unknown;
+}) => void;
 
 let state = { ready: false, user: null, session: null, optimisticUser: null };
 const listeners = new Set<Listener>();

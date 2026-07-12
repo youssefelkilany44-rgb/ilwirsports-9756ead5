@@ -18,7 +18,8 @@ import {
   Sparkles,
   Trash2,
   UserX,
-  type LucideIcon } from "lucide-react";
+  type LucideIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
@@ -30,7 +31,8 @@ import { BackButton } from "@/components/navigation/BackButton";
 export const Route = createFileRoute("/settings/data")({
   beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Data & Security · Settings — ILWIR" }] }),
-  component: DataSettingsPage });
+  component: DataSettingsPage,
+});
 
 type Snapshot = {
   visibility: string;
@@ -42,11 +44,13 @@ type Snapshot = {
 const VISIBILITY_LABELS: Record<string, string> = {
   public: "Public",
   friends: "Friends only",
-  private: "Private" };
+  private: "Private",
+};
 const ONLINE_LABELS: Record<string, string> = {
   everyone: "Everyone",
   friends: "Friends only",
-  nobody: "Hidden" };
+  nobody: "Hidden",
+};
 
 function DataSettingsPage() {
   const { t, dir } = useI18n();
@@ -82,7 +86,8 @@ function DataSettingsPage() {
         deletion: statusRes?.requested
           ? { requested: true, daysRemaining: statusRes.days_remaining }
           : { requested: false },
-        lastExportAt: lastExport });
+        lastExportAt: lastExport,
+      });
     })();
 
     const channel = supabase
@@ -106,7 +111,8 @@ function DataSettingsPage() {
               ? {
                   ...prev,
                   visibility: (p.session_visibility as string) ?? prev.visibility,
-                  online: (p.online_status_visibility as string) ?? prev.online }
+                  online: (p.online_status_visibility as string) ?? prev.online,
+                }
               : prev,
           );
         },
@@ -124,7 +130,8 @@ function DataSettingsPage() {
     try {
       const data = await exportFn();
       const blob = new Blob([JSON.stringify(data, null, 2)], {
-        type: "application/json" });
+        type: "application/json",
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -150,9 +157,7 @@ function DataSettingsPage() {
 
   const tracking = dir === "rtl" ? "tracking-[0.1em]" : "tracking-[0.3em]";
   const loading = !snap;
-  const lastExportLabel = snap?.lastExportAt
-    ? relativeTime(snap.lastExportAt)
-    : "Never";
+  const lastExportLabel = snap?.lastExportAt ? relativeTime(snap.lastExportAt) : "Never";
 
   return (
     <div className="relative min-h-dvh bg-background pb-24">
@@ -161,7 +166,8 @@ function DataSettingsPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.62 0.18 25 / 0.14), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.62 0.18 25 / 0.14), transparent 70%)",
+        }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <BackButton fallbackTo="/profile" />
@@ -201,13 +207,11 @@ function DataSettingsPage() {
             <div className="flex items-start gap-3">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-rose-200">
-                  Account deletion scheduled
-                </p>
+                <p className="text-sm font-semibold text-rose-200">Account deletion scheduled</p>
                 <p className="mt-0.5 text-[11px] text-rose-200/80">
                   {snap.deletion.daysRemaining ?? 0} day
-                  {snap.deletion.daysRemaining === 1 ? "" : "s"} remaining in the
-                  recovery window. Sign in or visit the delete page to cancel.
+                  {snap.deletion.daysRemaining === 1 ? "" : "s"} remaining in the recovery window.
+                  Sign in or visit the delete page to cancel.
                 </p>
               </div>
               <Link
@@ -262,17 +266,14 @@ function DataSettingsPage() {
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <p className="font-display text-sm font-bold text-pearl">
-                  Export my data
-                </p>
+                <p className="font-display text-sm font-bold text-pearl">Export my data</p>
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-glow/30 bg-emerald-glow/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
                   <Sparkles className="h-2.5 w-2.5" />
                   JSON
                 </span>
               </div>
               <p className="mt-0.5 text-[11px] leading-snug text-mist">
-                Profile, chats, sessions, purchases, and settings — bundled and
-                downloaded securely.
+                Profile, chats, sessions, purchases, and settings — bundled and downloaded securely.
               </p>
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist/70">
                 Last export · {lastExportLabel}
@@ -307,7 +308,7 @@ function DataSettingsPage() {
             label="Session visibility"
             hint="Default audience for sessions you create."
             to="/settings/privacy/visibility"
-            badge={loading ? undefined : VISIBILITY_LABELS[snap.visibility] ?? snap.visibility}
+            badge={loading ? undefined : (VISIBILITY_LABELS[snap.visibility] ?? snap.visibility)}
             loading={loading}
           />
           <DataRow
@@ -315,7 +316,7 @@ function DataSettingsPage() {
             label="Privacy & permissions"
             hint="Online status, invites, blocks, and report history."
             to="/settings/privacy"
-            badge={loading ? undefined : ONLINE_LABELS[snap.online] ?? snap.online}
+            badge={loading ? undefined : (ONLINE_LABELS[snap.online] ?? snap.online)}
             tone={snap?.online === "nobody" ? "amber" : "emerald"}
             loading={loading}
           />
@@ -340,10 +341,7 @@ function DataSettingsPage() {
         </SettingsGroup>
 
         {/* Danger CTA */}
-        <Link
-          to={"/settings/data/delete" as any}
-          className="group mt-2 block"
-        >
+        <Link to={"/settings/data/delete" as any} className="group mt-2 block">
           <motion.div
             whileHover={{ y: -1 }}
             whileTap={{ scale: 0.99 }}
@@ -367,7 +365,8 @@ function DataRow({
   to,
   badge,
   tone = "emerald",
-  loading }: {
+  loading,
+}: {
   icon: LucideIcon;
   label: string;
   hint?: string;

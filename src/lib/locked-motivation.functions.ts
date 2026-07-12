@@ -37,8 +37,14 @@ const REWARDS = [
 ];
 
 function levelFromXp(xp: number) {
-  let level = 1, need = 200, acc = 0;
-  while (acc + need <= xp) { acc += need; level += 1; need = Math.round(need * 1.25); }
+  let level = 1,
+    need = 200,
+    acc = 0;
+  while (acc + need <= xp) {
+    acc += need;
+    level += 1;
+    need = Math.round(need * 1.25);
+  }
   return { level, xpIntoLevel: xp - acc, xpForNext: need };
 }
 
@@ -46,8 +52,6 @@ function pickFallback(feature: string): string {
   const list = FALLBACKS[feature] ?? FALLBACKS.default;
   return list[Math.floor(Math.random() * list.length)];
 }
-
-
 
 export const generateLockedMotivation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -93,7 +97,9 @@ export const generateLockedMotivation = createServerFn({ method: "POST" })
 
     let xpToNextReward = 0;
     if (next) {
-      let l = level, into = xpIntoLevel, need = xpForNext;
+      let l = level,
+        into = xpIntoLevel,
+        need = xpForNext;
       xpToNextReward += Math.max(0, need - into);
       while (l + 1 < next.level) {
         l += 1;
@@ -143,7 +149,8 @@ export const generateLockedMotivation = createServerFn({ method: "POST" })
           .limit(1);
         if (!existing?.length) {
           const predictedUnlock = new Date(Date.now() + etaDays * 86400_000)
-            .toISOString().slice(0, 10);
+            .toISOString()
+            .slice(0, 10);
           await supabase.from("eta_predictions").insert({
             user_id: userId,
             reward_level: next.level,
@@ -179,7 +186,13 @@ export const generateLockedMotivation = createServerFn({ method: "POST" })
       return {
         message: pickFallback(data.feature),
         source: "fallback" as const,
-        level, xp, next, etaDays, lowDays, highDays, breakdown,
+        level,
+        xp,
+        next,
+        etaDays,
+        lowDays,
+        highDays,
+        breakdown,
       };
     }
 
@@ -220,16 +233,56 @@ export const generateLockedMotivation = createServerFn({ method: "POST" })
         }),
       });
       if (!res.ok) {
-        return { message: pickFallback(data.feature), source: "fallback" as const, level, xp, next, etaDays, lowDays, highDays, breakdown };
+        return {
+          message: pickFallback(data.feature),
+          source: "fallback" as const,
+          level,
+          xp,
+          next,
+          etaDays,
+          lowDays,
+          highDays,
+          breakdown,
+        };
       }
       const json: any = await res.json();
       const raw: string = json?.choices?.[0]?.message?.content ?? "";
       const cleaned = raw.replace(/["“”]/g, "").trim().split("\n")[0]?.slice(0, 200) || "";
       if (!cleaned) {
-        return { message: pickFallback(data.feature), source: "fallback" as const, level, xp, next, etaDays, lowDays, highDays, breakdown };
+        return {
+          message: pickFallback(data.feature),
+          source: "fallback" as const,
+          level,
+          xp,
+          next,
+          etaDays,
+          lowDays,
+          highDays,
+          breakdown,
+        };
       }
-      return { message: cleaned, source: "ai" as const, level, xp, next, etaDays, lowDays, highDays, breakdown };
+      return {
+        message: cleaned,
+        source: "ai" as const,
+        level,
+        xp,
+        next,
+        etaDays,
+        lowDays,
+        highDays,
+        breakdown,
+      };
     } catch {
-      return { message: pickFallback(data.feature), source: "fallback" as const, level, xp, next, etaDays, lowDays, highDays, breakdown };
+      return {
+        message: pickFallback(data.feature),
+        source: "fallback" as const,
+        level,
+        xp,
+        next,
+        etaDays,
+        lowDays,
+        highDays,
+        breakdown,
+      };
     }
   });

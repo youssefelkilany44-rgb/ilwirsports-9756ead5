@@ -34,21 +34,20 @@ export async function isThirdPartyCompsVisible(): Promise<boolean> {
   }
 }
 
-export const getThirdPartyVisibility = createServerFn({ method: "GET" })
-  .handler(async () => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin
-      .from("feature_flags")
-      .select("key, enabled, message, updated_at, updated_by")
-      .eq("key", FLAG_KEY)
-      .maybeSingle();
-    return {
-      visible: data ? (data as any).enabled !== false : true,
-      updatedAt: (data as any)?.updated_at ?? null,
-      updatedBy: (data as any)?.updated_by ?? null,
-      message: (data as any)?.message ?? null,
-    };
-  });
+export const getThirdPartyVisibility = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("feature_flags")
+    .select("key, enabled, message, updated_at, updated_by")
+    .eq("key", FLAG_KEY)
+    .maybeSingle();
+  return {
+    visible: data ? (data as any).enabled !== false : true,
+    updatedAt: (data as any)?.updated_at ?? null,
+    updatedBy: (data as any)?.updated_by ?? null,
+    message: (data as any)?.message ?? null,
+  };
+});
 
 export const setThirdPartyVisibility = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -75,21 +74,19 @@ export const setThirdPartyVisibility = createServerFn({ method: "POST" })
       .eq("key", FLAG_KEY)
       .maybeSingle();
 
-    const { error } = await supabaseAdmin
-      .from("feature_flags")
-      .upsert(
-        {
-          key: FLAG_KEY,
-          enabled: data.visible,
-          status: "ok",
-          title: "Community competitions visibility",
-          message: data.reason?.trim() ||
-            "Community/club-organized competitions are visible to the public.",
-          updated_by: userId,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "key" },
-      );
+    const { error } = await supabaseAdmin.from("feature_flags").upsert(
+      {
+        key: FLAG_KEY,
+        enabled: data.visible,
+        status: "ok",
+        title: "Community competitions visibility",
+        message:
+          data.reason?.trim() || "Community/club-organized competitions are visible to the public.",
+        updated_by: userId,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "key" },
+    );
     if (error) throw error;
 
     const { data: after } = await supabaseAdmin

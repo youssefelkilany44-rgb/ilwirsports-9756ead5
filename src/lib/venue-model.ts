@@ -105,7 +105,11 @@ export const EMPTY_VENUE_DRAFT: VenueDraft = {
 export type VenueDraftSnapshot = Readonly<VenueDraft>;
 
 export function snapshotVenueDraft(draft: VenueDraft): VenueDraftSnapshot {
-  return Object.freeze({ ...draft, coordinates: draft.coordinates ? { ...draft.coordinates } : null, placeIdentity: draft.placeIdentity ? { ...draft.placeIdentity } : null });
+  return Object.freeze({
+    ...draft,
+    coordinates: draft.coordinates ? { ...draft.coordinates } : null,
+    placeIdentity: draft.placeIdentity ? { ...draft.placeIdentity } : null,
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -166,7 +170,10 @@ function coordsEqual(a: VenueCoordinates | null, b: VenueCoordinates | null): bo
   if (!a && !b) return true;
   if (!a || !b) return false;
   // 6 decimal places ≈ 11 cm — well below any real venue precision noise.
-  return a.latitude.toFixed(6) === b.latitude.toFixed(6) && a.longitude.toFixed(6) === b.longitude.toFixed(6);
+  return (
+    a.latitude.toFixed(6) === b.latitude.toFixed(6) &&
+    a.longitude.toFixed(6) === b.longitude.toFixed(6)
+  );
 }
 
 export function computeVenueDraftDiff(
@@ -331,7 +338,9 @@ export type VenueMapPresentation = {
   zoom: number | null;
 };
 
-export function getVenueMapPresentation(draft: VenueDraft | null | undefined): VenueMapPresentation {
+export function getVenueMapPresentation(
+  draft: VenueDraft | null | undefined,
+): VenueMapPresentation {
   if (!draft || !draft.coordinates) {
     return { showSelectedVenueMarker: false, center: null, zoom: null };
   }

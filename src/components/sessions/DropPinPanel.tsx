@@ -98,19 +98,22 @@ function humanizeAddHostError(e: unknown): string {
   if (!msg) return "Something went wrong. Tap Retry.";
   if (lower.includes("network") || lower.includes("fetch") || lower.includes("offline"))
     return "You're offline. Check your connection and tap Retry.";
-  if (lower.includes("permission") || lower.includes("rls") || lower.includes("not authorized") || lower.includes("401") || lower.includes("403"))
+  if (
+    lower.includes("permission") ||
+    lower.includes("rls") ||
+    lower.includes("not authorized") ||
+    lower.includes("401") ||
+    lower.includes("403")
+  )
     return "You don't have permission to save here. Sign in again and retry.";
   if (lower.includes("duplicate") || lower.includes("unique") || lower.includes("already"))
     return "A venue with these details already exists. Pick it from the list instead.";
-  if (lower.includes("sport"))
-    return "Pick a sport first, then drop the pin again.";
+  if (lower.includes("sport")) return "Pick a sport first, then drop the pin again.";
   if (lower.includes("lat") || lower.includes("lng") || lower.includes("coord"))
     return "That location looks off. Move the pin and try again.";
   // Surface the raw reason, but trimmed.
   return msg.length > 140 ? `${msg.slice(0, 140)}…` : msg;
 }
-
-
 
 export function DropPinPanel({
   sportId,
@@ -209,9 +212,7 @@ export function DropPinPanel({
             return;
           }
           setPin((cur) =>
-            cur.lat === lat && cur.lng === lng && !cur.address
-              ? { ...cur, address: addr }
-              : cur,
+            cur.lat === lat && cur.lng === lng && !cur.address ? { ...cur, address: addr } : cur,
           );
         })
         .catch(() => {
@@ -281,7 +282,10 @@ export function DropPinPanel({
     setMapFailureMessage(null);
     const timer = window.setTimeout(() => {
       if (!document.querySelector(".leaflet-container")) {
-        markMapFailure(new Error("Leaflet container did not mount before watchdog timeout"), "timeout");
+        markMapFailure(
+          new Error("Leaflet container did not mount before watchdog timeout"),
+          "timeout",
+        );
       }
     }, 3500);
     return () => window.clearTimeout(timer);
@@ -501,7 +505,7 @@ export function DropPinPanel({
         city: venue.city ?? null,
         lat: pin.lat,
         lng: pin.lng,
-        sport_slugs: sportSlug ? [sportSlug] : venue.sport_slugs ?? [],
+        sport_slugs: sportSlug ? [sportSlug] : (venue.sport_slugs ?? []),
       });
     } catch (e: any) {
       const reason = humanizeAddHostError(e);
@@ -624,8 +628,14 @@ export function DropPinPanel({
           : `fixed inset-0 z-[130] flex flex-col bg-[hsl(var(--background))] ilwir-pin-route mode-${mapMode} overflow-hidden`
       }
     >
-      <div className={embedded ? "" : "flex-1 min-h-0 overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom)+9rem)]"}>
-      <style>{`
+      <div
+        className={
+          embedded
+            ? ""
+            : "flex-1 min-h-0 overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom)+9rem)]"
+        }
+      >
+        <style>{`
         .ilwir-pin-route.mode-dark .leaflet-tile {
           filter: brightness(0.55) contrast(1.15) saturate(0.75) hue-rotate(170deg) invert(0.92);
         }
@@ -633,328 +643,338 @@ export function DropPinPanel({
         .ilwir-pin-route .leaflet-container { background: #05070A; }
       `}</style>
 
-      <header className="relative px-4 pt-[max(env(safe-area-inset-top),14px)] pb-3 bg-gradient-to-b from-black/85 via-black/55 to-transparent">
-        <div className="flex items-center gap-3">
-          <button
-            ref={closeButtonRef}
-            type="button"
-            onClick={onClose}
-            className="h-11 w-11 grid place-items-center rounded-full bg-black/55 backdrop-blur-md border border-white/10 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8)] hover:bg-black/75 active:scale-95 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
-            aria-label="Back to venue picker"
-            data-testid="venue-pin-back"
-          >
-            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <div className="flex-1 min-w-0">
-            <p className="text-[10px] uppercase tracking-[0.22em] text-emerald-glow/80 font-semibold">
-              Drop a pin
-            </p>
-            <h1 className="font-display text-[17px] font-bold text-pearl leading-tight tracking-tight">
-              Pick your location
-            </h1>
-          </div>
-          <button
-            type="button"
-            onClick={() => requestGeo()}
-            data-testid="venue-pin-gps-chip"
-            aria-label={`GPS status: ${gpsLabel}${accuracyLabel ? `, accuracy ${accuracyLabel}` : ""}. Tap to refresh.`}
-            className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] backdrop-blur-md shadow-[0_4px_16px_-6px_rgba(0,0,0,0.6)] ${gpsTone}`}
-          >
-            <Satellite className="h-3 w-3" aria-hidden="true" />
-            {gpsLabel}
-          </button>
-        </div>
-
-        <div className="mt-3 rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.06] via-white/[0.03] to-transparent backdrop-blur-md p-3.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.7)] relative overflow-hidden">
-          <div className="relative flex items-start gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-core/15 border border-emerald-core/30 text-emerald-glow shrink-0">
-              <Navigation className="h-5 w-5" aria-hidden="true" />
-            </span>
+        <header className="relative px-4 pt-[max(env(safe-area-inset-top),14px)] pb-3 bg-gradient-to-b from-black/85 via-black/55 to-transparent">
+          <div className="flex items-center gap-3">
+            <button
+              ref={closeButtonRef}
+              type="button"
+              onClick={onClose}
+              className="h-11 w-11 grid place-items-center rounded-full bg-black/55 backdrop-blur-md border border-white/10 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8)] hover:bg-black/75 active:scale-95 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+              aria-label="Back to venue picker"
+              data-testid="venue-pin-back"
+            >
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-                You are near
+              <p className="text-[10px] uppercase tracking-[0.22em] text-emerald-glow/80 font-semibold">
+                Drop a pin
               </p>
-              <p className="text-[15px] font-semibold text-pearl truncate" data-testid="venue-pin-city">
-                {area ?? "Location unknown"}
-              </p>
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
-                {accuracyLabel && (
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-glow" />
-                    Accuracy {accuracyLabel}
-                  </span>
-                )}
-                <span>Updated {formatAgo(lastUpdated)}</span>
+              <h1 className="font-display text-[17px] font-bold text-pearl leading-tight tracking-tight">
+                Pick your location
+              </h1>
+            </div>
+            <button
+              type="button"
+              onClick={() => requestGeo()}
+              data-testid="venue-pin-gps-chip"
+              aria-label={`GPS status: ${gpsLabel}${accuracyLabel ? `, accuracy ${accuracyLabel}` : ""}. Tap to refresh.`}
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] backdrop-blur-md shadow-[0_4px_16px_-6px_rgba(0,0,0,0.6)] ${gpsTone}`}
+            >
+              <Satellite className="h-3 w-3" aria-hidden="true" />
+              {gpsLabel}
+            </button>
+          </div>
+
+          <div className="mt-3 rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.06] via-white/[0.03] to-transparent backdrop-blur-md p-3.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.7)] relative overflow-hidden">
+            <div className="relative flex items-start gap-3">
+              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-core/15 border border-emerald-core/30 text-emerald-glow shrink-0">
+                <Navigation className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="flex-1 min-w-0">
+                <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                  You are near
+                </p>
+                <p
+                  className="text-[15px] font-semibold text-pearl truncate"
+                  data-testid="venue-pin-city"
+                >
+                  {area ?? "Location unknown"}
+                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                  {accuracyLabel && (
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-glow" />
+                      Accuracy {accuracyLabel}
+                    </span>
+                  )}
+                  <span>Updated {formatAgo(lastUpdated)}</span>
+                </div>
               </div>
             </div>
+            <p className="mt-2 text-[11px] text-muted-foreground" data-testid="venue-pin-step">
+              {hasSelection
+                ? "Step 3 of 3 — name it & continue"
+                : nearbyCount
+                  ? "Step 1 of 3 — pick a nearby venue, or drop a pin"
+                  : "Step 1 of 3 — drop a pin or use your location"}
+            </p>
           </div>
-          <p className="mt-2 text-[11px] text-muted-foreground" data-testid="venue-pin-step">
-            {hasSelection
-              ? "Step 3 of 3 — name it & continue"
-              : nearbyCount
-                ? "Step 1 of 3 — pick a nearby venue, or drop a pin"
-                : "Step 1 of 3 — drop a pin or use your location"}
-          </p>
-        </div>
 
-        {(geoStatus === "denied" || geoStatus === "unavailable") && (
-          <p
-            role="status"
-            className="mt-2 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-1.5 text-[11px] text-amber-200"
-            data-testid="venue-pin-gps-fallback"
-          >
-            GPS unavailable — drop a pin manually on the map or pick a nearby venue.
+          {(geoStatus === "denied" || geoStatus === "unavailable") && (
+            <p
+              role="status"
+              className="mt-2 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-1.5 text-[11px] text-amber-200"
+              data-testid="venue-pin-gps-fallback"
+            >
+              GPS unavailable — drop a pin manually on the map or pick a nearby venue.
+            </p>
+          )}
+
+          <p className="sr-only" role="status" aria-live="polite" data-testid="venue-pin-sr-status">
+            GPS {gpsLabel}
+            {accuracyLabel ? `, accuracy ${accuracyLabel}` : ""}.
+            {pin.lat != null && pin.lng != null
+              ? ` Selected ${pin.address ?? "pinned location"}.`
+              : " No location selected."}
           </p>
+
+          <div className="mt-3 flex items-center gap-2 rounded-2xl border border-white/10 bg-black/40 backdrop-blur-md px-3 py-2.5 focus-within:border-emerald-core/50 focus-within:shadow-[0_0_0_3px_rgba(16,185,129,0.12)] transition">
+            <Search className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search venue, address, or landmark"
+              className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+              aria-label="Search venue or address"
+            />
+          </div>
+        </header>
+
+        {queryLower.length >= 2 && (
+          <section
+            aria-label="Search results"
+            className="px-4 pt-2 pb-3 border-b border-white/5"
+            data-testid="venue-pin-search-results"
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                {searchLoading ? "Searching…" : `Results for “${query.trim()}”`}
+              </p>
+              {!searchLoading && (
+                <span className="text-[10px] text-muted-foreground">
+                  {searchResults.length} match{searchResults.length === 1 ? "" : "es"}
+                </span>
+              )}
+            </div>
+            {searchResults.length === 0 && !searchLoading ? (
+              <p className="text-[12px] text-muted-foreground">
+                No venues match yet. Keep typing, or drop a pin on the map below.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                {searchResults.slice(0, 6).map((v: any) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => pickNearby(v)}
+                    data-testid="venue-pin-search-card"
+                    className="w-full text-left rounded-xl border border-white/10 bg-white/[0.03] hover:border-emerald-core/40 hover:bg-emerald-core/[0.05] active:scale-[0.99] transition px-3 py-2.5 flex items-center gap-3"
+                  >
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-core/15 border border-emerald-core/25 text-emerald-glow shrink-0">
+                      <MapPin className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] font-semibold text-pearl truncate">{v.name}</p>
+                      <p className="text-[11px] text-muted-foreground truncate">
+                        {[v.address, v.city].filter(Boolean).join(" · ") || "Tap to use"}
+                      </p>
+                    </div>
+                    {v.distance_km != null && (
+                      <span className="text-[11px] text-emerald-glow font-semibold shrink-0">
+                        {formatDistance(v.distance_km)}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
         )}
 
-        <p className="sr-only" role="status" aria-live="polite" data-testid="venue-pin-sr-status">
-          GPS {gpsLabel}
-          {accuracyLabel ? `, accuracy ${accuracyLabel}` : ""}.
-          {pin.lat != null && pin.lng != null
-            ? ` Selected ${pin.address ?? "pinned location"}.`
-            : " No location selected."}
-        </p>
-
-        <div className="mt-3 flex items-center gap-2 rounded-2xl border border-white/10 bg-black/40 backdrop-blur-md px-3 py-2.5 focus-within:border-emerald-core/50 focus-within:shadow-[0_0_0_3px_rgba(16,185,129,0.12)] transition">
-          <Search className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search venue, address, or landmark"
-            className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
-            aria-label="Search venue or address"
-          />
-        </div>
-      </header>
-
-      {queryLower.length >= 2 && (
-        <section
-          aria-label="Search results"
-          className="px-4 pt-2 pb-3 border-b border-white/5"
-          data-testid="venue-pin-search-results"
-        >
-          <div className="flex items-center justify-between mb-1.5">
-            <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-              {searchLoading ? "Searching…" : `Results for “${query.trim()}”`}
-            </p>
-            {!searchLoading && (
-              <span className="text-[10px] text-muted-foreground">
-                {searchResults.length} match{searchResults.length === 1 ? "" : "es"}
-              </span>
-            )}
-          </div>
-          {searchResults.length === 0 && !searchLoading ? (
-            <p className="text-[12px] text-muted-foreground">
-              No venues match yet. Keep typing, or drop a pin on the map below.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              {searchResults.slice(0, 6).map((v: any) => (
+        {filteredNearby.length > 0 && (
+          <section
+            aria-label="Nearby venues for this sport"
+            className="px-4 pt-2 pb-3 border-b border-white/5"
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-1.5">
+                <Sparkles className="h-3 w-3 text-gold" aria-hidden="true" />
+                Nearby venues
+              </p>
+              <span className="text-[10px] text-muted-foreground">{nearbyCount} found</span>
+            </div>
+            <div className="flex gap-2.5 overflow-x-auto -mx-4 px-4 snap-x snap-mandatory scrollbar-none">
+              {filteredNearby.map((v: any) => (
                 <button
                   key={v.id}
                   type="button"
                   onClick={() => pickNearby(v)}
-                  data-testid="venue-pin-search-card"
-                  className="w-full text-left rounded-xl border border-white/10 bg-white/[0.03] hover:border-emerald-core/40 hover:bg-emerald-core/[0.05] active:scale-[0.99] transition px-3 py-2.5 flex items-center gap-3"
+                  data-testid="venue-pin-nearby-card"
+                  className="snap-start shrink-0 w-[220px] text-left rounded-2xl border border-white/10 bg-white/[0.03] hover:border-emerald-core/40 active:scale-[0.98] transition p-3"
                 >
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-core/15 border border-emerald-core/25 text-emerald-glow shrink-0">
-                    <MapPin className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-semibold text-pearl truncate">{v.name}</p>
-                    <p className="text-[11px] text-muted-foreground truncate">
-                      {[v.address, v.city].filter(Boolean).join(" · ") || "Tap to use"}
-                    </p>
-                  </div>
-                  {v.distance_km != null && (
-                    <span className="text-[11px] text-emerald-glow font-semibold shrink-0">
-                      {formatDistance(v.distance_km)}
+                  <div className="flex items-start gap-2.5">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-core/15 border border-emerald-core/25 text-emerald-glow shrink-0">
+                      <MapPin className="h-4 w-4" aria-hidden="true" />
                     </span>
-                  )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] font-semibold text-pearl truncate">{v.name}</p>
+                      <p className="text-[10px] text-muted-foreground truncate">
+                        {v.address ?? v.city ?? "Tap to use"}
+                      </p>
+                      {v.distance_km != null && (
+                        <p className="mt-1 text-[10px] text-emerald-glow font-semibold">
+                          {formatDistance(v.distance_km)} away
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 </button>
               ))}
             </div>
-          )}
-        </section>
-      )}
+          </section>
+        )}
 
-      {filteredNearby.length > 0 && (
-        <section
-          aria-label="Nearby venues for this sport"
-          className="px-4 pt-2 pb-3 border-b border-white/5"
+        <div
+          data-testid="venue-pin-map-box"
+          className={`relative ${
+            embedded
+              ? "mx-0 my-3 h-[200px] min-h-[180px] max-h-[220px] xs:h-[220px] xs:max-h-[240px] sm:h-[260px] sm:max-h-[280px] md:h-[300px] md:max-h-[320px] w-full max-w-full sm:max-w-[560px] md:max-w-[640px] mx-auto"
+              : "mx-4 my-3 h-[42vh] min-h-[280px] max-h-[420px]"
+          } rounded-3xl overflow-hidden border border-white/10 shadow-[0_14px_36px_-14px_rgba(0,0,0,0.75)]`}
         >
-          <div className="flex items-center justify-between mb-1.5">
-            <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-1.5">
-              <Sparkles className="h-3 w-3 text-gold" aria-hidden="true" />
-              Nearby venues
-            </p>
-            <span className="text-[10px] text-muted-foreground">{nearbyCount} found</span>
-          </div>
-          <div className="flex gap-2.5 overflow-x-auto -mx-4 px-4 snap-x snap-mandatory scrollbar-none">
-            {filteredNearby.map((v: any) => (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => pickNearby(v)}
-                data-testid="venue-pin-nearby-card"
-                className="snap-start shrink-0 w-[220px] text-left rounded-2xl border border-white/10 bg-white/[0.03] hover:border-emerald-core/40 active:scale-[0.98] transition p-3"
-              >
-                <div className="flex items-start gap-2.5">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-core/15 border border-emerald-core/25 text-emerald-glow shrink-0">
-                    <MapPin className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-semibold text-pearl truncate">{v.name}</p>
-                    <p className="text-[10px] text-muted-foreground truncate">
-                      {v.address ?? v.city ?? "Tap to use"}
-                    </p>
-                    {v.distance_km != null && (
-                      <p className="mt-1 text-[10px] text-emerald-glow font-semibold">
-                        {formatDistance(v.distance_km)} away
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <div
-        data-testid="venue-pin-map-box"
-        className={`relative ${
-          embedded
-            ? "mx-0 my-3 h-[200px] min-h-[180px] max-h-[220px] xs:h-[220px] xs:max-h-[240px] sm:h-[260px] sm:max-h-[280px] md:h-[300px] md:max-h-[320px] w-full max-w-full sm:max-w-[560px] md:max-w-[640px] mx-auto"
-            : "mx-4 my-3 h-[42vh] min-h-[280px] max-h-[420px]"
-        } rounded-3xl overflow-hidden border border-white/10 shadow-[0_14px_36px_-14px_rgba(0,0,0,0.75)]`}
-      >
-
-        {!mapReady && !mapFailed && (
-          <div
-            className="absolute inset-0 z-[5] grid place-items-center bg-background/80"
-            data-testid="venue-pin-map-loading"
-          >
-            <div className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin text-emerald-core" aria-hidden="true" />
-              Loading map…
+          {!mapReady && !mapFailed && (
+            <div
+              className="absolute inset-0 z-[5] grid place-items-center bg-background/80"
+              data-testid="venue-pin-map-loading"
+            >
+              <div className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin text-emerald-core" aria-hidden="true" />
+                Loading map…
+              </div>
             </div>
-          </div>
-        )}
-        <VenueMapPicker
-          key={mapRetryKey}
-          retryKey={mapRetryKey}
-          chromeless
-          className="relative h-full w-full overflow-hidden"
-          mapClassName="leaflet-active absolute inset-0 z-0 h-full w-full"
-          hintClassName="sr-only"
-          value={{ lat: pin.lat, lng: pin.lng, address: pin.address }}
-          onChange={(v) => selectCoordinates(v.lat, v.lng, "map", v.address ?? null)}
-          onReady={handleMapReady}
-          onInitError={(error) => markMapFailure(error, "init_error")}
-        />
+          )}
+          <VenueMapPicker
+            key={mapRetryKey}
+            retryKey={mapRetryKey}
+            chromeless
+            className="relative h-full w-full overflow-hidden"
+            mapClassName="leaflet-active absolute inset-0 z-0 h-full w-full"
+            hintClassName="sr-only"
+            value={{ lat: pin.lat, lng: pin.lng, address: pin.address }}
+            onChange={(v) => selectCoordinates(v.lat, v.lng, "map", v.address ?? null)}
+            onReady={handleMapReady}
+            onInitError={(error) => markMapFailure(error, "init_error")}
+          />
 
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/40 to-transparent z-[4]"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/60 to-transparent z-[4]"
-        />
-
-        {mapReady && (
           <div
-            className="pointer-events-none absolute inset-0 z-[6] grid place-items-center"
-            aria-hidden="true"
-            data-testid="venue-pin-crosshair"
-          >
-            <div className="relative">
-              <span className="absolute inset-0 -m-3 rounded-full border border-white/30" />
-              <Crosshair className="relative h-9 w-9 text-pearl drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]" />
-              <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-pearl" />
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/40 to-transparent z-[4]"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/60 to-transparent z-[4]"
+          />
+
+          {mapReady && (
+            <div
+              className="pointer-events-none absolute inset-0 z-[6] grid place-items-center"
+              aria-hidden="true"
+              data-testid="venue-pin-crosshair"
+            >
+              <div className="relative">
+                <span className="absolute inset-0 -m-3 rounded-full border border-white/30" />
+                <Crosshair className="relative h-9 w-9 text-pearl drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]" />
+                <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-pearl" />
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {mapReady && (
-          <div className="absolute left-1/2 -translate-x-1/2 bottom-4 z-[7]">
-            <button
-              type="button"
-              onClick={dropPinHere}
-              data-testid="venue-pin-drop-here"
-              className="inline-flex items-center gap-2 rounded-full bg-emerald-core px-5 h-11 text-[13px] font-semibold text-black shadow-[0_8px_24px_-8px_rgba(16,185,129,0.6)] active:scale-[0.98] transition"
-            >
-              <MapPin className="h-4 w-4" aria-hidden="true" />
-              {hasSelection ? "Move pin here" : "Drop pin here"}
-            </button>
-          </div>
-        )}
-
-        {mapReady && (
-          <div className="absolute right-4 top-4 z-[7] flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={locateMe}
-              data-testid="venue-pin-locate-me"
-              aria-label="Use my current location"
-              className="h-11 w-11 grid place-items-center rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-pearl hover:bg-black/85 active:scale-95 transition"
-            >
-              <LocateFixed className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={toggleMapMode}
-              data-testid="venue-pin-layer-toggle"
-              aria-label={mapMode === "dark" ? "Switch to satellite view" : "Switch to map view"}
-              aria-pressed={mapMode === "satellite"}
-              className={`h-11 w-11 grid place-items-center rounded-full backdrop-blur-md border hover:bg-black/85 active:scale-95 transition ${
-                mapMode === "satellite"
-                  ? "bg-emerald-core/15 border-emerald-core/40 text-emerald-glow"
-                  : "bg-black/70 border-white/15 text-pearl"
-              }`}
-            >
-              {mapMode === "satellite" ? (
-                <Satellite className="h-5 w-5" aria-hidden="true" />
-              ) : (
-                <Layers className="h-5 w-5" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        )}
-
-        {mapFailed && (
-          <div
-            className="absolute inset-0 z-[10] grid place-items-center bg-background/90 px-6"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="venue-pin-map-fallback-title"
-            aria-describedby="venue-pin-map-fallback-desc"
-            data-testid="venue-pin-map-fallback"
-          >
-            <div className="max-w-sm rounded-2xl border border-border bg-card p-5 text-center shadow-emerald-soft">
-              <MapPin className="mx-auto h-8 w-8 text-emerald-core" aria-hidden="true" />
-              <p id="venue-pin-map-fallback-title" className="mt-3 text-sm font-semibold text-foreground">
-                Map did not load
-              </p>
-              <p id="venue-pin-map-fallback-desc" className="mt-1 text-xs text-muted-foreground" aria-live="assertive">
-                {mapFailureMessage ?? "Retry the fullscreen map. Your session draft is still safe."}
-              </p>
+          {mapReady && (
+            <div className="absolute left-1/2 -translate-x-1/2 bottom-4 z-[7]">
               <button
-                ref={retryButtonRef}
                 type="button"
-                onClick={retryMap}
-                className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-emerald-core px-4 py-2 text-xs font-semibold text-black outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                data-testid="venue-pin-map-retry"
-                aria-label="Retry loading fullscreen map"
+                onClick={dropPinHere}
+                data-testid="venue-pin-drop-here"
+                className="inline-flex items-center gap-2 rounded-full bg-emerald-core px-5 h-11 text-[13px] font-semibold text-black shadow-[0_8px_24px_-8px_rgba(16,185,129,0.6)] active:scale-[0.98] transition"
               >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Retry map
+                <MapPin className="h-4 w-4" aria-hidden="true" />
+                {hasSelection ? "Move pin here" : "Drop pin here"}
               </button>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+
+          {mapReady && (
+            <div className="absolute right-4 top-4 z-[7] flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={locateMe}
+                data-testid="venue-pin-locate-me"
+                aria-label="Use my current location"
+                className="h-11 w-11 grid place-items-center rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-pearl hover:bg-black/85 active:scale-95 transition"
+              >
+                <LocateFixed className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={toggleMapMode}
+                data-testid="venue-pin-layer-toggle"
+                aria-label={mapMode === "dark" ? "Switch to satellite view" : "Switch to map view"}
+                aria-pressed={mapMode === "satellite"}
+                className={`h-11 w-11 grid place-items-center rounded-full backdrop-blur-md border hover:bg-black/85 active:scale-95 transition ${
+                  mapMode === "satellite"
+                    ? "bg-emerald-core/15 border-emerald-core/40 text-emerald-glow"
+                    : "bg-black/70 border-white/15 text-pearl"
+                }`}
+              >
+                {mapMode === "satellite" ? (
+                  <Satellite className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <Layers className="h-5 w-5" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          )}
+
+          {mapFailed && (
+            <div
+              className="absolute inset-0 z-[10] grid place-items-center bg-background/90 px-6"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="venue-pin-map-fallback-title"
+              aria-describedby="venue-pin-map-fallback-desc"
+              data-testid="venue-pin-map-fallback"
+            >
+              <div className="max-w-sm rounded-2xl border border-border bg-card p-5 text-center shadow-emerald-soft">
+                <MapPin className="mx-auto h-8 w-8 text-emerald-core" aria-hidden="true" />
+                <p
+                  id="venue-pin-map-fallback-title"
+                  className="mt-3 text-sm font-semibold text-foreground"
+                >
+                  Map did not load
+                </p>
+                <p
+                  id="venue-pin-map-fallback-desc"
+                  className="mt-1 text-xs text-muted-foreground"
+                  aria-live="assertive"
+                >
+                  {mapFailureMessage ??
+                    "Retry the fullscreen map. Your session draft is still safe."}
+                </p>
+                <button
+                  ref={retryButtonRef}
+                  type="button"
+                  onClick={retryMap}
+                  className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-emerald-core px-4 py-2 text-xs font-semibold text-black outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  data-testid="venue-pin-map-retry"
+                  aria-label="Retry loading fullscreen map"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Retry map
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       <div
@@ -1084,15 +1104,16 @@ export function DropPinPanel({
                   data-testid="venue-pin-save-retry"
                   className="mt-2 inline-flex items-center gap-1 rounded-lg border border-rose-300/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-rose-50 hover:bg-rose-500/20 disabled:opacity-50"
                 >
-                  <RefreshCw className={`h-3 w-3 ${saving ? "animate-spin" : ""}`} aria-hidden="true" />
+                  <RefreshCw
+                    className={`h-3 w-3 ${saving ? "animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
                   Retry
                 </button>
               </div>
             </div>
           </div>
         )}
-
-
 
         <button
           type="button"

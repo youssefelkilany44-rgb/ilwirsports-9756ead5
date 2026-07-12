@@ -13,7 +13,9 @@ export default defineTool({
     const sb = supabaseForUser(ctx);
     const { data, error } = await sb
       .from("sessions")
-      .select("id, title, sport_id, start_at, end_at, venue_name, venue_address, host_id, status, capacity, description, visibility")
+      .select(
+        "id, title, sport_id, start_at, end_at, venue_name, venue_address, host_id, status, capacity, description, visibility",
+      )
       .eq("id", session_id)
       .maybeSingle();
     if (error) return errorResult("Could not load session", "session_read_failed");

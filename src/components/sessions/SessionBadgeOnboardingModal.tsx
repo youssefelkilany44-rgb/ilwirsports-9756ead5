@@ -83,8 +83,8 @@ export function SessionBadgeOnboardingModal() {
               </h2>
             </div>
             <p className="mt-1.5 text-sm text-mist">
-              Every session card shows a few tags so you can spot the vibe at a glance.
-              Here's what they mean — you can revisit this anytime in the legend on this page.
+              Every session card shows a few tags so you can spot the vibe at a glance. Here's what
+              they mean — you can revisit this anytime in the legend on this page.
             </p>
 
             <div className="mt-4">

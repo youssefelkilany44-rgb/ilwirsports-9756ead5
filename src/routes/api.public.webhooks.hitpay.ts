@@ -14,8 +14,7 @@ function verifyHmac(payload: Record<string, string>, salt: string): boolean {
   const expected = createHmac("sha256", salt).update(src).digest("hex");
   try {
     return (
-      sig.length === expected.length &&
-      timingSafeEqual(Buffer.from(sig), Buffer.from(expected))
+      sig.length === expected.length && timingSafeEqual(Buffer.from(sig), Buffer.from(expected))
     );
   } catch {
     return false;
@@ -94,8 +93,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         const orderId = payload.reference_number || payload.reference || null;
         const eventType = (payload.status || payload.event || "").toLowerCase() || null;
         const providerRef = payload.payment_request_id || payload.payment_id || payload.id || null;
-        const recurringBillingId =
-          payload.recurring_billing_id || payload.subscription_id || null;
+        const recurringBillingId = payload.recurring_billing_id || payload.subscription_id || null;
 
         if (!valid) {
           await logEvent({
@@ -117,10 +115,11 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // BEFORE any downstream writes; if duplicate, short-circuit 200 OK.
         const dedupeKey = providerRef ?? orderId ?? recurringBillingId;
         if (dedupeKey && eventType) {
-          const { duplicate } = await recordHitpayWebhookEvent(
-            supabaseAdmin as any,
-            { paymentRequestId: dedupeKey, eventType, payload },
-          );
+          const { duplicate } = await recordHitpayWebhookEvent(supabaseAdmin as any, {
+            paymentRequestId: dedupeKey,
+            eventType,
+            payload,
+          });
           if (duplicate) {
             await logEvent({
               event_type: eventType,
@@ -134,7 +133,6 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             return new Response("duplicate ignored", { status: 200 });
           }
         }
-
 
         // ---- Membership recurring billing branch ----
         // Initial activation arrives with reference `mem_<intentId>`.
@@ -204,8 +202,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                             ? "failed"
                             : "cancelled",
                       provider_ref: providerRef ?? intent.provider_ref,
-                      recurring_billing_id:
-                        recurringBillingId ?? intent.recurring_billing_id,
+                      recurring_billing_id: recurringBillingId ?? intent.recurring_billing_id,
                     })
                     .eq("id", intent.id);
                 }
@@ -216,24 +213,19 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                     await notifyUsers({
                       userIds: [intent.user_id as string],
                       category: "general",
-                      title: isMembershipRenewal
-                        ? "Membership renewed ✅"
-                        : "Membership active 🎉",
+                      title: isMembershipRenewal ? "Membership renewed ✅" : "Membership active 🎉",
                       body: `${isMembershipRenewal ? "Renewed" : "Welcome to"} ILWIR ${String(intent.tier).toUpperCase()}.`,
                       url: "/membership",
                       source: "webhooks.hitpay",
-                      event: isMembershipRenewal
-                        ? "membership_renewed"
-                        : "membership_active",
+                      event: isMembershipRenewal ? "membership_renewed" : "membership_active",
                       dedupeKey: `membership_${isMembershipRenewal ? "renewed" : "active"}:${dedupeRef}`,
                     });
                   } catch {}
 
                   // Transactional receipt — idempotent (latched in DB).
                   try {
-                    const { sendMembershipReceipt } = await import(
-                      "@/lib/membership-emails.server"
-                    );
+                    const { sendMembershipReceipt } =
+                      await import("@/lib/membership-emails.server");
                     await sendMembershipReceipt({
                       userId: intent.user_id as string,
                       tier: String(intent.tier),
@@ -241,10 +233,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                       isRenewal: !!isMembershipRenewal,
                     });
                   } catch (e) {
-                    console.warn(
-                      "[hitpay/mem] receipt failed",
-                      (e as Error).message,
-                    );
+                    console.warn("[hitpay/mem] receipt failed", (e as Error).message);
                   }
                 }
               }
@@ -310,7 +299,9 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             .from("orders")
             .update({ status: "paid" })
             .eq("id", orderId)
-            .select("id, user_id, notes, total_cents, currency, guest_email, guest_token, shipping_name")
+            .select(
+              "id, user_id, notes, total_cents, currency, guest_email, guest_token, shipping_name",
+            )
             .maybeSingle();
 
           // Decisive server-side money event (dedup by order+event).
@@ -334,9 +325,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           // never merge insecurely. Failure NEVER breaks the paid order.
           if (order && !order.user_id && (order as any).guest_email) {
             try {
-              const { handleGuestOrderPaid } = await import(
-                "@/lib/guest-account.server"
-              );
+              const { handleGuestOrderPaid } = await import("@/lib/guest-account.server");
               await handleGuestOrderPaid({
                 orderId: orderId,
                 guestEmail: String((order as any).guest_email),
@@ -347,17 +336,12 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               });
             } catch (e) {
               // Email/account failure never fails the paid order.
-              console.warn(
-                "[hitpay] guest account/email pipeline failed",
-                (e as Error).message,
-              );
+              console.warn("[hitpay] guest account/email pipeline failed", (e as Error).message);
             }
           } else if (order?.user_id) {
             // Member order — send order receipt (best-effort).
             try {
-              const { sendMemberOrderReceipt } = await import(
-                "@/lib/guest-account.server"
-              );
+              const { sendMemberOrderReceipt } = await import("@/lib/guest-account.server");
               await sendMemberOrderReceipt({
                 userId: order.user_id as string,
                 orderId,

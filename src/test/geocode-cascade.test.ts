@@ -1,8 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  buildGeocodeCascadeAttempts,
-  stripPunctuation,
-} from "@/lib/geocode-cascade";
+import { buildGeocodeCascadeAttempts, stripPunctuation } from "@/lib/geocode-cascade";
 
 describe("stripPunctuation", () => {
   it("strips parens and brackets and collapses whitespace", () => {
@@ -22,9 +19,7 @@ describe("buildGeocodeCascadeAttempts", () => {
       country: "MY",
     });
     // Most specific first
-    expect(out[0]).toBe(
-      "Sportizza Setapak, Jalan Genting Klang, Kuala Lumpur, MY",
-    );
+    expect(out[0]).toBe("Sportizza Setapak, Jalan Genting Klang, Kuala Lumpur, MY");
     // Includes name+city+country variant
     expect(out).toContain("Sportizza Setapak, Kuala Lumpur, MY");
     // Includes name+country variant

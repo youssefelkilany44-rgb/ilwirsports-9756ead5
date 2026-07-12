@@ -20,7 +20,9 @@ describe("normalizeVenueSocial", () => {
   it("returns null when all signals are absent or zero", () => {
     expect(normalizeVenueSocial(null)).toBeNull();
     expect(normalizeVenueSocial({})).toBeNull();
-    expect(normalizeVenueSocial({ session_count: 0, favorite_count: 0, recent_session_count: 0 })).toBeNull();
+    expect(
+      normalizeVenueSocial({ session_count: 0, favorite_count: 0, recent_session_count: 0 }),
+    ).toBeNull();
   });
   it("coerces string counts and keeps positives", () => {
     expect(normalizeVenueSocial({ session_count: "3" })).toEqual({
@@ -37,7 +39,9 @@ describe("normalizeVenueSocial", () => {
 
 describe("normalizeVenueMeta", () => {
   it("normalizes both fields independently", () => {
-    expect(normalizeVenueMeta({ venue_badge: "bogus", venue_social: { favorite_count: 5 } })).toEqual({
+    expect(
+      normalizeVenueMeta({ venue_badge: "bogus", venue_social: { favorite_count: 5 } }),
+    ).toEqual({
       badge: null,
       social: { session_count: 0, favorite_count: 5, recent_session_count: 0 },
     });

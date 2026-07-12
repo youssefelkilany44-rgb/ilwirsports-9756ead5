@@ -5,10 +5,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const sizeSchema = z.object({
-  jersey_size: z
-    .enum(["XS", "S", "M", "L", "XL", "XXL"])
-    .nullable()
-    .optional(),
+  jersey_size: z.enum(["XS", "S", "M", "L", "XL", "XXL"]).nullable().optional(),
   fit_pref: z.enum(["slim", "regular", "loose"]).nullable().optional(),
 });
 
@@ -36,23 +33,17 @@ export const getProductExtras = createServerFn({ method: "POST" })
         .order("level", { ascending: false })
         .limit(1),
       data.reviewer_ids && data.reviewer_ids.length > 0
-        ? supabase
-            .from("session_participants")
-            .select("user_id")
-            .in("user_id", data.reviewer_ids)
+        ? supabase.from("session_participants").select("user_id").in("user_id", data.reviewer_ids)
         : Promise.resolve({ data: [] as Array<{ user_id: string }> }),
     ]);
 
     const rule: any = xpRuleRes.data ?? null;
-    const xp_points: number =
-      Number(rule?.xp_amount ?? rule?.points ?? rule?.xp ?? 0) || 0;
+    const xp_points: number = Number(rule?.xp_amount ?? rule?.points ?? rule?.xp ?? 0) || 0;
 
     const reward: any = (rewardRes.data ?? [])[0] ?? null;
     const now = new Date();
     const reward_active =
-      reward &&
-      reward.reward_code &&
-      (!reward.expires_at || new Date(reward.expires_at) > now)
+      reward && reward.reward_code && (!reward.expires_at || new Date(reward.expires_at) > now)
         ? {
             code: String(reward.reward_code),
             percent: Number(reward.percent ?? 0),
@@ -61,9 +52,7 @@ export const getProductExtras = createServerFn({ method: "POST" })
           }
         : null;
 
-    const verified = new Set<string>(
-      (attendedRes.data ?? []).map((r: any) => String(r.user_id)),
-    );
+    const verified = new Set<string>((attendedRes.data ?? []).map((r: any) => String(r.user_id)));
 
     return {
       jersey_size: profileRes.data?.jersey_size ?? null,

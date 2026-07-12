@@ -17,8 +17,7 @@ import ilwirLogo from "@/assets/ilwir-sports-logo.png";
  * Design tokens — keep in sync with the email auth-styles.ts
  * --------------------------------------------------------- */
 export const AUTH_TOKENS = {
-  card:
-    "relative w-full overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_30px_80px_-30px_oklch(0.05_0.02_160/0.9)] backdrop-blur-md sm:p-7",
+  card: "relative w-full overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-[0_30px_80px_-30px_oklch(0.05_0.02_160/0.9)] backdrop-blur-md sm:p-7",
   /** Premium input: emerald rest, gold focus. */
   field:
     "w-full rounded-2xl border border-white/10 bg-black/30 py-3 pr-4 text-sm text-pearl placeholder:text-mist transition-[border,box-shadow,background] duration-200 focus:border-gold focus:bg-black/40 focus:outline-none focus:ring-2 focus:ring-[oklch(0.78_0.14_82/0.30)]",
@@ -29,8 +28,7 @@ export const AUTH_TOKENS = {
   ghostBtn:
     "group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-full border border-white/15 bg-white/[0.06] px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-pearl backdrop-blur-md transition-all duration-200 hover:border-gold/40 hover:bg-white/[0.10] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60",
   /** Small uppercase eyebrow used above titles. */
-  eyebrow:
-    "font-display text-[11px] font-bold uppercase tracking-[0.45em] text-gold",
+  eyebrow: "font-display text-[11px] font-bold uppercase tracking-[0.45em] text-gold",
 };
 
 /* -----------------------------------------------------------
@@ -137,7 +135,6 @@ export function AuthShell({
           {children}
         </motion.div>
 
-
         {footer && <div className="mt-6 w-full text-center">{footer}</div>}
 
         {backHref && (
@@ -208,7 +205,9 @@ export function AuthField({
         aria-invalid={!!error}
         aria-describedby={error ? errId : undefined}
         className={`${AUTH_TOKENS.field} ${icon ? "pl-10" : "pl-4"} disabled:cursor-not-allowed disabled:opacity-50 ${
-          error ? "border-red-400/60 focus:border-red-400 focus:ring-[oklch(0.65_0.20_25/0.30)]" : ""
+          error
+            ? "border-red-400/60 focus:border-red-400 focus:ring-[oklch(0.65_0.20_25/0.30)]"
+            : ""
         }`}
       />
       {error && (
@@ -219,7 +218,6 @@ export function AuthField({
     </div>
   );
 }
-
 
 /* -----------------------------------------------------------
  * AuthPrimaryButton — emerald CTA with busy state.

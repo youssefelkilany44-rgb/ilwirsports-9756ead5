@@ -43,7 +43,7 @@ export function SettingsCategoryShell({
 }: Props) {
   const { t, dir } = useI18n();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const eyebrowText = eyebrowKey ? t(eyebrowKey) : eyebrow ?? "";
+  const eyebrowText = eyebrowKey ? t(eyebrowKey) : (eyebrow ?? "");
   // Arabic does not use uppercase letter-spacing tracking convention; keep
   // tracking subtle so the eyebrow doesn't look broken when letters can't
   // separate.
@@ -73,9 +73,7 @@ export function SettingsCategoryShell({
           <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
         </Link>
         <div>
-          <p
-            className={`text-[10px] font-semibold uppercase ${eyebrowTracking} text-emerald-glow`}
-          >
+          <p className={`text-[10px] font-semibold uppercase ${eyebrowTracking} text-emerald-glow`}>
             {eyebrowText}
           </p>
           <h1 className="font-display text-2xl font-bold text-pearl">{t(titleKey)}</h1>
@@ -95,7 +93,7 @@ export function SettingsCategoryShell({
               onClick={
                 r.soon
                   ? () => toast(t("settings.soon"))
-                  : r.onClick ?? (r.to ? undefined : () => toast(t("settings.soon")))
+                  : (r.onClick ?? (r.to ? undefined : () => toast(t("settings.soon"))))
               }
             />
           ))}

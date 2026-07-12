@@ -8,15 +8,12 @@
  */
 import { Shimmer } from "@/components/ui/Shimmer";
 
-function ShimmerBlock({
-  className,
-  delay = 0,
-}: {
-  className?: string;
-  delay?: number;
-}) {
+function ShimmerBlock({ className, delay = 0 }: { className?: string; delay?: number }) {
   return (
-    <div suppressHydrationWarning className={`relative overflow-hidden rounded-2xl bg-muted/60 ${className ?? ""}`}>
+    <div
+      suppressHydrationWarning
+      className={`relative overflow-hidden rounded-2xl bg-muted/60 ${className ?? ""}`}
+    >
       <Shimmer delay={delay} tint={14} />
     </div>
   );
@@ -36,7 +33,12 @@ export function SessionDetailSkeleton() {
         <div className="relative mt-5 overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant">
           <div className="flex flex-wrap gap-1.5">
             {[52, 44, 60, 40].map((w) => (
-              <div key={w} suppressHydrationWarning className="h-5 rounded-full bg-muted/60" style={{ width: w }} />
+              <div
+                key={w}
+                suppressHydrationWarning
+                className="h-5 rounded-full bg-muted/60"
+                style={{ width: w }}
+              />
             ))}
           </div>
           <ShimmerBlock className="mt-3 h-7 w-3/4 rounded-full" delay={0.05} />
@@ -75,7 +77,11 @@ export function SessionDetailSkeleton() {
                 className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5"
               >
                 <div suppressHydrationWarning className="h-6 w-6 rounded-full bg-muted/70" />
-                <div suppressHydrationWarning className="h-2.5 rounded-full bg-muted/60" style={{ width: w }} />
+                <div
+                  suppressHydrationWarning
+                  className="h-2.5 rounded-full bg-muted/60"
+                  style={{ width: w }}
+                />
               </div>
             ))}
           </div>

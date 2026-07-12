@@ -46,10 +46,9 @@ export const listAuthorizationOutcomes = createServerFn({ method: "GET" })
 
     let ndq = context.supabase
       .from("notification_deliveries")
-      .select(
-        "id,user_id,sent_at,category,skipped_reason,priority,dedup_key,notification_id",
-        { count: "exact" },
-      )
+      .select("id,user_id,sent_at,category,skipped_reason,priority,dedup_key,notification_id", {
+        count: "exact",
+      })
       .order("sent_at", { ascending: false })
       .range(0, windowEnd);
     if (data.category) ndq = ndq.eq("category", data.category as any);
@@ -97,7 +96,9 @@ export const listAuthorizationOutcomes = createServerFn({ method: "GET" })
         payment_id: r.payment_id ?? null,
         session_id: r.session_id ?? null,
       })),
-    ].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(offset, offset + limit);
+    ]
+      .sort((a, b) => (a.at < b.at ? 1 : -1))
+      .slice(offset, offset + limit);
 
     return {
       rows,

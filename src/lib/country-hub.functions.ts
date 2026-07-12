@@ -17,7 +17,13 @@ export interface CountryHubPayload {
     articles: number;
     cities: Array<{ slug: string; name: string; sessions: number }>;
   }>;
-  recentArticles: Array<{ slug: string; title: string; sport_slug: string | null; city: string | null; published_at: string | null }>;
+  recentArticles: Array<{
+    slug: string;
+    title: string;
+    sport_slug: string | null;
+    city: string | null;
+    published_at: string | null;
+  }>;
   hasContent: boolean;
 }
 
@@ -49,7 +55,10 @@ export const getCountryHub = createServerFn({ method: "GET" })
     const articles = articlesRes.data ?? [];
     const sessions = (sessionsRes.data ?? []) as any[];
 
-    const sportsAgg = new Map<string, { name: string; articles: number; cities: Map<string, number> }>();
+    const sportsAgg = new Map<
+      string,
+      { name: string; articles: number; cities: Map<string, number> }
+    >();
     for (const sport of SPORTS) {
       sportsAgg.set(sport.slug, { name: sport.name, articles: 0, cities: new Map() });
     }
@@ -59,7 +68,7 @@ export const getCountryHub = createServerFn({ method: "GET" })
       const bucket = sportsAgg.get(a.sport_slug);
       if (!bucket) continue;
       bucket.articles += 1;
-      if (a.city) bucket.cities.set(a.city, (bucket.cities.get(a.city) ?? 0));
+      if (a.city) bucket.cities.set(a.city, bucket.cities.get(a.city) ?? 0);
     }
 
     for (const s of sessions) {
@@ -67,7 +76,10 @@ export const getCountryHub = createServerFn({ method: "GET" })
       const sportDef = SPORTS.find((sp) => sp.name.toLowerCase() === sportName);
       if (!sportDef || !s.city) continue;
       const bucket = sportsAgg.get(sportDef.slug)!;
-      const citySlug = String(s.city).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      const citySlug = String(s.city)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
       bucket.cities.set(citySlug, (bucket.cities.get(citySlug) ?? 0) + 1);
     }
 
@@ -92,5 +104,6 @@ export const getCountryHub = createServerFn({ method: "GET" })
     };
   });
 
-export const listCountries = createServerFn({ method: "GET" })
-  .handler(async () => COUNTRIES.map((c) => ({ code: c.code, name: c.name })));
+export const listCountries = createServerFn({ method: "GET" }).handler(async () =>
+  COUNTRIES.map((c) => ({ code: c.code, name: c.name })),
+);

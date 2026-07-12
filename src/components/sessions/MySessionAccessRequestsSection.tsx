@@ -80,147 +80,141 @@ export function MySessionAccessRequestsSection({
   const lastSeenRef = useRef<Map<string, string>>(new Map());
   useEffect(() => {
     if (!user?.id) return;
-    const ch = supabase
-      .channel(`my-access-requests:${user.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "session_access_requests",
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload: any) => {
-          const next = payload?.new;
-          if (!next?.id) return;
-          const prevSeen = lastSeenRef.current.get(next.id);
-          if (prevSeen === next.status) return;
-          lastSeenRef.current.set(next.id, next.status);
-          if (next.status === "approved") {
-            toast.success("Access approved", {
-              description: "Tap to open the session.",
-              action: {
-                label: "Open",
-                onClick: () => {
-                  if (typeof window !== "undefined") {
-                    window.location.assign(`/sessions/${next.session_id}`);
-                  }
-                },
+    const ch = supabase.channel(`my-access-requests:${user.id}`).on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "session_access_requests",
+        filter: `user_id=eq.${user.id}`,
+      },
+      (payload: any) => {
+        const next = payload?.new;
+        if (!next?.id) return;
+        const prevSeen = lastSeenRef.current.get(next.id);
+        if (prevSeen === next.status) return;
+        lastSeenRef.current.set(next.id, next.status);
+        if (next.status === "approved") {
+          toast.success("Access approved", {
+            description: "Tap to open the session.",
+            action: {
+              label: "Open",
+              onClick: () => {
+                if (typeof window !== "undefined") {
+                  window.location.assign(`/sessions/${next.session_id}`);
+                }
               },
-              cancel: {
-                label: "View requests",
-                onClick: () => {
-                  if (typeof window !== "undefined") {
-                    window.location.assign("/notifications#accessRequests");
-                  }
-                },
+            },
+            cancel: {
+              label: "View requests",
+              onClick: () => {
+                if (typeof window !== "undefined") {
+                  window.location.assign("/notifications#accessRequests");
+                }
               },
-            });
-          } else if (next.status === "rejected") {
-            toast.error("Access declined", {
-              description: "The host declined your request.",
-              action: {
-                label: "View requests",
-                onClick: () => {
-                  if (typeof window !== "undefined") {
-                    window.location.assign("/notifications#accessRequests");
-                  }
-                },
-              },
-            });
-          }
-          qc.invalidateQueries({ queryKey: ["my-access-requests"] });
-          qc.invalidateQueries({
-            queryKey: ["my-access-request", next.session_id, user.id],
+            },
           });
-        },
-      );
+        } else if (next.status === "rejected") {
+          toast.error("Access declined", {
+            description: "The host declined your request.",
+            action: {
+              label: "View requests",
+              onClick: () => {
+                if (typeof window !== "undefined") {
+                  window.location.assign("/notifications#accessRequests");
+                }
+              },
+            },
+          });
+        }
+        qc.invalidateQueries({ queryKey: ["my-access-requests"] });
+        qc.invalidateQueries({
+          queryKey: ["my-access-request", next.session_id, user.id],
+        });
+      },
+    );
     safeSubscribe(ch);
 
     // Also listen for moderation flips on session_participants. The host's
     // Block / Remove action flips moderation_status, which immediately revokes
     // QR + chat. Surface a toast so the player knows their access changed
     // without waiting for them to re-open the app.
-    const modCh = supabase
-      .channel(`my-moderation:${user.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "session_participants",
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload: any) => {
-          const next = payload?.new;
-          const prev = payload?.old;
-          if (!next?.session_id) return;
-          if (prev?.moderation_status === next.moderation_status) return;
-          if (next.moderation_status === "blocked") {
-            toast.error("Access revoked", {
-              description: "The host has blocked you from this session.",
-            });
-          } else if (next.moderation_status === "removed") {
-            toast("Removed from session", {
-              description: "You can request access again if you'd like.",
-            });
-          } else if (
-            next.moderation_status === "active" &&
-            (prev?.moderation_status === "blocked" || prev?.moderation_status === "removed")
-          ) {
-            toast.success("Access restored", {
-              description: "Your QR pass and chat are active again.",
-            });
-          }
-          qc.invalidateQueries({ queryKey: ["my-access-requests"] });
-          qc.invalidateQueries({
-            queryKey: ["session-unlocked", next.session_id, user.id],
+    const modCh = supabase.channel(`my-moderation:${user.id}`).on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "session_participants",
+        filter: `user_id=eq.${user.id}`,
+      },
+      (payload: any) => {
+        const next = payload?.new;
+        const prev = payload?.old;
+        if (!next?.session_id) return;
+        if (prev?.moderation_status === next.moderation_status) return;
+        if (next.moderation_status === "blocked") {
+          toast.error("Access revoked", {
+            description: "The host has blocked you from this session.",
           });
-        },
-      );
+        } else if (next.moderation_status === "removed") {
+          toast("Removed from session", {
+            description: "You can request access again if you'd like.",
+          });
+        } else if (
+          next.moderation_status === "active" &&
+          (prev?.moderation_status === "blocked" || prev?.moderation_status === "removed")
+        ) {
+          toast.success("Access restored", {
+            description: "Your QR pass and chat are active again.",
+          });
+        }
+        qc.invalidateQueries({ queryKey: ["my-access-requests"] });
+        qc.invalidateQueries({
+          queryKey: ["session-unlocked", next.session_id, user.id],
+        });
+      },
+    );
     safeSubscribe(modCh);
 
     // Listen for venue payment confirmations: when a host approves my
     // pay-at-venue payment, surface a celebratory toast so I see chat + QR
     // unlock without needing to refresh.
-    const payCh = supabase
-      .channel(`my-payments:${user.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "participant_payments",
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload: any) => {
-          const next = payload?.new;
-          const prev = payload?.old;
-          if (!next?.session_id) return;
-          if (prev?.status === next.status) return;
-          if (next.status === "approved" && next.method === "venue") {
-            toast.success("Venue payment confirmed", {
-              description: "Your QR Attendance Pass is unlocked.",
-              action: {
-                label: "Open",
-                onClick: () => {
-                  if (typeof window !== "undefined") {
-                    window.location.assign(`/sessions/${next.session_id}`);
-                  }
-                },
+    const payCh = supabase.channel(`my-payments:${user.id}`).on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "participant_payments",
+        filter: `user_id=eq.${user.id}`,
+      },
+      (payload: any) => {
+        const next = payload?.new;
+        const prev = payload?.old;
+        if (!next?.session_id) return;
+        if (prev?.status === next.status) return;
+        if (next.status === "approved" && next.method === "venue") {
+          toast.success("Venue payment confirmed", {
+            description: "Your QR Attendance Pass is unlocked.",
+            action: {
+              label: "Open",
+              onClick: () => {
+                if (typeof window !== "undefined") {
+                  window.location.assign(`/sessions/${next.session_id}`);
+                }
               },
-            });
-          } else if (next.status === "rejected" && prev?.status !== "rejected") {
-            toast.error("Payment not accepted", {
-              description: next.rejection_reason ?? "Contact the host for details.",
-            });
-          }
-          qc.invalidateQueries({ queryKey: ["my-access-requests"] });
-          qc.invalidateQueries({
-            queryKey: ["session-unlocked", next.session_id, user.id],
+            },
           });
-        },
-      );
+        } else if (next.status === "rejected" && prev?.status !== "rejected") {
+          toast.error("Payment not accepted", {
+            description: next.rejection_reason ?? "Contact the host for details.",
+          });
+        }
+        qc.invalidateQueries({ queryKey: ["my-access-requests"] });
+        qc.invalidateQueries({
+          queryKey: ["session-unlocked", next.session_id, user.id],
+        });
+      },
+    );
     safeSubscribe(payCh);
 
     return () => {
@@ -340,9 +334,7 @@ function AccessRequestsVirtualList({
                   <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-mist">
                     <Clock className="h-3 w-3" />
                     <span>requested {formatRelative(r.created_at)}</span>
-                    {r.decided_at && (
-                      <span>· decided {formatRelative(r.decided_at)}</span>
-                    )}
+                    {r.decided_at && <span>· decided {formatRelative(r.decided_at)}</span>}
                   </div>
                   <AccessTimeline status={r.status as any} className="mt-2" />
                   {r.message && (

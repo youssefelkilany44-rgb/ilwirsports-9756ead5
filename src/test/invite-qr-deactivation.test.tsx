@@ -48,11 +48,7 @@ describe("InviteQrTile deactivation", () => {
 
   it("greys out, blurs, and overlays the QR when revoked", () => {
     render(
-      <InviteQrTile
-        url="https://ilwir.app/sessions/x?invite=tok"
-        state="revoked"
-        size={120}
-      />,
+      <InviteQrTile url="https://ilwir.app/sessions/x?invite=tok" state="revoked" size={120} />,
     );
     const canvas = getCanvas();
     expect(canvas.className).toMatch(/grayscale/);
@@ -72,11 +68,7 @@ describe("InviteQrTile deactivation", () => {
 
   it("applies the same disabled treatment when expired and labels the overlay accordingly", () => {
     render(
-      <InviteQrTile
-        url="https://ilwir.app/sessions/x?invite=tok"
-        state="expired"
-        size={120}
-      />,
+      <InviteQrTile url="https://ilwir.app/sessions/x?invite=tok" state="expired" size={120} />,
     );
     const canvas = getCanvas();
     expect(canvas.className).toMatch(/grayscale/);
@@ -92,11 +84,7 @@ describe("InviteQrTile deactivation", () => {
 
   it("communicates server-side enforcement through the tooltip and helper copy", () => {
     const { container } = render(
-      <InviteQrTile
-        url="https://ilwir.app/sessions/x?invite=tok"
-        state="revoked"
-        size={120}
-      />,
+      <InviteQrTile url="https://ilwir.app/sessions/x?invite=tok" state="revoked" size={120} />,
     );
     // The wrapper carries the explanatory tooltip via the native `title` attr.
     const root = container.firstChild as HTMLElement;

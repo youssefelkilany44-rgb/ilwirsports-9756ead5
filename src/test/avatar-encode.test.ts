@@ -15,7 +15,11 @@ describe("encodeAvatarBlob", () => {
     const toBlob = vi.fn((cb: BlobCallback, type?: string) => {
       cb(new Blob(["w"], { type: type ?? "image/webp" }));
     });
-    const canvas = makeCanvas(AVATAR_OUT_SIZE, AVATAR_OUT_SIZE, toBlob as HTMLCanvasElement["toBlob"]);
+    const canvas = makeCanvas(
+      AVATAR_OUT_SIZE,
+      AVATAR_OUT_SIZE,
+      toBlob as HTMLCanvasElement["toBlob"],
+    );
     const out = await encodeAvatarBlob(canvas);
     expect(out.mime).toBe("image/webp");
     expect(out.size).toBe(512);
@@ -29,7 +33,11 @@ describe("encodeAvatarBlob", () => {
       if (type === "image/webp") return cb(null);
       cb(new Blob(["j"], { type: "image/jpeg" }));
     });
-    const canvas = makeCanvas(AVATAR_OUT_SIZE, AVATAR_OUT_SIZE, toBlob as HTMLCanvasElement["toBlob"]);
+    const canvas = makeCanvas(
+      AVATAR_OUT_SIZE,
+      AVATAR_OUT_SIZE,
+      toBlob as HTMLCanvasElement["toBlob"],
+    );
     const out = await encodeAvatarBlob(canvas);
     expect(out.mime).toBe("image/jpeg");
     expect(out.blob.type).toBe("image/jpeg");

@@ -33,7 +33,11 @@ export const Route = createFileRoute("/ask-ilwir")({
   head: () => ({
     meta: [
       { title: "Ask ILWIR — Your Premium Player Assistant" },
-      { name: "description", content: "Ask ILWIR finds the session, shows the venue, remembers your QR check-in, and keeps you match-day ready. Connected to your real ILWIR account." },
+      {
+        name: "description",
+        content:
+          "Ask ILWIR finds the session, shows the venue, remembers your QR check-in, and keeps you match-day ready. Connected to your real ILWIR account.",
+      },
       { property: "og:title", content: "Ask ILWIR — Your Premium Player Assistant" },
       { property: "og:description", content: "Find the session. Show up ready. Earn it." },
       { property: "og:type", content: "website" },
@@ -43,14 +47,23 @@ export const Route = createFileRoute("/ask-ilwir")({
   component: AskIlwirPage,
 });
 
-const CAPABILITIES: ReadonlyArray<{ group: string; items: ReadonlyArray<{ q: string; note: string }> }> = [
+const CAPABILITIES: ReadonlyArray<{
+  group: string;
+  items: ReadonlyArray<{ q: string; note: string }>;
+}> = [
   {
     group: "Find & join",
     items: [
-      { q: "Find me a futsal session near KL tonight.", note: "Real public sessions with spots left." },
+      {
+        q: "Find me a futsal session near KL tonight.",
+        note: "Real public sessions with spots left.",
+      },
       { q: "Can I still join this match?", note: "Preview before you confirm — no silent joins." },
       { q: "Find clubs for badminton.", note: "Real ILWIR clubs by city and sport." },
-      { q: "Find tournaments I can join.", note: "Leagues, tournaments, flex ladders — real ones only." },
+      {
+        q: "Find tournaments I can join.",
+        note: "Leagues, tournaments, flex ladders — real ones only.",
+      },
     ],
   },
   {
@@ -58,14 +71,20 @@ const CAPABILITIES: ReadonlyArray<{ group: string; items: ReadonlyArray<{ q: str
     items: [
       { q: "What time should I arrive?", note: "15-min-early arrival plan." },
       { q: "Where is the venue?", note: "Venue name, address, and OSM directions." },
-      { q: "Have I checked in for this session?", note: "Live QR check-in status with the next step." },
+      {
+        q: "Have I checked in for this session?",
+        note: "Live QR check-in status with the next step.",
+      },
       { q: "What do I need before check-in?", note: "QR, fee, modest kit, water." },
     ],
   },
   {
     group: "Deen & progress",
     items: [
-      { q: "Is there a mosque nearby?", note: "Qibla bearing + nearest mosque from OpenStreetMap." },
+      {
+        q: "Is there a mosque nearby?",
+        note: "Qibla bearing + nearest mosque from OpenStreetMap.",
+      },
       { q: "Show my XP and next level.", note: "Live XP, tier, streaks, next move." },
       { q: "What sessions am I joining this week?", note: "Every joined and hosted session." },
       { q: "What did I unlock this week?", note: "Orders, boosts, achievements." },
@@ -73,16 +92,57 @@ const CAPABILITIES: ReadonlyArray<{ group: string; items: ReadonlyArray<{ q: str
   },
 ];
 
-const CANVA_CAROUSEL: ReadonlyArray<{ slide: number; headline: string; body: string; cta: string }> = [
-  { slide: 1, headline: "Meet Ask ILWIR.", body: "Your premium player assistant. Built for real players, real sessions, real venues.", cta: "Swipe →" },
-  { slide: 2, headline: "Find the session.", body: "“Find me a futsal session near KL tonight.” Real sessions. Real spots. No fake listings.", cta: "Swipe →" },
-  { slide: 3, headline: "Show up ready.", body: "Arrival time. Venue directions. QR check-in status. Nearest mosque. All in one place.", cta: "Swipe →" },
-  { slide: 4, headline: "Earn it.", body: "XP, boosts, streaks and validation — the honest way. No ego. No shortcuts.", cta: "Swipe →" },
-  { slide: 5, headline: "Safe by design.", body: "Ask ILWIR never joins or leaves a session silently. Every action needs your confirmation.", cta: "Swipe →" },
-  { slide: 6, headline: "Ask ILWIR.", body: "Connect from Claude, ChatGPT or Cursor. Your account. Your data. Your game.", cta: "Try it →" },
+const CANVA_CAROUSEL: ReadonlyArray<{
+  slide: number;
+  headline: string;
+  body: string;
+  cta: string;
+}> = [
+  {
+    slide: 1,
+    headline: "Meet Ask ILWIR.",
+    body: "Your premium player assistant. Built for real players, real sessions, real venues.",
+    cta: "Swipe →",
+  },
+  {
+    slide: 2,
+    headline: "Find the session.",
+    body: "“Find me a futsal session near KL tonight.” Real sessions. Real spots. No fake listings.",
+    cta: "Swipe →",
+  },
+  {
+    slide: 3,
+    headline: "Show up ready.",
+    body: "Arrival time. Venue directions. QR check-in status. Nearest mosque. All in one place.",
+    cta: "Swipe →",
+  },
+  {
+    slide: 4,
+    headline: "Earn it.",
+    body: "XP, boosts, streaks and validation — the honest way. No ego. No shortcuts.",
+    cta: "Swipe →",
+  },
+  {
+    slide: 5,
+    headline: "Safe by design.",
+    body: "Ask ILWIR never joins or leaves a session silently. Every action needs your confirmation.",
+    cta: "Swipe →",
+  },
+  {
+    slide: 6,
+    headline: "Ask ILWIR.",
+    body: "Connect from Claude, ChatGPT or Cursor. Your account. Your data. Your game.",
+    cta: "Try it →",
+  },
 ];
 
-const UGC_SCRIPTS: ReadonlyArray<{ id: string; title: string; hook: string; beats: ReadonlyArray<string>; cta: string }> = [
+const UGC_SCRIPTS: ReadonlyArray<{
+  id: string;
+  title: string;
+  hook: string;
+  beats: ReadonlyArray<string>;
+  cta: string;
+}> = [
   {
     id: "ugc-1",
     title: "The 15-second find",
@@ -152,16 +212,22 @@ function AskIlwirPage() {
     <main className="min-h-dvh bg-background pb-24 text-pearl">
       <section className="relative overflow-hidden px-5 pt-10 pb-8">
         <div className="mx-auto max-w-3xl">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-emerald-glow">Ask ILWIR</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-emerald-glow">
+            Ask ILWIR
+          </p>
           <h1 className="mt-2 font-display text-4xl font-bold leading-tight md:text-5xl">
             Ask ILWIR. Find the session. Show up ready. Earn it.
           </h1>
           <p className="mt-4 max-w-2xl text-base text-pearl/75">
-            Your premium player assistant — connected to your real ILWIR account. No ego. No noise. Just the next move.
+            Your premium player assistant — connected to your real ILWIR account. No ego. No noise.
+            Just the next move.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             {PILLARS.map((p) => (
-              <span key={p} className="rounded-full border border-emerald-glow/30 bg-emerald-glow/5 px-3 py-1 text-xs font-semibold text-emerald-glow">
+              <span
+                key={p}
+                className="rounded-full border border-emerald-glow/30 bg-emerald-glow/5 px-3 py-1 text-xs font-semibold text-emerald-glow"
+              >
                 {p}
               </span>
             ))}
@@ -182,12 +248,20 @@ function AskIlwirPage() {
       </section>
 
       <section aria-labelledby="companion" className="mx-auto max-w-3xl px-5 pb-2">
-        <h2 id="companion" className="font-display text-xl font-bold">Ask ILWIR, like a teammate</h2>
+        <h2 id="companion" className="font-display text-xl font-bold">
+          Ask ILWIR, like a teammate
+        </h2>
         <ol className="mt-3 grid gap-3 sm:grid-cols-2">
           {[
             ["Find a session", "Ask for futsal near you tonight — real spots, real venues."],
-            ["Join with confidence", "Preview before you confirm. No silent joins, no surprise fees."],
-            ["Prepare for match day", "Arrival time, venue directions, kit list — all in one brief."],
+            [
+              "Join with confidence",
+              "Preview before you confirm. No silent joins, no surprise fees.",
+            ],
+            [
+              "Prepare for match day",
+              "Arrival time, venue directions, kit list — all in one brief.",
+            ],
             ["Check in with QR", "See your check-in status and the exact next step."],
             ["Respect prayer time", "Nearest mosque + Qibla bearing before the whistle."],
             ["Track XP and levels", "Progress, streaks, and what unlocks next."],
@@ -203,14 +277,19 @@ function AskIlwirPage() {
         </ol>
       </section>
 
-
       <section aria-labelledby="capabilities" className="mx-auto max-w-3xl px-5">
-        <h2 id="capabilities" className="font-display text-xl font-bold">What can Ask ILWIR do?</h2>
-        <p className="mt-1 text-sm text-pearl/60">Grouped by what you'd actually ask — pick a prompt, paste it into your assistant.</p>
+        <h2 id="capabilities" className="font-display text-xl font-bold">
+          What can Ask ILWIR do?
+        </h2>
+        <p className="mt-1 text-sm text-pearl/60">
+          Grouped by what you'd actually ask — pick a prompt, paste it into your assistant.
+        </p>
         <div className="mt-4 space-y-6">
           {CAPABILITIES.map((section) => (
             <div key={section.group}>
-              <h3 className="text-xs font-semibold uppercase tracking-[0.25em] text-pearl/50">{section.group}</h3>
+              <h3 className="text-xs font-semibold uppercase tracking-[0.25em] text-pearl/50">
+                {section.group}
+              </h3>
               <ul className="mt-3 grid gap-3 sm:grid-cols-2">
                 {section.items.map((p) => (
                   <li key={p.q} className="rounded-2xl border border-pearl/10 bg-pearl/[0.02] p-4">
@@ -225,12 +304,21 @@ function AskIlwirPage() {
       </section>
 
       <section aria-labelledby="canva" className="mx-auto mt-12 max-w-3xl px-5">
-        <h2 id="canva" className="font-display text-xl font-bold">Canva carousel — 6 slides</h2>
-        <p className="mt-1 text-sm text-pearl/60">Drop each slide into your Canva template as-is. Obsidian bg, emerald depth, gold accents.</p>
+        <h2 id="canva" className="font-display text-xl font-bold">
+          Canva carousel — 6 slides
+        </h2>
+        <p className="mt-1 text-sm text-pearl/60">
+          Drop each slide into your Canva template as-is. Obsidian bg, emerald depth, gold accents.
+        </p>
         <ol className="mt-4 grid gap-3 sm:grid-cols-2">
           {CANVA_CAROUSEL.map((s) => (
-            <li key={s.slide} className="rounded-2xl border border-emerald-glow/15 bg-emerald-glow/[0.03] p-4">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Slide {s.slide}</p>
+            <li
+              key={s.slide}
+              className="rounded-2xl border border-emerald-glow/15 bg-emerald-glow/[0.03] p-4"
+            >
+              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+                Slide {s.slide}
+              </p>
               <p className="mt-1 font-display text-lg font-bold text-pearl">{s.headline}</p>
               <p className="mt-2 text-sm text-pearl/75">{s.body}</p>
               <p className="mt-2 text-xs font-semibold text-emerald-glow">{s.cta}</p>
@@ -240,16 +328,24 @@ function AskIlwirPage() {
       </section>
 
       <section aria-labelledby="ugc" className="mx-auto mt-12 max-w-3xl px-5">
-        <h2 id="ugc" className="font-display text-xl font-bold">5 UGC scripts (Reels / TikTok)</h2>
-        <p className="mt-1 text-sm text-pearl/60">Short, honest, player-first. 15–30 seconds each. No fake stats, no fake crowds.</p>
+        <h2 id="ugc" className="font-display text-xl font-bold">
+          5 UGC scripts (Reels / TikTok)
+        </h2>
+        <p className="mt-1 text-sm text-pearl/60">
+          Short, honest, player-first. 15–30 seconds each. No fake stats, no fake crowds.
+        </p>
         <div className="mt-4 space-y-4">
           {UGC_SCRIPTS.map((u) => (
             <article key={u.id} className="rounded-2xl border border-pearl/10 bg-pearl/[0.02] p-5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">{u.id.toUpperCase()}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+                {u.id.toUpperCase()}
+              </p>
               <h3 className="mt-1 font-display text-lg font-bold text-pearl">{u.title}</h3>
               <p className="mt-2 text-sm italic text-pearl/75">Hook: {u.hook}</p>
               <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-pearl/80">
-                {u.beats.map((b, i) => <li key={i}>{b}</li>)}
+                {u.beats.map((b, i) => (
+                  <li key={i}>{b}</li>
+                ))}
               </ol>
               <p className="mt-3 text-sm font-semibold text-emerald-glow">CTA: {u.cta}</p>
             </article>
@@ -260,7 +356,8 @@ function AskIlwirPage() {
       <section className="mx-auto mt-10 max-w-3xl rounded-2xl border border-emerald-glow/20 bg-emerald-glow/[0.04] px-5 py-6">
         <h2 className="font-display text-lg font-bold">Safe by design</h2>
         <p className="mt-2 text-sm text-pearl/80">
-          Ask ILWIR never joins or leaves a session silently. Every action shows a preview first and needs your confirmation. Your data stays yours.
+          Ask ILWIR never joins or leaves a session silently. Every action shows a preview first and
+          needs your confirmation. Your data stays yours.
         </p>
       </section>
 
@@ -272,7 +369,9 @@ function AskIlwirPage() {
 }
 
 function AskIlwirConnectionShell({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">{children}</div>;
+  return (
+    <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">{children}</div>
+  );
 }
 
 function ConnectionStatusBadge() {
@@ -300,21 +399,23 @@ function ConnectionStatusBadge() {
   useEffect(() => {
     if (!mounted) return;
     if (q.data) writeCachedStatus({ data: q.data, error: false, at: Date.now() });
-    else if (q.isError) writeCachedStatus({ data: cached?.data ?? null, error: true, at: Date.now() });
+    else if (q.isError)
+      writeCachedStatus({ data: cached?.data ?? null, error: true, at: Date.now() });
   }, [mounted, q.data, q.isError]);
 
   const effective = q.data ?? cached?.data ?? null;
   const connected = mounted && effective?.connected === true;
   const isUnavailable = mounted && (q.isError || (!loading && !isConfirmedAuthenticated));
-  const label = !mounted || loading || (q.isLoading && !effective)
-    ? "Checking connection…"
-    : !isConfirmedAuthenticated
-      ? "Sign in to check connection"
-      : q.isError && !effective
-        ? "Connection status unavailable"
-        : connected
-          ? `Connected · ${effective?.consents ?? 0} assistant${(effective?.consents ?? 0) === 1 ? "" : "s"}`
-          : "Disconnected";
+  const label =
+    !mounted || loading || (q.isLoading && !effective)
+      ? "Checking connection…"
+      : !isConfirmedAuthenticated
+        ? "Sign in to check connection"
+        : q.isError && !effective
+          ? "Connection status unavailable"
+          : connected
+            ? `Connected · ${effective?.consents ?? 0} assistant${(effective?.consents ?? 0) === 1 ? "" : "s"}`
+            : "Disconnected";
   const Icon = connected ? CheckCircle2 : XCircle;
   const tone = connected
     ? "border-emerald-glow/40 bg-emerald-glow/10 text-emerald-glow"
@@ -377,7 +478,12 @@ function CopyMcpUrlButton() {
     if (!url) {
       toast.error("MCP URL is temporarily unavailable", {
         description: "Retrying automatically — you can also open Connect to copy manually.",
-        action: { label: "Open Connect", onClick: () => { window.location.href = "/connect"; } },
+        action: {
+          label: "Open Connect",
+          onClick: () => {
+            window.location.href = "/connect";
+          },
+        },
       });
       return;
     }
@@ -393,13 +499,22 @@ function CopyMcpUrlButton() {
     }
     attemptsRef.current += 1;
     if (attemptsRef.current < 2) {
-      toast.message("Retrying copy…", { description: "One more try — grant clipboard access if prompted." });
-      setTimeout(() => { void onCopy(); }, 400);
+      toast.message("Retrying copy…", {
+        description: "One more try — grant clipboard access if prompted.",
+      });
+      setTimeout(() => {
+        void onCopy();
+      }, 400);
       return;
     }
     toast.error("Couldn't copy MCP URL", {
       description: "Open Connect to copy the URL manually.",
-      action: { label: "Open Connect", onClick: () => { window.location.href = "/connect"; } },
+      action: {
+        label: "Open Connect",
+        onClick: () => {
+          window.location.href = "/connect";
+        },
+      },
     });
   }
 
@@ -410,7 +525,11 @@ function CopyMcpUrlButton() {
       aria-label="Copy MCP server URL"
       className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full border border-pearl/20 bg-pearl/5 px-3 py-1.5 text-xs font-semibold text-pearl/80 transition hover:bg-pearl/10 sm:w-auto"
     >
-      {copied ? <Check className="h-3.5 w-3.5 text-emerald-glow" /> : <Copy className="h-3.5 w-3.5" />}
+      {copied ? (
+        <Check className="h-3.5 w-3.5 text-emerald-glow" />
+      ) : (
+        <Copy className="h-3.5 w-3.5" />
+      )}
       <span className="max-w-[220px] truncate">{copied ? "Copied MCP URL" : "Copy MCP URL"}</span>
     </button>
   );

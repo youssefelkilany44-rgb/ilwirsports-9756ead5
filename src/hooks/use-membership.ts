@@ -49,14 +49,12 @@ export function useMembership() {
   // createSafeChannel guarantees this can never crash the page.
   useEffect(() => {
     if (!user?.id) return;
-    return createSafeChannel(
-      `membership:${user.id}`,
-      (ch) =>
-        ch.on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "memberships", filter: `user_id=eq.${user.id}` },
-          () => qc.invalidateQueries({ queryKey: ["membership", user.id] }),
-        ),
+    return createSafeChannel(`membership:${user.id}`, (ch) =>
+      ch.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "memberships", filter: `user_id=eq.${user.id}` },
+        () => qc.invalidateQueries({ queryKey: ["membership", user.id] }),
+      ),
     );
   }, [user?.id, qc]);
 

@@ -190,10 +190,7 @@ export function SportSettingsPanel({
     return pool[idx];
   }, [sportName, schema]);
 
-  const errors = useMemo(
-    () => validateSportSettings(sportName, value),
-    [sportName, value],
-  );
+  const errors = useMemo(() => validateSportSettings(sportName, value), [sportName, value]);
 
   if (!schema || !sportName) return null;
   const tone = meta?.tone ?? "emerald";
@@ -221,9 +218,7 @@ export function SportSettingsPanel({
         <div>
           <div className="flex items-center gap-2">
             <span className="text-lg leading-none">{meta?.emoji ?? "🏟️"}</span>
-            <h3 className="font-display text-[15px] font-bold text-pearl">
-              {sportName} settings
-            </h3>
+            <h3 className="font-display text-[15px] font-bold text-pearl">{sportName} settings</h3>
           </div>
           <p className="mt-1 flex items-center gap-1.5 text-[11px] text-mist">
             <Sparkles className={cn("h-3 w-3", TONE_ACCENT[tone])} />
@@ -234,13 +229,7 @@ export function SportSettingsPanel({
 
       <div className="relative mt-4 space-y-4">
         {schema.groups.map((g) => (
-          <Group
-            key={g.id}
-            group={g}
-            value={value}
-            onChange={onChange}
-            error={errors[g.id]}
-          />
+          <Group key={g.id} group={g} value={value} onChange={onChange} error={errors[g.id]} />
         ))}
       </div>
 

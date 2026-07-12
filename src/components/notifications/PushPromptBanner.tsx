@@ -38,7 +38,10 @@ export function PushPromptBanner() {
 
     const evaluate = () => {
       const perm = getCurrentPermission();
-      if (perm === "denied" || perm === "unsupported") { setVisible(false); return; }
+      if (perm === "denied" || perm === "unsupported") {
+        setVisible(false);
+        return;
+      }
       const hasToken = !!getCachedFcmToken();
       setVisible(!hasToken);
     };
@@ -49,13 +52,19 @@ export function PushPromptBanner() {
     if (getCurrentPermission() === "granted" && !getCachedFcmToken()) {
       void getDeviceToken();
     }
-    return () => { off(); };
+    return () => {
+      off();
+    };
   }, []);
 
   if (!visible) return null;
 
   const dismiss = () => {
-    try { sessionStorage.setItem(DISMISS_KEY, "1"); } catch { /* ignore */ }
+    try {
+      sessionStorage.setItem(DISMISS_KEY, "1");
+    } catch {
+      /* ignore */
+    }
     setVisible(false);
   };
 

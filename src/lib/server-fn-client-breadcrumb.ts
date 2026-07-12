@@ -25,7 +25,11 @@ function persist(breadcrumb: ServerFnClientBreadcrumb) {
 
 export function recordVisitedRoute(route = currentRoute()) {
   if (typeof window === "undefined") return;
-  persist({ at: new Date().toISOString(), route, serverFnUrl: lastBreadcrumb?.serverFnUrl ?? null });
+  persist({
+    at: new Date().toISOString(),
+    route,
+    serverFnUrl: lastBreadcrumb?.serverFnUrl ?? null,
+  });
 }
 
 export function installServerFnBreadcrumbs() {

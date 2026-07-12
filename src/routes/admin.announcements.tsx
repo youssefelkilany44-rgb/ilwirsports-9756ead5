@@ -36,7 +36,10 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/announcements")({
   head: () => ({
-    meta: [{ title: "Broadcast Center · Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
+    meta: [
+      { title: "Broadcast Center · Admin · ILWIR" },
+      { name: "robots", content: "noindex,nofollow" },
+    ],
   }),
   component: AnnouncementsPage,
 });
@@ -156,8 +159,8 @@ function AnnouncementsPage() {
             Send an announcement
           </h1>
           <p className="mt-1 text-sm text-emerald-200/60 max-w-xl">
-            Pushes flow through user preferences, quiet hours, and the 1/day
-            admin cap. Audience filters AND-combine.
+            Pushes flow through user preferences, quiet hours, and the 1/day admin cap. Audience
+            filters AND-combine.
           </p>
         </div>
       </div>
@@ -189,7 +192,9 @@ function AnnouncementsPage() {
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-xs uppercase tracking-wider text-emerald-300/60">Deep link (optional)</label>
+              <label className="text-xs uppercase tracking-wider text-emerald-300/60">
+                Deep link (optional)
+              </label>
               <input
                 value={form.link}
                 onChange={(e) => setForm((f) => ({ ...f, link: e.target.value }))}
@@ -198,7 +203,9 @@ function AnnouncementsPage() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-xs uppercase tracking-wider text-emerald-300/60">Priority (1–10)</label>
+              <label className="text-xs uppercase tracking-wider text-emerald-300/60">
+                Priority (1–10)
+              </label>
               <input
                 type="number"
                 min={1}
@@ -212,7 +219,8 @@ function AnnouncementsPage() {
 
           <div className="space-y-2">
             <label className="text-xs uppercase tracking-wider text-emerald-300/60 flex items-center gap-1.5">
-              <CalendarClock className="h-3.5 w-3.5" /> Schedule (optional — leave empty to send now)
+              <CalendarClock className="h-3.5 w-3.5" /> Schedule (optional — leave empty to send
+              now)
             </label>
             <input
               type="datetime-local"
@@ -245,7 +253,9 @@ function AnnouncementsPage() {
               onChange={(v) =>
                 setForm((f) => ({
                   ...f,
-                  audience: v ? { everyone: true, onboardedOnly: f.audience.onboardedOnly } : { ...f.audience, everyone: false },
+                  audience: v
+                    ? { everyone: true, onboardedOnly: f.audience.onboardedOnly }
+                    : { ...f.audience, everyone: false },
                 }))
               }
             />
@@ -260,7 +270,9 @@ function AnnouncementsPage() {
             {!form.audience.everyone && (
               <>
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider text-emerald-300/50 mb-2">Roles</div>
+                  <div className="text-[11px] uppercase tracking-wider text-emerald-300/50 mb-2">
+                    Roles
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
                     {ROLE_OPTIONS.map((r) => {
                       const active = form.audience.roles?.includes(r);
@@ -283,7 +295,9 @@ function AnnouncementsPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider text-emerald-300/50 mb-2">Sports</div>
+                  <div className="text-[11px] uppercase tracking-wider text-emerald-300/50 mb-2">
+                    Sports
+                  </div>
                   <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
                     {(sports.data?.sports ?? []).map((s: any) => {
                       const active = form.audience.sportIds?.includes(s.id);
@@ -325,7 +339,11 @@ function AnnouncementsPage() {
               onClick={() => createMut.mutate(true)}
               className="px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-400 to-emerald-500 text-emerald-950 text-sm font-medium flex items-center gap-2 disabled:opacity-50"
             >
-              {createMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              {createMut.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
               Send now
             </button>
           </div>
@@ -341,7 +359,9 @@ function AnnouncementsPage() {
               {form.title || "Your title appears here"}
             </div>
             {form.body && (
-              <div className="mt-1 text-sm text-emerald-100/70 whitespace-pre-wrap">{form.body}</div>
+              <div className="mt-1 text-sm text-emerald-100/70 whitespace-pre-wrap">
+                {form.body}
+              </div>
             )}
             <div className="mt-3 text-[10px] uppercase tracking-wider text-emerald-300/40">
               Priority {form.priority} · admin_broadcast
@@ -367,7 +387,10 @@ function AnnouncementsPage() {
                 <div className="text-sm font-medium text-emerald-50 truncate">{c.title}</div>
                 {c.body && <div className="text-xs text-emerald-200/60 line-clamp-1">{c.body}</div>}
                 <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-emerald-300/50">
-                  <span className="flex items-center gap-1"><Users className="h-3 w-3" />{c.sent_count}/{c.recipient_count}</span>
+                  <span className="flex items-center gap-1">
+                    <Users className="h-3 w-3" />
+                    {c.sent_count}/{c.recipient_count}
+                  </span>
                   {c.skipped_count > 0 && <span>· {c.skipped_count} skipped</span>}
                   {c.scheduled_for && (
                     <span className="flex items-center gap-1">
@@ -398,7 +421,15 @@ function AnnouncementsPage() {
   );
 }
 
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
     <label className="flex items-center justify-between gap-3 cursor-pointer">
       <span className="text-sm text-emerald-100/80">{label}</span>
@@ -433,7 +464,9 @@ function StatusBadge({ status }: { status: string }) {
   const v = map[status] ?? map.draft;
   const Icon = v.icon;
   return (
-    <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[10px] uppercase tracking-wider ${v.c}`}>
+    <span
+      className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[10px] uppercase tracking-wider ${v.c}`}
+    >
       <Icon className={"h-3 w-3" + (status === "sending" ? " animate-spin" : "")} />
       {status}
     </span>

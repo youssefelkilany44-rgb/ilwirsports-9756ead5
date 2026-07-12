@@ -55,7 +55,9 @@ import { installManageSessionHydrationProbe } from "@/lib/debug/manage-session-l
 installManageSessionHydrationProbe("route:_tabs.sessions");
 
 export const Route = createFileRoute("/_tabs/sessions")({
-  validateSearch: (s: Record<string, unknown>): {
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): {
     highlight?: string;
     tab?: string;
     sub?: string;
@@ -88,9 +90,17 @@ export const Route = createFileRoute("/_tabs/sessions")({
   head: () => ({
     meta: [
       { title: "Sessions — ILWIR" },
-      { name: "description", content: "Discover nearby sports sessions, join open matches, and host your own games with verified players across football, futsal, padel and more." },
+      {
+        name: "description",
+        content:
+          "Discover nearby sports sessions, join open matches, and host your own games with verified players across football, futsal, padel and more.",
+      },
       { property: "og:title", content: "Sessions — ILWIR" },
-      { property: "og:description", content: "Find and join nearby sports sessions or host your own — football, futsal, padel and more, with verified players." },
+      {
+        property: "og:description",
+        content:
+          "Find and join nearby sports sessions or host your own — football, futsal, padel and more, with verified players.",
+      },
       { property: "og:url", content: "https://ilwirsports.app/sessions" },
     ],
     links: [{ rel: "canonical", href: "https://ilwirsports.app/sessions" }],
@@ -119,9 +129,7 @@ function SessionsErrorFallback({ error, reset }: { error: Error; reset: () => vo
         The screen hit an unexpected error. Your other tabs are still working — try again, or jump
         home.
       </p>
-      <pre className="max-w-full overflow-hidden text-[10px] text-mist/70">
-        {error.message}
-      </pre>
+      <pre className="max-w-full overflow-hidden text-[10px] text-mist/70">{error.message}</pre>
       <div className="flex gap-2">
         <button
           type="button"
@@ -271,12 +279,12 @@ function SessionsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters, fee, when, query, showMap]);
 
-
   // Mirror the sheet's distance display picks into the global distance store
   // so cards format their distance the same way.
   useEffect(() => {
     if (distancePrefs.unit !== filters.distanceUnit) distancePrefs.setUnit(filters.distanceUnit);
-    if (distancePrefs.precision !== filters.distancePrecision) distancePrefs.setPrecision(filters.distancePrecision);
+    if (distancePrefs.precision !== filters.distancePrecision)
+      distancePrefs.setPrecision(filters.distancePrecision);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters.distanceUnit, filters.distancePrecision]);
 
@@ -335,7 +343,10 @@ function SessionsPage() {
     error: nearbyError,
     refetch: refetchNearby,
   } = useInfiniteQuery({
-    queryKey: ["nearby-sessions", { sportId, fee, when, query: debouncedQuery, radiusKm, lat: geo.lat, lng: geo.lng }],
+    queryKey: [
+      "nearby-sessions",
+      { sportId, fee, when, query: debouncedQuery, radiusKm, lat: geo.lat, lng: geo.lng },
+    ],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) => {
       const { isAuthError } = await import("@/lib/query-client");
@@ -376,9 +387,10 @@ function SessionsPage() {
               lng: geo.lng,
             },
             cursor: pageParam,
-            error: err instanceof Error
-              ? { name: err.name, message: err.message, stack: err.stack }
-              : { value: String(err) },
+            error:
+              err instanceof Error
+                ? { name: err.name, message: err.message, stack: err.stack }
+                : { value: String(err) },
             at: new Date().toISOString(),
           });
         } catch {
@@ -391,7 +403,6 @@ function SessionsPage() {
     placeholderData: (prev) => prev,
     staleTime: 30_000,
   });
-
 
   // Grouped "my sessions" query — drives My Sessions tab.
   const fetchGrouped = useServerFn(listMySessionsGrouped);
@@ -427,20 +438,18 @@ function SessionsPage() {
     (async () => {
       const uid = await currentUserId();
       if (!uid || cancelled) return;
-      channel = supabase
-        .channel(`sessions-mine-host-${uid}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "sessions",
-            filter: `host_id=eq.${uid}`,
-          },
-          () => {
-            qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
-          },
-        );
+      channel = supabase.channel(`sessions-mine-host-${uid}`).on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "sessions",
+          filter: `host_id=eq.${uid}`,
+        },
+        () => {
+          qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
+        },
+      );
       safeSubscribe(channel);
     })();
     return () => {
@@ -473,9 +482,7 @@ function SessionsPage() {
     }
     // Trending sub-tab: sort by joined_count desc client-side.
     if (!isMineTab && subTab === "trending") {
-      sorted = [...sorted].sort(
-        (a, b) => (b.joined_count ?? 0) - (a.joined_count ?? 0),
-      );
+      sorted = [...sorted].sort((a, b) => (b.joined_count ?? 0) - (a.joined_count ?? 0));
     }
     return sorted;
   }, [data, skill, gender, visibility, barakah, liveOnly, sortMode, isMineTab, subTab]);
@@ -666,20 +673,22 @@ function SessionsPage() {
   }, [highlight, list.length]);
 
   const subOptions = isMineTab ? MINE_SUBS : NEARBY_SUBS;
-  const mineCounts = isMineTab && grouped
-    ? {
-        active: new Set([
-          ...(grouped.active ?? []),
-          ...(grouped.upcoming ?? []),
-          ...(grouped.invited ?? []),
-        ].filter((s: any) => s?.id).map((s: any) => s.id)).size,
-        hosting: (grouped.hosting ?? []).length,
-        history: new Set([
-          ...(grouped.completed ?? []),
-          ...(grouped.archived ?? []),
-        ].filter((s: any) => s?.id).map((s: any) => s.id)).size,
-      }
-    : null;
+  const mineCounts =
+    isMineTab && grouped
+      ? {
+          active: new Set(
+            [...(grouped.active ?? []), ...(grouped.upcoming ?? []), ...(grouped.invited ?? [])]
+              .filter((s: any) => s?.id)
+              .map((s: any) => s.id),
+          ).size,
+          hosting: (grouped.hosting ?? []).length,
+          history: new Set(
+            [...(grouped.completed ?? []), ...(grouped.archived ?? [])]
+              .filter((s: any) => s?.id)
+              .map((s: any) => s.id),
+          ).size,
+        }
+      : null;
 
   return (
     <div className="pb-[var(--bottom-nav-h)]">
@@ -698,7 +707,10 @@ function SessionsPage() {
         {/* Premium glass search + map button */}
         <div className="mt-5 flex items-center gap-2.5">
           <div className="group relative flex flex-1 items-center gap-2.5 rounded-full bg-[var(--surface-glass)] px-4 py-3 backdrop-blur-md hairline-soft transition-shadow duration-300 focus-within:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent),0_0_28px_-6px_color-mix(in_oklab,var(--emerald-glow)_45%,transparent)]">
-            <Search className="h-4 w-4 text-mist transition-colors group-focus-within:text-emerald-glow" aria-hidden="true" />
+            <Search
+              className="h-4 w-4 text-mist transition-colors group-focus-within:text-emerald-glow"
+              aria-hidden="true"
+            />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -719,12 +731,14 @@ function SessionsPage() {
           </div>
           <Link
             to="/sessions/map"
-            search={{
-              mode: isMineTab ? "hosting" : "discover",
-              sport: sportId ?? undefined,
-              when: when === "today" || when === "tomorrow" || when === "week" ? when : undefined,
-              radius: radiusKm,
-            } as any}
+            search={
+              {
+                mode: isMineTab ? "hosting" : "discover",
+                sport: sportId ?? undefined,
+                when: when === "today" || when === "tomorrow" || when === "week" ? when : undefined,
+                radius: radiusKm,
+              } as any
+            }
             aria-label={isMineTab ? "Open Discovery Map (hosting mode)" : "Open Discovery Map"}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl/85 backdrop-blur-md hairline-soft transition active:scale-[0.94] hover:text-emerald-glow hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
           >
@@ -738,11 +752,7 @@ function SessionsPage() {
             className="mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [scroll-snap-type:x_mandatory]"
             aria-label="Filter by sport"
           >
-            <SportChip
-              active={!sportId}
-              onClick={() => setSportId(null)}
-              label="All"
-            />
+            <SportChip active={!sportId} onClick={() => setSportId(null)} label="All" />
             {sports?.map((s: any) => (
               <SportChip
                 key={s.id}
@@ -769,10 +779,7 @@ function SessionsPage() {
           <div className="mt-3 flex gap-2" role="tablist" aria-label="Sub-tab">
             {subOptions.map((o) => {
               const active = subTab === o.value;
-              const count =
-                isMineTab && mineCounts
-                  ? (mineCounts as any)[o.value]
-                  : undefined;
+              const count = isMineTab && mineCounts ? (mineCounts as any)[o.value] : undefined;
               return (
                 <button
                   key={o.value}
@@ -820,9 +827,7 @@ function SessionsPage() {
               }`}
       </p>
 
-      {!isMineTab && !isLoading && (
-        <GoldenWeekTeaser sessions={displayList} />
-      )}
+      {!isMineTab && !isLoading && <GoldenWeekTeaser sessions={displayList} />}
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
@@ -837,7 +842,11 @@ function SessionsPage() {
           )}
           <SessionsList
             list={displayList}
-            rawCount={isMineTab ? displayList.length : (data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)}
+            rawCount={
+              isMineTab
+                ? displayList.length
+                : (data?.pages ?? []).reduce((n: number, p: any) => n + (p?.items?.length ?? 0), 0)
+            }
             genderFilter={isMineTab ? "any" : gender}
             onClearGender={() => setGender("any")}
             onResetFilters={() => setFilters(DEFAULT_FILTERS)}
@@ -848,11 +857,25 @@ function SessionsPage() {
             sentinelRef={sentinelRef}
             isFetchingNextPage={isMineTab ? false : isFetchingNextPage}
             hasNextPage={isMineTab ? false : !!hasNextPage}
-            serverFailed={!isMineTab && ((data?.pages ?? []).some((p: any) => p?.fallback === true) || nearbyIsError)}
-            serverError={!isMineTab && nearbyIsError ? (nearbyError instanceof Error ? nearbyError.message : String(nearbyError ?? "")) : null}
-            onRetry={!isMineTab ? () => { void refetchNearby(); } : undefined}
+            serverFailed={
+              !isMineTab &&
+              ((data?.pages ?? []).some((p: any) => p?.fallback === true) || nearbyIsError)
+            }
+            serverError={
+              !isMineTab && nearbyIsError
+                ? nearbyError instanceof Error
+                  ? nearbyError.message
+                  : String(nearbyError ?? "")
+                : null
+            }
+            onRetry={
+              !isMineTab
+                ? () => {
+                    void refetchNearby();
+                  }
+                : undefined
+            }
             emptyTab={isMineTab ? subTab : undefined}
-
           />
         </motion.div>
       </AnimatePresence>
@@ -908,13 +931,7 @@ function SportChip({
   );
 }
 
-function PillRow({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
+function PillRow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div
       className={cn(
@@ -998,14 +1015,10 @@ function SessionRow({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const startMs = s?.start_at ? new Date(s.start_at).getTime() : 0;
-  const endMs = s?.end_at
-    ? new Date(s.end_at).getTime()
-    : startMs + 3 * 60 * 60 * 1000;
+  const endMs = s?.end_at ? new Date(s.end_at).getTime() : startMs + 3 * 60 * 60 * 1000;
   const isCancelled = s?.status === "cancelled";
   const isPast =
-    isCancelled ||
-    s?.status === "completed" ||
-    (mounted && endMs > 0 && Date.now() > endMs);
+    isCancelled || s?.status === "completed" || (mounted && endMs > 0 && Date.now() > endMs);
 
   // Readable start/end strings shown on History rows (for both users + hosts).
   // Same calendar day: "Mon, 12 May · 18:00 – 19:30"
@@ -1014,7 +1027,6 @@ function SessionRow({
     () => (startMs ? formatSessionRange(s.start_at, s.end_at) : null),
     [startMs, s?.start_at, s?.end_at],
   );
-
 
   return (
     <div
@@ -1090,7 +1102,6 @@ function SessionsList({
   onRetry?: () => void;
   emptyTab?: string;
 }) {
-
   const parentRef = useRef<HTMLDivElement | null>(null);
   const lapsed = useIsAuthLapsed();
   const meId = useUserId();
@@ -1120,7 +1131,8 @@ function SessionsList({
 
   const rowVirtualizer = useVirtualizer({
     count: list.length,
-    getScrollElement: () => (typeof window !== "undefined" ? (document.scrollingElement as HTMLElement) : null),
+    getScrollElement: () =>
+      typeof window !== "undefined" ? (document.scrollingElement as HTMLElement) : null,
     estimateSize: () => 240, // px — typical PremiumSessionCard incl. spacing
     overscan: 6,
     measureElement: (el) => el.getBoundingClientRect().height,
@@ -1141,8 +1153,8 @@ function SessionsList({
   }
   if (isLoading && list.length === 0) {
     return (
-        <section
-          className="mt-6 space-y-3 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
+      <section
+        className="mt-6 space-y-3 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
         aria-busy="true"
         aria-label="Loading sessions"
       >
@@ -1193,7 +1205,10 @@ function SessionsList({
     if (rawCount > 0 && genderFilter !== "any") {
       const label = genderFilter === "male" ? "Men only" : "Women only";
       return (
-        <section className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]" data-testid="sessions-empty-filtered">
+        <section
+          className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
+          data-testid="sessions-empty-filtered"
+        >
           <EmptyState
             icon={FilterIcon}
             title={`No matches for ${label}`}
@@ -1213,7 +1228,10 @@ function SessionsList({
     }
     if (rawCount > 0 && activeAdvanced > 0) {
       return (
-        <section className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]" data-testid="sessions-empty-filtered">
+        <section
+          className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
+          data-testid="sessions-empty-filtered"
+        >
           <EmptyState
             icon={FilterIcon}
             title="No sessions match your filters"
@@ -1232,18 +1250,42 @@ function SessionsList({
       );
     }
     const tabCopy: Record<string, { title: string; description: string; cta?: string }> = {
-      active: { title: "No sessions happening right now", description: "Sessions you're playing in will appear here as they go live." },
+      active: {
+        title: "No sessions happening right now",
+        description: "Sessions you're playing in will appear here as they go live.",
+      },
       upcoming: { title: "No upcoming sessions", description: "Join or host one to see it here." },
-      hosting: { title: "Bring athletes together.", description: "You haven’t hosted a session yet.", cta: "Host Session" },
-      history: { title: "Your history is empty", description: "Completed and past sessions will live here." },
-      invited: { title: "No invites waiting", description: "Direct invites from hosts will land here." },
-      pending: { title: "No pending requests", description: "Requests to join private sessions will appear here while awaiting approval." },
-      completed: { title: "No completed sessions yet", description: "Finished sessions will be archived here." },
+      hosting: {
+        title: "Bring athletes together.",
+        description: "You haven’t hosted a session yet.",
+        cta: "Host Session",
+      },
+      history: {
+        title: "Your history is empty",
+        description: "Completed and past sessions will live here.",
+      },
+      invited: {
+        title: "No invites waiting",
+        description: "Direct invites from hosts will land here.",
+      },
+      pending: {
+        title: "No pending requests",
+        description: "Requests to join private sessions will appear here while awaiting approval.",
+      },
+      completed: {
+        title: "No completed sessions yet",
+        description: "Finished sessions will be archived here.",
+      },
       archived: { title: "Nothing archived", description: "Cancelled sessions will appear here." },
     };
-    const copy = emptyTab && tabCopy[emptyTab]
-      ? tabCopy[emptyTab]
-      : { title: "No sessions in your area yet", description: "Be the first to host. Share a pitch, set a vibe, bring barakah.", cta: undefined as string | undefined };
+    const copy =
+      emptyTab && tabCopy[emptyTab]
+        ? tabCopy[emptyTab]
+        : {
+            title: "No sessions in your area yet",
+            description: "Be the first to host. Share a pitch, set a vibe, bring barakah.",
+            cta: undefined as string | undefined,
+          };
     const ctaLabel = copy.cta ?? "Host a session";
     const isHostingEmpty = emptyTab === "hosting";
     return (
@@ -1274,7 +1316,10 @@ function SessionsList({
   const totalSize = rowVirtualizer.getTotalSize();
 
   return (
-    <section className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]" aria-label={`${list.length} sessions`}>
+    <section
+      className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
+      aria-label={`${list.length} sessions`}
+    >
       <div ref={parentRef} className="relative" style={{ height: totalSize }}>
         {items.map((vi) => {
           const s = list[vi.index];
@@ -1325,7 +1370,11 @@ function HistoryTruncatedBanner({ days }: { days: number }) {
   useEffect(() => {
     try {
       import("@/lib/analytics").then(({ track }) =>
-        track("upgrade_banner_impression", { surface: "sessions_history", perk: "history.full", days }),
+        track("upgrade_banner_impression", {
+          surface: "sessions_history",
+          perk: "history.full",
+          days,
+        }),
       );
     } catch {}
   }, [days]);
@@ -1334,16 +1383,18 @@ function HistoryTruncatedBanner({ days }: { days: number }) {
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
         Last {days} days only
       </p>
-      <p className="mt-1 text-xs text-mist">
-        Upgrade to keep every session, forever — no cutoff.
-      </p>
+      <p className="mt-1 text-xs text-mist">Upgrade to keep every session, forever — no cutoff.</p>
       <Link
         to="/membership"
         hash="pro"
         onClick={() => {
           try {
             import("@/lib/analytics").then(({ track }) =>
-              track("upgrade_banner_click", { surface: "sessions_history", perk: "history.full", target_tier: "pro" }),
+              track("upgrade_banner_click", {
+                surface: "sessions_history",
+                perk: "history.full",
+                target_tier: "pro",
+              }),
             );
           } catch {}
         }}

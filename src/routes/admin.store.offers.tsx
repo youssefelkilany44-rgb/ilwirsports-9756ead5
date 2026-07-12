@@ -41,9 +41,8 @@ function AdminOffersPage() {
       <div>
         <h1 className="font-display text-2xl font-bold">AOV boosters</h1>
         <p className="mt-1 text-sm text-mist">
-          Gift with purchase (or Barakah contribution), volume tiers, and the
-          sitewide promo banner. All discounts are computed on the server —
-          the storefront only mirrors the display.
+          Gift with purchase (or Barakah contribution), volume tiers, and the sitewide promo banner.
+          All discounts are computed on the server — the storefront only mirrors the display.
         </p>
       </div>
 
@@ -55,15 +54,9 @@ function AdminOffersPage() {
         onChanged={() => list.refetch()}
       />
 
-      <TiersSection
-        tiers={list.data?.tiers ?? []}
-        onChanged={() => list.refetch()}
-      />
+      <TiersSection tiers={list.data?.tiers ?? []} onChanged={() => list.refetch()} />
 
-      <BannerSection
-        banners={list.data?.banners ?? []}
-        onChanged={() => list.refetch()}
-      />
+      <BannerSection banners={list.data?.banners ?? []} onChanged={() => list.refetch()} />
     </div>
   );
 }
@@ -78,7 +71,9 @@ function PerformanceCard({ data, loading }: { data: any; loading: boolean }) {
   }
   return (
     <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
-      <h2 className="font-display text-lg font-bold">Real performance · last {data.window_days}d</h2>
+      <h2 className="font-display text-lg font-bold">
+        Real performance · last {data.window_days}d
+      </h2>
       <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Metric label="Orders" value={String(data.orders)} />
         <Metric label="Revenue" value={formatMoney(data.revenue_cents)} />
@@ -138,8 +133,12 @@ function PerformanceCard({ data, loading }: { data: any; loading: boolean }) {
                     <td className="p-1 text-right font-mono">{b.clicks}</td>
                     <td className="p-1 text-right font-mono">{(b.ctr * 100).toFixed(1)}%</td>
                     <td className="p-1 text-right font-mono">{b.orders_in_window}</td>
-                    <td className="p-1 text-right font-mono">{formatMoney(b.aov_in_window_cents)}</td>
-                    <td className={`p-1 text-right font-mono ${b.aov_lift_vs_baseline > 0 ? "text-emerald-300" : "text-mist"}`}>
+                    <td className="p-1 text-right font-mono">
+                      {formatMoney(b.aov_in_window_cents)}
+                    </td>
+                    <td
+                      className={`p-1 text-right font-mono ${b.aov_lift_vs_baseline > 0 ? "text-emerald-300" : "text-mist"}`}
+                    >
                       {(b.aov_lift_vs_baseline * 100).toFixed(1)}%
                     </td>
                   </tr>
@@ -151,8 +150,6 @@ function PerformanceCard({ data, loading }: { data: any; loading: boolean }) {
       )}
 
       <EvaluationsTable />
-
-
     </div>
   );
 }
@@ -186,8 +183,8 @@ function GwpSection({
 
   const saveMut = useMutation({
     mutationFn: async () => {
-      const rotation = (form.gift_variant_rotation ?? []).filter(
-        (v: string) => /^[0-9a-f-]{36}$/i.test(v),
+      const rotation = (form.gift_variant_rotation ?? []).filter((v: string) =>
+        /^[0-9a-f-]{36}$/i.test(v),
       );
       const payload: any = {
         id: form.id || undefined,
@@ -196,7 +193,7 @@ function GwpSection({
         reward_type: form.reward_type,
         threshold_cents: Number(form.threshold_cents),
         currency: form.currency,
-        gift_product_id: form.reward_type === "product" ? (form.gift_product_id || null) : null,
+        gift_product_id: form.reward_type === "product" ? form.gift_product_id || null : null,
         gift_variant_id:
           form.reward_type === "product" && form.gift_variant_id ? form.gift_variant_id : null,
         gift_variant_rotation: form.reward_type === "product" ? rotation : [],
@@ -220,7 +217,10 @@ function GwpSection({
   const variantsQ = useQuery({
     queryKey: ["gift-variants", form.gift_product_id],
     queryFn: () => listVariants({ data: { product_id: form.gift_product_id } }),
-    enabled: form.reward_type === "product" && !!form.gift_product_id && /^[0-9a-f-]{36}$/i.test(form.gift_product_id),
+    enabled:
+      form.reward_type === "product" &&
+      !!form.gift_product_id &&
+      /^[0-9a-f-]{36}$/i.test(form.gift_product_id),
     staleTime: 30_000,
   });
   const variants: any[] = variantsQ.data?.variants ?? [];
@@ -266,7 +266,10 @@ function GwpSection({
           />
         </Field>
         <Field label="Currency">
-          <Input value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} />
+          <Input
+            value={form.currency}
+            onChange={(e) => setForm({ ...form, currency: e.target.value })}
+          />
         </Field>
 
         {form.reward_type === "product" ? (
@@ -288,7 +291,8 @@ function GwpSection({
                 <option value="">Auto — cheapest in-stock variant</option>
                 {variants.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {[v.size, v.color].filter(Boolean).join(" / ") || v.id.slice(0, 8)} · stock {v.stock}
+                    {[v.size, v.color].filter(Boolean).join(" / ") || v.id.slice(0, 8)} · stock{" "}
+                    {v.stock}
                   </option>
                 ))}
               </select>
@@ -306,7 +310,8 @@ function GwpSection({
               >
                 {variants.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {[v.size, v.color].filter(Boolean).join(" / ") || v.id.slice(0, 8)} · stock {v.stock}
+                    {[v.size, v.color].filter(Boolean).join(" / ") || v.id.slice(0, 8)} · stock{" "}
+                    {v.stock}
                   </option>
                 ))}
               </select>
@@ -318,7 +323,6 @@ function GwpSection({
               orderIdSeedHint={form.id ?? ""}
             />
           </>
-
         ) : (
           <Field label="Barakah contribution (cents)">
             <Input
@@ -410,11 +414,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function TiersSection({ tiers, onChanged }: { tiers: any[]; onChanged: () => void }) {
   const save = useServerFn(upsertVolumeTier);
   const del = useServerFn(deleteVolumeTier);
-  const [draft, setDraft] = useState<{ product_id: string; min_qty: number; discount_pct: number }>({
-    product_id: "",
-    min_qty: 2,
-    discount_pct: 5,
-  });
+  const [draft, setDraft] = useState<{ product_id: string; min_qty: number; discount_pct: number }>(
+    {
+      product_id: "",
+      min_qty: 2,
+      discount_pct: 5,
+    },
+  );
 
   const saveMut = useMutation({
     mutationFn: () =>
@@ -442,9 +448,9 @@ function TiersSection({ tiers, onChanged }: { tiers: any[]; onChanged: () => voi
     <section className="rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
       <h2 className="font-display text-lg font-bold">Volume tiers</h2>
       <p className="mt-1 text-xs text-mist">
-        Leave Product ID blank for a store-wide tier that applies to overall
-        quantity across the cart. Per-product tiers take priority on their
-        product; store-wide tiers apply to the remaining lines.
+        Leave Product ID blank for a store-wide tier that applies to overall quantity across the
+        cart. Per-product tiers take priority on their product; store-wide tiers apply to the
+        remaining lines.
       </p>
 
       <div className="mt-4 space-y-2">
@@ -458,7 +464,9 @@ function TiersSection({ tiers, onChanged }: { tiers: any[]; onChanged: () => voi
               Buy {t.min_qty}+ · save {t.discount_pct}%
             </span>
             <div className="flex items-center gap-2">
-              <span className={`text-[10px] uppercase ${t.active ? "text-emerald-300" : "text-mist"}`}>
+              <span
+                className={`text-[10px] uppercase ${t.active ? "text-emerald-300" : "text-mist"}`}
+              >
                 {t.active ? "Active" : "Off"}
               </span>
               <Button size="sm" variant="outline" onClick={() => delMut.mutate(t.id)}>
@@ -467,9 +475,7 @@ function TiersSection({ tiers, onChanged }: { tiers: any[]; onChanged: () => voi
             </div>
           </div>
         ))}
-        {tiers.length === 0 && (
-          <p className="text-xs text-mist">No tiers yet — add one below.</p>
-        )}
+        {tiers.length === 0 && <p className="text-xs text-mist">No tiers yet — add one below.</p>}
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-4">
@@ -563,16 +569,28 @@ function BannerSection({ banners, onChanged }: { banners: any[]; onChanged: () =
 
       <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
         <Field label="Headline">
-          <Input value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} />
+          <Input
+            value={form.headline}
+            onChange={(e) => setForm({ ...form, headline: e.target.value })}
+          />
         </Field>
         <Field label="Subtext">
-          <Input value={form.subtext ?? ""} onChange={(e) => setForm({ ...form, subtext: e.target.value })} />
+          <Input
+            value={form.subtext ?? ""}
+            onChange={(e) => setForm({ ...form, subtext: e.target.value })}
+          />
         </Field>
         <Field label="Link URL (optional)">
-          <Input value={form.link_url ?? ""} onChange={(e) => setForm({ ...form, link_url: e.target.value })} />
+          <Input
+            value={form.link_url ?? ""}
+            onChange={(e) => setForm({ ...form, link_url: e.target.value })}
+          />
         </Field>
         <Field label="Link label">
-          <Input value={form.link_label ?? ""} onChange={(e) => setForm({ ...form, link_label: e.target.value })} />
+          <Input
+            value={form.link_label ?? ""}
+            onChange={(e) => setForm({ ...form, link_label: e.target.value })}
+          />
         </Field>
         <Field label="Starts at">
           <Input
@@ -602,7 +620,10 @@ function BannerSection({ banners, onChanged }: { banners: any[]; onChanged: () =
         <Field label="Options">
           <div className="flex items-center gap-4">
             <label className="flex items-center gap-2 text-sm">
-              <Switch checked={!!form.active} onCheckedChange={(v) => setForm({ ...form, active: !!v })} />
+              <Switch
+                checked={!!form.active}
+                onCheckedChange={(v) => setForm({ ...form, active: !!v })}
+              />
               Active
             </label>
             <label className="flex items-center gap-2 text-sm">
@@ -618,7 +639,11 @@ function BannerSection({ banners, onChanged }: { banners: any[]; onChanged: () =
 
       <div className="mt-4 flex items-center justify-end gap-2">
         {form.id && (
-          <Button variant="outline" onClick={() => delMut.mutate(form.id)} disabled={delMut.isPending}>
+          <Button
+            variant="outline"
+            onClick={() => delMut.mutate(form.id)}
+            disabled={delMut.isPending}
+          >
             Delete
           </Button>
         )}
@@ -739,10 +764,14 @@ function EvaluationsTable() {
       className={`p-1 text-${align} cursor-pointer select-none hover:text-pearl`}
       onClick={() => {
         if (sortKey === key) setSortDir(sortDir === "asc" ? "desc" : "asc");
-        else { setSortKey(key); setSortDir("desc"); }
+        else {
+          setSortKey(key);
+          setSortDir("desc");
+        }
       }}
     >
-      {label}{sortKey === key ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
+      {label}
+      {sortKey === key ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
     </th>
   );
 
@@ -752,8 +781,16 @@ function EvaluationsTable() {
         Offer evaluations (audit) — {rows.length} loaded{nextCursor ? " · more available" : ""}
       </p>
       <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-5">
-        <Input placeholder="Offer id contains…" value={offerId} onChange={(e) => setOfferId(e.target.value)} />
-        <Input placeholder="Order id contains…" value={orderId} onChange={(e) => setOrderId(e.target.value)} />
+        <Input
+          placeholder="Offer id contains…"
+          value={offerId}
+          onChange={(e) => setOfferId(e.target.value)}
+        />
+        <Input
+          placeholder="Order id contains…"
+          value={orderId}
+          onChange={(e) => setOrderId(e.target.value)}
+        />
         <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         <select
@@ -790,12 +827,20 @@ function EvaluationsTable() {
                 <td className="p-1 text-center">{e.gwp_reached ? "✓" : "—"}</td>
                 <td className="p-1 text-right font-mono">{formatMoney(e.barakah_cents)}</td>
                 <td className="p-1 text-right font-mono">{formatMoney(e.volume_discount_cents)}</td>
-                <td className="p-1 font-mono text-[10px] text-mist">{e.gwp_gift_variant_id ? e.gwp_gift_variant_id.slice(0, 8) : "—"}</td>
-                <td className="p-1 font-mono text-[10px] text-mist">{e.order_id ? e.order_id.slice(0, 8) : "—"}</td>
+                <td className="p-1 font-mono text-[10px] text-mist">
+                  {e.gwp_gift_variant_id ? e.gwp_gift_variant_id.slice(0, 8) : "—"}
+                </td>
+                <td className="p-1 font-mono text-[10px] text-mist">
+                  {e.order_id ? e.order_id.slice(0, 8) : "—"}
+                </td>
               </tr>
             ))}
             {rows.length === 0 && !loading && (
-              <tr><td colSpan={8} className="p-3 text-center text-mist">No rows match the filters.</td></tr>
+              <tr>
+                <td colSpan={8} className="p-3 text-center text-mist">
+                  No rows match the filters.
+                </td>
+              </tr>
             )}
           </tbody>
         </table>
@@ -817,7 +862,6 @@ function EvaluationsTable() {
 }
 
 function GiftStockWarning({
-
   variants,
   pinnedId,
   rotation,
@@ -879,4 +923,3 @@ function GiftStockWarning({
     </div>
   );
 }
-

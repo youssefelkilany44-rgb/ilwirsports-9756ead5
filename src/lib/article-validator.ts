@@ -50,10 +50,7 @@ const GENERIC_TEMPLATE_PATTERNS: RegExp[] = [
 const INTERNAL_LINK_RE =
   /\]\((\/(?:club|session|sports|country|blog)\/[^)\s]+)\)|href=["'](\/(?:club|session|sports|country|blog)\/[^"'\s]+)["']/gi;
 
-export function validateGroundedDraft(
-  draft: DraftLike,
-  ctx: ValidatorContext,
-): ValidationResult {
+export function validateGroundedDraft(draft: DraftLike, ctx: ValidatorContext): ValidationResult {
   const errors: string[] = [];
   const body = (draft.body_md ?? "").toString();
   const bodyLc = body.toLowerCase();
@@ -62,15 +59,11 @@ export function validateGroundedDraft(
   if (!ctx.city) errors.push("missing_city");
   if (!ctx.country_code) errors.push("missing_country");
   if (!SPORTS.some((s) => s.slug === ctx.sport)) errors.push("unknown_sport");
-  if (!ctx.realSessions || ctx.realSessions.length < 1)
-    errors.push("no_real_sessions");
-  if (!ctx.realClubs || ctx.realClubs.length < 1)
-    errors.push("no_real_clubs");
+  if (!ctx.realSessions || ctx.realSessions.length < 1) errors.push("no_real_sessions");
+  if (!ctx.realClubs || ctx.realClubs.length < 1) errors.push("no_real_clubs");
 
   // 2. Body grounded in real entities
-  const clubHit = ctx.realClubs.some(
-    (c) => c.name && bodyLc.includes(c.name.toLowerCase()),
-  );
+  const clubHit = ctx.realClubs.some((c) => c.name && bodyLc.includes(c.name.toLowerCase()));
   if (!clubHit) errors.push("body_missing_real_club_name");
 
   const sessionHit = ctx.realSessions.some(
@@ -85,10 +78,8 @@ export function validateGroundedDraft(
   // 4. FAQ — ≥3 Q/A pairs
   const faq = draft.faq;
   const faqCount = Array.isArray(faq)
-    ? faq.filter(
-        (f: any) =>
-          f && typeof f.question === "string" && typeof f.answer === "string",
-      ).length
+    ? faq.filter((f: any) => f && typeof f.question === "string" && typeof f.answer === "string")
+        .length
     : 0;
   if (faqCount < 3) errors.push("insufficient_faq");
 

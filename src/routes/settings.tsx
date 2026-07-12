@@ -1,8 +1,20 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import {
-  ArrowLeft, LogOut, ShieldCheck, FileText, Sparkles,
-  User, Trophy, Moon, Bell, Lock, LifeBuoy, ShieldAlert, Crown } from "lucide-react";
+  ArrowLeft,
+  LogOut,
+  ShieldCheck,
+  FileText,
+  Sparkles,
+  User,
+  Trophy,
+  Moon,
+  Bell,
+  Lock,
+  LifeBuoy,
+  ShieldAlert,
+  Crown,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
@@ -22,7 +34,8 @@ import { BackButton } from "@/components/navigation/BackButton";
 export const Route = createFileRoute("/settings")({
   beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Settings — ILWIR" }] }),
-  component: SettingsPage });
+  component: SettingsPage,
+});
 
 function SettingsPage() {
   const navigate = useNavigate();
@@ -53,7 +66,8 @@ function SettingsPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
+        }}
       />
 
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
@@ -71,7 +85,9 @@ function SettingsPage() {
         <section className="mt-5 rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl">
           <header className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-gold" />
-            <h2 className="font-display text-sm font-bold text-pearl">{t("settings.section.account")}</h2>
+            <h2 className="font-display text-sm font-bold text-pearl">
+              {t("settings.section.account")}
+            </h2>
           </header>
           <p className="mt-2 truncate text-[12px] text-mist">
             {t("settings.signedInAs")} <span className="text-pearl">{user?.email ?? "—"}</span>
@@ -80,12 +96,14 @@ function SettingsPage() {
 
         <SettingsSearch />
 
-
-
         {/* Premium ecosystem groups — each links to its own category page */}
         <SettingsGroup title={t("settings.section.account")} icon={User}>
           <SettingsRow icon={User} label={t("settings.section.account")} to="/settings/account" />
-          <SettingsRow icon={Trophy} label={t("settings.section.sportsIdentity")} to="/settings/sports" />
+          <SettingsRow
+            icon={Trophy}
+            label={t("settings.section.sportsIdentity")}
+            to="/settings/sports"
+          />
           {membershipEntry.enabled && (
             <SettingsRow icon={Crown} label={membershipEntry.label} to={membershipEntry.to} />
           )}
@@ -93,11 +111,19 @@ function SettingsPage() {
 
         <SettingsGroup title={t("settings.section.barakah")} icon={Moon}>
           <SettingsRow icon={Moon} label={t("settings.section.barakah")} to="/settings/barakah" />
-          <SettingsRow icon={Bell} label={t("settings.section.notifications")} to="/settings/notifications" />
+          <SettingsRow
+            icon={Bell}
+            label={t("settings.section.notifications")}
+            to="/settings/notifications"
+          />
         </SettingsGroup>
 
         <SettingsGroup title={t("settings.section.privacy")} icon={ShieldAlert}>
-          <SettingsRow icon={ShieldAlert} label={t("settings.section.privacy")} to="/settings/privacy" />
+          <SettingsRow
+            icon={ShieldAlert}
+            label={t("settings.section.privacy")}
+            to="/settings/privacy"
+          />
           <SettingsRow icon={Lock} label={t("settings.section.data")} to="/settings/data" />
         </SettingsGroup>
 
@@ -113,7 +139,11 @@ function SettingsPage() {
 
         {/* Support & legal */}
         <SettingsGroup title={t("settings.section.support")} icon={LifeBuoy}>
-          <SettingsRow icon={LifeBuoy} label={t("settings.section.support")} to="/settings/support" />
+          <SettingsRow
+            icon={LifeBuoy}
+            label={t("settings.section.support")}
+            to="/settings/support"
+          />
           <SettingsRow icon={ShieldCheck} label={t("settings.row.privacyPolicy")} to="/privacy" />
           <SettingsRow icon={FileText} label={t("settings.row.terms")} to="/terms" />
         </SettingsGroup>

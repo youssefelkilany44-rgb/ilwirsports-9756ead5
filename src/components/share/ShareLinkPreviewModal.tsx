@@ -147,9 +147,7 @@ export function ShareLinkPreviewModal({
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <h3 className="font-display text-lg font-bold">{title}</h3>
-            {description ? (
-              <p className="mt-1 text-xs text-white/60">{description}</p>
-            ) : null}
+            {description ? <p className="mt-1 text-xs text-white/60">{description}</p> : null}
           </div>
           <button
             onClick={onClose}
@@ -161,9 +159,7 @@ export function ShareLinkPreviewModal({
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-black/40 p-3">
-          <p className="text-[10px] uppercase tracking-wider text-white/40">
-            Canonical URL
-          </p>
+          <p className="text-[10px] uppercase tracking-wider text-white/40">Canonical URL</p>
           <p className="mt-1 break-all font-mono text-sm text-white">{canonical}</p>
         </div>
 
@@ -218,9 +214,7 @@ export function ShareLinkPreviewModal({
               aria-live="assertive"
               className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-xs text-rose-200"
             >
-              <span className="mt-0.5 shrink-0 text-rose-300">
-                {FailIcon(validation.kind)}
-              </span>
+              <span className="mt-0.5 shrink-0 text-rose-300">{FailIcon(validation.kind)}</span>
               <div>
                 <p className="font-semibold">
                   {failTitle(validation.kind)}

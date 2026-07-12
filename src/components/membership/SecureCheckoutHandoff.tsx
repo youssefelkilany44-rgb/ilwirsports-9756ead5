@@ -39,17 +39,12 @@ export function SecureCheckoutHandoff({
           <ShieldCheck className="size-7 text-emerald-glow" aria-hidden />
         </div>
 
-        <p className="text-[10px] uppercase tracking-[0.32em] text-emerald-glow">
-          Secure handoff
-        </p>
-        <h2 className="font-display mt-2 text-xl font-bold text-pearl">
-          Opening secure checkout…
-        </h2>
+        <p className="text-[10px] uppercase tracking-[0.32em] text-emerald-glow">Secure handoff</p>
+        <h2 className="font-display mt-2 text-xl font-bold text-pearl">Opening secure checkout…</h2>
         <p className="mt-2 text-[12px] leading-relaxed text-mist">
           Continuing your <span className="text-amber-200 font-semibold">{tierLabel}</span>{" "}
-          <span className="text-pearl/80">({cycleLabel})</span> subscription on
-          our PCI-compliant payment partner. You'll return to ILWIR the moment
-          it's done.
+          <span className="text-pearl/80">({cycleLabel})</span> subscription on our PCI-compliant
+          payment partner. You'll return to ILWIR the moment it's done.
         </p>
 
         <div className="mx-auto mt-5 inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/30 bg-emerald-glow/[0.06] px-3 py-1 text-[10px] text-emerald-glow">

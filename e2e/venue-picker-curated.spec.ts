@@ -16,19 +16,23 @@ async function gotoOrSkip(page: Page, path: string) {
 }
 
 test.describe("Venue picker — curated discovery", () => {
-  test("opens picker and renders curated sections or an explicit empty state", async ({
-    page,
-  }) => {
+  test("opens picker and renders curated sections or an explicit empty state", async ({ page }) => {
     await gotoOrSkip(page, "/sessions/new");
 
     // Pick the first available sport so sportId is set.
-    const sportChip = page.getByRole("button", { name: /football|badminton|basketball|tennis|futsal|cricket|pickleball/i }).first();
+    const sportChip = page
+      .getByRole("button", {
+        name: /football|badminton|basketball|tennis|futsal|cricket|pickleball/i,
+      })
+      .first();
     if (await sportChip.count()) {
       await sportChip.click().catch(() => {});
     }
 
     // Open the venue picker.
-    const venueTrigger = page.getByRole("button", { name: /pick a .* venue|pick a venue|selected venue/i }).first();
+    const venueTrigger = page
+      .getByRole("button", { name: /pick a .* venue|pick a venue|selected venue/i })
+      .first();
     await expect(venueTrigger, "Venue trigger should render").toBeVisible({ timeout: 10_000 });
     await venueTrigger.click();
 
@@ -36,8 +40,12 @@ test.describe("Venue picker — curated discovery", () => {
     await expect(sheet).toBeVisible({ timeout: 5_000 });
 
     // Wait for either a curated section header OR the explicit empty/error state.
-    const curated = sheet.getByText(/nearby|featured|popular|host favourites|recents|from the world/i);
-    const empty = sheet.getByText(/no venues|nothing matches|couldn't find|start typing|looking for venues/i);
+    const curated = sheet.getByText(
+      /nearby|featured|popular|host favourites|recents|from the world/i,
+    );
+    const empty = sheet.getByText(
+      /no venues|nothing matches|couldn't find|start typing|looking for venues/i,
+    );
 
     await expect(curated.or(empty).first()).toBeVisible({ timeout: 15_000 });
 

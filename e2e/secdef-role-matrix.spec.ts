@@ -13,8 +13,7 @@ import { createClient } from "@supabase/supabase-js";
 const URL = process.env.E2E_SUPABASE_URL!;
 const ANON = process.env.E2E_SUPABASE_ANON_KEY!;
 const SERVICE = process.env.E2E_SUPABASE_SERVICE_ROLE_KEY!;
-const SESSION_ID =
-  process.env.E2E_TEST_SESSION_ID ?? "00000000-0000-0000-0000-000000000000";
+const SESSION_ID = process.env.E2E_TEST_SESSION_ID ?? "00000000-0000-0000-0000-000000000000";
 
 const need = (k: string) => {
   if (!process.env[k]) test.skip(true, `missing ${k}`);
@@ -59,33 +58,20 @@ test.describe("SECDEF role matrix", () => {
   });
 
   test("member is denied host-only ops with friendly message", async () => {
-    const c = await signedClient(
-      process.env.E2E_MEMBER_EMAIL!,
-      process.env.E2E_MEMBER_PASSWORD!,
-    );
-    const hostOnly = [
-      "host_lock_chat",
-      "host_end_chat",
-      "host_unlock_chat",
-      "host_revoke_qr",
-    ];
+    const c = await signedClient(process.env.E2E_MEMBER_EMAIL!, process.env.E2E_MEMBER_PASSWORD!);
+    const hostOnly = ["host_lock_chat", "host_end_chat", "host_unlock_chat", "host_revoke_qr"];
     for (const fn of hostOnly) {
       const { error } = await c.rpc(fn as any, { p_session_id: SESSION_ID });
       expect(error, `${fn} should deny member`).toBeTruthy();
       expect(
-        /only host|only the host|not allowed|not authorized/i.test(
-          error?.message ?? "",
-        ),
+        /only host|only the host|not allowed|not authorized/i.test(error?.message ?? ""),
         `${fn} denial should be friendly, got: ${error?.message}`,
       ).toBe(true);
     }
   });
 
   test("host can call host-only ops on own session", async () => {
-    const c = await signedClient(
-      process.env.E2E_HOST_EMAIL!,
-      process.env.E2E_HOST_PASSWORD!,
-    );
+    const c = await signedClient(process.env.E2E_HOST_EMAIL!, process.env.E2E_HOST_PASSWORD!);
     const { error } = await c.rpc("host_lock_chat" as any, {
       p_session_id: SESSION_ID,
     });
@@ -100,10 +86,7 @@ test.describe("SECDEF role matrix", () => {
   });
 
   test("authenticated cannot call service-role-only ops", async () => {
-    const c = await signedClient(
-      process.env.E2E_MEMBER_EMAIL!,
-      process.env.E2E_MEMBER_PASSWORD!,
-    );
+    const c = await signedClient(process.env.E2E_MEMBER_EMAIL!, process.env.E2E_MEMBER_PASSWORD!);
     for (const fn of [
       "admin_broadcast_notification",
       "deploy_store_live",
@@ -113,9 +96,7 @@ test.describe("SECDEF role matrix", () => {
       const { error } = await c.rpc(fn as any, {} as any);
       expect(error, `${fn} should deny authenticated`).toBeTruthy();
       expect(
-        /permission denied|not allowed|admin access required/i.test(
-          error?.message ?? "",
-        ),
+        /permission denied|not allowed|admin access required/i.test(error?.message ?? ""),
       ).toBe(true);
     }
   });

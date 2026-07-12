@@ -2,16 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  CheckCircle2,
-  XCircle,
-  Loader2,
-  Play,
-  RotateCcw,
-  Trash2,
-  UserPlus,
-  X,
-} from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, Play, RotateCcw, Trash2, UserPlus, X } from "lucide-react";
 
 export const Route = createFileRoute("/admin/permissions-test")({
   head: () => ({ meta: [{ title: "Permissions Self-Test · ILWIR" }] }),
@@ -70,8 +61,7 @@ function saveHistory(h: HistoryEntry[]) {
 }
 
 function makeSecondaryClient(): SupabaseClient {
-  const url =
-    (import.meta as any).env.VITE_SUPABASE_URL ?? (process as any).env?.SUPABASE_URL;
+  const url = (import.meta as any).env.VITE_SUPABASE_URL ?? (process as any).env?.SUPABASE_URL;
   const key =
     (import.meta as any).env.VITE_SUPABASE_PUBLISHABLE_KEY ??
     (process as any).env?.SUPABASE_PUBLISHABLE_KEY;
@@ -80,11 +70,7 @@ function makeSecondaryClient(): SupabaseClient {
   });
 }
 
-async function runStep(
-  key: StepKey,
-  client: SupabaseClient,
-  uid: string,
-): Promise<StepResult> {
+async function runStep(key: StepKey, client: SupabaseClient, uid: string): Promise<StepResult> {
   const label = STEPS.find((s) => s.key === key)!.label;
   try {
     switch (key) {
@@ -220,10 +206,7 @@ function PermissionsTestPage() {
       slot === "A" ? setIdentityA(null) : setIdentityB(null);
       return;
     }
-    const { data: r } = await client
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", data.user.id);
+    const { data: r } = await client.from("user_roles").select("role").eq("user_id", data.user.id);
     const id: Identity = {
       email: data.user.email ?? "",
       uid: data.user.id,
@@ -298,10 +281,16 @@ function PermissionsTestPage() {
     const entry: HistoryEntry = {
       ts: Date.now(),
       A: identityA
-        ? { id: identityA, results: STEPS.map((s) => resultsA[s.key]).filter(Boolean) as StepResult[] }
+        ? {
+            id: identityA,
+            results: STEPS.map((s) => resultsA[s.key]).filter(Boolean) as StepResult[],
+          }
         : undefined,
       B: identityB
-        ? { id: identityB, results: STEPS.map((s) => resultsB[s.key]).filter(Boolean) as StepResult[] }
+        ? {
+            id: identityB,
+            results: STEPS.map((s) => resultsB[s.key]).filter(Boolean) as StepResult[],
+          }
         : undefined,
     };
     if (!entry.A && !entry.B) return;
@@ -340,8 +329,7 @@ function PermissionsTestPage() {
             Permissions Self-Test
           </h1>
           <p className="mt-1 text-sm text-emerald-200/50">
-            Run RLS and role checks under two accounts side-by-side without
-            signing out of admin.
+            Run RLS and role checks under two accounts side-by-side without signing out of admin.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -494,9 +482,7 @@ function SlotPanel({
     <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-4 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-xs uppercase tracking-[0.18em] text-emerald-200/60">
-            Slot {slot}
-          </div>
+          <div className="text-xs uppercase tracking-[0.18em] text-emerald-200/60">Slot {slot}</div>
           <div className="font-display text-lg text-emerald-50">{title}</div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -516,9 +502,7 @@ function SlotPanel({
           <div className="text-emerald-100">{identity.email}</div>
           <div className="font-mono text-[10px] text-emerald-200/50">{identity.uid}</div>
           <div className="mt-1 flex flex-wrap gap-1">
-            {identity.roles.length === 0 && (
-              <span className="text-emerald-200/40">no roles</span>
-            )}
+            {identity.roles.length === 0 && <span className="text-emerald-200/40">no roles</span>}
             {identity.roles.map((r) => (
               <span
                 key={r}

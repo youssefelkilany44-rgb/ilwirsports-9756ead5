@@ -21,7 +21,8 @@ import {
   Loader2,
   AlertTriangle,
   ShieldAlert,
-  type LucideIcon } from "lucide-react";
+  type LucideIcon,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { Switch } from "@/components/ui/switch";
@@ -47,7 +48,8 @@ export const Route = createFileRoute("/settings/notifications")({
     return typeof r === "string" && r.startsWith("/") && !r.startsWith("//") ? { returnTo: r } : {};
   },
   head: () => ({ meta: [{ title: "Notifications · Settings — ILWIR" }] }),
-  component: NotificationsSettingsPage });
+  component: NotificationsSettingsPage,
+});
 
 type NotifKey =
   | "notif_sessions"
@@ -84,83 +86,97 @@ const ROWS: {
     icon: Bell,
     label: "Sessions",
     hint: "Joins, updates, cancellations — deep link to the session.",
-    to: "/sessions" },
+    to: "/sessions",
+  },
   {
     key: "notif_session_emails",
     icon: Send,
     label: "Session emails from hosts",
-    hint: "Email alerts from organizers (respects email prefs)." },
+    hint: "Email alerts from organizers (respects email prefs).",
+  },
   {
     key: "notif_clubs",
     icon: Users,
     label: "Clubs",
     hint: "Updates from clubs you've joined.",
-    to: "/clubs" },
+    to: "/clubs",
+  },
   {
     key: "notif_messages",
     icon: MessageCircle,
     label: "Messages",
     hint: "Chat notifications with unread badge sync.",
-    to: "/chats" },
+    to: "/chats",
+  },
   {
     key: "notif_mentions",
     icon: AtSign,
     label: "Mentions",
     hint: "When you're tagged — deep link to the comment.",
-    to: "/notifications" },
+    to: "/notifications",
+  },
   {
     key: "notif_nearby",
     icon: MapPin,
     label: "Nearby matches",
     hint: "Location-aware alerts. Needs location permission.",
     to: "/discover",
-    needsPermission: "geolocation" },
+    needsPermission: "geolocation",
+  },
   {
     key: "notif_silent_prayer",
     icon: Moon,
     label: "Prayer-aware silent hours",
     hint: "Auto-mute during salah windows. Tune in Barakah settings.",
-    to: "/settings/barakah" },
+    to: "/settings/barakah",
+  },
   {
     key: "notif_drops",
     icon: ShoppingBag,
     label: "Store drops",
     hint: "Launches & restocks with smart frequency.",
-    to: "/store" },
+    to: "/store",
+  },
   {
     key: "notif_achievements",
     icon: Award,
     label: "Achievement alerts",
     hint: "Trophies, streaks, and milestones — realtime.",
-    to: "/profile" },
+    to: "/profile",
+  },
   {
     key: "notif_orders",
     icon: ShoppingBag,
     label: "Orders & payments",
     hint: "Order status, receipts, and payment updates.",
-    to: "/orders" },
+    to: "/orders",
+  },
   {
     key: "notif_deen",
     icon: Moon,
     label: "Deen reminders",
     hint: "Prayer nudges, streak celebrations, Friday reminders.",
-    to: "/settings/barakah" },
+    to: "/settings/barakah",
+  },
   {
     key: "notif_host_updates",
     icon: Users,
     label: "Host updates",
-    hint: "Announcements from hosts of sessions you've joined." },
+    hint: "Announcements from hosts of sessions you've joined.",
+  },
   {
     key: "notif_referrals",
     icon: AtSign,
     label: "Referrals",
-    hint: "When someone joins with your invite or you earn rewards." },
+    hint: "When someone joins with your invite or you earn rewards.",
+  },
   {
     key: "notif_promos",
     icon: ShoppingBag,
     label: "Store promotions",
     hint: "Deals, drops, and marketing offers. Off by default.",
-    to: "/store" },
+    to: "/store",
+  },
 ];
 
 function NotificationsSettingsPage() {
@@ -221,10 +237,12 @@ function NotificationsSettingsPage() {
         notif_orders: (d.notif_orders as boolean) ?? true,
         notif_deen: (d.notif_deen as boolean) ?? true,
         notif_host_updates: (d.notif_host_updates as boolean) ?? true,
-        notif_referrals: (d.notif_referrals as boolean) ?? true });
+        notif_referrals: (d.notif_referrals as boolean) ?? true,
+      });
       setModes({
         notif_minimal_mode: !!d.notif_minimal_mode,
-        notif_digest_mode: !!d.notif_digest_mode });
+        notif_digest_mode: !!d.notif_digest_mode,
+      });
       setQuietStart(((d.notif_quiet_start as string) ?? "").toString().slice(0, 5));
       setQuietEnd(((d.notif_quiet_end as string) ?? "").toString().slice(0, 5));
       setDigestTime(((d.reminder_time as string) ?? "09:00").toString().slice(0, 5));
@@ -243,7 +261,6 @@ function NotificationsSettingsPage() {
       cancelled = true;
     };
   }, [userId]);
-
 
   function setSaveState(key: string, s: SaveState, autoReset = true) {
     setState((cur) => ({ ...cur, [key]: s }));
@@ -281,7 +298,9 @@ function NotificationsSettingsPage() {
         navigator.geolocation.getCurrentPosition(
           () => setGeoState("granted"),
           () => {
-            toast.warning("Location permission denied — enable in browser to receive nearby alerts");
+            toast.warning(
+              "Location permission denied — enable in browser to receive nearby alerts",
+            );
           },
         );
       } catch {}
@@ -303,7 +322,8 @@ function NotificationsSettingsPage() {
   async function saveQuietHours(start: string, end: string) {
     const ok = await patch("quiet_hours", {
       notif_quiet_start: start || null,
-      notif_quiet_end: end || null });
+      notif_quiet_end: end || null,
+    });
     if (ok) {
       toast.success("Quiet hours saved");
       track("settings.quiet_hours_saved", { start, end });
@@ -321,7 +341,8 @@ function NotificationsSettingsPage() {
 
   const quietHelper = useMemo(() => {
     if (!quietStart && !quietEnd) return `Off — set a window to mute non-urgent alerts. (${tz})`;
-    if (quietStart && quietEnd) return `Active ${quietStart}–${quietEnd} ${tz}. Auto-resumes after.`;
+    if (quietStart && quietEnd)
+      return `Active ${quietStart}–${quietEnd} ${tz}. Auto-resumes after.`;
     return `Set both From and To to enable. (${tz})`;
   }, [quietStart, quietEnd, tz]);
 
@@ -332,7 +353,8 @@ function NotificationsSettingsPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.78 0.14 85 / 0.15), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.78 0.14 85 / 0.15), transparent 70%)",
+        }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <BackButton fallbackTo="/profile" />
@@ -343,9 +365,7 @@ function NotificationsSettingsPage() {
           <h1 className="font-display text-2xl font-bold text-pearl">
             {t("settings.section.notifications")}
           </h1>
-          <p className="mt-0.5 text-[11px] text-mist">
-            Realtime sync · timezone {tz} · autosaved.
-          </p>
+          <p className="mt-0.5 text-[11px] text-mist">Realtime sync · timezone {tz} · autosaved.</p>
         </div>
       </header>
 
@@ -579,9 +599,14 @@ function AllowAiCallsRow() {
   const search = Route.useSearch();
   useEffect(() => {
     if (!search?.returnTo) return;
-    const prefersReduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const t = window.setTimeout(() => {
-      rowRef.current?.scrollIntoView({ behavior: prefersReduced ? "auto" : "smooth", block: "center" });
+      rowRef.current?.scrollIntoView({
+        behavior: prefersReduced ? "auto" : "smooth",
+        block: "center",
+      });
       rowRef.current?.focus?.();
     }, 80);
     return () => window.clearTimeout(t);
@@ -596,15 +621,19 @@ function AllowAiCallsRow() {
       <div className="flex-1">
         <p className="text-sm font-semibold text-pearl">Let ILWIR call me if I haven't replied</p>
         <p className="mt-1 text-[11px] text-mist">
-          A short, warm voice call — only when you've ignored every reminder before kickoff. Helps your host plan.
-          You can always tap yes/no in the app instead.
+          A short, warm voice call — only when you've ignored every reminder before kickoff. Helps
+          your host plan. You can always tap yes/no in the app instead.
         </p>
       </div>
-      <Switch checked={allow} onCheckedChange={onToggle} disabled={!loaded || saving} aria-label="Allow AI calls" />
+      <Switch
+        checked={allow}
+        onCheckedChange={onToggle}
+        disabled={!loaded || saving}
+        aria-label="Allow AI calls"
+      />
     </div>
   );
 }
-
 
 function ChatSystemNotifsRow() {
   const enabled = useChatSystemNotifEnabled();
@@ -631,7 +660,8 @@ function CategoryRow({
   loading,
   dimmed,
   warning,
-  onChange }: {
+  onChange,
+}: {
   icon: LucideIcon;
   label: string;
   hint: string;
@@ -662,10 +692,9 @@ function CategoryRow({
     <motion.div
       initial={false}
       animate={{
-        boxShadow: checked
-          ? "0 0 28px -10px oklch(0.42 0.12 160 / 0.55)"
-          : "0 0 0 0 transparent",
-        opacity: dimmed ? 0.55 : 1 }}
+        boxShadow: checked ? "0 0 28px -10px oklch(0.42 0.12 160 / 0.55)" : "0 0 0 0 transparent",
+        opacity: dimmed ? 0.55 : 1,
+      }}
       transition={{ type: "spring", stiffness: 220, damping: 24 }}
       className="relative flex items-center justify-between gap-3 px-5 py-3.5"
     >
@@ -687,9 +716,7 @@ function CategoryRow({
           whileHover={{ scale: 1.08, rotate: -3 }}
           transition={{ type: "spring", stiffness: 320, damping: 18 }}
           className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-xl border ${
-            checked
-              ? "border-emerald-glow/40 bg-emerald-glow/10"
-              : "border-border bg-onyx/40"
+            checked ? "border-emerald-glow/40 bg-emerald-glow/10" : "border-border bg-onyx/40"
           }`}
         >
           <Icon className="h-3.5 w-3.5 text-emerald-glow" />
@@ -735,7 +762,8 @@ function ToggleRow({
   checked,
   loading,
   state,
-  onChange }: {
+  onChange,
+}: {
   icon: LucideIcon;
   label: string;
   hint?: string;
@@ -763,9 +791,8 @@ function ToggleRow({
     <motion.div
       initial={false}
       animate={{
-        boxShadow: checked
-          ? "0 0 28px -10px oklch(0.42 0.12 160 / 0.6)"
-          : "0 0 0 0 transparent" }}
+        boxShadow: checked ? "0 0 28px -10px oklch(0.42 0.12 160 / 0.6)" : "0 0 0 0 transparent",
+      }}
       transition={{ type: "spring", stiffness: 220, damping: 24 }}
       className="relative flex items-center justify-between gap-3 px-5 py-3.5"
     >
@@ -786,9 +813,7 @@ function ToggleRow({
           whileHover={{ scale: 1.08, rotate: -3 }}
           transition={{ type: "spring", stiffness: 320, damping: 18 }}
           className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-xl border ${
-            checked
-              ? "border-emerald-glow/40 bg-emerald-glow/10"
-              : "border-border bg-onyx/40"
+            checked ? "border-emerald-glow/40 bg-emerald-glow/10" : "border-border bg-onyx/40"
           }`}
         >
           <Icon className="h-3.5 w-3.5 text-emerald-glow" />
@@ -924,10 +949,9 @@ function TestPushRow() {
       await getDeviceToken();
       const r = await sendTestPushFn({});
       if (r.ok && r.pushed > 0) {
-        toast.success(
-          `Test push delivered to ${r.pushed} device${r.pushed === 1 ? "" : "s"}`,
-          { description: "Lock your screen — it should still arrive out-of-app." },
-        );
+        toast.success(`Test push delivered to ${r.pushed} device${r.pushed === 1 ? "" : "s"}`, {
+          description: "Lock your screen — it should still arrive out-of-app.",
+        });
         track("settings.test_notification_sent", { pushed: r.pushed });
       } else if (r.reason === "no_devices_registered" || r.tokens === 0) {
         toast.error("No device registered yet", {
@@ -946,26 +970,24 @@ function TestPushRow() {
   }
 
   const status = push.permission;
-  const statusLabel =
-    !push.supported
-      ? "Unavailable on this device"
-      : status === "denied"
-        ? "Blocked — enable in browser settings"
-        : push.enabled
-          ? "Permission granted · device registered"
-          : push.setupIncomplete
-            ? push.retryable
-              ? "Permission granted · device registration incomplete"
-              : "Permission granted · notification setup needs configuration"
+  const statusLabel = !push.supported
+    ? "Unavailable on this device"
+    : status === "denied"
+      ? "Blocked — enable in browser settings"
+      : push.enabled
+        ? "Permission granted · device registered"
+        : push.setupIncomplete
+          ? push.retryable
+            ? "Permission granted · device registration incomplete"
+            : "Permission granted · notification setup needs configuration"
           : "Permission not requested yet";
 
-  const statusColor =
-    push.enabled
-      ? "text-emerald-glow"
-      : status === "denied" || !push.supported
-        ? "text-rose-300"
-        : push.setupIncomplete
-          ? "text-amber-300"
+  const statusColor = push.enabled
+    ? "text-emerald-glow"
+    : status === "denied" || !push.supported
+      ? "text-rose-300"
+      : push.setupIncomplete
+        ? "text-amber-300"
         : "text-mist";
 
   if (!push.mounted) return null;
@@ -986,10 +1008,20 @@ function TestPushRow() {
           whileTap={{ scale: 0.97 }}
           type="button"
           onClick={sendTest}
-          disabled={sending || registering || !push.supported || status === "denied" || (push.setupIncomplete && !push.retryable)}
+          disabled={
+            sending ||
+            registering ||
+            !push.supported ||
+            status === "denied" ||
+            (push.setupIncomplete && !push.retryable)
+          }
           className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-emerald-glow/40 bg-emerald-glow/15 px-4 py-2.5 text-sm font-semibold text-pearl shadow-[0_0_22px_-8px_var(--emerald-glow)] transition disabled:opacity-50"
         >
-          {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+          {sending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Send className="h-3.5 w-3.5" />
+          )}
           {push.enabled ? "Send test notification" : "Allow & register device"}
         </motion.button>
         {status === "granted" && (

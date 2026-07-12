@@ -16,19 +16,11 @@ function isPermissionError(err: unknown): boolean {
   if (anyErr.status === 401 || anyErr.status === 403) return true;
   const msg = (anyErr.message ?? String(err)).toLowerCase();
   return (
-    msg.includes("permission denied") ||
-    msg.includes("row-level security") ||
-    msg.includes("rls")
+    msg.includes("permission denied") || msg.includes("row-level security") || msg.includes("rls")
   );
 }
 
-export function CarouselDeniedNotice({
-  error,
-  label,
-}: {
-  error: unknown;
-  label: string;
-}) {
+export function CarouselDeniedNotice({ error, label }: { error: unknown; label: string }) {
   const { isAdmin } = useStaffLens();
   if (!isAdmin) return null;
   if (!isPermissionError(error)) return null;

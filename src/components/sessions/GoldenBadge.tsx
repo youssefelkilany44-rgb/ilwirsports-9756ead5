@@ -21,10 +21,7 @@ export function GoldenBadge({
   showTooltip?: boolean;
 }) {
   const { reduced } = useMotionPreference();
-  const dims =
-    size === "md"
-      ? "px-3 py-1.5 text-[11px]"
-      : "px-2.5 py-1 text-[10px]";
+  const dims = size === "md" ? "px-3 py-1.5 text-[11px]" : "px-2.5 py-1 text-[10px]";
 
   return (
     <span

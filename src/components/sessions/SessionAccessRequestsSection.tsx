@@ -1,7 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { Check, X, Loader2, ShieldQuestion, Clock, TrendingUp, CheckCheck, XCircle } from "lucide-react";
+import {
+  Check,
+  X,
+  Loader2,
+  ShieldQuestion,
+  Clock,
+  TrendingUp,
+  CheckCheck,
+  XCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
@@ -48,11 +57,7 @@ function formatRelative(iso: string) {
   return new Date(iso).toLocaleDateString();
 }
 
-export function SessionAccessRequestsSection({
-  sessionId,
-}: {
-  sessionId: string;
-}) {
+export function SessionAccessRequestsSection({ sessionId }: { sessionId: string }) {
   const qc = useQueryClient();
   const listFn = useServerFn(listSessionAccessRequests);
   const decideFn = useServerFn(decideSessionAccessRequest);
@@ -77,8 +82,7 @@ export function SessionAccessRequestsSection({
 
   const { data: stats } = useQuery({
     queryKey: ["session-access-stats", sessionId, rangeDays],
-    queryFn: () =>
-      statsFn({ data: { session_id: sessionId, range_days: rangeDays } }),
+    queryFn: () => statsFn({ data: { session_id: sessionId, range_days: rangeDays } }),
     staleTime: 15_000,
   });
 
@@ -159,7 +163,9 @@ export function SessionAccessRequestsSection({
     const verb = decision === "approved" ? "Approve" : "Reject";
     if (
       typeof window !== "undefined" &&
-      !window.confirm(`${verb} all ${pending.length} pending request${pending.length > 1 ? "s" : ""}?`)
+      !window.confirm(
+        `${verb} all ${pending.length} pending request${pending.length > 1 ? "s" : ""}?`,
+      )
     ) {
       return;
     }
@@ -222,9 +228,7 @@ export function SessionAccessRequestsSection({
                 onClick={() => setRange(opt.key)}
                 className={
                   "rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] transition " +
-                  (active
-                    ? "bg-emerald-core/20 text-emerald-glow"
-                    : "text-mist hover:text-pearl")
+                  (active ? "bg-emerald-core/20 text-emerald-glow" : "text-mist hover:text-pearl")
                 }
               >
                 {opt.label}
@@ -256,16 +260,8 @@ export function SessionAccessRequestsSection({
           </div>
           {series && series.length > 1 && (
             <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-border/60 pt-2.5">
-              <TrendBlock
-                label="Approved rate"
-                values={approvedSeries}
-                tone="emerald"
-              />
-              <TrendBlock
-                label="Drop-off rate"
-                values={dropOffSeries}
-                tone="danger"
-              />
+              <TrendBlock label="Approved rate" values={approvedSeries} tone="emerald" />
+              <TrendBlock label="Drop-off rate" values={dropOffSeries} tone="danger" />
             </div>
           )}
         </div>
@@ -317,7 +313,9 @@ export function SessionAccessRequestsSection({
               r.profiles?.display_name ??
               (r.profiles?.username ? `@${r.profiles.username}` : "Player");
             const username = r.profiles?.username ? `@${r.profiles.username}` : null;
-            const initial = (r.profiles?.display_name ?? r.profiles?.username ?? "?")[0]?.toUpperCase();
+            const initial = (r.profiles?.display_name ??
+              r.profiles?.username ??
+              "?")[0]?.toUpperCase();
             const decisionLabel =
               r.status === "approved"
                 ? "Approved"
@@ -341,15 +339,10 @@ export function SessionAccessRequestsSection({
                     displayName={name}
                   />
                   <div className="min-w-0 flex-1">
-
                     <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-semibold text-pearl">
-                        {name}
-                      </p>
+                      <p className="truncate text-sm font-semibold text-pearl">{name}</p>
                       {username && username !== name && (
-                        <span className="truncate text-[11px] text-mist">
-                          {username}
-                        </span>
+                        <span className="truncate text-[11px] text-mist">{username}</span>
                       )}
                     </div>
                     <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-mist">
@@ -433,24 +426,16 @@ function TrendBlock({
   return (
     <div className="flex items-center justify-between gap-2 rounded-xl bg-background/40 px-2 py-1.5">
       <div className="min-w-0">
-        <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-mist">
-          {label}
-        </p>
+        <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-mist">{label}</p>
         <p className={`text-[11px] font-bold ${cls}`}>
           {Math.round(last * 100)}%
           <span className="ml-1 text-[9px] font-semibold text-mist">
-            {delta > 0 ? "↑" : delta < 0 ? "↓" : "•"}{" "}
-            {Math.abs(Math.round(delta * 100))}%
+            {delta > 0 ? "↑" : delta < 0 ? "↓" : "•"} {Math.abs(Math.round(delta * 100))}%
           </span>
         </p>
       </div>
       <div className={cls}>
-        <Sparkline
-          values={values}
-          width={68}
-          height={22}
-          ariaLabel={`${label} trend`}
-        />
+        <Sparkline values={values} width={68} height={22} ariaLabel={`${label} trend`} />
       </div>
     </div>
   );

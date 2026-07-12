@@ -75,9 +75,7 @@ export const replayHitpayCompletedWebhook = createServerFn({ method: "POST" })
     const paymentRequestId =
       payment?.provider_ref || `replay_${data.orderId.replace(/-/g, "").slice(0, 16)}`;
 
-    const amountStr = order
-      ? (Number((order as any).total_cents ?? 0) / 100).toFixed(2)
-      : "0.00";
+    const amountStr = order ? (Number((order as any).total_cents ?? 0) / 100).toFixed(2) : "0.00";
 
     const payload: Record<string, string> = {
       payment_id: paymentRequestId,

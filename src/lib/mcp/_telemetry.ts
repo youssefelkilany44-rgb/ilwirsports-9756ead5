@@ -73,8 +73,20 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
         rate_limited: true,
       });
       return {
-        content: [{ type: "text" as const, text: `[rate_limited] Too many calls to ${tool.name}. Try again shortly.` }],
-        structuredContent: { error: { code: "rate_limited", message: "Rate limit exceeded", limit: MAX_CALLS, window_ms: WINDOW_MS } },
+        content: [
+          {
+            type: "text" as const,
+            text: `[rate_limited] Too many calls to ${tool.name}. Try again shortly.`,
+          },
+        ],
+        structuredContent: {
+          error: {
+            code: "rate_limited",
+            message: "Rate limit exceeded",
+            limit: MAX_CALLS,
+            window_ms: WINDOW_MS,
+          },
+        },
         isError: true,
       };
     }
@@ -82,8 +94,12 @@ export function wrapTool<T extends ToolDefinition<any, any>>(tool: T): T {
     try {
       const result = await original(input, ctx);
       const isError = !!(result && (result as any).isError);
-      const code = isError ? ((result as any)?.structuredContent?.error?.code ?? "tool_error") : null;
-      const msg = isError ? ((result as any)?.structuredContent?.error?.message ?? "Tool returned isError") : null;
+      const code = isError
+        ? ((result as any)?.structuredContent?.error?.code ?? "tool_error")
+        : null;
+      const msg = isError
+        ? ((result as any)?.structuredContent?.error?.message ?? "Tool returned isError")
+        : null;
       void logCall({
         user_id: userId,
         tool: tool.name,

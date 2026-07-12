@@ -5,13 +5,7 @@ import { ShieldAlert } from "lucide-react";
  * non-admin caller. Proves the server enforced the check — the UI does not
  * fall back to silent empty state.
  */
-export function AdminAccessDeniedNotice({
-  surface,
-  error,
-}: {
-  surface: string;
-  error: unknown;
-}) {
+export function AdminAccessDeniedNotice({ surface, error }: { surface: string; error: unknown }) {
   const msg = error instanceof Error ? error.message : String(error ?? "");
   const denied = /admin access required|forbidden|not authoriz/i.test(msg);
   if (!denied) return null;
@@ -24,10 +18,9 @@ export function AdminAccessDeniedNotice({
       <div>
         <p className="font-semibold">Access denied — admin role required</p>
         <p className="mt-1 text-[12px] text-rose-100/80">
-          The server refused this read for <b>{surface}</b>. Your account is
-          signed in but does not have the <code>admin</code> role in{" "}
-          <code>user_roles</code>. Ask an existing admin to grant it, then
-          reload.
+          The server refused this read for <b>{surface}</b>. Your account is signed in but does not
+          have the <code>admin</code> role in <code>user_roles</code>. Ask an existing admin to
+          grant it, then reload.
         </p>
         <p className="mt-1 text-[10px] font-mono text-rose-200/60">{msg}</p>
       </div>

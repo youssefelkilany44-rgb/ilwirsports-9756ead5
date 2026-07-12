@@ -181,13 +181,30 @@ function BrandingPage() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <PreviewFrame title="iPhone home screen" icon={Smartphone}>
-              <DeviceMock kind="ios" iconUrl={publicUrl(active.generated_paths["apple-touch-180.png"] ?? active.generated_paths["icon-512.png"])} />
+              <DeviceMock
+                kind="ios"
+                iconUrl={publicUrl(
+                  active.generated_paths["apple-touch-180.png"] ??
+                    active.generated_paths["icon-512.png"],
+                )}
+              />
             </PreviewFrame>
             <PreviewFrame title="Android home screen" icon={Smartphone}>
-              <DeviceMock kind="android" iconUrl={publicUrl(active.generated_paths["android-192.png"] ?? active.generated_paths["icon-512.png"])} />
+              <DeviceMock
+                kind="android"
+                iconUrl={publicUrl(
+                  active.generated_paths["android-192.png"] ??
+                    active.generated_paths["icon-512.png"],
+                )}
+              />
             </PreviewFrame>
             <PreviewFrame title="Browser tab" icon={Globe}>
-              <BrowserMock iconUrl={publicUrl(active.generated_paths["favicon-32.png"] ?? active.generated_paths["icon-192.png"])} />
+              <BrowserMock
+                iconUrl={publicUrl(
+                  active.generated_paths["favicon-32.png"] ??
+                    active.generated_paths["icon-192.png"],
+                )}
+              />
             </PreviewFrame>
           </div>
         )}

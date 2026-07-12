@@ -45,11 +45,7 @@ async function discoverDynamic(): Promise<{ kind: Kind; path: string }[]> {
         .eq("is_public", true)
         .not("slug", "is", null)
         .limit(PER_KIND_LIMIT),
-      supabaseAdmin
-        .from("tournaments")
-        .select("id")
-        .eq("is_public", true)
-        .limit(PER_KIND_LIMIT),
+      supabaseAdmin.from("tournaments").select("id").eq("is_public", true).limit(PER_KIND_LIMIT),
       supabaseAdmin
         .from("sessions")
         .select("slug")
@@ -64,18 +60,12 @@ async function discoverDynamic(): Promise<{ kind: Kind; path: string }[]> {
         .not("username", "is", null)
         .limit(PER_KIND_LIMIT),
     ]);
-    (clubs.data ?? []).forEach((r) =>
-      out.push({ kind: "club", path: `/club/${r.slug}` }),
-    );
+    (clubs.data ?? []).forEach((r) => out.push({ kind: "club", path: `/club/${r.slug}` }));
     (tournaments.data ?? []).forEach((r) =>
       out.push({ kind: "tournament", path: `/tournament/${r.id}` }),
     );
-    (sessions.data ?? []).forEach((r) =>
-      out.push({ kind: "session", path: `/session/${r.slug}` }),
-    );
-    (profiles.data ?? []).forEach((r) =>
-      out.push({ kind: "athlete", path: `/u/${r.username}` }),
-    );
+    (sessions.data ?? []).forEach((r) => out.push({ kind: "session", path: `/session/${r.slug}` }));
+    (profiles.data ?? []).forEach((r) => out.push({ kind: "athlete", path: `/u/${r.username}` }));
   } catch {
     /* swallow — discovery is best-effort */
   }
@@ -107,9 +97,7 @@ async function checkOne(entry: { kind: Kind; path: string }) {
       ok: jsonLd.ok && hasInternalLinks,
       errors: [
         ...jsonLd.errors,
-        ...(hasInternalLinks
-          ? []
-          : [{ type: "InternalLinks", missing: ["InternalLinkGraph"] }]),
+        ...(hasInternalLinks ? [] : [{ type: "InternalLinks", missing: ["InternalLinkGraph"] }]),
       ],
       validatedTypes: jsonLd.validatedTypes,
       hasInternalLinks,
@@ -134,13 +122,14 @@ export const Route = createFileRoute("/api/public/seo-coverage")({
         // ?only=/blog,/sports-malaysia,/tournament/*,/u/*
         const onlyParam = url.searchParams.get("only");
         const allow = onlyParam
-          ? onlyParam.split(",").map((s) => s.trim()).filter(Boolean)
+          ? onlyParam
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
           : null;
         const matches = (path: string) =>
           !allow ||
-          allow.some((p) =>
-            p.endsWith("/*") ? path.startsWith(p.slice(0, -1)) : path === p,
-          );
+          allow.some((p) => (p.endsWith("/*") ? path.startsWith(p.slice(0, -1)) : path === p));
 
         const dynamic = await discoverDynamic();
         const all = [...STATIC_ROUTES, ...dynamic].filter((r) => matches(r.path));

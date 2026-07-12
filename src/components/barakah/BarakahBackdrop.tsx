@@ -24,16 +24,14 @@ export function BarakahBackdrop() {
       <div
         className="absolute -top-40 left-1/2 h-[60vh] w-[140vw] -translate-x-1/2 rounded-full blur-3xl"
         style={{
-          background:
-            "radial-gradient(closest-side, oklch(0.78 0.17 156 / 0.16), transparent 70%)",
+          background: "radial-gradient(closest-side, oklch(0.78 0.17 156 / 0.16), transparent 70%)",
         }}
       />
       {/* Static gold reflection (bottom) */}
       <div
         className="absolute bottom-0 right-0 h-[40vh] w-[80vw] blur-3xl"
         style={{
-          background:
-            "radial-gradient(closest-side, oklch(0.78 0.12 82 / 0.10), transparent 70%)",
+          background: "radial-gradient(closest-side, oklch(0.78 0.12 82 / 0.10), transparent 70%)",
         }}
       />
     </div>

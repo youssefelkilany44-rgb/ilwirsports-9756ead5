@@ -20,12 +20,7 @@ const PAGE_VIEW_KEY = "ilwir.pwa.pageview.count";
 const ENGAGED_KEY = "ilwir.pwa.engaged";
 
 // Progressive cooldown ladder: 1st dismissal → 24h, 2nd → 3d, 3rd → 7d, 4th+ → 30d.
-const COOLDOWN_LADDER_MS = [
-  24 * 3600_000,
-  3 * 86400_000,
-  7 * 86400_000,
-  30 * 86400_000,
-];
+const COOLDOWN_LADDER_MS = [24 * 3600_000, 3 * 86400_000, 7 * 86400_000, 30 * 86400_000];
 
 type Persist = {
   dismissedAt?: number;

@@ -52,19 +52,29 @@ const FIXTURE_BROKEN = {
 describe("MUIS contract · fixture parsing", () => {
   it("Fixture A · Malay 12h → normalized", () => {
     expect(extractMuisRow(FIXTURE_MALAY_12H)).toEqual({
-      Fajr: "05:44", Dhuhr: "13:12", Asr: "16:37", Maghrib: "19:12", Isha: "20:25",
+      Fajr: "05:44",
+      Dhuhr: "13:12",
+      Asr: "16:37",
+      Maghrib: "19:12",
+      Isha: "20:25",
     });
   });
 
   it("Fixture B · English 24h → normalized", () => {
     expect(extractMuisRow(FIXTURE_ENGLISH_24H)).toEqual({
-      Fajr: "05:44", Dhuhr: "13:12", Asr: "16:37", Maghrib: "19:12", Isha: "20:25",
+      Fajr: "05:44",
+      Dhuhr: "13:12",
+      Asr: "16:37",
+      Maghrib: "19:12",
+      Isha: "20:25",
     });
   });
 
   it("Fixture C · array wrapper — caller unwraps [0]", () => {
     // The server function does: `Array.isArray(json) ? json[0] : json?.data ?? json`
-    const row = Array.isArray(FIXTURE_ARRAY_WRAPPED) ? FIXTURE_ARRAY_WRAPPED[0] : FIXTURE_ARRAY_WRAPPED;
+    const row = Array.isArray(FIXTURE_ARRAY_WRAPPED)
+      ? FIXTURE_ARRAY_WRAPPED[0]
+      : FIXTURE_ARRAY_WRAPPED;
     expect(extractMuisRow(row)).not.toBeNull();
   });
 
@@ -86,7 +96,11 @@ describe("MUIS contract · fixture parsing", () => {
       Isyak: "08:00 PM",
     };
     expect(extractMuisRow(row)).toEqual({
-      Fajr: "00:05", Dhuhr: "12:00", Asr: "15:00", Maghrib: "19:00", Isha: "20:00",
+      Fajr: "00:05",
+      Dhuhr: "12:00",
+      Asr: "15:00",
+      Maghrib: "19:00",
+      Isha: "20:00",
     });
   });
 });

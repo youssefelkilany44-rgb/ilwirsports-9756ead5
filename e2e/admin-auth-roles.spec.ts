@@ -97,10 +97,7 @@ test.describe("admin role coverage — expired session", () => {
             token_type: "bearer",
             user: null,
           };
-          window.localStorage.setItem(
-            "sb-expired-auth-token",
-            JSON.stringify(expired),
-          );
+          window.localStorage.setItem("sb-expired-auth-token", JSON.stringify(expired));
         } catch {
           /* noop */
         }

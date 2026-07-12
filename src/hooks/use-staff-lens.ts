@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getMyStaffStatus, derivePermissions, type StaffPermissions } from "@/lib/staff-lens.functions";
+import {
+  getMyStaffStatus,
+  derivePermissions,
+  type StaffPermissions,
+} from "@/lib/staff-lens.functions";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
-
-
 
 const LS_KEY = "ilwir.staff_lens";
 
@@ -82,20 +84,26 @@ export function useStaffLens(): StaffLensState {
       .channel(`staff-lens-flag:${user.id}:${Math.random().toString(36).slice(2, 8)}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "feature_flags", filter: "key=eq.staff_lens_enabled" },
+        {
+          event: "*",
+          schema: "public",
+          table: "feature_flags",
+          filter: "key=eq.staff_lens_enabled",
+        },
         () => {
           qc.invalidateQueries({ queryKey });
         },
       )
       .subscribe();
     return () => {
-      try { supabase.removeChannel(ch); } catch { /* noop */ }
+      try {
+        supabase.removeChannel(ch);
+      } catch {
+        /* noop */
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
-
-
-
 
   const isStaff = !!data?.isStaff;
   const isAdmin = !!data?.isAdmin;

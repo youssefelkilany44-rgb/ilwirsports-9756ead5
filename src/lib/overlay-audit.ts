@@ -64,7 +64,12 @@ type ZViolation = {
  * Documented z-scale — keep in sync with `src/styles.css` overlay comment.
  * Any overlay that mounts and lands outside its band is a bug.
  */
-const Z_BANDS: Array<{ match: (el: HTMLElement) => boolean; min: number; max: number; label: string }> = [
+const Z_BANDS: Array<{
+  match: (el: HTMLElement) => boolean;
+  min: number;
+  max: number;
+  label: string;
+}> = [
   {
     label: "PremiumSheet (100)",
     match: (el) => el.hasAttribute("data-premium-sheet"),
@@ -114,7 +119,6 @@ export function validateOverlayZ(): ZViolation[] {
     }
   }
   if (violations.length) {
-    // eslint-disable-next-line no-console
     console.warn(
       "[ilwir/overlay-audit] z-index scale violations detected:",
       violations.map((v) => ({
@@ -141,13 +145,12 @@ export function auditFocusTrap(root: HTMLElement | null, label: string): void {
   const focusables = root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
   const active = document.activeElement as HTMLElement | null;
   const activeIsInside = !!active && root.contains(active);
-  // eslint-disable-next-line no-console
+
   console.info(
     `[ilwir/overlay-audit] ${label}: focusables=${focusables.length}, activeInside=${activeIsInside}`,
     { active },
   );
   if (!activeIsInside) {
-    // eslint-disable-next-line no-console
     console.warn(
       `[ilwir/overlay-audit] ${label}: focus escaped the overlay — Radix FocusScope may be missing.`,
     );

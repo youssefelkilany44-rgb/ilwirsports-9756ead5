@@ -24,8 +24,12 @@ export function ensureAC(): AudioContext | null {
   if (typeof window === "undefined") return null;
   if (_ac) return _ac;
   const Ctor =
-    (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext })
-      .AudioContext ||
+    (
+      window as unknown as {
+        AudioContext?: typeof AudioContext;
+        webkitAudioContext?: typeof AudioContext;
+      }
+    ).AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;
   _ac = new Ctor();
@@ -138,10 +142,7 @@ export const ArenaDigits = memo(function ArenaDigits({ seconds }: { seconds: num
   const m = Math.floor(s / 60);
   const r = s % 60;
   return (
-    <span
-      className="tabular-nums"
-      style={{ fontSize: "clamp(64px, min(20vw, 34vh), 440px)" }}
-    >
+    <span className="tabular-nums" style={{ fontSize: "clamp(64px, min(20vw, 34vh), 440px)" }}>
       {m}:{r.toString().padStart(2, "0")}
     </span>
   );
@@ -206,9 +207,7 @@ export const ArenaCountdown = memo(function ArenaCountdown({
           color,
           textShadow: `0 0 80px ${color}99, 0 6px 40px rgba(0,0,0,0.55)`,
           transition: "color 220ms ease",
-          animation: reducedMotion
-            ? undefined
-            : "ilwirArenaCountdownPulse 450ms ease-out forwards",
+          animation: reducedMotion ? undefined : "ilwirArenaCountdownPulse 450ms ease-out forwards",
           willChange: "transform, opacity",
         }}
       >
@@ -229,7 +228,10 @@ export function deriveShortName(name: string): string {
   if (!t) return "";
   const parts = t.split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
-    return parts.slice(0, 4).map((p) => p[0]?.toUpperCase() ?? "").join("");
+    return parts
+      .slice(0, 4)
+      .map((p) => p[0]?.toUpperCase() ?? "")
+      .join("");
   }
   return t.slice(0, 3).toUpperCase();
 }
@@ -258,16 +260,21 @@ export function ArenaTeamName({
 }) {
   const label = (name ?? "").trim() || "Team";
   const needsAbbrev = label.length > 20;
-  const abbr = useMemo(
-    () => (short && short.trim()) || deriveShortName(label),
-    [short, label],
-  );
+  const abbr = useMemo(() => (short && short.trim()) || deriveShortName(label), [short, label]);
   const primary = needsAbbrev ? abbr : label;
   const showCaption = needsAbbrev && label !== primary;
   const alignClass =
-    align === "start" ? "text-left items-start" : align === "end" ? "text-right items-end" : "text-center items-center";
+    align === "start"
+      ? "text-left items-start"
+      : align === "end"
+        ? "text-right items-end"
+        : "text-center items-center";
   return (
-    <div className={`flex min-w-0 max-w-full flex-col ${alignClass}`} role="group" aria-label={label}>
+    <div
+      className={`flex min-w-0 max-w-full flex-col ${alignClass}`}
+      role="group"
+      aria-label={label}
+    >
       <span
         className="font-display font-black uppercase leading-[1.05]"
         aria-hidden={needsAbbrev ? true : undefined}
@@ -679,7 +686,11 @@ export function ArenaIgnitionWipe({
     if (firedRef.current === triggerKey) return;
     firedRef.current = triggerKey;
     if (soundOn && volume > 0) {
-      try { fireIgnitionWhoosh(volume); } catch { /* */ }
+      try {
+        fireIgnitionWhoosh(volume);
+      } catch {
+        /* */
+      }
     }
     if (reducedMotion) return;
     setVisible(true);
@@ -809,4 +820,3 @@ export function ArenaPillarQuote({
     </div>
   );
 }
-

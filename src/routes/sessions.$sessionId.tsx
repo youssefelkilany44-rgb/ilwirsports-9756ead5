@@ -26,7 +26,12 @@ import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { friendlyError } from "@/lib/friendly-error";
-import { formatSessionRangeLong, formatDate, formatTime, formatTimeZone } from "@/lib/format-datetime";
+import {
+  formatSessionRangeLong,
+  formatDate,
+  formatTime,
+  formatTimeZone,
+} from "@/lib/format-datetime";
 import { formatCountdown } from "@/lib/countdown";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -81,14 +86,21 @@ import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
 import { ManageSessionDebugDrawer } from "@/components/sessions/ManageSessionDebugDrawer";
 import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
-import { installManageSessionHydrationProbe, logManageSession } from "@/lib/debug/manage-session-log";
+import {
+  installManageSessionHydrationProbe,
+  logManageSession,
+} from "@/lib/debug/manage-session-log";
 import { useStaffPermissions } from "@/hooks/use-staff-permissions";
 import { SessionFullMoment } from "@/components/sessions/SessionGrowthMoments";
 import { StickyBottomLayout } from "@/components/layout/StickyBottomLayout";
 import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
 import { AccessChip } from "@/components/sessions/AccessChip";
-import { SessionChips, SessionChipsGrouped, toSessionChipInput } from "@/components/sessions/SessionChips";
+import {
+  SessionChips,
+  SessionChipsGrouped,
+  toSessionChipInput,
+} from "@/components/sessions/SessionChips";
 import { WeatherCompanion } from "@/components/sessions/WeatherCompanion";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { ManageSessionSheet } from "@/components/sessions/ManageSessionSheet";
@@ -146,7 +158,10 @@ function SessionDetailUnavailable({ message, onRetry }: { message: string; onRet
                 Try again
               </button>
             ) : null}
-            <Link to="/sessions" className="inline-flex rounded-full border border-border px-5 py-2 text-sm font-bold uppercase tracking-[0.18em] text-pearl">
+            <Link
+              to="/sessions"
+              className="inline-flex rounded-full border border-border px-5 py-2 text-sm font-bold uppercase tracking-[0.18em] text-pearl"
+            >
               Back to sessions
             </Link>
           </div>
@@ -236,7 +251,6 @@ function SessionDetailPageInner() {
   const [mounted, setMounted] = useState(false);
   const [justLeft, setJustLeft] = useState(false);
   const paymentSectionRef = useRef<HTMLElement | null>(null);
-  
 
   const redeem = useServerFn(redeemSessionInvite);
   useEffect(() => {
@@ -270,7 +284,11 @@ function SessionDetailPageInner() {
 
   useEffect(() => setMounted(true), []);
 
-  const { data: rawData, isLoading, refetch } = useQuery({
+  const {
+    data: rawData,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: ["session", sessionId],
     queryFn: () => fetchDetail({ data: { id: sessionId } }),
     // Resilience: a transient refetch (e.g. right after a lock/venue edit,
@@ -299,23 +317,20 @@ function SessionDetailPageInner() {
     missStreakRef.current += 1;
   }
   // Serving stale = we have last-good, but the freshest payload came back null.
-  const servingStale =
-    !!lastGoodRef.current && !!rawData && !(rawData as any).session;
+  const servingStale = !!lastGoodRef.current && !!rawData && !(rawData as any).session;
   // Stable 404: only surface "not found" once we have (a) no prior good data
   // AND (b) two consecutive NOT_FOUND responses OR a hard error — a single
   // transient null right after a mutation is never enough to eject.
   const stable404 =
-    !lastGoodRef.current &&
-    (rawData as any)?.error === "NOT_FOUND" &&
-    missStreakRef.current >= 2;
-  const data =
-    rawData && (rawData as any).session
-      ? rawData
-      : lastGoodRef.current ?? rawData;
+    !lastGoodRef.current && (rawData as any)?.error === "NOT_FOUND" && missStreakRef.current >= 2;
+  const data = rawData && (rawData as any).session ? rawData : (lastGoodRef.current ?? rawData);
 
   const { data: me } = useQuery({
     queryKey: ["me"],
-    queryFn: async () => { const __uid = getClientUserId(); return __uid ? { id: __uid } as any : null; },
+    queryFn: async () => {
+      const __uid = getClientUserId();
+      return __uid ? ({ id: __uid } as any) : null;
+    },
   });
 
   const sBase = data?.session as any | undefined;
@@ -328,7 +343,7 @@ function SessionDetailPageInner() {
               display_name: hostProfile.display_name ?? null,
               username: hostProfile.username ?? null,
             }
-          : sBase.host ?? null,
+          : (sBase.host ?? null),
       }
     : undefined;
   useVenueBadgeFallbackHint(s ? [s] : null);
@@ -336,12 +351,15 @@ function SessionDetailPageInner() {
   // Canonical active-roster count: joined + attended (canonical seam mirrored server-side in getSessionJoinedCount).
   // Graceful fallback: if participants failed to load (permissions/network), fall back to
   // the server-side joined_count on the session record so joined count + RSVP still render.
-  const participantsJoinedCount = participants.filter((p) => p.status === "joined" || p.status === "attended").length;
+  const participantsJoinedCount = participants.filter(
+    (p) => p.status === "joined" || p.status === "attended",
+  ).length;
   const fallbackJoinedCount = Number((sBase as any)?.joined_count ?? 0) || 0;
   const joinedCount = participants.length > 0 ? participantsJoinedCount : fallbackJoinedCount;
   const isHost = !!s && me?.id === s.host_id;
   const myPart = participants.find((p) => p.user_id === me?.id);
-  const isJoinedPlayer = !isHost && !!myPart && (myPart.status === "joined" || myPart.status === "attended");
+  const isJoinedPlayer =
+    !isHost && !!myPart && (myPart.status === "joined" || myPart.status === "attended");
   const [playerShareOpen, setPlayerShareOpen] = useState(false);
 
   // ── Parse ?r=<token> referral param once auth is hydrated; credit the
@@ -409,7 +427,12 @@ function SessionDetailPageInner() {
       .channel(`detail-${sessionId}-${me.id}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "participant_payments", filter: `session_id=eq.${sessionId}` },
+        {
+          event: "*",
+          schema: "public",
+          table: "participant_payments",
+          filter: `session_id=eq.${sessionId}`,
+        },
         (payload: any) => {
           const row = payload.new ?? payload.old;
           if (row?.user_id === me.id || isHost) {
@@ -420,7 +443,12 @@ function SessionDetailPageInner() {
       )
       .on(
         "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "session_participants", filter: `session_id=eq.${sessionId}` },
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "session_participants",
+          filter: `session_id=eq.${sessionId}`,
+        },
         () => {
           qc.invalidateQueries({ queryKey: ["session", sessionId] });
           qc.invalidateQueries({ queryKey: ["attendance-pass", sessionId] });
@@ -428,7 +456,12 @@ function SessionDetailPageInner() {
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "session_access_requests", filter: `session_id=eq.${sessionId}` },
+        {
+          event: "*",
+          schema: "public",
+          table: "session_access_requests",
+          filter: `session_id=eq.${sessionId}`,
+        },
         (payload: any) => {
           const row = payload.new ?? payload.old;
           if (row?.user_id === me.id || isHost) {
@@ -513,7 +546,13 @@ function SessionDetailPageInner() {
   const { data: myPayment } = useQuery<any>({
     queryKey: ["my-payment", sessionId, me?.id],
     queryFn: () => fetchMyPayment({ data: { session_id: sessionId } }),
-    enabled: !!me?.id && !!s && !isHost && !!myPart && myPart.status !== "waitlist" && (s?.fee_cents ?? 0) > 0,
+    enabled:
+      !!me?.id &&
+      !!s &&
+      !isHost &&
+      !!myPart &&
+      myPart.status !== "waitlist" &&
+      (s?.fee_cents ?? 0) > 0,
     refetchOnWindowFocus: true,
   });
 
@@ -562,30 +601,27 @@ function SessionDetailPageInner() {
   // Mirror payment realtime into the my-payment query so transitions fire.
   useEffect(() => {
     if (!me?.id || !sessionId) return;
-    const ch = supabase
-      .channel(`mypay-${sessionId}-${me.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "participant_payments",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload: any) => {
-          const row = payload.new ?? payload.old;
-          if (row?.user_id === me.id) {
-            qc.invalidateQueries({ queryKey: ["my-payment", sessionId, me.id] });
-            qc.invalidateQueries({ queryKey: ["my-payment-queue-pos", sessionId] });
-          }
-        },
-      );
+    const ch = supabase.channel(`mypay-${sessionId}-${me.id}`).on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "participant_payments",
+        filter: `session_id=eq.${sessionId}`,
+      },
+      (payload: any) => {
+        const row = payload.new ?? payload.old;
+        if (row?.user_id === me.id) {
+          qc.invalidateQueries({ queryKey: ["my-payment", sessionId, me.id] });
+          qc.invalidateQueries({ queryKey: ["my-payment-queue-pos", sessionId] });
+        }
+      },
+    );
     safeSubscribe(ch);
     return () => {
       safeRemoveChannel(ch);
     };
   }, [me?.id, sessionId, qc]);
-
 
   if (isLoading && !lastGoodRef.current) {
     return <SessionDetailSkeleton />;
@@ -660,8 +696,7 @@ function SessionDetailPageInner() {
         throw new Error(r.message ?? "Could not join session");
       }
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
-      const outcome =
-        r?.status === "waitlist" ? "waitlist" : flow;
+      const outcome = r?.status === "waitlist" ? "waitlist" : flow;
       track("join_success", {
         session_id: sessionId,
         flow,
@@ -697,13 +732,11 @@ function SessionDetailPageInner() {
         qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me?.id] });
         qc.invalidateQueries({ queryKey: ["session", sessionId] });
         toast.message("Approval required", {
-          description:
-            "This is a private session. Tap “Request access” to ask the host.",
+          description: "This is a private session. Tap “Request access” to ask the host.",
         });
       } else if (isPrivateAccessError(e?.message)) {
         toast.error("Invite required", {
-          description:
-            "This is a private session. Ask the host for an invite link to join.",
+          description: "This is a private session. Ask the host for an invite link to join.",
         });
       } else {
         console.error("[session-detail] join failed", e);
@@ -839,10 +872,15 @@ function SessionDetailPageInner() {
   const isPastSession =
     s.status === "cancelled" ||
     s.status === "completed" ||
-    (mounted && (end ? Date.now() > end.getTime() : Date.now() > start.getTime() + 3 * 60 * 60 * 1000));
+    (mounted &&
+      (end ? Date.now() > end.getTime() : Date.now() > start.getTime() + 3 * 60 * 60 * 1000));
 
   return (
-    <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]" data-session-detail-root data-session-id={sessionId}>
+    <div
+      className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]"
+      data-session-detail-root
+      data-session-id={sessionId}
+    >
       {servingStale ? (
         <div
           role="status"
@@ -917,9 +955,7 @@ function SessionDetailPageInner() {
 
       <ChampionCelebration
         when={
-          isHost &&
-          !!(s as any).is_validated_session &&
-          !(s as any).validation_celebration_seen
+          isHost && !!(s as any).is_validated_session && !(s as any).validation_celebration_seen
         }
         storageKey={`session-validated:${sessionId}`}
         title="Session validated ✓"
@@ -931,8 +967,7 @@ function SessionDetailPageInner() {
                 track("session_validated_first_time", {
                   session_id: sessionId,
                   user_id: (s as any).host_id ?? "",
-                  validated_attendance_count:
-                    (s as any).validated_attendance_count ?? 1,
+                  validated_attendance_count: (s as any).validated_attendance_count ?? 1,
                 });
               }
             })
@@ -949,13 +984,13 @@ function SessionDetailPageInner() {
             <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />
             {isPastSession ? (
               <p className="leading-snug">
-                <span className="font-semibold text-pearl">Scan window closed.</span>{" "}
-                This session ended without a validating player scan, so it stays unvalidated.
+                <span className="font-semibold text-pearl">Scan window closed.</span> This session
+                ended without a validating player scan, so it stays unvalidated.
               </p>
             ) : (
               <p className="leading-snug">
-                <span className="font-semibold text-pearl">Not validated yet.</span>{" "}
-                Get 1 real player scan to validate this session.
+                <span className="font-semibold text-pearl">Not validated yet.</span> Get 1 real
+                player scan to validate this session.
               </p>
             )}
           </div>
@@ -971,8 +1006,6 @@ function SessionDetailPageInner() {
           canScanIn={!!myPart && s.status !== "cancelled" && !isPastSession}
         />
       )}
-
-
 
       {justLeft ? (
         <section className="px-5 pt-4" data-testid="left-session-banner">
@@ -992,8 +1025,6 @@ function SessionDetailPageInner() {
           </div>
         </section>
       ) : null}
-
-
 
       <section className="px-5 pt-4">
         <StaffSessionChip sessionId={sessionId} />
@@ -1017,9 +1048,21 @@ function SessionDetailPageInner() {
                 // Explicit fallback: empty / unknown → emerald (brand default).
                 let accent = "16,185,129"; // emerald default
                 if (raw) {
-                  if (raw.includes("football") || raw.includes("futsal") || raw.includes("soccer")) accent = "16,185,129";
-                  else if (raw.includes("padel") || raw.includes("tennis") || raw.includes("badminton") || raw.includes("squash")) accent = "251,191,36";
-                  else if (raw.includes("basket") || raw.includes("volley") || raw.includes("handball")) accent = "244,114,182";
+                  if (raw.includes("football") || raw.includes("futsal") || raw.includes("soccer"))
+                    accent = "16,185,129";
+                  else if (
+                    raw.includes("padel") ||
+                    raw.includes("tennis") ||
+                    raw.includes("badminton") ||
+                    raw.includes("squash")
+                  )
+                    accent = "251,191,36";
+                  else if (
+                    raw.includes("basket") ||
+                    raw.includes("volley") ||
+                    raw.includes("handball")
+                  )
+                    accent = "244,114,182";
                   // else → fall through to emerald default (unknown sport)
                 }
                 return `radial-gradient(120% 60% at 100% 0%, rgba(${accent},0.18) 0%, transparent 60%), radial-gradient(80% 50% at 0% 100%, rgba(212,175,55,0.10) 0%, transparent 55%)`;
@@ -1027,192 +1070,202 @@ function SessionDetailPageInner() {
             }}
           />
           <div className="relative">
-          <SessionChips
-            session={s}
-            input={{
-              ...toSessionChipInput(s),
-              is_completed: s.status === "completed",
-            }}
-            max={10}
-            density="default"
-          />
-          {s.status === "cancelled" && (
-            <span className="ml-2 inline-block rounded-full bg-destructive/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-destructive">
-              Cancelled
-            </span>
-          )}
+            <SessionChips
+              session={s}
+              input={{
+                ...toSessionChipInput(s),
+                is_completed: s.status === "completed",
+              }}
+              max={10}
+              density="default"
+            />
+            {s.status === "cancelled" && (
+              <span className="ml-2 inline-block rounded-full bg-destructive/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-destructive">
+                Cancelled
+              </span>
+            )}
 
-          <h2 className="mt-3 font-display text-[26px] leading-tight font-bold tracking-tight text-pearl">{s.title}</h2>
-          {(() => {
-            const v = (s.visibility ?? "public") as string;
-            const label =
-              v === "club"
-                ? "Club only · Visible to members"
-                : v === "private"
-                  ? "Private link · Hidden from feed"
-                  : v === "unlisted"
-                    ? "Unlisted · Hidden from feed"
-                    : "Public · Anyone can discover";
-            return (
-              <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.18em] text-mist/60">
-                {label}
-              </p>
-            );
-          })()}
-          {heroMotivation && (
-            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold ring-1 ring-gold/20">
-              <SparklesIcon className="h-3 w-3" />
-              {heroMotivation}
-            </p>
-          )}
-          {/* CHANGE 1: Host identity row — AvatarTier ring + VerifiedTick */}
-          {hostProfile && (
-            <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-border/60 bg-background/30 px-3 py-2">
-              <AvatarTier
-                userId={s.host_id ?? null}
-                avatarUrl={(hostProfile as any).avatar_url ?? null}
-                displayName={hostProfile.display_name ?? hostProfile.username ?? null}
-                tier={asDisplayTier((hostProfile as any).display_tier)}
-                size={32}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist/70">Hosted by</p>
-                <p className="flex items-center gap-1 truncate text-sm font-semibold text-pearl">
-                  <span className="truncate">{hostProfile.display_name ?? hostProfile.username ?? "Host"}</span>
-                  {(hostProfile as any).is_verified && (
-                    <VerifiedTick size="sm" variant={(hostProfile as any).verified_variant === "gold" ? "gold" : "blue"} />
-                  )}
+            <h2 className="mt-3 font-display text-[26px] leading-tight font-bold tracking-tight text-pearl">
+              {s.title}
+            </h2>
+            {(() => {
+              const v = (s.visibility ?? "public") as string;
+              const label =
+                v === "club"
+                  ? "Club only · Visible to members"
+                  : v === "private"
+                    ? "Private link · Hidden from feed"
+                    : v === "unlisted"
+                      ? "Unlisted · Hidden from feed"
+                      : "Public · Anyone can discover";
+              return (
+                <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.18em] text-mist/60">
+                  {label}
                 </p>
+              );
+            })()}
+            {heroMotivation && (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold ring-1 ring-gold/20">
+                <SparklesIcon className="h-3 w-3" />
+                {heroMotivation}
+              </p>
+            )}
+            {/* CHANGE 1: Host identity row — AvatarTier ring + VerifiedTick */}
+            {hostProfile && (
+              <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-border/60 bg-background/30 px-3 py-2">
+                <AvatarTier
+                  userId={s.host_id ?? null}
+                  avatarUrl={(hostProfile as any).avatar_url ?? null}
+                  displayName={hostProfile.display_name ?? hostProfile.username ?? null}
+                  tier={asDisplayTier((hostProfile as any).display_tier)}
+                  size={32}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist/70">
+                    Hosted by
+                  </p>
+                  <p className="flex items-center gap-1 truncate text-sm font-semibold text-pearl">
+                    <span className="truncate">
+                      {hostProfile.display_name ?? hostProfile.username ?? "Host"}
+                    </span>
+                    {(hostProfile as any).is_verified && (
+                      <VerifiedTick
+                        size="sm"
+                        variant={(hostProfile as any).verified_variant === "gold" ? "gold" : "blue"}
+                      />
+                    )}
+                  </p>
+                </div>
               </div>
-            </div>
-          )}
-          {s.description && (
-            <p className="mt-3 text-sm leading-relaxed text-mist">{s.description}</p>
-          )}
+            )}
+            {s.description && (
+              <p className="mt-3 text-sm leading-relaxed text-mist">{s.description}</p>
+            )}
 
-          <KickoffHero startIso={s.start_at} endIso={s.end_at ?? null} />
+            <KickoffHero startIso={s.start_at} endIso={s.end_at ?? null} />
 
-          <div className="mt-5 space-y-2 text-sm text-pearl">
-            <Row icon={<Calendar className="h-4 w-4 text-emerald-core" aria-hidden />}>
-              <span className="sr-only">Session time: </span>
-              {formatSessionRangeLong(s.start_at, s.end_at ?? null)}
-            </Row>
-            <Row icon={<MapPin className="h-4 w-4 text-emerald-core" />}>
-              <span className="inline-flex flex-wrap items-center gap-1.5">
-                <span>{s.venue_name ?? s.venue_address ?? "Venue TBD"}</span>
+            <div className="mt-5 space-y-2 text-sm text-pearl">
+              <Row icon={<Calendar className="h-4 w-4 text-emerald-core" aria-hidden />}>
+                <span className="sr-only">Session time: </span>
+                {formatSessionRangeLong(s.start_at, s.end_at ?? null)}
+              </Row>
+              <Row icon={<MapPin className="h-4 w-4 text-emerald-core" />}>
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <span>{s.venue_name ?? s.venue_address ?? "Venue TBD"}</span>
+                  <VenueMeta
+                    venue_badge={(s as any).venue_badge}
+                    venue_social={undefined}
+                    sessionId={s.id}
+                    venueId={(s as any).venue_id ?? undefined}
+                    bucket="session_detail"
+                    showSocial={false}
+                    fallback="none"
+                  />
+                </span>
+              </Row>
+              <div className="pl-6">
                 <VenueMeta
-                  venue_badge={(s as any).venue_badge}
-                  venue_social={undefined}
+                  venue_badge={undefined}
+                  venue_social={(s as any).venue_social}
                   sessionId={s.id}
                   venueId={(s as any).venue_id ?? undefined}
                   bucket="session_detail"
-                  showSocial={false}
-                  fallback="none"
+                  showBadge={false}
+                  size="md"
+                  fallback="placeholder"
                 />
-              </span>
-            </Row>
-            <div className="pl-6">
-              <VenueMeta
-                venue_badge={undefined}
-                venue_social={(s as any).venue_social}
-                sessionId={s.id}
-                venueId={(s as any).venue_id ?? undefined}
-                bucket="session_detail"
-                showBadge={false}
-                size="md"
-                fallback="placeholder"
-              />
-              {(() => {
-                const count = Number((s as any).venue_social?.session_count ?? 0);
-                const venueSlug = (s as any).venue_slug as string | undefined;
-                if (count <= 0) return null;
-                const txt = `${count} session${count === 1 ? "" : "s"} hosted here`;
+                {(() => {
+                  const count = Number((s as any).venue_social?.session_count ?? 0);
+                  const venueSlug = (s as any).venue_slug as string | undefined;
+                  if (count <= 0) return null;
+                  const txt = `${count} session${count === 1 ? "" : "s"} hosted here`;
+                  return (
+                    <p
+                      className="mt-1 text-[11px] text-mist"
+                      data-testid="session-detail-trust-line"
+                    >
+                      {venueSlug ? (
+                        <Link
+                          to="/venues/$slug"
+                          params={{ slug: venueSlug }}
+                          className="text-emerald-glow hover:underline"
+                          onClick={() =>
+                            trackVenueTrustLineClick({
+                              surface: "session_detail",
+                              session_id: s.id,
+                              venue_id: (s as any).venue_id ?? undefined,
+                              venue_slug: venueSlug,
+                              session_count: count,
+                            })
+                          }
+                        >
+                          {txt} →
+                        </Link>
+                      ) : (
+                        txt
+                      )}
+                    </p>
+                  );
+                })()}
+                {(s as any).venue_radius_expanded ? (
+                  <p
+                    className="mt-1 text-[11px] text-amber-200/80"
+                    data-testid="session-detail-radius-notice"
+                  >
+                    Showing this venue from a wider search radius — nothing closer matched your
+                    sport yet.
+                  </p>
+                ) : null}
+              </div>
+
+              <Row icon={<Users className="h-4 w-4 text-emerald-core" />}>
+                {joinedCount} / {s.capacity} joined
+              </Row>
+            </div>
+
+            <WeatherCompanion
+              venueType={(s as any).venue_type ?? "outdoor"}
+              lat={s.lat}
+              lng={s.lng}
+              startAt={s.start_at}
+            />
+
+            <div className="mt-4">
+              <CapacityBar taken={joinedCount} total={s.capacity} />
+            </div>
+
+            {isPastSession && s.status === "completed" && (
+              <SessionWrapupCard sessionId={sessionId} status={s.status} />
+            )}
+
+            {s.status !== "cancelled" &&
+              !isPastSession &&
+              (() => {
+                const copy = getJoinStateCopy({
+                  access: (s as any).access,
+                  isHost,
+                  isMember: !!myPart && myPart.status !== "waitlist",
+                  paid: (s.fee_cents ?? 0) > 0,
+                  paymentVerified: myPayment?.status === "approved",
+                  requestStatus: (myReqStatus ?? null) as any,
+                });
+                const toneClass =
+                  copy.tone === "emerald"
+                    ? "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow"
+                    : copy.tone === "gold"
+                      ? "border-gold/40 bg-gold/10 text-gold"
+                      : copy.tone === "rose"
+                        ? "border-destructive/40 bg-destructive/10 text-destructive"
+                        : "border-border bg-card/60 text-mist";
                 return (
                   <p
-                    className="mt-1 text-[11px] text-mist"
-                    data-testid="session-detail-trust-line"
+                    role="status"
+                    className={`mt-4 rounded-2xl border px-4 py-2.5 text-center text-[12px] font-semibold ${toneClass}`}
                   >
-                    {venueSlug ? (
-                      <Link
-                        to="/venues/$slug"
-                        params={{ slug: venueSlug }}
-                        className="text-emerald-glow hover:underline"
-                        onClick={() =>
-                          trackVenueTrustLineClick({
-                            surface: "session_detail",
-                            session_id: s.id,
-                            venue_id: (s as any).venue_id ?? undefined,
-                            venue_slug: venueSlug,
-                            session_count: count,
-                          })
-                        }
-                      >
-                        {txt} →
-                      </Link>
-                    ) : (
-                      txt
-                    )}
+                    {copy.title}
                   </p>
                 );
               })()}
-              {(s as any).venue_radius_expanded ? (
-                <p
-                  className="mt-1 text-[11px] text-amber-200/80"
-                  data-testid="session-detail-radius-notice"
-                >
-                  Showing this venue from a wider search radius — nothing closer matched your sport yet.
-                </p>
-              ) : null}
-            </div>
-
-
-            <Row icon={<Users className="h-4 w-4 text-emerald-core" />}>
-              {joinedCount} / {s.capacity} joined
-            </Row>
-          </div>
-
-          <WeatherCompanion
-            venueType={(s as any).venue_type ?? "outdoor"}
-            lat={s.lat}
-            lng={s.lng}
-            startAt={s.start_at}
-          />
-
-
-          <div className="mt-4">
-            <CapacityBar taken={joinedCount} total={s.capacity} />
-          </div>
-
-          {isPastSession && s.status === "completed" && (
-            <SessionWrapupCard sessionId={sessionId} status={s.status} />
-          )}
-
-          {s.status !== "cancelled" && !isPastSession && (() => {
-            const copy = getJoinStateCopy({
-              access: (s as any).access,
-              isHost,
-              isMember: !!myPart && myPart.status !== "waitlist",
-              paid: (s.fee_cents ?? 0) > 0,
-              paymentVerified: myPayment?.status === "approved",
-              requestStatus: (myReqStatus ?? null) as any,
-            });
-            const toneClass =
-              copy.tone === "emerald"
-                ? "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow"
-                : copy.tone === "gold"
-                ? "border-gold/40 bg-gold/10 text-gold"
-                : copy.tone === "rose"
-                ? "border-destructive/40 bg-destructive/10 text-destructive"
-                : "border-border bg-card/60 text-mist";
-            return (
-              <p
-                role="status"
-                className={`mt-4 rounded-2xl border px-4 py-2.5 text-center text-[12px] font-semibold ${toneClass}`}
-              >
-                {copy.title}
-              </p>
-            );
-          })()}
           </div>
         </div>
       </section>
@@ -1234,7 +1287,6 @@ function SessionDetailPageInner() {
 
       {s.lat != null && s.lng != null && (
         <section id="session-map" className="mt-4 px-5 scroll-mt-24">
-
           <PremiumSessionMap
             sessionId={s.id}
             lat={s.lat}
@@ -1263,15 +1315,9 @@ function SessionDetailPageInner() {
 
       {s.start_at && !isHost && (
         <section className="mt-4 px-5">
-          <PlayerPrayerCard
-            sessionId={sessionId}
-            lat={s.lat ?? null}
-            lng={s.lng ?? null}
-          />
+          <PlayerPrayerCard sessionId={sessionId} lat={s.lat ?? null} lng={s.lng ?? null} />
         </section>
       )}
-
-
 
       {isJoinedPlayer && (
         <section className="mt-6 px-5 space-y-4">
@@ -1298,7 +1344,6 @@ function SessionDetailPageInner() {
       )}
 
       <section className="mt-6 px-5">
-
         <YourTeamCallout sessionId={sessionId} meId={me?.id ?? null} />
         <div className="mt-4" />
         <ParticipantsSection
@@ -1337,8 +1382,7 @@ function SessionDetailPageInner() {
           )}
           {s.fee_cents > 0 &&
             myPayment &&
-            (myPayment.status === "pending" ||
-              myPayment.status === "reupload_requested") && (
+            (myPayment.status === "pending" || myPayment.status === "reupload_requested") && (
               <AwaitingApprovalCard
                 referenceId={myPayment.reference_id ?? null}
                 amountCents={myPayment.amount_cents ?? s.fee_cents}
@@ -1443,9 +1487,7 @@ function SessionDetailPageInner() {
             <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
               <QrCode className="h-4 w-4" />
             </div>
-            <p className="mt-3 font-display text-sm font-bold text-pearl">
-              Attendance Scanner
-            </p>
+            <p className="mt-3 font-display text-sm font-bold text-pearl">Attendance Scanner</p>
             <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
               Scan player QRs
             </p>
@@ -1476,9 +1518,7 @@ function SessionDetailPageInner() {
               <div className="grid h-10 w-10 place-items-center rounded-full bg-gold/15 text-gold">
                 <ShieldCheck className="h-4 w-4" />
               </div>
-              <p className="mt-3 font-display text-sm font-bold text-pearl">
-                Payments Console
-              </p>
+              <p className="mt-3 font-display text-sm font-bold text-pearl">Payments Console</p>
               <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
                 Approve receipts
               </p>
@@ -1537,9 +1577,7 @@ function SessionDetailPageInner() {
       {isHost && (s as any).access === "private" && (
         <SessionAccessRequestsSection sessionId={sessionId} />
       )}
-      {!isHost && (
-        <MySessionAccessRequestsSection currentSessionId={sessionId} />
-      )}
+      {!isHost && <MySessionAccessRequestsSection currentSessionId={sessionId} />}
 
       {(isHost || (myPart && myPart.status !== "waitlist")) && (
         <section className="mt-6 px-5">
@@ -1607,8 +1645,6 @@ function SessionDetailPageInner() {
             <PlayerShareSheet
               open={playerShareOpen}
               onClose={() => setPlayerShareOpen(false)}
-
-
               session={s}
               joinedCount={joinedCount}
               player={{
@@ -1635,44 +1671,64 @@ function SessionDetailPageInner() {
       />
 
       <StickyBottomLayout variant="cta" innerClassName="flex gap-2">
-        {isPastSession ? (() => {
-          // Past / cancelled: hide all join + leave + chat actions. Detail view
-          // stays accessible above; the action bar explains why and shows when
-          // the session ended (or was scheduled to end, if cancelled).
-          const cancelled = s.status === "cancelled";
-          const endLabel = formatSessionRangeLong(s.start_at, end ?? s.start_at);
-          return (
-            <div
-              role="status"
-              aria-label={cancelled ? "Session cancelled" : "Session ended"}
-              className="flex flex-1 flex-col items-center gap-0.5 rounded-2xl border border-border/60 bg-card/60 px-4 py-3 text-center"
-            >
-              <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-pearl">
-                {cancelled ? "Session cancelled" : "Session ended"}
-              </span>
-              <span className="text-[11px] text-mist">
-                {cancelled
-                  ? `Joining and chat are closed. Originally ${endLabel}.`
-                  : `Joining and chat are closed. Ended ${endLabel}.`}
-              </span>
-            </div>
-          );
-        })() : isHost ? (
+        {isPastSession ? (
+          (() => {
+            // Past / cancelled: hide all join + leave + chat actions. Detail view
+            // stays accessible above; the action bar explains why and shows when
+            // the session ended (or was scheduled to end, if cancelled).
+            const cancelled = s.status === "cancelled";
+            const endLabel = formatSessionRangeLong(s.start_at, end ?? s.start_at);
+            return (
+              <div
+                role="status"
+                aria-label={cancelled ? "Session cancelled" : "Session ended"}
+                className="flex flex-1 flex-col items-center gap-0.5 rounded-2xl border border-border/60 bg-card/60 px-4 py-3 text-center"
+              >
+                <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-pearl">
+                  {cancelled ? "Session cancelled" : "Session ended"}
+                </span>
+                <span className="text-[11px] text-mist">
+                  {cancelled
+                    ? `Joining and chat are closed. Originally ${endLabel}.`
+                    : `Joining and chat are closed. Ended ${endLabel}.`}
+                </span>
+              </div>
+            );
+          })()
+        ) : isHost ? (
           <>
-            <PremiumButton variant="danger" size="md" onClick={doCancel} disabled={acting || s.status === "cancelled"} className="flex-1 uppercase tracking-[0.22em]">
+            <PremiumButton
+              variant="danger"
+              size="md"
+              onClick={doCancel}
+              disabled={acting || s.status === "cancelled"}
+              className="flex-1 uppercase tracking-[0.22em]"
+            >
               <Trash2 className="h-3.5 w-3.5" /> Cancel
             </PremiumButton>
             <Link to="/sessions/$sessionId/scan" params={{ sessionId }} className="flex-1">
-              <PremiumButton variant="primary" size="md" className="w-full uppercase tracking-[0.22em]">
+              <PremiumButton
+                variant="primary"
+                size="md"
+                className="w-full uppercase tracking-[0.22em]"
+              >
                 <ScanLine className="h-3.5 w-3.5" /> SCAN QR
               </PremiumButton>
             </Link>
           </>
         ) : myPart ? (
-          <PremiumButton variant="ghost" size="md" onClick={doLeave} loading={acting} disabled={acting} className="flex-1 uppercase tracking-[0.22em]">
+          <PremiumButton
+            variant="ghost"
+            size="md"
+            onClick={doLeave}
+            loading={acting}
+            disabled={acting}
+            className="flex-1 uppercase tracking-[0.22em]"
+          >
             {myPart.status === "waitlist" ? "Leave waitlist" : "Leave session"}
           </PremiumButton>
-        ) : (() => {
+        ) : (
+          (() => {
             const access = evaluateSessionAccess({
               visibility: s.visibility,
               hostId: s.host_id,
@@ -1681,8 +1737,7 @@ function SessionDetailPageInner() {
               isClubMember: accessState?.isClubMember ?? false,
               hasInvite: accessState?.hasInvite ?? false,
             });
-            const blocked =
-              !access.allowed && access.reason === "invite_required";
+            const blocked = !access.allowed && access.reason === "invite_required";
             const needsApproval =
               access.allowed && (s as any).access === "private" && me?.id !== s.host_id;
             const lockCopy = sessionLockCopy(s as any, me?.id === s.host_id ? "host" : "player");
@@ -1765,9 +1820,7 @@ function SessionDetailPageInner() {
                           disabled={acting || s.status === "cancelled"}
                           className="w-full uppercase tracking-[0.22em]"
                         >
-                          {myReqStatus === "cancelled"
-                            ? "Request again"
-                            : "Request access"}
+                          {myReqStatus === "cancelled" ? "Request again" : "Request access"}
                         </PremiumButton>
                         <span className="text-center text-[11px] text-mist">
                           Private session — the host approves each player.
@@ -1801,7 +1854,7 @@ function SessionDetailPageInner() {
               </div>
             );
           })()
-        }
+        )}
       </StickyBottomLayout>
     </div>
   );
@@ -1854,8 +1907,7 @@ function KickoffHero({
   if (!Number.isFinite(startMs)) return null;
 
   const msToStart = startMs - now;
-  const isLive =
-    msToStart <= 0 && (!Number.isFinite(endMs) || now < endMs);
+  const isLive = msToStart <= 0 && (!Number.isFinite(endMs) || now < endMs);
   const isEnded = Number.isFinite(endMs) && now >= endMs;
 
   let countdownLabel: string;
@@ -1898,8 +1950,13 @@ function KickoffHero({
             <time dateTime={startIso ?? undefined}>{timeLabel}</time>
             {timeEndLabel && endIso ? (
               <>
-                <span aria-hidden className="text-mist/80"> – </span>
-                <time dateTime={endIso} className="text-mist/80">{timeEndLabel}</time>
+                <span aria-hidden className="text-mist/80">
+                  {" "}
+                  –{" "}
+                </span>
+                <time dateTime={endIso} className="text-mist/80">
+                  {timeEndLabel}
+                </time>
               </>
             ) : null}
           </p>
@@ -1924,8 +1981,6 @@ function KickoffHero({
     </section>
   );
 }
-
-
 
 function ParticipantsSection({
   participants,
@@ -1969,17 +2024,12 @@ function ParticipantsSection({
   const buckets = participants.reduce(
     (acc, p) => {
       if (p.status !== "joined" && p.status !== "attended") return acc;
-      const key = ((p.rsvp_status as string) ?? "pending") as
-        | "in"
-        | "late"
-        | "out"
-        | "pending";
+      const key = ((p.rsvp_status as string) ?? "pending") as "in" | "late" | "out" | "pending";
       acc[key] = (acc[key] ?? 0) + 1;
       return acc;
     },
     { in: 0, late: 0, out: 0, pending: 0 } as Record<string, number>,
   );
-
 
   return (
     <>
@@ -2108,24 +2158,32 @@ function ReliabilityLegend() {
           Reliability badges
         </p>
         <p className="mb-2">
-          Computed from each player's joined-vs-attended rate over the last
-          60 days (the same DIS signal the reputation engine uses).
+          Computed from each player's joined-vs-attended rate over the last 60 days (the same DIS
+          signal the reputation engine uses).
         </p>
         <ul className="space-y-1.5" aria-label="Badge meanings">
           <li>
-            <span className="mr-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300">Always on time</span>
+            <span className="mr-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300">
+              Always on time
+            </span>
             <span className="sr-only">: </span>≥ 90% attended, 0 no-shows
           </li>
           <li>
-            <span className="mr-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/5 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-200">Reliable</span>
+            <span className="mr-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/5 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-200">
+              Reliable
+            </span>
             <span className="sr-only">: </span>70–89% attended
           </li>
           <li>
-            <span className="mr-1.5 rounded-full border border-rose-500/50 bg-rose-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-rose-300">N no-shows</span>
+            <span className="mr-1.5 rounded-full border border-rose-500/50 bg-rose-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-rose-300">
+              N no-shows
+            </span>
             <span className="sr-only">: </span>below 70% attended
           </li>
           <li>
-            <span className="mr-1.5 rounded-full border border-border bg-card px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-mist">New</span>
+            <span className="mr-1.5 rounded-full border border-border bg-card px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-mist">
+              New
+            </span>
             <span className="sr-only">: </span>fewer than 3 sessions in window
           </li>
         </ul>
@@ -2148,7 +2206,3 @@ function AdminManageSessionDebug({ sessionId }: { sessionId: string }) {
   if (!isDebugSurfaceVisible()) return null;
   return <ManageSessionDebugDrawer sessionId={sessionId} />;
 }
-
-
-
-

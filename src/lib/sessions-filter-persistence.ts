@@ -17,7 +17,10 @@
  * with, and a small `persist()` writer they call inside an effect when
  * filters change.
  */
-import { DEFAULT_FILTERS, type SessionsFilterValues } from "@/components/sessions/SessionsFilterSheet";
+import {
+  DEFAULT_FILTERS,
+  type SessionsFilterValues,
+} from "@/components/sessions/SessionsFilterSheet";
 
 const STORAGE_KEY = "ilwir:sessions-filters:v1";
 

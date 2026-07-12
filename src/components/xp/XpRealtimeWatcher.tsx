@@ -32,15 +32,24 @@ import { publishRevealState } from "./reveal-diagnostics";
 function reasonLabel(reason: string | null | undefined): string {
   if (!reason) return "XP earned";
   switch (reason) {
-    case "session_joined":   return "Joined session";
-    case "session_attended": return "Attended session";
-    case "session_hosted":   return "Hosted session";
-    case "mvp":              return "MVP earned";
-    case "weekly_plan":      return "Weekly plan complete";
-    case "prayer_logged":    return "Prayer logged";
-    case "streak_bonus":     return "Streak bonus";
-    case "golden_session":   return "Golden Session ✨";
-    default:                 return reason.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    case "session_joined":
+      return "Joined session";
+    case "session_attended":
+      return "Attended session";
+    case "session_hosted":
+      return "Hosted session";
+    case "mvp":
+      return "MVP earned";
+    case "weekly_plan":
+      return "Weekly plan complete";
+    case "prayer_logged":
+      return "Prayer logged";
+    case "streak_bonus":
+      return "Streak bonus";
+    case "golden_session":
+      return "Golden Session ✨";
+    default:
+      return reason.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   }
 }
 
@@ -79,8 +88,24 @@ function isBlockedRoute(): boolean {
 }
 
 type RevealItem =
-  | { kind: "level"; tone: CompletionTone; level: number; xpIntoLevel: number; xpForNext: number; unlockedCode: string | null; nextLevel: number | null; nextPercent: number | null }
-  | { kind: "badge"; tone: CompletionTone; code: string; title: string; description: string | null; artUrl: string | null };
+  | {
+      kind: "level";
+      tone: CompletionTone;
+      level: number;
+      xpIntoLevel: number;
+      xpForNext: number;
+      unlockedCode: string | null;
+      nextLevel: number | null;
+      nextPercent: number | null;
+    }
+  | {
+      kind: "badge";
+      tone: CompletionTone;
+      code: string;
+      title: string;
+      description: string | null;
+      artUrl: string | null;
+    };
 
 export function XpRealtimeWatcher() {
   const { user, session } = useAuth();
@@ -96,26 +121,39 @@ export function XpRealtimeWatcher() {
   }, []);
 
   const showNext = useCallback(() => {
-    if (current) { notifyState(); return; }
-    if (isBlockedRoute()) { notifyState(); return; }
+    if (current) {
+      notifyState();
+      return;
+    }
+    if (isBlockedRoute()) {
+      notifyState();
+      return;
+    }
     const next = queueRef.current.shift();
     if (next) setCurrent(next);
     notifyState();
   }, [current, notifyState]);
 
-  const enqueue = useCallback((item: RevealItem) => {
-    queueRef.current.push(item);
-    notifyState();
-    // Try to open immediately; if blocked, retry on route change / next tick.
-    setTimeout(showNext, 60);
-  }, [showNext, notifyState]);
+  const enqueue = useCallback(
+    (item: RevealItem) => {
+      queueRef.current.push(item);
+      notifyState();
+      // Try to open immediately; if blocked, retry on route change / next tick.
+      setTimeout(showNext, 60);
+    },
+    [showNext, notifyState],
+  );
 
   // Retry queue drain on route change (SPA pushState + popstate), tab
   // refocus, and a low-frequency safety poll for reconnect scenarios.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const t = window.setInterval(() => { if (!current) showNext(); }, 2500);
-    const onNav = () => { if (!current) showNext(); };
+    const t = window.setInterval(() => {
+      if (!current) showNext();
+    }, 2500);
+    const onNav = () => {
+      if (!current) showNext();
+    };
     window.addEventListener("popstate", onNav);
     window.addEventListener("focus", onNav);
     document.addEventListener("visibilitychange", onNav);
@@ -148,70 +186,85 @@ export function XpRealtimeWatcher() {
   // ---- Realtime "+XP" micro-toasts ----
   useEffect(() => {
     if (!userId || !session?.access_token) return;
-    return createSafeChannel(
-      `xp-watcher:${userId}:${watcherIdRef.current}`,
-      (ch) =>
-        ch.on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "xp_events", filter: `user_id=eq.${userId}` },
-          (payload: { new: { id?: string; amount?: number; reason?: string } | null }) => {
-            const row = payload.new;
-            if (!row?.id || seenIdsRef.current.has(row.id)) return;
-            seenIdsRef.current.add(row.id);
-            const amount = row.amount ?? 0;
-            if (amount <= 0) return;
-            toast.success(`+${amount} XP`, {
-              description: reasonLabel(row.reason),
-              icon: <Sparkles className="h-4 w-4 text-gold" />,
-              duration: 2600,
-            });
-          },
-        ),
+    return createSafeChannel(`xp-watcher:${userId}:${watcherIdRef.current}`, (ch) =>
+      ch.on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "xp_events", filter: `user_id=eq.${userId}` },
+        (payload: { new: { id?: string; amount?: number; reason?: string } | null }) => {
+          const row = payload.new;
+          if (!row?.id || seenIdsRef.current.has(row.id)) return;
+          seenIdsRef.current.add(row.id);
+          const amount = row.amount ?? 0;
+          if (amount <= 0) return;
+          toast.success(`+${amount} XP`, {
+            description: reasonLabel(row.reason),
+            icon: <Sparkles className="h-4 w-4 text-gold" />,
+            duration: 2600,
+          });
+        },
+      ),
     );
   }, [userId, session?.access_token]);
 
   // ---- Realtime badge-unlock reveal (shared CompletionScene) ----
   useEffect(() => {
     if (!userId || !session?.access_token) return;
-    return createSafeChannel(
-      `badge-watcher:${userId}:${watcherIdRef.current}`,
-      (ch) =>
-        ch.on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "user_achievements", filter: `user_id=eq.${userId}` },
-          async (payload: { new: { code?: string } | null }) => {
-            const code = payload.new?.code;
-            if (!code) return;
-            // Persist seen-badges so a router remount can't double-reveal.
-            let seen: Set<string> = seenBadgesRef.current;
-            try {
-              const raw = window.localStorage.getItem(seenAchievementsKey(userId));
-              if (raw) seen = new Set(JSON.parse(raw));
-              seenBadgesRef.current = seen;
-            } catch { /* ignore */ }
-            if (seen.has(code)) return;
-            seen.add(code);
-            try { window.localStorage.setItem(seenAchievementsKey(userId), JSON.stringify([...seen].slice(-200))); } catch { /* ignore */ }
+    return createSafeChannel(`badge-watcher:${userId}:${watcherIdRef.current}`, (ch) =>
+      ch.on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "user_achievements",
+          filter: `user_id=eq.${userId}`,
+        },
+        async (payload: { new: { code?: string } | null }) => {
+          const code = payload.new?.code;
+          if (!code) return;
+          // Persist seen-badges so a router remount can't double-reveal.
+          let seen: Set<string> = seenBadgesRef.current;
+          try {
+            const raw = window.localStorage.getItem(seenAchievementsKey(userId));
+            if (raw) seen = new Set(JSON.parse(raw));
+            seenBadgesRef.current = seen;
+          } catch {
+            /* ignore */
+          }
+          if (seen.has(code)) return;
+          seen.add(code);
+          try {
+            window.localStorage.setItem(
+              seenAchievementsKey(userId),
+              JSON.stringify([...seen].slice(-200)),
+            );
+          } catch {
+            /* ignore */
+          }
 
-            // Look up the catalog title/description for the code.
-            let title = code, description: string | null = null;
-            try {
-              const { data } = await supabase
-                .from("achievements")
-                .select("title,description")
-                .eq("code", code)
-                .maybeSingle();
-              if (data) {
-                title = (data as any).title ?? code;
-                description = (data as any).description ?? null;
-              }
-            } catch { /* ignore */ }
+          // Look up the catalog title/description for the code.
+          let title = code,
+            description: string | null = null;
+          try {
+            const { data } = await supabase
+              .from("achievements")
+              .select("title,description")
+              .eq("code", code)
+              .maybeSingle();
+            if (data) {
+              title = (data as any).title ?? code;
+              description = (data as any).description ?? null;
+            }
+          } catch {
+            /* ignore */
+          }
 
-            const origin = typeof window !== "undefined" ? window.location.origin : "";
-            const artUrl = origin ? `${origin}/api/public/og/badge/${encodeURIComponent(code)}` : null;
-            enqueue({ kind: "badge", tone: "emerald", code, title, description, artUrl });
-          },
-        ),
+          const origin = typeof window !== "undefined" ? window.location.origin : "";
+          const artUrl = origin
+            ? `${origin}/api/public/og/badge/${encodeURIComponent(code)}`
+            : null;
+          enqueue({ kind: "badge", tone: "emerald", code, title, description, artUrl });
+        },
+      ),
     );
   }, [userId, session?.access_token, enqueue]);
 
@@ -228,17 +281,19 @@ export function XpRealtimeWatcher() {
     // First time we observe this user — record without celebrating
     // (avoid replaying past levels on a fresh device).
     if (lastSeen === 0) {
-      try { window.localStorage.setItem(lastLevelKey(userId), String(currentLevel)); } catch {}
+      try {
+        window.localStorage.setItem(lastLevelKey(userId), String(currentLevel));
+      } catch {}
       return;
     }
 
     if (currentLevel > lastSeen) {
       // Persist FIRST so a quick remount can't double-fire.
-      try { window.localStorage.setItem(lastLevelKey(userId), String(currentLevel)); } catch {}
+      try {
+        window.localStorage.setItem(lastLevelKey(userId), String(currentLevel));
+      } catch {}
 
-      const unlocked = REWARDS_CATALOG.find(
-        (r) => r.level > lastSeen && r.level <= currentLevel,
-      );
+      const unlocked = REWARDS_CATALOG.find((r) => r.level > lastSeen && r.level <= currentLevel);
       const next = nextRewardAfter(currentLevel);
 
       if (unlocked) {
@@ -248,7 +303,11 @@ export function XpRealtimeWatcher() {
           duration: 6000,
           action: {
             label: "View",
-            onClick: () => { try { window.location.assign("/rewards"); } catch {} },
+            onClick: () => {
+              try {
+                window.location.assign("/rewards");
+              } catch {}
+            },
           },
         });
       } else {
@@ -260,7 +319,9 @@ export function XpRealtimeWatcher() {
           duration: 5000,
         });
       }
-      try { milestoneHaptic([10, 30, 14, 30, 18]); } catch {}
+      try {
+        milestoneHaptic([10, 30, 14, 30, 18]);
+      } catch {}
 
       // Premium reveal — shared CompletionScene (same as tournaments/leagues).
       enqueue({
@@ -285,7 +346,10 @@ export function XpRealtimeWatcher() {
   if (!current) return null;
 
   if (current.kind === "level") {
-    const pct = Math.min(100, Math.round((current.xpIntoLevel / Math.max(1, current.xpForNext)) * 100));
+    const pct = Math.min(
+      100,
+      Math.round((current.xpIntoLevel / Math.max(1, current.xpForNext)) * 100),
+    );
     return (
       <CompletionScene
         open
@@ -315,8 +379,7 @@ export function XpRealtimeWatcher() {
             className="h-2 rounded-full transition-[width] duration-700 ease-out"
             style={{
               width: `${pct}%`,
-              background:
-                "linear-gradient(90deg, oklch(0.78 0.13 80), oklch(0.62 0.16 160))",
+              background: "linear-gradient(90deg, oklch(0.78 0.13 80), oklch(0.62 0.16 160))",
               boxShadow: "0 0 20px oklch(0.78 0.13 80 / 0.55)",
             }}
           />
@@ -350,12 +413,18 @@ export function XpRealtimeWatcher() {
             loading="eager"
             decoding="async"
             className="h-32 w-32 rounded-2xl border border-emerald-400/25 bg-black/40 object-contain p-2 shadow-[0_0_40px_oklch(0.62_0.16_160/0.35)]"
-            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).style.display = "none";
+            }}
           />
         )}
         <button
           type="button"
-          onClick={() => { try { window.location.assign(`/rewards/achievements#${current.code}`); } catch {} }}
+          onClick={() => {
+            try {
+              window.location.assign(`/rewards/achievements#${current.code}`);
+            } catch {}
+          }}
           className="w-full rounded-full border border-emerald-400/40 bg-emerald-500/10 px-5 py-2.5 font-display text-xs font-bold uppercase tracking-[0.24em] text-emerald-100 transition hover:bg-emerald-500/20"
         >
           View badge

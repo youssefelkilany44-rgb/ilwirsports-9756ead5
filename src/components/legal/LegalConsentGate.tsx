@@ -41,12 +41,8 @@ async function collectAuditContext() {
   } catch {
     // ignore — IP is opportunistic, not required
   }
-  const tz =
-    typeof Intl !== "undefined"
-      ? Intl.DateTimeFormat().resolvedOptions().timeZone
-      : null;
-  const language =
-    typeof navigator !== "undefined" ? navigator.language : null;
+  const tz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : null;
+  const language = typeof navigator !== "undefined" ? navigator.language : null;
   const device =
     typeof navigator !== "undefined"
       ? `${navigator.platform ?? ""} · ${navigator.userAgent ?? ""}`.slice(0, 240)
@@ -66,16 +62,13 @@ export function LegalConsentGate() {
     if (!userId) setPending(null);
   }, [userId]);
 
-
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
     (async () => {
       const { data, error } = await supabase
         .from("profiles_private")
-        .select(
-          "terms_version_accepted, privacy_version_accepted, guidelines_version_accepted",
-        )
+        .select("terms_version_accepted, privacy_version_accepted, guidelines_version_accepted")
         .eq("id", userId)
         .maybeSingle();
       if (cancelled || error || !data) return;
@@ -86,8 +79,7 @@ export function LegalConsentGate() {
       };
       const needsTerms = row.terms_version_accepted !== CURRENT_TERMS_VERSION;
       const needsPrivacy = row.privacy_version_accepted !== CURRENT_PRIVACY_VERSION;
-      const needsGuidelines =
-        row.guidelines_version_accepted !== CURRENT_GUIDELINES_VERSION;
+      const needsGuidelines = row.guidelines_version_accepted !== CURRENT_GUIDELINES_VERSION;
       if (needsTerms || needsPrivacy || needsGuidelines) {
         setPending({
           terms: needsTerms,
@@ -180,8 +172,7 @@ export function LegalConsentGate() {
               aria-hidden
               className="h-[3px] w-full"
               style={{
-                background:
-                  "linear-gradient(90deg, transparent, oklch(0.78 0.15 92), transparent)",
+                background: "linear-gradient(90deg, transparent, oklch(0.78 0.15 92), transparent)",
               }}
             />
             <div className="px-6 py-6">
@@ -191,15 +182,12 @@ export function LegalConsentGate() {
                   Updated agreements
                 </p>
               </div>
-              <h2
-                id="legal-gate-title"
-                className="mt-2 font-display text-2xl font-bold text-pearl"
-              >
+              <h2 id="legal-gate-title" className="mt-2 font-display text-2xl font-bold text-pearl">
                 A quick re-confirmation
               </h2>
               <p className="mt-2 text-sm text-mist">
-                {COMPANY.brand} has updated the documents below. Please review
-                and accept to continue with no interruption.
+                {COMPANY.brand} has updated the documents below. Please review and accept to
+                continue with no interruption.
               </p>
 
               <ul className="mt-5 space-y-2">

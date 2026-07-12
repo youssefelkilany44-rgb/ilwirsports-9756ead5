@@ -19,10 +19,10 @@ import { useEffect, useState, useCallback } from "react";
 export type LocationSource = "user" | "saved" | "locale" | "timezone" | "ip" | "gps" | "default";
 
 export type Region = {
-  country: string;          // ISO-3166 alpha-2 (e.g. "MY")
+  country: string; // ISO-3166 alpha-2 (e.g. "MY")
   countryName?: string;
   city: string | null;
-  currency: string;         // ISO-4217 (e.g. "MYR")
+  currency: string; // ISO-4217 (e.g. "MYR")
   source: LocationSource;
   confidence: "high" | "medium" | "low";
 };
@@ -116,33 +116,102 @@ export const TIMEZONE_TO_COUNTRY: Record<string, string> = {
 
 // Default currencies per country (used when country_sports table is unreachable).
 export const COUNTRY_CURRENCY: Record<string, string> = {
-  MY: "MYR", SG: "SGD", ID: "IDR", TH: "THB", PH: "PHP", VN: "VND",
-  IN: "INR", PK: "PKR", BD: "BDT", AE: "AED", SA: "SAR", QA: "QAR",
-  KW: "KWD", BH: "BHD", OM: "OMR", EG: "EGP", MA: "MAD", TR: "TRY",
-  GB: "GBP", IE: "EUR", FR: "EUR", DE: "EUR", ES: "EUR", IT: "EUR",
-  NL: "EUR", PT: "EUR", US: "USD", CA: "CAD", MX: "MXN", BR: "BRL",
-  AR: "ARS", AU: "AUD", NZ: "NZD", JP: "JPY", KR: "KRW", CN: "CNY",
-  HK: "HKD", TW: "TWD", ZA: "ZAR", NG: "NGN", KE: "KES",
+  MY: "MYR",
+  SG: "SGD",
+  ID: "IDR",
+  TH: "THB",
+  PH: "PHP",
+  VN: "VND",
+  IN: "INR",
+  PK: "PKR",
+  BD: "BDT",
+  AE: "AED",
+  SA: "SAR",
+  QA: "QAR",
+  KW: "KWD",
+  BH: "BHD",
+  OM: "OMR",
+  EG: "EGP",
+  MA: "MAD",
+  TR: "TRY",
+  GB: "GBP",
+  IE: "EUR",
+  FR: "EUR",
+  DE: "EUR",
+  ES: "EUR",
+  IT: "EUR",
+  NL: "EUR",
+  PT: "EUR",
+  US: "USD",
+  CA: "CAD",
+  MX: "MXN",
+  BR: "BRL",
+  AR: "ARS",
+  AU: "AUD",
+  NZ: "NZD",
+  JP: "JPY",
+  KR: "KRW",
+  CN: "CNY",
+  HK: "HKD",
+  TW: "TWD",
+  ZA: "ZAR",
+  NG: "NGN",
+  KE: "KES",
 };
 
 export const COUNTRY_NAMES: Record<string, string> = {
-  MY: "Malaysia", SG: "Singapore", ID: "Indonesia", TH: "Thailand",
-  PH: "Philippines", VN: "Vietnam", IN: "India", PK: "Pakistan",
-  BD: "Bangladesh", AE: "United Arab Emirates", SA: "Saudi Arabia",
-  QA: "Qatar", KW: "Kuwait", BH: "Bahrain", OM: "Oman",
-  EG: "Egypt", MA: "Morocco", TR: "Türkiye", GB: "United Kingdom",
-  IE: "Ireland", FR: "France", DE: "Germany", ES: "Spain", IT: "Italy",
-  NL: "Netherlands", PT: "Portugal", US: "United States", CA: "Canada",
-  MX: "Mexico", BR: "Brazil", AR: "Argentina", AU: "Australia",
-  NZ: "New Zealand", JP: "Japan", KR: "South Korea", CN: "China",
-  HK: "Hong Kong", TW: "Taiwan", ZA: "South Africa", NG: "Nigeria",
+  MY: "Malaysia",
+  SG: "Singapore",
+  ID: "Indonesia",
+  TH: "Thailand",
+  PH: "Philippines",
+  VN: "Vietnam",
+  IN: "India",
+  PK: "Pakistan",
+  BD: "Bangladesh",
+  AE: "United Arab Emirates",
+  SA: "Saudi Arabia",
+  QA: "Qatar",
+  KW: "Kuwait",
+  BH: "Bahrain",
+  OM: "Oman",
+  EG: "Egypt",
+  MA: "Morocco",
+  TR: "Türkiye",
+  GB: "United Kingdom",
+  IE: "Ireland",
+  FR: "France",
+  DE: "Germany",
+  ES: "Spain",
+  IT: "Italy",
+  NL: "Netherlands",
+  PT: "Portugal",
+  US: "United States",
+  CA: "Canada",
+  MX: "Mexico",
+  BR: "Brazil",
+  AR: "Argentina",
+  AU: "Australia",
+  NZ: "New Zealand",
+  JP: "Japan",
+  KR: "South Korea",
+  CN: "China",
+  HK: "Hong Kong",
+  TW: "Taiwan",
+  ZA: "South Africa",
+  NG: "Nigeria",
   KE: "Kenya",
 };
 
 export function flagEmoji(country: string): string {
   if (!country || country.length !== 2) return "🌐";
   const A = 127397;
-  return String.fromCodePoint(...country.toUpperCase().split("").map((c) => c.charCodeAt(0) + A));
+  return String.fromCodePoint(
+    ...country
+      .toUpperCase()
+      .split("")
+      .map((c) => c.charCodeAt(0) + A),
+  );
 }
 
 // ---------- Detectors (pure helpers, easy to test) ----------
@@ -165,11 +234,7 @@ export function detectFromTimezone(tz: string | null | undefined): string | null
   return TIMEZONE_TO_COUNTRY[tz] ?? null;
 }
 
-export function buildRegion(
-  country: string,
-  source: LocationSource,
-  city?: string | null,
-): Region {
+export function buildRegion(country: string, source: LocationSource, city?: string | null): Region {
   const cc = country.toUpperCase();
   return {
     country: cc,
@@ -296,7 +361,6 @@ export function useRegion(opts: ResolveOptions = {}): UseRegionResult {
   const reset = useCallback(() => {
     clearRegionCache();
     setRegionState(resolveRegion(opts));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opts]);
 
   return { region, setRegion, reset };

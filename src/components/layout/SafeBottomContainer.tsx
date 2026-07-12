@@ -60,12 +60,7 @@ KeyboardAwareBottomSpacing.displayName = "KeyboardAwareBottomSpacing";
 /** Spacer block matching the FAB clearance. Drop at the bottom of forms /
  *  lists so the last item sits above the floating button without overlap. */
 export function FloatingActionOffset({ extra = 0 }: { extra?: number }) {
-  return (
-    <div
-      aria-hidden
-      style={{ height: `calc(var(--fab-clearance) + ${extra}px)` }}
-    />
-  );
+  return <div aria-hidden style={{ height: `calc(var(--fab-clearance) + ${extra}px)` }} />;
 }
 
 /** Full-bleed safe bottom container — like StickyActionBar but for arbitrary

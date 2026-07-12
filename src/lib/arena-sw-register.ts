@@ -79,7 +79,11 @@ export async function probeArenaOfflineReadiness(): Promise<{
   navigatorOnline: boolean;
 }> {
   const navigatorOnline = typeof navigator === "undefined" ? true : navigator.onLine;
-  if (typeof navigator === "undefined" || !("serviceWorker" in navigator) || !("caches" in window)) {
+  if (
+    typeof navigator === "undefined" ||
+    !("serviceWorker" in navigator) ||
+    !("caches" in window)
+  ) {
     return { swActive: false, precached: false, navigatorOnline };
   }
   try {

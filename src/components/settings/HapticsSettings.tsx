@@ -20,9 +20,7 @@ export function HapticsSettings() {
         <div className="flex items-center gap-2">
           <Vibrate className="h-4 w-4 text-emerald-glow" />
           <div>
-            <h2 className="font-display text-sm font-bold text-pearl">
-              Reward haptics
-            </h2>
+            <h2 className="font-display text-sm font-bold text-pearl">Reward haptics</h2>
             <p className="mt-0.5 text-[11px] text-mist">
               Subtle vibrations for unlocks, XP gains, streak hits & coupon copies.
             </p>

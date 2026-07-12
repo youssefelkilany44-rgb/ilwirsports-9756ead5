@@ -14,12 +14,7 @@
 export const NEW_WINDOW_DAYS = 21;
 export const LOW_STOCK_THRESHOLD = 10;
 
-export type ProductBadge =
-  | "best_seller"
-  | "sale"
-  | "new"
-  | "low_stock"
-  | "limited";
+export type ProductBadge = "best_seller" | "sale" | "new" | "low_stock" | "limited";
 
 export type BadgeInput = {
   id: string;
@@ -43,10 +38,7 @@ export function deriveBadges(
   if (bestSellerIds && bestSellerIds.has(p.id)) out.push("best_seller");
 
   // Sale — real "was" price above current.
-  if (
-    typeof p.compare_at_price_cents === "number" &&
-    p.compare_at_price_cents > p.price_cents
-  ) {
+  if (typeof p.compare_at_price_cents === "number" && p.compare_at_price_cents > p.price_cents) {
     out.push("sale");
   }
 
@@ -59,19 +51,25 @@ export function deriveBadges(
   }
 
   // Low stock — real inventory only.
-  if (typeof p.total_stock === "number" && p.total_stock > 0 && p.total_stock < LOW_STOCK_THRESHOLD) {
+  if (
+    typeof p.total_stock === "number" &&
+    p.total_stock > 0 &&
+    p.total_stock < LOW_STOCK_THRESHOLD
+  ) {
     out.push("low_stock");
   }
 
   // Limited — admin flag, but only meaningful when stock is genuinely low
   // or product is sold_out. Never a decorative sticker.
   const limitedFlag =
-    Boolean((p.metadata as any)?.limited) ||
-    (p.status ?? "").toLowerCase() === "limited";
+    Boolean((p.metadata as any)?.limited) || (p.status ?? "").toLowerCase() === "limited";
   const soldOut = (p.status ?? "").toLowerCase() === "sold_out";
   if (
     limitedFlag &&
-    (soldOut || (typeof p.total_stock === "number" && p.total_stock > 0 && p.total_stock < LOW_STOCK_THRESHOLD * 2))
+    (soldOut ||
+      (typeof p.total_stock === "number" &&
+        p.total_stock > 0 &&
+        p.total_stock < LOW_STOCK_THRESHOLD * 2))
   ) {
     out.push("limited");
   }

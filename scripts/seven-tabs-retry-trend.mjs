@@ -54,7 +54,9 @@ runs.sort((a, b) => String(a.generatedAt).localeCompare(String(b.generatedAt)));
 // Window to the last N runs (most recent). 0 / negative = full history.
 const windowed = LAST_N > 0 ? runs.slice(-LAST_N) : runs;
 const considered = windowed;
-console.log(`# Considering ${considered.length} of ${runs.length} runs (last N = ${LAST_N || "all"})`);
+console.log(
+  `# Considering ${considered.length} of ${runs.length} runs (last N = ${LAST_N || "all"})`,
+);
 
 // Aggregate per-step across all runs.
 const agg = {};
@@ -71,14 +73,21 @@ for (const r of considered) {
 for (const a of Object.values(agg)) {
   a.avgTimeoutRate = a.history.reduce((x, y) => x + y, 0) / a.history.length;
   a.latestTimeoutRate = a.history[a.history.length - 1];
-  a.regression = a.history.length >= 3 && a.latestTimeoutRate >= 1.5 * a.avgTimeoutRate && a.latestTimeoutRate > 0;
+  a.regression =
+    a.history.length >= 3 &&
+    a.latestTimeoutRate >= 1.5 * a.avgTimeoutRate &&
+    a.latestTimeoutRate > 0;
 }
 
 const pct = (n) => `${(n * 100).toFixed(1)}%`;
 console.log(`# Seven-tabs retry trend (${runs.length} runs)\n`);
 console.log("Top steps by avg timeout rate:");
-const top = Object.entries(agg).sort((a, b) => b[1].avgTimeoutRate - a[1].avgTimeoutRate).slice(0, 10);
-console.log("Step                          Runs  Attempts  Timeouts  Avg %    Latest %  Regression");
+const top = Object.entries(agg)
+  .sort((a, b) => b[1].avgTimeoutRate - a[1].avgTimeoutRate)
+  .slice(0, 10);
+console.log(
+  "Step                          Runs  Attempts  Timeouts  Avg %    Latest %  Regression",
+);
 for (const [step, a] of top) {
   console.log(
     step.padEnd(30) +
@@ -101,8 +110,12 @@ const trend = {
   runsConsidered: considered.length,
   runsTotal: runs.length,
   top: top.map(([step, a]) => ({
-    step, runs: a.runs, attempts: a.attempts, timeouts: a.timeouts,
-    avgTimeoutRate: a.avgTimeoutRate, latestTimeoutRate: a.latestTimeoutRate,
+    step,
+    runs: a.runs,
+    attempts: a.attempts,
+    timeouts: a.timeouts,
+    avgTimeoutRate: a.avgTimeoutRate,
+    latestTimeoutRate: a.latestTimeoutRate,
     regression: a.regression,
   })),
   regressions,

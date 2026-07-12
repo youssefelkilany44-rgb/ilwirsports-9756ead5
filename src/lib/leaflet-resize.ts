@@ -21,13 +21,18 @@ export function createInvalidator(getMap: () => LeafletNS.Map | null) {
     pending = 0;
     const map = getMap();
     if (!map) return;
-    try { map.invalidateSize(false); } catch { /* unmounted */ }
+    try {
+      map.invalidateSize(false);
+    } catch {
+      /* unmounted */
+    }
   };
   return () => {
     if (pending) return;
-    pending = (typeof requestAnimationFrame !== "undefined"
-      ? requestAnimationFrame(flush)
-      : (setTimeout(flush, 16) as unknown as number));
+    pending =
+      typeof requestAnimationFrame !== "undefined"
+        ? requestAnimationFrame(flush)
+        : (setTimeout(flush, 16) as unknown as number);
   };
 }
 
@@ -46,15 +51,23 @@ export function installModalLock(getMap: () => LeafletNS.Map | null) {
   const apply = () => {
     const map = getMap();
     if (!map) return;
-    const activeContainer = (map as unknown as { getContainer?: () => HTMLElement }).getContainer?.();
+    const activeContainer = (
+      map as unknown as { getContainer?: () => HTMLElement }
+    ).getContainer?.();
     // Foreground maps in a nested-over-PremiumSheet flow opt out of the
     // freeze by carrying `.leaflet-active` (see styles.css z-scale).
     if (activeContainer?.classList.contains("leaflet-active")) return;
     const locked = document.body.classList.contains("modal-open");
     for (const h of HANDLERS) {
-      const handler = (map as unknown as Record<string, { enable?: () => void; disable?: () => void } | undefined>)[h];
+      const handler = (
+        map as unknown as Record<string, { enable?: () => void; disable?: () => void } | undefined>
+      )[h];
       if (!handler) continue;
-      try { locked ? handler.disable?.() : handler.enable?.(); } catch { /* */ }
+      try {
+        locked ? handler.disable?.() : handler.enable?.();
+      } catch {
+        /* */
+      }
     }
     // Belt-and-braces keyboard focus lock: mark the map container as
     // `inert` (removes from tab order + suppresses all input/focus) and
@@ -76,7 +89,9 @@ export function installModalLock(getMap: () => LeafletNS.Map | null) {
           container.removeAttribute("tabindex");
         }
       }
-    } catch { /* container missing */ }
+    } catch {
+      /* container missing */
+    }
   };
   apply();
   const obs = new MutationObserver(apply);
@@ -84,16 +99,14 @@ export function installModalLock(getMap: () => LeafletNS.Map | null) {
   return () => obs.disconnect();
 }
 
-export function attachResizeListeners(
-  el: HTMLElement | null,
-  invalidate: () => void,
-): () => void {
+export function attachResizeListeners(el: HTMLElement | null, invalidate: () => void): () => void {
   if (typeof window === "undefined") return () => {};
-  const ro = el && typeof ResizeObserver !== "undefined"
-    ? new ResizeObserver(() => invalidate())
-    : null;
+  const ro =
+    el && typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => invalidate()) : null;
   if (ro && el) ro.observe(el);
-  const onVis = () => { if (!document.hidden) invalidate(); };
+  const onVis = () => {
+    if (!document.hidden) invalidate();
+  };
   window.addEventListener("resize", invalidate, { passive: true });
   window.addEventListener("orientationchange", invalidate, { passive: true });
   document.addEventListener("visibilitychange", onVis);

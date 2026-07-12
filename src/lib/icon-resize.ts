@@ -16,8 +16,20 @@ export const ICON_SET: IconSpec[] = [
   { key: "pwa-256", size: 256, filename: "icon-256.png", purpose: "any" },
   { key: "pwa-384", size: 384, filename: "icon-384.png", purpose: "any" },
   { key: "pwa-512", size: 512, filename: "icon-512.png", purpose: "any" },
-  { key: "pwa-maskable-192", size: 192, filename: "icon-maskable-192.png", purpose: "maskable", maskable: true },
-  { key: "pwa-maskable-512", size: 512, filename: "icon-maskable-512.png", purpose: "maskable", maskable: true },
+  {
+    key: "pwa-maskable-192",
+    size: 192,
+    filename: "icon-maskable-192.png",
+    purpose: "maskable",
+    maskable: true,
+  },
+  {
+    key: "pwa-maskable-512",
+    size: 512,
+    filename: "icon-maskable-512.png",
+    purpose: "maskable",
+    maskable: true,
+  },
   // Apple
   { key: "apple-120", size: 120, filename: "apple-touch-120.png", purpose: "apple-touch" },
   { key: "apple-152", size: 152, filename: "apple-touch-152.png", purpose: "apple-touch" },

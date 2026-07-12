@@ -9,16 +9,50 @@ export type TabRef = { path: string; label: string };
 const KEY = "ilwir.lastEnabledTab";
 
 // Map a pathname to the bottom-tab it belongs to.
-const TABS: { match: (p: string) => boolean; path: string; label: string; feature?: FeatureKey }[] = [
-  { match: (p) => p === "/", path: "/", label: "Home", feature: "home" },
-  { match: (p) => p === "/sessions" || p.startsWith("/sessions/"), path: "/sessions", label: "Sessions", feature: "sessions" },
-  { match: (p) => p === "/chats" || p.startsWith("/chats/"), path: "/chats", label: "Chats", feature: "chats" },
-  { match: (p) => p === "/clubs" || p.startsWith("/clubs/"), path: "/clubs", label: "Clubs", feature: "clubs" },
-  { match: (p) => p === "/deen" || p.startsWith("/deen/"), path: "/deen", label: "Deen" },
-  { match: (p) => p === "/store" || p.startsWith("/store/") || p.startsWith("/cart") || p.startsWith("/checkout"), path: "/store", label: "Store", feature: "store" },
-  { match: (p) => p === "/profile" || p.startsWith("/profile/") || p.startsWith("/orders"), path: "/profile", label: "Profile" },
-  { match: (p) => p === "/tournaments" || p.startsWith("/tournaments/"), path: "/tournaments", label: "Tournaments", feature: "tournaments" },
-];
+const TABS: { match: (p: string) => boolean; path: string; label: string; feature?: FeatureKey }[] =
+  [
+    { match: (p) => p === "/", path: "/", label: "Home", feature: "home" },
+    {
+      match: (p) => p === "/sessions" || p.startsWith("/sessions/"),
+      path: "/sessions",
+      label: "Sessions",
+      feature: "sessions",
+    },
+    {
+      match: (p) => p === "/chats" || p.startsWith("/chats/"),
+      path: "/chats",
+      label: "Chats",
+      feature: "chats",
+    },
+    {
+      match: (p) => p === "/clubs" || p.startsWith("/clubs/"),
+      path: "/clubs",
+      label: "Clubs",
+      feature: "clubs",
+    },
+    { match: (p) => p === "/deen" || p.startsWith("/deen/"), path: "/deen", label: "Deen" },
+    {
+      match: (p) =>
+        p === "/store" ||
+        p.startsWith("/store/") ||
+        p.startsWith("/cart") ||
+        p.startsWith("/checkout"),
+      path: "/store",
+      label: "Store",
+      feature: "store",
+    },
+    {
+      match: (p) => p === "/profile" || p.startsWith("/profile/") || p.startsWith("/orders"),
+      path: "/profile",
+      label: "Profile",
+    },
+    {
+      match: (p) => p === "/tournaments" || p.startsWith("/tournaments/"),
+      path: "/tournaments",
+      label: "Tournaments",
+      feature: "tournaments",
+    },
+  ];
 
 export function tabForPath(pathname: string) {
   return TABS.find((t) => t.match(pathname));
@@ -31,7 +65,10 @@ export function rememberTab(pathname: string, flagsEnabled: Partial<Record<Featu
   // Only remember tabs that are currently enabled (or have no feature gate)
   if (tab.feature && flagsEnabled[tab.feature] === false) return;
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ path: tab.path, label: tab.label } satisfies TabRef));
+    sessionStorage.setItem(
+      KEY,
+      JSON.stringify({ path: tab.path, label: tab.label } satisfies TabRef),
+    );
   } catch {
     /* ignore */
   }

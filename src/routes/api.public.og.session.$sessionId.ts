@@ -18,14 +18,16 @@ function clip(s: string, n: number) {
 function formatDate(iso: string | null): string {
   if (!iso) return "Date TBC";
   const d = new Date(iso);
-  return d.toLocaleString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  }) + " UTC";
+  return (
+    d.toLocaleString("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "UTC",
+    }) + " UTC"
+  );
 }
 
 export const Route = createFileRoute("/api/public/og/session/$sessionId")({
@@ -53,7 +55,9 @@ export const Route = createFileRoute("/api/public/og/session/$sessionId")({
               .select("user_id", { count: "exact", head: true })
               .eq("session_id", sessionId)
               .in("status", ["joined", "attended"]);
-            players = s.capacity ? `${count ?? 0} / ${s.capacity} players` : `${count ?? 0} players`;
+            players = s.capacity
+              ? `${count ?? 0} / ${s.capacity} players`
+              : `${count ?? 0} players`;
           }
         } catch {
           // fallback to generic
@@ -84,12 +88,20 @@ export const Route = createFileRoute("/api/public/og/session/$sessionId")({
     <g transform="translate(80, 320)">
       <text font-size="28" fill="#d4a24c" font-weight="700">${escapeXml(when)}</text>
     </g>
-    ${venue ? `<g transform="translate(80, 380)">
+    ${
+      venue
+        ? `<g transform="translate(80, 380)">
       <text font-size="26" fill="#cbd5d1">📍 ${escapeXml(venue)}</text>
-    </g>` : ""}
-    ${players ? `<g transform="translate(80, 440)">
+    </g>`
+        : ""
+    }
+    ${
+      players
+        ? `<g transform="translate(80, 440)">
       <text font-size="26" fill="#cbd5d1">👥 ${escapeXml(players)}</text>
-    </g>` : ""}
+    </g>`
+        : ""
+    }
     <g transform="translate(80, 550)">
       <rect width="220" height="56" rx="28" fill="#10b981"/>
       <text x="110" y="36" font-size="20" font-weight="800" fill="#020604" text-anchor="middle" letter-spacing="3">JOIN THE SQUAD</text>

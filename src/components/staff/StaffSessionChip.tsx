@@ -162,7 +162,9 @@ function StaffSessionChipInner({ sessionId }: { sessionId: string }) {
               >
                 <span className="truncate">
                   {r.displayName}
-                  {(r as any).isVerified ? <VerifiedTick size="xs" className="ml-0.5 inline-block align-[-2px]" /> : null}
+                  {(r as any).isVerified ? (
+                    <VerifiedTick size="xs" className="ml-0.5 inline-block align-[-2px]" />
+                  ) : null}
                   {r.username && <span className="ml-1 text-mist/50">@{r.username}</span>}
                 </span>
                 <button

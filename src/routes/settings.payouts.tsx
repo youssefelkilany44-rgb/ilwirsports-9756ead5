@@ -48,7 +48,9 @@ function PayoutsSettings() {
   async function onSave() {
     setSaving(true);
     try {
-      await saveFn({ data: { bankName: bankName.trim(), holderName: holderName.trim(), account: account.trim() } });
+      await saveFn({
+        data: { bankName: bankName.trim(), holderName: holderName.trim(), account: account.trim() },
+      });
       setAccount("");
       await qc.invalidateQueries({ queryKey: ["my-payout-readiness"] });
       toast.success("Saved — awaiting admin verification.");
@@ -61,12 +63,17 @@ function PayoutsSettings() {
 
   return (
     <main className="mx-auto max-w-xl px-4 py-6">
-      <div className="mb-4"><BackButton fallbackTo="/profile" label="Back" /></div>
+      <div className="mb-4">
+        <BackButton fallbackTo="/profile" label="Back" />
+      </div>
       <header className="mb-5">
         <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-glow">Payouts</p>
-        <h1 className="font-display text-2xl font-bold text-pearl mt-1">Receive entry-fee payouts</h1>
+        <h1 className="font-display text-2xl font-bold text-pearl mt-1">
+          Receive entry-fee payouts
+        </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Required to host paid leagues or tournaments. Your bank account is encrypted at rest and only revealed to admins when executing your payout.
+          Required to host paid leagues or tournaments. Your bank account is encrypted at rest and
+          only revealed to admins when executing your payout.
         </p>
       </header>
 
@@ -137,9 +144,9 @@ function PayoutsSettings() {
         <div className="flex items-center gap-2 text-pearl font-medium mb-1">
           <Banknote className="size-4" /> How payouts work
         </div>
-        ILWIR collects all entry fees and deducts the platform commission (Free 10% · Pro 8% · Elite 5%).
-        The net amount is batched and paid to your bank weekly (Pro / Elite) or monthly (Free / Plus).
-        Payouts under RM 50 roll forward to the next cycle.
+        ILWIR collects all entry fees and deducts the platform commission (Free 10% · Pro 8% · Elite
+        5%). The net amount is batched and paid to your bank weekly (Pro / Elite) or monthly (Free /
+        Plus). Payouts under RM 50 roll forward to the next cycle.
       </div>
     </main>
   );
@@ -157,7 +164,8 @@ function PayoutStatusPill({
   if (verified) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-        <CheckCircle2 className="size-3.5" /> Verified {verifiedAt ? `· ${new Date(verifiedAt).toLocaleDateString()}` : ""}
+        <CheckCircle2 className="size-3.5" /> Verified{" "}
+        {verifiedAt ? `· ${new Date(verifiedAt).toLocaleDateString()}` : ""}
       </span>
     );
   }

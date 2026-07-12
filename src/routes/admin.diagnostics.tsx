@@ -2,11 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  getStaffDiagnostics,
-  verifyAdminAccess,
-  getDataAccessChecks,
-} from "@/lib/admin.functions";
+import { getStaffDiagnostics, verifyAdminAccess, getDataAccessChecks } from "@/lib/admin.functions";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -17,7 +13,9 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/diagnostics")({
-  head: () => ({ meta: [{ title: "Admin Diagnostics · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [{ title: "Admin Diagnostics · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
+  }),
   component: DiagnosticsPage,
 });
 
@@ -77,7 +75,6 @@ function DiagnosticsPage() {
     }
   }
 
-
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6 text-emerald-50">
       <AdminSurfaceGuide routePattern="/admin/diagnostics" />
@@ -111,8 +108,8 @@ function DiagnosticsPage() {
           <div>
             <p className="font-semibold">Allow-listed admin email without DB admin role</p>
             <p className="mt-1 text-amber-100/80">
-              {diag.email} is on the admin allow-list but does not have an <code>admin</code>{" "}
-              role in <code>user_roles</code>. A role row has been auto-granted — refresh to confirm.
+              {diag.email} is on the admin allow-list but does not have an <code>admin</code> role
+              in <code>user_roles</code>. A role row has been auto-granted — refresh to confirm.
             </p>
           </div>
         </div>
@@ -202,7 +199,8 @@ function DiagnosticsPage() {
           </ul>
         ) : (
           <p className="text-sm text-emerald-200/50">
-            Click <span className="text-emerald-200">Run verification</span> to walk through each access check.
+            Click <span className="text-emerald-200">Run verification</span> to walk through each
+            access check.
           </p>
         )}
       </section>
@@ -244,9 +242,7 @@ function DiagnosticsPage() {
                   <code className="font-mono text-emerald-100">{p.resource}</code>
                   <span
                     className={`ml-auto rounded px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider ${
-                      p.pass
-                        ? "bg-emerald-500/15 text-emerald-200"
-                        : "bg-rose-500/15 text-rose-200"
+                      p.pass ? "bg-emerald-500/15 text-emerald-200" : "bg-rose-500/15 text-rose-200"
                     }`}
                   >
                     {p.code}
@@ -336,7 +332,11 @@ function AdminRoutePings() {
           });
           const text = await res.text();
           const finalPath = (() => {
-            try { return new URL(res.url).pathname; } catch { return res.url; }
+            try {
+              return new URL(res.url).pathname;
+            } catch {
+              return res.url;
+            }
           })();
           out.push({
             path,
@@ -390,7 +390,8 @@ function AdminRoutePings() {
       </div>
       {failing.length > 0 && (
         <div className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">
-          {failing.length} route{failing.length === 1 ? "" : "s"} not OK or redirected — see details below.
+          {failing.length} route{failing.length === 1 ? "" : "s"} not OK or redirected — see details
+          below.
         </div>
       )}
       <ul className="space-y-2">
@@ -417,15 +418,19 @@ function AdminRoutePings() {
                   {r.error
                     ? `Error: ${r.error}`
                     : r.redirected && r.finalUrl
-                      ? `Redirected → ${(() => { try { return new URL(r.finalUrl).pathname; } catch { return r.finalUrl; } })()}`
+                      ? `Redirected → ${(() => {
+                          try {
+                            return new URL(r.finalUrl).pathname;
+                          } catch {
+                            return r.finalUrl;
+                          }
+                        })()}`
                       : `${(r.bytes / 1024).toFixed(1)} kB`}
                 </div>
               </div>
               <span
                 className={`rounded px-1.5 py-0.5 text-[10px] font-mono ${
-                  okGreen
-                    ? "bg-emerald-500/15 text-emerald-200"
-                    : "bg-rose-500/15 text-rose-200"
+                  okGreen ? "bg-emerald-500/15 text-emerald-200" : "bg-rose-500/15 text-rose-200"
                 }`}
               >
                 {r.status || "ERR"}
@@ -440,7 +445,6 @@ function AdminRoutePings() {
     </section>
   );
 }
-
 
 function Row({ k, v, mono, tone }: { k: string; v: string; mono?: boolean; tone?: "ok" | "bad" }) {
   return (

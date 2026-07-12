@@ -66,7 +66,9 @@ export function PromoBanner() {
     setLoggedImpressionFor(banner.id);
     try {
       logEvent({ data: { banner_id: banner.id, event: "impression" } });
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
   }, [banner, live, dismissed, loggedImpressionFor, logEvent]);
 
   if (!flagOn || !banner || !live || dismissed === "1") return null;
@@ -98,9 +100,7 @@ export function PromoBanner() {
         <Megaphone className="h-3.5 w-3.5 text-gold" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{banner.headline}</p>
-          {banner.subtext && (
-            <p className="truncate text-[11px] text-mist">{banner.subtext}</p>
-          )}
+          {banner.subtext && <p className="truncate text-[11px] text-mist">{banner.subtext}</p>}
         </div>
         {banner.link_url && (
           <a
@@ -108,7 +108,9 @@ export function PromoBanner() {
             onClick={() => {
               try {
                 logEvent({ data: { banner_id: banner.id, event: "click" } });
-              } catch { /* noop */ }
+              } catch {
+                /* noop */
+              }
             }}
             className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
           >

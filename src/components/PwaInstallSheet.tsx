@@ -25,16 +25,8 @@ const BENEFITS = [
 ];
 
 export function PwaInstallSheet() {
-  const {
-    open,
-    setOpen,
-    platform,
-    bipReady,
-    config,
-    acceptInstall,
-    maybeLater,
-    neverShow,
-  } = usePwaInstall();
+  const { open, setOpen, platform, bipReady, config, acceptInstall, maybeLater, neverShow } =
+    usePwaInstall();
   const { reduced } = useMotionPreference();
   const [success, setSuccess] = useState(false);
 
@@ -119,9 +111,7 @@ export function PwaInstallSheet() {
                       <CheckCircle2 className="h-10 w-10 text-emerald-300" />
                     </motion.div>
                     <h3 className="text-lg font-bold text-white">Installed!</h3>
-                    <p className="text-sm text-white/70">
-                      Welcome to the full ILWIR experience.
-                    </p>
+                    <p className="text-sm text-white/70">Welcome to the full ILWIR experience.</p>
                   </motion.div>
                 ) : (
                   <motion.div
@@ -146,12 +136,8 @@ export function PwaInstallSheet() {
                         />
                       </motion.div>
                       <div className="min-w-0">
-                        <h2 className="truncate text-base font-bold text-white">
-                          {config.title}
-                        </h2>
-                        <p className="truncate text-xs text-white/70">
-                          {config.subtitle}
-                        </p>
+                        <h2 className="truncate text-base font-bold text-white">{config.title}</h2>
+                        <p className="truncate text-xs text-white/70">{config.subtitle}</p>
                       </div>
                     </div>
 
@@ -168,9 +154,7 @@ export function PwaInstallSheet() {
                           <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-300">
                             <b.icon className="h-3.5 w-3.5" />
                           </span>
-                          <span className="text-[12px] font-medium text-white/90">
-                            {b.label}
-                          </span>
+                          <span className="text-[12px] font-medium text-white/90">{b.label}</span>
                         </motion.li>
                       ))}
                     </ul>

@@ -3,10 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 describe("clubs search debounce", () => {
-  const src = readFileSync(
-    resolve(__dirname, "../routes/_tabs.clubs.tsx"),
-    "utf8",
-  );
+  const src = readFileSync(resolve(__dirname, "../routes/_tabs.clubs.tsx"), "utf8");
 
   it("imports useDebounce", () => {
     expect(src).toMatch(/from\s+["']@\/hooks\/use-debounce["']/);

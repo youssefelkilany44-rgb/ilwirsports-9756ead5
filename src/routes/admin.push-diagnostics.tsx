@@ -16,7 +16,17 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { RefreshCw, Search, ShieldAlert, CheckCircle2, AlertTriangle, Trash2, Radar, RotateCcw, Download } from "lucide-react";
+import {
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  CheckCircle2,
+  AlertTriangle,
+  Trash2,
+  Radar,
+  RotateCcw,
+  Download,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -34,8 +44,7 @@ import {
 } from "@/lib/push-diagnostics.functions";
 
 export const Route = createFileRoute("/admin/push-diagnostics")({
-  beforeLoad: ({ location }) =>
-    requireAdminSession("/admin/push-diagnostics", location.pathname),
+  beforeLoad: ({ location }) => requireAdminSession("/admin/push-diagnostics", location.pathname),
   head: () => ({
     meta: [
       { title: "Push Diagnostics · ILWIR Admin" },
@@ -49,9 +58,14 @@ function formatTime(iso: string | null) {
   if (!iso) return "—";
   try {
     return new Date(iso).toLocaleString(undefined, {
-      month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit",
+      month: "short",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
     });
-  } catch { return iso; }
+  } catch {
+    return iso;
+  }
 }
 
 function PushDiagnosticsScreen() {
@@ -70,7 +84,12 @@ function PushDiagnosticsScreen() {
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [dispatchBusy, setDispatchBusy] = useState(false);
   const [dispatchResult, setDispatchResult] = useState<null | {
-    ok: boolean; status: number; body: string; endpoint: string; secretPresent: boolean; error?: string;
+    ok: boolean;
+    status: number;
+    body: string;
+    endpoint: string;
+    secretPresent: boolean;
+    error?: string;
   }>(null);
 
   async function handleTestDispatch() {
@@ -136,14 +155,20 @@ function PushDiagnosticsScreen() {
   function toggleOne(id: string, next: boolean) {
     setSelectedTokens((prev) => {
       const s = new Set(prev);
-      if (next) s.add(id); else s.delete(id);
+      if (next) s.add(id);
+      else s.delete(id);
       return s;
     });
   }
 
   async function handleBulkDelete() {
     if (selectedIds.length === 0) return;
-    if (!confirm(`Delete ${selectedIds.length} FCM token(s)? Users will need to re-enable notifications.`)) return;
+    if (
+      !confirm(
+        `Delete ${selectedIds.length} FCM token(s)? Users will need to re-enable notifications.`,
+      )
+    )
+      return;
     setBulkBusy("delete");
     try {
       const r = await bulkDelete({ data: { ids: selectedIds } });
@@ -192,8 +217,18 @@ function PushDiagnosticsScreen() {
       return;
     }
     const header = [
-      "created_at","user_id","handle","token_tail","platform","category",
-      "title","source","ok","status_code","invalid_token","error",
+      "created_at",
+      "user_id",
+      "handle",
+      "token_tail",
+      "platform",
+      "category",
+      "title",
+      "source",
+      "ok",
+      "status_code",
+      "invalid_token",
+      "error",
     ];
     const esc = (v: unknown) => {
       const s = v == null ? "" : String(v);
@@ -201,11 +236,24 @@ function PushDiagnosticsScreen() {
     };
     const lines = [header.join(",")];
     for (const a of attempts as AdminAttemptRow[]) {
-      lines.push([
-        a.created_at, a.user_id, a.handle ?? "", a.token_tail, a.platform ?? "",
-        a.category ?? "", a.title ?? "", a.source ?? "", a.ok, a.status_code ?? "",
-        a.invalid_token, a.error ?? "",
-      ].map(esc).join(","));
+      lines.push(
+        [
+          a.created_at,
+          a.user_id,
+          a.handle ?? "",
+          a.token_tail,
+          a.platform ?? "",
+          a.category ?? "",
+          a.title ?? "",
+          a.source ?? "",
+          a.ok,
+          a.status_code ?? "",
+          a.invalid_token,
+          a.error ?? "",
+        ]
+          .map(esc)
+          .join(","),
+      );
     }
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -215,7 +263,6 @@ function PushDiagnosticsScreen() {
     a.click();
     URL.revokeObjectURL(url);
   }
-
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
@@ -232,8 +279,9 @@ function PushDiagnosticsScreen() {
           <div>
             <CardTitle>Test FCM dispatch</CardTitle>
             <CardDescription>
-              Calls <code className="text-emerald-glow">/api/public/push-dispatch</code> with the canonical
-              cron Bearer token. Verifies the endpoint responds; delivery outcome shows in the attempts log below.
+              Calls <code className="text-emerald-glow">/api/public/push-dispatch</code> with the
+              canonical cron Bearer token. Verifies the endpoint responds; delivery outcome shows in
+              the attempts log below.
             </CardDescription>
           </div>
           <Button size="sm" onClick={handleTestDispatch} disabled={dispatchBusy}>
@@ -267,7 +315,8 @@ function PushDiagnosticsScreen() {
           <div>
             <CardTitle>Registered devices</CardTitle>
             <CardDescription>
-              Last 200 fcm_tokens rows. A token is <span className="text-emerald-glow">valid</span> while it's still in the table — push-dispatch deletes invalid tokens automatically.
+              Last 200 fcm_tokens rows. A token is <span className="text-emerald-glow">valid</span>{" "}
+              while it's still in the table — push-dispatch deletes invalid tokens automatically.
             </CardDescription>
           </div>
           <Button
@@ -276,7 +325,9 @@ function PushDiagnosticsScreen() {
             onClick={() => tokensQ.refetch()}
             disabled={tokensQ.isFetching}
           >
-            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${tokensQ.isFetching ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`mr-1.5 h-3.5 w-3.5 ${tokensQ.isFetching ? "animate-spin" : ""}`}
+            />
             Refresh
           </Button>
         </CardHeader>
@@ -294,11 +345,23 @@ function PushDiagnosticsScreen() {
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-glow/30 bg-emerald-glow/5 px-3 py-2 text-xs text-pearl">
               <span className="font-medium">{selectedIds.length} selected</span>
               <div className="ml-auto flex items-center gap-2">
-                <Button size="sm" variant="outline" onClick={handleBulkProbe} disabled={bulkBusy !== null}>
-                  <Radar className={`mr-1.5 h-3.5 w-3.5 ${bulkBusy === "probe" ? "animate-pulse" : ""}`} />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleBulkProbe}
+                  disabled={bulkBusy !== null}
+                >
+                  <Radar
+                    className={`mr-1.5 h-3.5 w-3.5 ${bulkBusy === "probe" ? "animate-pulse" : ""}`}
+                  />
                   Re-run diagnostics
                 </Button>
-                <Button size="sm" variant="destructive" onClick={handleBulkDelete} disabled={bulkBusy !== null}>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={handleBulkDelete}
+                  disabled={bulkBusy !== null}
+                >
                   <Trash2 className="mr-1.5 h-3.5 w-3.5" />
                   Delete tokens
                 </Button>
@@ -329,10 +392,18 @@ function PushDiagnosticsScreen() {
               </thead>
               <tbody>
                 {tokensQ.isLoading && (
-                  <tr><td colSpan={7} className="px-3 py-6 text-center text-mist">Loading…</td></tr>
+                  <tr>
+                    <td colSpan={7} className="px-3 py-6 text-center text-mist">
+                      Loading…
+                    </td>
+                  </tr>
                 )}
                 {!tokensQ.isLoading && filteredTokens.length === 0 && (
-                  <tr><td colSpan={7} className="px-3 py-6 text-center text-mist">No devices.</td></tr>
+                  <tr>
+                    <td colSpan={7} className="px-3 py-6 text-center text-mist">
+                      No devices.
+                    </td>
+                  </tr>
                 )}
                 {filteredTokens.map((r) => (
                   <tr key={r.id} className="border-t border-border/60">
@@ -345,32 +416,47 @@ function PushDiagnosticsScreen() {
                     </td>
                     <td className="px-3 py-2">
                       <div className="text-pearl">{r.display_name ?? r.handle ?? "—"}</div>
-                      <div className="text-[10px] text-mist">{r.handle ? `@${r.handle}` : r.user_id.slice(0, 8)}</div>
+                      <div className="text-[10px] text-mist">
+                        {r.handle ? `@${r.handle}` : r.user_id.slice(0, 8)}
+                      </div>
                     </td>
                     <td className="px-3 py-2">
-                      <Badge variant="outline" className="uppercase text-[10px]">{r.platform}</Badge>
+                      <Badge variant="outline" className="uppercase text-[10px]">
+                        {r.platform}
+                      </Badge>
                     </td>
                     <td className="px-3 py-2 font-mono text-[11px] text-mist">…{r.token_tail}</td>
-                    <td className="px-3 py-2 text-[11px] text-mist">{formatTime(r.last_seen_at)}</td>
+                    <td className="px-3 py-2 text-[11px] text-mist">
+                      {formatTime(r.last_seen_at)}
+                    </td>
                     <td className="px-3 py-2">
-                      {r.valid
-                        ? <CheckCircle2 className="h-4 w-4 text-emerald-glow" />
-                        : <ShieldAlert className="h-4 w-4 text-rose-300" />}
+                      {r.valid ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-glow" />
+                      ) : (
+                        <ShieldAlert className="h-4 w-4 text-rose-300" />
+                      )}
                     </td>
                     <td className="px-3 py-2 text-[11px]">
                       {r.last_attempt_at ? (
                         <div>
-                          <span className={r.last_attempt_ok ? "text-emerald-glow" : "text-rose-300"}>
+                          <span
+                            className={r.last_attempt_ok ? "text-emerald-glow" : "text-rose-300"}
+                          >
                             {r.last_attempt_ok ? "delivered" : "failed"}
                           </span>
                           <span className="text-mist"> · {formatTime(r.last_attempt_at)}</span>
                           {r.last_attempt_error && (
-                            <div className="text-mist/70 truncate max-w-[240px]" title={r.last_attempt_error}>
+                            <div
+                              className="text-mist/70 truncate max-w-[240px]"
+                              title={r.last_attempt_error}
+                            >
                               {r.last_attempt_error}
                             </div>
                           )}
                         </div>
-                      ) : <span className="text-mist">—</span>}
+                      ) : (
+                        <span className="text-mist">—</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -385,8 +471,10 @@ function PushDiagnosticsScreen() {
           <div>
             <CardTitle>Dispatch attempts</CardTitle>
             <CardDescription>
-              Per-token FCM send results. <span className="text-emerald-glow">{deliveredCount} delivered</span>
-              {" · "}<span className="text-rose-300">{failedCount} failed</span> in the current view.
+              Per-token FCM send results.{" "}
+              <span className="text-emerald-glow">{deliveredCount} delivered</span>
+              {" · "}
+              <span className="text-rose-300">{failedCount} failed</span> in the current view.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
@@ -418,7 +506,9 @@ function PushDiagnosticsScreen() {
               onClick={() => attemptsQ.refetch()}
               disabled={attemptsQ.isFetching}
             >
-              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${attemptsQ.isFetching ? "animate-spin" : ""}`} />
+              <RefreshCw
+                className={`mr-1.5 h-3.5 w-3.5 ${attemptsQ.isFetching ? "animate-spin" : ""}`}
+              />
               Refresh
             </Button>
           </div>
@@ -440,28 +530,55 @@ function PushDiagnosticsScreen() {
               </thead>
               <tbody>
                 {attemptsQ.isLoading && (
-                  <tr><td colSpan={8} className="px-3 py-6 text-center text-mist">Loading…</td></tr>
+                  <tr>
+                    <td colSpan={8} className="px-3 py-6 text-center text-mist">
+                      Loading…
+                    </td>
+                  </tr>
                 )}
                 {!attemptsQ.isLoading && attempts.length === 0 && (
-                  <tr><td colSpan={8} className="px-3 py-6 text-center text-mist">No attempts recorded yet.</td></tr>
+                  <tr>
+                    <td colSpan={8} className="px-3 py-6 text-center text-mist">
+                      No attempts recorded yet.
+                    </td>
+                  </tr>
                 )}
                 {attempts.map((a) => (
                   <tr key={a.id} className="border-t border-border/60">
-                    <td className="px-3 py-2 text-[11px] text-mist whitespace-nowrap">{formatTime(a.created_at)}</td>
-                    <td className="px-3 py-2 text-[11px] text-pearl">{a.handle ? `@${a.handle}` : a.user_id.slice(0, 8)}</td>
+                    <td className="px-3 py-2 text-[11px] text-mist whitespace-nowrap">
+                      {formatTime(a.created_at)}
+                    </td>
+                    <td className="px-3 py-2 text-[11px] text-pearl">
+                      {a.handle ? `@${a.handle}` : a.user_id.slice(0, 8)}
+                    </td>
                     <td className="px-3 py-2 font-mono text-[11px] text-mist">…{a.token_tail}</td>
-                    <td className="px-3 py-2 text-[11px] text-mist uppercase">{a.platform ?? "—"}</td>
+                    <td className="px-3 py-2 text-[11px] text-mist uppercase">
+                      {a.platform ?? "—"}
+                    </td>
                     <td className="px-3 py-2 text-[11px] text-mist">{a.category ?? "—"}</td>
                     <td className="px-3 py-2">
-                      {a.ok
-                        ? <Badge className="bg-emerald-glow/20 text-emerald-glow border-emerald-glow/40">delivered</Badge>
-                        : a.invalid_token
-                          ? <Badge className="bg-rose-500/20 text-rose-300 border-rose-500/40">invalid token</Badge>
-                          : <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40">failed</Badge>}
+                      {a.ok ? (
+                        <Badge className="bg-emerald-glow/20 text-emerald-glow border-emerald-glow/40">
+                          delivered
+                        </Badge>
+                      ) : a.invalid_token ? (
+                        <Badge className="bg-rose-500/20 text-rose-300 border-rose-500/40">
+                          invalid token
+                        </Badge>
+                      ) : (
+                        <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40">
+                          failed
+                        </Badge>
+                      )}
                     </td>
-                    <td className="px-3 py-2 text-[11px] text-mist max-w-[260px] truncate" title={a.error ?? ""}>
+                    <td
+                      className="px-3 py-2 text-[11px] text-mist max-w-[260px] truncate"
+                      title={a.error ?? ""}
+                    >
                       {a.error ?? (a.ok ? "—" : "unknown")}
-                      {a.status_code ? <span className="text-mist/60"> · {a.status_code}</span> : null}
+                      {a.status_code ? (
+                        <span className="text-mist/60"> · {a.status_code}</span>
+                      ) : null}
                     </td>
                     <td className="px-3 py-2 text-right">
                       {!a.ok && !a.invalid_token && (
@@ -471,7 +588,9 @@ function PushDiagnosticsScreen() {
                           onClick={() => handleRetryAttempt(a.id)}
                           disabled={retryingId === a.id}
                         >
-                          <RotateCcw className={`mr-1 h-3 w-3 ${retryingId === a.id ? "animate-spin" : ""}`} />
+                          <RotateCcw
+                            className={`mr-1 h-3 w-3 ${retryingId === a.id ? "animate-spin" : ""}`}
+                          />
                           Retry
                         </Button>
                       )}

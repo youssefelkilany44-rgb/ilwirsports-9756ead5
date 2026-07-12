@@ -43,7 +43,10 @@ function PhoneSettingsPage() {
   const load = async () => {
     const { currentUserId } = await import("@/lib/current-user");
     const uid = await currentUserId();
-    if (!uid) { setLoading(false); return; }
+    if (!uid) {
+      setLoading(false);
+      return;
+    }
     const { data } = await supabase.rpc("get_my_phone");
     const row = Array.isArray(data) ? (data[0] as any) : (data as any);
     setPhone(row?.phone ?? null);
@@ -52,11 +55,15 @@ function PhoneSettingsPage() {
     setLoading(false);
   };
 
-
   useEffect(() => {
     let cancelled = false;
-    (async () => { await load(); if (cancelled) return; })();
-    return () => { cancelled = true; };
+    (async () => {
+      await load();
+      if (cancelled) return;
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const save = async () => {
@@ -85,7 +92,9 @@ function PhoneSettingsPage() {
       <header className="flex items-center gap-3 px-5 pt-5">
         <BackButton fallbackTo="/settings/account/edit" />
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Profile</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+            Profile
+          </p>
           <h1 className="font-display text-2xl font-bold">Mobile number</h1>
         </div>
       </header>
@@ -99,11 +108,18 @@ function PhoneSettingsPage() {
           ) : editing ? (
             <div className="space-y-3">
               <label className="block">
-                <span className="text-xs font-semibold uppercase tracking-wider text-mist">Mobile number</span>
-                <div className={`mt-2 flex items-center gap-2 rounded-xl border bg-background px-3 transition-colors ${
-                  validation.state === "invalid" ? "border-rose-500/40" :
-                  validation.state === "valid" ? "border-emerald-500/50" : "border-white/10"
-                }`}>
+                <span className="text-xs font-semibold uppercase tracking-wider text-mist">
+                  Mobile number
+                </span>
+                <div
+                  className={`mt-2 flex items-center gap-2 rounded-xl border bg-background px-3 transition-colors ${
+                    validation.state === "invalid"
+                      ? "border-rose-500/40"
+                      : validation.state === "valid"
+                        ? "border-emerald-500/50"
+                        : "border-white/10"
+                  }`}
+                >
                   <Phone className="h-4 w-4 text-emerald-300/70" />
                   <Input
                     inputMode="tel"
@@ -129,11 +145,21 @@ function PhoneSettingsPage() {
                 )}
               </label>
               <div className="flex gap-2">
-                <Button className="flex-1" onClick={save} disabled={validation.state !== "valid" || saving}>
+                <Button
+                  className="flex-1"
+                  onClick={save}
+                  disabled={validation.state !== "valid" || saving}
+                >
                   {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   Save
                 </Button>
-                <Button variant="ghost" onClick={() => { setEditing(false); setRaw(phone ?? ""); }}>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setEditing(false);
+                    setRaw(phone ?? "");
+                  }}
+                >
                   Cancel
                 </Button>
               </div>
@@ -165,7 +191,9 @@ function PhoneSettingsPage() {
               <p className="text-sm text-mist">
                 No number on file. Add one so your squad and ILWIR can reach you for matches.
               </p>
-              <Button className="mt-4 w-full" onClick={() => setEditing(true)}>Add your number</Button>
+              <Button className="mt-4 w-full" onClick={() => setEditing(true)}>
+                Add your number
+              </Button>
             </>
           )}
         </section>

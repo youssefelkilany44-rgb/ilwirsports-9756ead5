@@ -12,10 +12,7 @@ import { test, expect } from "@playwright/test";
 const EMAIL = process.env.STAFF_E2E_EMAIL;
 const PASSWORD = process.env.STAFF_E2E_PASSWORD;
 
-test.skip(
-  !EMAIL || !PASSWORD,
-  "STAFF_E2E_EMAIL / STAFF_E2E_PASSWORD env vars not set",
-);
+test.skip(!EMAIL || !PASSWORD, "STAFF_E2E_EMAIL / STAFF_E2E_PASSWORD env vars not set");
 
 const SURFACES: Array<{ path: string; match: RegExp }> = [
   { path: "/admin", match: /mission control|admin/i },
@@ -35,7 +32,11 @@ test.describe("staff lens — surface walkthrough", () => {
     });
     // Opt the browser into Staff Lens so the overlay banner shows.
     await page.evaluate(() => {
-      try { window.localStorage.setItem("ilwir.staff_lens", "1"); } catch { /* noop */ }
+      try {
+        window.localStorage.setItem("ilwir.staff_lens", "1");
+      } catch {
+        /* noop */
+      }
     });
   });
 
@@ -57,7 +58,11 @@ test.describe("staff lens — surface walkthrough", () => {
       expect(crashed, `error fallback visible at ${path}`).toBe(false);
 
       // Surface heading / label is present.
-      const visible = await page.getByText(match).first().isVisible().catch(() => false);
+      const visible = await page
+        .getByText(match)
+        .first()
+        .isVisible()
+        .catch(() => false);
       expect(visible, `expected ${match} at ${path}`).toBe(true);
     });
   }

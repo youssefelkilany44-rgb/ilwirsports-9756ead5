@@ -112,7 +112,6 @@ export const renderWishlistAlertPreview = createServerFn({ method: "POST" })
     };
   });
 
-
 export interface ResendResult {
   sent: boolean;
   reason?: string;
@@ -125,12 +124,7 @@ export interface ResendResult {
 export const sendWishlistAlertPreview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (d: {
-      kind: WishlistAlertKind;
-      recipientEmail: string;
-      slug?: string;
-      title?: string;
-    }) =>
+    (d: { kind: WishlistAlertKind; recipientEmail: string; slug?: string; title?: string }) =>
       z
         .object({
           kind: KindSchema,
@@ -227,4 +221,3 @@ export const listInvalidProductUrlBlocks = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return (data ?? []) as BlockRow[];
   });
-

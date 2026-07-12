@@ -10,11 +10,7 @@
 import * as React from "react";
 import { motion } from "framer-motion";
 import { Moon, X, RefreshCcw, Sparkles } from "lucide-react";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
-} from "@/components/ui/drawer";
+import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import type { DistancePrecision, DistanceUnit } from "@/lib/distance";
@@ -102,9 +98,7 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-h-[88vh] border-t border-[var(--hairline-strong,_var(--border))] bg-[var(--obsidian)] px-0">
         <div className="relative flex items-center justify-between px-5 pt-2 pb-3">
-          <DrawerTitle className="font-display text-lg font-bold text-pearl">
-            Filters
-          </DrawerTitle>
+          <DrawerTitle className="font-display text-lg font-bold text-pearl">Filters</DrawerTitle>
           <button
             onClick={() => onOpenChange(false)}
             aria-label="Close"
@@ -277,32 +271,23 @@ function Group({
 }) {
   const labelId = React.useId();
   return (
-    <section
-      role="group"
-      aria-labelledby={labelId}
-      className="mt-4 first:mt-1"
-    >
+    <section role="group" aria-labelledby={labelId} className="mt-4 first:mt-1">
       <div className="mb-2 flex items-baseline justify-between">
-        <p
-          id={labelId}
-          className="text-[10px] font-bold uppercase tracking-[0.28em] text-mist"
-        >
+        <p id={labelId} className="text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
           {label}
         </p>
-        {hint && <span className="text-[10px] text-mist/70" aria-live="polite">{hint}</span>}
+        {hint && (
+          <span className="text-[10px] text-mist/70" aria-live="polite">
+            {hint}
+          </span>
+        )}
       </div>
       {children}
     </section>
   );
 }
 
-function SegmentRow({
-  children,
-  wrap = false,
-}: {
-  children: React.ReactNode;
-  wrap?: boolean;
-}) {
+function SegmentRow({ children, wrap = false }: { children: React.ReactNode; wrap?: boolean }) {
   return (
     <div
       className={cn(

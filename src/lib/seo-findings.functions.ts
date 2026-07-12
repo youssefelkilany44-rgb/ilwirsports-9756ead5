@@ -147,7 +147,9 @@ export const exportSeoFindingsCsv = createServerFn({ method: "POST" })
     if (data?.onlyFailing) rows = rows.filter((r) => r.status === "failing");
     const header = COLS.join(",");
     const body = rows
-      .map((r) => COLS.map((c) => csvEscape((r as unknown as Record<string, unknown>)[c])).join(","))
+      .map((r) =>
+        COLS.map((c) => csvEscape((r as unknown as Record<string, unknown>)[c])).join(","),
+      )
       .join("\n");
     const csv = `${header}\n${body}\n`;
     const suffix = data?.onlyFailing ? "failing" : "all";
@@ -169,7 +171,8 @@ export type ApproveFindingInput = {
 export const approveSeoFinding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: ApproveFindingInput) => {
-    if (!d?.finding_id || !d?.approver_label) throw new Error("finding_id and approver_label required");
+    if (!d?.finding_id || !d?.approver_label)
+      throw new Error("finding_id and approver_label required");
     return d;
   })
   .handler(async ({ data, context }) => {
@@ -222,15 +225,18 @@ export const fetchEvidence = createServerFn({ method: "POST" })
         throw new Error(`Host not allowed: ${target.hostname}`);
       }
     }
-    const res = await fetch(target.toString(), { headers: { "user-agent": "ILWIR-admin-evidence" } });
+    const res = await fetch(target.toString(), {
+      headers: { "user-agent": "ILWIR-admin-evidence" },
+    });
     const contentType = res.headers.get("content-type") ?? "text/plain";
     const text = await res.text();
     // Extract <head> meta for HTML responses
-    let metaTags: { name: string; content: string }[] = [];
+    const metaTags: { name: string; content: string }[] = [];
     let title: string | null = null;
     if (/text\/html/i.test(contentType)) {
       title = /<title>([^<]*)<\/title>/i.exec(text)?.[1] ?? null;
-      const re = /<meta\s+[^>]*?(?:name|property)=["']([^"']+)["'][^>]*?content=["']([^"']*)["'][^>]*>/gi;
+      const re =
+        /<meta\s+[^>]*?(?:name|property)=["']([^"']+)["'][^>]*?content=["']([^"']*)["'][^>]*>/gi;
       let m: RegExpExecArray | null;
       while ((m = re.exec(text))) metaTags.push({ name: m[1], content: m[2] });
     }
@@ -318,18 +324,54 @@ export const getCiSeoAuditStatus = createServerFn({ method: "GET" })
     const repo = process.env.GITHUB_REPO;
     const workflow = process.env.GITHUB_SEO_WORKFLOW ?? "seo-audit.yml";
     if (!token || !repo) {
-      return { id: null, status: "unconfigured", conclusion: null, html_url: null, created_at: null, updated_at: null };
+      return {
+        id: null,
+        status: "unconfigured",
+        conclusion: null,
+        html_url: null,
+        created_at: null,
+        updated_at: null,
+      };
     }
     const res = await fetch(
       `https://api.github.com/repos/${repo}/actions/workflows/${workflow}/runs?per_page=1`,
-      { headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "ILWIR-SEO-Audit/1.0" } },
+      {
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept: "application/vnd.github+json",
+          "user-agent": "ILWIR-SEO-Audit/1.0",
+        },
+      },
     );
-    if (!res.ok) return { id: null, status: "unknown", conclusion: null, html_url: null, created_at: null, updated_at: null };
+    if (!res.ok)
+      return {
+        id: null,
+        status: "unknown",
+        conclusion: null,
+        html_url: null,
+        created_at: null,
+        updated_at: null,
+      };
     const j = (await res.json()) as {
-      workflow_runs?: { id: number; status: string; conclusion: string | null; html_url: string; created_at: string; updated_at: string }[];
+      workflow_runs?: {
+        id: number;
+        status: string;
+        conclusion: string | null;
+        html_url: string;
+        created_at: string;
+        updated_at: string;
+      }[];
     };
     const r = j.workflow_runs?.[0];
-    if (!r) return { id: null, status: "none", conclusion: null, html_url: null, created_at: null, updated_at: null };
+    if (!r)
+      return {
+        id: null,
+        status: "none",
+        conclusion: null,
+        html_url: null,
+        created_at: null,
+        updated_at: null,
+      };
     return {
       id: r.id,
       status: r.status,

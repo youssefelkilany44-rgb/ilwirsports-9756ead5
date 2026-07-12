@@ -53,7 +53,10 @@ export function StandingsRankUp({
       }
       icon={Trophy}
       autoCloseMs={2800}
-      onDone={() => { setOpen(false); onDone?.(); }}
+      onDone={() => {
+        setOpen(false);
+        onDone?.();
+      }}
     />
   );
 }

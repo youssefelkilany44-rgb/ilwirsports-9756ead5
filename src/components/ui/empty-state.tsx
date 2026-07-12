@@ -20,9 +20,7 @@ export function EmptyState({
         </div>
       )}
       <p className="font-display text-base font-semibold text-pearl">{title}</p>
-      {description && (
-        <p className="mt-1 max-w-xs text-[12px] text-mist">{description}</p>
-      )}
+      {description && <p className="mt-1 max-w-xs text-[12px] text-mist">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

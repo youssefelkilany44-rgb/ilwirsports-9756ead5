@@ -22,13 +22,25 @@ const validDoc = () => ({
   runsConsidered: 3,
   runsTotal: 3,
   top: [
-    { step: "s1", runs: 1, attempts: 1, timeouts: 0, avgTimeoutRate: 0, latestTimeoutRate: 0, regression: false },
+    {
+      step: "s1",
+      runs: 1,
+      attempts: 1,
+      timeouts: 0,
+      avgTimeoutRate: 0,
+      latestTimeoutRate: 0,
+      regression: false,
+    },
   ],
   regressions: [],
 });
 
-beforeAll(() => { dir = mkdtempSync(join(tmpdir(), "trend-")); });
-afterAll(() => { rmSync(dir, { recursive: true, force: true }); });
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), "trend-"));
+});
+afterAll(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
 
 describe("validate-trend-json --strict", () => {
   it("passes on a clean doc without --strict and with --strict", () => {
@@ -55,10 +67,20 @@ describe("validate-trend-json --strict", () => {
   it("reports ALL schema mismatches together (not just the first)", () => {
     const doc = {
       generatedAt: 123, // wrong: number
-      windowN: "20",    // wrong: string
+      windowN: "20", // wrong: string
       runsConsidered: "x", // wrong
       runsTotal: 5,
-      top: [{ step: 1, runs: "n", attempts: 1, timeouts: 0, avgTimeoutRate: 0, latestTimeoutRate: 0, regression: "no" }],
+      top: [
+        {
+          step: 1,
+          runs: "n",
+          attempts: 1,
+          timeouts: 0,
+          avgTimeoutRate: 0,
+          latestTimeoutRate: 0,
+          regression: "no",
+        },
+      ],
       regressions: [{ step: "x", latest: "y", avg: 1, runs: 1 }],
     };
     const p = write("bad.json", doc);

@@ -46,8 +46,16 @@ function deepLink(r: Row): string | null {
 
 function toCsv(rows: Row[]): string {
   const headers = [
-    "at", "source", "category", "status", "user_id",
-    "payment_id", "session_id", "notification_id", "dedup_key", "detail",
+    "at",
+    "source",
+    "category",
+    "status",
+    "user_id",
+    "payment_id",
+    "session_id",
+    "notification_id",
+    "dedup_key",
+    "detail",
   ];
   const esc = (v: unknown) => {
     const s = v == null ? "" : String(v);
@@ -57,10 +65,19 @@ function toCsv(rows: Row[]): string {
     headers.join(","),
     ...rows.map((r) =>
       [
-        r.at, r.source, r.category ?? "", r.status, r.user_id ?? "",
-        r.payment_id ?? "", r.session_id ?? "", r.notification_id ?? "",
-        r.dedup_key ?? "", r.detail ?? "",
-      ].map(esc).join(","),
+        r.at,
+        r.source,
+        r.category ?? "",
+        r.status,
+        r.user_id ?? "",
+        r.payment_id ?? "",
+        r.session_id ?? "",
+        r.notification_id ?? "",
+        r.dedup_key ?? "",
+        r.detail ?? "",
+      ]
+        .map(esc)
+        .join(","),
     ),
   ].join("\n");
 }
@@ -143,14 +160,20 @@ function Page() {
         <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3">
           <input
             value={category}
-            onChange={(e) => { setCategory(e.target.value); setPage(0); }}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setPage(0);
+            }}
             placeholder="Category"
             className="h-9 rounded-md border bg-background px-3 text-sm"
             data-testid="authz-filter-category"
           />
           <input
             value={userId}
-            onChange={(e) => { setUserId(e.target.value); setPage(0); }}
+            onChange={(e) => {
+              setUserId(e.target.value);
+              setPage(0);
+            }}
             placeholder="user_id / actor_id (uuid)"
             className="h-9 min-w-[260px] rounded-md border bg-background px-3 text-sm"
             data-testid="authz-filter-user"
@@ -160,7 +183,10 @@ function Page() {
             <input
               type="datetime-local"
               value={from}
-              onChange={(e) => { setFrom(e.target.value); setPage(0); }}
+              onChange={(e) => {
+                setFrom(e.target.value);
+                setPage(0);
+              }}
               className="h-9 rounded-md border bg-background px-2 text-sm"
               data-testid="authz-filter-from"
             />
@@ -170,7 +196,10 @@ function Page() {
             <input
               type="datetime-local"
               value={to}
-              onChange={(e) => { setTo(e.target.value); setPage(0); }}
+              onChange={(e) => {
+                setTo(e.target.value);
+                setPage(0);
+              }}
               className="h-9 rounded-md border bg-background px-2 text-sm"
               data-testid="authz-filter-to"
             />
@@ -220,36 +249,37 @@ function Page() {
                   </td>
                 </tr>
               )}
-              {!isLoading && rows.map((r) => {
-                const href = deepLink(r);
-                return (
-                  <tr key={`${r.source}:${r.id}`} className="border-t">
-                    <td className="p-2 whitespace-nowrap">
-                      {r.at ? new Date(r.at).toLocaleString() : "—"}
-                    </td>
-                    <td className="p-2">{r.source}</td>
-                    <td className="p-2">{r.category ?? "—"}</td>
-                    <td className="p-2 font-mono text-xs">{r.user_id ?? "—"}</td>
-                    <td className="p-2">{r.status}</td>
-                    <td className="p-2 font-mono text-xs text-muted-foreground">
-                      {r.detail ?? "—"}
-                    </td>
-                    <td className="p-2">
-                      {href ? (
-                        <a
-                          href={href}
-                          className="inline-flex items-center gap-1 text-xs text-primary underline underline-offset-2"
-                          data-testid="authz-deep-link"
-                        >
-                          Open <ExternalLink className="h-3 w-3" />
-                        </a>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+              {!isLoading &&
+                rows.map((r) => {
+                  const href = deepLink(r);
+                  return (
+                    <tr key={`${r.source}:${r.id}`} className="border-t">
+                      <td className="p-2 whitespace-nowrap">
+                        {r.at ? new Date(r.at).toLocaleString() : "—"}
+                      </td>
+                      <td className="p-2">{r.source}</td>
+                      <td className="p-2">{r.category ?? "—"}</td>
+                      <td className="p-2 font-mono text-xs">{r.user_id ?? "—"}</td>
+                      <td className="p-2">{r.status}</td>
+                      <td className="p-2 font-mono text-xs text-muted-foreground">
+                        {r.detail ?? "—"}
+                      </td>
+                      <td className="p-2">
+                        {href ? (
+                          <a
+                            href={href}
+                            className="inline-flex items-center gap-1 text-xs text-primary underline underline-offset-2"
+                            data-testid="authz-deep-link"
+                          >
+                            Open <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               {!isLoading && rows.length === 0 && (
                 <tr>
                   <td colSpan={7} className="p-4 text-center text-muted-foreground">
@@ -264,9 +294,7 @@ function Page() {
         <div className="flex items-center justify-between text-sm">
           <div className="text-xs text-muted-foreground">
             Page {page + 1}
-            {totalEstimate != null && (
-              <> · ~{totalEstimate} matching rows across both sources</>
-            )}
+            {totalEstimate != null && <> · ~{totalEstimate} matching rows across both sources</>}
           </div>
           <div className="flex gap-2">
             <button
@@ -290,14 +318,13 @@ function Page() {
 
         <p className="text-xs text-muted-foreground">
           Breadcrumbs format matches the test pipeline on{" "}
-          <Link
-            to="/admin/notifications/monitoring"
-            className="underline underline-offset-2"
-          >
+          <Link to="/admin/notifications/monitoring" className="underline underline-offset-2">
             /admin/notifications/monitoring
           </Link>
           {": "}
-          {"`delivered` / `skipped:<reason>` for notifications, `<prev> → <new>` for payment authorization transitions."}
+          {
+            "`delivered` / `skipped:<reason>` for notifications, `<prev> → <new>` for payment authorization transitions."
+          }
         </p>
       </div>
     </div>

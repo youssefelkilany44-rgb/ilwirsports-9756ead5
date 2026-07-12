@@ -96,9 +96,6 @@ function SessionInfoPage() {
     return () => clearInterval(id);
   }, []);
 
-  
-
-
   // Hydrate participants from DB (joined/attended + waitlist, ordered by joined_at)
   async function reloadParticipants(hostId: string | null) {
     const { data: parts } = await supabase
@@ -109,7 +106,10 @@ function SessionInfoPage() {
       .order("joined_at", { ascending: true });
 
     const ids = Array.from(new Set((parts ?? []).map((p) => p.user_id)));
-    const profileMap = new Map<string, { display_name: string | null; avatar_url: string | null }>();
+    const profileMap = new Map<
+      string,
+      { display_name: string | null; avatar_url: string | null }
+    >();
     if (ids.length) {
       const { data: profs } = await supabase
         .from("profiles")
@@ -202,7 +202,7 @@ function SessionInfoPage() {
   }, [sessionId, session?.host_id]);
 
   const myStatus = useMemo(
-    () => (me ? participants.find((p) => p.user_id === me)?.status ?? null : null),
+    () => (me ? (participants.find((p) => p.user_id === me)?.status ?? null) : null),
     [participants, me],
   );
   const isHost = !!(me && session?.host_id && me === session.host_id);
@@ -259,7 +259,8 @@ function SessionInfoPage() {
           month: "short",
           day: "numeric",
           hour: "numeric",
-          minute: "2-digit", hour12: true,
+          minute: "2-digit",
+          hour12: true,
         })}`
       : "";
     const shareData = {
@@ -347,7 +348,8 @@ function SessionInfoPage() {
   const timeStr = session.start_at
     ? new Date(session.start_at).toLocaleTimeString(undefined, {
         hour: "numeric",
-        minute: "2-digit", hour12: true,
+        minute: "2-digit",
+        hour12: true,
       })
     : null;
   const tzLabel = (() => {
@@ -372,395 +374,328 @@ function SessionInfoPage() {
 
   return (
     <>
-    <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/info" />
-    <div data-tab-accent="chats" className="relative min-h-screen bg-background pb-32">
-      {/* Ambient glow */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-24 left-1/2 h-80 w-[120%] -translate-x-1/2 blur-3xl opacity-70"
-        style={{
-          background:
-            "radial-gradient(60% 60% at 50% 30%, color-mix(in oklab, var(--emerald-glow) 30%, transparent), transparent 70%)",
-        }}
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute top-32 -right-24 h-72 w-72 rounded-full opacity-40 blur-3xl"
-        style={{
-          background:
-            "radial-gradient(circle, color-mix(in oklab, var(--gold) 30%, transparent), transparent 70%)",
-        }}
-      />
-
-      {/* Header */}
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-background/70 px-3 py-3 backdrop-blur-xl">
-        <div className="flex items-center gap-3">
-          <BackButton fallbackTo={`/sessions/${sessionId}`} />
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-mist">
-              Session info
-            </p>
-            <h1 className="truncate font-display text-lg font-bold text-pearl tracking-tight">
-              {session.title ?? "Session"}
-            </h1>
-          </div>
-          <motion.button
-            whileTap={tapStrong}
-            transition={transitions.spring}
-            onClick={onShare}
-            className="grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl backdrop-blur-xl"
-            aria-label="Share session"
-          >
-            <Share2 className="h-4 w-4" />
-          </motion.button>
-          <Link
-            to="/sessions/$sessionId"
-            params={{ sessionId }}
-            className="grid h-10 w-10 place-items-center rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/[0.08] to-transparent text-[var(--gold)] backdrop-blur-xl"
-            aria-label="Open full session"
-          >
-            <Sparkles className="h-4 w-4" />
-          </Link>
-        </div>
-      </header>
-
-      <main className="relative z-10 px-4 pt-5 space-y-4">
-        {/* Status hero */}
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={transitions.spring}
-          className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-white/[0.015] p-5 backdrop-blur-xl"
-        >
-          <div className="flex items-center gap-2">
-            {isLive ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--emerald-core)]/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--emerald-glow)] ring-1 ring-[var(--emerald-glow)]/30">
-                <span className="relative inline-flex h-1.5 w-1.5">
-                  <span className="absolute inset-0 animate-ping rounded-full bg-[var(--emerald-glow)] opacity-70" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald-glow)]" />
-                </span>
-                Live now
-              </span>
-            ) : countdown ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-pearl ring-1 ring-white/10">
-                <Radio className="h-3 w-3 text-[var(--gold)]" /> {countdown}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-mist ring-1 ring-white/10">
-                <Trophy className="h-3 w-3" /> {session.status ?? "Scheduled"}
-              </span>
-            )}
-          </div>
-          <h2 className="mt-3 font-display text-2xl text-pearl tracking-tight">
-            {session.title}
-          </h2>
-          {hostName && (
-            <div className="mt-3">
-              <PlayerChip
-                userId={(session as any).host_id ?? null}
-                displayName={hostName}
-                avatarUrl={hostAvatar}
-                size="sm"
-                subline={
-                  <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
-                    Host
-                  </span>
-                }
-                meta={<Crown className="h-3 w-3 text-[var(--gold)]" />}
-              />
-            </div>
-          )}
-
-
-          {/* Status timeline */}
-          <StatusTimeline stage={stage} />
-
-          {/* Live "starts in" countdown */}
-          {!isLive && !isCompleted && diffMs != null && diffMs > 0 && (
-            <div className="mt-4 rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/10 to-transparent p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
-                Starts in
-              </p>
-              <p className="mt-1 font-display text-2xl text-pearl tracking-tight tabular-nums">
-                {formatLiveCountdown(diffMs)}
-              </p>
-              {tzLabel && (
-                <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">
-                  Your local time · {tzLabel}
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Waitlist position banner */}
-          {onWaitlist && myWaitlistPosition != null && (
-            <div className="mt-3 flex items-center gap-3 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/10 p-3">
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--gold)]/20 text-[var(--gold)] font-display text-lg font-bold tabular-nums">
-                #{myWaitlistPosition}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[var(--gold)]">
-                  You're on the waitlist
-                </p>
-                <p className="mt-0.5 text-xs text-pearl">
-                  Position {myWaitlistPosition} of {waitlist.length} · we'll bump you up automatically.
-                </p>
-              </div>
-            </div>
-          )}
-        </motion.section>
-
-        {/* Detail tiles */}
-        <section className="grid grid-cols-2 gap-3">
-          <DetailTile
-            icon={Calendar}
-            label="Date"
-            value={dateStr ?? "Not scheduled"}
-            accent="emerald"
-          />
-          <DetailTile
-            icon={Clock}
-            label={tzLabel ? `Start · ${tzLabel.split(" · ")[0]}` : "Start"}
-            value={timeStr ?? "—"}
-            accent="gold"
-          />
-          <DetailTile
-            icon={Users}
-            label="Players"
-            value={`${participants.length}${session.capacity ? ` / ${session.capacity}` : ""}`}
-            accent="emerald"
-          />
-          <DetailTile
-            icon={MapPin}
-            label="Venue"
-            value={session.venue_name ?? "TBD"}
-            accent="gold"
-          />
-        </section>
-
-        {/* Address with Open in Maps */}
-        {(session.venue_address || session.venue_name) && (
-          <motion.section
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ ...transitions.spring, delay: 0.05 }}
-            className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xl"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
-                  Address
-                </p>
-                <p className="mt-1 text-sm text-pearl">
-                  {session.venue_address ?? session.venue_name}
-                </p>
-              </div>
-              <motion.button
-                whileTap={tapStrong}
-                transition={transitions.spring}
-                onClick={openInMaps}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--emerald-glow)]/30 bg-[var(--emerald-core)]/15 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)]"
-              >
-                <Navigation className="h-3.5 w-3.5" />
-                Maps
-              </motion.button>
-            </div>
-          </motion.section>
-        )}
-
-        {/* Participants */}
-        <section>
-          <div className="flex items-center justify-between px-1 mb-2">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
-              Squad ({participants.length})
-            </p>
-            <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] text-[var(--emerald-glow)]">
-              <span className="relative inline-flex h-1.5 w-1.5">
-                <span className="absolute inset-0 animate-ping rounded-full bg-[var(--emerald-glow)] opacity-70" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald-glow)]" />
-              </span>
-              Live
-            </span>
-          </div>
-          {participants.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center backdrop-blur-xl">
-              <p className="text-sm text-mist">No players have joined yet.</p>
-            </div>
-          ) : (
-            <>
-              <ul className="space-y-2">
-                {(showAllParticipants ? participants : participants.slice(0, PAGE_SIZE)).map(
-                  (p, i) => (
-                    <motion.li
-                      key={p.user_id}
-                      layout
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ ...transitions.spring, delay: Math.min(i * 0.02, 0.2) }}
-                      className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 backdrop-blur-xl"
-                    >
-                      <PlayerChip
-                        userId={p.user_id}
-                        displayName={p.display_name ?? "Player"}
-                        avatarUrl={p.avatar_url}
-                        size="md"
-                        subline={
-                          <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
-                            {p.status === "attended" ? "Attended" : "Joined"}
-                          </span>
-                        }
-                        meta={
-                          <div className="flex items-center gap-1">
-                            {p.is_host && (
-                              <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
-                                <Crown className="h-2.5 w-2.5" /> Host
-                              </span>
-                            )}
-                            {p.user_id === me && (
-                              <span className="inline-flex items-center rounded-full bg-[var(--emerald-core)]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--emerald-glow)]">
-                                You
-                              </span>
-                            )}
-                          </div>
-                        }
-                      />
-
-                    </motion.li>
-                  ),
-                )}
-              </ul>
-              {participants.length > PAGE_SIZE && (
-                <button
-                  onClick={() => setShowAllParticipants((v) => !v)}
-                  className="mt-2 w-full rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--emerald-glow)] backdrop-blur-xl"
-                >
-                  {showAllParticipants
-                    ? "Show less"
-                    : `View all ${participants.length} players`}
-                </button>
-              )}
-            </>
-          )}
-
-          {/* Waitlist preview */}
-          {waitlist.length > 0 && (
-            <div className="mt-5">
-              <div className="flex items-center justify-between px-1 mb-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
-                  Waitlist ({waitlist.length})
-                </p>
-              </div>
-              <ul className="space-y-2">
-                {waitlist.slice(0, 5).map((p, i) => (
-                  <li
-                    key={p.user_id}
-                    className="flex items-center gap-3 rounded-2xl border border-[var(--gold)]/15 bg-[var(--gold)]/[0.04] px-3 py-2 backdrop-blur-xl"
-                  >
-                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--gold)]/15 text-[var(--gold)] text-[10px] font-bold tabular-nums">
-                      #{i + 1}
-                    </span>
-                    <div className="flex-1">
-                      <PlayerChip
-                        userId={p.user_id}
-                        displayName={p.display_name ?? "Player"}
-                        avatarUrl={p.avatar_url}
-                        size="sm"
-                        meta={
-                          p.user_id === me ? (
-                            <span className="text-[9px] uppercase tracking-[0.16em] text-[var(--gold)]">
-                              You
-                            </span>
-                          ) : undefined
-                        }
-                      />
-                    </div>
-
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </section>
-
-        {/* Open full session CTA */}
-        <motion.div whileTap={tapStrong} transition={transitions.spring}>
-          <Link
-            to="/sessions/$sessionId"
-            params={{ sessionId }}
-            className="flex items-center justify-between rounded-2xl border border-[var(--emerald-glow)]/30 bg-gradient-to-br from-[var(--emerald-core)]/15 to-[var(--gold)]/10 px-4 py-3.5 backdrop-blur-xl"
-          >
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-pearl">
-              <Sparkles className="h-4 w-4 text-[var(--gold)]" />
-              Open full session page
-            </span>
-            <ChevronRight className="h-4 w-4 text-mist" />
-          </Link>
-        </motion.div>
-      </main>
-
-      {/* Sticky join/leave action bar — hidden entirely once the session is past or cancelled. */}
-      {!isPastSession && (
+      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/info" />
+      <div data-tab-accent="chats" className="relative min-h-screen bg-background pb-32">
+        {/* Ambient glow */}
         <div
-          data-session-action-bar
-          className="fixed inset-x-0 z-30 border-t border-white/10 bg-background/85 px-4 pt-3 backdrop-blur-md transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+          aria-hidden
+          className="pointer-events-none absolute -top-24 left-1/2 h-80 w-[120%] -translate-x-1/2 blur-3xl opacity-70"
           style={{
-            bottom: "var(--kb-inset, 0px)",
-            paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))",
+            background:
+              "radial-gradient(60% 60% at 50% 30%, color-mix(in oklab, var(--emerald-glow) 30%, transparent), transparent 70%)",
           }}
-        >
-          <div className="mx-auto flex max-w-screen-md items-center gap-2">
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute top-32 -right-24 h-72 w-72 rounded-full opacity-40 blur-3xl"
+          style={{
+            background:
+              "radial-gradient(circle, color-mix(in oklab, var(--gold) 30%, transparent), transparent 70%)",
+          }}
+        />
+
+        {/* Header */}
+        <header className="sticky top-0 z-20 border-b border-white/10 bg-background/70 px-3 py-3 backdrop-blur-xl">
+          <div className="flex items-center gap-3">
+            <BackButton fallbackTo={`/sessions/${sessionId}`} />
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-mist">
+                Session info
+              </p>
+              <h1 className="truncate font-display text-lg font-bold text-pearl tracking-tight">
+                {session.title ?? "Session"}
+              </h1>
+            </div>
             <motion.button
               whileTap={tapStrong}
               transition={transitions.spring}
               onClick={onShare}
-              className="grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl"
-              aria-label="Share"
+              className="grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl backdrop-blur-xl"
+              aria-label="Share session"
             >
               <Share2 className="h-4 w-4" />
             </motion.button>
-            {isHost ? (
-              <div className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/10 px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--gold)]">
-                <Crown className="h-3.5 w-3.5" /> You're hosting
-              </div>
-            ) : joined ? (
-              <motion.button
-                whileTap={tapStrong}
-                transition={transitions.spring}
-                onClick={() => setConfirmLeaveOpen(true)}
-                disabled={busy}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl disabled:opacity-60"
-              >
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
-                Leave session
-              </motion.button>
-            ) : (
-              <motion.button
-                whileTap={tapStrong}
-                transition={transitions.spring}
-                onClick={onJoin}
-                disabled={busy || isFull}
-                className={cn(
-                  "flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-onyx disabled:opacity-60",
-                  isFull
-                    ? "bg-white/10 text-mist"
-                    : "bg-gradient-to-r from-[var(--emerald-core)] to-[var(--emerald-glow)] glow-emerald-sm",
-                )}
-              >
-                {busy ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <LogIn className="h-3.5 w-3.5" />
-                )}
-                {isFull ? "Session full · Join waitlist" : "Join session"}
-              </motion.button>
-            )}
+            <Link
+              to="/sessions/$sessionId"
+              params={{ sessionId }}
+              className="grid h-10 w-10 place-items-center rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/[0.08] to-transparent text-[var(--gold)] backdrop-blur-xl"
+              aria-label="Open full session"
+            >
+              <Sparkles className="h-4 w-4" />
+            </Link>
           </div>
-        </div>
-      )}
-      {isPastSession && (() => {
-        const endIso = (session as any).end_at ?? session.start_at;
-        const endLabel = formatSessionRange(session.start_at, endIso);
-        return (
+        </header>
+
+        <main className="relative z-10 px-4 pt-5 space-y-4">
+          {/* Status hero */}
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={transitions.spring}
+            className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-white/[0.015] p-5 backdrop-blur-xl"
+          >
+            <div className="flex items-center gap-2">
+              {isLive ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--emerald-core)]/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--emerald-glow)] ring-1 ring-[var(--emerald-glow)]/30">
+                  <span className="relative inline-flex h-1.5 w-1.5">
+                    <span className="absolute inset-0 animate-ping rounded-full bg-[var(--emerald-glow)] opacity-70" />
+                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald-glow)]" />
+                  </span>
+                  Live now
+                </span>
+              ) : countdown ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-pearl ring-1 ring-white/10">
+                  <Radio className="h-3 w-3 text-[var(--gold)]" /> {countdown}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-mist ring-1 ring-white/10">
+                  <Trophy className="h-3 w-3" /> {session.status ?? "Scheduled"}
+                </span>
+              )}
+            </div>
+            <h2 className="mt-3 font-display text-2xl text-pearl tracking-tight">
+              {session.title}
+            </h2>
+            {hostName && (
+              <div className="mt-3">
+                <PlayerChip
+                  userId={(session as any).host_id ?? null}
+                  displayName={hostName}
+                  avatarUrl={hostAvatar}
+                  size="sm"
+                  subline={
+                    <span className="text-[10px] uppercase tracking-[0.2em] text-mist">Host</span>
+                  }
+                  meta={<Crown className="h-3 w-3 text-[var(--gold)]" />}
+                />
+              </div>
+            )}
+
+            {/* Status timeline */}
+            <StatusTimeline stage={stage} />
+
+            {/* Live "starts in" countdown */}
+            {!isLive && !isCompleted && diffMs != null && diffMs > 0 && (
+              <div className="mt-4 rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/10 to-transparent p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
+                  Starts in
+                </p>
+                <p className="mt-1 font-display text-2xl text-pearl tracking-tight tabular-nums">
+                  {formatLiveCountdown(diffMs)}
+                </p>
+                {tzLabel && (
+                  <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">
+                    Your local time · {tzLabel}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Waitlist position banner */}
+            {onWaitlist && myWaitlistPosition != null && (
+              <div className="mt-3 flex items-center gap-3 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/10 p-3">
+                <div className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--gold)]/20 text-[var(--gold)] font-display text-lg font-bold tabular-nums">
+                  #{myWaitlistPosition}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[var(--gold)]">
+                    You're on the waitlist
+                  </p>
+                  <p className="mt-0.5 text-xs text-pearl">
+                    Position {myWaitlistPosition} of {waitlist.length} · we'll bump you up
+                    automatically.
+                  </p>
+                </div>
+              </div>
+            )}
+          </motion.section>
+
+          {/* Detail tiles */}
+          <section className="grid grid-cols-2 gap-3">
+            <DetailTile
+              icon={Calendar}
+              label="Date"
+              value={dateStr ?? "Not scheduled"}
+              accent="emerald"
+            />
+            <DetailTile
+              icon={Clock}
+              label={tzLabel ? `Start · ${tzLabel.split(" · ")[0]}` : "Start"}
+              value={timeStr ?? "—"}
+              accent="gold"
+            />
+            <DetailTile
+              icon={Users}
+              label="Players"
+              value={`${participants.length}${session.capacity ? ` / ${session.capacity}` : ""}`}
+              accent="emerald"
+            />
+            <DetailTile
+              icon={MapPin}
+              label="Venue"
+              value={session.venue_name ?? "TBD"}
+              accent="gold"
+            />
+          </section>
+
+          {/* Address with Open in Maps */}
+          {(session.venue_address || session.venue_name) && (
+            <motion.section
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...transitions.spring, delay: 0.05 }}
+              className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xl"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
+                    Address
+                  </p>
+                  <p className="mt-1 text-sm text-pearl">
+                    {session.venue_address ?? session.venue_name}
+                  </p>
+                </div>
+                <motion.button
+                  whileTap={tapStrong}
+                  transition={transitions.spring}
+                  onClick={openInMaps}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--emerald-glow)]/30 bg-[var(--emerald-core)]/15 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)]"
+                >
+                  <Navigation className="h-3.5 w-3.5" />
+                  Maps
+                </motion.button>
+              </div>
+            </motion.section>
+          )}
+
+          {/* Participants */}
+          <section>
+            <div className="flex items-center justify-between px-1 mb-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
+                Squad ({participants.length})
+              </p>
+              <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] text-[var(--emerald-glow)]">
+                <span className="relative inline-flex h-1.5 w-1.5">
+                  <span className="absolute inset-0 animate-ping rounded-full bg-[var(--emerald-glow)] opacity-70" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald-glow)]" />
+                </span>
+                Live
+              </span>
+            </div>
+            {participants.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center backdrop-blur-xl">
+                <p className="text-sm text-mist">No players have joined yet.</p>
+              </div>
+            ) : (
+              <>
+                <ul className="space-y-2">
+                  {(showAllParticipants ? participants : participants.slice(0, PAGE_SIZE)).map(
+                    (p, i) => (
+                      <motion.li
+                        key={p.user_id}
+                        layout
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ ...transitions.spring, delay: Math.min(i * 0.02, 0.2) }}
+                        className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 backdrop-blur-xl"
+                      >
+                        <PlayerChip
+                          userId={p.user_id}
+                          displayName={p.display_name ?? "Player"}
+                          avatarUrl={p.avatar_url}
+                          size="md"
+                          subline={
+                            <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
+                              {p.status === "attended" ? "Attended" : "Joined"}
+                            </span>
+                          }
+                          meta={
+                            <div className="flex items-center gap-1">
+                              {p.is_host && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
+                                  <Crown className="h-2.5 w-2.5" /> Host
+                                </span>
+                              )}
+                              {p.user_id === me && (
+                                <span className="inline-flex items-center rounded-full bg-[var(--emerald-core)]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--emerald-glow)]">
+                                  You
+                                </span>
+                              )}
+                            </div>
+                          }
+                        />
+                      </motion.li>
+                    ),
+                  )}
+                </ul>
+                {participants.length > PAGE_SIZE && (
+                  <button
+                    onClick={() => setShowAllParticipants((v) => !v)}
+                    className="mt-2 w-full rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--emerald-glow)] backdrop-blur-xl"
+                  >
+                    {showAllParticipants ? "Show less" : `View all ${participants.length} players`}
+                  </button>
+                )}
+              </>
+            )}
+
+            {/* Waitlist preview */}
+            {waitlist.length > 0 && (
+              <div className="mt-5">
+                <div className="flex items-center justify-between px-1 mb-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
+                    Waitlist ({waitlist.length})
+                  </p>
+                </div>
+                <ul className="space-y-2">
+                  {waitlist.slice(0, 5).map((p, i) => (
+                    <li
+                      key={p.user_id}
+                      className="flex items-center gap-3 rounded-2xl border border-[var(--gold)]/15 bg-[var(--gold)]/[0.04] px-3 py-2 backdrop-blur-xl"
+                    >
+                      <span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--gold)]/15 text-[var(--gold)] text-[10px] font-bold tabular-nums">
+                        #{i + 1}
+                      </span>
+                      <div className="flex-1">
+                        <PlayerChip
+                          userId={p.user_id}
+                          displayName={p.display_name ?? "Player"}
+                          avatarUrl={p.avatar_url}
+                          size="sm"
+                          meta={
+                            p.user_id === me ? (
+                              <span className="text-[9px] uppercase tracking-[0.16em] text-[var(--gold)]">
+                                You
+                              </span>
+                            ) : undefined
+                          }
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+
+          {/* Open full session CTA */}
+          <motion.div whileTap={tapStrong} transition={transitions.spring}>
+            <Link
+              to="/sessions/$sessionId"
+              params={{ sessionId }}
+              className="flex items-center justify-between rounded-2xl border border-[var(--emerald-glow)]/30 bg-gradient-to-br from-[var(--emerald-core)]/15 to-[var(--gold)]/10 px-4 py-3.5 backdrop-blur-xl"
+            >
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-pearl">
+                <Sparkles className="h-4 w-4 text-[var(--gold)]" />
+                Open full session page
+              </span>
+              <ChevronRight className="h-4 w-4 text-mist" />
+            </Link>
+          </motion.div>
+        </main>
+
+        {/* Sticky join/leave action bar — hidden entirely once the session is past or cancelled. */}
+        {!isPastSession && (
           <div
             data-session-action-bar
             className="fixed inset-x-0 z-30 border-t border-white/10 bg-background/85 px-4 pt-3 backdrop-blur-md transition-[bottom] duration-300 ease-[var(--ease-spring)]"
@@ -769,57 +704,124 @@ function SessionInfoPage() {
               paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))",
             }}
           >
-            <div
-              role="status"
-              aria-live="polite"
-              className="mx-auto flex max-w-screen-md flex-col items-center gap-0.5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-center"
-            >
-              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-pearl">
-                {isCancelled ? "Session cancelled" : "Session ended"}
-              </span>
-              <span className="text-[11px] text-mist">
-                {isCancelled
-                  ? `Joining and chat are closed. Originally ${endLabel}.`
-                  : `Joining and chat are closed. Ended ${endLabel}.`}
-              </span>
+            <div className="mx-auto flex max-w-screen-md items-center gap-2">
+              <motion.button
+                whileTap={tapStrong}
+                transition={transitions.spring}
+                onClick={onShare}
+                className="grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl"
+                aria-label="Share"
+              >
+                <Share2 className="h-4 w-4" />
+              </motion.button>
+              {isHost ? (
+                <div className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[var(--gold)]/30 bg-[var(--gold)]/10 px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--gold)]">
+                  <Crown className="h-3.5 w-3.5" /> You're hosting
+                </div>
+              ) : joined ? (
+                <motion.button
+                  whileTap={tapStrong}
+                  transition={transitions.spring}
+                  onClick={() => setConfirmLeaveOpen(true)}
+                  disabled={busy}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl disabled:opacity-60"
+                >
+                  {busy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <LogOut className="h-3.5 w-3.5" />
+                  )}
+                  Leave session
+                </motion.button>
+              ) : (
+                <motion.button
+                  whileTap={tapStrong}
+                  transition={transitions.spring}
+                  onClick={onJoin}
+                  disabled={busy || isFull}
+                  className={cn(
+                    "flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] text-onyx disabled:opacity-60",
+                    isFull
+                      ? "bg-white/10 text-mist"
+                      : "bg-gradient-to-r from-[var(--emerald-core)] to-[var(--emerald-glow)] glow-emerald-sm",
+                  )}
+                >
+                  {busy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <LogIn className="h-3.5 w-3.5" />
+                  )}
+                  {isFull ? "Session full · Join waitlist" : "Join session"}
+                </motion.button>
+              )}
             </div>
           </div>
-        );
-      })()}
+        )}
+        {isPastSession &&
+          (() => {
+            const endIso = (session as any).end_at ?? session.start_at;
+            const endLabel = formatSessionRange(session.start_at, endIso);
+            return (
+              <div
+                data-session-action-bar
+                className="fixed inset-x-0 z-30 border-t border-white/10 bg-background/85 px-4 pt-3 backdrop-blur-md transition-[bottom] duration-300 ease-[var(--ease-spring)]"
+                style={{
+                  bottom: "var(--kb-inset, 0px)",
+                  paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))",
+                }}
+              >
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="mx-auto flex max-w-screen-md flex-col items-center gap-0.5 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-center"
+                >
+                  <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-pearl">
+                    {isCancelled ? "Session cancelled" : "Session ended"}
+                  </span>
+                  <span className="text-[11px] text-mist">
+                    {isCancelled
+                      ? `Joining and chat are closed. Originally ${endLabel}.`
+                      : `Joining and chat are closed. Ended ${endLabel}.`}
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
 
-      {/* Confirm Leave dialog */}
-      <AlertDialog open={confirmLeaveOpen} onOpenChange={setConfirmLeaveOpen}>
-        <AlertDialogContent className="border border-white/10 bg-background/95 backdrop-blur-md">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 font-display text-pearl">
-              <AlertTriangle className="h-4 w-4 text-[var(--gold)]" />
-              Leave this session?
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-mist">
-              You'll lose your spot{onWaitlist ? " on the waitlist" : ""} and the squad will be notified.
-              {isFull && !onWaitlist
-                ? " The next player on the waitlist will be promoted automatically."
-                : ""}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="border-white/10 bg-white/[0.04] text-pearl hover:bg-white/[0.08]">
-              Stay in
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setConfirmLeaveOpen(false);
-                onLeave();
-              }}
-              className="bg-gradient-to-r from-[var(--gold)] to-[var(--gold)]/80 text-onyx hover:opacity-90"
-            >
-              <LogOut className="mr-1.5 h-3.5 w-3.5" />
-              Leave session
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+        {/* Confirm Leave dialog */}
+        <AlertDialog open={confirmLeaveOpen} onOpenChange={setConfirmLeaveOpen}>
+          <AlertDialogContent className="border border-white/10 bg-background/95 backdrop-blur-md">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2 font-display text-pearl">
+                <AlertTriangle className="h-4 w-4 text-[var(--gold)]" />
+                Leave this session?
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-mist">
+                You'll lose your spot{onWaitlist ? " on the waitlist" : ""} and the squad will be
+                notified.
+                {isFull && !onWaitlist
+                  ? " The next player on the waitlist will be promoted automatically."
+                  : ""}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="border-white/10 bg-white/[0.04] text-pearl hover:bg-white/[0.08]">
+                Stay in
+              </AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  setConfirmLeaveOpen(false);
+                  onLeave();
+                }}
+                className="bg-gradient-to-r from-[var(--gold)] to-[var(--gold)]/80 text-onyx hover:opacity-90"
+              >
+                <LogOut className="mr-1.5 h-3.5 w-3.5" />
+                Leave session
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
     </>
   );
 }
@@ -917,9 +919,7 @@ function DetailTile({
         >
           <Icon className="h-3.5 w-3.5" />
         </span>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">
-          {label}
-        </p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-mist">{label}</p>
       </div>
       <p className="relative mt-2 truncate text-base font-semibold text-pearl">{value}</p>
     </div>

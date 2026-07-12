@@ -16,7 +16,11 @@ type PodiumRow = {
   team?: {
     name: string;
     captain_user_id: string;
-    captain?: { display_name: string | null; avatar_url: string | null; display_tier: string | null } | null;
+    captain?: {
+      display_name: string | null;
+      avatar_url: string | null;
+      display_tier: string | null;
+    } | null;
   };
 };
 
@@ -32,14 +36,17 @@ export function HonoursPodium({ seasonId }: { seasonId: string }) {
       if (!ids.length) return [] as PodiumRow[];
       const { data: teams } = await supabase
         .from("league_teams")
-        .select("id, name, captain_user_id, captain:profiles!league_teams_captain_user_id_fkey(display_name, avatar_url, display_tier)")
+        .select(
+          "id, name, captain_user_id, captain:profiles!league_teams_captain_user_id_fkey(display_name, avatar_url, display_tier)",
+        )
         .in("id", ids);
       const tmap: Record<string, any> = {};
       (teams ?? []).forEach((t: any) => (tmap[t.id] = t));
       return [...(st ?? [])]
         .sort((a: any, b: any) => {
           if (b.points !== a.points) return b.points - a.points;
-          const gdA = a.goals_for - a.goals_against, gdB = b.goals_for - b.goals_against;
+          const gdA = a.goals_for - a.goals_against,
+            gdB = b.goals_for - b.goals_against;
           if (gdB !== gdA) return gdB - gdA;
           return b.goals_for - a.goals_for;
         })
@@ -58,7 +65,9 @@ export function HonoursPodium({ seasonId }: { seasonId: string }) {
     <section className="rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 glow-gold-md">
       <div className="flex items-center gap-2 mb-3">
         <Crown className="size-4 text-gold" />
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.22em] text-gold">Honours Board</h3>
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.22em] text-gold">
+          Honours Board
+        </h3>
       </div>
       <div className="grid grid-cols-3 gap-3 items-end">
         <Plinth place={2} row={second} heightCls="h-16" tone="silver" />
@@ -70,7 +79,10 @@ export function HonoursPodium({ seasonId }: { seasonId: string }) {
 }
 
 function Plinth({
-  place, row, heightCls, tone,
+  place,
+  row,
+  heightCls,
+  tone,
 }: {
   place: 1 | 2 | 3;
   row?: PodiumRow;
@@ -104,7 +116,9 @@ function Plinth({
         subline={row.team.name}
         className="flex-col text-center !gap-1 [&>div]:text-center"
       />
-      <div className={`w-full ${heightCls} rounded-t-lg border ${toneCls} grid place-items-center font-display font-bold text-lg`}>
+      <div
+        className={`w-full ${heightCls} rounded-t-lg border ${toneCls} grid place-items-center font-display font-bold text-lg`}
+      >
         {place}
       </div>
     </div>

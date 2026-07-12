@@ -20,9 +20,7 @@ function read(file: string) {
 }
 
 function extract(src: string, key: string, attr: "name" | "property"): string | null {
-  const re = new RegExp(
-    `\\{\\s*${attr}:\\s*["']${key}["']\\s*,\\s*content:\\s*["']([^"']+)["']`,
-  );
+  const re = new RegExp(`\\{\\s*${attr}:\\s*["']${key}["']\\s*,\\s*content:\\s*["']([^"']+)["']`);
   return src.match(re)?.[1] ?? null;
 }
 

@@ -10,9 +10,7 @@
  */
 import { test, expect } from "@playwright/test";
 
-test("hydration-delay telemetry fires exactly once with attempts + waitedMs", async ({
-  page,
-}) => {
+test("hydration-delay telemetry fires exactly once with attempts + waitedMs", async ({ page }) => {
   // Stub supabase.auth.getSession at page-load time to return null on the
   // first 2 calls and a fake session afterwards. This forces the retry
   // loop and guarantees a delayed first server-fn call regardless of the
@@ -56,10 +54,7 @@ test("hydration-delay telemetry fires exactly once with attempts + waitedMs", as
   // The test is meaningful only if at least one server-fn call ran during
   // the patched window. If the preview is a static page that issues no
   // server-fn calls in this state, skip with a clear message.
-  test.skip(
-    events.length === 0,
-    "No server-fn calls observed during the patched hydration window",
-  );
+  test.skip(events.length === 0, "No server-fn calls observed during the patched hydration window");
 
   expect(events.length).toBe(1);
   const ev = events[0];

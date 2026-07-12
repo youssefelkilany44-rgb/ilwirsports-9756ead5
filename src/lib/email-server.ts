@@ -20,7 +20,9 @@ const FROM_DOMAIN = "system.ilwirsports.app";
 function generateToken(): string {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
-  return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 export interface SendServerEmailInput {
@@ -85,9 +87,7 @@ export async function sendTemplatedEmailServer(
     const html = await render(element);
     const text = await render(element, { plainText: true });
     const subject =
-      typeof tpl.subject === "function"
-        ? tpl.subject(input.templateData ?? {})
-        : tpl.subject;
+      typeof tpl.subject === "function" ? tpl.subject(input.templateData ?? {}) : tpl.subject;
 
     const messageId = crypto.randomUUID();
 

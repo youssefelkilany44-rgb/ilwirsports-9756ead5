@@ -4,7 +4,8 @@ import { supabaseForUser, errorResult, jsonResult } from "./_admin";
 export default defineTool({
   name: "get_my_profile_summary",
   title: "Ask ILWIR: my profile summary",
-  description: "Warm summary of the signed-in player's ILWIR profile — identity, contact status (present/verified only, no full values), onboarding, tier, and the single next action to take.",
+  description:
+    "Warm summary of the signed-in player's ILWIR profile — identity, contact status (present/verified only, no full values), onboarding, tier, and the single next action to take.",
   inputSchema: {},
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (_input, ctx) => {
@@ -13,7 +14,9 @@ export default defineTool({
     const uid = ctx.getUserId() as string;
     const { data: p, error } = await sb
       .from("profiles")
-      .select("id, username, display_name, avatar_url, city, gender, phone, phone_verified_at, display_tier, is_verified, onboarded")
+      .select(
+        "id, username, display_name, avatar_url, city, gender, phone, phone_verified_at, display_tier, is_verified, onboarded",
+      )
       .eq("id", uid)
       .maybeSingle();
     if (error) return errorResult("Could not load your profile.", "profile_read_failed");
@@ -22,17 +25,24 @@ export default defineTool({
     const hasPhone = !!(p as any)?.phone;
     const phoneStatus = !hasPhone
       ? "missing"
-      : (p as any).phone_verified_at ? "verified" : "unverified";
+      : (p as any).phone_verified_at
+        ? "verified"
+        : "unverified";
     const emailStatus = emailFromClaim ? "present" : "missing";
 
-    const next =
-      !p ? "Finish onboarding to unlock ILWIR."
-      : !(p as any).onboarded ? "Finish onboarding."
-      : !hasPhone ? "Add your phone number to get session reminders."
-      : phoneStatus === "unverified" ? "Verify your phone later (optional)."
-      : !(p as any).city ? "Add your city so we can find sessions near you."
-      : !(p as any).gender ? "Complete your profile (gender helps match sessions)."
-      : "Explore sessions near you.";
+    const next = !p
+      ? "Finish onboarding to unlock ILWIR."
+      : !(p as any).onboarded
+        ? "Finish onboarding."
+        : !hasPhone
+          ? "Add your phone number to get session reminders."
+          : phoneStatus === "unverified"
+            ? "Verify your phone later (optional)."
+            : !(p as any).city
+              ? "Add your city so we can find sessions near you."
+              : !(p as any).gender
+                ? "Complete your profile (gender helps match sessions)."
+                : "Explore sessions near you.";
 
     return jsonResult({
       profile: {

@@ -19,10 +19,7 @@ export function useKeyboardInset() {
     const update = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        const inset = Math.max(
-          0,
-          window.innerHeight - vv.height - vv.offsetTop,
-        );
+        const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
         root.style.setProperty("--kb-inset", `${Math.round(inset)}px`);
         root.dataset.kbOpen = inset > 80 ? "true" : "false";
       });

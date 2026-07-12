@@ -20,10 +20,7 @@
  *   else throw err; // not a lock error — propagate
  */
 import { reportClientError } from "@/lib/error-reporter";
-import {
-  mapServerLockError,
-  type CommunicationMutation,
-} from "@/lib/session-lock-copy";
+import { mapServerLockError, type CommunicationMutation } from "@/lib/session-lock-copy";
 
 export type LockFailureSurface =
   | "manage-session-menu"
@@ -48,15 +45,11 @@ export type LockFailureContext = {
  * lock/cancel failure (and logs it structurally), or `null` when the
  * error is unrelated to lock state (caller should keep its own error path).
  */
-export function reportLockAuthFailure(
-  error: unknown,
-  ctx: LockFailureContext,
-): string | null {
+export function reportLockAuthFailure(error: unknown, ctx: LockFailureContext): string | null {
   const reason = mapServerLockError(error, ctx.mutation);
   if (!reason) return null;
 
-  const message =
-    error instanceof Error ? error.message : String(error ?? "");
+  const message = error instanceof Error ? error.message : String(error ?? "");
   const kind = /cancelled/i.test(reason) ? "cancelled" : "locked";
 
   // Fire-and-forget; reporter dedupes internally.

@@ -62,12 +62,11 @@ function VenueProfilePage() {
 
   if (!data?.venue) {
     return (
-      <div
-        className="mx-auto max-w-xl p-6 text-pearl"
-        data-testid="venue-profile-empty"
-      >
+      <div className="mx-auto max-w-xl p-6 text-pearl" data-testid="venue-profile-empty">
         <p className="text-sm">Venue not found.</p>
-        <div className="mt-3"><BackButton fallbackTo="/sessions" label="Browse sessions" /></div>
+        <div className="mt-3">
+          <BackButton fallbackTo="/sessions" label="Browse sessions" />
+        </div>
       </div>
     );
   }
@@ -100,7 +99,9 @@ function VenueProfilePage() {
           <span>
             {[venue.area_label || venue.city, venue.state, (venue.country ?? "").toUpperCase()]
               .filter(Boolean)
-              .join(", ") || venue.address || "Location pending"}
+              .join(", ") ||
+              venue.address ||
+              "Location pending"}
           </span>
         </div>
         <VenueMeta
@@ -120,10 +121,7 @@ function VenueProfilePage() {
           fallback="placeholder"
         />
         {past_count > 0 && (
-          <p
-            className="text-[12px] text-mist"
-            data-testid="venue-profile-trust-line"
-          >
+          <p className="text-[12px] text-mist" data-testid="venue-profile-trust-line">
             <Sparkles className="mr-1 inline h-3 w-3 text-amber-300/80" />
             {past_count} session{past_count === 1 ? "" : "s"} hosted here
           </p>

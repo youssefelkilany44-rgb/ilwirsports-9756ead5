@@ -29,7 +29,11 @@ describe("locales", () => {
   });
 
   it("ships hreflang alternates per country", () => {
-    expect(localesForCountry("MY").map((l) => l.code).sort()).toEqual(["en-MY", "ms-MY"]);
+    expect(
+      localesForCountry("MY")
+        .map((l) => l.code)
+        .sort(),
+    ).toEqual(["en-MY", "ms-MY"]);
     expect(localesForCountry("AE").length).toBe(2);
   });
 

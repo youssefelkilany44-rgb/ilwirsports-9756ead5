@@ -25,7 +25,6 @@ function AdminPersonalMotivationErrorsPage() {
   const [surface, setSurface] = useState<string>("all");
   const [page, setPage] = useState(0);
 
-
   const { data, isLoading, refetch, isFetching, error } = useQuery({
     queryKey: ["admin", "personal-motivation-errors", limit],
     queryFn: () => fetchIssues({ data: { limit } }),
@@ -66,13 +65,17 @@ function AdminPersonalMotivationErrorsPage() {
         <div>
           <h1 className="text-2xl font-semibold">Personal Motivation · Runtime Errors</h1>
           <p className="text-sm text-muted-foreground">
-            {filtered.length} of {allIssues.length} loaded (buffer cap {data?.bufferMax ?? 500}). Persisted across redeploys.
+            {filtered.length} of {allIssues.length} loaded (buffer cap {data?.bufferMax ?? 500}).
+            Persisted across redeploys.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <select
             value={limit}
-            onChange={(e) => { setLimit(Number(e.target.value)); setPage(0); }}
+            onChange={(e) => {
+              setLimit(Number(e.target.value));
+              setPage(0);
+            }}
             className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
           >
             <option value={50}>50</option>
@@ -93,29 +96,51 @@ function AdminPersonalMotivationErrorsPage() {
       <div className="flex flex-wrap gap-2 rounded-md border border-border bg-muted/20 p-3 text-sm">
         <input
           value={query}
-          onChange={(e) => { setQuery(e.target.value); setPage(0); }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(0);
+          }}
           placeholder="Search reason, message, path, request/session/user id…"
           className="flex-1 min-w-[240px] rounded-md border border-border bg-background px-2 py-1.5"
         />
         <select
           value={reason}
-          onChange={(e) => { setReason(e.target.value); setPage(0); }}
+          onChange={(e) => {
+            setReason(e.target.value);
+            setPage(0);
+          }}
           className="rounded-md border border-border bg-background px-2 py-1.5"
         >
           <option value="all">All reasons</option>
-          {reasons.map((r) => <option key={r} value={r}>{r}</option>)}
+          {reasons.map((r) => (
+            <option key={r} value={r}>
+              {r}
+            </option>
+          ))}
         </select>
         <select
           value={surface}
-          onChange={(e) => { setSurface(e.target.value); setPage(0); }}
+          onChange={(e) => {
+            setSurface(e.target.value);
+            setPage(0);
+          }}
           className="rounded-md border border-border bg-background px-2 py-1.5"
         >
           <option value="all">All surfaces</option>
-          {surfaces.map((s) => <option key={s} value={s}>{s}</option>)}
+          {surfaces.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
         </select>
         {(query || reason !== "all" || surface !== "all") && (
           <button
-            onClick={() => { setQuery(""); setReason("all"); setSurface("all"); setPage(0); }}
+            onClick={() => {
+              setQuery("");
+              setReason("all");
+              setSurface("all");
+              setPage(0);
+            }}
             className="rounded-md border border-border px-2 py-1.5 hover:bg-accent"
           >
             Clear
@@ -131,7 +156,9 @@ function AdminPersonalMotivationErrorsPage() {
         <div className="text-sm text-muted-foreground">Loading…</div>
       ) : !filtered.length ? (
         <div className="rounded-md border border-border p-6 text-sm text-muted-foreground">
-          {allIssues.length ? "No issues match the current filters." : "No personal-motivation runtime errors recorded."}
+          {allIssues.length
+            ? "No issues match the current filters."
+            : "No personal-motivation runtime errors recorded."}
         </div>
       ) : (
         <>
@@ -157,7 +184,9 @@ function AdminPersonalMotivationErrorsPage() {
                     <td className="px-3 py-2 font-mono text-xs">{iss.requestId ?? "—"}</td>
                     <td className="px-3 py-2 font-mono text-xs">
                       {iss.sessionId ?? "—"}
-                      {iss.userId ? <div className="text-muted-foreground">u:{iss.userId}</div> : null}
+                      {iss.userId ? (
+                        <div className="text-muted-foreground">u:{iss.userId}</div>
+                      ) : null}
                     </td>
                     <td className="px-3 py-2 font-mono text-xs">{iss.path ?? "—"}</td>
                     <td className="px-3 py-2 text-xs">{iss.message ?? "—"}</td>

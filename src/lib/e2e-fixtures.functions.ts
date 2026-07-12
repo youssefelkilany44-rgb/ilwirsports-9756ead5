@@ -58,9 +58,7 @@ export const e2eAddClubMember = createServerFn({ method: "POST" })
 
 export const e2ePublishLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z.object({ clubId: z.string().uuid(), name: z.string().min(1) }).parse(d),
-  )
+  .inputValidator((d) => z.object({ clubId: z.string().uuid(), name: z.string().min(1) }).parse(d))
   .handler(async ({ data, context }) => {
     await assertGate(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -88,9 +86,7 @@ export const e2ePublishLeague = createServerFn({ method: "POST" })
 
 export const e2ePublishTournament = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z.object({ clubId: z.string().uuid(), name: z.string().min(1) }).parse(d),
-  )
+  .inputValidator((d) => z.object({ clubId: z.string().uuid(), name: z.string().min(1) }).parse(d))
   .handler(async ({ data, context }) => {
     await assertGate(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -270,14 +266,14 @@ export const e2eDebugDumpClub = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const limit = data.limit ?? 10;
     const notifications = data.memberUserId
-      ? (
+      ? ((
           await supabaseAdmin
             .from("notifications")
             .select("id, type, title, body, link, created_at, read_at")
             .eq("user_id", data.memberUserId)
             .order("created_at", { ascending: false })
             .limit(limit)
-        ).data ?? []
+        ).data ?? [])
       : [];
     const [leagues, tournaments, members] = await Promise.all([
       supabaseAdmin

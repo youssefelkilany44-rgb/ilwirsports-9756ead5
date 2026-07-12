@@ -57,7 +57,9 @@ console.log(`\nRemoved tables: ${removed.length}`);
 removed.forEach((t) => console.log(`  - ${t}`));
 
 if (fail) {
-  console.error("\nFAIL: zero-policy inventory drifted. Review, add targeted RLS policies if needed, then update baseline.");
+  console.error(
+    "\nFAIL: zero-policy inventory drifted. Review, add targeted RLS policies if needed, then update baseline.",
+  );
   process.exit(1);
 }
 console.log("\nOK: no drift in zero-policy RLS inventory.");

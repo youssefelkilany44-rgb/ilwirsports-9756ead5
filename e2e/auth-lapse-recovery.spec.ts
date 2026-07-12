@@ -34,9 +34,7 @@ async function readLapseFlag(page: Page): Promise<boolean> {
 }
 
 test.describe("auth-lapse recovery", () => {
-  test("Refresh session clears the session-expired UI and the lapse flag", async ({
-    page,
-  }) => {
+  test("Refresh session clears the session-expired UI and the lapse flag", async ({ page }) => {
     await forceAll401(page);
 
     await page.goto("/sessions", { waitUntil: "domcontentloaded" });
@@ -65,9 +63,7 @@ test.describe("auth-lapse recovery", () => {
     expect(lapsed).toBe(false);
   });
 
-  test("Try again clears the UI once server-fn calls succeed again", async ({
-    page,
-  }) => {
+  test("Try again clears the UI once server-fn calls succeed again", async ({ page }) => {
     await forceAll401(page);
     await page.goto("/sessions", { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});

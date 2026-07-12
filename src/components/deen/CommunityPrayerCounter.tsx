@@ -26,15 +26,13 @@ export function CommunityPrayerCounter() {
         <Heart className="size-3.5 text-emerald-500" />
         Together this week
       </div>
-      <div className="text-2xl font-bold tabular-nums">
-        {data.weekTotal.toLocaleString()} 🤲
-      </div>
+      <div className="text-2xl font-bold tabular-nums">{data.weekTotal.toLocaleString()} 🤲</div>
       <div className="text-sm text-muted-foreground mt-1">
         prayers logged by the ILWIR community
       </div>
       <p className="text-[11px] text-muted-foreground/80 mt-3 italic leading-relaxed">
-        These nudges are for consistency — the real reward is with Allah.
-        Keep your intention for Him alone.
+        These nudges are for consistency — the real reward is with Allah. Keep your intention for
+        Him alone.
       </p>
     </section>
   );

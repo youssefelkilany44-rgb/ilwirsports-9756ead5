@@ -26,7 +26,12 @@ export type HomeFeed = {
   whatsapp: any[];
   profile: { display_name?: string | null } | null;
   stats: { sessions: number; mvps: number; clubs: number };
-  featuredTournament: { id: string; name?: string | null; starts_at: string; banner_url?: string | null } | null;
+  featuredTournament: {
+    id: string;
+    name?: string | null;
+    starts_at: string;
+    banner_url?: string | null;
+  } | null;
 };
 
 const EMPTY: HomeFeed = {
@@ -55,7 +60,9 @@ export function normalizeHomeFeed(raw: unknown): HomeFeed {
   if (!raw || typeof raw !== "object") return { ...EMPTY };
   const r = raw as Record<string, unknown>;
 
-  const sessions = arr(r.sessions).filter((s) => s && typeof s === "object" && (s as any).id && (s as any).start_at);
+  const sessions = arr(r.sessions).filter(
+    (s) => s && typeof s === "object" && (s as any).id && (s as any).start_at,
+  );
 
   const stats = (r.stats && typeof r.stats === "object" ? r.stats : {}) as Record<string, unknown>;
   const profile =
@@ -67,7 +74,9 @@ export function normalizeHomeFeed(raw: unknown): HomeFeed {
       ? (ft as HomeFeed["featuredTournament"])
       : null;
 
-  const rawJoined = (r.joinedCounts && typeof r.joinedCounts === "object" ? r.joinedCounts : {}) as Record<string, unknown>;
+  const rawJoined = (
+    r.joinedCounts && typeof r.joinedCounts === "object" ? r.joinedCounts : {}
+  ) as Record<string, unknown>;
   const joinedCounts: Record<string, number> = {};
   for (const [k, v] of Object.entries(rawJoined)) {
     if (typeof v === "number" && Number.isFinite(v) && v >= 0) joinedCounts[k] = Math.floor(v);

@@ -32,11 +32,26 @@ export const getHomeFeedDiagnostics = createServerFn({ method: "GET" })
     if (!isAdmin) throw new Error("Forbidden: admin role required");
 
     const probes: Array<{ table: string; run: () => PromiseLike<any> }> = [
-      { table: "clubs", run: () => supabase.from("clubs").select("id", { count: "exact", head: true }) },
-      { table: "sessions", run: () => supabase.from("sessions").select("id", { count: "exact", head: true }) },
-      { table: "tournaments", run: () => supabase.from("tournaments").select("id", { count: "exact", head: true }) },
-      { table: "sponsors", run: () => supabase.from("sponsors").select("id", { count: "exact", head: true }) },
-      { table: "whatsapp_groups", run: () => supabase.from("whatsapp_groups").select("id", { count: "exact", head: true }) },
+      {
+        table: "clubs",
+        run: () => supabase.from("clubs").select("id", { count: "exact", head: true }),
+      },
+      {
+        table: "sessions",
+        run: () => supabase.from("sessions").select("id", { count: "exact", head: true }),
+      },
+      {
+        table: "tournaments",
+        run: () => supabase.from("tournaments").select("id", { count: "exact", head: true }),
+      },
+      {
+        table: "sponsors",
+        run: () => supabase.from("sponsors").select("id", { count: "exact", head: true }),
+      },
+      {
+        table: "whatsapp_groups",
+        run: () => supabase.from("whatsapp_groups").select("id", { count: "exact", head: true }),
+      },
     ];
 
     const timedProbes = probes.map(async (p) => {
@@ -51,11 +66,20 @@ export const getHomeFeedDiagnostics = createServerFn({ method: "GET" })
     const settled = await Promise.all(timedProbes);
     const rows: HomeFeedDiagRow[] = settled.map(({ table, latencyMs, value, error }) => {
       if (error) {
-        return { table, ok: false, count: 0, latencyMs, message: String((error as any)?.message ?? error) };
+        return {
+          table,
+          ok: false,
+          count: 0,
+          latencyMs,
+          message: String((error as any)?.message ?? error),
+        };
       }
       if (value?.error) {
         return {
-          table, ok: false, count: 0, latencyMs,
+          table,
+          ok: false,
+          count: 0,
+          latencyMs,
           code: value.error.code ?? null,
           message: value.error.message ?? String(value.error),
         };

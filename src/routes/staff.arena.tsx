@@ -16,8 +16,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Maximize2, Minimize2, Volume2, VolumeX, X, Minus, Plus,
-  RotateCcw, Megaphone, MicOff, Bell, MoreHorizontal, ChevronLeft,
+  Maximize2,
+  Minimize2,
+  Volume2,
+  VolumeX,
+  X,
+  Minus,
+  Plus,
+  RotateCcw,
+  Megaphone,
+  MicOff,
+  Bell,
+  MoreHorizontal,
+  ChevronLeft,
 } from "lucide-react";
 import { requireStaffClient } from "@/lib/require-staff-client";
 import {
@@ -103,17 +114,35 @@ function loadState(): StaffArenaState {
 }
 function saveState(s: StaffArenaState) {
   if (typeof window === "undefined") return;
-  try { window.localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch { /* noop */ }
+  try {
+    window.localStorage.setItem(LS_KEY, JSON.stringify(s));
+  } catch {
+    /* noop */
+  }
 }
 
-const PRESETS = [30, 60, 3 * 60, 5 * 60, 7 * 60, 10 * 60, 15 * 60, 20 * 60, 30 * 60, 45 * 60, 60 * 60];
+const PRESETS = [
+  30,
+  60,
+  3 * 60,
+  5 * 60,
+  7 * 60,
+  10 * 60,
+  15 * 60,
+  20 * 60,
+  30 * 60,
+  45 * 60,
+  60 * 60,
+];
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /* ─────────────────────────────── component ─────────────────────────────── */
 function StaffArenaPage() {
   const [s, setS] = useState<StaffArenaState>(() => loadState());
   const { reduced: reducedMotion } = useMotionPreference();
-  useEffect(() => { saveState(s); }, [s]);
+  useEffect(() => {
+    saveState(s);
+  }, [s]);
 
   const patch = useCallback((p: Partial<StaffArenaState>) => setS((cur) => ({ ...cur, ...p })), []);
 
@@ -131,11 +160,16 @@ function StaffArenaPage() {
     if (!announcerOn || welcomedRef.current) return;
     if (!announcer.ready) return;
     welcomedRef.current = true;
-    announcer.speak("Welcome to ILWIR Arena. Let's play.", { priority: "low", dedupeKey: "welcome" });
+    announcer.speak("Welcome to ILWIR Arena. Let's play.", {
+      priority: "low",
+      dedupeKey: "welcome",
+    });
   }, [announcerOn, announcer]);
 
   // Reset the displayed clock whenever duration changes and we're not running.
-  useEffect(() => { if (!running) setRemaining(s.duration); }, [s.duration, running]);
+  useEffect(() => {
+    if (!running) setRemaining(s.duration);
+  }, [s.duration, running]);
 
   // Tick loop
   useEffect(() => {
@@ -147,7 +181,11 @@ function StaffArenaPage() {
       if (left <= 0) {
         setRunning(false);
         endAtRef.current = null;
-        try { fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0); } catch { /* noop */ }
+        try {
+          fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0);
+        } catch {
+          /* noop */
+        }
         const winner =
           s.leftScore === s.rightScore
             ? "It's a draw"
@@ -161,8 +199,22 @@ function StaffArenaPage() {
       rafRef.current = window.setTimeout(loop, 250) as unknown as number;
     };
     loop();
-    return () => { if (rafRef.current) window.clearTimeout(rafRef.current); rafRef.current = null; };
-  }, [running, s.buzzer, s.soundOn, s.volume, s.leftScore, s.rightScore, s.leftName, s.rightName, s.game, announcer]);
+    return () => {
+      if (rafRef.current) window.clearTimeout(rafRef.current);
+      rafRef.current = null;
+    };
+  }, [
+    running,
+    s.buzzer,
+    s.soundOn,
+    s.volume,
+    s.leftScore,
+    s.rightScore,
+    s.leftName,
+    s.rightName,
+    s.game,
+    announcer,
+  ]);
 
   const start = useCallback(() => {
     ensureAC();
@@ -203,7 +255,10 @@ function StaffArenaPage() {
   const nextGame = () => {
     reset();
     patch({ game: s.game + 1, leftScore: 0, rightScore: 0 });
-    announcer.speak(`Game ${s.game + 1}. Let's play.`, { priority: "high", dedupeKey: `g-${s.game + 1}` });
+    announcer.speak(`Game ${s.game + 1}. Let's play.`, {
+      priority: "high",
+      dedupeKey: `g-${s.game + 1}`,
+    });
   };
 
   // Fullscreen
@@ -215,8 +270,11 @@ function StaffArenaPage() {
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
   const toggleFs = () => {
-    if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); }
-    else { rootRef.current?.requestFullscreen().catch(() => {}); }
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      rootRef.current?.requestFullscreen().catch(() => {});
+    }
   };
 
   // Wake lock (best effort)
@@ -225,22 +283,28 @@ function StaffArenaPage() {
     let cancelled = false;
     (async () => {
       try {
-        
         wl = await navigator.wakeLock?.request?.("screen");
-      } catch { /* noop */ }
+      } catch {
+        /* noop */
+      }
     })();
     const onVis = async () => {
       if (document.visibilityState !== "visible") return;
       try {
-        
         wl = await navigator.wakeLock?.request?.("screen");
-      } catch { /* noop */ }
+      } catch {
+        /* noop */
+      }
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {
       cancelled = true;
       document.removeEventListener("visibilitychange", onVis);
-      try { wl?.release?.(); } catch { /* noop */ }
+      try {
+        wl?.release?.();
+      } catch {
+        /* noop */
+      }
       void cancelled;
     };
   }, []);
@@ -306,13 +370,14 @@ function StaffArenaPage() {
           type="color"
           aria-label={`${name} color`}
           value={color}
-          onChange={(e) => patch(side === "left" ? { leftColor: e.target.value } : { rightColor: e.target.value })}
+          onChange={(e) =>
+            patch(side === "left" ? { leftColor: e.target.value } : { rightColor: e.target.value })
+          }
           className="h-10 w-10 cursor-pointer rounded-full border border-white/20 bg-transparent p-0"
         />
       </div>
     </div>
   );
-
 
   return (
     <div
@@ -367,7 +432,11 @@ function StaffArenaPage() {
               className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               title={announcerOn ? "Announcer on" : "Announcer off"}
             >
-              {announcerOn ? <Megaphone className="h-4 w-4" aria-hidden /> : <MicOff className="h-4 w-4" aria-hidden />}
+              {announcerOn ? (
+                <Megaphone className="h-4 w-4" aria-hidden />
+              ) : (
+                <MicOff className="h-4 w-4" aria-hidden />
+              )}
             </button>
             <button
               type="button"
@@ -376,11 +445,18 @@ function StaffArenaPage() {
               aria-label={s.soundOn ? "Mute sound" : "Unmute sound"}
               className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
-              {s.soundOn ? <Volume2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
+              {s.soundOn ? (
+                <Volume2 className="h-4 w-4" aria-hidden />
+              ) : (
+                <VolumeX className="h-4 w-4" aria-hidden />
+              )}
             </button>
             <button
               type="button"
-              onClick={() => { ensureAC(); fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0); }}
+              onClick={() => {
+                ensureAC();
+                fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0);
+              }}
               className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               aria-label="Test buzzer"
               title="Test buzzer"
@@ -416,24 +492,38 @@ function StaffArenaPage() {
                 type="button"
                 onClick={toggleAnnouncer}
                 aria-pressed={announcerOn}
-                role="menuitem" className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                role="menuitem"
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
-                {announcerOn ? <Megaphone className="h-4 w-4" aria-hidden /> : <MicOff className="h-4 w-4" aria-hidden />}
+                {announcerOn ? (
+                  <Megaphone className="h-4 w-4" aria-hidden />
+                ) : (
+                  <MicOff className="h-4 w-4" aria-hidden />
+                )}
                 {announcerOn ? "Announcer on" : "Announcer off"}
               </button>
               <button
                 type="button"
                 onClick={() => patch({ soundOn: !s.soundOn })}
                 aria-pressed={s.soundOn}
-                role="menuitem" className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                role="menuitem"
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
-                {s.soundOn ? <Volume2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
+                {s.soundOn ? (
+                  <Volume2 className="h-4 w-4" aria-hidden />
+                ) : (
+                  <VolumeX className="h-4 w-4" aria-hidden />
+                )}
                 {s.soundOn ? "Mute sound" : "Unmute sound"}
               </button>
               <button
                 type="button"
-                onClick={() => { ensureAC(); fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0); }}
-                role="menuitem" className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                onClick={() => {
+                  ensureAC();
+                  fireBuzzer(s.buzzer, s.soundOn ? s.volume : 0);
+                }}
+                role="menuitem"
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
                 <Bell className="h-4 w-4" aria-hidden /> Test buzzer
               </button>
@@ -445,7 +535,11 @@ function StaffArenaPage() {
             className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             aria-label={fs ? "Exit fullscreen" : "Enter fullscreen"}
           >
-            {fs ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
+            {fs ? (
+              <Minimize2 className="h-4 w-4" aria-hidden />
+            ) : (
+              <Maximize2 className="h-4 w-4" aria-hidden />
+            )}
           </button>
         </div>
       </header>
@@ -484,11 +578,7 @@ function StaffArenaPage() {
           {/* Pillar-tagged rotator — only when NOT running (HARD RULE:
               nothing rotates during live play). Seeded by game number. */}
           {!running && (
-            <ArenaPillarQuote
-              gameNumber={s.game}
-              status="idle"
-              reducedMotion={reducedMotion}
-            />
+            <ArenaPillarQuote gameNumber={s.game} status="idle" reducedMotion={reducedMotion} />
           )}
           <div className="flex items-center gap-2">
             {running ? (
@@ -532,7 +622,9 @@ function StaffArenaPage() {
       {/* Consolidated timer control cluster */}
       <footer className="border-t border-white/10 bg-black/60 px-3 py-3 sm:px-6 sm:py-4">
         <div className="mx-auto flex max-w-4xl flex-col items-center gap-3">
-          <div className="text-[10px] font-bold uppercase tracking-[0.32em] text-white/50">Game length</div>
+          <div className="text-[10px] font-bold uppercase tracking-[0.32em] text-white/50">
+            Game length
+          </div>
           <div role="toolbar" aria-label="Game length steppers" className="flex items-center gap-2">
             <button
               type="button"
@@ -542,7 +634,12 @@ function StaffArenaPage() {
             >
               <Minus className="h-5 w-5" aria-hidden />
               <span className="sr-only">−1 min</span>
-              <span aria-hidden className="text-[9px] font-bold uppercase tracking-widest text-white/50 -mt-0.5">1m</span>
+              <span
+                aria-hidden
+                className="text-[9px] font-bold uppercase tracking-widest text-white/50 -mt-0.5"
+              >
+                1m
+              </span>
             </button>
             <button
               type="button"
@@ -551,7 +648,12 @@ function StaffArenaPage() {
               className="grid h-14 w-14 place-items-center rounded-2xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <Minus className="h-4 w-4" aria-hidden />
-              <span aria-hidden className="text-[9px] font-bold uppercase tracking-widest text-white/50 -mt-0.5">10s</span>
+              <span
+                aria-hidden
+                className="text-[9px] font-bold uppercase tracking-widest text-white/50 -mt-0.5"
+              >
+                10s
+              </span>
             </button>
             <div
               className="min-w-[9ch] text-center font-black tabular-nums"
@@ -567,7 +669,12 @@ function StaffArenaPage() {
               className="grid h-14 w-14 place-items-center rounded-2xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <Plus className="h-4 w-4" aria-hidden />
-              <span aria-hidden className="text-[9px] font-bold uppercase tracking-widest text-white/50 -mt-0.5">10s</span>
+              <span
+                aria-hidden
+                className="text-[9px] font-bold uppercase tracking-widest text-white/50 -mt-0.5"
+              >
+                10s
+              </span>
             </button>
             <button
               type="button"
@@ -576,10 +683,19 @@ function StaffArenaPage() {
               className="grid h-14 w-14 place-items-center rounded-2xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <Plus className="h-5 w-5" aria-hidden />
-              <span aria-hidden className="text-[9px] font-bold uppercase tracking-widest text-white/50 -mt-0.5">1m</span>
+              <span
+                aria-hidden
+                className="text-[9px] font-bold uppercase tracking-widest text-white/50 -mt-0.5"
+              >
+                1m
+              </span>
             </button>
           </div>
-          <div role="group" aria-label="Game length presets" className="flex flex-wrap items-center justify-center gap-2">
+          <div
+            role="group"
+            aria-label="Game length presets"
+            className="flex flex-wrap items-center justify-center gap-2"
+          >
             {PRESETS.map((sec) => {
               const active = sec === s.duration;
               return (
@@ -600,7 +716,9 @@ function StaffArenaPage() {
             })}
           </div>
           <div className="flex items-center gap-3 pt-1">
-            <label className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">Buzzer</label>
+            <label className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">
+              Buzzer
+            </label>
             <select
               value={s.buzzer}
               onChange={(e) => patch({ buzzer: e.target.value as BuzzerKind })}
@@ -612,7 +730,9 @@ function StaffArenaPage() {
               <option value="whistle">Whistle</option>
               <option value="chime">Chime</option>
             </select>
-            <label className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">Volume</label>
+            <label className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">
+              Volume
+            </label>
             <input
               type="range"
               min={0}
@@ -629,4 +749,3 @@ function StaffArenaPage() {
     </div>
   );
 }
-

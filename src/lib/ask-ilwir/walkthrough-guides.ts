@@ -135,75 +135,373 @@ const EN: Record<WalkthroughId, Guide> = {
 // Steps and destination fall back to EN when omitted — enough to make
 // the guide feel native while we translate the rest incrementally.
 const MS: LocaleDict = {
-  create_session: { ...EN.create_session, title: "Anjurkan sesi pertama anda", intro: "Pilih sukan, tempat, tarikh, dan kapasiti. Ambil masa ~90 saat.", steps: ["Ketuk Anjur sesi di halaman destinasi", "Pilih sukan → tempat → tarikh → kapasiti", "Semak dan terbitkan"] },
-  join_session: { ...EN.join_session, title: "Sertai sesi", intro: "Cari sesi berdekatan dan sahkan kehadiran dalam satu ketukan.", steps: ["Layari suapan sesi", "Buka kad yang anda suka", "Ketuk Sertai — anda akan dapat QR daftar masuk"] },
-  check_in_qr: { ...EN.check_in_qr, title: "Daftar masuk dengan QR", intro: "Tunjukkan QR anda kepada penganjur di tempat sesi.", steps: ["Buka sesi anda dari Utama atau tab Sesi", "Ketuk Tunjuk QR", "Biar penganjur imbas — pengesahan akan muncul"] },
-  update_profile: { ...EN.update_profile, title: "Lengkapkan profil anda", intro: "Tambah telefon, bandar, dan foto.", steps: ["Buka Edit profil", "Tambah telefon (mana-mana negara) dan bandar", "Simpan — tanda ✓ mengesahkan format"] },
-  find_mosque: { ...EN.find_mosque, title: "Cari masjid terdekat", intro: "Tab Deen menunjukkan waktu solat, Kiblat, dan masjid terdekat.", steps: ["Buka tab Deen", "Benarkan lokasi jika diminta", "Lihat jarak masjid, waktu, dan Kiblat"] },
-  sessions: { ...EN.sessions, title: "Cari sesi seterusnya", intro: "Tab Sesi menunjukkan yang berdekatan malam ini." },
-  profile: { ...EN.profile, title: "Kemas kini profil", intro: "Profil lengkap membina kepercayaan pantas." },
-  deen: { ...EN.deen, title: "Deen penting", intro: "Waktu solat, Kiblat, masjid terdekat — satu tab." },
-  store: { ...EN.store, title: "Kedai & boost", intro: "Peralatan pilihan pemain ILWIR & XP boost aktif." },
+  create_session: {
+    ...EN.create_session,
+    title: "Anjurkan sesi pertama anda",
+    intro: "Pilih sukan, tempat, tarikh, dan kapasiti. Ambil masa ~90 saat.",
+    steps: [
+      "Ketuk Anjur sesi di halaman destinasi",
+      "Pilih sukan → tempat → tarikh → kapasiti",
+      "Semak dan terbitkan",
+    ],
+  },
+  join_session: {
+    ...EN.join_session,
+    title: "Sertai sesi",
+    intro: "Cari sesi berdekatan dan sahkan kehadiran dalam satu ketukan.",
+    steps: [
+      "Layari suapan sesi",
+      "Buka kad yang anda suka",
+      "Ketuk Sertai — anda akan dapat QR daftar masuk",
+    ],
+  },
+  check_in_qr: {
+    ...EN.check_in_qr,
+    title: "Daftar masuk dengan QR",
+    intro: "Tunjukkan QR anda kepada penganjur di tempat sesi.",
+    steps: [
+      "Buka sesi anda dari Utama atau tab Sesi",
+      "Ketuk Tunjuk QR",
+      "Biar penganjur imbas — pengesahan akan muncul",
+    ],
+  },
+  update_profile: {
+    ...EN.update_profile,
+    title: "Lengkapkan profil anda",
+    intro: "Tambah telefon, bandar, dan foto.",
+    steps: [
+      "Buka Edit profil",
+      "Tambah telefon (mana-mana negara) dan bandar",
+      "Simpan — tanda ✓ mengesahkan format",
+    ],
+  },
+  find_mosque: {
+    ...EN.find_mosque,
+    title: "Cari masjid terdekat",
+    intro: "Tab Deen menunjukkan waktu solat, Kiblat, dan masjid terdekat.",
+    steps: [
+      "Buka tab Deen",
+      "Benarkan lokasi jika diminta",
+      "Lihat jarak masjid, waktu, dan Kiblat",
+    ],
+  },
+  sessions: {
+    ...EN.sessions,
+    title: "Cari sesi seterusnya",
+    intro: "Tab Sesi menunjukkan yang berdekatan malam ini.",
+  },
+  profile: {
+    ...EN.profile,
+    title: "Kemas kini profil",
+    intro: "Profil lengkap membina kepercayaan pantas.",
+  },
+  deen: {
+    ...EN.deen,
+    title: "Deen penting",
+    intro: "Waktu solat, Kiblat, masjid terdekat — satu tab.",
+  },
+  store: {
+    ...EN.store,
+    title: "Kedai & boost",
+    intro: "Peralatan pilihan pemain ILWIR & XP boost aktif.",
+  },
 };
 
 const AR: LocaleDict = {
-  create_session: { ...EN.create_session, title: "استضف جلستك الأولى", intro: "اختر الرياضة والمكان والتاريخ والسعة. ~90 ثانية.", steps: ["اضغط 'استضف جلسة' في صفحة الوجهة", "اختر الرياضة ← المكان ← التاريخ ← السعة", "راجع وانشر"] },
-  join_session: { ...EN.join_session, title: "انضم إلى جلسة", intro: "اعثر على جلسة قريبة وأكد حضورك بضغطة.", steps: ["تصفح قائمة الجلسات", "افتح البطاقة التي تعجبك", "اضغط 'انضم' — ستحصل على رمز QR"] },
-  check_in_qr: { ...EN.check_in_qr, title: "سجّل الدخول بـ QR", intro: "أظهر رمز QR للمنظّم عند الوصول.", steps: ["افتح جلستك من الرئيسية أو تبويب الجلسات", "اضغط 'أظهر QR'", "دع المنظّم يمسحه — سترى التأكيد"] },
-  update_profile: { ...EN.update_profile, title: "أكمل ملفك", intro: "أضف الهاتف والمدينة والصورة.", steps: ["افتح 'تعديل الملف'", "أضف الهاتف (أي دولة) والمدينة", "احفظ — علامة ✓ تؤكد الصيغة"] },
-  find_mosque: { ...EN.find_mosque, title: "أقرب مسجد", intro: "تبويب الدين يعرض الأوقات والقبلة وأقرب مسجد.", steps: ["افتح تبويب الدين", "اسمح بالموقع إذا طُلب", "شاهد المسافة والأوقات والقبلة"] },
-  sessions: { ...EN.sessions, title: "ابحث عن جلستك القادمة", intro: "تبويب الجلسات يعرض ما هو قريب الليلة." },
+  create_session: {
+    ...EN.create_session,
+    title: "استضف جلستك الأولى",
+    intro: "اختر الرياضة والمكان والتاريخ والسعة. ~90 ثانية.",
+    steps: [
+      "اضغط 'استضف جلسة' في صفحة الوجهة",
+      "اختر الرياضة ← المكان ← التاريخ ← السعة",
+      "راجع وانشر",
+    ],
+  },
+  join_session: {
+    ...EN.join_session,
+    title: "انضم إلى جلسة",
+    intro: "اعثر على جلسة قريبة وأكد حضورك بضغطة.",
+    steps: ["تصفح قائمة الجلسات", "افتح البطاقة التي تعجبك", "اضغط 'انضم' — ستحصل على رمز QR"],
+  },
+  check_in_qr: {
+    ...EN.check_in_qr,
+    title: "سجّل الدخول بـ QR",
+    intro: "أظهر رمز QR للمنظّم عند الوصول.",
+    steps: [
+      "افتح جلستك من الرئيسية أو تبويب الجلسات",
+      "اضغط 'أظهر QR'",
+      "دع المنظّم يمسحه — سترى التأكيد",
+    ],
+  },
+  update_profile: {
+    ...EN.update_profile,
+    title: "أكمل ملفك",
+    intro: "أضف الهاتف والمدينة والصورة.",
+    steps: ["افتح 'تعديل الملف'", "أضف الهاتف (أي دولة) والمدينة", "احفظ — علامة ✓ تؤكد الصيغة"],
+  },
+  find_mosque: {
+    ...EN.find_mosque,
+    title: "أقرب مسجد",
+    intro: "تبويب الدين يعرض الأوقات والقبلة وأقرب مسجد.",
+    steps: ["افتح تبويب الدين", "اسمح بالموقع إذا طُلب", "شاهد المسافة والأوقات والقبلة"],
+  },
+  sessions: {
+    ...EN.sessions,
+    title: "ابحث عن جلستك القادمة",
+    intro: "تبويب الجلسات يعرض ما هو قريب الليلة.",
+  },
   profile: { ...EN.profile, title: "حسّن ملفك", intro: "الملف الكامل يبني الثقة بسرعة." },
   deen: { ...EN.deen, title: "أساسيات الدين", intro: "الأوقات، القبلة، أقرب مسجد — تبويب واحد." },
   store: { ...EN.store, title: "المتجر والدفعات", intro: "معدات يختارها لاعبو ILWIR." },
 };
 
 const ID: LocaleDict = {
-  create_session: { ...EN.create_session, title: "Selenggarakan sesi pertama", intro: "Pilih olahraga, tempat, tanggal, kapasitas. Sekitar 90 detik.", steps: ["Ketuk Buat sesi di halaman tujuan", "Pilih olahraga → tempat → tanggal → kapasitas", "Tinjau dan publikasikan"] },
-  join_session: { ...EN.join_session, title: "Ikut sesi", intro: "Temukan sesi terdekat dan RSVP sekali sentuh.", steps: ["Jelajahi feed sesi", "Buka kartu yang kamu suka", "Ketuk Ikut — kamu dapat QR check-in"] },
-  check_in_qr: { ...EN.check_in_qr, title: "Check-in dengan QR", intro: "Tunjukkan QR kamu ke host di tempat.", steps: ["Buka sesimu dari Beranda atau tab Sesi", "Ketuk Tampilkan QR", "Biar host memindai — konfirmasi akan muncul"] },
-  update_profile: { ...EN.update_profile, title: "Lengkapi profil", intro: "Tambah nomor telepon, kota, dan foto.", steps: ["Buka Edit profil", "Tambah telepon (negara mana pun) dan kota", "Simpan — tanda ✓ konfirmasi format"] },
-  find_mosque: { ...EN.find_mosque, title: "Masjid terdekat", intro: "Tab Deen: jadwal salat, kiblat, masjid terdekat.", steps: ["Buka tab Deen", "Izinkan lokasi jika diminta", "Lihat jarak masjid, jadwal, dan kiblat"] },
-  sessions: { ...EN.sessions, title: "Cari sesi berikutnya", intro: "Tab Sesi menampilkan yang dekat malam ini." },
-  profile: { ...EN.profile, title: "Rapikan profil", intro: "Profil lengkap membangun kepercayaan." },
+  create_session: {
+    ...EN.create_session,
+    title: "Selenggarakan sesi pertama",
+    intro: "Pilih olahraga, tempat, tanggal, kapasitas. Sekitar 90 detik.",
+    steps: [
+      "Ketuk Buat sesi di halaman tujuan",
+      "Pilih olahraga → tempat → tanggal → kapasitas",
+      "Tinjau dan publikasikan",
+    ],
+  },
+  join_session: {
+    ...EN.join_session,
+    title: "Ikut sesi",
+    intro: "Temukan sesi terdekat dan RSVP sekali sentuh.",
+    steps: [
+      "Jelajahi feed sesi",
+      "Buka kartu yang kamu suka",
+      "Ketuk Ikut — kamu dapat QR check-in",
+    ],
+  },
+  check_in_qr: {
+    ...EN.check_in_qr,
+    title: "Check-in dengan QR",
+    intro: "Tunjukkan QR kamu ke host di tempat.",
+    steps: [
+      "Buka sesimu dari Beranda atau tab Sesi",
+      "Ketuk Tampilkan QR",
+      "Biar host memindai — konfirmasi akan muncul",
+    ],
+  },
+  update_profile: {
+    ...EN.update_profile,
+    title: "Lengkapi profil",
+    intro: "Tambah nomor telepon, kota, dan foto.",
+    steps: [
+      "Buka Edit profil",
+      "Tambah telepon (negara mana pun) dan kota",
+      "Simpan — tanda ✓ konfirmasi format",
+    ],
+  },
+  find_mosque: {
+    ...EN.find_mosque,
+    title: "Masjid terdekat",
+    intro: "Tab Deen: jadwal salat, kiblat, masjid terdekat.",
+    steps: [
+      "Buka tab Deen",
+      "Izinkan lokasi jika diminta",
+      "Lihat jarak masjid, jadwal, dan kiblat",
+    ],
+  },
+  sessions: {
+    ...EN.sessions,
+    title: "Cari sesi berikutnya",
+    intro: "Tab Sesi menampilkan yang dekat malam ini.",
+  },
+  profile: {
+    ...EN.profile,
+    title: "Rapikan profil",
+    intro: "Profil lengkap membangun kepercayaan.",
+  },
   deen: { ...EN.deen, title: "Deen esensial", intro: "Salat, kiblat, masjid — satu tab." },
   store: { ...EN.store, title: "Toko & boost", intro: "Perlengkapan pilihan pemain ILWIR." },
 };
 
 const TR: LocaleDict = {
-  create_session: { ...EN.create_session, title: "İlk seansını düzenle", intro: "Spor, mekan, tarih ve kontenjan seç. ~90 saniye.", steps: ["Hedef sayfada 'Seans düzenle'ye dokun", "Spor → mekan → tarih → kontenjan seç", "Gözden geçir ve yayınla"] },
-  join_session: { ...EN.join_session, title: "Bir seansa katıl", intro: "Yakınında bir seans bul, tek dokunuşla katıl.", steps: ["Seans akışına göz at", "Beğendiğin kartı aç", "Katıl'a dokun — QR check-in alırsın"] },
-  check_in_qr: { ...EN.check_in_qr, title: "QR ile giriş", intro: "Mekanda ev sahibine QR'ini göster.", steps: ["Ana sayfa veya Seanslar'dan seansını aç", "QR Göster'e dokun", "Ev sahibi tarasın — onay göreceksin"] },
-  update_profile: { ...EN.update_profile, title: "Profilini tamamla", intro: "Telefon, şehir ve fotoğraf ekle.", steps: ["Profili düzenle'yi aç", "Telefon (herhangi bir ülke) ve şehir ekle", "Kaydet — ✓ işareti formatı onaylar"] },
-  find_mosque: { ...EN.find_mosque, title: "En yakın cami", intro: "Deen sekmesi: namaz vakitleri, kıble, en yakın cami.", steps: ["Deen sekmesini aç", "İstenirse konuma izin ver", "Mesafe, vakitler ve kıbleyi gör"] },
-  sessions: { ...EN.sessions, title: "Sıradaki seansını bul", intro: "Bu akşam yakında olanı gör." },
+  create_session: {
+    ...EN.create_session,
+    title: "İlk seansını düzenle",
+    intro: "Spor, mekan, tarih ve kontenjan seç. ~90 saniye.",
+    steps: [
+      "Hedef sayfada 'Seans düzenle'ye dokun",
+      "Spor → mekan → tarih → kontenjan seç",
+      "Gözden geçir ve yayınla",
+    ],
+  },
+  join_session: {
+    ...EN.join_session,
+    title: "Bir seansa katıl",
+    intro: "Yakınında bir seans bul, tek dokunuşla katıl.",
+    steps: ["Seans akışına göz at", "Beğendiğin kartı aç", "Katıl'a dokun — QR check-in alırsın"],
+  },
+  check_in_qr: {
+    ...EN.check_in_qr,
+    title: "QR ile giriş",
+    intro: "Mekanda ev sahibine QR'ini göster.",
+    steps: [
+      "Ana sayfa veya Seanslar'dan seansını aç",
+      "QR Göster'e dokun",
+      "Ev sahibi tarasın — onay göreceksin",
+    ],
+  },
+  update_profile: {
+    ...EN.update_profile,
+    title: "Profilini tamamla",
+    intro: "Telefon, şehir ve fotoğraf ekle.",
+    steps: [
+      "Profili düzenle'yi aç",
+      "Telefon (herhangi bir ülke) ve şehir ekle",
+      "Kaydet — ✓ işareti formatı onaylar",
+    ],
+  },
+  find_mosque: {
+    ...EN.find_mosque,
+    title: "En yakın cami",
+    intro: "Deen sekmesi: namaz vakitleri, kıble, en yakın cami.",
+    steps: ["Deen sekmesini aç", "İstenirse konuma izin ver", "Mesafe, vakitler ve kıbleyi gör"],
+  },
+  sessions: {
+    ...EN.sessions,
+    title: "Sıradaki seansını bul",
+    intro: "Bu akşam yakında olanı gör.",
+  },
   profile: { ...EN.profile, title: "Profilini parlat", intro: "Tam profil hızlı güven yaratır." },
   deen: { ...EN.deen, title: "Deen temelleri", intro: "Vakitler, kıble, cami — tek sekmede." },
   store: { ...EN.store, title: "Mağaza & boost", intro: "ILWIR oyuncularının seçtiği ekipman." },
 };
 
 const UR: LocaleDict = {
-  create_session: { ...EN.create_session, title: "اپنی پہلی سیشن کی میزبانی کریں", intro: "کھیل، مقام، تاریخ اور گنجائش منتخب کریں۔", steps: ["منزل والے صفحے پر 'سیشن میزبانی' دبائیں", "کھیل ← مقام ← تاریخ ← گنجائش منتخب کریں", "جائزہ لیں اور شائع کریں"] },
-  join_session: { ...EN.join_session, title: "سیشن میں شامل ہوں", intro: "قریبی سیشن ڈھونڈیں اور ایک ٹیپ سے RSVP کریں۔", steps: ["سیشن فیڈ دیکھیں", "پسندیدہ کارڈ کھولیں", "'شامل ہوں' دبائیں — QR ملے گا"] },
-  check_in_qr: { ...EN.check_in_qr, title: "QR سے چیک ان", intro: "مقام پر ہوسٹ کو اپنا QR دکھائیں۔", steps: ["ہوم یا سیشنز سے اپنا سیشن کھولیں", "'QR دکھائیں' دبائیں", "ہوسٹ کو اسکین کرنے دیں — تصدیق نظر آئے گی"] },
-  update_profile: { ...EN.update_profile, title: "پروفائل مکمل کریں", intro: "فون، شہر اور تصویر شامل کریں۔", steps: ["'پروفائل ترمیم' کھولیں", "فون (کوئی بھی ملک) اور شہر شامل کریں", "محفوظ کریں — ✓ فارمیٹ کی تصدیق کرتا ہے"] },
-  find_mosque: { ...EN.find_mosque, title: "قریب ترین مسجد", intro: "دین ٹیب: اوقاتِ نماز، قبلہ، قریبی مسجد۔", steps: ["دین ٹیب کھولیں", "درخواست پر لوکیشن کی اجازت دیں", "مسجد کا فاصلہ، اوقات اور قبلہ دیکھیں"] },
-  sessions: { ...EN.sessions, title: "اگلا سیشن ڈھونڈیں", intro: "آج رات قریب کیا ہو رہا ہے دیکھیں۔" },
-  profile: { ...EN.profile, title: "پروفائل چمکائیں", intro: "مکمل پروفائل تیزی سے اعتماد بناتی ہے۔" },
+  create_session: {
+    ...EN.create_session,
+    title: "اپنی پہلی سیشن کی میزبانی کریں",
+    intro: "کھیل، مقام، تاریخ اور گنجائش منتخب کریں۔",
+    steps: [
+      "منزل والے صفحے پر 'سیشن میزبانی' دبائیں",
+      "کھیل ← مقام ← تاریخ ← گنجائش منتخب کریں",
+      "جائزہ لیں اور شائع کریں",
+    ],
+  },
+  join_session: {
+    ...EN.join_session,
+    title: "سیشن میں شامل ہوں",
+    intro: "قریبی سیشن ڈھونڈیں اور ایک ٹیپ سے RSVP کریں۔",
+    steps: ["سیشن فیڈ دیکھیں", "پسندیدہ کارڈ کھولیں", "'شامل ہوں' دبائیں — QR ملے گا"],
+  },
+  check_in_qr: {
+    ...EN.check_in_qr,
+    title: "QR سے چیک ان",
+    intro: "مقام پر ہوسٹ کو اپنا QR دکھائیں۔",
+    steps: [
+      "ہوم یا سیشنز سے اپنا سیشن کھولیں",
+      "'QR دکھائیں' دبائیں",
+      "ہوسٹ کو اسکین کرنے دیں — تصدیق نظر آئے گی",
+    ],
+  },
+  update_profile: {
+    ...EN.update_profile,
+    title: "پروفائل مکمل کریں",
+    intro: "فون، شہر اور تصویر شامل کریں۔",
+    steps: [
+      "'پروفائل ترمیم' کھولیں",
+      "فون (کوئی بھی ملک) اور شہر شامل کریں",
+      "محفوظ کریں — ✓ فارمیٹ کی تصدیق کرتا ہے",
+    ],
+  },
+  find_mosque: {
+    ...EN.find_mosque,
+    title: "قریب ترین مسجد",
+    intro: "دین ٹیب: اوقاتِ نماز، قبلہ، قریبی مسجد۔",
+    steps: [
+      "دین ٹیب کھولیں",
+      "درخواست پر لوکیشن کی اجازت دیں",
+      "مسجد کا فاصلہ، اوقات اور قبلہ دیکھیں",
+    ],
+  },
+  sessions: {
+    ...EN.sessions,
+    title: "اگلا سیشن ڈھونڈیں",
+    intro: "آج رات قریب کیا ہو رہا ہے دیکھیں۔",
+  },
+  profile: {
+    ...EN.profile,
+    title: "پروفائل چمکائیں",
+    intro: "مکمل پروفائل تیزی سے اعتماد بناتی ہے۔",
+  },
   deen: { ...EN.deen, title: "دین بنیادیں", intro: "اوقات، قبلہ، مسجد — ایک ٹیب۔" },
   store: { ...EN.store, title: "اسٹور اور بوسٹ", intro: "ILWIR کھلاڑیوں کا منتخب سامان۔" },
 };
 
 const FR: LocaleDict = {
-  create_session: { ...EN.create_session, title: "Organisez votre première session", intro: "Choisissez sport, lieu, date et capacité. ~90 s.", steps: ["Touchez 'Organiser une session' sur la page de destination", "Sport → lieu → date → capacité", "Vérifiez et publiez"] },
-  join_session: { ...EN.join_session, title: "Rejoindre une session", intro: "Trouvez une session proche et confirmez en un geste.", steps: ["Parcourez le fil des sessions", "Ouvrez une carte qui vous plaît", "Touchez Rejoindre — vous recevrez un QR"] },
-  check_in_qr: { ...EN.check_in_qr, title: "Check-in par QR", intro: "Montrez votre QR à l'organisateur sur place.", steps: ["Ouvrez votre session depuis Accueil ou Sessions", "Touchez Afficher le QR", "Laissez l'organisateur scanner — confirmation"] },
-  update_profile: { ...EN.update_profile, title: "Complétez votre profil", intro: "Ajoutez téléphone, ville et photo.", steps: ["Ouvrez Modifier le profil", "Ajoutez téléphone (tout pays) et ville", "Enregistrez — ✓ confirme le format"] },
-  find_mosque: { ...EN.find_mosque, title: "Mosquée la plus proche", intro: "L'onglet Deen affiche horaires, Qibla et mosquée.", steps: ["Ouvrez l'onglet Deen", "Autorisez la localisation si demandée", "Voyez distance, horaires et Qibla"] },
-  sessions: { ...EN.sessions, title: "Votre prochaine session", intro: "L'onglet Sessions montre ce qui est proche ce soir." },
-  profile: { ...EN.profile, title: "Peaufinez votre profil", intro: "Un profil complet inspire confiance." },
+  create_session: {
+    ...EN.create_session,
+    title: "Organisez votre première session",
+    intro: "Choisissez sport, lieu, date et capacité. ~90 s.",
+    steps: [
+      "Touchez 'Organiser une session' sur la page de destination",
+      "Sport → lieu → date → capacité",
+      "Vérifiez et publiez",
+    ],
+  },
+  join_session: {
+    ...EN.join_session,
+    title: "Rejoindre une session",
+    intro: "Trouvez une session proche et confirmez en un geste.",
+    steps: [
+      "Parcourez le fil des sessions",
+      "Ouvrez une carte qui vous plaît",
+      "Touchez Rejoindre — vous recevrez un QR",
+    ],
+  },
+  check_in_qr: {
+    ...EN.check_in_qr,
+    title: "Check-in par QR",
+    intro: "Montrez votre QR à l'organisateur sur place.",
+    steps: [
+      "Ouvrez votre session depuis Accueil ou Sessions",
+      "Touchez Afficher le QR",
+      "Laissez l'organisateur scanner — confirmation",
+    ],
+  },
+  update_profile: {
+    ...EN.update_profile,
+    title: "Complétez votre profil",
+    intro: "Ajoutez téléphone, ville et photo.",
+    steps: [
+      "Ouvrez Modifier le profil",
+      "Ajoutez téléphone (tout pays) et ville",
+      "Enregistrez — ✓ confirme le format",
+    ],
+  },
+  find_mosque: {
+    ...EN.find_mosque,
+    title: "Mosquée la plus proche",
+    intro: "L'onglet Deen affiche horaires, Qibla et mosquée.",
+    steps: [
+      "Ouvrez l'onglet Deen",
+      "Autorisez la localisation si demandée",
+      "Voyez distance, horaires et Qibla",
+    ],
+  },
+  sessions: {
+    ...EN.sessions,
+    title: "Votre prochaine session",
+    intro: "L'onglet Sessions montre ce qui est proche ce soir.",
+  },
+  profile: {
+    ...EN.profile,
+    title: "Peaufinez votre profil",
+    intro: "Un profil complet inspire confiance.",
+  },
   deen: { ...EN.deen, title: "Essentiels Deen", intro: "Horaires, Qibla, mosquée — un onglet." },
-  store: { ...EN.store, title: "Boutique & boosts", intro: "Équipements choisis par les joueurs ILWIR." },
+  store: {
+    ...EN.store,
+    title: "Boutique & boosts",
+    intro: "Équipements choisis par les joueurs ILWIR.",
+  },
 };
 
 const DICTS: Record<Locale, LocaleDict> = {

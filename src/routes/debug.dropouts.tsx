@@ -26,7 +26,10 @@ export const Route = createFileRoute("/debug/dropouts")({
   head: () => ({
     meta: [
       { title: "Dropout Audit — ILWIR (staff)" },
-      { name: "description", content: "Staff-only audit of left / kicked / cancelled participant rows." },
+      {
+        name: "description",
+        content: "Staff-only audit of left / kicked / cancelled participant rows.",
+      },
       { name: "robots", content: "noindex,nofollow" },
     ],
   }),
@@ -92,10 +95,10 @@ function DropoutsAudit() {
         </p>
         <h1 className="mt-1 font-display text-2xl font-bold">Dropout Audit</h1>
         <p className="mt-1 text-sm text-mist">
-          Sessions where your participant status is <code>left</code>,{" "}
-          <code>kicked</code>, or <code>cancelled</code>. These rows should
-          <em> not</em> appear in My Sessions once the session has ended, and
-          the card banner text is previewed below.
+          Sessions where your participant status is <code>left</code>, <code>kicked</code>, or{" "}
+          <code>cancelled</code>. These rows should
+          <em> not</em> appear in My Sessions once the session has ended, and the card banner text
+          is previewed below.
         </p>
       </header>
 
@@ -169,7 +172,9 @@ function DropoutsAudit() {
       ) : error ? (
         <p className="text-sm text-rose-300">Failed to load: {(error as Error).message}</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-mist">No dropout rows — you have never left or been removed from a session.</p>
+        <p className="text-sm text-mist">
+          No dropout rows — you have never left or been removed from a session.
+        </p>
       ) : (
         <ul className="space-y-2">
           {rows.map((r) => {
@@ -181,12 +186,9 @@ function DropoutsAudit() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-pearl">
-                      {r.title}
-                    </p>
+                    <p className="truncate text-sm font-semibold text-pearl">{r.title}</p>
                     <p className="mt-0.5 text-[11px] text-mist">
-                      {r.sport ?? "—"} · session status:{" "}
-                      <code>{r.session_status}</code>
+                      {r.sport ?? "—"} · session status: <code>{r.session_status}</code>
                     </p>
                     <p className="mt-0.5 text-[11px] text-mist">
                       {formatSessionRange(r.start_at, r.end_at ?? r.start_at)}
@@ -198,8 +200,8 @@ function DropoutsAudit() {
                       r.my_status === "kicked"
                         ? "border-rose-400/40 bg-rose-500/15 text-rose-200"
                         : r.my_status === "left"
-                        ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
-                        : "border-mist/30 bg-mist/10 text-mist",
+                          ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                          : "border-mist/30 bg-mist/10 text-mist",
                     ].join(" ")}
                   >
                     {r.my_status}
@@ -209,9 +211,7 @@ function DropoutsAudit() {
                   <p className="text-[10px] uppercase tracking-widest text-mist/70">
                     Banner preview
                   </p>
-                  <p className="mt-1 text-sm font-semibold text-pearl">
-                    {banner.title}
-                  </p>
+                  <p className="mt-1 text-sm font-semibold text-pearl">{banner.title}</p>
                   <p className="text-[11px] text-mist">{banner.subtext}</p>
                 </div>
                 <div className="mt-2 flex gap-3 text-[11px]">
@@ -252,15 +252,13 @@ function StatCard({
     tone === "kicked"
       ? "border-rose-400/40 bg-rose-500/10 text-rose-200"
       : tone === "left"
-      ? "border-amber-400/40 bg-amber-500/10 text-amber-200"
-      : tone === "cancelled"
-      ? "border-mist/30 bg-mist/10 text-mist"
-      : "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow";
+        ? "border-amber-400/40 bg-amber-500/10 text-amber-200"
+        : tone === "cancelled"
+          ? "border-mist/30 bg-mist/10 text-mist"
+          : "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow";
   return (
     <div className={`rounded-2xl border p-3 ${cls}`}>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.25em] opacity-80">
-        {label}
-      </p>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.25em] opacity-80">{label}</p>
       <p className="mt-1 font-display text-2xl font-bold">{value}</p>
     </div>
   );

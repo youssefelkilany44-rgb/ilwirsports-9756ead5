@@ -38,8 +38,8 @@ export function PushSubscribeCard() {
     return (
       <div className="rounded-2xl border border-border bg-card/40 p-4 text-sm text-mist">
         <BellOff className="mb-2 h-4 w-4" />
-        Push notifications aren't supported in this browser. Install ILWIR to your home
-        screen for native-quality alerts.
+        Push notifications aren't supported in this browser. Install ILWIR to your home screen for
+        native-quality alerts.
       </div>
     );
   }
@@ -51,9 +51,11 @@ export function PushSubscribeCard() {
       if (r === "granted") {
         const token = await getDeviceToken();
         if (token) toast.success("Push enabled on this device");
-        else toast.error("Push setup is incomplete", { description: "This device could not be registered yet." });
-      }
-      else if (r === "denied")
+        else
+          toast.error("Push setup is incomplete", {
+            description: "This device could not be registered yet.",
+          });
+      } else if (r === "denied")
         toast.warning("Permission denied. Enable in your browser settings to receive alerts.");
     } finally {
       setBusy(false);
@@ -73,7 +75,8 @@ export function PushSubscribeCard() {
   async function retry() {
     if (!snapshot.retryable) {
       toast.error("Push setup needs configuration", {
-        description: snapshot.errorMessage ?? "Retry will work after the notification config is corrected.",
+        description:
+          snapshot.errorMessage ?? "Retry will work after the notification config is corrected.",
       });
       return;
     }
@@ -109,8 +112,8 @@ export function PushSubscribeCard() {
               {!snapshot.retryable
                 ? " This needs a notification configuration update before retry will work."
                 : attemptsLeft > 0
-                ? ` Tap to retry — ${attemptsLeft} attempt${attemptsLeft === 1 ? "" : "s"} left.`
-                : " Retry limit reached for this session — reload the page to try again."}
+                  ? ` Tap to retry — ${attemptsLeft} attempt${attemptsLeft === 1 ? "" : "s"} left.`
+                  : " Retry limit reached for this session — reload the page to try again."}
             </p>
           </div>
           <button
@@ -158,9 +161,9 @@ export function PushSubscribeCard() {
           Blocked in browser
         </p>
         <p className="mt-1 text-[11px] text-mist">
-          Push notifications are blocked for this site. To enable them, open your browser's
-          site settings (tap the lock icon in the address bar) and allow Notifications,
-          then reload this page.
+          Push notifications are blocked for this site. To enable them, open your browser's site
+          settings (tap the lock icon in the address bar) and allow Notifications, then reload this
+          page.
         </p>
       </div>
     );
@@ -174,9 +177,7 @@ export function PushSubscribeCard() {
           <Bell className="h-4 w-4 text-emerald-glow" />
           Push notifications
         </p>
-        <p className="mt-0.5 text-[11px] text-mist">
-          Get realtime alerts on this device.
-        </p>
+        <p className="mt-0.5 text-[11px] text-mist">Get realtime alerts on this device.</p>
       </div>
       <button
         type="button"

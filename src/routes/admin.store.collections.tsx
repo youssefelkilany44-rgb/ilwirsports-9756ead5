@@ -2,11 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  listCollections,
-  upsertCollection,
-  deleteCollection,
-} from "@/lib/store-admin.functions";
+import { listCollections, upsertCollection, deleteCollection } from "@/lib/store-admin.functions";
 import { getStoreAssetUploadUrl } from "@/lib/admin.functions";
 import { Plus, Trash2, X, LayoutGrid } from "lucide-react";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
@@ -54,7 +50,14 @@ function CollectionsPage() {
         </div>
         <button
           onClick={() =>
-            setEditing({ slug: "", title: "", subtitle: "", hero_url: "", sort: 0, status: "draft" })
+            setEditing({
+              slug: "",
+              title: "",
+              subtitle: "",
+              hero_url: "",
+              sort: 0,
+              status: "draft",
+            })
           }
           className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-emerald-50 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
         >
@@ -67,7 +70,9 @@ function CollectionsPage() {
         {!isLoading && (data ?? []).length === 0 && (
           <div className="col-span-full rounded-3xl border border-dashed border-emerald-900/40 p-10 text-center">
             <LayoutGrid className="mx-auto h-8 w-8 text-emerald-300/50" />
-            <p className="mt-3 text-sm text-emerald-200/60">No collections yet — create your first capsule.</p>
+            <p className="mt-3 text-sm text-emerald-200/60">
+              No collections yet — create your first capsule.
+            </p>
           </div>
         )}
         {(data ?? []).map((c: any) => (
@@ -164,12 +169,18 @@ function CollectionDialog({
         </h2>
         <div className="mt-4 grid gap-3">
           <Field label="Title">
-            <input value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} className={inputCls} />
+            <input
+              value={v.title}
+              onChange={(e) => setV({ ...v, title: e.target.value })}
+              className={inputCls}
+            />
           </Field>
           <Field label="Slug (lowercase, dashes)">
             <input
               value={v.slug}
-              onChange={(e) => setV({ ...v, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })}
+              onChange={(e) =>
+                setV({ ...v, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })
+              }
               className={inputCls}
             />
           </Field>
@@ -249,7 +260,9 @@ function CollectionDialog({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">{label}</span>
+      <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+        {label}
+      </span>
       {children}
     </label>
   );

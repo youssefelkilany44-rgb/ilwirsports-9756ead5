@@ -38,7 +38,9 @@ function SwFailuresPage() {
     queryFn: async (): Promise<FailureRow[]> => {
       let q = supabase
         .from("fcm_sw_failures")
-        .select("id,user_id,platform,user_agent,stage,error_code,error_message,sw_state,retry_count,created_at")
+        .select(
+          "id,user_id,platform,user_agent,stage,error_code,error_message,sw_state,retry_count,created_at",
+        )
         .order("created_at", { ascending: false })
         .limit(500);
       if (stageFilter !== "all") q = q.eq("stage", stageFilter);
@@ -63,7 +65,8 @@ function SwFailuresPage() {
 
   const exportCsv = () => {
     const rows = data ?? [];
-    const header = "created_at,platform,stage,error_code,sw_state,retry_count,user_id,error_message\n";
+    const header =
+      "created_at,platform,stage,error_code,sw_state,retry_count,user_id,error_message\n";
     const body = rows
       .map((r) =>
         [
@@ -90,7 +93,10 @@ function SwFailuresPage() {
   return (
     <div className="mx-auto max-w-6xl p-4 space-y-4">
       <div className="flex items-center gap-2">
-        <Link to="/admin/notifications" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          to="/admin/notifications"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        >
           <ChevronLeft className="h-4 w-4" /> Back to Notifications
         </Link>
       </div>
@@ -101,8 +107,8 @@ function SwFailuresPage() {
           Push SW failures
         </h1>
         <p className="text-sm text-muted-foreground">
-          Service Worker & FCM registration failures logged from user devices. Use this to
-          diagnose Android PWA push issues where the SW isn't active at getToken() time.
+          Service Worker & FCM registration failures logged from user devices. Use this to diagnose
+          Android PWA push issues where the SW isn't active at getToken() time.
         </p>
       </header>
 
@@ -169,7 +175,9 @@ function SwFailuresPage() {
               <tbody>
                 {data.map((r) => (
                   <tr key={r.id} className="border-t align-top">
-                    <td className="p-2 whitespace-nowrap">{new Date(r.created_at).toLocaleString()}</td>
+                    <td className="p-2 whitespace-nowrap">
+                      {new Date(r.created_at).toLocaleString()}
+                    </td>
                     <td className="p-2 whitespace-nowrap font-mono text-xs">{r.stage}</td>
                     <td className="p-2">
                       <div className="font-mono text-xs">{r.error_code ?? "—"}</div>

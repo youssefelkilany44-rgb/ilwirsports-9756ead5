@@ -10,7 +10,16 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Activity, AlertTriangle, Check, Clock, Loader2, Navigation, Users, X as XIcon } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  Check,
+  Clock,
+  Loader2,
+  Navigation,
+  Users,
+  X as XIcon,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getSessionRsvpSummary, type RsvpSummary, type RsvpFace } from "@/lib/rsvp.functions";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
@@ -45,7 +54,12 @@ export function HostAttendanceOverview({
       .channel(`rsvp-overview:${sessionId}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "session_participants", filter: `session_id=eq.${sessionId}` },
+        {
+          event: "*",
+          schema: "public",
+          table: "session_participants",
+          filter: `session_id=eq.${sessionId}`,
+        },
         () => load(),
       )
       .subscribe();
@@ -77,7 +91,9 @@ export function HostAttendanceOverview({
           <span className="text-[10px] uppercase tracking-wider text-mist">
             Roster {summary.counts.total}
             {summary.min_confirmed != null && (
-              <> · min {summary.min_confirmed}{" "}
+              <>
+                {" "}
+                · min {summary.min_confirmed}{" "}
                 <span className={summary.ready ? "text-emerald-glow" : "text-amber-300"}>
                   {summary.ready ? "ready" : "underwater"}
                 </span>
@@ -93,12 +109,17 @@ export function HostAttendanceOverview({
 
       {loading && (
         <div className="mt-3 flex items-center gap-2 text-xs text-mist">
-          <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:[animation:none]" aria-hidden />
+          <Loader2
+            className="h-3.5 w-3.5 animate-spin motion-reduce:[animation:none]"
+            aria-hidden
+          />
           Loading…
         </div>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-xs text-coral">{error}</p>
+        <p role="alert" className="mt-3 text-xs text-coral">
+          {error}
+        </p>
       )}
 
       {summary && !loading && (
@@ -158,7 +179,8 @@ export function HostAttendanceOverview({
                 Needs re-confirm near kickoff ({needsConfirmFaces.length})
               </p>
               <p className="mt-1 text-[11px] text-amber-100/90">
-                Said yes but hasn't tapped "on my way" inside the {RECONFIRM_WINDOW_MIN}m re-confirm window.
+                Said yes but hasn't tapped "on my way" inside the {RECONFIRM_WINDOW_MIN}m re-confirm
+                window.
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {needsConfirmFaces.slice(0, 10).map((f) => (
@@ -232,4 +254,3 @@ function Stat({
     </li>
   );
 }
-

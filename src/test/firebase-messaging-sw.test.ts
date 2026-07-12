@@ -19,10 +19,7 @@ function loadSwSandbox(opts: {
   permission: "granted" | "denied" | "default";
   fetchImpl: (url: string, init: RequestInit) => Promise<Response>;
 }) {
-  const src = readFileSync(
-    resolve(process.cwd(), "public/firebase-messaging-sw.js"),
-    "utf8",
-  );
+  const src = readFileSync(resolve(process.cwd(), "public/firebase-messaging-sw.js"), "utf8");
 
   const listeners: Record<string, Function[]> = {};
   const captured: Captured[] = [];
@@ -30,7 +27,9 @@ function loadSwSandbox(opts: {
   const fakeFetch = async (url: string, init: RequestInit = {} as RequestInit) => {
     if (typeof url === "string" && url.startsWith("/api/public/sw-error")) {
       let body: any = init.body;
-      try { body = JSON.parse(String(init.body)); } catch {}
+      try {
+        body = JSON.parse(String(init.body));
+      } catch {}
       captured.push({ url, body, init });
       return new Response("{}", { status: 200 });
     }
@@ -48,7 +47,10 @@ function loadSwSandbox(opts: {
       scope: "/",
       unregister: async () => true,
     },
-    location: { href: "https://example.test/firebase-messaging-sw.js", origin: "https://example.test" },
+    location: {
+      href: "https://example.test/firebase-messaging-sw.js",
+      origin: "https://example.test",
+    },
     navigator: { userAgent: "test-sw" },
     Notification: { permission: opts.permission },
   };
@@ -125,7 +127,9 @@ describe.skip("firebase-messaging-sw.js error reporting", () => {
     let waitedFor: Promise<any> | null = null;
     const event = {
       request: req,
-      waitUntil: (p: Promise<any>) => { waitedFor = p; },
+      waitUntil: (p: Promise<any>) => {
+        waitedFor = p;
+      },
     };
     fetchListeners[0](event);
     await waitedFor;

@@ -28,17 +28,13 @@ describe("prayer render — timezone + DST edges", () => {
     const july = new Date(Date.UTC(2025, 6, 15, 12, 0, 0));
     const january = new Date(Date.UTC(2025, 0, 15, 12, 0, 0));
     // London: BST in July, GMT in January.
-    expect(tzShortName("Europe/London", july)).not.toBe(
-      tzShortName("Europe/London", january),
-    );
+    expect(tzShortName("Europe/London", july)).not.toBe(tzShortName("Europe/London", january));
     // Los Angeles: PDT vs PST.
     expect(tzShortName("America/Los_Angeles", july)).not.toBe(
       tzShortName("America/Los_Angeles", january),
     );
     // Fixed-offset zone (Malaysia): never changes.
-    expect(tzShortName("Asia/Kuala_Lumpur", july)).toBe(
-      tzShortName("Asia/Kuala_Lumpur", january),
-    );
+    expect(tzShortName("Asia/Kuala_Lumpur", july)).toBe(tzShortName("Asia/Kuala_Lumpur", january));
   });
 
   it("handles missing / malformed prayer times without throwing", () => {
@@ -55,19 +51,9 @@ describe("prayer render — timezone + DST edges", () => {
   it("zonedWallToUtcMs stays DST-correct across the spring-forward gap", () => {
     // London springs forward on 30 Mar 2025 at 01:00 UTC (01:00 → 02:00 local).
     // "18:00" in Europe/London on 29 Mar (GMT) is 18:00 UTC.
-    const beforeDst = zonedWallToUtcMs(
-      Date.UTC(2025, 2, 29, 12, 0, 0),
-      18,
-      0,
-      "Europe/London",
-    );
+    const beforeDst = zonedWallToUtcMs(Date.UTC(2025, 2, 29, 12, 0, 0), 18, 0, "Europe/London");
     // "18:00" in Europe/London on 31 Mar (BST) is 17:00 UTC.
-    const afterDst = zonedWallToUtcMs(
-      Date.UTC(2025, 2, 31, 12, 0, 0),
-      18,
-      0,
-      "Europe/London",
-    );
+    const afterDst = zonedWallToUtcMs(Date.UTC(2025, 2, 31, 12, 0, 0), 18, 0, "Europe/London");
     expect(new Date(beforeDst).toISOString()).toBe("2025-03-29T18:00:00.000Z");
     expect(new Date(afterDst).toISOString()).toBe("2025-03-31T17:00:00.000Z");
     // Gap between the two 18:00 wall-clocks is exactly 47h (not 48), which

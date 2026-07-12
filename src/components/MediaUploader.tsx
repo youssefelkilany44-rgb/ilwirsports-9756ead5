@@ -5,11 +5,7 @@ import { Camera, RefreshCw, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-import {
-  type UploadBucket,
-  type UploadResult,
-  useMediaUpload,
-} from "@/hooks/use-media-upload";
+import { type UploadBucket, type UploadResult, useMediaUpload } from "@/hooks/use-media-upload";
 
 interface MediaUploaderProps {
   bucket: UploadBucket;

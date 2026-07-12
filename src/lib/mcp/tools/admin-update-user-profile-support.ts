@@ -8,7 +8,8 @@ const ALLOWED_GENDERS = ["male", "female"] as const;
 export default defineTool({
   name: "admin_update_user_profile_support",
   title: "Admin: update user profile (support)",
-  description: "Admin-only. Update a user's safe support fields (display_name, username, city, gender, onboarded). Never touches email/password/phone. confirm=true required. Every write is audited.",
+  description:
+    "Admin-only. Update a user's safe support fields (display_name, username, city, gender, onboarded). Never touches email/password/phone. confirm=true required. Every write is audited.",
   inputSchema: {
     user_id: z.string().uuid(),
     display_name: z.string().trim().max(120).optional().nullable(),
@@ -19,8 +20,16 @@ export default defineTool({
     reason: z.string().trim().min(3).max(500),
     confirm: z.boolean().default(false),
   },
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ user_id, display_name, username, city, gender, onboarded, reason, confirm }, ctx) => {
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
+  handler: async (
+    { user_id, display_name, username, city, gender, onboarded, reason, confirm },
+    ctx,
+  ) => {
     const g = await requireAdmin(ctx);
     if (!g.ok) return guardError(g);
 
@@ -31,21 +40,33 @@ export default defineTool({
     if (city !== undefined) patch.city = city;
     if (gender !== undefined) patch.gender = gender;
     if (onboarded !== undefined) patch.onboarded = onboarded;
-    if (Object.keys(patch).length === 0) return errorResult("Provide at least one field to update.", "no_changes");
+    if (Object.keys(patch).length === 0)
+      return errorResult("Provide at least one field to update.", "no_changes");
 
-    const { data: before } = await admin.from("profiles")
-      .select("display_name, username, city, gender, onboarded").eq("id", user_id).maybeSingle();
+    const { data: before } = await admin
+      .from("profiles")
+      .select("display_name, username, city, gender, onboarded")
+      .eq("id", user_id)
+      .maybeSingle();
     if (!before) return errorResult("User not found.", "not_found");
 
     if (!confirm) {
       return jsonResult({
-        preview: true, user_id, before, proposed_changes: patch, reason,
+        preview: true,
+        user_id,
+        before,
+        proposed_changes: patch,
+        reason,
         next_step: "Re-run with confirm=true to apply.",
       });
     }
 
-    const { data: after, error } = await admin.from("profiles").update(patch).eq("id", user_id)
-      .select("display_name, username, city, gender, onboarded").maybeSingle();
+    const { data: after, error } = await admin
+      .from("profiles")
+      .update(patch)
+      .eq("id", user_id)
+      .select("display_name, username, city, gender, onboarded")
+      .maybeSingle();
     if (error) return errorResult("Update failed — refusing to hide the reason.", "update_failed");
 
     await logAdminMutation(admin, g.userId, "profile.support_update", {

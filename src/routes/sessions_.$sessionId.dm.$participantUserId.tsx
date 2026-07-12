@@ -52,7 +52,9 @@ function DmThreadPage() {
   const firstUnreadAnchorRef = useRef<HTMLDivElement | null>(null);
   const dmChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const lastTypingSentRef = useRef(0);
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Tick to expire typing indicator
   useEffect(() => {
@@ -144,7 +146,7 @@ function DmThreadPage() {
           setMessages((prev) => (prev.some((m) => m.id === row.id) ? prev : [...prev, row]));
           // Sender stopped typing as soon as a message lands.
           if (row.sender_id !== meId) setPeerTypingUntil(0);
-        }
+        },
       )
       .on(
         "postgres_changes",
@@ -158,7 +160,7 @@ function DmThreadPage() {
           const row = payload.new as Msg & { participant_user_id: string };
           if (row.participant_user_id !== participantUserId) return;
           setMessages((prev) => prev.map((m) => (m.id === row.id ? { ...m, ...row } : m)));
-        }
+        },
       )
       .on("broadcast", { event: "typing" }, (payload) => {
         const { user_id } = (payload.payload ?? {}) as { user_id?: string };
@@ -191,17 +193,15 @@ function DmThreadPage() {
           .maybeSingle();
         setInitialReadAt(prior?.last_read_at ?? "");
       }
-      void supabase
-        .from("session_dm_reads")
-        .upsert(
-          {
-            session_id: sessionId,
-            reader_user_id: meId,
-            peer_user_id: peerId,
-            last_read_at: new Date().toISOString(),
-          },
-          { onConflict: "session_id,reader_user_id,peer_user_id" },
-        );
+      void supabase.from("session_dm_reads").upsert(
+        {
+          session_id: sessionId,
+          reader_user_id: meId,
+          peer_user_id: peerId,
+          last_read_at: new Date().toISOString(),
+        },
+        { onConflict: "session_id,reader_user_id,peer_user_id" },
+      );
     };
     void markRead();
 
@@ -217,27 +217,25 @@ function DmThreadPage() {
         if (data?.last_read_at) setPeerReadAt(data.last_read_at);
       });
 
-    const ch = supabase
-      .channel(`dm-reads:${sessionId}:${meId}:${peerId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "session_dm_reads",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload: any) => {
-          const row = (payload.new ?? payload.old) as {
-            reader_user_id: string;
-            peer_user_id: string;
-            last_read_at: string;
-          };
-          if (row.reader_user_id === peerId && row.peer_user_id === meId) {
-            setPeerReadAt(row.last_read_at);
-          }
-        },
-      );
+    const ch = supabase.channel(`dm-reads:${sessionId}:${meId}:${peerId}`).on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "session_dm_reads",
+        filter: `session_id=eq.${sessionId}`,
+      },
+      (payload: any) => {
+        const row = (payload.new ?? payload.old) as {
+          reader_user_id: string;
+          peer_user_id: string;
+          last_read_at: string;
+        };
+        if (row.reader_user_id === peerId && row.peer_user_id === meId) {
+          setPeerReadAt(row.last_read_at);
+        }
+      },
+    );
     safeSubscribe(ch);
 
     return () => {
@@ -378,8 +376,7 @@ function DmThreadPage() {
                   const hidden = !!m.hidden_at;
                   const prev = messages[idx - 1];
                   const next = messages[idx + 1];
-                  const showDay =
-                    !prev || !isSameDay(prev.created_at, m.created_at);
+                  const showDay = !prev || !isSameDay(prev.created_at, m.created_at);
                   const showTime =
                     !next ||
                     next.sender_id !== m.sender_id ||
@@ -395,10 +392,7 @@ function DmThreadPage() {
                         </div>
                       )}
                       {idx === firstUnreadIdx && (
-                        <div
-                          ref={firstUnreadAnchorRef}
-                          className="my-3 flex items-center gap-2"
-                        >
+                        <div ref={firstUnreadAnchorRef} className="my-3 flex items-center gap-2">
                           <span className="h-px flex-1 bg-emerald-glow/30" />
                           <span className="rounded-full bg-emerald-core/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow ring-1 ring-emerald-glow/30">
                             New messages
@@ -406,19 +400,14 @@ function DmThreadPage() {
                           <span className="h-px flex-1 bg-emerald-glow/30" />
                         </div>
                       )}
-                      <li
-                        className={cn(
-                          "flex flex-col",
-                          mine ? "items-end" : "items-start"
-                        )}
-                      >
+                      <li className={cn("flex flex-col", mine ? "items-end" : "items-start")}>
                         <div
                           className={cn(
                             "max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
                             mine
                               ? "bg-gradient-emerald text-primary-foreground"
                               : "border border-border bg-card text-pearl",
-                            hidden && "italic opacity-60"
+                            hidden && "italic opacity-60",
                           )}
                         >
                           {hidden ? "Message hidden" : m.body}
@@ -456,17 +445,14 @@ function DmThreadPage() {
             );
           })()
         )}
-        {peerTypingUntil > nowTick && (
-          <TypingDots names={[peer?.display_name ?? "Player"]} />
-        )}
+        {peerTypingUntil > nowTick && <TypingDots names={[peer?.display_name ?? "Player"]} />}
       </div>
 
       {/* Composer */}
       <div
         className="sticky bottom-0 z-20 border-t border-border/60 bg-background/95 px-3 pt-2 backdrop-blur-md transition-[padding] duration-300 ease-[var(--ease-spring)]"
         style={{
-          paddingBottom:
-            "calc(env(safe-area-inset-bottom) + var(--kb-inset, 0px) + 0.5rem)",
+          paddingBottom: "calc(env(safe-area-inset-bottom) + var(--kb-inset, 0px) + 0.5rem)",
         }}
       >
         <div className="flex items-end gap-2">
@@ -502,7 +488,7 @@ function DmThreadPage() {
               "inline-flex h-10 w-10 items-center justify-center rounded-full transition active:scale-95",
               text.trim() && !sending
                 ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground"
+                : "bg-muted text-muted-foreground",
             )}
             aria-label="Send"
           >
@@ -550,7 +536,8 @@ function formatDayLabel(iso: string): string {
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString(undefined, {
     hour: "numeric",
-    minute: "2-digit", hour12: true,
+    minute: "2-digit",
+    hour12: true,
   });
 }
 
@@ -559,4 +546,3 @@ function PeerMutualChip({ peerId }: { peerId: string | null }) {
   const ctx = peerId ? data?.[peerId] : undefined;
   return <MutualContextChip ctx={ctx} />;
 }
-

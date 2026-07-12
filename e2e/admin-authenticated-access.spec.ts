@@ -30,10 +30,7 @@ const ADMIN_ROUTES = [
   "/admin/notifications/monitoring",
 ];
 
-test.skip(
-  !ADMIN_EMAIL || !ADMIN_PASSWORD,
-  "ADMIN_E2E_EMAIL / ADMIN_E2E_PASSWORD env vars not set",
-);
+test.skip(!ADMIN_EMAIL || !ADMIN_PASSWORD, "ADMIN_E2E_EMAIL / ADMIN_E2E_PASSWORD env vars not set");
 
 async function instrument(page: Page) {
   const chain: string[] = [];
@@ -65,31 +62,21 @@ test.describe("authenticated admin — full route access", () => {
   test.afterEach(attachRedirectLogOnFailure);
 
   for (const path of ADMIN_ROUTES) {
-    test(`staff can load ${path} without bouncing to /admin/login`, async ({
-      page,
-    }) => {
+    test(`staff can load ${path} without bouncing to /admin/login`, async ({ page }) => {
       const chain = await instrument(page);
       await signInAsAdmin(page);
 
       // Reset chain after sign-in flow.
       chain.length = 0;
       await page.goto(path, { waitUntil: "domcontentloaded" });
-      await page
-        .waitForLoadState("networkidle", { timeout: 5_000 })
-        .catch(() => {});
+      await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
 
       const final = new URL(page.url()).pathname;
       const bounced = chain.some(
         (p) => p === "/admin/login" || p === "/login" || p.startsWith("/login/"),
       );
-      expect(
-        bounced,
-        `chain bounced to a login page: ${chain.join(" → ")}`,
-      ).toBe(false);
-      expect(
-        final,
-        `final pathname ${final} should equal target ${path}`,
-      ).toBe(path);
+      expect(bounced, `chain bounced to a login page: ${chain.join(" → ")}`).toBe(false);
+      expect(final, `final pathname ${final} should equal target ${path}`).toBe(path);
     });
   }
 });

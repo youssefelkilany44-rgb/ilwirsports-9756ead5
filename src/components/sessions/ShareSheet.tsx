@@ -48,11 +48,11 @@ const PILLARS = [
 /* Five ILWIR pillars rendered as premium mini-chips on the poster.
  * Glyphs chosen to read as luxury sport iconography, not religious clichés. */
 const FIVE_PILLARS: { label: string; glyph: string }[] = [
-  { label: "IMAN",       glyph: "☾" },  // crescent
-  { label: "LEADERSHIP", glyph: "✦" },  // honor star
-  { label: "WORKRATE",   glyph: "⚡" }, // lightning
-  { label: "IKHLAS",     glyph: "◇" },  // diamond
-  { label: "RESPECT",    glyph: "⛨" },  // shield
+  { label: "IMAN", glyph: "☾" }, // crescent
+  { label: "LEADERSHIP", glyph: "✦" }, // honor star
+  { label: "WORKRATE", glyph: "⚡" }, // lightning
+  { label: "IKHLAS", glyph: "◇" }, // diamond
+  { label: "RESPECT", glyph: "⛨" }, // shield
 ];
 const TAGLINES = [
   "Built through workrate.",
@@ -87,9 +87,13 @@ function sportPalette(sport: string | null | undefined): Palette {
 }
 const SPORT_TAGLINES: Record<Mood, string[]> = {
   stadium: ["Stadium nights. Pure ILWIR.", "Built through workrate.", "No ego. Just ILWIR."],
-  arena:   ["Bright lights. Quiet hearts.", "Run the floor with ikhlas.", "Elite mindset."],
-  speed:   ["Every shuttle. Full intent.", "Sharp feet. Soft heart.", "Play with barakah."],
-  indoor:  ["Indoor cinema. Outdoor brotherhood.", "Tight courts. Tight bonds.", "Lead with discipline."],
+  arena: ["Bright lights. Quiet hearts.", "Run the floor with ikhlas.", "Elite mindset."],
+  speed: ["Every shuttle. Full intent.", "Sharp feet. Soft heart.", "Play with barakah."],
+  indoor: [
+    "Indoor cinema. Outdoor brotherhood.",
+    "Tight courts. Tight bonds.",
+    "Lead with discipline.",
+  ],
 };
 
 type SessionLite = {
@@ -115,14 +119,14 @@ type SessionLite = {
   photographer?: boolean | null;
 };
 
-
 function fmtWhen(iso: string) {
   const d = new Date(iso);
   const day = d.toLocaleDateString(undefined, { weekday: "long" });
   const date = d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const time = d.toLocaleTimeString(undefined, {
     hour: "numeric",
-    minute: "2-digit", hour12: true,
+    minute: "2-digit",
+    hour12: true,
   });
   return { day, date, time, full: `${day} • ${time}` };
 }
@@ -143,9 +147,7 @@ type SessionState = "upcoming" | "live" | "completed";
 function deriveState(session: SessionLite): SessionState {
   const now = Date.now();
   const start = new Date(session.start_at).getTime();
-  const end = session.end_at
-    ? new Date(session.end_at).getTime()
-    : start + 90 * 60 * 1000;
+  const end = session.end_at ? new Date(session.end_at).getTime() : start + 90 * 60 * 1000;
   if (now < start) return "upcoming";
   if (now <= end) return "live";
   return "completed";
@@ -166,7 +168,6 @@ function buildSessionUrl(session: SessionLite): string {
     inviteCode: session.inviteCode ?? null,
   });
 }
-
 
 function ctaForState(state: SessionState): string {
   if (state === "live") return "Live now — drop in:";
@@ -227,11 +228,7 @@ function buildCopyMessage(
   const intro = opts.isHost
     ? `I'm hosting an ILWIR session.`
     : `You're invited to an ILWIR session.`;
-  const hostBlock = host
-    ? opts.isHost
-      ? `Hosted by ${host} (me).`
-      : `Hosted by ${host}.`
-    : null;
+  const hostBlock = host ? (opts.isHost ? `Hosted by ${host} (me).` : `Hosted by ${host}.`) : null;
   const lines = [
     `${stateBadge}${intro}`,
     "",
@@ -276,8 +273,7 @@ export function ShareSheet({
   // When the host opens the sheet we ensure a primary, non-revoked link
   // invite exists and feed its token into `buildSessionUrl` so we never
   // fall back to a raw `/sessions/<uuid>` link.
-  const isGated =
-    session.visibility != null && session.visibility !== "public";
+  const isGated = session.visibility != null && session.visibility !== "public";
   const ensureInvite = useServerFn(ensureSessionShareInvite);
   const qc = useQueryClient();
   const inviteQueryKey = ["share-invite-token", session.id] as const;
@@ -319,8 +315,7 @@ export function ShareSheet({
         description: "Old link revoked. A fresh /invite link is ready to share.",
       });
     },
-    onError: (e: any) =>
-      toast.error(e?.message ?? "Couldn't rotate the invite link"),
+    onError: (e: any) => toast.error(e?.message ?? "Couldn't rotate the invite link"),
   });
 
   const sessionForUrl = useMemo<SessionLite>(
@@ -330,44 +325,42 @@ export function ShareSheet({
 
   const url = useMemo(() => buildSessionUrl(sessionForUrl), [sessionForUrl]);
 
-
-
   const state = useMemo(() => deriveState(session), [session]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const posterPromiseRef = useRef<Promise<Blob> | null>(null);
   const posterBlobRef = useRef<Blob | null>(null);
   const whatsappCaption = useMemo(
-    () => buildWhatsAppCaption(session, url, {
-      state,
-      isHost,
-      posterAttached: !!posterBlobRef.current,
-    }),
+    () =>
+      buildWhatsAppCaption(session, url, {
+        state,
+        isHost,
+        posterAttached: !!posterBlobRef.current,
+      }),
     [session, url, state, isHost],
   );
 
   useEffect(() => {
     posterPromiseRef.current = renderPoster(session, url, joinedCount);
     posterPromiseRef.current
-      .then((blob) => { posterBlobRef.current = blob; })
+      .then((blob) => {
+        posterBlobRef.current = blob;
+      })
       .catch((e) => console.error("[share.poster.preload]", e));
   }, [session, url, joinedCount]);
 
   const handleCalendar = () => {
-    const tzid =
-      Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+    const tzid = Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
     const sport = session.sports?.name ?? "Session";
     const emoji = sportEmoji(session.sports?.name);
     // Multi-line venue: name, then each comma-separated address part on its own line
     const venueParts = [
       session.venue_name ?? null,
-      ...((session.venue_address ?? "")
+      ...(session.venue_address ?? "")
         .split(",")
         .map((s) => s.trim())
-        .filter(Boolean)),
+        .filter(Boolean),
     ].filter(Boolean) as string[];
-    const venueBlock = venueParts.length
-      ? venueParts.join("\n")
-      : "Venue TBA";
+    const venueBlock = venueParts.length ? venueParts.join("\n") : "Venue TBA";
 
     const skill = session.skill_level ?? session.min_skill ?? null;
     const tags = (session.tags ?? []).filter(Boolean);
@@ -399,10 +392,7 @@ export function ShareSheet({
       url,
       tzid: tzid ?? null,
     });
-    downloadIcs(
-      `${session.title.replace(/\W+/g, "-").toLowerCase()}.ics`,
-      ics,
-    );
+    downloadIcs(`${session.title.replace(/\W+/g, "-").toLowerCase()}.ics`, ics);
     toast.success("Added to calendar", {
       description: `${tzid ?? "Local"} time · reminder 1h before · venue notes included.`,
     });
@@ -411,9 +401,7 @@ export function ShareSheet({
   /* Host and player both get Copy / WhatsApp / Calendar. */
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(
-        buildCopyMessage(session, url, { isHost, state }),
-      );
+      await navigator.clipboard.writeText(buildCopyMessage(session, url, { isHost, state }));
       toast.success(isHost ? "Host invite copied" : "Invitation copied", {
         description: isHost
           ? "Your hosted-session invite is ready to paste anywhere."
@@ -428,7 +416,9 @@ export function ShareSheet({
     openWhatsAppShare(whatsappCaption, { context: "share_sheet", title: session.title });
 
     void (posterPromiseRef.current ?? renderPoster(session, url, joinedCount))
-      .then((blob) => { posterBlobRef.current = blob; })
+      .then((blob) => {
+        posterBlobRef.current = blob;
+      })
       .catch((e) => console.error("[share.poster.background]", e));
   };
 
@@ -485,9 +475,7 @@ export function ShareSheet({
           className="mt-2 inline-flex items-center gap-1.5 self-start rounded-full border border-[var(--hairline-soft)] bg-card/60 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-mist transition-colors hover:text-pearl hover:border-[var(--hairline-strong)] disabled:opacity-60"
           aria-label="Rotate invite link — revoke the current /invite link and mint a fresh one"
         >
-          <RotateCw
-            className={`h-3 w-3 ${rotateMut.isPending ? "animate-spin" : ""}`}
-          />
+          <RotateCw className={`h-3 w-3 ${rotateMut.isPending ? "animate-spin" : ""}`} />
           {rotateMut.isPending ? "Rotating…" : "Rotate invite link"}
         </button>
       )}
@@ -501,7 +489,6 @@ export function ShareSheet({
         joinedCount={joinedCount}
         state={state}
       />
-
     </>
   );
 }
@@ -650,9 +637,7 @@ function SharePreviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-3xl border border-emerald/25 bg-gradient-to-b from-[#03110b] via-[#050807] to-[#020403] p-0 shadow-[0_30px_80px_-20px_rgba(16,185,129,0.35)]"
-      >
+      <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-3xl border border-emerald/25 bg-gradient-to-b from-[#03110b] via-[#050807] to-[#020403] p-0 shadow-[0_30px_80px_-20px_rgba(16,185,129,0.35)]">
         <DialogHeader className="sr-only">
           <DialogTitle>Share preview — {session.title}</DialogTitle>
           <DialogDescription>
@@ -707,9 +692,7 @@ function SharePreviewDialog({
           <h2 className="mt-3 break-words font-display text-[22px] font-black leading-[1.1] tracking-tight text-pearl sm:text-[28px]">
             {session.title}
           </h2>
-          <p className="mt-1 text-[11.5px] italic leading-snug text-pearl/65">
-            "{rotatingCta}"
-          </p>
+          <p className="mt-1 text-[11.5px] italic leading-snug text-pearl/65">"{rotatingCta}"</p>
         </motion.section>
 
         {/* Scrollable body */}
@@ -741,13 +724,29 @@ function SharePreviewDialog({
 
           {/* Stat grid */}
           <section className="grid grid-cols-2 gap-2 px-5 pt-4 sm:grid-cols-4 sm:px-7">
-            <StatTile icon={<MapPin className="h-3.5 w-3.5" />} label="Venue" value={venue} palette={palette} />
-            <StatTile icon={<Clock className="h-3.5 w-3.5" />} label="Time" value={`${when.day} • ${when.time}`} palette={palette} />
+            <StatTile
+              icon={<MapPin className="h-3.5 w-3.5" />}
+              label="Venue"
+              value={venue}
+              palette={palette}
+            />
+            <StatTile
+              icon={<Clock className="h-3.5 w-3.5" />}
+              label="Time"
+              value={`${when.day} • ${when.time}`}
+              palette={palette}
+            />
             <StatTile
               icon={<Users className="h-3.5 w-3.5" />}
               label="Joined"
               value={capacity > 0 ? `${joinedCount}/${capacity}` : `${joinedCount} in`}
-              sub={slotsLeft != null && slotsLeft > 0 ? `${slotsLeft} spots left` : capacity > 0 ? "Full" : "Open"}
+              sub={
+                slotsLeft != null && slotsLeft > 0
+                  ? `${slotsLeft} spots left`
+                  : capacity > 0
+                    ? "Full"
+                    : "Open"
+              }
               palette={palette}
             />
             <StatTile
@@ -794,10 +793,34 @@ function SharePreviewDialog({
           {/* Channel tabs */}
           <section className="px-5 pt-4 sm:px-7">
             <div className="flex gap-1 overflow-x-auto rounded-2xl border border-pearl/10 bg-black/40 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <ChannelTab id="whatsapp" active={channel} setActive={setChannel} icon={<MessageCircle className="h-3.5 w-3.5" />} label="WhatsApp" />
-              <ChannelTab id="instagram" active={channel} setActive={setChannel} icon={<Instagram className="h-3.5 w-3.5" />} label="Story" />
-              <ChannelTab id="link" active={channel} setActive={setChannel} icon={<Copy className="h-3.5 w-3.5" />} label="Copy" />
-              <ChannelTab id="poster" active={channel} setActive={setChannel} icon={<ImageIcon className="h-3.5 w-3.5" />} label="Poster" />
+              <ChannelTab
+                id="whatsapp"
+                active={channel}
+                setActive={setChannel}
+                icon={<MessageCircle className="h-3.5 w-3.5" />}
+                label="WhatsApp"
+              />
+              <ChannelTab
+                id="instagram"
+                active={channel}
+                setActive={setChannel}
+                icon={<Instagram className="h-3.5 w-3.5" />}
+                label="Story"
+              />
+              <ChannelTab
+                id="link"
+                active={channel}
+                setActive={setChannel}
+                icon={<Copy className="h-3.5 w-3.5" />}
+                label="Copy"
+              />
+              <ChannelTab
+                id="poster"
+                active={channel}
+                setActive={setChannel}
+                icon={<ImageIcon className="h-3.5 w-3.5" />}
+                label="Poster"
+              />
             </div>
           </section>
 
@@ -814,7 +837,13 @@ function SharePreviewDialog({
                 >
                   <FormattedPreviewCard
                     text={waCaption}
-                    badge={posterUrl ? "🎨 Poster attached" : rendering ? "Rendering poster…" : "Text only"}
+                    badge={
+                      posterUrl
+                        ? "🎨 Poster attached"
+                        : rendering
+                          ? "Rendering poster…"
+                          : "Text only"
+                    }
                     badgeTone={posterUrl ? "emerald" : "mist"}
                     onCopy={() => handleCopy("wa", waCaption, "Caption")}
                     copied={copied === "wa"}

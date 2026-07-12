@@ -227,11 +227,8 @@ export function FloatingActionButton({
             ref={fabRef}
             initial={{ opacity: 0, y: 24, scale: 0.9 }}
             animate={
-              collisionHidden
-                ? { opacity: 0, y: 18, scale: 0.92 }
-                : { opacity: 1, y: 0, scale: 1 }
+              collisionHidden ? { opacity: 0, y: 18, scale: 0.92 } : { opacity: 1, y: 0, scale: 1 }
             }
-
             exit={{ opacity: 0, y: 18, scale: 0.92, transition: { duration: 0.18 } }}
             className={cn("pointer-events-auto", collisionHidden && "pointer-events-none")}
           >

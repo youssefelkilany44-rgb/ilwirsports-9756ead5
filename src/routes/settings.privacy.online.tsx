@@ -18,4 +18,5 @@ export const Route = createFileRoute("/settings/privacy/online")({
         { value: "nobody", label: "Nobody", hint: "You always appear offline." },
       ]}
     />
-  ) });
+  ),
+});

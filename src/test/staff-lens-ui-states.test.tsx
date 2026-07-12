@@ -24,11 +24,7 @@ vi.mock("@/hooks/use-staff-lens", () => ({
 import { useStaffLens } from "@/hooks/use-staff-lens";
 import { StaffOnly } from "@/components/staff/StaffOnly";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
-import {
-  setStaffLens,
-  asAuthorizedStaff,
-  tripKillSwitch,
-} from "@/test/helpers/staff-lens";
+import { setStaffLens, asAuthorizedStaff, tripKillSwitch } from "@/test/helpers/staff-lens";
 
 afterEach(() => {
   cleanup();
@@ -72,9 +68,7 @@ function SurfaceHarness({
           }
         />
       )}
-      {state === "empty" && (
-        <EmptyState icon={Trophy} title="Nothing here yet" />
-      )}
+      {state === "empty" && <EmptyState icon={Trophy} title="Nothing here yet" />}
       {state === "data" && <div data-testid="data">data row</div>}
       <button data-testid="to-error" onClick={() => setState("error")}>
         toError

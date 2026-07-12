@@ -65,7 +65,9 @@ async function loadSessionMeta(
         .eq("id", (s as any).sport_id)
         .maybeSingle();
       sport = (sp as any)?.name ?? null;
-    } catch {/* ignore */}
+    } catch {
+      /* ignore */
+    }
   }
   let host_tier: MembershipTier = "free";
   let host_trial_session: string | null = null;
@@ -107,14 +109,14 @@ async function loadSessionMeta(
   };
 }
 
-function hostHasProArena(meta: {
-  host_tier: MembershipTier;
-  host_trial_session: string | null;
-}, sessionId: string): boolean {
-  return (
-    hasPerk(meta.host_tier, "arena.proMode") ||
-    meta.host_trial_session === sessionId
-  );
+function hostHasProArena(
+  meta: {
+    host_tier: MembershipTier;
+    host_trial_session: string | null;
+  },
+  sessionId: string,
+): boolean {
+  return hasPerk(meta.host_tier, "arena.proMode") || meta.host_trial_session === sessionId;
 }
 
 async function ensureStateRow(supabase: Sb, sessionId: string, userId: string) {
@@ -136,13 +138,24 @@ export const setArenaConfig = createServerFn({ method: "POST" })
     z
       .object({
         session_id: z.string().uuid(),
-        duration_seconds: z.number().int().min(30).max(60 * 60).optional(),
+        duration_seconds: z
+          .number()
+          .int()
+          .min(30)
+          .max(60 * 60)
+          .optional(),
         left_team_id: z.string().uuid().nullable().optional(),
         right_team_id: z.string().uuid().nullable().optional(),
         left_label: z.string().min(1).max(40).optional(),
         right_label: z.string().min(1).max(40).optional(),
-        left_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
-        right_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+        left_color: z
+          .string()
+          .regex(/^#[0-9a-fA-F]{6}$/)
+          .optional(),
+        right_color: z
+          .string()
+          .regex(/^#[0-9a-fA-F]{6}$/)
+          .optional(),
         theme: z.enum(["obsidian", "gold", "emerald"]).optional(),
         buzzer: z.enum(["horn", "whistle", "chime"]).optional(),
       })
@@ -211,10 +224,12 @@ export const setArenaConfig = createServerFn({ method: "POST" })
 /* ───────────────────────────── startClock ───────────────────────────── */
 export const startClock = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({
-      session_id: z.string().uuid(),
-      clientNowMs: z.number().int().positive(),
-    }).parse(d),
+    z
+      .object({
+        session_id: z.string().uuid(),
+        clientNowMs: z.number().int().positive(),
+      })
+      .parse(d),
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
@@ -245,17 +260,21 @@ export const startClock = createServerFn({ method: "POST" })
         .update({ status: "live" })
         .eq("id", data.session_id)
         .eq("status", "scheduled");
-    } catch {/* ignore */}
+    } catch {
+      /* ignore */
+    }
     return { ok: true };
   });
 
 /* ───────────────────────────── pauseClock ───────────────────────────── */
 export const pauseClock = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({
-      session_id: z.string().uuid(),
-      clientNowMs: z.number().int().positive(),
-    }).parse(d),
+    z
+      .object({
+        session_id: z.string().uuid(),
+        clientNowMs: z.number().int().positive(),
+      })
+      .parse(d),
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
@@ -287,7 +306,8 @@ export const pauseClock = createServerFn({ method: "POST" })
     await supabase
       .from("session_match_state")
       .update({
-        accumulated_paused_ms: Math.max(0, data.clientNowMs - Number(cur.started_at_ms ?? data.clientNowMs)) - 0,
+        accumulated_paused_ms:
+          Math.max(0, data.clientNowMs - Number(cur.started_at_ms ?? data.clientNowMs)) - 0,
       })
       .eq("session_id", data.session_id);
     if (error) throw error;
@@ -297,10 +317,12 @@ export const pauseClock = createServerFn({ method: "POST" })
 /* ───────────────────────────── resumeClock ───────────────────────────── */
 export const resumeClock = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({
-      session_id: z.string().uuid(),
-      clientNowMs: z.number().int().positive(),
-    }).parse(d),
+    z
+      .object({
+        session_id: z.string().uuid(),
+        clientNowMs: z.number().int().positive(),
+      })
+      .parse(d),
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
@@ -333,9 +355,7 @@ export const resumeClock = createServerFn({ method: "POST" })
 
 /* ───────────────────────────── resetClock ───────────────────────────── */
 export const resetClock = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) =>
-    z.object({ session_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: unknown) => z.object({ session_id: z.string().uuid() }).parse(d))
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
@@ -416,18 +436,22 @@ export const endGameAndRotate = createServerFn({ method: "POST" })
         : data.winner_side === "right"
           ? (cur as any).right_team_id
           : null;
-    const { data: gameLogRow } = await supabase.from("session_game_log").insert({
-      session_id: data.session_id,
-      game_number: Number((cur as any).game_number ?? 1),
-      left_team_id: (cur as any).left_team_id,
-      right_team_id: (cur as any).right_team_id,
-      left_label: (cur as any).left_label,
-      right_label: (cur as any).right_label,
-      left_score: Number((cur as any).left_score ?? 0),
-      right_score: Number((cur as any).right_score ?? 0),
-      winner_team_id,
-      winner_side: data.winner_side,
-    }).select("id").maybeSingle();
+    const { data: gameLogRow } = await supabase
+      .from("session_game_log")
+      .insert({
+        session_id: data.session_id,
+        game_number: Number((cur as any).game_number ?? 1),
+        left_team_id: (cur as any).left_team_id,
+        right_team_id: (cur as any).right_team_id,
+        left_label: (cur as any).left_label,
+        right_label: (cur as any).right_label,
+        left_score: Number((cur as any).left_score ?? 0),
+        right_score: Number((cur as any).right_score ?? 0),
+        winner_team_id,
+        winner_side: data.winner_side,
+      })
+      .select("id")
+      .maybeSingle();
 
     // Back-link this game's goals to the freshly created game_log row.
     if (gameLogRow?.id) {
@@ -438,7 +462,9 @@ export const endGameAndRotate = createServerFn({ method: "POST" })
           .eq("session_id", data.session_id)
           .eq("game_number", Number((cur as any).game_number ?? 1))
           .is("game_log_id", null);
-      } catch {/* non-fatal */}
+      } catch {
+        /* non-fatal */
+      }
     }
 
     // Resolve next teams (King Stay default: winner stays its side).
@@ -517,16 +543,14 @@ export const appointScorekeeper = createServerFn({ method: "POST" })
     if (!hostHasProArena(meta, data.session_id)) {
       throw new Error("MEMBERSHIP_REQUIRED:arena.proMode");
     }
-    const { error } = await supabase
-      .from("session_scorekeepers")
-      .upsert(
-        {
-          session_id: data.session_id,
-          user_id: data.user_id,
-          granted_by: userId,
-        },
-        { onConflict: "session_id,user_id" },
-      );
+    const { error } = await supabase.from("session_scorekeepers").upsert(
+      {
+        session_id: data.session_id,
+        user_id: data.user_id,
+        granted_by: userId,
+      },
+      { onConflict: "session_id,user_id" },
+    );
     if (error) throw error;
 
     try {
@@ -573,9 +597,7 @@ export const removeScorekeeper = createServerFn({ method: "POST" })
 
 /* ─────────────────────── getArenaState ─────────────────────── */
 export const getArenaState = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) =>
-    z.object({ session_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: unknown) => z.object({ session_id: z.string().uuid() }).parse(d))
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
@@ -618,9 +640,11 @@ export const getArenaState = createServerFn({ method: "POST" })
         supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
         supabase.rpc("has_role", { _user_id: userId, _role: "moderator" }),
       ]);
-      isStaff = (!adminRes.error && adminRes.data === true) ||
-                (!modRes.error && modRes.data === true);
-    } catch {/* default false */}
+      isStaff =
+        (!adminRes.error && adminRes.data === true) || (!modRes.error && modRes.data === true);
+    } catch {
+      /* default false */
+    }
 
     // Availability window — Arena opens 30 min before start_at and closes at
     // end_at (or start_at + 6h if no end_at). Staff bypass entirely. Non-host,
@@ -632,7 +656,9 @@ export const getArenaState = createServerFn({ method: "POST" })
     const startMs = meta.start_at ? new Date(meta.start_at).getTime() : null;
     const endMs = meta.end_at
       ? new Date(meta.end_at).getTime()
-      : (startMs !== null ? startMs + DEFAULT_WINDOW_MS : null);
+      : startMs !== null
+        ? startMs + DEFAULT_WINDOW_MS
+        : null;
     const arenaOpensAtMs = startMs !== null ? startMs - ARENA_LEAD_MS : null;
     const beforeWindow = arenaOpensAtMs !== null && nowMs < arenaOpensAtMs;
     const afterWindow = endMs !== null && nowMs > endMs;
@@ -645,7 +671,6 @@ export const getArenaState = createServerFn({ method: "POST" })
       : beforeWindow
         ? "not_open_yet"
         : "closed";
-
 
     // CALLER's real membership tier — server-side, RLS-safe.
     // Reads caller's own memberships row (always permitted by RLS); never
@@ -662,7 +687,9 @@ export const getArenaState = createServerFn({ method: "POST" })
         .limit(1)
         .maybeSingle();
       if (m && (m as any).tier) myTier = (m as any).tier as MembershipTier;
-    } catch {/* default free */}
+    } catch {
+      /* default free */
+    }
     try {
       const { data: p } = await supabase
         .from("profiles")
@@ -670,14 +697,15 @@ export const getArenaState = createServerFn({ method: "POST" })
         .eq("id", userId)
         .maybeSingle();
       myTrialSession = (p as any)?.arena_pro_trial_session_id ?? null;
-    } catch {/* ignore */}
+    } catch {
+      /* ignore */
+    }
 
     // hasProArena is caller-scoped: caller's tier OR caller's per-session trial.
     // For non-host viewers (scorekeepers, mirror), also honour host's trial /
     // tier so the live mirror unlocks for everyone in the session.
     const hostHasPro = hostHasProArena(meta, data.session_id);
-    const callerHasPro =
-      hasPerk(myTier, "arena.proMode") || myTrialSession === data.session_id;
+    const callerHasPro = hasPerk(myTier, "arena.proMode") || myTrialSession === data.session_id;
     const hasProArena = callerHasPro || hostHasPro;
 
     // Trial CTA is ONLY for hosts who don't already have Pro (via any path)
@@ -722,9 +750,7 @@ export const getArenaState = createServerFn({ method: "POST" })
 
 /* ─────────────────────── startProArenaTrial ─────────────────────── */
 export const startProArenaTrial = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) =>
-    z.object({ session_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: unknown) => z.object({ session_id: z.string().uuid() }).parse(d))
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
@@ -760,12 +786,14 @@ export const startProArenaTrial = createServerFn({ method: "POST" })
  * (can_control_arena); tier check controls anonymisation only. */
 export const recordGoal = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({
-      session_id: z.string().uuid(),
-      side: z.enum(["left", "right"]),
-      scorer_user_id: z.string().uuid().nullable().optional(),
-      assist_user_id: z.string().uuid().nullable().optional(),
-    }).parse(d),
+    z
+      .object({
+        session_id: z.string().uuid(),
+        side: z.enum(["left", "right"]),
+        scorer_user_id: z.string().uuid().nullable().optional(),
+        assist_user_id: z.string().uuid().nullable().optional(),
+      })
+      .parse(d),
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
@@ -781,10 +809,7 @@ export const recordGoal = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!cur) throw new Error("NO_STATE");
 
-    const team_id =
-      data.side === "left"
-        ? (cur as any).left_team_id
-        : (cur as any).right_team_id;
+    const team_id = data.side === "left" ? (cur as any).left_team_id : (cur as any).right_team_id;
 
     // Free → strip attribution
     const scorer = isPro ? (data.scorer_user_id ?? null) : null;
@@ -805,7 +830,11 @@ export const recordGoal = createServerFn({ method: "POST" })
     const next = Number((cur as any)[col] ?? 0) + 1;
     const { error: updErr } = await supabase
       .from("session_match_state")
-      .update({ [col]: next, updated_by: userId, updated_at: new Date().toISOString() } as MatchStateUpdate)
+      .update({
+        [col]: next,
+        updated_by: userId,
+        updated_at: new Date().toISOString(),
+      } as MatchStateUpdate)
       .eq("session_id", data.session_id);
     if (updErr) throw updErr;
     return { ok: true, score: next, isPro };
@@ -814,10 +843,12 @@ export const recordGoal = createServerFn({ method: "POST" })
 /* ───────────────────────── undoLastGoal ───────────────────────── */
 export const undoLastGoal = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({
-      session_id: z.string().uuid(),
-      side: z.enum(["left", "right"]),
-    }).parse(d),
+    z
+      .object({
+        session_id: z.string().uuid(),
+        side: z.enum(["left", "right"]),
+      })
+      .parse(d),
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
@@ -849,7 +880,11 @@ export const undoLastGoal = createServerFn({ method: "POST" })
     const next = Math.max(0, Number((cur as any)[col] ?? 0) - 1);
     const { error } = await supabase
       .from("session_match_state")
-      .update({ [col]: next, updated_by: userId, updated_at: new Date().toISOString() } as MatchStateUpdate)
+      .update({
+        [col]: next,
+        updated_by: userId,
+        updated_at: new Date().toISOString(),
+      } as MatchStateUpdate)
       .eq("session_id", data.session_id);
     if (error) throw error;
     return { ok: true, score: next };
@@ -858,11 +893,13 @@ export const undoLastGoal = createServerFn({ method: "POST" })
 /* ───────────────────────── setGameMvp ───────────────────────── */
 export const setGameMvp = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({
-      session_id: z.string().uuid(),
-      game_number: z.number().int().positive(),
-      mvp_user_id: z.string().uuid().nullable(),
-    }).parse(d),
+    z
+      .object({
+        session_id: z.string().uuid(),
+        game_number: z.number().int().positive(),
+        mvp_user_id: z.string().uuid().nullable(),
+      })
+      .parse(d),
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
@@ -882,9 +919,7 @@ export const setGameMvp = createServerFn({ method: "POST" })
  * the goals/assists/mvp boards but scoped to THIS session's contributions
  * — applied via the global refresh fn (single source of truth). */
 export const finalizeSessionArena = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) =>
-    z.object({ session_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: unknown) => z.object({ session_id: z.string().uuid() }).parse(d))
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
@@ -897,11 +932,19 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
     // Solo sports → nothing to finalize. Idempotent ack.
     if (cfg.engine === "solo_none") {
       return {
-        ok: true, finalized: true, skipped: "solo_none" as const,
+        ok: true,
+        finalized: true,
+        skipped: "solo_none" as const,
         summary: {
-          topScorer: null, topAssister: null, mostMvps: null,
-          totalGoals: 0, gamesPlayed: 0, perPlayer: [] as any[],
-          sport: sportScope, engine: cfg.engine, racquetResultOnly: false,
+          topScorer: null,
+          topAssister: null,
+          mostMvps: null,
+          totalGoals: 0,
+          gamesPlayed: 0,
+          perPlayer: [] as any[],
+          sport: sportScope,
+          engine: cfg.engine,
+          racquetResultOnly: false,
         },
       };
     }
@@ -909,13 +952,11 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
     // Atomic host-only finalize + audit history (single tx inside the RPC).
     // Repeat calls return { noop: true } and skip the downstream side-effects
     // below so notifications / leaderboard writes / MVP window don't double-fire.
-    const { data: finalizeRes, error: finalizeErr } = await supabase.rpc(
-      "arena_finalize_atomic",
-      { _session_id: data.session_id },
-    );
+    const { data: finalizeRes, error: finalizeErr } = await supabase.rpc("arena_finalize_atomic", {
+      _session_id: data.session_id,
+    });
     if (finalizeErr) throw finalizeErr;
     const alreadyFinalized = !!(finalizeRes as any)?.noop;
-
 
     // ── Anti-gaming gate (light) ─────────────────────────────────────────
     // Only sessions with at least one QR-verified attendee contribute to
@@ -943,8 +984,10 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
     const assistTally = new Map<string, number>();
     const mvpTally = new Map<string, number>();
     for (const g of (goals ?? []) as any[]) {
-      if (g.scorer_user_id) scorerTally.set(g.scorer_user_id, (scorerTally.get(g.scorer_user_id) ?? 0) + 1);
-      if (g.assist_user_id) assistTally.set(g.assist_user_id, (assistTally.get(g.assist_user_id) ?? 0) + 1);
+      if (g.scorer_user_id)
+        scorerTally.set(g.scorer_user_id, (scorerTally.get(g.scorer_user_id) ?? 0) + 1);
+      if (g.assist_user_id)
+        assistTally.set(g.assist_user_id, (assistTally.get(g.assist_user_id) ?? 0) + 1);
     }
     for (const r of (games ?? []) as any[]) {
       if (r.mvp_user_id) mvpTally.set(r.mvp_user_id, (mvpTally.get(r.mvp_user_id) ?? 0) + 1);
@@ -952,12 +995,22 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
 
     // Soft-flag implausible inputs (per research; record-don't-block).
     const totalGamesPlayed = (games ?? []).length;
-    const softFlags: Array<{ user_id: string; kind: string; value: number; games: number; sport: string | null; note: string }> = [];
+    const softFlags: Array<{
+      user_id: string;
+      kind: string;
+      value: number;
+      games: number;
+      sport: string | null;
+      note: string;
+    }> = [];
     for (const [uid, n] of scorerTally) {
       if (n > 15 && totalGamesPlayed <= 1) {
         const flag = {
-          user_id: uid, kind: "implausible_scorer_count",
-          value: n, games: totalGamesPlayed, sport: meta.sport ?? null,
+          user_id: uid,
+          kind: "implausible_scorer_count",
+          value: n,
+          games: totalGamesPlayed,
+          sport: meta.sport ?? null,
           note: `${n} ${cfg.scoreUnitLabel.toLowerCase()}s in ${totalGamesPlayed} game(s)`,
         };
         softFlags.push(flag);
@@ -974,29 +1027,29 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
             user_id: f.user_id,
             session_id: data.session_id,
             props: f as any,
-          }))
+          })),
         );
-
       } catch (e) {
         console.warn("[arena.finalize] soft-flag persist failed", (e as Error).message);
       }
     }
 
-
     // Bank MVPs into session_mvp_awards (source for mvp board recompute).
     // Guard on the atomic finalize's first-transition flag so a retry doesn't
     // re-run leaderboard/MVP banking downstream of an already-finalized session.
-    if (!alreadyFinalized) for (const [uid] of mvpTally) {
-      try {
-        await supabase.from("session_mvp_awards").insert({
-          session_id: data.session_id,
-          user_id: uid,
-          awarded_by: userId,
-          category: "mvp",
-        });
-      } catch {/* unique conflict ok */}
-    }
-
+    if (!alreadyFinalized)
+      for (const [uid] of mvpTally) {
+        try {
+          await supabase.from("session_mvp_awards").insert({
+            session_id: data.session_id,
+            user_id: uid,
+            awarded_by: userId,
+            category: "mvp",
+          });
+        } catch {
+          /* unique conflict ok */
+        }
+      }
 
     // ── Racquet sports (arenaOwnsRanking=false) ──────────────────────────
     // Tennis/Padel/Badminton/Pickleball/Table Tennis: NEVER write scorer
@@ -1020,12 +1073,19 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
         }
       }
       return {
-        ok: true, finalized: true, skipped: "racquet_result_only" as const,
+        ok: true,
+        finalized: true,
+        skipped: "racquet_result_only" as const,
         summary: {
-          topScorer: null, topAssister: null, mostMvps: null,
-          totalGoals: 0, gamesPlayed: totalGamesPlayed,
+          topScorer: null,
+          topAssister: null,
+          mostMvps: null,
+          totalGoals: 0,
+          gamesPlayed: totalGamesPlayed,
           perPlayer: [] as any[],
-          sport: sportScope, engine: cfg.engine, racquetResultOnly: true,
+          sport: sportScope,
+          engine: cfg.engine,
+          racquetResultOnly: true,
           qrVerified,
         },
       };
@@ -1034,22 +1094,37 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
     // ── Team/scoring sports → per-sport leaderboard writes ───────────────
     // Map sport's primary scoring unit to the right board.
     // Cricket maps to "top_run_scorers"; others use "top_scorers".
-    const primaryBoard: "top_scorers" | "top_run_scorers" =
-      cfg.feedsBoards.includes("top_run_scorers") ? "top_run_scorers" : "top_scorers";
+    const primaryBoard: "top_scorers" | "top_run_scorers" = cfg.feedsBoards.includes(
+      "top_run_scorers",
+    )
+      ? "top_run_scorers"
+      : "top_scorers";
     const feedsAssists = cfg.feedsBoards.includes("top_assists");
     const feedsWickets = cfg.feedsBoards.includes("top_wicket_takers");
 
-    const writeEntry = async (
-      board_type: string,
-      user_id: string,
-      score: number,
-    ) => {
+    const writeEntry = async (board_type: string, user_id: string, score: number) => {
       if (!qrVerified) return; // session-local only on unverified sessions
       const rows: any[] = [
-        { board_type, period: "all_time", scope_type: "global", scope_value: "all", user_id, score, computed_at: new Date().toISOString() },
+        {
+          board_type,
+          period: "all_time",
+          scope_type: "global",
+          scope_value: "all",
+          user_id,
+          score,
+          computed_at: new Date().toISOString(),
+        },
       ];
       if (sportScope) {
-        rows.push({ board_type, period: "all_time", scope_type: "sport", scope_value: sportScope, user_id, score, computed_at: new Date().toISOString() });
+        rows.push({
+          board_type,
+          period: "all_time",
+          scope_type: "sport",
+          scope_value: sportScope,
+          user_id,
+          score,
+          computed_at: new Date().toISOString(),
+        });
       }
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -1067,7 +1142,10 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
           const next = Number((prev as any)?.score ?? 0) + Number(r.score);
           await supabaseAdmin
             .from("leaderboard_entries")
-            .upsert({ ...r, score: next }, { onConflict: "board_type,period,scope_type,scope_value,user_id" });
+            .upsert(
+              { ...r, score: next },
+              { onConflict: "board_type,period,scope_type,scope_value,user_id" },
+            );
         }
       } catch (e) {
         console.warn("[arena.finalize] writeEntry failed", board_type, (e as Error).message);
@@ -1109,11 +1187,9 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
     const topAssister = topEntry(assistTally);
     const mostMvps = topEntry(mvpTally);
 
-    const allIds = Array.from(new Set([
-      ...scorerTally.keys(),
-      ...assistTally.keys(),
-      ...mvpTally.keys(),
-    ]));
+    const allIds = Array.from(
+      new Set([...scorerTally.keys(), ...assistTally.keys(), ...mvpTally.keys()]),
+    );
     let profiles: any[] = [];
     if (allIds.length) {
       const { data: profs } = await supabase
@@ -1123,43 +1199,48 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
       profiles = profs ?? [];
     }
     const pmap = new Map(profiles.map((p: any) => [p.id, p]));
-    const perPlayer = allIds.map((id) => ({
-      user_id: id,
-      display_name: pmap.get(id)?.display_name ?? "Player",
-      avatar_url: pmap.get(id)?.avatar_url ?? null,
-      goals: scorerTally.get(id) ?? 0,
-      assists: assistTally.get(id) ?? 0,
-      mvps: mvpTally.get(id) ?? 0,
-    })).sort((a, b) => (b.goals + b.assists + b.mvps) - (a.goals + a.assists + a.mvps));
+    const perPlayer = allIds
+      .map((id) => ({
+        user_id: id,
+        display_name: pmap.get(id)?.display_name ?? "Player",
+        avatar_url: pmap.get(id)?.avatar_url ?? null,
+        goals: scorerTally.get(id) ?? 0,
+        assists: assistTally.get(id) ?? 0,
+        mvps: mvpTally.get(id) ?? 0,
+      }))
+      .sort((a, b) => b.goals + b.assists + b.mvps - (a.goals + a.assists + a.mvps));
 
     const decorate = (e: { id: string; n: number } | null) =>
-      e ? { user_id: e.id, count: e.n, display_name: pmap.get(e.id)?.display_name ?? "Player" } : null;
+      e
+        ? { user_id: e.id, count: e.n, display_name: pmap.get(e.id)?.display_name ?? "Player" }
+        : null;
 
     // Notify participants once — only on the real first-time transition,
     // never on a repeat/no-op call, so users aren't spammed on retry.
     if (!alreadyFinalized)
-
-    try {
-      const { notifyUsers } = await import("@/lib/notify.server");
-      const { data: parts } = await supabase
-        .from("session_participants")
-        .select("user_id")
-        .eq("session_id", data.session_id);
-      const ids = (parts ?? []).map((p: any) => p.user_id).filter(Boolean);
-      if (ids.length && topScorer) {
-        const unit = cfg.scoreUnitLabel.toLowerCase() + "s";
-        await notifyUsers({
-          userIds: ids,
-          category: "sessions",
-          title: "🏆 Session results are in",
-          body: `${decorate(topScorer)?.display_name} top scorer with ${topScorer.n} ${unit}.`,
-          url: `/sessions/${data.session_id}`,
-          source: "arena.finalize",
-          event: "arena_session_finalized",
-          dedupeKey: `arena_final:${data.session_id}`,
-        });
+      try {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        const { data: parts } = await supabase
+          .from("session_participants")
+          .select("user_id")
+          .eq("session_id", data.session_id);
+        const ids = (parts ?? []).map((p: any) => p.user_id).filter(Boolean);
+        if (ids.length && topScorer) {
+          const unit = cfg.scoreUnitLabel.toLowerCase() + "s";
+          await notifyUsers({
+            userIds: ids,
+            category: "sessions",
+            title: "🏆 Session results are in",
+            body: `${decorate(topScorer)?.display_name} top scorer with ${topScorer.n} ${unit}.`,
+            url: `/sessions/${data.session_id}`,
+            source: "arena.finalize",
+            event: "arena_session_finalized",
+            dedupeKey: `arena_final:${data.session_id}`,
+          });
+        }
+      } catch {
+        /* non-fatal */
       }
-    } catch {/* non-fatal */}
 
     // Open the post-session MVP voting window (idempotent; no-op if a host
     // already picked an MVP via setGameMvp).
@@ -1225,7 +1306,7 @@ export const getLeaderboardSoftFlags = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      let q = supabaseAdmin
+      const q = supabaseAdmin
         .from("analytics_events")
         .select("user_id,props")
         .eq("name", "arena_soft_flag")
@@ -1247,51 +1328,51 @@ export const getLeaderboardSoftFlags = createServerFn({ method: "POST" })
     }
   });
 
-
-
-
 /* ───────────────────────── getArenaMatchRecords ───────────────────────── */
 export const getArenaMatchRecords = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) =>
-    z.object({ session_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: unknown) => z.object({ session_id: z.string().uuid() }).parse(d))
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase } = context;
 
-    const [{ data: games }, { data: goals }, { data: state }, { data: members }, { data: teams }] = await Promise.all([
-      supabase
-        .from("session_game_log")
-        .select("id,game_number,left_label,right_label,left_score,right_score,winner_side,mvp_user_id,ended_at")
-        .eq("session_id", data.session_id)
-        .order("game_number", { ascending: true }),
-      supabase
-        .from("session_goals")
-        .select("id,game_number,side,scorer_user_id,assist_user_id,created_at")
-        .eq("session_id", data.session_id)
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("session_match_state")
-        .select("finalized_at,game_number,left_team_id,right_team_id")
-        .eq("session_id", data.session_id)
-        .maybeSingle(),
-      supabase
-        .from("session_team_members")
-        .select("team_id,user_id,is_bench")
-        .eq("session_id", data.session_id),
-      supabase
-        .from("session_teams")
-        .select("id,team_index,team_name,team_color")
-        .eq("session_id", data.session_id),
-    ]);
+    const [{ data: games }, { data: goals }, { data: state }, { data: members }, { data: teams }] =
+      await Promise.all([
+        supabase
+          .from("session_game_log")
+          .select(
+            "id,game_number,left_label,right_label,left_score,right_score,winner_side,mvp_user_id,ended_at",
+          )
+          .eq("session_id", data.session_id)
+          .order("game_number", { ascending: true }),
+        supabase
+          .from("session_goals")
+          .select("id,game_number,side,scorer_user_id,assist_user_id,created_at")
+          .eq("session_id", data.session_id)
+          .order("created_at", { ascending: true }),
+        supabase
+          .from("session_match_state")
+          .select("finalized_at,game_number,left_team_id,right_team_id")
+          .eq("session_id", data.session_id)
+          .maybeSingle(),
+        supabase
+          .from("session_team_members")
+          .select("team_id,user_id,is_bench")
+          .eq("session_id", data.session_id),
+        supabase
+          .from("session_teams")
+          .select("id,team_index,team_name,team_color")
+          .eq("session_id", data.session_id),
+      ]);
 
     const memberIds = ((members ?? []) as any[]).map((m) => m.user_id).filter(Boolean);
-    const ids = Array.from(new Set([
-      ...((games ?? []) as any[]).map((g) => g.mvp_user_id).filter(Boolean),
-      ...((goals ?? []) as any[]).map((g) => g.scorer_user_id).filter(Boolean),
-      ...((goals ?? []) as any[]).map((g) => g.assist_user_id).filter(Boolean),
-      ...memberIds,
-    ]));
+    const ids = Array.from(
+      new Set([
+        ...((games ?? []) as any[]).map((g) => g.mvp_user_id).filter(Boolean),
+        ...((goals ?? []) as any[]).map((g) => g.scorer_user_id).filter(Boolean),
+        ...((goals ?? []) as any[]).map((g) => g.assist_user_id).filter(Boolean),
+        ...memberIds,
+      ]),
+    );
     let pmap = new Map<string, any>();
     if (ids.length) {
       const { data: profs } = await supabase
@@ -1339,16 +1420,20 @@ export const getArenaMatchRecords = createServerFn({ method: "POST" })
     const scorerTally = new Map<string, number>();
     const assistTally = new Map<string, number>();
     for (const g of (goals ?? []) as any[]) {
-      if (g.scorer_user_id) scorerTally.set(g.scorer_user_id, (scorerTally.get(g.scorer_user_id) ?? 0) + 1);
-      if (g.assist_user_id) assistTally.set(g.assist_user_id, (assistTally.get(g.assist_user_id) ?? 0) + 1);
+      if (g.scorer_user_id)
+        scorerTally.set(g.scorer_user_id, (scorerTally.get(g.scorer_user_id) ?? 0) + 1);
+      if (g.assist_user_id)
+        assistTally.set(g.assist_user_id, (assistTally.get(g.assist_user_id) ?? 0) + 1);
     }
-    const liveTallies = Array.from(new Set([...scorerTally.keys(), ...assistTally.keys()])).map((id) => ({
-      user_id: id,
-      display_name: dn(id),
-      avatar_url: av(id),
-      goals: scorerTally.get(id) ?? 0,
-      assists: assistTally.get(id) ?? 0,
-    })).sort((a, b) => (b.goals * 2 + b.assists) - (a.goals * 2 + a.assists));
+    const liveTallies = Array.from(new Set([...scorerTally.keys(), ...assistTally.keys()]))
+      .map((id) => ({
+        user_id: id,
+        display_name: dn(id),
+        avatar_url: av(id),
+        goals: scorerTally.get(id) ?? 0,
+        assists: assistTally.get(id) ?? 0,
+      }))
+      .sort((a, b) => b.goals * 2 + b.assists - (a.goals * 2 + a.assists));
 
     // Roster per team — used by Goal Attribution & MVP pickers.
     const rosterByTeam = new Map<string, any[]>();
@@ -1371,7 +1456,9 @@ export const getArenaMatchRecords = createServerFn({ method: "POST" })
     }));
     const stateRow = (state as any) ?? {};
     const leftRoster = stateRow.left_team_id ? (rosterByTeam.get(stateRow.left_team_id) ?? []) : [];
-    const rightRoster = stateRow.right_team_id ? (rosterByTeam.get(stateRow.right_team_id) ?? []) : [];
+    const rightRoster = stateRow.right_team_id
+      ? (rosterByTeam.get(stateRow.right_team_id) ?? [])
+      : [];
 
     return {
       completedGames,
@@ -1391,19 +1478,25 @@ export const getArenaMatchRecords = createServerFn({ method: "POST" })
  * provided. Blocked once the session is finalized. */
 export const editGameRecord = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({
-      session_id: z.string().uuid(),
-      game_number: z.number().int().positive(),
-      left_score: z.number().int().min(0).optional(),
-      right_score: z.number().int().min(0).optional(),
-      winner_side: z.enum(["left", "right", "draw"]).optional(),
-      mvp_user_id: z.string().uuid().nullable().optional(),
-      goals: z.array(z.object({
-        side: z.enum(["left", "right"]),
-        scorer_user_id: z.string().uuid().nullable().optional(),
-        assist_user_id: z.string().uuid().nullable().optional(),
-      })).optional(),
-    }).parse(d),
+    z
+      .object({
+        session_id: z.string().uuid(),
+        game_number: z.number().int().positive(),
+        left_score: z.number().int().min(0).optional(),
+        right_score: z.number().int().min(0).optional(),
+        winner_side: z.enum(["left", "right", "draw"]).optional(),
+        mvp_user_id: z.string().uuid().nullable().optional(),
+        goals: z
+          .array(
+            z.object({
+              side: z.enum(["left", "right"]),
+              scorer_user_id: z.string().uuid().nullable().optional(),
+              assist_user_id: z.string().uuid().nullable().optional(),
+            }),
+          )
+          .optional(),
+      })
+      .parse(d),
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
@@ -1458,9 +1551,7 @@ export const editGameRecord = createServerFn({ method: "POST" })
           game_log_id: (existing as any).id,
           side: g.side,
           team_id:
-            g.side === "left"
-              ? (existing as any).left_team_id
-              : (existing as any).right_team_id,
+            g.side === "left" ? (existing as any).left_team_id : (existing as any).right_team_id,
           scorer_user_id: g.scorer_user_id ?? null,
           assist_user_id: g.assist_user_id ?? null,
           created_by: userId,
@@ -1476,7 +1567,9 @@ export const editGameRecord = createServerFn({ method: "POST" })
         kind: "system",
         body: `Host edited Game ${data.game_number}\nScore, winner, MVP or scorers were updated.`,
       });
-    } catch {/* non-fatal */}
+    } catch {
+      /* non-fatal */
+    }
     return { ok: true };
   });
 
@@ -1487,11 +1580,13 @@ export const editGameRecord = createServerFn({ method: "POST" })
  * keep their numbering. Blocked after finalize. */
 export const reopenGame = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({
-      session_id: z.string().uuid(),
-      game_number: z.number().int().positive(),
-      restore_scores: z.boolean().optional(),
-    }).parse(d),
+    z
+      .object({
+        session_id: z.string().uuid(),
+        game_number: z.number().int().positive(),
+        restore_scores: z.boolean().optional(),
+      })
+      .parse(d),
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
@@ -1511,7 +1606,9 @@ export const reopenGame = createServerFn({ method: "POST" })
     // the invariant the recap strip relies on.
     const { data: dupes } = await supabase
       .from("session_game_log")
-      .select("id,game_number,left_team_id,right_team_id,left_label,right_label,left_score,right_score")
+      .select(
+        "id,game_number,left_team_id,right_team_id,left_label,right_label,left_score,right_score",
+      )
       .eq("session_id", data.session_id)
       .eq("game_number", data.game_number);
     const rows = (dupes ?? []) as any[];
@@ -1570,7 +1667,8 @@ export const reopenGame = createServerFn({ method: "POST" })
         kind: "system",
         body: `Host reopened Game ${data.game_number}\nIt's the live game again — winner-stays rotation continues from here.`,
       });
-    } catch {/* non-fatal */}
+    } catch {
+      /* non-fatal */
+    }
     return { ok: true };
   });
-

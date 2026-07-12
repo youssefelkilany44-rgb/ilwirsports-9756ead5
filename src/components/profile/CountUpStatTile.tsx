@@ -68,7 +68,9 @@ export function CountUpStatTile({
       style={{ contain: "layout paint" }}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">{label}</span>
+        <span className="truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
+          {label}
+        </span>
         {icon && <span className="shrink-0 opacity-80">{icon}</span>}
       </div>
       <div className="flex items-baseline gap-1 font-display text-xl font-bold text-pearl tabular-nums sm:text-2xl">

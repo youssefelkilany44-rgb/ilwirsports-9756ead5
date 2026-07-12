@@ -25,7 +25,8 @@ function accentForPath(path: string): string {
   if (path.startsWith("/chats")) return "chats";
   if (path.startsWith("/clubs")) return "clubs";
   if (path.startsWith("/deen")) return "deen";
-  if (path.startsWith("/store") || path.startsWith("/cart") || path.startsWith("/checkout")) return "store";
+  if (path.startsWith("/store") || path.startsWith("/cart") || path.startsWith("/checkout"))
+    return "store";
   if (path.startsWith("/profile") || path.startsWith("/orders")) return "profile";
   return "home";
 }

@@ -59,6 +59,9 @@ export default defineTool({
       .select("id, created_at")
       .single();
     if (error) return errorResult(error.message, "draft_write_failed");
-    return jsonResult({ draft_id: data.id, created_at: data.created_at, product_id, patch }, "draft");
+    return jsonResult(
+      { draft_id: data.id, created_at: data.created_at, product_id, patch },
+      "draft",
+    );
   },
 });

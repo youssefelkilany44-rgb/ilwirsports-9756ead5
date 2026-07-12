@@ -55,16 +55,76 @@ type Tile = {
 };
 
 const TILES: Tile[] = [
-  { to: "/admin/leagues", title: "Leagues", desc: "Create leagues, manage seasons, set entry fees.", icon: Trophy, status: "live" },
-  { to: "/admin/orders", title: "Store", desc: "Products, orders, fulfilment.", icon: ShoppingBag, status: "live" },
-  { to: "/admin/memberships", title: "Memberships", desc: "Tiers, subscribers, expiries.", icon: CreditCard, status: "live" },
-  { to: "/admin/payments", title: "Payments", desc: "HitPay events, refunds, reconciliation.", icon: Receipt, status: "live" },
-  { to: "/admin/users", title: "Users", desc: "Roles, suspensions, profile audit.", icon: Users, status: "live" },
-  { to: "/admin/organizers", title: "Organizers", desc: "Review applications, approve verified hosts.", icon: BadgeCheck, status: "live" },
-  { to: "/admin/competitions-queue", title: "Review queue", desc: "Approve community-organized leagues & tournaments.", icon: Gavel, status: "live" },
-  { to: "/admin/announcements", title: "Announcements", desc: "Broadcast updates to the app.", icon: Megaphone, status: "live" },
-  { to: "/admin/notifications/campaigns", title: "Notifications", desc: "Push campaigns and segments.", icon: Bell, status: "live" },
-  { to: "/admin/audit-log", title: "Audit Log", desc: "Every admin mutation with before/after snapshots.", icon: ScrollText, status: "live" },
+  {
+    to: "/admin/leagues",
+    title: "Leagues",
+    desc: "Create leagues, manage seasons, set entry fees.",
+    icon: Trophy,
+    status: "live",
+  },
+  {
+    to: "/admin/orders",
+    title: "Store",
+    desc: "Products, orders, fulfilment.",
+    icon: ShoppingBag,
+    status: "live",
+  },
+  {
+    to: "/admin/memberships",
+    title: "Memberships",
+    desc: "Tiers, subscribers, expiries.",
+    icon: CreditCard,
+    status: "live",
+  },
+  {
+    to: "/admin/payments",
+    title: "Payments",
+    desc: "HitPay events, refunds, reconciliation.",
+    icon: Receipt,
+    status: "live",
+  },
+  {
+    to: "/admin/users",
+    title: "Users",
+    desc: "Roles, suspensions, profile audit.",
+    icon: Users,
+    status: "live",
+  },
+  {
+    to: "/admin/organizers",
+    title: "Organizers",
+    desc: "Review applications, approve verified hosts.",
+    icon: BadgeCheck,
+    status: "live",
+  },
+  {
+    to: "/admin/competitions-queue",
+    title: "Review queue",
+    desc: "Approve community-organized leagues & tournaments.",
+    icon: Gavel,
+    status: "live",
+  },
+  {
+    to: "/admin/announcements",
+    title: "Announcements",
+    desc: "Broadcast updates to the app.",
+    icon: Megaphone,
+    status: "live",
+  },
+  {
+    to: "/admin/notifications/campaigns",
+    title: "Notifications",
+    desc: "Push campaigns and segments.",
+    icon: Bell,
+    status: "live",
+  },
+  {
+    to: "/admin/audit-log",
+    title: "Audit Log",
+    desc: "Every admin mutation with before/after snapshots.",
+    icon: ScrollText,
+    status: "live",
+  },
 ];
 
 function fmt(n: number) {
@@ -105,21 +165,73 @@ function KpiCards() {
 
   const cards = data
     ? [
-        { key: "total_users", label: "Total users", value: fmt(data.total_users), icon: Users, hint: "All-time" },
-        { key: "total_clubs", label: "Clubs", value: fmt(data.total_clubs), icon: Building2, hint: "Active" },
-        { key: "sessions_7d", label: "Sessions", value: fmt(data.sessions_7d), icon: CalendarDays, hint: "Last 7 days" },
-        { key: "total_tournaments", label: "Tournaments", value: fmt(data.total_tournaments), icon: Trophy, hint: "All-time" },
-        { key: "orders_today", label: "Orders today", value: fmt(data.orders_today), icon: ShoppingBag, hint: "Past 24h" },
-        { key: "gmv_7d_cents", label: "GMV", value: money(data.gmv_7d_cents), icon: TrendingUp, hint: "Last 7 days" },
-        { key: "open_reports", label: "Open reports", value: fmt(data.open_reports), icon: Flag, hint: "Needs review", accent: data.open_reports > 0 },
-        { key: "pending_payments", label: "Pending payments", value: fmt(data.pending_payments), icon: CreditCard, hint: "Awaiting approval", accent: data.pending_payments > 0 },
+        {
+          key: "total_users",
+          label: "Total users",
+          value: fmt(data.total_users),
+          icon: Users,
+          hint: "All-time",
+        },
+        {
+          key: "total_clubs",
+          label: "Clubs",
+          value: fmt(data.total_clubs),
+          icon: Building2,
+          hint: "Active",
+        },
+        {
+          key: "sessions_7d",
+          label: "Sessions",
+          value: fmt(data.sessions_7d),
+          icon: CalendarDays,
+          hint: "Last 7 days",
+        },
+        {
+          key: "total_tournaments",
+          label: "Tournaments",
+          value: fmt(data.total_tournaments),
+          icon: Trophy,
+          hint: "All-time",
+        },
+        {
+          key: "orders_today",
+          label: "Orders today",
+          value: fmt(data.orders_today),
+          icon: ShoppingBag,
+          hint: "Past 24h",
+        },
+        {
+          key: "gmv_7d_cents",
+          label: "GMV",
+          value: money(data.gmv_7d_cents),
+          icon: TrendingUp,
+          hint: "Last 7 days",
+        },
+        {
+          key: "open_reports",
+          label: "Open reports",
+          value: fmt(data.open_reports),
+          icon: Flag,
+          hint: "Needs review",
+          accent: data.open_reports > 0,
+        },
+        {
+          key: "pending_payments",
+          label: "Pending payments",
+          value: fmt(data.pending_payments),
+          icon: CreditCard,
+          hint: "Awaiting approval",
+          accent: data.pending_payments > 0,
+        },
       ]
     : [];
 
   return (
     <section>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">Platform KPIs</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+          Platform KPIs
+        </h2>
         <button
           onClick={() => refetch()}
           className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1 text-[11px] font-medium text-emerald-100/80 transition hover:border-emerald-400/40 hover:text-emerald-50"
@@ -130,7 +242,10 @@ function KpiCards() {
       {isLoading && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-28 animate-pulse rounded-2xl border border-emerald-900/30 bg-emerald-500/[0.02]" />
+            <div
+              key={i}
+              className="h-28 animate-pulse rounded-2xl border border-emerald-900/30 bg-emerald-500/[0.02]"
+            />
           ))}
         </div>
       )}
@@ -151,18 +266,30 @@ function KpiCards() {
               }`}
             >
               <div className="flex items-start justify-between">
-                <div className={`grid h-9 w-9 place-items-center rounded-lg ring-1 ${
-                  c.accent ? "bg-amber-500/10 text-amber-200 ring-amber-400/20"
-                           : "bg-emerald-500/10 text-emerald-200 ring-emerald-400/20"
-                }`}>
+                <div
+                  className={`grid h-9 w-9 place-items-center rounded-lg ring-1 ${
+                    c.accent
+                      ? "bg-amber-500/10 text-amber-200 ring-amber-400/20"
+                      : "bg-emerald-500/10 text-emerald-200 ring-emerald-400/20"
+                  }`}
+                >
                   <c.icon className="h-4 w-4" />
                 </div>
-                <span className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/40">{c.hint}</span>
+                <span className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/40">
+                  {c.hint}
+                </span>
               </div>
-              <p className="mt-4 text-[11px] uppercase tracking-widest text-emerald-200/50">{c.label}</p>
-              <p className="mt-1 font-display text-2xl font-bold text-emerald-50 md:text-3xl">{c.value}</p>
+              <p className="mt-4 text-[11px] uppercase tracking-widest text-emerald-200/50">
+                {c.label}
+              </p>
+              <p className="mt-1 font-display text-2xl font-bold text-emerald-50 md:text-3xl">
+                {c.value}
+              </p>
               {statByKey[c.key]?.error ? (
-                <p className="mt-2 truncate text-[10px] text-rose-300" title={statByKey[c.key].error ?? undefined}>
+                <p
+                  className="mt-2 truncate text-[10px] text-rose-300"
+                  title={statByKey[c.key].error ?? undefined}
+                >
                   {statByKey[c.key].error}
                 </p>
               ) : statByKey[c.key] ? (
@@ -187,9 +314,7 @@ function AdminMissionControl() {
         <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300/60">
           ILWIR Admin
         </p>
-        <h1 className="mt-1 font-display text-3xl font-black text-emerald-50">
-          Mission Control
-        </h1>
+        <h1 className="mt-1 font-display text-3xl font-black text-emerald-50">Mission Control</h1>
         <p className="mt-2 max-w-2xl text-sm text-emerald-100/60">
           Every operator surface in one place — KPIs, activity, and every admin tool.
         </p>
@@ -201,25 +326,34 @@ function AdminMissionControl() {
 
       <RecentActivityFeed />
 
-
       <section>
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">Live surfaces</h2>
+        <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+          Live surfaces
+        </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {live.map((t) => <HubTile key={t.to} tile={t} />)}
+          {live.map((t) => (
+            <HubTile key={t.to} tile={t} />
+          ))}
         </div>
       </section>
 
       {soon.length > 0 && (
         <section>
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">Coming soon</h2>
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+            Coming soon
+          </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {soon.map((t) => <HubTile key={t.to} tile={t} />)}
+            {soon.map((t) => (
+              <HubTile key={t.to} tile={t} />
+            ))}
           </div>
         </section>
       )}
 
       <StaffLensKillSwitchCard />
-      <div className="mt-3"><ThirdPartyVisibilityCard /></div>
+      <div className="mt-3">
+        <ThirdPartyVisibilityCard />
+      </div>
     </div>
   );
 }
@@ -240,10 +374,18 @@ function HubTile({ tile }: { tile: Tile }) {
   const cls =
     "block rounded-2xl border border-emerald-500/15 bg-gradient-to-br from-[#04100c] to-[#02080a] p-5 transition-colors";
   if (tile.status === "soon") {
-    return <div className={`${cls} opacity-70`} data-tile={tile.title}>{Body}</div>;
+    return (
+      <div className={`${cls} opacity-70`} data-tile={tile.title}>
+        {Body}
+      </div>
+    );
   }
   return (
-    <Link to={tile.to as any} className={`${cls} hover:border-emerald-400/40`} data-tile={tile.title}>
+    <Link
+      to={tile.to as any}
+      className={`${cls} hover:border-emerald-400/40`}
+      data-tile={tile.title}
+    >
       {Body}
     </Link>
   );
@@ -265,9 +407,17 @@ function relativeTime(iso: string): string {
 function actionTone(action: string): string {
   if (/\.(create|grant|broadcast|set_featured|publish|deploy|approve|reset|e2e_seed)$/.test(action))
     return "bg-emerald-500/10 text-emerald-200 ring-emerald-400/30";
-  if (/\.(update|tier_change|price_update|rollback|resolve|homepage_update|collection_update|product_update|extend|unsuspend|unpublish|role_revoke)$/.test(action))
+  if (
+    /\.(update|tier_change|price_update|rollback|resolve|homepage_update|collection_update|product_update|extend|unsuspend|unpublish|role_revoke)$/.test(
+      action,
+    )
+  )
     return "bg-amber-500/10 text-amber-200 ring-amber-400/30";
-  if (/\.(delete|archive|suspend|reject|cancel|revoke|product_archive|collection_delete|homepage_delete)$/.test(action))
+  if (
+    /\.(delete|archive|suspend|reject|cancel|revoke|product_archive|collection_delete|homepage_delete)$/.test(
+      action,
+    )
+  )
     return "bg-rose-500/10 text-rose-200 ring-rose-400/30";
   return "bg-emerald-500/10 text-emerald-200 ring-emerald-400/30";
 }
@@ -284,8 +434,15 @@ function RecentActivityFeed() {
   return (
     <section>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">Recent admin activity</h2>
-        <Link to="/admin/audit-log" className="text-[11px] text-emerald-300/70 hover:text-emerald-200">View all →</Link>
+        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+          Recent admin activity
+        </h2>
+        <Link
+          to="/admin/audit-log"
+          className="text-[11px] text-emerald-300/70 hover:text-emerald-200"
+        >
+          View all →
+        </Link>
       </div>
       {rows.length === 0 ? (
         <div className="rounded-2xl border border-emerald-500/15 bg-[#02080a] p-5 text-sm text-emerald-200/50">
@@ -294,7 +451,12 @@ function RecentActivityFeed() {
       ) : (
         <ul className="space-y-1.5 rounded-2xl border border-emerald-500/15 bg-[#02080a] p-3">
           {rows.map((r: any) => {
-            const actorLabel = r.actor?.display_name ?? r.actor?.username ?? r.actor_email ?? r.actor_id?.slice(0, 8) ?? "—";
+            const actorLabel =
+              r.actor?.display_name ??
+              r.actor?.username ??
+              r.actor_email ??
+              r.actor_id?.slice(0, 8) ??
+              "—";
             return (
               <li key={r.id}>
                 <Link
@@ -306,14 +468,23 @@ function RecentActivityFeed() {
                   <Avatar url={r.actor?.avatar_url} label={actorLabel} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-medium text-emerald-50">{actorLabel}</span>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${actionTone(r.action)}`}>{r.action}</span>
+                      <span className="truncate text-sm font-medium text-emerald-50">
+                        {actorLabel}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${actionTone(r.action)}`}
+                      >
+                        {r.action}
+                      </span>
                     </div>
                     <div className="truncate text-[11px] text-emerald-200/50">
-                      {r.target_table ?? "—"}{r.target_id ? ` · ${String(r.target_id).slice(0, 12)}` : ""}
+                      {r.target_table ?? "—"}
+                      {r.target_id ? ` · ${String(r.target_id).slice(0, 12)}` : ""}
                     </div>
                   </div>
-                  <span className="shrink-0 text-[11px] text-emerald-200/40">{relativeTime(r.created_at)}</span>
+                  <span className="shrink-0 text-[11px] text-emerald-200/40">
+                    {relativeTime(r.created_at)}
+                  </span>
                 </Link>
               </li>
             );
@@ -326,7 +497,13 @@ function RecentActivityFeed() {
 
 function Avatar({ url, label }: { url?: string | null; label: string }) {
   if (url) {
-    return <img src={url} alt={label} className="h-8 w-8 rounded-full object-cover ring-1 ring-emerald-400/20" />;
+    return (
+      <img
+        src={url}
+        alt={label}
+        className="h-8 w-8 rounded-full object-cover ring-1 ring-emerald-400/20"
+      />
+    );
   }
   const initial = label.charAt(0).toUpperCase();
   return (

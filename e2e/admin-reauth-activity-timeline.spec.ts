@@ -50,14 +50,10 @@ test.describe("Admin re-authentication and ActivityTimeline", () => {
     expect(page.url()).toMatch(/\/(admin\/)?login/);
 
     // The admin login form must actually be visible — no blank screen.
-    await expect(
-      page.getByPlaceholder(/email/i).first(),
-    ).toBeVisible({ timeout: 8_000 });
+    await expect(page.getByPlaceholder(/email/i).first()).toBeVisible({ timeout: 8_000 });
   });
 
-  test("re-authenticate then ActivityTimeline renders without a blank screen", async ({
-    page,
-  }) => {
+  test("re-authenticate then ActivityTimeline renders without a blank screen", async ({ page }) => {
     test.skip(
       !ADMIN_EMAIL || !ADMIN_PASSWORD,
       "Set ADMIN_E2E_EMAIL and ADMIN_E2E_PASSWORD to run the re-auth path",
@@ -77,7 +73,10 @@ test.describe("Admin re-authentication and ActivityTimeline", () => {
 
     // 2. Fill in the admin sign-in form and submit.
     await page.getByPlaceholder(/email/i).first().fill(ADMIN_EMAIL!);
-    await page.getByPlaceholder(/password/i).first().fill(ADMIN_PASSWORD!);
+    await page
+      .getByPlaceholder(/password/i)
+      .first()
+      .fill(ADMIN_PASSWORD!);
 
     // The submit button label is "Sign in" / "Continue" depending on state.
     await page
@@ -98,15 +97,13 @@ test.describe("Admin re-authentication and ActivityTimeline", () => {
         '[data-testid="activity-timeline-list"]',
         '[data-testid="activity-timeline-empty"]',
         '[data-testid="activity-timeline-loading"]',
-        'text=/activity timeline failed to load/i',
+        "text=/activity timeline failed to load/i",
       ].join(", "),
     );
     await expect(candidates.first()).toBeVisible({ timeout: 20_000 });
 
     // 5. The dashboard header must be present — proves the admin shell
     //    actually rendered, not a half-mounted error page.
-    await expect(
-      page.getByRole("heading", { name: /dashboard/i }).first(),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: /dashboard/i }).first()).toBeVisible();
   });
 });

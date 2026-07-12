@@ -6,10 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { Activity, CalendarClock, Users, MapPin } from "lucide-react";
-import {
-  getFriendActivity,
-  type ActivityItem,
-} from "@/lib/social-extras.functions";
+import { getFriendActivity, type ActivityItem } from "@/lib/social-extras.functions";
 import { PlayerChip } from "@/components/identity/PlayerChip";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { useAuth } from "@/lib/auth";
@@ -77,7 +74,14 @@ export function FriendActivityRail() {
                       onClick={() => openPlayer(it.actor.user_id)}
                       className="hover:underline"
                     >
-                      <PlayerChip slot="name" size="sm" userId={it.actor.user_id} displayName={it.actor.display_name ?? "A friend"} tier={it.actor.display_tier} noOpen />
+                      <PlayerChip
+                        slot="name"
+                        size="sm"
+                        userId={it.actor.user_id}
+                        displayName={it.actor.display_name ?? "A friend"}
+                        tier={it.actor.display_tier}
+                        noOpen
+                      />
                     </button>
                     <span className="text-mist"> joined </span>
                     <Link
@@ -112,7 +116,14 @@ export function FriendActivityRail() {
                       onClick={() => openPlayer(it.actor.user_id)}
                       className="hover:underline"
                     >
-                      <PlayerChip slot="name" size="sm" userId={it.actor.user_id} displayName={it.actor.display_name ?? "A friend"} tier={it.actor.display_tier} noOpen />
+                      <PlayerChip
+                        slot="name"
+                        size="sm"
+                        userId={it.actor.user_id}
+                        displayName={it.actor.display_name ?? "A friend"}
+                        tier={it.actor.display_tier}
+                        noOpen
+                      />
                     </button>
                     <span className="text-mist"> connected with </span>
                     <button
@@ -120,7 +131,15 @@ export function FriendActivityRail() {
                       onClick={() => it.other && openPlayer(it.other.user_id)}
                       className="hover:underline"
                     >
-                      <PlayerChip slot="name" size="sm" userId={it.other.user_id} displayName={it.other.display_name ?? "another player"} tier={it.other.display_tier} noOpen className="[&_*]:text-gold" />
+                      <PlayerChip
+                        slot="name"
+                        size="sm"
+                        userId={it.other.user_id}
+                        displayName={it.other.display_name ?? "another player"}
+                        tier={it.other.display_tier}
+                        noOpen
+                        className="[&_*]:text-gold"
+                      />
                     </button>
                   </p>
                   <p className="mt-0.5 flex items-center gap-1 text-[11px] text-mist">

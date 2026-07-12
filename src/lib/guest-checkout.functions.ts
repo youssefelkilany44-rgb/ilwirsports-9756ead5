@@ -70,7 +70,9 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     const variantIds = Array.from(new Set(data.items.map((i) => i.variant_id)));
     const { data: variants, error: vErr } = await supabaseAdmin
       .from("product_variants")
-      .select("id, stock, price_cents, size, color, products:product_id(id, title, price_cents, currency, early_access_until, is_active)")
+      .select(
+        "id, stock, price_cents, size, color, products:product_id(id, title, price_cents, currency, early_access_until, is_active)",
+      )
       .in("id", variantIds);
     if (vErr) throw new Error(vErr.message);
     if (!variants || variants.length !== variantIds.length) {
@@ -108,7 +110,9 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     // Shipping
     const country = data.shipping_country.toLowerCase().includes("malays") ? "MY" : "INTL";
     const { data: rates } = await supabaseAdmin.from("shipping_rates").select("*");
-    const rate = (rates ?? []).find((r: any) => r.region === country) ?? (rates ?? []).find((r: any) => r.region === "MY");
+    const rate =
+      (rates ?? []).find((r: any) => r.region === country) ??
+      (rates ?? []).find((r: any) => r.region === "MY");
     const freeAbove = rate?.free_above_cents ?? null;
     const shipping = freeAbove != null && subtotal >= freeAbove ? 0 : (rate?.rate_cents ?? 0);
     const total = subtotal + shipping;
@@ -255,7 +259,10 @@ export const getOrderByToken = createServerFn({ method: "GET" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!order) throw new Error("Order not found");
-    if ((order as any).guest_expires_at && new Date((order as any).guest_expires_at).getTime() < Date.now()) {
+    if (
+      (order as any).guest_expires_at &&
+      new Date((order as any).guest_expires_at).getTime() < Date.now()
+    ) {
       throw new Error("This receipt link has expired.");
     }
     return order;
@@ -279,10 +286,15 @@ export const resendGuestSignInLink = createServerFn({ method: "POST" })
       .eq("guest_token", data.token)
       .maybeSingle();
     if (!order || !(order as any).guest_email) throw new Error("Order not found");
-    if ((order as any).guest_expires_at && new Date((order as any).guest_expires_at).getTime() < Date.now()) {
+    if (
+      (order as any).guest_expires_at &&
+      new Date((order as any).guest_expires_at).getTime() < Date.now()
+    ) {
       throw new Error("This receipt link has expired.");
     }
-    const email = String((order as any).guest_email).trim().toLowerCase();
+    const email = String((order as any).guest_email)
+      .trim()
+      .toLowerCase();
 
     // Throttle: reject if a guest-welcome email went to this address within 60s.
     const since = new Date(Date.now() - 60_000).toISOString();

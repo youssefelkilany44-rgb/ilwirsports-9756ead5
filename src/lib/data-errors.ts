@@ -15,12 +15,7 @@ export type DataErrorCode =
 
 /** UI intent hints for permission-denied sub-cases. The renderer can pick
  *  a tailored CTA (e.g. show a "Join club" button) based on the intent. */
-export type DataErrorIntent =
-  | "login"
-  | "join-club"
-  | "host-only"
-  | "contact-support"
-  | "back";
+export type DataErrorIntent = "login" | "join-club" | "host-only" | "contact-support" | "back";
 
 const PREFIX = "[DataError]";
 
@@ -74,8 +69,7 @@ function classify(rawMessage: string, sqlstate?: string | null): DataErrorCode {
     return "UNAUTHENTICATED";
   if (sqlstate === "42501") return "PERMISSION_DENIED";
   if (m.includes("permission denied")) return "PERMISSION_DENIED";
-  if (m.includes("row-level security") || m.includes("violates row-level"))
-    return "RLS_VIOLATION";
+  if (m.includes("row-level security") || m.includes("violates row-level")) return "RLS_VIOLATION";
   // SECURITY DEFINER friendly throws — treat as permission denied so the UI
   // shows the "you don't have access" copy instead of a raw pg trace.
   if (
@@ -94,7 +88,10 @@ function classify(rawMessage: string, sqlstate?: string | null): DataErrorCode {
 }
 
 /** Pick a more specific intent + copy for permission-denied sub-cases. */
-function detailFor(code: DataErrorCode, rawMessage: string): {
+function detailFor(
+  code: DataErrorCode,
+  rawMessage: string,
+): {
   heading: string;
   userMessage: string;
   intent: DataErrorIntent;
@@ -177,10 +174,7 @@ const FRIENDLY: Record<DataErrorCode, string> = {
 /** Throw a friendly error from a server function. Pass the supabase error
  *  (or any thrown value) plus the human-readable resource name. */
 export function throwFriendlyDataError(resource: string, err: unknown): never {
-  const raw =
-    (err as any)?.message ??
-    (typeof err === "string" ? err : "") ??
-    "Unknown error";
+  const raw = (err as any)?.message ?? (typeof err === "string" ? err : "") ?? "Unknown error";
   const code = classify(String(raw), pgCode(err));
   throw new Error(encode({ code, resource, message: String(raw) }));
 }
@@ -202,10 +196,12 @@ export function getFriendlyDataError(err: unknown): {
   actionLabel: string;
 } {
   const decoded = decodeDataError(err);
-  const code = decoded ? decoded.code : classify(
-    String((err as any)?.message ?? (typeof err === "string" ? err : "Unknown error")),
-    pgCode(err),
-  );
+  const code = decoded
+    ? decoded.code
+    : classify(
+        String((err as any)?.message ?? (typeof err === "string" ? err : "Unknown error")),
+        pgCode(err),
+      );
   const rawMessage = decoded
     ? decoded.message
     : String((err as any)?.message ?? (typeof err === "string" ? err : "Unknown error"));

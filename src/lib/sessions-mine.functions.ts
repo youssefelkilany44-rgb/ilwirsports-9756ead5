@@ -8,7 +8,12 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  */
 export const listMySessionsGrouped = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({}).optional().parse(d ?? {}))
+  .inputValidator((d: unknown) =>
+    z
+      .object({})
+      .optional()
+      .parse(d ?? {}),
+  )
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
 
@@ -87,9 +92,7 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
     const archived: any[] = [];
     for (const s of all.values()) {
       const start = new Date(s.start_at).getTime();
-      const end = s.end_at
-        ? new Date(s.end_at).getTime()
-        : start + 3 * 60 * 60 * 1000;
+      const end = s.end_at ? new Date(s.end_at).getTime() : start + 3 * 60 * 60 * 1000;
       if (s.status === "cancelled") {
         archived.push(s);
       } else if (now > end || s.status === "completed") {
@@ -122,7 +125,12 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
     const enriched = await attachVenueBadges(supabase, flat);
     const badgeById = new Map(enriched.map((r) => [r.id, r.venue_badge]));
     const socialById = new Map(enriched.map((r) => [r.id, (r as any).venue_social ?? null]));
-    const withBadge = (arr: any[]) => arr.map((s) => ({ ...s, venue_badge: badgeById.get(s.id) ?? null, venue_social: socialById.get(s.id) ?? null }));
+    const withBadge = (arr: any[]) =>
+      arr.map((s) => ({
+        ...s,
+        venue_badge: badgeById.get(s.id) ?? null,
+        venue_social: socialById.get(s.id) ?? null,
+      }));
 
     // ── M1: 30-day history cutoff for non-(history.full) tiers. ─────────
     // Pro/Elite see unlimited history; free/plus are capped at the last
@@ -139,8 +147,7 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
     const archivedScoped = hasFullHistory ? archived : archived.filter(inWindow);
     const historyTruncated =
       !hasFullHistory &&
-      (completed.length !== completedScoped.length ||
-        archived.length !== archivedScoped.length);
+      (completed.length !== completedScoped.length || archived.length !== archivedScoped.length);
 
     return {
       active: withBadge(active).sort(sortAsc),

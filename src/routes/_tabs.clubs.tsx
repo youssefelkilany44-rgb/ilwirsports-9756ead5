@@ -20,9 +20,17 @@ export const Route = createFileRoute("/_tabs/clubs")({
   head: () => ({
     meta: [
       { title: "Clubs — ILWIR" },
-      { name: "description", content: "Join private ILWIR club chapters — brotherhood-driven sports communities with shared sessions, rankings, and members-only events." },
+      {
+        name: "description",
+        content:
+          "Join private ILWIR club chapters — brotherhood-driven sports communities with shared sessions, rankings, and members-only events.",
+      },
       { property: "og:title", content: "Clubs — ILWIR" },
-      { property: "og:description", content: "Private sports club chapters on ILWIR — brotherhood, members-only sessions, club rankings and events." },
+      {
+        property: "og:description",
+        content:
+          "Private sports club chapters on ILWIR — brotherhood, members-only sessions, club rankings and events.",
+      },
       { property: "og:url", content: "https://ilwirsports.app/clubs" },
     ],
     links: [{ rel: "canonical", href: "https://ilwirsports.app/clubs" }],
@@ -54,16 +62,22 @@ function ClubsPage() {
     queryKey: ["my-clubs"],
     queryFn: withAuthFallbackArray<any>(() => fetchMy() as any),
   });
-  const { data: all, isLoading, isError, refetch } = useQuery({
+  const {
+    data: all,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["clubs", debouncedSearch, sportId, city],
-    queryFn: withAuthFallbackArray<any>(() =>
-      fetchAll({
-        data: {
-          ...(debouncedSearch ? { search: debouncedSearch } : {}),
-          ...(sportId ? { sport_id: sportId } : {}),
-          ...(city ? { city } : {}),
-        },
-      }) as any,
+    queryFn: withAuthFallbackArray<any>(
+      () =>
+        fetchAll({
+          data: {
+            ...(debouncedSearch ? { search: debouncedSearch } : {}),
+            ...(sportId ? { sport_id: sportId } : {}),
+            ...(city ? { city } : {}),
+          },
+        }) as any,
     ),
   });
 
@@ -71,7 +85,10 @@ function ClubsPage() {
     new Map(
       ((all ?? []) as any[])
         .filter((c) => c.sport?.id && c.sport?.name)
-        .map((c) => [c.sport.id as string, { id: c.sport.id as string, name: c.sport.name as string }]),
+        .map((c) => [
+          c.sport.id as string,
+          { id: c.sport.id as string, name: c.sport.name as string },
+        ]),
     ).values(),
   ).slice(0, 8);
   const cities = Array.from(
@@ -82,7 +99,6 @@ function ClubsPage() {
     ),
   ).slice(0, 8);
 
-
   return (
     <div className="pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]">
       <section className="px-5 pt-6">
@@ -92,12 +108,9 @@ function ClubsPage() {
             Members · by invitation
           </p>
         </div>
-        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">
-          The Clubs
-        </h1>
+        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">The Clubs</h1>
         <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-mist">
-          Private chapters. Founder-led. Entry is by invitation or quiet apply —
-          never by accident.
+          Private chapters. Founder-led. Entry is by invitation or quiet apply — never by accident.
         </p>
         <div className="mt-5 h-px w-full bg-gradient-to-r from-transparent via-gold/30 to-transparent" />
       </section>
@@ -152,9 +165,7 @@ function ClubsPage() {
                     <p className="text-[9px] font-bold uppercase tracking-[0.38em] text-gold">
                       {c.role}
                     </p>
-                    <p className="truncate font-display text-base font-bold text-pearl">
-                      {c.name}
-                    </p>
+                    <p className="truncate font-display text-base font-bold text-pearl">{c.name}</p>
                     <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
                       {String(c.member_count).padStart(3, "0")} members
                       {c.region ? ` · ${c.region}` : ""}
@@ -192,7 +203,9 @@ function ClubsPage() {
                 key={s.id}
                 onClick={() => setSportId(s.id === sportId ? null : s.id)}
                 className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
-                  sportId === s.id ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
+                  sportId === s.id
+                    ? "bg-pearl text-onyx"
+                    : "border border-gold/20 bg-card text-mist"
                 }`}
               >
                 {s.name}
@@ -225,12 +238,9 @@ function ClubsPage() {
         )}
       </section>
 
-
       <section className="mt-6 px-5 pb-[var(--fab-clearance)]">
         <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="text-[10px] font-bold uppercase tracking-[0.32em] text-mist">
-            Directory
-          </h2>
+          <h2 className="text-[10px] font-bold uppercase tracking-[0.32em] text-mist">Directory</h2>
           {!isLoading && (all?.length ?? 0) > 0 && (
             <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-mist/70">
               {String(all!.length).padStart(3, "0")} listed
@@ -238,12 +248,7 @@ function ClubsPage() {
           )}
         </div>
         {isLoading ? (
-          <div
-            role="status"
-            aria-label="Loading clubs"
-            className="space-y-2"
-            data-clubs-skeleton
-          >
+          <div role="status" aria-label="Loading clubs" className="space-y-2" data-clubs-skeleton>
             {Array.from({ length: 6 }).map((_, i) => (
               <ClubCardSkeleton key={i} delay={i * 0.1} />
             ))}
@@ -284,11 +289,7 @@ function ClubsPage() {
                 >
                   <div className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-gold/25 bg-onyx">
                     {c.logo_url ? (
-                      <img
-                        src={c.logo_url}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
+                      <img src={c.logo_url} alt="" className="h-full w-full object-cover" />
                     ) : (
                       <Users className="h-4 w-4 text-mist" />
                     )}

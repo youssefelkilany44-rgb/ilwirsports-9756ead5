@@ -64,9 +64,10 @@ test.describe("Venue picker — Nearby empty state map invariant", () => {
     const more = sheet.locator('[data-testid="venue-picker-more-options-summary"]');
     if (await more.count()) {
       await more.click();
-      await expect(
-        sheet.locator('[data-testid="venue-picker-more-options"]'),
-      ).toHaveJSProperty("open", true);
+      await expect(sheet.locator('[data-testid="venue-picker-more-options"]')).toHaveJSProperty(
+        "open",
+        true,
+      );
     }
 
     await expect(sheet.locator(".leaflet-container")).toHaveCount(0);
@@ -93,9 +94,10 @@ test.describe("Venue picker — accessibility & keyboard nav", () => {
       // Keyboard activation expands the disclosure
       await more.focus();
       await page.keyboard.press("Enter");
-      await expect(
-        sheet.locator('[data-testid="venue-picker-more-options"]'),
-      ).toHaveJSProperty("open", true);
+      await expect(sheet.locator('[data-testid="venue-picker-more-options"]')).toHaveJSProperty(
+        "open",
+        true,
+      );
     }
 
     const dropPin = sheet.locator('[data-testid="venue-picker-drop-pin"]');
@@ -114,10 +116,7 @@ test.describe("Venue picker — accessibility & keyboard nav", () => {
     await expect(confirm).toBeVisible();
 
     await expect(back).toHaveAttribute("aria-label", /back/i);
-    await expect(confirm).toHaveAttribute(
-      "aria-label",
-      /tap the map|confirm venue/i,
-    );
+    await expect(confirm).toHaveAttribute("aria-label", /tap the map|confirm venue/i);
     await expect(confirm).toBeDisabled();
 
     // Keyboard reachable
@@ -131,9 +130,7 @@ test.describe("Venue picker — accessibility & keyboard nav", () => {
 });
 
 test.describe("Venue picker — visual regression (no embedded map)", () => {
-  test("picker with More options expanded matches snapshot and shows no map", async ({
-    page,
-  }) => {
+  test("picker with More options expanded matches snapshot and shows no map", async ({ page }) => {
     await installAnalyticsCollector(page);
     await gotoOrSkip(page, "/sessions/new");
     const sheet = await openPicker(page);
@@ -141,9 +138,10 @@ test.describe("Venue picker — visual regression (no embedded map)", () => {
     const more = sheet.locator('[data-testid="venue-picker-more-options-summary"]');
     if (!(await more.count())) test.skip(true, "More options disclosure not rendered");
     await more.click();
-    await expect(
-      sheet.locator('[data-testid="venue-picker-more-options"]'),
-    ).toHaveJSProperty("open", true);
+    await expect(sheet.locator('[data-testid="venue-picker-more-options"]')).toHaveJSProperty(
+      "open",
+      true,
+    );
 
     await expect(sheet.locator(".leaflet-container")).toHaveCount(0);
     await expect(sheet.locator("canvas")).toHaveCount(0);
@@ -164,9 +162,7 @@ test.describe("Venue picker — visual regression (no embedded map)", () => {
 });
 
 test.describe("Venue picker — analytics payload stability across repeats", () => {
-  test("repeated open + Drop-Pin cycles emit identically-shaped events", async ({
-    page,
-  }) => {
+  test("repeated open + Drop-Pin cycles emit identically-shaped events", async ({ page }) => {
     await installAnalyticsCollector(page);
     await gotoOrSkip(page, "/sessions/new");
 

@@ -66,7 +66,7 @@ describe("P0/2.1 auth-boot rejection recovery", () => {
       },
     }));
     vi.doMock("@/lib/timeout", () => ({
-      withTimeout: <T,>(p: Promise<T>) => p,
+      withTimeout: <T>(p: Promise<T>) => p,
     }));
 
     const { authBoot } = await import("@/lib/auth-boot");
@@ -76,9 +76,7 @@ describe("P0/2.1 auth-boot rejection recovery", () => {
     // Reporter is called via dynamic import → settle the microtask queue.
     await Promise.resolve();
     await Promise.resolve();
-    expect(reportMock).toHaveBeenCalledWith(
-      expect.objectContaining({ source: "auth-boot" }),
-    );
+    expect(reportMock).toHaveBeenCalledWith(expect.objectContaining({ source: "auth-boot" }));
   });
 });
 

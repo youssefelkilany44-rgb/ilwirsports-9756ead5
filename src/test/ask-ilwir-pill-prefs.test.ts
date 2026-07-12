@@ -21,8 +21,11 @@ type Prefs = {
 };
 
 function readPrefs(): Prefs {
-  try { return JSON.parse(window.localStorage.getItem(PREFS_KEY) || "{}"); }
-  catch { return {}; }
+  try {
+    return JSON.parse(window.localStorage.getItem(PREFS_KEY) || "{}");
+  } catch {
+    return {};
+  }
 }
 function writePrefs(patch: Prefs): void {
   const merged = { ...readPrefs(), ...patch };

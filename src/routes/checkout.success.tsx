@@ -38,9 +38,16 @@ function SuccessPage() {
   const ref = order_id ? order_id.slice(0, 8) : null;
 
   if (isGuestView) {
-    return <GuestReceiptView orderId={order_id!} token={token!} guestOrder={guestOrder} ref_={ref} onStore={() => nav({ to: "/store" })} />;
+    return (
+      <GuestReceiptView
+        orderId={order_id!}
+        token={token!}
+        guestOrder={guestOrder}
+        ref_={ref}
+        onStore={() => nav({ to: "/store" })}
+      />
+    );
   }
-
 
   // Signed-in view (existing behaviour).
   return (
@@ -58,18 +65,10 @@ function SuccessPage() {
     >
       <div className="flex flex-col gap-3">
         {order_id ? <ReceiptStatusIndicator orderId={order_id} /> : null}
-        <PremiumButton
-          variant="gold"
-          onClick={() => nav({ to: "/orders" })}
-          className="w-full"
-        >
+        <PremiumButton variant="gold" onClick={() => nav({ to: "/orders" })} className="w-full">
           View my orders
         </PremiumButton>
-        <PremiumButton
-          variant="ghost"
-          onClick={() => nav({ to: "/store" })}
-          className="w-full"
-        >
+        <PremiumButton variant="ghost" onClick={() => nav({ to: "/store" })} className="w-full">
           Continue shopping
         </PremiumButton>
       </div>

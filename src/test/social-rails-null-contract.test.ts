@@ -8,8 +8,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const read = (p: string) =>
-  readFileSync(resolve(__dirname, "..", p), "utf8");
+const read = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8");
 
 const rails = {
   FriendActivityRail: read("components/social/FriendActivityRail.tsx"),
@@ -29,9 +28,7 @@ describe("social rails — null contract on loading/empty/error", () => {
         // Either explicit retry:false (FriendActivityRail) or `?? []`
         // pattern that absorbs error/loading without throwing.
         const tolerant =
-          /retry:\s*false/.test(src) ||
-          /\?\?\s*\[\]/.test(src) ||
-          /Array\.isArray\(/.test(src);
+          /retry:\s*false/.test(src) || /\?\?\s*\[\]/.test(src) || /Array\.isArray\(/.test(src);
         expect(tolerant).toBe(true);
       });
 

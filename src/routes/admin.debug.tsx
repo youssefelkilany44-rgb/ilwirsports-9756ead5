@@ -9,7 +9,9 @@ import { getAdminDebugSnapshot } from "@/lib/admin/login-audit.functions";
 import { Bug, RefreshCw } from "lucide-react";
 
 export const Route = createFileRoute("/admin/debug")({
-  head: () => ({ meta: [{ title: "Admin Debug · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [{ title: "Admin Debug · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
+  }),
   component: AdminDebugPage,
 });
 
@@ -18,7 +20,9 @@ function AdminDebugPage() {
   const staffFn = useServerFn(getStaffRole);
   const [clientSession, setClientSession] = useState<any>(null);
 
-  useEffect(() => { setClientSession(authBoot.getState().user ? { user: authBoot.getState().user } : null); }, []);
+  useEffect(() => {
+    setClientSession(authBoot.getState().user ? { user: authBoot.getState().user } : null);
+  }, []);
 
   const snap = useQuery({
     queryKey: ["admin-debug-snapshot"],
@@ -35,7 +39,9 @@ function AdminDebugPage() {
     <div className="p-5 md:p-8 space-y-6">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">Diagnostics</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">
+            Diagnostics
+          </p>
           <h1 className="mt-1 flex items-center gap-2 font-display text-2xl font-bold text-emerald-50">
             <Bug className="h-5 w-5" /> Admin debug
           </h1>
@@ -50,7 +56,10 @@ function AdminDebugPage() {
           }}
           className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:border-emerald-400/40"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${snap.isFetching || staff.isFetching ? "animate-spin" : ""}`} /> Refresh
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${snap.isFetching || staff.isFetching ? "animate-spin" : ""}`}
+          />{" "}
+          Refresh
         </button>
       </div>
 

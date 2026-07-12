@@ -74,7 +74,11 @@ function payloadStatus(payload: unknown): number | null {
 }
 
 export function isServerFnSoftFallback(payload: unknown): boolean {
-  return !!payload && typeof payload === "object" && (payload as Record<string, unknown>).fallback === true;
+  return (
+    !!payload &&
+    typeof payload === "object" &&
+    (payload as Record<string, unknown>).fallback === true
+  );
 }
 
 function exceptionMessage(error: unknown): string {
@@ -99,7 +103,12 @@ function sessionCount(endpoint: string): number {
   }
 }
 
-function emit500Telemetry(endpoint: string, status: number | null, error: unknown, payload: unknown) {
+function emit500Telemetry(
+  endpoint: string,
+  status: number | null,
+  error: unknown,
+  payload: unknown,
+) {
   const count = sessionCount(endpoint);
   void import("@/lib/analytics")
     .then(({ track }) => {
@@ -236,9 +245,10 @@ export async function callServerFnWithRetry<T>(
   }
 
   if ("fallback" in options) {
-    const fallback = typeof options.fallback === "function"
-      ? (options.fallback as (error: unknown, lastPayload: unknown) => T)(lastError, lastPayload)
-      : options.fallback;
+    const fallback =
+      typeof options.fallback === "function"
+        ? (options.fallback as (error: unknown, lastPayload: unknown) => T)(lastError, lastPayload)
+        : options.fallback;
     emit({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       at: new Date().toISOString(),

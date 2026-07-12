@@ -34,9 +34,7 @@ export type MosqueMetricsBucket = {
 export const getMosqueMetrics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z
-      .object({ hours: z.number().int().min(1).max(720).optional() })
-      .parse(d ?? {}),
+    z.object({ hours: z.number().int().min(1).max(720).optional() }).parse(d ?? {}),
   )
   .handler(async ({ context, data }): Promise<{ buckets: MosqueMetricsBucket[] }> => {
     await assertAdmin(context.userId);
@@ -59,7 +57,7 @@ export const getMosqueMetrics = createServerFn({ method: "GET" })
         const p: any = r.props ?? {};
         if (typeof p.render_latency_ms === "number") render.push(p.render_latency_ms);
         if (typeof p.overpass_latency_ms === "number") overpass.push(p.overpass_latency_ms);
-        const src = typeof p.cache_source === "string" ? p.cache_source : p.status ?? "unknown";
+        const src = typeof p.cache_source === "string" ? p.cache_source : (p.status ?? "unknown");
         cache[src] = (cache[src] ?? 0) + 1;
         if (p.status === "error" || p.error) errors++;
       }

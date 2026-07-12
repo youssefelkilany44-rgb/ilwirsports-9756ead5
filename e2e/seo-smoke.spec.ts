@@ -50,9 +50,7 @@ for (const path of PUBLIC) {
 
     // Hero image alt coverage: first <img> in the first <section> / <header>
     // / <main> must have a non-empty alt. Skip pages with no hero <img>.
-    const hero = page
-      .locator("header img, section img, main img")
-      .first();
+    const hero = page.locator("header img, section img, main img").first();
     if ((await hero.count()) > 0) {
       const alt = (await hero.getAttribute("alt")) ?? "";
       expect(alt.trim().length, `${path} hero image alt`).toBeGreaterThan(0);

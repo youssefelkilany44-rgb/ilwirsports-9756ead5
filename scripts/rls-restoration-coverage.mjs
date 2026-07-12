@@ -9,15 +9,30 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { execSync } from "node:child_process";
 
 const TABLES = [
-  "orders","order_items","payments","participant_payments",
-  "payment_audit_logs","payment_messages","payment_message_reports",
-  "payment_refund_events","payment_scan_analytics","discount_codes",
-  "user_roles","user_suspensions","profiles_private",
-  "dm_threads","dm_messages","dm_reads",
-  "support_threads","support_messages",
-  "notification_deliveries","admin_invites",
-  "email_send_log","email_send_state",
-  "email_unsubscribe_tokens","client_errors",
+  "orders",
+  "order_items",
+  "payments",
+  "participant_payments",
+  "payment_audit_logs",
+  "payment_messages",
+  "payment_message_reports",
+  "payment_refund_events",
+  "payment_scan_analytics",
+  "discount_codes",
+  "user_roles",
+  "user_suspensions",
+  "profiles_private",
+  "dm_threads",
+  "dm_messages",
+  "dm_reads",
+  "support_threads",
+  "support_messages",
+  "notification_deliveries",
+  "admin_invites",
+  "email_send_log",
+  "email_send_state",
+  "email_unsubscribe_tokens",
+  "client_errors",
 ];
 
 const sql = `
@@ -33,11 +48,14 @@ FROM t
 LEFT JOIN pg_policies p ON p.schemaname='public' AND p.tablename=t.name
 GROUP BY t.name ORDER BY t.name;`;
 
-const raw = execSync(`psql -t -A -F'|' -c "${sql.replace(/\n/g," ")}"`, {
+const raw = execSync(`psql -t -A -F'|' -c "${sql.replace(/\n/g, " ")}"`, {
   encoding: "utf8",
 });
 
-const rows = raw.trim().split("\n").map((l) => l.split("|"));
+const rows = raw
+  .trim()
+  .split("\n")
+  .map((l) => l.split("|"));
 const missing = rows.filter((r) => Number(r[6]) === 0).map((r) => r[0]);
 
 const md = [
@@ -45,8 +63,10 @@ const md = [
   "",
   "| Table | SELECT | INSERT | UPDATE | DELETE | FOR ALL | Total |",
   "|---|---|---|---|---|---|---|",
-  ...rows.map((r) =>
-    `| ${r[0]} | ${r[1]==="t"?"✓":" "} | ${r[2]==="t"?"✓":" "} | ${r[3]==="t"?"✓":" "} | ${r[4]==="t"?"✓":" "} | ${r[5]==="t"?"✓":" "} | ${r[6]} |`),
+  ...rows.map(
+    (r) =>
+      `| ${r[0]} | ${r[1] === "t" ? "✓" : " "} | ${r[2] === "t" ? "✓" : " "} | ${r[3] === "t" ? "✓" : " "} | ${r[4] === "t" ? "✓" : " "} | ${r[5] === "t" ? "✓" : " "} | ${r[6]} |`,
+  ),
   "",
   missing.length
     ? `❌ Regression: zero policies on: ${missing.join(", ")}`

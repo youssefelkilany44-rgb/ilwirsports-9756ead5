@@ -23,10 +23,7 @@ import { RefreshCw, Search } from "lucide-react";
 
 export const Route = createFileRoute("/admin/venues")({
   head: () => ({
-    meta: [
-      { title: "Venues · Admin · ILWIR" },
-      { name: "robots", content: "noindex,nofollow" },
-    ],
+    meta: [{ title: "Venues · Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   beforeLoad: async ({ location }) => {
     await requireAdminSession("admin.venues.beforeLoad", location.pathname);
@@ -80,7 +77,6 @@ function AdminVenuesPage() {
       qc.invalidateQueries({ queryKey: ["admin", "venues"] });
     },
   });
-
 
   const refreshMut = useMutation({
     mutationFn: () => refreshFn({ data: {} }),

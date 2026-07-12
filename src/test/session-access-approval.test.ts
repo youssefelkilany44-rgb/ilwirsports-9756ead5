@@ -3,15 +3,11 @@ import { canJoinPrivateAccess } from "@/lib/session-access";
 
 describe("canJoinPrivateAccess (mirror of join_session SQL gate)", () => {
   it("allows anyone to join an open session", () => {
-    expect(
-      canJoinPrivateAccess({ access: "open", isHost: false }),
-    ).toBe(true);
+    expect(canJoinPrivateAccess({ access: "open", isHost: false })).toBe(true);
   });
 
   it("blocks non-host non-invited users from a private session with no request", () => {
-    expect(
-      canJoinPrivateAccess({ access: "private", isHost: false }),
-    ).toBe(false);
+    expect(canJoinPrivateAccess({ access: "private", isHost: false })).toBe(false);
   });
 
   it("blocks while the access request is still pending", () => {
@@ -55,9 +51,7 @@ describe("canJoinPrivateAccess (mirror of join_session SQL gate)", () => {
   });
 
   it("always allows the host of the private session", () => {
-    expect(
-      canJoinPrivateAccess({ access: "private", isHost: true }),
-    ).toBe(true);
+    expect(canJoinPrivateAccess({ access: "private", isHost: true })).toBe(true);
   });
 
   it("allows users with an active invite even without an approval", () => {

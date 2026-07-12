@@ -15,8 +15,14 @@ export default defineTool({
   description:
     "Admin-only. Update rows in ANY public table (RLS bypassed). At least one filter REQUIRED. Pass `dry_run: true` to preview affected row count without writing. Every real write is logged.",
   inputSchema: {
-    table: z.string().min(1).max(128).regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, "invalid table name"),
-    patch: z.record(z.string(), z.any()).refine((p) => Object.keys(p).length > 0, "patch cannot be empty"),
+    table: z
+      .string()
+      .min(1)
+      .max(128)
+      .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, "invalid table name"),
+    patch: z
+      .record(z.string(), z.any())
+      .refine((p) => Object.keys(p).length > 0, "patch cannot be empty"),
     filters: z
       .array(
         z.object({
@@ -55,10 +61,18 @@ export default defineTool({
       }
       if (input.dry_run) {
         await logAdminMutation(sb, g.userId, "admin_update.dry_run", {
-          tool: "admin_update", table: input.table, traceId: input.trace_id,
-          dryRun: true, filters: input.filters, patch: input.patch, rowCount: matchCount ?? 0,
+          tool: "admin_update",
+          table: input.table,
+          traceId: input.trace_id,
+          dryRun: true,
+          filters: input.filters,
+          patch: input.patch,
+          rowCount: matchCount ?? 0,
         });
-        return jsonResult({ dry_run: true, would_update: matchCount ?? 0, trace_id: input.trace_id ?? null }, "result");
+        return jsonResult(
+          { dry_run: true, would_update: matchCount ?? 0, trace_id: input.trace_id ?? null },
+          "result",
+        );
       }
 
       let q = sb.from(input.table).update(input.patch);
@@ -69,10 +83,17 @@ export default defineTool({
       const { data, error } = await q.select(input.returning);
       if (error) return errorResult(error.message, "update_failed");
       await logAdminMutation(sb, g.userId, "admin_update", {
-        tool: "admin_update", table: input.table, traceId: input.trace_id,
-        filters: input.filters, patch: input.patch, rowCount: data?.length ?? 0,
+        tool: "admin_update",
+        table: input.table,
+        traceId: input.trace_id,
+        filters: input.filters,
+        patch: input.patch,
+        rowCount: data?.length ?? 0,
       });
-      return jsonResult({ updated: data ?? [], count: data?.length ?? 0, trace_id: input.trace_id ?? null }, "result");
+      return jsonResult(
+        { updated: data ?? [], count: data?.length ?? 0, trace_id: input.trace_id ?? null },
+        "result",
+      );
     } catch (e: any) {
       return errorResult(e?.message ?? String(e), "unexpected");
     }

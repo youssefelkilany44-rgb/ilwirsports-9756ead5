@@ -5,9 +5,7 @@
  */
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { getPublicArticle, getRelatedArticles } from "@/lib/admin-articles.functions";
-import {
-  buildArticleGraph, jsonLdScript,
-} from "@/lib/seo-jsonld";
+import { buildArticleGraph, jsonLdScript } from "@/lib/seo-jsonld";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { getSport } from "@/lib/seo-taxonomy";
 
@@ -19,18 +17,22 @@ export const Route = createFileRoute("/blog/$slug")({
     const article = await getPublicArticle({ data: { slug: params.slug } });
     if (!article) throw notFound();
     const [related, rails] = await Promise.all([
-      getRelatedArticles({ data: {
-        slug: params.slug,
-        sport_slug: article.sport_slug ?? null,
-        country_code: article.country_code ?? null,
-        limit: 6,
-      } }),
-      getDiscoveryRails({ data: {
-        sport: article.sport_slug ?? undefined,
-        country: article.country_code ?? undefined,
-        city: article.city ?? undefined,
-        excludeArticleSlug: params.slug,
-      } }),
+      getRelatedArticles({
+        data: {
+          slug: params.slug,
+          sport_slug: article.sport_slug ?? null,
+          country_code: article.country_code ?? null,
+          limit: 6,
+        },
+      }),
+      getDiscoveryRails({
+        data: {
+          sport: article.sport_slug ?? undefined,
+          country: article.country_code ?? undefined,
+          city: article.city ?? undefined,
+          excludeArticleSlug: params.slug,
+        },
+      }),
     ]);
     return { ...article, related, rails };
   },
@@ -42,34 +44,49 @@ export const Route = createFileRoute("/blog/$slug")({
     const image = loaderData.hero_url ?? "/og-default.jpg?v=3";
     return {
       meta: [
-        { title }, { name: "description", content: description },
+        { title },
+        { name: "description", content: description },
         { property: "og:title", content: loaderData.title },
         { property: "og:description", content: description },
         { property: "og:type", content: "article" },
         { property: "og:url", content: url },
-        { property: "og:image", content: image.startsWith("http") ? image : `${APP_ORIGIN}${image}` },
+        {
+          property: "og:image",
+          content: image.startsWith("http") ? image : `${APP_ORIGIN}${image}`,
+        },
         { property: "og:site_name", content: APP_BRAND },
         { name: "twitter:card", content: "summary_large_image" },
-        loaderData.published_at ? { property: "article:published_time", content: loaderData.published_at } : null,
-        loaderData.updated_at ? { property: "article:modified_time", content: loaderData.updated_at } : null,
+        loaderData.published_at
+          ? { property: "article:published_time", content: loaderData.published_at }
+          : null,
+        loaderData.updated_at
+          ? { property: "article:modified_time", content: loaderData.updated_at }
+          : null,
       ].filter(Boolean) as any,
       links: [{ rel: "canonical", href: url }],
       scripts: [
-        jsonLdScript(buildArticleGraph({
-          article: {
-            url, title: loaderData.title, description,
-            image: loaderData.hero_url ?? undefined,
-            datePublished: loaderData.published_at ?? loaderData.updated_at ?? new Date().toISOString(),
-            dateModified: loaderData.updated_at ?? undefined,
-            authorName: loaderData.author_name ?? "ILWIR Editorial",
-          },
-          breadcrumbs: [
-            { name: "Home", url: APP_ORIGIN },
-            { name: "Blog", url: `${APP_ORIGIN}/blog` },
-            { name: loaderData.title, url },
-          ],
-          faq: Array.isArray((loaderData as any).faq) ? ((loaderData as any).faq as any[]).filter((f) => f?.question && f?.answer) : undefined,
-        })),
+        jsonLdScript(
+          buildArticleGraph({
+            article: {
+              url,
+              title: loaderData.title,
+              description,
+              image: loaderData.hero_url ?? undefined,
+              datePublished:
+                loaderData.published_at ?? loaderData.updated_at ?? new Date().toISOString(),
+              dateModified: loaderData.updated_at ?? undefined,
+              authorName: loaderData.author_name ?? "ILWIR Editorial",
+            },
+            breadcrumbs: [
+              { name: "Home", url: APP_ORIGIN },
+              { name: "Blog", url: `${APP_ORIGIN}/blog` },
+              { name: loaderData.title, url },
+            ],
+            faq: Array.isArray((loaderData as any).faq)
+              ? ((loaderData as any).faq as any[]).filter((f) => f?.question && f?.answer)
+              : undefined,
+          }),
+        ),
       ],
     };
   },
@@ -79,7 +96,11 @@ export const Route = createFileRoute("/blog/$slug")({
 function renderMd(md: string): string {
   // Minimal safe markdown → HTML: headings, paragraphs, bold, italic, links.
   const esc = (s: string) =>
-    s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as Record<string, string>)[c]!);
+    s.replace(
+      /[&<>"]/g,
+      (c) =>
+        (({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }) as Record<string, string>)[c]!,
+    );
   // Allow only http(s), mailto, anchors, or same-origin relative URLs.
   // Reject javascript:, vbscript:, data:, etc. to prevent stored XSS.
   const safeHref = (raw: string): string => {
@@ -99,7 +120,9 @@ function renderMd(md: string): string {
       (_m, text: string, href: string) =>
         `<a href="${esc(safeHref(href))}" rel="noopener noreferrer" target="_blank">${text}</a>`,
     )
-    .split(/\n\n+/).map((p) => p.startsWith("<h") ? p : `<p>${p.replace(/\n/g, "<br/>")}</p>`).join("\n");
+    .split(/\n\n+/)
+    .map((p) => (p.startsWith("<h") ? p : `<p>${p.replace(/\n/g, "<br/>")}</p>`))
+    .join("\n");
 }
 
 function BlogArticle() {
@@ -107,17 +130,50 @@ function BlogArticle() {
   const sport = a.sport_slug ? getSport(a.sport_slug) : null;
   return (
     <article className="mx-auto max-w-3xl px-4 py-10 text-foreground">
-      <nav className="text-xs text-muted-foreground"><Link to="/">Home</Link> / <Link to="/blog">Blog</Link></nav>
+      <nav className="text-xs text-muted-foreground">
+        <Link to="/">Home</Link> / <Link to="/blog">Blog</Link>
+      </nav>
       <h1 className="mt-4 font-display text-4xl font-bold">{a.title}</h1>
       {a.excerpt && <p className="mt-3 text-lg text-muted-foreground">{a.excerpt}</p>}
-      {a.hero_url && <img src={a.hero_url} alt="" className="mt-6 w-full rounded-xl" loading="lazy" />}
-      <div className="prose prose-invert mt-8 max-w-none"
-        dangerouslySetInnerHTML={{ __html: renderMd(a.body_md ?? "") }} />
+      {a.hero_url && (
+        <img src={a.hero_url} alt="" className="mt-6 w-full rounded-xl" loading="lazy" />
+      )}
+      <div
+        className="prose prose-invert mt-8 max-w-none"
+        dangerouslySetInnerHTML={{ __html: renderMd(a.body_md ?? "") }}
+      />
       {sport && (
         <div className="mt-10 rounded-xl border border-border bg-card/40 p-4 text-sm">
-          More on <Link to="/sports/$sport" params={{ sport: sport.slug }} className="underline">{sport.name}</Link>
-          {a.city && <> · <Link to="/sports/$sport/$city" params={{ sport: sport.slug, city: a.city }} className="underline">{a.city}</Link></>}
-          {a.country_code && <> · <Link to="/country/$code" params={{ code: a.country_code.toLowerCase() }} className="underline">{a.country_code}</Link></>}
+          More on{" "}
+          <Link to="/sports/$sport" params={{ sport: sport.slug }} className="underline">
+            {sport.name}
+          </Link>
+          {a.city && (
+            <>
+              {" "}
+              ·{" "}
+              <Link
+                to="/sports/$sport/$city"
+                params={{ sport: sport.slug, city: a.city }}
+                className="underline"
+              >
+                {a.city}
+              </Link>
+            </>
+          )}
+          {a.country_code && (
+            <>
+              {" "}
+              ·{" "}
+              <Link
+                to="/country/$code"
+                params={{ code: a.country_code.toLowerCase() }}
+                className="underline"
+              >
+                {a.country_code}
+              </Link>
+            </>
+          )}
         </div>
       )}
       {a.related && a.related.length > 0 && (
@@ -126,8 +182,16 @@ function BlogArticle() {
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {a.related.map((r: any) => (
               <li key={r.slug} className="rounded-lg border border-border bg-card/40 p-3">
-                <Link to="/blog/$slug" params={{ slug: r.slug }} className="font-medium underline-offset-4 hover:underline">{r.title}</Link>
-                {r.excerpt && <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{r.excerpt}</p>}
+                <Link
+                  to="/blog/$slug"
+                  params={{ slug: r.slug }}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {r.title}
+                </Link>
+                {r.excerpt && (
+                  <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{r.excerpt}</p>
+                )}
               </li>
             ))}
           </ul>

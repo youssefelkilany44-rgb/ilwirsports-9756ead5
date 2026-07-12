@@ -11,14 +11,17 @@ type FixContext = {
 };
 
 const GENERIC: Record<string, (missing: string[], ctx: FixContext) => string> = {
-  Document: () => `Add at least one <script type="application/ld+json"> block in the route's head() — use buildCitySeoHead / buildClubSeoHead / buildTournamentSeoHead from src/lib/seo-public-meta.ts.`,
+  Document: () =>
+    `Add at least one <script type="application/ld+json"> block in the route's head() — use buildCitySeoHead / buildClubSeoHead / buildTournamentSeoHead from src/lib/seo-public-meta.ts.`,
   HTTP: (m) =>
     `Page returned ${m.join(", ")}. Check the loader doesn't throw for SSR (no requireSupabaseAuth on public routes) and that the slug still resolves.`,
   FETCH: () =>
     `Crawler couldn't reach the URL. Confirm the route is deployed and the published domain is responding.`,
   InternalLinks: (_, ctx) =>
     `Render <InternalLinkGraph> on this page (see src/components/seo/InternalLinkGraph.tsx). Pass clubs/athletes/sessions/tournaments arrays + hubs from buildGraphHubs()${
-      ctx.kind === "session" ? " — already wired in PublicSessionPreview; verify the page actually renders it." : "."
+      ctx.kind === "session"
+        ? " — already wired in PublicSessionPreview; verify the page actually renders it."
+        : "."
     }`,
   JSON: () =>
     `JSON-LD payload is not valid JSON. Re-serialize with JSON.stringify(...) and avoid template-string interpolation of unescaped values.`,
@@ -41,10 +44,7 @@ const BY_TYPE: Record<string, (missing: string[], ctx: FixContext) => string> = 
     `FAQPage is missing: ${m.join(", ")}. Each Question needs name + acceptedAnswer.text — buildCitySeoHead expects {q, a} pairs.`,
 };
 
-export function suggestFix(
-  err: { type: string; missing: string[] },
-  ctx: FixContext = {},
-): string {
+export function suggestFix(err: { type: string; missing: string[] }, ctx: FixContext = {}): string {
   const typed = BY_TYPE[err.type];
   if (typed) return typed(err.missing, ctx);
   const generic = GENERIC[err.type];

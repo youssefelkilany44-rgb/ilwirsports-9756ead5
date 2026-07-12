@@ -10,7 +10,6 @@ async function assertPlayPageAdmin(supabase: any, userId: string) {
   if (error || data !== true) throw new Error("Forbidden: admin only");
 }
 
-
 export type PlayPageStats = {
   playerCount: number | null;
   sessionCount: number | null;
@@ -40,7 +39,6 @@ export const getPlayPageStats = createServerFn({ method: "GET" }).handler(
       const sessionErr = sessions.error;
 
       if (playerErr || sessionErr) {
-        // eslint-disable-next-line no-console
         console.error(
           JSON.stringify({
             kind: "play_stats_partial_error",
@@ -57,8 +55,8 @@ export const getPlayPageStats = createServerFn({ method: "GET" }).handler(
         // Partial fallback: render whatever side succeeded.
         if (playerErr && sessionErr) return null;
         return {
-          playerCount: playerErr ? null : players.count ?? 0,
-          sessionCount: sessionErr ? null : sessions.count ?? 0,
+          playerCount: playerErr ? null : (players.count ?? 0),
+          sessionCount: sessionErr ? null : (sessions.count ?? 0),
           degraded: true,
         };
       }
@@ -68,14 +66,13 @@ export const getPlayPageStats = createServerFn({ method: "GET" }).handler(
         sessionCount: sessions.count ?? 0,
       };
     } catch (err) {
-      // eslint-disable-next-line no-console
       console.error(
         JSON.stringify({
           kind: "play_stats_failure",
           at: new Date().toISOString(),
           ms: Date.now() - startedAt,
           error: err instanceof Error ? err.message : String(err),
-          stack: err instanceof Error ? err.stack ?? null : null,
+          stack: err instanceof Error ? (err.stack ?? null) : null,
         }),
       );
       // Silent fallback — /play renders without the stats row.
@@ -88,30 +85,24 @@ export const getPlayPageStats = createServerFn({ method: "GET" }).handler(
  * Public: read all play_page_config rows as a plain key→value map.
  * Failure-safe — returns `{}` on any error so /play and admin still render.
  */
-export const getPlayPageConfig = createServerFn({ method: "GET" }).handler(
-  async () => {
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data, error } = await supabaseAdmin
-        .from("play_page_config")
-        .select("key, value");
-      if (error) {
-        // eslint-disable-next-line no-console
-        console.error("[play-page] getPlayPageConfig error", error.message);
-        return {} as Record<string, any>;
-      }
-      const config: Record<string, any> = {};
-      data?.forEach((r) => {
-        config[r.key as string] = (r as { value: any }).value;
-      });
-      return config;
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error("[play-page] getPlayPageConfig threw", err);
+export const getPlayPageConfig = createServerFn({ method: "GET" }).handler(async () => {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("play_page_config").select("key, value");
+    if (error) {
+      console.error("[play-page] getPlayPageConfig error", error.message);
       return {} as Record<string, any>;
     }
-  },
-);
+    const config: Record<string, any> = {};
+    data?.forEach((r) => {
+      config[r.key as string] = (r as { value: any }).value;
+    });
+    return config;
+  } catch (err) {
+    console.error("[play-page] getPlayPageConfig threw", err);
+    return {} as Record<string, any>;
+  }
+});
 
 export type PlayPageSponsor = {
   id: string;
@@ -135,9 +126,7 @@ export const listPlayPageSponsors = createServerFn({ method: "GET" }).handler(
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data, error } = await supabaseAdmin
         .from("sponsors")
-        .select(
-          "id,name,tagline,description,logo_url,website,tier,glow_color,play_page_order",
-        )
+        .select("id,name,tagline,description,logo_url,website,tier,glow_color,play_page_order")
         .eq("active", true)
         .eq("show_on_play_page", true)
         .order("play_page_order", { ascending: true })
@@ -173,7 +162,9 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
         const isPlaceholder = raw.startsWith("REPLACE_") || /^(your|slot|xxx+)/i.test(raw);
         const isFormatOk = /^\d{9,11}$/.test(raw);
         if (isPlaceholder || !isFormatOk) {
-          throw new Error("Invalid AdSense slot ID — must be 9–11 numeric digits and not a placeholder.");
+          throw new Error(
+            "Invalid AdSense slot ID — must be 9–11 numeric digits and not a placeholder.",
+          );
         }
       }
       data = { ...data, value: raw };
@@ -190,7 +181,9 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
           const u = new URL(raw);
           if (!/^https?:$/.test(u.protocol)) throw new Error("bad-proto");
         } catch {
-          throw new Error("Invalid Adsterra script URL — must be a full https:// URL from Adsterra's snippet.");
+          throw new Error(
+            "Invalid Adsterra script URL — must be a full https:// URL from Adsterra's snippet.",
+          );
         }
       }
       data = { ...data, value: raw };
@@ -198,7 +191,9 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
     if (data.key === "adsterra_container_id") {
       const raw = typeof data.value === "string" ? data.value.trim() : "";
       if (raw.length > 0 && !/^container-[A-Za-z0-9_-]{4,}$/.test(raw)) {
-        throw new Error("Invalid Adsterra container id — expected `container-<hash>` from Adsterra's snippet.");
+        throw new Error(
+          "Invalid Adsterra container id — expected `container-<hash>` from Adsterra's snippet.",
+        );
       }
       data = { ...data, value: raw };
     }
@@ -207,8 +202,7 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
     if (data.key === "ad_script_id") {
       const raw = typeof data.value === "string" ? data.value.trim() : "";
       if (raw.length > 0) {
-        const isPlaceholder =
-          raw.startsWith("REPLACE_") || /^(your|paste|xxx+|abc123)/i.test(raw);
+        const isPlaceholder = raw.startsWith("REPLACE_") || /^(your|paste|xxx+|abc123)/i.test(raw);
         const isFormatOk = /^[A-Za-z0-9_-]{4,64}$/.test(raw);
         if (isPlaceholder || !isFormatOk) {
           throw new Error(
@@ -219,16 +213,12 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
       data = { ...data, value: raw };
     }
 
-
-
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("play_page_config")
-      .upsert({
-        key: data.key,
-        value: data.value as never,
-        updated_at: new Date().toISOString(),
-      });
+    const { error } = await supabaseAdmin.from("play_page_config").upsert({
+      key: data.key,
+      value: data.value as never,
+      updated_at: new Date().toISOString(),
+    });
     if (error) throw new Error(error.message);
     await recordAdminAudit({
       actorId: userId,
@@ -249,9 +239,7 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
  */
 export const saveAdsterraSnippet = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    z.object({ snippet: z.string().max(4000) }).parse(input),
-  )
+  .inputValidator((input: unknown) => z.object({ snippet: z.string().max(4000) }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertPlayPageAdmin(supabase, userId);
@@ -279,8 +267,6 @@ export const saveAdsterraSnippet = createServerFn({ method: "POST" })
     return { ok: true as const, ...parsed };
   });
 
-
-
 /** Admin: update a sponsor's /play-page visibility and order. */
 export const updateSponsorPlayPage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -301,10 +287,7 @@ export const updateSponsorPlayPage = createServerFn({ method: "POST" })
     if (data.play_page_order !== undefined) patch.play_page_order = data.play_page_order;
     if (Object.keys(patch).length === 0) return { ok: true as const };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("sponsors")
-      .update(patch)
-      .eq("id", data.id);
+    const { error } = await supabaseAdmin.from("sponsors").update(patch).eq("id", data.id);
     if (error) throw new Error(error.message);
     await recordAdminAudit({
       actorId: userId,
@@ -316,4 +299,3 @@ export const updateSponsorPlayPage = createServerFn({ method: "POST" })
     }).catch(() => {});
     return { ok: true as const };
   });
-

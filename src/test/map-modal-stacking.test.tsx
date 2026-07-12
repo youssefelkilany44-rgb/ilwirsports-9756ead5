@@ -28,12 +28,8 @@ describe("Map ↔ modal stacking & pointer-event guard", () => {
   });
 
   it("disables map pointer/touch events globally while a modal is open", () => {
-    expect(css).toMatch(
-      /body\.modal-open\s+\.leaflet-container\s*{[^}]*pointer-events:\s*none/,
-    );
-    expect(css).toMatch(
-      /body\.modal-open\s+\.leaflet-container\s*{[^}]*touch-action:\s*none/,
-    );
+    expect(css).toMatch(/body\.modal-open\s+\.leaflet-container\s*{[^}]*pointer-events:\s*none/);
+    expect(css).toMatch(/body\.modal-open\s+\.leaflet-container\s*{[^}]*touch-action:\s*none/);
   });
 
   it("PremiumSheet renders above Leaflet's max pane z-index (700)", () => {
@@ -49,10 +45,16 @@ describe("Map ↔ modal stacking & pointer-event guard", () => {
 
   it("toggles body.modal-open while open and clears it on close", () => {
     const { rerender, unmount } = render(
-      <PremiumSheet open onClose={() => {}}>x</PremiumSheet>,
+      <PremiumSheet open onClose={() => {}}>
+        x
+      </PremiumSheet>,
     );
     expect(document.body.classList.contains("modal-open")).toBe(true);
-    rerender(<PremiumSheet open={false} onClose={() => {}}>x</PremiumSheet>);
+    rerender(
+      <PremiumSheet open={false} onClose={() => {}}>
+        x
+      </PremiumSheet>,
+    );
     expect(document.body.classList.contains("modal-open")).toBe(false);
     unmount();
   });
@@ -60,15 +62,23 @@ describe("Map ↔ modal stacking & pointer-event guard", () => {
   it("ref-counts nested sheets so the guard only lifts after the last one closes", () => {
     const { rerender, unmount } = render(
       <>
-        <PremiumSheet open onClose={() => {}}>a</PremiumSheet>
-        <PremiumSheet open onClose={() => {}}>b</PremiumSheet>
+        <PremiumSheet open onClose={() => {}}>
+          a
+        </PremiumSheet>
+        <PremiumSheet open onClose={() => {}}>
+          b
+        </PremiumSheet>
       </>,
     );
     expect(document.body.classList.contains("modal-open")).toBe(true);
     rerender(
       <>
-        <PremiumSheet open onClose={() => {}}>a</PremiumSheet>
-        <PremiumSheet open={false} onClose={() => {}}>b</PremiumSheet>
+        <PremiumSheet open onClose={() => {}}>
+          a
+        </PremiumSheet>
+        <PremiumSheet open={false} onClose={() => {}}>
+          b
+        </PremiumSheet>
       </>,
     );
     // One sheet still open => guard must remain on.

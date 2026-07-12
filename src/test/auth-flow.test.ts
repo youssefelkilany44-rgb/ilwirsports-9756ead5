@@ -150,9 +150,7 @@ describe("401 / 403 auth flow", () => {
       caught = e;
     }
     expect(onToast).toHaveBeenCalledWith("Please sign in to continue.");
-    expect(onToast).not.toHaveBeenCalledWith(
-      expect.stringMatching(/action failed/i),
-    );
+    expect(onToast).not.toHaveBeenCalledWith(expect.stringMatching(/action failed/i));
     expect((caught as HttpError).status).toBe(401);
     // App layer (e.g. mutation onError or route guard) can still redirect to /login
     expect(authGuard(caught, "/cart")).toMatchObject({ redirectTo: "/login" });

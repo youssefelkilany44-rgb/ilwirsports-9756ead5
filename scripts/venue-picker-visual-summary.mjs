@@ -63,7 +63,7 @@ function summarize() {
             if (isSnap) snapshotFailed++;
             if (ratio > worstRatio) worstRatio = ratio;
             lines.push(
-              `- \`${spec.title}\` — ${isSnap ? `pixel ratio ${ratio || "?"}` : (err.split("\n")[0] || "failed")}`,
+              `- \`${spec.title}\` — ${isSnap ? `pixel ratio ${ratio || "?"}` : err.split("\n")[0] || "failed"}`,
             );
           }
         }
@@ -87,7 +87,9 @@ const md = [
     ? `- Verdict: **FAIL — embedded-map regression suspected**`
     : `- Verdict: within tolerance`,
   ``,
-  ...(lines.length ? [`<details><summary>Failures</summary>\n\n${lines.join("\n")}\n\n</details>`] : []),
+  ...(lines.length
+    ? [`<details><summary>Failures</summary>\n\n${lines.join("\n")}\n\n</details>`]
+    : []),
   ``,
   `[Open Playwright run](${runUrl()})`,
 ].join("\n");

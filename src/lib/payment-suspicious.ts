@@ -14,18 +14,9 @@ export function isSuspicious(
   hashCounts?: Map<string, number>,
 ): boolean {
   if (row.method === "upload" && !row.receipt_url) return true;
-  if (
-    sessionFee != null &&
-    row.amount_cents != null &&
-    row.amount_cents !== sessionFee
-  )
+  if (sessionFee != null && row.amount_cents != null && row.amount_cents !== sessionFee)
     return true;
-  if (
-    row.receipt_hash &&
-    hashCounts &&
-    (hashCounts.get(row.receipt_hash) ?? 0) > 1
-  )
-    return true;
+  if (row.receipt_hash && hashCounts && (hashCounts.get(row.receipt_hash) ?? 0) > 1) return true;
   if (row.receipt_flags?.suspicious) return true;
   return false;
 }

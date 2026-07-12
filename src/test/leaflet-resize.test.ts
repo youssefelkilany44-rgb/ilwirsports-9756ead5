@@ -10,18 +10,18 @@
  *    initial post-mount kick, then unsubscribes on cleanup
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import {
-  attachResizeListeners,
-  createInvalidator,
-  installModalLock,
-} from "@/lib/leaflet-resize";
+import { attachResizeListeners, createInvalidator, installModalLock } from "@/lib/leaflet-resize";
 
 type FakeHandler = { enabled: boolean; enable: () => void; disable: () => void };
 function mkHandler(): FakeHandler {
   const h: FakeHandler = {
     enabled: true,
-    enable: () => { h.enabled = true; },
-    disable: () => { h.enabled = false; },
+    enable: () => {
+      h.enabled = true;
+    },
+    disable: () => {
+      h.enabled = false;
+    },
   };
   return h;
 }
@@ -61,7 +61,10 @@ describe("createInvalidator", () => {
     const container = document.createElement("div");
     const map = fakeMap(container);
     const inv = createInvalidator(() => map as never);
-    inv(); inv(); inv(); inv();
+    inv();
+    inv();
+    inv();
+    inv();
     expect(map.invalidateSize).not.toHaveBeenCalled();
     // Drive rAF (jsdom shims rAF as setTimeout(0))
     await vi.advanceTimersByTimeAsync(20);
@@ -137,8 +140,12 @@ describe("installModalLock", () => {
 });
 
 describe("attachResizeListeners", () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it("invokes invalidate on the post-mount kick and on window resize, then stops after cleanup", () => {
     const el = document.createElement("div");

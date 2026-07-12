@@ -28,13 +28,11 @@ function PdpCheckPage() {
   return (
     <div className="mx-auto max-w-7xl p-4 sm:p-6">
       <header className="mb-4">
-        <h1 className="font-display text-2xl text-pearl">
-          Mobile PDP layout checklist
-        </h1>
+        <h1 className="font-display text-2xl text-pearl">Mobile PDP layout checklist</h1>
         <p className="mt-1 text-sm text-emerald-200/70">
-          Preview the live public product page at the four most common phone
-          widths. Scroll each frame end-to-end and verify reviews, FAQ, and
-          trust badges never clip, overlap, or cause horizontal scroll.
+          Preview the live public product page at the four most common phone widths. Scroll each
+          frame end-to-end and verify reviews, FAQ, and trust badges never clip, overlap, or cause
+          horizontal scroll.
         </p>
       </header>
 
@@ -95,7 +93,11 @@ function PdpFrame({ width, slug }: { width: number; slug: string }) {
   const inspect = () => {
     try {
       const doc = ref.current?.contentDocument;
-      if (!doc) { setStatus("fail"); setIssues(["Preview blocked — open in a new tab"]); return; }
+      if (!doc) {
+        setStatus("fail");
+        setIssues(["Preview blocked — open in a new tab"]);
+        return;
+      }
       const problems: string[] = [];
       const scrollW = doc.documentElement.scrollWidth;
       if (scrollW > width + 1) problems.push(`Horizontal scroll: ${scrollW}px > ${width}px`);
@@ -132,7 +134,14 @@ function PdpFrame({ width, slug }: { width: number; slug: string }) {
               <AlertTriangle className="h-3 w-3" /> Fail
             </span>
           )}
-          <a href={`/product/${slug}`} target="_blank" rel="noreferrer" className="text-emerald-300 hover:underline">Open ↗</a>
+          <a
+            href={`/product/${slug}`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-emerald-300 hover:underline"
+          >
+            Open ↗
+          </a>
         </div>
       </div>
       <div className="overflow-hidden rounded-xl bg-black">
@@ -141,12 +150,20 @@ function PdpFrame({ width, slug }: { width: number; slug: string }) {
           title={`PDP ${width}px`}
           src={`/product/${slug}`}
           onLoad={inspect}
-          style={{ width: `${width}px`, height: "780px", border: "0", display: "block", margin: "0 auto" }}
+          style={{
+            width: `${width}px`,
+            height: "780px",
+            border: "0",
+            display: "block",
+            margin: "0 auto",
+          }}
         />
       </div>
       {issues.length > 0 && (
         <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11px] text-amber-100">
-          {issues.map((i, k) => <li key={k}>{i}</li>)}
+          {issues.map((i, k) => (
+            <li key={k}>{i}</li>
+          ))}
         </ul>
       )}
     </div>

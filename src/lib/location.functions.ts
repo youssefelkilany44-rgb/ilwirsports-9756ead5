@@ -30,7 +30,10 @@ export const resolveLocationFn = createServerFn({ method: "GET" }).handler(async
 const SetRegionInput = z.object({
   country: z.string().regex(/^[A-Z]{2}$/),
   city: z.string().min(1).max(80).nullable().optional(),
-  currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
 });
 
 export const setRegionFn = createServerFn({ method: "POST" })
@@ -123,7 +126,13 @@ export const listCountriesFn = createServerFn({ method: "GET" }).handler(async (
   const { createClient } = await import("@supabase/supabase-js");
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  type CountryRow = { country: string; name: string; currency: string; default_city: string | null; top_sports: string[] | null };
+  type CountryRow = {
+    country: string;
+    name: string;
+    currency: string;
+    default_city: string | null;
+    top_sports: string[] | null;
+  };
   if (!url || !key) {
     console.error("[listCountriesFn] Missing SUPABASE_URL or PUBLISHABLE_KEY env");
     return { countries: [] as CountryRow[] };
@@ -146,7 +155,9 @@ export const listCountriesFn = createServerFn({ method: "GET" }).handler(async (
       const req = getRequest();
       const auth = req?.headers?.get("authorization") ?? "";
       userCtx = auth.startsWith("Bearer ") ? `bearer:${auth.slice(7, 15)}…` : "anon";
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
     console.error(
       `[listCountriesFn] REGRESSION: zero countries returned via publishable key — check anon GRANT and RLS on country_sports (keyTail=…${keyTail}, user=${userCtx}, errCode=${error?.code ?? "none"})`,
     );

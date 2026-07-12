@@ -1,15 +1,10 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { Bell, Mail, Ticket, Loader2, Download, Search } from "lucide-react";
-import {
-  getAdminUserEngagement,
-  adminUserAction,
-} from "@/lib/admin-user-engagement.functions";
+import { getAdminUserEngagement, adminUserAction } from "@/lib/admin-user-engagement.functions";
 
 type Tier = "VIP" | "Active" | "Churning" | "New" | "Dormant";
 type Channel = "push" | "email" | "discount";
@@ -78,18 +73,15 @@ export function UsersEngagementAnalytics() {
         vars.channel === "discount"
           ? "Issuing discount…"
           : vars.channel === "email"
-          ? "Sending email…"
-          : "Sending push…",
+            ? "Sending email…"
+            : "Sending push…",
       );
       try {
         const res: any = await actionFn({ data: vars });
         if (vars.channel === "discount" && res?.code) {
           toast.success(`Discount ${res.code} issued`, { id: tId });
         } else {
-          toast.success(
-            vars.channel === "email" ? "Email queued" : "Push queued",
-            { id: tId },
-          );
+          toast.success(vars.channel === "email" ? "Email queued" : "Push queued", { id: tId });
         }
         return res;
       } catch (e: any) {
@@ -119,8 +111,7 @@ export function UsersEngagementAnalytics() {
     if (pendingKeys.has(key)) return;
     action.mutate({ userId, channel });
   };
-  const isPending = (userId: string, channel: Channel) =>
-    pendingKeys.has(`${userId}:${channel}`);
+  const isPending = (userId: string, channel: Channel) => pendingKeys.has(`${userId}:${channel}`);
 
   // --- Filters / search / pagination state for the full user list ---
   const [tierFilter, setTierFilter] = useState<"All" | Tier>("All");
@@ -164,9 +155,7 @@ export function UsersEngagementAnalytics() {
 
   // ----- CSV exports -----
   const exportPainPoints = () => {
-    const rows: (string | number)[][] = [
-      ["section", "user_id", "name"],
-    ];
+    const rows: (string | number)[][] = [["section", "user_id", "name"]];
     const push = (section: string, users: { id: string; name: string }[]) => {
       for (const u of users) rows.push([section, u.id, u.name]);
     };
@@ -177,14 +166,18 @@ export function UsersEngagementAnalytics() {
     downloadCsv(`pain-points-${Date.now()}.csv`, rows);
   };
 
-  const exportUserList = (
-    title: string,
-    rows: UserRow[],
-  ) => {
+  const exportUserList = (title: string, rows: UserRow[]) => {
     const csvRows: (string | number | null)[][] = [
       ["id", "name", "tier", "score", "sessions", "no_show", "late_cancel", "last_active"],
       ...rows.map((u) => [
-        u.id, u.name, u.tier, u.score, u.sessionsCount, u.noShow, u.lateCancel, u.lastActive,
+        u.id,
+        u.name,
+        u.tier,
+        u.score,
+        u.sessionsCount,
+        u.noShow,
+        u.lateCancel,
+        u.lastActive,
       ]),
     ];
     downloadCsv(`${title}-${Date.now()}.csv`, csvRows);
@@ -200,7 +193,10 @@ export function UsersEngagementAnalytics() {
             <button
               key={t}
               type="button"
-              onClick={() => { setTierFilter(t); setPage(1); }}
+              onClick={() => {
+                setTierFilter(t);
+                setPage(1);
+              }}
               className={`rounded-xl border p-4 text-left transition hover:opacity-90 ${TIER_STYLES[t]}`}
             >
               <div className="text-[10px] uppercase tracking-wide opacity-70">{t}</div>
@@ -250,7 +246,14 @@ export function UsersEngagementAnalytics() {
               <CartesianGrid stroke="#064e3b" strokeDasharray="3 3" />
               <XAxis dataKey="bucket" stroke="#6ee7b7" fontSize={10} />
               <YAxis stroke="#6ee7b7" fontSize={10} />
-              <Tooltip contentStyle={{ background: "#02080a", border: "1px solid #064e3b", borderRadius: 8, color: "#d1fae5" }} />
+              <Tooltip
+                contentStyle={{
+                  background: "#02080a",
+                  border: "1px solid #064e3b",
+                  borderRadius: 8,
+                  color: "#d1fae5",
+                }}
+              />
               <Bar dataKey="count" fill="#10b981" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -270,10 +273,34 @@ export function UsersEngagementAnalytics() {
           </button>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
-          <PainPoint title="Browsed but never booked" total={data.painPoints.browsedNeverBooked.total} users={data.painPoints.browsedNeverBooked.users} onAction={fire} isPending={isPending} />
-          <PainPoint title="No-show after joining" total={data.painPoints.noShow.total} users={data.painPoints.noShow.users} onAction={fire} isPending={isPending} />
-          <PainPoint title="One-session-only users" total={data.painPoints.oneSessionOnly.total} users={data.painPoints.oneSessionOnly.users} onAction={fire} isPending={isPending} />
-          <PainPoint title="Payment abandoned at checkout" total={data.painPoints.paymentAbandoned.total} users={data.painPoints.paymentAbandoned.users} onAction={fire} isPending={isPending} />
+          <PainPoint
+            title="Browsed but never booked"
+            total={data.painPoints.browsedNeverBooked.total}
+            users={data.painPoints.browsedNeverBooked.users}
+            onAction={fire}
+            isPending={isPending}
+          />
+          <PainPoint
+            title="No-show after joining"
+            total={data.painPoints.noShow.total}
+            users={data.painPoints.noShow.users}
+            onAction={fire}
+            isPending={isPending}
+          />
+          <PainPoint
+            title="One-session-only users"
+            total={data.painPoints.oneSessionOnly.total}
+            users={data.painPoints.oneSessionOnly.users}
+            onAction={fire}
+            isPending={isPending}
+          />
+          <PainPoint
+            title="Payment abandoned at checkout"
+            total={data.painPoints.paymentAbandoned.total}
+            users={data.painPoints.paymentAbandoned.users}
+            onAction={fire}
+            isPending={isPending}
+          />
         </div>
       </section>
 
@@ -317,14 +344,20 @@ export function UsersEngagementAnalytics() {
             <input
               type="search"
               value={query}
-              onChange={(e) => { setQuery(e.target.value); setPage(1); }}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search name or id…"
               className="w-full rounded-md border border-emerald-900/50 bg-black/40 py-1.5 pl-7 pr-2 text-xs text-emerald-50 placeholder:text-emerald-200/40"
             />
           </label>
           <select
             value={tierFilter}
-            onChange={(e) => { setTierFilter(e.target.value as any); setPage(1); }}
+            onChange={(e) => {
+              setTierFilter(e.target.value as any);
+              setPage(1);
+            }}
             className="rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
           >
             <option value="All">All tiers</option>
@@ -336,14 +369,26 @@ export function UsersEngagementAnalytics() {
           </select>
           <div className="flex items-center gap-1 text-xs text-emerald-100">
             <input
-              type="number" min={0} max={100} value={minScore}
-              onChange={(e) => { setMinScore(Number(e.target.value) || 0); setPage(1); }}
+              type="number"
+              min={0}
+              max={100}
+              value={minScore}
+              onChange={(e) => {
+                setMinScore(Number(e.target.value) || 0);
+                setPage(1);
+              }}
               className="w-14 rounded-md border border-emerald-900/50 bg-black/40 px-1 py-1 text-right"
             />
             <span className="text-emerald-200/60">–</span>
             <input
-              type="number" min={0} max={100} value={maxScore}
-              onChange={(e) => { setMaxScore(Number(e.target.value) || 0); setPage(1); }}
+              type="number"
+              min={0}
+              max={100}
+              value={maxScore}
+              onChange={(e) => {
+                setMaxScore(Number(e.target.value) || 0);
+                setPage(1);
+              }}
               className="w-14 rounded-md border border-emerald-900/50 bg-black/40 px-1 py-1 text-right"
             />
             <span className="ml-1 text-emerald-200/60">score</span>
@@ -352,22 +397,21 @@ export function UsersEngagementAnalytics() {
             <input
               type="checkbox"
               checked={atRiskOnly}
-              onChange={(e) => { setAtRiskOnly(e.target.checked); setPage(1); }}
+              onChange={(e) => {
+                setAtRiskOnly(e.target.checked);
+                setPage(1);
+              }}
             />
             At-risk only
           </label>
         </div>
 
-        <UserTable
-          title=""
-          rows={paged}
-          onAction={fire}
-          isPending={isPending}
-          showSuggestions
-        />
+        <UserTable title="" rows={paged} onAction={fire} isPending={isPending} showSuggestions />
 
         <div className="mt-3 flex items-center justify-between text-xs text-emerald-200/70">
-          <span>Page {pageSafe} of {totalPages}</span>
+          <span>
+            Page {pageSafe} of {totalPages}
+          </span>
           <div className="flex gap-1">
             <button
               type="button"
@@ -393,7 +437,11 @@ export function UsersEngagementAnalytics() {
 }
 
 function PainPoint({
-  title, total, users, onAction, isPending,
+  title,
+  total,
+  users,
+  onAction,
+  isPending,
 }: {
   title: string;
   total: number;
@@ -413,9 +461,24 @@ function PainPoint({
           <li key={u.id} className="flex items-center justify-between py-2 text-xs">
             <span className="truncate text-emerald-100">{u.name}</span>
             <div className="flex shrink-0 gap-1">
-              <ActionBtn icon={Bell} label="Push" pending={isPending(u.id, "push")} onClick={() => onAction(u.id, "push")} />
-              <ActionBtn icon={Mail} label="Email" pending={isPending(u.id, "email")} onClick={() => onAction(u.id, "email")} />
-              <ActionBtn icon={Ticket} label="Discount" pending={isPending(u.id, "discount")} onClick={() => onAction(u.id, "discount")} />
+              <ActionBtn
+                icon={Bell}
+                label="Push"
+                pending={isPending(u.id, "push")}
+                onClick={() => onAction(u.id, "push")}
+              />
+              <ActionBtn
+                icon={Mail}
+                label="Email"
+                pending={isPending(u.id, "email")}
+                onClick={() => onAction(u.id, "email")}
+              />
+              <ActionBtn
+                icon={Ticket}
+                label="Discount"
+                pending={isPending(u.id, "discount")}
+                onClick={() => onAction(u.id, "discount")}
+              />
             </div>
           </li>
         ))}
@@ -425,7 +488,12 @@ function PainPoint({
 }
 
 function UserTable({
-  title, rows, onAction, isPending, showSuggestions, onExport,
+  title,
+  rows,
+  onAction,
+  isPending,
+  showSuggestions,
+  onExport,
 }: {
   title: string;
   rows: any[];
@@ -438,7 +506,9 @@ function UserTable({
     <section>
       {(title || onExport) && (
         <div className="mb-3 flex items-center justify-between">
-          {title && <h2 className="text-xs uppercase tracking-[0.2em] text-emerald-200/60">{title}</h2>}
+          {title && (
+            <h2 className="text-xs uppercase tracking-[0.2em] text-emerald-200/60">{title}</h2>
+          )}
           {onExport && (
             <button
               type="button"
@@ -465,13 +535,24 @@ function UserTable({
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={showSuggestions ? 7 : 6} className="px-3 py-6 text-center text-emerald-200/40">No users.</td></tr>
+              <tr>
+                <td
+                  colSpan={showSuggestions ? 7 : 6}
+                  className="px-3 py-6 text-center text-emerald-200/40"
+                >
+                  No users.
+                </td>
+              </tr>
             )}
             {rows.map((u) => (
               <tr key={u.id} className="border-t border-emerald-900/30">
                 <td className="px-3 py-2 text-emerald-50">{u.name}</td>
                 <td className="px-3 py-2">
-                  <span className={`rounded-full border px-2 py-0.5 text-[10px] ${TIER_STYLES[u.tier as Tier]}`}>{u.tier}</span>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] ${TIER_STYLES[u.tier as Tier]}`}
+                  >
+                    {u.tier}
+                  </span>
                 </td>
                 <td className="px-3 py-2 text-right font-mono text-emerald-100">{u.score}</td>
                 <td className="px-3 py-2 text-right text-emerald-100">{u.sessionsCount}</td>
@@ -483,9 +564,24 @@ function UserTable({
                 )}
                 <td className="px-3 py-2">
                   <div className="flex justify-end gap-1">
-                    <ActionBtn icon={Bell} label="Push" pending={isPending(u.id, "push")} onClick={() => onAction(u.id, "push")} />
-                    <ActionBtn icon={Mail} label="Email" pending={isPending(u.id, "email")} onClick={() => onAction(u.id, "email")} />
-                    <ActionBtn icon={Ticket} label="Discount" pending={isPending(u.id, "discount")} onClick={() => onAction(u.id, "discount")} />
+                    <ActionBtn
+                      icon={Bell}
+                      label="Push"
+                      pending={isPending(u.id, "push")}
+                      onClick={() => onAction(u.id, "push")}
+                    />
+                    <ActionBtn
+                      icon={Mail}
+                      label="Email"
+                      pending={isPending(u.id, "email")}
+                      onClick={() => onAction(u.id, "email")}
+                    />
+                    <ActionBtn
+                      icon={Ticket}
+                      label="Discount"
+                      pending={isPending(u.id, "discount")}
+                      onClick={() => onAction(u.id, "discount")}
+                    />
                   </div>
                 </td>
               </tr>
@@ -498,8 +594,16 @@ function UserTable({
 }
 
 function ActionBtn({
-  icon: Icon, label, onClick, pending,
-}: { icon: any; label: string; onClick: () => void; pending?: boolean }) {
+  icon: Icon,
+  label,
+  onClick,
+  pending,
+}: {
+  icon: any;
+  label: string;
+  onClick: () => void;
+  pending?: boolean;
+}) {
   return (
     <button
       onClick={onClick}

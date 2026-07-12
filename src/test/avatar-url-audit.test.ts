@@ -37,15 +37,15 @@ import { execSync } from "node:child_process";
 
 const KNOWN_EXCEPTIONS = [
   "src/test/profile-cache-and-rendering.test.tsx", // (a) test fixture
-  "src/routes/u.$handle.tsx",                       // (b) club crest (c.avatar_url)
-  "src/components/identity/PlayerQuickSheet.tsx",   // (b) club crest (c.avatar_url)
-  "src/routes/_tabs.profile.tsx",                   // (c) owner's big square avatar
-  "src/routes/settings.account.tsx",                // (d) shadcn AvatarImage
-  "src/routes/sessions.map.tsx",                    // (e) Leaflet marker HTML string
-  "src/components/sessions/SessionWrapupCard.tsx",  // (e) stylized wrap-up composition
-  "src/routes/admin.index.tsx",                     // (d) shadcn Avatar chip
-  "src/test/avatar-url-audit.test.ts",              // this audit script
-  "src/test/player-avatar-rings.test.tsx",          // ring snapshot suite
+  "src/routes/u.$handle.tsx", // (b) club crest (c.avatar_url)
+  "src/components/identity/PlayerQuickSheet.tsx", // (b) club crest (c.avatar_url)
+  "src/routes/_tabs.profile.tsx", // (c) owner's big square avatar
+  "src/routes/settings.account.tsx", // (d) shadcn AvatarImage
+  "src/routes/sessions.map.tsx", // (e) Leaflet marker HTML string
+  "src/components/sessions/SessionWrapupCard.tsx", // (e) stylized wrap-up composition
+  "src/routes/admin.index.tsx", // (d) shadcn Avatar chip
+  "src/test/avatar-url-audit.test.ts", // this audit script
+  "src/test/player-avatar-rings.test.tsx", // ring snapshot suite
 ];
 
 describe("Raw avatar_url render audit", () => {

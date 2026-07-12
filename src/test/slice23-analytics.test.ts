@@ -4,11 +4,7 @@
  * Tests target the analytics buffer directly — they don't render the route.
  */
 import { describe, it, expect, beforeEach } from "vitest";
-import {
-  track,
-  getLastEvent,
-  __resetAnalyticsBufferForTests,
-} from "@/lib/analytics";
+import { track, getLastEvent, __resetAnalyticsBufferForTests } from "@/lib/analytics";
 
 beforeEach(() => __resetAnalyticsBufferForTests());
 

@@ -17,8 +17,13 @@ const base = process.argv[2] ?? "http://localhost:8080";
 const EXPECTED = 180;
 const REQUIRED_HREFLANG = ["en-GB", "en", "x-default"];
 
-function fail(msg) { console.error(`✗ ${msg}`); process.exitCode = 1; }
-function ok(msg)   { console.log(`✓ ${msg}`); }
+function fail(msg) {
+  console.error(`✗ ${msg}`);
+  process.exitCode = 1;
+}
+function ok(msg) {
+  console.log(`✓ ${msg}`);
+}
 
 async function get(path, accept = "*/*") {
   const r = await fetch(`${base}${path}`, { headers: { accept } });
@@ -38,15 +43,20 @@ const urlBlocks = uk.body.split("<url>").slice(1);
 let missing = 0;
 for (const block of urlBlocks) {
   for (const lang of REQUIRED_HREFLANG) {
-    if (!new RegExp(`hreflang="${lang}"`).test(block)) { missing++; break; }
+    if (!new RegExp(`hreflang="${lang}"`).test(block)) {
+      missing++;
+      break;
+    }
   }
 }
-if (missing) fail(`${missing}/${urlBlocks.length} <url> blocks missing required hreflang alternates`);
+if (missing)
+  fail(`${missing}/${urlBlocks.length} <url> blocks missing required hreflang alternates`);
 else ok(`hreflang alternates valid on all ${urlBlocks.length} URLs`);
 
 // Index references the UK child sitemap
 const idx = await get("/sitemap.xml", "application/xml");
-if (!idx.body.includes("sitemap-uk.xml")) fail("sitemap.xml index does not reference sitemap-uk.xml");
+if (!idx.body.includes("sitemap-uk.xml"))
+  fail("sitemap.xml index does not reference sitemap-uk.xml");
 else ok("sitemap index references sitemap-uk.xml");
 
 // Sampled OG image
@@ -54,5 +64,8 @@ const og = await get("/og/futsal-london");
 if (og.status !== 200 || !og.ct.includes("svg")) fail(`/og/futsal-london → ${og.status} ${og.ct}`);
 else ok(`/og/futsal-london → ${og.ct}`);
 
-if (process.exitCode) { console.error("\nUK SEO regression FAILED"); }
-else { console.log("\nUK SEO regression OK"); }
+if (process.exitCode) {
+  console.error("\nUK SEO regression FAILED");
+} else {
+  console.log("\nUK SEO regression OK");
+}

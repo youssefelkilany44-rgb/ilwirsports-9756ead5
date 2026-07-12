@@ -35,7 +35,11 @@ export type PrayerAuthority =
   | { kind: "calculated"; method: PrayerMethod };
 
 export type CanonicalTimings = {
-  Fajr: string; Dhuhr: string; Asr: string; Maghrib: string; Isha: string;
+  Fajr: string;
+  Dhuhr: string;
+  Asr: string;
+  Maghrib: string;
+  Isha: string;
 };
 
 export type CanonicalPrayerResult = {
@@ -51,7 +55,6 @@ export type CanonicalPrayerResult = {
    * "Estimated — official time temporarily unavailable". */
   estimated?: boolean;
 };
-
 
 const HHmm = (v: unknown): string | null => {
   if (typeof v !== "string") return null;
@@ -95,8 +98,11 @@ async function tryJakim(zoneCode: string, targetKl: string, signal?: AbortSignal
   const row = rows.find((r) => parseJakimRowDate(r?.date) === targetKl);
   if (!row) return null;
   const t: CanonicalTimings | null = (() => {
-    const f = HHmm(row.fajr), d = HHmm(row.dhuhr), a = HHmm(row.asr),
-          m = HHmm(row.maghrib), i = HHmm(row.isha);
+    const f = HHmm(row.fajr),
+      d = HHmm(row.dhuhr),
+      a = HHmm(row.asr),
+      m = HHmm(row.maghrib),
+      i = HHmm(row.isha);
     if (!f || !d || !a || !m || !i) return null;
     return { Fajr: f, Dhuhr: d, Asr: a, Maghrib: m, Isha: i };
   })();
@@ -109,10 +115,15 @@ async function tryMuis(targetSg: string, signal?: AbortSignal) {
   const j = await fetchJson(url, signal);
   const row = Array.isArray(j) ? j[0] : (j?.data ?? j);
   if (!row || typeof row !== "object") return null;
-  const g = (keys: string[]) => { for (const k of keys) if (row[k] != null) return row[k]; return null; };
-  const f = HHmm(g(["Subuh", "Fajr"])), dh = HHmm(g(["Zohor", "Dhuhr"])),
-        a = HHmm(g(["Asar", "Asr"])), mg = HHmm(g(["Maghrib"])),
-        i = HHmm(g(["Isyak", "Isha"]));
+  const g = (keys: string[]) => {
+    for (const k of keys) if (row[k] != null) return row[k];
+    return null;
+  };
+  const f = HHmm(g(["Subuh", "Fajr"])),
+    dh = HHmm(g(["Zohor", "Dhuhr"])),
+    a = HHmm(g(["Asar", "Asr"])),
+    mg = HHmm(g(["Maghrib"])),
+    i = HHmm(g(["Isyak", "Isha"]));
   if (!f || !dh || !a || !mg || !i) return null;
   return { Fajr: f, Dhuhr: dh, Asr: a, Maghrib: mg, Isha: i };
 }
@@ -124,14 +135,21 @@ async function tryDiyanetMirror(districtId: string, targetTr: string, signal?: A
   const [ty, tm, td] = targetTr.split("-");
   const row = j.find((r: any) => r?.MiladiTarihKisa === `${td}.${tm}.${ty}`);
   if (!row) return null;
-  const f = HHmm(row.Imsak), d = HHmm(row.Ogle), a = HHmm(row.Ikindi),
-        m = HHmm(row.Aksam), i = HHmm(row.Yatsi);
+  const f = HHmm(row.Imsak),
+    d = HHmm(row.Ogle),
+    a = HHmm(row.Ikindi),
+    m = HHmm(row.Aksam),
+    i = HHmm(row.Yatsi);
   if (!f || !d || !a || !m || !i) return null;
   return { Fajr: f, Dhuhr: d, Asr: a, Maghrib: m, Isha: i };
 }
 
 async function tryAladhan(
-  lat: number, lng: number, ref: Date, method: PrayerMethod, signal?: AbortSignal,
+  lat: number,
+  lng: number,
+  ref: Date,
+  method: PrayerMethod,
+  signal?: AbortSignal,
 ): Promise<{ timings: CanonicalTimings; timezone: string | null; date: string } | null> {
   const yyyy = ref.getUTCFullYear();
   const mm = String(ref.getUTCMonth() + 1).padStart(2, "0");
@@ -190,9 +208,7 @@ export async function composeCanonicalTimings(input: {
   // show "Estimated — official time temporarily unavailable". Distinguishes
   // "zone unmapped" (no attempts planned — genuine calculated) from
   // "network failure" (official was attempted and failed).
-  const officialWasPlanned = plan.attempts.some(
-    (a) => a.kind === "jakim" || a.kind === "muis",
-  );
+  const officialWasPlanned = plan.attempts.some((a) => a.kind === "jakim" || a.kind === "muis");
   let officialAllFailed = officialWasPlanned;
 
   for (const attempt of plan.attempts) {
@@ -207,8 +223,14 @@ export async function composeCanonicalTimings(input: {
           if (t) {
             officialAllFailed = false;
             return {
-              timings: t, timezone: attempt.timezone, date: target,
-              authority: { kind: "official", label: "JAKIM e-Solat", sublabel: `zone ${attempt.zone.code}` },
+              timings: t,
+              timezone: attempt.timezone,
+              date: target,
+              authority: {
+                kind: "official",
+                label: "JAKIM e-Solat",
+                sublabel: `zone ${attempt.zone.code}`,
+              },
               fetchedAt: Date.now(),
             };
           }
@@ -219,7 +241,9 @@ export async function composeCanonicalTimings(input: {
           if (t) {
             officialAllFailed = false;
             return {
-              timings: t, timezone: attempt.timezone, date: target,
+              timings: t,
+              timezone: attempt.timezone,
+              date: target,
               authority: { kind: "official", label: "MUIS Singapore", sublabel: target },
               fetchedAt: Date.now(),
             };
@@ -228,11 +252,14 @@ export async function composeCanonicalTimings(input: {
         } else if (attempt.kind === "diyanet") {
           const target = localDateInTz(ref, attempt.timezone);
           const t = await tryDiyanetMirror(attempt.district.id, target, signal);
-          if (t) return {
-            timings: t, timezone: attempt.timezone, date: target,
-            authority: describeDiyanetAuthority(attempt.district),
-            fetchedAt: Date.now(),
-          };
+          if (t)
+            return {
+              timings: t,
+              timezone: attempt.timezone,
+              date: target,
+              authority: describeDiyanetAuthority(attempt.district),
+              fetchedAt: Date.now(),
+            };
           break;
         }
       } catch {
@@ -256,4 +283,3 @@ export async function composeCanonicalTimings(input: {
     ...(officialAllFailed ? { estimated: true } : {}),
   };
 }
-

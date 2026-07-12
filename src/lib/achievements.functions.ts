@@ -55,7 +55,10 @@ export async function detectAndUnlockAchievementsFor(
       await notifyUsers({
         userIds: [userId],
         category: "achievements",
-        title: newlyUnlocked.length === 1 ? `Badge unlocked 🏅` : `${newlyUnlocked.length} badges unlocked 🏅`,
+        title:
+          newlyUnlocked.length === 1
+            ? `Badge unlocked 🏅`
+            : `${newlyUnlocked.length} badges unlocked 🏅`,
         body: titles.slice(0, 3).join(" · "),
         url: "/rewards/achievements",
         source: "achievements.detection",
@@ -107,15 +110,15 @@ async function computeMetrics(supabase: any, userId: string) {
       .from("club_members")
       .select("club_id", { count: "exact", head: true })
       .eq("user_id", userId),
-    supabase
-      .from("clubs")
-      .select("id", { count: "exact", head: true })
-      .eq("owner_id", userId),
+    supabase.from("clubs").select("id", { count: "exact", head: true }).eq("owner_id", userId),
     supabase
       .from("share_referral_joins")
       .select("id", { count: "exact", head: true })
       .eq("sharer_user_id", userId)
-      .then((r: any) => r, () => ({ count: 0 })),
+      .then(
+        (r: any) => r,
+        () => ({ count: 0 }),
+      ),
     supabase
       .from("session_participants")
       .select("id", { count: "exact", head: true })
@@ -123,11 +126,7 @@ async function computeMetrics(supabase: any, userId: string) {
       .eq("status", "attended")
       .eq("venue_type_at_attended", "outdoor")
       .in("weather_tone_at_attended", ["medium", "high", "storm"]),
-    supabase
-      .from("prayer_logs")
-      .select("prayer_date")
-      .eq("user_id", userId)
-      .limit(2000),
+    supabase.from("prayer_logs").select("prayer_date").eq("user_id", userId).limit(2000),
     supabase
       .from("dua_bookmarks")
       .select("id", { count: "exact", head: true })
@@ -198,8 +197,7 @@ async function computeMetrics(supabase: any, userId: string) {
   const prayerDayCount = prayerDates.size;
   const duaBookmarks = (duaBookmarksRes as any)?.count ?? 0;
   const weeklyPlans = (weeklyPlansRes as any)?.count ?? 0;
-  const spiritualAthlete =
-    prayerDayCount >= 7 && duaBookmarks >= 1 && weeklyPlans >= 1 ? 1 : 0;
+  const spiritualAthlete = prayerDayCount >= 7 && duaBookmarks >= 1 && weeklyPlans >= 1 ? 1 : 0;
 
   return {
     attended,
@@ -263,9 +261,9 @@ function evaluateRules(m: Awaited<ReturnType<typeof computeMetrics>>): RuleResul
     r("weather_rain_or_shine", m.rainShine, 1),
     // Leaderboard rank badges (inverted — unlocked when bestXpRank <= N)
     r("rank_top_100", m.bestXpRank !== null && m.bestXpRank <= 100 ? 100 : 0, 100),
-    r("rank_top_10",  m.bestXpRank !== null && m.bestXpRank <= 10  ? 10  : 0, 10),
-    r("rank_top_3",   m.bestXpRank !== null && m.bestXpRank <= 3   ? 3   : 0, 3),
-    r("rank_top_1",   m.bestXpRank === 1 ? 1 : 0, 1),
+    r("rank_top_10", m.bestXpRank !== null && m.bestXpRank <= 10 ? 10 : 0, 10),
+    r("rank_top_3", m.bestXpRank !== null && m.bestXpRank <= 3 ? 3 : 0, 3),
+    r("rank_top_1", m.bestXpRank === 1 ? 1 : 0, 1),
   ];
 }
 
@@ -281,17 +279,12 @@ export const getMyAchievements = createServerFn({ method: "POST" })
     const [allRes, mineRes, balanceRes, ledgerRes, metrics] = await Promise.all([
       supabase
         .from("achievements")
-        .select("code, title, description, icon, category, threshold_amount, tier, is_hidden, rarity_pct, rarity_tier, rarity_count")
+        .select(
+          "code, title, description, icon, category, threshold_amount, tier, is_hidden, rarity_pct, rarity_tier, rarity_count",
+        )
         .order("category", { ascending: true }),
-      supabase
-        .from("user_achievements")
-        .select("code, unlocked_at, pinned")
-        .eq("user_id", userId),
-      supabase
-        .from("reward_points_balance")
-        .select("balance")
-        .eq("user_id", userId)
-        .maybeSingle(),
+      supabase.from("user_achievements").select("code, unlocked_at, pinned").eq("user_id", userId),
+      supabase.from("reward_points_balance").select("balance").eq("user_id", userId).maybeSingle(),
       supabase
         .from("reward_points_ledger")
         .select("id, delta, source, ref_type, created_at, metadata")
@@ -302,7 +295,10 @@ export const getMyAchievements = createServerFn({ method: "POST" })
     ]);
 
     const mineMap = new Map<string, { unlocked_at: string; pinned: boolean }>(
-      (mineRes.data ?? []).map((r: any) => [r.code, { unlocked_at: r.unlocked_at, pinned: !!r.pinned }]),
+      (mineRes.data ?? []).map((r: any) => [
+        r.code,
+        { unlocked_at: r.unlocked_at, pinned: !!r.pinned },
+      ]),
     );
 
     const rules = evaluateRules(metrics);
@@ -339,7 +335,10 @@ export const getMyAchievements = createServerFn({ method: "POST" })
         await notifyUsers({
           userIds: [userId],
           category: "achievements",
-          title: newlyUnlocked.length === 1 ? `Badge unlocked 🏅` : `${newlyUnlocked.length} badges unlocked 🏅`,
+          title:
+            newlyUnlocked.length === 1
+              ? `Badge unlocked 🏅`
+              : `${newlyUnlocked.length} badges unlocked 🏅`,
           body: titles.slice(0, 3).join(" · "),
           url: "/rewards/achievements",
           source: "achievements.detection",
@@ -394,7 +393,6 @@ export const setBadgePin = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
-
 
 /**
  * Per-user Deen-badge visibility on the public profile.

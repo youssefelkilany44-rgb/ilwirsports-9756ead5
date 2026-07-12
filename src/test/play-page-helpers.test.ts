@@ -32,10 +32,7 @@ describe("filterAndSortPlaySponsors", () => {
   });
 
   it("excludes inactive sponsors", () => {
-    const out = filterAndSortPlaySponsors([
-      s("a", 1, { active: false }),
-      s("b", 2),
-    ]);
+    const out = filterAndSortPlaySponsors([s("a", 1, { active: false }), s("b", 2)]);
     expect(out.map((x) => x.id)).toEqual(["b"]);
   });
 
@@ -50,10 +47,7 @@ describe("filterAndSortPlaySponsors", () => {
   });
 
   it("treats NaN/missing order as last (999)", () => {
-    const out = filterAndSortPlaySponsors([
-      s("a", Number.NaN as unknown as number),
-      s("b", 1),
-    ]);
+    const out = filterAndSortPlaySponsors([s("a", Number.NaN as unknown as number), s("b", 1)]);
     expect(out.map((x) => x.id)).toEqual(["b", "a"]);
   });
 });
@@ -78,13 +72,10 @@ describe("parsePlayPageConfig", () => {
   });
 
   it("enables ad only when ad_enabled is truthy AND ad_script_id is valid", () => {
-    expect(
-      parsePlayPageConfig({ ad_enabled: true, ad_script_id: "abc123" }).adEnabled,
-    ).toBe(true);
-    expect(
-      parsePlayPageConfig({ ad_enabled: "true", ad_script_id: "abc-123_xy" })
-        .adEnabled,
-    ).toBe(true);
+    expect(parsePlayPageConfig({ ad_enabled: true, ad_script_id: "abc123" }).adEnabled).toBe(true);
+    expect(parsePlayPageConfig({ ad_enabled: "true", ad_script_id: "abc-123_xy" }).adEnabled).toBe(
+      true,
+    );
   });
 
   it("disables ad when script id missing, empty, or malformed", () => {
@@ -92,15 +83,15 @@ describe("parsePlayPageConfig", () => {
     expect(parsePlayPageConfig({ ad_enabled: true, ad_script_id: "" }).adEnabled).toBe(false);
     expect(parsePlayPageConfig({ ad_enabled: true, ad_script_id: "   " }).adEnabled).toBe(false);
     expect(parsePlayPageConfig({ ad_enabled: true, ad_script_id: "ab" }).adEnabled).toBe(false);
-    expect(
-      parsePlayPageConfig({ ad_enabled: true, ad_script_id: "bad id!" }).adEnabled,
-    ).toBe(false);
+    expect(parsePlayPageConfig({ ad_enabled: true, ad_script_id: "bad id!" }).adEnabled).toBe(
+      false,
+    );
   });
 
   it("disables ad when ad_enabled is false even with valid id", () => {
-    expect(
-      parsePlayPageConfig({ ad_enabled: false, ad_script_id: "abc123" }).adEnabled,
-    ).toBe(false);
+    expect(parsePlayPageConfig({ ad_enabled: false, ad_script_id: "abc123" }).adEnabled).toBe(
+      false,
+    );
   });
 
   it("clamps ad_position to >= 1 and floors floats; defaults garbage to 1", () => {

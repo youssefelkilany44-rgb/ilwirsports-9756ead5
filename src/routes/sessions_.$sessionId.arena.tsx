@@ -13,17 +13,49 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2, ListChecks, Info, Megaphone, MicOff, MoreHorizontal, ChevronLeft } from "lucide-react";
-import { useArenaAnnouncer, announcerScoreWord, loadAnnouncerEnabled, saveAnnouncerEnabled } from "@/hooks/use-arena-announcer";
+import {
+  Maximize2,
+  Minimize2,
+  Volume2,
+  VolumeX,
+  X,
+  Crown,
+  QrCode,
+  RotateCcw,
+  Loader2,
+  Minus,
+  Plus,
+  Wifi,
+  WifiOff,
+  RefreshCw,
+  Trophy,
+  Sparkles,
+  Share2,
+  ListChecks,
+  Info,
+  Megaphone,
+  MicOff,
+  MoreHorizontal,
+  ChevronLeft,
+} from "lucide-react";
+import {
+  useArenaAnnouncer,
+  announcerScoreWord,
+  loadAnnouncerEnabled,
+  saveAnnouncerEnabled,
+} from "@/hooks/use-arena-announcer";
 import { ArenaAuditList } from "@/components/sessions/ArenaAuditList";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  safeSubscribe,
-  safeRemoveChannel,
-} from "@/integrations/supabase/safe-channel";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { haptic, milestoneHaptic } from "@/lib/haptics";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { AnimatePresence, motion } from "framer-motion";
@@ -101,8 +133,6 @@ function renderTennisPoint(mine: number, theirs: number): string {
   return "40";
 }
 
-
-
 /* Web Audio buzzer + AudioContext lazy singleton live in @/lib/arena-engine
    so the standalone /staff/arena reuses the exact same code path. */
 
@@ -118,10 +148,14 @@ function speakPrestige(line: string, soundOn: boolean) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   try {
     const u = new SpeechSynthesisUtterance(line);
-    u.rate = 0.96; u.pitch = 1; u.volume = 0.95;
+    u.rate = 0.96;
+    u.pitch = 1;
+    u.volume = 0.95;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
-  } catch {/* */}
+  } catch {
+    /* */
+  }
 }
 
 /* ────────────────────────────── component ────────────────────────────── */
@@ -142,10 +176,11 @@ function ArenaPage() {
     queryFn: () => fnGet({ data: { session_id: sessionId } }),
   });
 
-
   if (!data) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-[#06090a] text-pearl">Loading Arena…</div>
+      <div className="grid min-h-dvh place-items-center bg-[#06090a] text-pearl">
+        Loading Arena…
+      </div>
     );
   }
 
@@ -170,7 +205,13 @@ function ArenaPage() {
     );
   }
 
-  return <ArenaInner sessionId={sessionId} data={data as ArenaState} mutators={{ fnStart, fnPause, fnResume, fnReset, fnScore, fnEnd, fnCfg }} />;
+  return (
+    <ArenaInner
+      sessionId={sessionId}
+      data={data as ArenaState}
+      mutators={{ fnStart, fnPause, fnResume, fnReset, fnScore, fnEnd, fnCfg }}
+    />
+  );
 }
 
 /**
@@ -190,7 +231,8 @@ function ArenaLockedCard({
   const opensAtLabel = opensAtMs
     ? new Date(opensAtMs).toLocaleTimeString(undefined, {
         hour: "numeric",
-        minute: "2-digit", hour12: true,
+        minute: "2-digit",
+        hour12: true,
       })
     : null;
   const opensAtDayLabel = opensAtMs
@@ -210,20 +252,14 @@ function ArenaLockedCard({
   return (
     <div className="grid min-h-dvh place-items-center bg-[#06090a] px-5 py-10 text-pearl">
       <div className="w-full max-w-md rounded-3xl border border-emerald-glow/40 bg-gradient-to-b from-black/70 via-black/60 to-black/80 p-6 shadow-emerald-soft">
-        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
-          ILWIR · Arena
-        </p>
-        <h1 className="mt-3 font-display text-2xl font-bold leading-tight text-pearl">
-          {heading}
-        </h1>
+        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">ILWIR · Arena</p>
+        <h1 className="mt-3 font-display text-2xl font-bold leading-tight text-pearl">{heading}</h1>
         <p className="mt-3 text-sm leading-relaxed text-mist">{body}</p>
         {!isClosed && opensAtLabel && (
           <p className="mt-4 rounded-2xl border border-border/60 bg-black/40 px-4 py-3 text-sm text-pearl">
             <span className="text-mist">Come back at </span>
             <span className="font-mono font-bold text-emerald-glow">{opensAtLabel}</span>
-            {opensAtDayLabel && (
-              <span className="text-mist"> · {opensAtDayLabel}</span>
-            )}
+            {opensAtDayLabel && <span className="text-mist"> · {opensAtDayLabel}</span>}
             <span className="text-mist"> (your local time)</span>
           </p>
         )}
@@ -266,16 +302,20 @@ function ArenaInner({
     () => (data as any).arenaConfig ?? getArenaSportConfig((data as any).session?.sport ?? null),
     [data],
   );
-  const effectiveTheme: "obsidian" | "gold" | "emerald" =
-    isGolden ? "gold" : (state?.theme ?? "obsidian");
+  const effectiveTheme: "obsidian" | "gold" | "emerald" = isGolden
+    ? "gold"
+    : (state?.theme ?? "obsidian");
 
   // Reduced-motion: disables haptics + flash/pulse animations.
   // Clock + controls + buzzer SOUND remain fully functional.
   const { reduced: reducedMotion } = useMotionPreference();
-  const safeHaptic = useCallback((p?: number | number[]) => {
-    if (reducedMotion) return;
-    haptic(p ?? 15);
-  }, [reducedMotion]);
+  const safeHaptic = useCallback(
+    (p?: number | number[]) => {
+      if (reducedMotion) return;
+      haptic(p ?? 15);
+    },
+    [reducedMotion],
+  );
 
   // Local tick.
   const [now, setNow] = useState(() => Date.now());
@@ -320,17 +360,27 @@ function ArenaInner({
     return Number.isFinite(v) && v >= 0 && v <= 1 ? v : 0.6;
   });
   useEffect(() => {
-    try { window.localStorage.setItem("arena:soundOn", soundOn ? "1" : "0"); } catch {/* */}
+    try {
+      window.localStorage.setItem("arena:soundOn", soundOn ? "1" : "0");
+    } catch {
+      /* */
+    }
   }, [soundOn]);
   useEffect(() => {
-    try { window.localStorage.setItem("arena:volume", String(volume)); } catch {/* */}
+    try {
+      window.localStorage.setItem("arena:volume", String(volume));
+    } catch {
+      /* */
+    }
   }, [volume]);
 
   // ── ILWIR Announcer voice (Web Speech API, local voices only) ───────────
   // Presentation-only enhancement. Silent if the toggle is off, if the buzzer
   // is muted, or if the OS has no local voice. Never blocks the arena.
   const [announcerOn, setAnnouncerOn] = useState<boolean>(() => loadAnnouncerEnabled());
-  useEffect(() => { saveAnnouncerEnabled(announcerOn); }, [announcerOn]);
+  useEffect(() => {
+    saveAnnouncerEnabled(announcerOn);
+  }, [announcerOn]);
   const announcer = useArenaAnnouncer({ enabled: announcerOn, muted: !soundOn });
   const sportName = (data as any).session?.sport ?? null;
   const sessionTitle: string | null = (data as any).session?.title ?? null;
@@ -355,7 +405,11 @@ function ArenaInner({
       lastBuzzedGame.current = state.game_number;
       // Full-time = ILWIR Temporal-Three siren (default) for ~5s.
       if (soundOn) {
-        try { fireBuzzer((state.buzzer as any) ?? "siren", volume); } catch {/* */}
+        try {
+          fireBuzzer((state.buzzer as any) ?? "siren", volume);
+        } catch {
+          /* */
+        }
       }
       setFlashUntil(Date.now() + 5500);
       const line = PRESTIGE_LINES[Math.floor(Math.random() * PRESTIGE_LINES.length)];
@@ -376,12 +430,15 @@ function ArenaInner({
     const R = Number(state.right_score ?? 0);
     const winBy = arenaCfg.winBy ?? 1;
     const target = arenaCfg.targetScore;
-    const reached =
-      (L >= target && L - R >= winBy) || (R >= target && R - L >= winBy);
+    const reached = (L >= target && L - R >= winBy) || (R >= target && R - L >= winBy);
     if (reached && lastTargetBuzzGame.current !== state.game_number) {
       lastTargetBuzzGame.current = state.game_number;
       if (soundOn) {
-        try { fireBuzzer((state.buzzer as any) ?? "siren", volume); } catch {/* */}
+        try {
+          fireBuzzer((state.buzzer as any) ?? "siren", volume);
+        } catch {
+          /* */
+        }
       }
       setFlashUntil(Date.now() + 4500);
     }
@@ -413,15 +470,16 @@ function ArenaInner({
     if (lastBeepSecond.current === s) return;
     lastBeepSecond.current = s;
     if (soundOn) {
-      try { fireCountdownBeep(s, volume); } catch {/* */}
+      try {
+        fireCountdownBeep(s, volume);
+      } catch {
+        /* */
+      }
     }
     if (announcerOn && soundOn && announcer.ready) {
       announcer.speak(String(s), { priority: "high", dedupeKey: `cd-${gameNo}-${s}` });
     }
   }, [remaining, state?.status, state?.game_number, soundOn, volume, announcerOn, announcer]);
-
-
-
 
   // Persisted resync/queue state — survives backgrounding & app reopen.
   // FIX 4 — split "user-initiated" resync (shows the centered pill) from
@@ -437,36 +495,53 @@ function ArenaInner({
   });
   useEffect(() => {
     if (typeof window === "undefined" || !lastResyncAt) return;
-    try { window.localStorage.setItem(`${RESYNC_KEY}:last`, String(lastResyncAt)); } catch {/* */}
+    try {
+      window.localStorage.setItem(`${RESYNC_KEY}:last`, String(lastResyncAt));
+    } catch {
+      /* */
+    }
   }, [lastResyncAt, RESYNC_KEY]);
   const silentResync = useCallback(async () => {
-    try { await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] }); } catch {/* */}
-  }, [qc, sessionId]);
-  const resyncNow = useCallback(async (userInitiated = false) => {
-    if (userInitiated) {
-      resyncStartedAtRef.current = Date.now();
-      setIsResyncing(true);
-    }
     try {
       await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-      const ts = Date.now();
-      setLastResyncAt(ts);
-      if (userInitiated) toast.success("Resynced — timer & scores recovered");
-    } catch (e: any) {
-      if (userInitiated) toast.error(e?.message ?? "Resync failed — will retry");
-    } finally {
-      if (userInitiated) {
-        // Minimum-visible: 900ms so the pill never flashes on a fast success.
-        const elapsed = Date.now() - resyncStartedAtRef.current;
-        const wait = Math.max(0, 900 - elapsed);
-        window.setTimeout(() => setIsResyncing(false), wait);
-      }
+    } catch {
+      /* */
     }
   }, [qc, sessionId]);
+  const resyncNow = useCallback(
+    async (userInitiated = false) => {
+      if (userInitiated) {
+        resyncStartedAtRef.current = Date.now();
+        setIsResyncing(true);
+      }
+      try {
+        await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+        const ts = Date.now();
+        setLastResyncAt(ts);
+        if (userInitiated) toast.success("Resynced — timer & scores recovered");
+      } catch (e: any) {
+        if (userInitiated) toast.error(e?.message ?? "Resync failed — will retry");
+      } finally {
+        if (userInitiated) {
+          // Minimum-visible: 900ms so the pill never flashes on a fast success.
+          const elapsed = Date.now() - resyncStartedAtRef.current;
+          const wait = Math.max(0, 900 - elapsed);
+          window.setTimeout(() => setIsResyncing(false), wait);
+        }
+      }
+    },
+    [qc, sessionId],
+  );
   useEffect(() => {
-    const onOnline = () => { void silentResync(); };
-    const onFocus = () => { void silentResync(); };
-    const onVis = () => { if (document.visibilityState === "visible") void silentResync(); };
+    const onOnline = () => {
+      void silentResync();
+    };
+    const onFocus = () => {
+      void silentResync();
+    };
+    const onVis = () => {
+      if (document.visibilityState === "visible") void silentResync();
+    };
     window.addEventListener("online", onOnline);
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVis);
@@ -484,7 +559,6 @@ function ArenaInner({
     };
   }, [silentResync]);
 
-
   // QR modal for live mirror / marketing.
   const [qrOpen, setQrOpen] = useState(false);
   const [previewLinkOpen, setPreviewLinkOpen] = useState(false);
@@ -493,7 +567,11 @@ function ArenaInner({
     return (window.localStorage.getItem("arena:qrMode") as "mirror" | "play") ?? "mirror";
   });
   useEffect(() => {
-    try { window.localStorage.setItem("arena:qrMode", qrMode); } catch {/* */}
+    try {
+      window.localStorage.setItem("arena:qrMode", qrMode);
+    } catch {
+      /* */
+    }
   }, [qrMode]);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const mirrorUrl = useMemo(() => {
@@ -505,24 +583,38 @@ function ArenaInner({
     if (!qrOpen || !qrTargetUrl) return;
     setQrDataUrl(null);
     let cancelled = false;
-    QRCode.toDataURL(qrTargetUrl, { width: 512, margin: 1, color: { dark: "#0b0f10", light: "#ffffff" } })
-      .then((url) => { if (!cancelled) setQrDataUrl(url); })
-      .catch(() => {/* */});
-    return () => { cancelled = true; };
+    QRCode.toDataURL(qrTargetUrl, {
+      width: 512,
+      margin: 1,
+      color: { dark: "#0b0f10", light: "#ffffff" },
+    })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        /* */
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [qrOpen, qrTargetUrl]);
 
   // In-arena audit panel (edit/reopen events).
   const [auditOpen, setAuditOpen] = useState(false);
   useEffect(() => {
     if (!auditOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setAuditOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAuditOpen(false);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [auditOpen]);
   // Escape to close QR modal
   useEffect(() => {
     if (!qrOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setQrOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setQrOpen(false);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [qrOpen]);
@@ -542,12 +634,18 @@ function ArenaInner({
           // @ts-ignore
           lock = await navigator.wakeLock.request("screen");
         }
-      } catch {/* unsupported */}
+      } catch {
+        /* unsupported */
+      }
     }
     acquire();
     return () => {
       cancelled = true;
-      try { lock?.release?.(); } catch {/* */}
+      try {
+        lock?.release?.();
+      } catch {
+        /* */
+      }
     };
   }, [state?.status]);
 
@@ -586,7 +684,10 @@ function ArenaInner({
     const ro = new ResizeObserver(apply);
     ro.observe(el);
     window.addEventListener("orientationchange", apply);
-    return () => { ro.disconnect(); window.removeEventListener("orientationchange", apply); };
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("orientationchange", apply);
+    };
   }, []);
   const [isFs, setIsFs] = useState(false);
   useEffect(() => {
@@ -600,7 +701,9 @@ function ArenaInner({
     try {
       if (!document.fullscreenElement) el.requestFullscreen?.();
       else document.exitFullscreen?.();
-    } catch {/* unsupported */}
+    } catch {
+      /* unsupported */
+    }
   }, []);
 
   // Mutations
@@ -608,7 +711,9 @@ function ArenaInner({
   // realtime handlers skip refetches within 1200ms of a local write and
   // otherwise debounce cross-device invalidations to a single 500ms burst.
   const lastLocalWriteAt = useRef(0);
-  const noteLocalWrite = useCallback(() => { lastLocalWriteAt.current = Date.now(); }, []);
+  const noteLocalWrite = useCallback(() => {
+    lastLocalWriteAt.current = Date.now();
+  }, []);
   const stateDebounceRef = useRef<number | null>(null);
   const recordsDebounceRef = useRef<number | null>(null);
   // Echo-suppress our own writes, but NEVER drop a remote event: if we're
@@ -635,19 +740,25 @@ function ArenaInner({
   }, [qc, sessionId]);
 
   // FIX 1 — cache-patch helpers: write server truth directly, never refetch.
-  const patchArenaScore = useCallback((side: "left" | "right", nextScore: number) => {
-    qc.setQueryData(["arena-state", sessionId], (prev: any) => {
-      if (!prev?.state) return prev;
-      const col = side === "left" ? "left_score" : "right_score";
-      return { ...prev, state: { ...prev.state, [col]: nextScore } };
-    });
-  }, [qc, sessionId]);
-  const patchArenaDuration = useCallback((next: number) => {
-    qc.setQueryData(["arena-state", sessionId], (prev: any) => {
-      if (!prev?.state) return prev;
-      return { ...prev, state: { ...prev.state, duration_seconds: next } };
-    });
-  }, [qc, sessionId]);
+  const patchArenaScore = useCallback(
+    (side: "left" | "right", nextScore: number) => {
+      qc.setQueryData(["arena-state", sessionId], (prev: any) => {
+        if (!prev?.state) return prev;
+        const col = side === "left" ? "left_score" : "right_score";
+        return { ...prev, state: { ...prev.state, [col]: nextScore } };
+      });
+    },
+    [qc, sessionId],
+  );
+  const patchArenaDuration = useCallback(
+    (next: number) => {
+      qc.setQueryData(["arena-state", sessionId], (prev: any) => {
+        if (!prev?.state) return prev;
+        return { ...prev, state: { ...prev.state, duration_seconds: next } };
+      });
+    },
+    [qc, sessionId],
+  );
 
   // Realtime — cross-device safety net for match state / game log. Local
   // writes are already applied via setQueryData above; this only catches
@@ -655,44 +766,104 @@ function ArenaInner({
   useEffect(() => {
     const ch = supabase
       .channel(`arena-room:${sessionId}`)
-      .on("postgres_changes",
-        { event: "*", schema: "public", table: "session_match_state", filter: `session_id=eq.${sessionId}` },
-        () => scheduleStateSync())
-      .on("postgres_changes",
-        { event: "*", schema: "public", table: "session_game_log", filter: `session_id=eq.${sessionId}` },
-        () => scheduleStateSync())
-      .on("postgres_changes",
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_match_state",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        () => scheduleStateSync(),
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_game_log",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        () => scheduleStateSync(),
+      )
+      .on(
+        "postgres_changes",
         { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
-        () => scheduleStateSync());
+        () => scheduleStateSync(),
+      );
     safeSubscribe(ch);
     return () => {
       safeRemoveChannel(ch);
-      if (stateDebounceRef.current) { window.clearTimeout(stateDebounceRef.current); stateDebounceRef.current = null; }
+      if (stateDebounceRef.current) {
+        window.clearTimeout(stateDebounceRef.current);
+        stateDebounceRef.current = null;
+      }
     };
   }, [sessionId, scheduleStateSync]);
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
   const onErr = (e: any) => {
     // Never white-screen on a transient socket / network drop.
-    try { toast.error(e?.message ?? "Action failed"); } catch {/* */}
+    try {
+      toast.error(e?.message ?? "Action failed");
+    } catch {
+      /* */
+    }
   };
 
-  const startM = useMutation({ mutationFn: () => { noteLocalWrite(); return mutators.fnStart({ data: { session_id: sessionId, clientNowMs: Date.now() } }); }, onSuccess: invalidate, onError: onErr });
-  const pauseM = useMutation({ mutationFn: () => { noteLocalWrite(); return mutators.fnPause({ data: { session_id: sessionId, clientNowMs: Date.now() } }); }, onSuccess: invalidate, onError: onErr });
-  const resumeM = useMutation({ mutationFn: () => { noteLocalWrite(); return mutators.fnResume({ data: { session_id: sessionId, clientNowMs: Date.now() } }); }, onSuccess: invalidate, onError: onErr });
-  const resetM = useMutation({ mutationFn: () => { noteLocalWrite(); return mutators.fnReset({ data: { session_id: sessionId } }); }, onSuccess: () => { invalidate(); toast.success("Game reset — scores cleared, clock restarted"); }, onError: onErr });
+  const startM = useMutation({
+    mutationFn: () => {
+      noteLocalWrite();
+      return mutators.fnStart({ data: { session_id: sessionId, clientNowMs: Date.now() } });
+    },
+    onSuccess: invalidate,
+    onError: onErr,
+  });
+  const pauseM = useMutation({
+    mutationFn: () => {
+      noteLocalWrite();
+      return mutators.fnPause({ data: { session_id: sessionId, clientNowMs: Date.now() } });
+    },
+    onSuccess: invalidate,
+    onError: onErr,
+  });
+  const resumeM = useMutation({
+    mutationFn: () => {
+      noteLocalWrite();
+      return mutators.fnResume({ data: { session_id: sessionId, clientNowMs: Date.now() } });
+    },
+    onSuccess: invalidate,
+    onError: onErr,
+  });
+  const resetM = useMutation({
+    mutationFn: () => {
+      noteLocalWrite();
+      return mutators.fnReset({ data: { session_id: sessionId } });
+    },
+    onSuccess: () => {
+      invalidate();
+      toast.success("Game reset — scores cleared, clock restarted");
+    },
+    onError: onErr,
+  });
   // FIX 1 — score: no invalidate on success. Patch cache from server-returned score.
   const scoreM = useMutation({
     mutationFn: (v: { side: "left" | "right"; delta: number }) => {
       noteLocalWrite();
       return mutators.fnScore({ data: { session_id: sessionId, ...v } });
     },
-    onSuccess: (r: any, v) => { if (typeof r?.score === "number") patchArenaScore(v.side, r.score); },
+    onSuccess: (r: any, v) => {
+      if (typeof r?.score === "number") patchArenaScore(v.side, r.score);
+    },
     onError: onErr,
   });
   const endM = useMutation({
-    mutationFn: (winner_side: "left" | "right" | "draw") => { noteLocalWrite(); return mutators.fnEnd({ data: { session_id: sessionId, winner_side } }); },
-    onSuccess: invalidate, onError: onErr,
+    mutationFn: (winner_side: "left" | "right" | "draw") => {
+      noteLocalWrite();
+      return mutators.fnEnd({ data: { session_id: sessionId, winner_side } });
+    },
+    onSuccess: invalidate,
+    onError: onErr,
   });
   // FIX 3 — duration writes are fire-and-forget: bump/preset already patched the cache.
   const durationM = useMutation({
@@ -700,7 +871,9 @@ function ArenaInner({
       noteLocalWrite();
       return mutators.fnCfg({ data: { session_id: sessionId, duration_seconds } });
     },
-    onSuccess: (_r, duration_seconds) => { patchArenaDuration(duration_seconds); },
+    onSuccess: (_r, duration_seconds) => {
+      patchArenaDuration(duration_seconds);
+    },
     onError: onErr,
   });
 
@@ -714,19 +887,35 @@ function ArenaInner({
   useEffect(() => {
     const ch = supabase
       .channel(`arena-records:${sessionId}`)
-      .on("postgres_changes",
-        { event: "*", schema: "public", table: "session_goals", filter: `session_id=eq.${sessionId}` },
-        () => scheduleRecordsSync())
-      .on("postgres_changes",
-        { event: "*", schema: "public", table: "session_game_log", filter: `session_id=eq.${sessionId}` },
-        () => scheduleRecordsSync());
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_goals",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        () => scheduleRecordsSync(),
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_game_log",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        () => scheduleRecordsSync(),
+      );
     safeSubscribe(ch);
     return () => {
       safeRemoveChannel(ch);
-      if (recordsDebounceRef.current) { window.clearTimeout(recordsDebounceRef.current); recordsDebounceRef.current = null; }
+      if (recordsDebounceRef.current) {
+        window.clearTimeout(recordsDebounceRef.current);
+        recordsDebounceRef.current = null;
+      }
     };
   }, [sessionId, scheduleRecordsSync]);
-
 
   const fnGoal = useServerFn(recordGoal);
   const fnUndo = useServerFn(undoLastGoal);
@@ -735,16 +924,27 @@ function ArenaInner({
   // FIX 1 — goal/undo: no invalidate on success. Patch the arena-state cache
   // from the returned score; records are refreshed only via debounced realtime.
   const goalM = useMutation({
-    mutationFn: (v: { side: "left" | "right"; scorer_user_id?: string | null; assist_user_id?: string | null }) => {
+    mutationFn: (v: {
+      side: "left" | "right";
+      scorer_user_id?: string | null;
+      assist_user_id?: string | null;
+    }) => {
       noteLocalWrite();
       return fnGoal({ data: { session_id: sessionId, ...v } });
     },
-    onSuccess: (r: any, v) => { if (typeof r?.score === "number") patchArenaScore(v.side, r.score); },
+    onSuccess: (r: any, v) => {
+      if (typeof r?.score === "number") patchArenaScore(v.side, r.score);
+    },
     onError: onErr,
   });
   const undoM = useMutation({
-    mutationFn: (side: "left" | "right") => { noteLocalWrite(); return fnUndo({ data: { session_id: sessionId, side } }); },
-    onSuccess: (r: any, side) => { if (typeof r?.score === "number") patchArenaScore(side, r.score); },
+    mutationFn: (side: "left" | "right") => {
+      noteLocalWrite();
+      return fnUndo({ data: { session_id: sessionId, side } });
+    },
+    onSuccess: (r: any, side) => {
+      if (typeof r?.score === "number") patchArenaScore(side, r.score);
+    },
     onError: onErr,
   });
   const mvpM = useMutation({
@@ -795,19 +995,30 @@ function ArenaInner({
   // FIX 4 — "Syncing" pill debounce: only flip on after any network mutation
   // has actually been in-flight for >400ms. Fast round-trips never flash.
   const anyNetworkPending =
-    scoreM.isPending || durationM.isPending || startM.isPending ||
-    pauseM.isPending || resumeM.isPending || resetM.isPending ||
-    endM.isPending || goalM.isPending || undoM.isPending;
+    scoreM.isPending ||
+    durationM.isPending ||
+    startM.isPending ||
+    pauseM.isPending ||
+    resumeM.isPending ||
+    resetM.isPending ||
+    endM.isPending ||
+    goalM.isPending ||
+    undoM.isPending;
   const [slowPending, setSlowPending] = useState(false);
   useEffect(() => {
-    if (!anyNetworkPending) { setSlowPending(false); return; }
+    if (!anyNetworkPending) {
+      setSlowPending(false);
+      return;
+    }
     const t = window.setTimeout(() => setSlowPending(true), 400);
     return () => window.clearTimeout(t);
   }, [anyNetworkPending]);
 
-
   // Goal-attribution sheet state
-  const [goalSheet, setGoalSheet] = useState<{ side: "left" | "right"; scorer?: string | null } | null>(null);
+  const [goalSheet, setGoalSheet] = useState<{
+    side: "left" | "right";
+    scorer?: string | null;
+  } | null>(null);
   const [mvpSheetGame, setMvpSheetGame] = useState<number | null>(null);
   const [gameDetailNum, setGameDetailNum] = useState<number | null>(null);
   const [arenaGuideOpen, setArenaGuideOpen] = useState(false);
@@ -829,13 +1040,22 @@ function ArenaInner({
   const LAST_SYNC_KEY = `ilwir.arena.lastSyncAt:${sessionId}`;
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(() => {
     if (typeof window === "undefined") return null;
-    try { const raw = window.localStorage.getItem(LAST_SYNC_KEY); return raw ? Number(raw) || null : null; } catch { return null; }
+    try {
+      const raw = window.localStorage.getItem(LAST_SYNC_KEY);
+      return raw ? Number(raw) || null : null;
+    } catch {
+      return null;
+    }
   });
   useEffect(() => {
     if (!state) return;
     const ts = Date.now();
     setLastSyncAt(ts);
-    try { window.localStorage.setItem(LAST_SYNC_KEY, String(ts)); } catch {/* */}
+    try {
+      window.localStorage.setItem(LAST_SYNC_KEY, String(ts));
+    } catch {
+      /* */
+    }
   }, [state, LAST_SYNC_KEY]);
   // Transient "Sync restored" chip when the connection comes back.
   const [justRestored, setJustRestored] = useState(false);
@@ -854,7 +1074,7 @@ function ArenaInner({
       window.removeEventListener("online", on);
       window.removeEventListener("offline", off);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // "3s ago" / "2m ago" — refreshed once per 15s while the arena is open.
@@ -863,21 +1083,24 @@ function ArenaInner({
     const id = window.setInterval(() => forceRelabel((n) => n + 1), 15_000);
     return () => window.clearInterval(id);
   }, []);
-  const lastSyncLabel = lastSyncAt
-    ? relativeShort(Date.now() - lastSyncAt)
-    : "never";
+  const lastSyncLabel = lastSyncAt ? relativeShort(Date.now() - lastSyncAt) : "never";
 
   // FIX 1 — Local-optimistic score. Cleared ONLY when the server value matches
   // (reconciled) or after a defensive settle timeout — never mid-flight, so it
   // never flips back to a stale value.
-  const [optimisticScore, setOptimisticScore] = useState<{ left: number; right: number } | null>(null);
+  const [optimisticScore, setOptimisticScore] = useState<{ left: number; right: number } | null>(
+    null,
+  );
   const optimisticSettleRef = useRef<number | null>(null);
   useEffect(() => {
     if (!optimisticScore) return;
     const serverLeft = Number(state?.left_score ?? 0);
     const serverRight = Number(state?.right_score ?? 0);
     if (serverLeft === optimisticScore.left && serverRight === optimisticScore.right) {
-      if (optimisticSettleRef.current) { window.clearTimeout(optimisticSettleRef.current); optimisticSettleRef.current = null; }
+      if (optimisticSettleRef.current) {
+        window.clearTimeout(optimisticSettleRef.current);
+        optimisticSettleRef.current = null;
+      }
       setOptimisticScore(null);
     }
   }, [optimisticScore, state?.left_score, state?.right_score]);
@@ -888,7 +1111,10 @@ function ArenaInner({
   useEffect(() => {
     if (optimisticDuration == null) return;
     if (Number(state?.duration_seconds ?? 0) === optimisticDuration) {
-      if (optDurationSettleRef.current) { window.clearTimeout(optDurationSettleRef.current); optDurationSettleRef.current = null; }
+      if (optDurationSettleRef.current) {
+        window.clearTimeout(optDurationSettleRef.current);
+        optDurationSettleRef.current = null;
+      }
       setOptimisticDuration(null);
     }
   }, [optimisticDuration, state?.duration_seconds]);
@@ -927,7 +1153,8 @@ function ArenaInner({
     prevScoresRef.current = { left: L, right: R };
     if (!side) return;
     setPulseSide(side);
-    const label = side === "left" ? (state?.left_label ?? "Team A") : (state?.right_label ?? "Team B");
+    const label =
+      side === "left" ? (state?.left_label ?? "Team A") : (state?.right_label ?? "Team B");
     const color = (side === "left" ? state?.left_color : state?.right_color) ?? "#10b981";
     pushMoment({ kind: "score", text: `${label.toUpperCase()} SCORE — ${L}–${R}`, color });
     // Announcer beat — sport-appropriate word ("Goal"/"Point"/"Bucket"/"Run"…).
@@ -938,8 +1165,19 @@ function ArenaInner({
     });
     const t = window.setTimeout(() => setPulseSide(null), 700);
     return () => window.clearTimeout(t);
-  }, [optimisticScore, state?.left_score, state?.right_score, state?.left_label, state?.right_label, state?.left_color, state?.right_color, pushMoment, announcer, arenaCfg, sportName]);
-
+  }, [
+    optimisticScore,
+    state?.left_score,
+    state?.right_score,
+    state?.left_label,
+    state?.right_label,
+    state?.left_color,
+    state?.right_color,
+    pushMoment,
+    announcer,
+    arenaCfg,
+    sportName,
+  ]);
 
   function bumpScore(side: "left" | "right", delta: number) {
     safeHaptic(15);
@@ -1003,7 +1241,10 @@ function ArenaInner({
   }
 
   // First user gesture also unlocks AudioContext.
-  const handleControl = (fn: () => void) => () => { ensureAC(); fn(); };
+  const handleControl = (fn: () => void) => () => {
+    ensureAC();
+    fn();
+  };
 
   // Theme color tokens — tuned for TV/hall readability. Higher-luminance
   // accents so scores/timer stay legible from >5m in dark, emerald, and
@@ -1014,8 +1255,7 @@ function ArenaInner({
     gold: { bg: "#0a0703", accent: "#fde047", accentSoft: "#fef9c3" },
   }[effectiveTheme];
 
-  const timerColor =
-    remaining <= 10 ? "#fda4af" : remaining <= 60 ? "#fde047" : themeTokens.accent;
+  const timerColor = remaining <= 10 ? "#fda4af" : remaining <= 60 ? "#fde047" : themeTokens.accent;
 
   // Buzzer moment — push a visible "FULL TIME · GAME N" chip into the
   // moments strip whenever setFlashUntil fires. Reads existing state only.
@@ -1034,25 +1274,44 @@ function ArenaInner({
     const lL = state?.left_label ?? "Team A";
     const rL = state?.right_label ?? "Team B";
     const result =
-      lS === rS ? `Draw. ${lS}–${rS}.` :
-      lS > rS ? `${lL} wins, ${lS} to ${rS}.` :
-      `${rL} wins, ${rS} to ${lS}.`;
+      lS === rS
+        ? `Draw. ${lS}–${rS}.`
+        : lS > rS
+          ? `${lL} wins, ${lS} to ${rS}.`
+          : `${rL} wins, ${rS} to ${lS}.`;
     announcer.speak(`Full time. ${result}`, {
       priority: "high",
       dedupeKey: `fulltime:${state?.game_number ?? 1}`,
     });
     // Single stronger haptic pulse paired with the buzzer flash.
     // milestoneHaptic already gates on reduced-motion / user prefs.
-    try { milestoneHaptic([28, 60, 34]); } catch { /* ignore */ }
-  }, [flashUntil, state?.game_number, state?.left_score, state?.right_score, state?.left_label, state?.right_label, isGolden, themeTokens.accent, pushMoment, announcer]);
-
+    try {
+      milestoneHaptic([28, 60, 34]);
+    } catch {
+      /* ignore */
+    }
+  }, [
+    flashUntil,
+    state?.game_number,
+    state?.left_score,
+    state?.right_score,
+    state?.left_label,
+    state?.right_label,
+    isGolden,
+    themeTokens.accent,
+    pushMoment,
+    announcer,
+  ]);
 
   // SR-only state announcement on transitions only.
   const srMessage =
-    state?.status === "ended" || remaining === 0 ? "Full time"
-    : state?.status === "running" ? "Clock running"
-    : state?.status === "paused" ? "Clock paused"
-    : "Clock ready";
+    state?.status === "ended" || remaining === 0
+      ? "Full time"
+      : state?.status === "running"
+        ? "Clock running"
+        : state?.status === "paused"
+          ? "Clock paused"
+          : "Clock ready";
 
   // Free-tier non-controller mirror gate.
   const showProMirrorGate = !canControl && !hasProArena;
@@ -1121,17 +1380,14 @@ function ArenaInner({
             <DialogHeader>
               <DialogTitle>Arena operations guide</DialogTitle>
               <DialogDescription>
-                Source, trust and next actions for live scoring. Score entry, attendance, QR and XP are independent.
+                Source, trust and next actions for live scoring. Score entry, attendance, QR and XP
+                are independent.
               </DialogDescription>
             </DialogHeader>
             <AdminSurfaceGuide routePattern="/sessions/$sessionId/arena" />
           </DialogContent>
         </Dialog>
       )}
-
-
-
-
 
       {/* Resync indicator */}
       {isResyncing && (
@@ -1168,7 +1424,9 @@ function ArenaInner({
           <div className="pointer-events-auto mx-3 flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/20 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-100 shadow-lg backdrop-blur-md">
             <WifiOff className="h-3.5 w-3.5" aria-hidden />
             Offline — reconnect will resync quietly
-            <span className="ml-1 hidden sm:inline normal-case tracking-normal text-amber-200/80">· last synced {lastSyncLabel}</span>
+            <span className="ml-1 hidden sm:inline normal-case tracking-normal text-amber-200/80">
+              · last synced {lastSyncLabel}
+            </span>
           </div>
         </div>
       )}
@@ -1203,7 +1461,10 @@ function ArenaInner({
       <header ref={headerRef} className="relative z-10 flex items-center gap-3 px-4 py-3">
         <img src="/icon-512.png" alt="" aria-hidden className="h-9 w-9 rounded-xl" />
         <div className="flex items-center gap-2">
-          <span className="font-display text-lg font-bold tracking-tight" style={{ color: themeTokens.accent }}>
+          <span
+            className="font-display text-lg font-bold tracking-tight"
+            style={{ color: themeTokens.accent }}
+          >
             ILWIR ARENA
           </span>
           {data.hostTier === "elite" && (
@@ -1259,9 +1520,21 @@ function ArenaInner({
                 >
                   {isResyncing ? (
                     <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                  ) : isOnline && !queued ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
-                  {!isOnline ? "Offline — running locally" : isResyncing ? "Updating…" : queued ? "Syncing" : "Live sync"}
-                  <span className="ml-1 hidden md:inline text-white/60 normal-case tracking-normal">· {lastSyncLabel}</span>
+                  ) : isOnline && !queued ? (
+                    <Wifi className="h-3 w-3" aria-hidden />
+                  ) : (
+                    <WifiOff className="h-3 w-3" aria-hidden />
+                  )}
+                  {!isOnline
+                    ? "Offline — running locally"
+                    : isResyncing
+                      ? "Updating…"
+                      : queued
+                        ? "Syncing"
+                        : "Live sync"}
+                  <span className="ml-1 hidden md:inline text-white/60 normal-case tracking-normal">
+                    · {lastSyncLabel}
+                  </span>
                   {queued && (
                     <span
                       className="ml-0.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-amber-400/30 px-1 text-[10px] font-extrabold text-amber-50 tabular-nums"
@@ -1286,16 +1559,23 @@ function ArenaInner({
                 {showResync && (
                   <button
                     type="button"
-                    onClick={() => { safeHaptic(15); void resyncNow(true); }}
+                    onClick={() => {
+                      safeHaptic(15);
+                      void resyncNow(true);
+                    }}
                     disabled={isResyncing}
                     className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-100 hover:bg-amber-500/25 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
                     aria-label="Resync now"
                     title="Resync now"
-
                   >
-                    {isResyncing
-                      ? <Loader2 className={`h-3 w-3 ${reducedMotion ? "" : "animate-spin"}`} aria-hidden />
-                      : <RefreshCw className="h-3 w-3" aria-hidden />}
+                    {isResyncing ? (
+                      <Loader2
+                        className={`h-3 w-3 ${reducedMotion ? "" : "animate-spin"}`}
+                        aria-hidden
+                      />
+                    ) : (
+                      <RefreshCw className="h-3 w-3" aria-hidden />
+                    )}
                     Resync now
                   </button>
                 )}
@@ -1317,7 +1597,6 @@ function ArenaInner({
               style={{ background: themeTokens.accent, boxShadow: `0 0 8px ${themeTokens.accent}` }}
             />
             GAME {state?.game_number ?? 1}
-
           </span>
 
           <div
@@ -1341,12 +1620,16 @@ function ArenaInner({
                 }
               }}
               className="grid h-11 w-11 place-items-center rounded-full text-white focus-visible:outline-none focus-visible:ring-2"
-              style={{ ['--tw-ring-color' as any]: themeTokens.accent }}
+              style={{ ["--tw-ring-color" as any]: themeTokens.accent }}
               aria-label={soundOn ? "Mute buzzer on this device" : "Unmute buzzer on this device"}
               aria-pressed={!soundOn}
               title={soundOn ? "Mute buzzer" : "Unmute buzzer"}
             >
-              {soundOn && volume > 0 ? <Volume2 className="h-5 w-5" aria-hidden /> : <VolumeX className="h-5 w-5" aria-hidden />}
+              {soundOn && volume > 0 ? (
+                <Volume2 className="h-5 w-5" aria-hidden />
+              ) : (
+                <VolumeX className="h-5 w-5" aria-hidden />
+              )}
             </button>
             <input
               type="range"
@@ -1383,8 +1666,10 @@ function ArenaInner({
                 );
               }}
               className="hidden sm:grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white focus-visible:outline-none focus-visible:ring-2"
-              style={{ ['--tw-ring-color' as any]: themeTokens.accent }}
-              aria-label={announcerOn ? "Turn ILWIR announcer voice off" : "Turn ILWIR announcer voice on"}
+              style={{ ["--tw-ring-color" as any]: themeTokens.accent }}
+              aria-label={
+                announcerOn ? "Turn ILWIR announcer voice off" : "Turn ILWIR announcer voice on"
+              }
               aria-pressed={announcerOn}
               title={
                 announcerOn
@@ -1394,14 +1679,21 @@ function ArenaInner({
                   : "Announcer off"
               }
             >
-              {announcerOn ? <Megaphone className="h-5 w-5" aria-hidden /> : <MicOff className="h-5 w-5" aria-hidden />}
+              {announcerOn ? (
+                <Megaphone className="h-5 w-5" aria-hidden />
+              ) : (
+                <MicOff className="h-5 w-5" aria-hidden />
+              )}
             </button>
           )}
           {canControl && !finalized && (
             <button
               onClick={() => setFinalizeOpen(true)}
               className="hidden h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-bold uppercase tracking-[0.18em] text-yellow-200 sm:inline-flex"
-              style={{ borderColor: "#facc1566", background: "linear-gradient(180deg,#3a2e07,#1a1404)" }}
+              style={{
+                borderColor: "#facc1566",
+                background: "linear-gradient(180deg,#3a2e07,#1a1404)",
+              }}
               aria-label="Finalize session now and bank stats to leaderboards"
               title="Finalize anytime — ends scoring and banks stats"
             >
@@ -1464,16 +1756,35 @@ function ArenaInner({
       {/* FIX 5 — mobile overflow sheet: everything hidden from the top bar on
           narrow screens (Resync/Finalize/QR/audit/announcer/volume). */}
       <Dialog open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-        <DialogContent id="arena-mobile-controls" className="z-[110] max-w-[92vw] border-white/10 bg-background p-4 sm:hidden">
+        <DialogContent
+          id="arena-mobile-controls"
+          className="z-[110] max-w-[92vw] border-white/10 bg-background p-4 sm:hidden"
+        >
           <DialogHeader>
             <DialogTitle>Arena controls</DialogTitle>
-            <DialogDescription>Secondary tools — kept out of the way while you score.</DialogDescription>
+            <DialogDescription>
+              Secondary tools — kept out of the way while you score.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-2 pt-2">
-            {(!isOnline || (slowPending && (scoreM.isPending || durationM.isPending || startM.isPending || pauseM.isPending || resumeM.isPending || resetM.isPending || endM.isPending || goalM.isPending || undoM.isPending))) && (
+            {(!isOnline ||
+              (slowPending &&
+                (scoreM.isPending ||
+                  durationM.isPending ||
+                  startM.isPending ||
+                  pauseM.isPending ||
+                  resumeM.isPending ||
+                  resetM.isPending ||
+                  endM.isPending ||
+                  goalM.isPending ||
+                  undoM.isPending))) && (
               <button
                 type="button"
-                onClick={() => { setMobileMenuOpen(false); safeHaptic(15); void resyncNow(true); }}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  safeHaptic(15);
+                  void resyncNow(true);
+                }}
                 className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-3 text-sm font-bold uppercase tracking-[0.18em] text-amber-100"
               >
                 <RefreshCw className="h-4 w-4" /> Resync now
@@ -1481,17 +1792,29 @@ function ArenaInner({
             )}
             <button
               type="button"
-              onClick={() => { const next = !soundOn; setSoundOn(next); toast.success(next ? "Buzzer unmuted" : "Buzzer muted on this device"); }}
+              onClick={() => {
+                const next = !soundOn;
+                setSoundOn(next);
+                toast.success(next ? "Buzzer unmuted" : "Buzzer muted on this device");
+              }}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
               aria-pressed={!soundOn}
             >
-              {soundOn && volume > 0 ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              {soundOn && volume > 0 ? (
+                <Volume2 className="h-4 w-4" />
+              ) : (
+                <VolumeX className="h-4 w-4" />
+              )}
               {soundOn ? "Mute" : "Unmute"}
             </button>
             {announcer.supported && (
               <button
                 type="button"
-                onClick={() => { const next = !announcerOn; setAnnouncerOn(next); if (!next) announcer.cancel(); }}
+                onClick={() => {
+                  const next = !announcerOn;
+                  setAnnouncerOn(next);
+                  if (!next) announcer.cancel();
+                }}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
                 aria-pressed={announcerOn}
               >
@@ -1502,7 +1825,10 @@ function ArenaInner({
             {canControl && (
               <button
                 type="button"
-                onClick={() => { setMobileMenuOpen(false); setQrOpen(true); }}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setQrOpen(true);
+                }}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
               >
                 <QrCode className="h-4 w-4" /> QR
@@ -1511,7 +1837,10 @@ function ArenaInner({
             {canControl && (
               <button
                 type="button"
-                onClick={() => { setMobileMenuOpen(false); setAuditOpen(true); }}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setAuditOpen(true);
+                }}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3 text-sm font-bold text-white"
               >
                 <ListChecks className="h-4 w-4" /> Audit
@@ -1520,15 +1849,23 @@ function ArenaInner({
             {canControl && !finalized && (
               <button
                 type="button"
-                onClick={() => { setMobileMenuOpen(false); setFinalizeOpen(true); }}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setFinalizeOpen(true);
+                }}
                 className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold uppercase tracking-[0.18em] text-yellow-200"
-                style={{ borderColor: "#facc1566", background: "linear-gradient(180deg,#3a2e07,#1a1404)" }}
+                style={{
+                  borderColor: "#facc1566",
+                  background: "linear-gradient(180deg,#3a2e07,#1a1404)",
+                }}
               >
                 🏁 Finalize
               </button>
             )}
             <label className="col-span-2 flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-3">
-              <span className="text-xs font-bold uppercase tracking-[0.18em] text-white/70">Volume</span>
+              <span className="text-xs font-bold uppercase tracking-[0.18em] text-white/70">
+                Volume
+              </span>
               <input
                 type="range"
                 min={0}
@@ -1561,7 +1898,6 @@ function ArenaInner({
       </Link>
 
       {/* /play corner mark removed — Arena is a pro tool, not an ad surface. */}
-
 
       {/* Live "moments" strip — score changes + buzzer moments. Renders as
           a single-row horizontal marquee under the top bar so it can never
@@ -1633,13 +1969,12 @@ function ArenaInner({
           aria-atomic="true"
         >
           {moments.length > 0
-            ? (moments[moments.length - 1].kind === "buzzer"
-                ? `Buzzer: ${moments[moments.length - 1].text}`
-                : moments[moments.length - 1].text)
+            ? moments[moments.length - 1].kind === "buzzer"
+              ? `Buzzer: ${moments[moments.length - 1].text}`
+              : moments[moments.length - 1].text
             : ""}
         </span>
       </div>
-
 
       {/* Pre-match lower-third — teams + match title + ILWIR brand. Only
           appears before the clock has ever started (game 1 + idle) and
@@ -1655,9 +1990,7 @@ function ArenaInner({
             // is fully cleared before the first visible tick (~260ms exit).
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
             transition={
-              reducedMotion
-                ? { duration: 0.12 }
-                : { duration: 0.26, ease: [0.4, 0, 0.2, 1] }
+              reducedMotion ? { duration: 0.12 } : { duration: 0.26, ease: [0.4, 0, 0.2, 1] }
             }
             className="pointer-events-none absolute inset-x-0 bottom-16 z-10 flex justify-center px-4 sm:bottom-20"
             aria-hidden
@@ -1703,13 +2036,15 @@ function ArenaInner({
         )}
       </AnimatePresence>
 
-
-
       {showProMirrorGate ? (
         <div className="flex flex-1 items-center justify-center p-8">
           <div className="max-w-md rounded-3xl border border-emerald-400/30 bg-black/40 p-8 text-center">
-            <p className="text-xs font-bold uppercase tracking-[0.3em] text-emerald-300">Pro feature</p>
-            <h2 className="mt-2 font-display text-2xl font-bold text-white">Live mirror is a Pro feature</h2>
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-emerald-300">
+              Pro feature
+            </p>
+            <h2 className="mt-2 font-display text-2xl font-bold text-white">
+              Live mirror is a Pro feature
+            </h2>
             <p className="mt-3 text-sm text-white/70">
               Ask the host to upgrade to Pro to mirror the live timer and scoreboard to every phone.
             </p>
@@ -1732,12 +2067,14 @@ function ArenaInner({
               paddingBottom: "max(env(safe-area-inset-bottom), 0px)",
             }}
           >
-
             {/* TIMER */}
             {/* Completed-games recap strip (banks history immediately) */}
             <RecapStrip
               games={records?.completedGames ?? []}
-              onOpen={(n) => { safeHaptic(8); setGameDetailNum(n); }}
+              onOpen={(n) => {
+                safeHaptic(8);
+                setGameDetailNum(n);
+              }}
             />
 
             <div
@@ -1753,7 +2090,6 @@ function ArenaInner({
                 transition: "color 220ms ease",
               }}
             >
-
               {/* Static ghosted ILWIR monogram behind the clock — brand
                   every screenshot without competing with the numerals. */}
               <ArenaMonogram tint={isGolden ? "#facc15" : "#ffffff"} />
@@ -1800,7 +2136,8 @@ function ArenaInner({
                         onClick={handleControl(() => {
                           const ls = Number(state?.left_score ?? 0);
                           const rs = Number(state?.right_score ?? 0);
-                          const winner: "left" | "right" | "draw" = ls === rs ? "draw" : ls > rs ? "left" : "right";
+                          const winner: "left" | "right" | "draw" =
+                            ls === rs ? "draw" : ls > rs ? "left" : "right";
                           endM.mutate(winner);
                         })}
                         className="min-h-[52px] rounded-full px-5 font-display text-sm font-bold uppercase tracking-[0.22em] text-black focus-visible:ring-2"
@@ -1810,10 +2147,13 @@ function ArenaInner({
                       >
                         Next Game →
                       </button>
-                      {(records?.leftRoster?.length || records?.rightRoster?.length) ? (
+                      {records?.leftRoster?.length || records?.rightRoster?.length ? (
                         <button
                           type="button"
-                          onClick={() => { safeHaptic(8); setMvpSheetGame(Number(state?.game_number ?? 1)); }}
+                          onClick={() => {
+                            safeHaptic(8);
+                            setMvpSheetGame(Number(state?.game_number ?? 1));
+                          }}
                           className="min-h-[52px] rounded-full border border-yellow-400/60 px-4 text-xs font-bold uppercase tracking-[0.22em] text-yellow-300"
                           aria-label="Pick this game's MVP"
                         >
@@ -1822,7 +2162,10 @@ function ArenaInner({
                       ) : null}
                       <button
                         type="button"
-                        onClick={() => { if (window.confirm("Finalize session and bank to leaderboards?")) finalizeM.mutate(); }}
+                        onClick={() => {
+                          if (window.confirm("Finalize session and bank to leaderboards?"))
+                            finalizeM.mutate();
+                        }}
                         disabled={finalizeM.isPending}
                         className="min-h-[52px] rounded-full border border-emerald-400/60 px-4 text-xs font-bold uppercase tracking-[0.22em] text-emerald-200 disabled:opacity-60"
                         aria-label="Finalize this session and post to leaderboards"
@@ -1855,20 +2198,28 @@ function ArenaInner({
               aria-label="Team scores"
               className="grid w-full grid-cols-2 gap-2 sm:gap-5 xl:gap-8 [@media(max-width:360px)]:gap-1.5 [@media(min-aspect-ratio:5/4)]:contents"
             >
-
               {(["left", "right"] as const).map((side) => {
                 const label = side === "left" ? state?.left_label : state?.right_label;
                 const color = side === "left" ? state?.left_color : state?.right_color;
-                const baseScore = side === "left" ? Number(state?.left_score ?? 0) : Number(state?.right_score ?? 0);
+                const baseScore =
+                  side === "left"
+                    ? Number(state?.left_score ?? 0)
+                    : Number(state?.right_score ?? 0);
                 const score = optimisticScore
-                  ? (side === "left" ? optimisticScore.left : optimisticScore.right)
+                  ? side === "left"
+                    ? optimisticScore.left
+                    : optimisticScore.right
                   : baseScore;
                 const pulsing = pulseSide === side && !reducedMotion;
-                const displayScore = (arenaCfg.engine === "target_set" && arenaCfg.tennisPoints
-                  ? renderTennisPoint(score, side === "left"
-                      ? Number(state?.right_score ?? 0)
-                      : Number(state?.left_score ?? 0))
-                  : score);
+                const displayScore =
+                  arenaCfg.engine === "target_set" && arenaCfg.tennisPoints
+                    ? renderTennisPoint(
+                        score,
+                        side === "left"
+                          ? Number(state?.right_score ?? 0)
+                          : Number(state?.left_score ?? 0),
+                      )
+                    : score;
                 return (
                   <div
                     key={side}
@@ -1878,7 +2229,9 @@ function ArenaInner({
                     style={{
                       background: `linear-gradient(180deg, ${color ?? "#10b981"}22 0%, rgba(0,0,0,0.55) 55%, rgba(0,0,0,0.65) 100%)`,
                       borderColor: pulsing ? (color ?? "#10b981") : "rgba(255,255,255,0.10)",
-                      boxShadow: pulsing ? `0 0 0 2px ${color ?? "#10b981"}, 0 0 60px ${color ?? "#10b981"}66 inset` : undefined,
+                      boxShadow: pulsing
+                        ? `0 0 0 2px ${color ?? "#10b981"}, 0 0 60px ${color ?? "#10b981"}66 inset`
+                        : undefined,
                       // container-type gates the cqw score sizing so the
                       // number sizes against THIS column's width — a big
                       // 3-digit score can never exceed 42cqw of its own
@@ -1886,14 +2239,15 @@ function ArenaInner({
                       containerType: "inline-size",
                     }}
                   >
-
                     {/* Ambient breathing team-color accent bar. Reduced-
                         motion → static. Numerals stay untouched. */}
                     <ArenaAccentBar color={color} reducedMotion={reducedMotion} />
                     <div className="flex min-w-0 items-center justify-center gap-2">
                       <ArenaTeamName
                         name={label ?? (side === "left" ? "Team A" : "Team B")}
-                        short={(state as any)?.[side === "left" ? "left_short" : "right_short"] ?? null}
+                        short={
+                          (state as any)?.[side === "left" ? "left_short" : "right_short"] ?? null
+                        }
                         color={color}
                       />
                     </div>
@@ -1936,7 +2290,6 @@ function ArenaInner({
                         aria-label={`Score controls for ${label ?? side}`}
                         className="mt-auto flex flex-wrap gap-2"
                       >
-
                         {arenaCfg.incrementOptions.map((inc) => (
                           <button
                             key={inc}
@@ -1948,7 +2301,9 @@ function ArenaInner({
                           >
                             <Plus className="h-5 w-5" aria-hidden />
                             <span className="text-[11px] uppercase tracking-[0.18em]">
-                              {arenaCfg.incrementOptions.length > 1 ? `+${inc}` : `Add ${arenaCfg.scoreUnitLabel.toLowerCase()}`}
+                              {arenaCfg.incrementOptions.length > 1
+                                ? `+${inc}`
+                                : `Add ${arenaCfg.scoreUnitLabel.toLowerCase()}`}
                             </span>
                           </button>
                         ))}
@@ -1973,145 +2328,162 @@ function ArenaInner({
                 it, and a single row of quick presets from 5 to 60 minutes.
                 Presentation-only wrapper around bumpDuration/setPresetDuration;
                 underlying 30s–3600s clamp is unchanged. */}
-            {canControl && (state?.status === "idle" || state?.status === "paused") && (() => {
-              const dur = Math.min(3600, Math.max(30, optimisticDuration ?? Number(state?.duration_seconds ?? 420)));
-              const mm = Math.floor(dur / 60);
-              const ss = dur % 60;
-              const durLabel = `${mm}:${String(ss).padStart(2, "0")}`;
-              const stepBtn =
-                "grid h-14 w-14 place-items-center rounded-2xl border border-white/15 bg-white/[0.04] text-white tabular-nums font-display font-bold active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 hover:border-white/30";
-              return (
-                <section
-                  role="group"
-                  aria-label="Game length controls"
-                  className="col-span-full mx-auto w-full max-w-3xl xl:max-w-5xl [@media(min-aspect-ratio:5/4)]:col-span-3"
-                >
-                  <div
-                    className="rounded-3xl border border-white/10 bg-black/40 p-3 backdrop-blur-md sm:p-5 xl:p-7"
-                    style={{ boxShadow: `0 0 40px ${themeTokens.accent}18 inset` }}
+            {canControl &&
+              (state?.status === "idle" || state?.status === "paused") &&
+              (() => {
+                const dur = Math.min(
+                  3600,
+                  Math.max(30, optimisticDuration ?? Number(state?.duration_seconds ?? 420)),
+                );
+                const mm = Math.floor(dur / 60);
+                const ss = dur % 60;
+                const durLabel = `${mm}:${String(ss).padStart(2, "0")}`;
+                const stepBtn =
+                  "grid h-14 w-14 place-items-center rounded-2xl border border-white/15 bg-white/[0.04] text-white tabular-nums font-display font-bold active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 hover:border-white/30";
+                return (
+                  <section
+                    role="group"
+                    aria-label="Game length controls"
+                    className="col-span-full mx-auto w-full max-w-3xl xl:max-w-5xl [@media(min-aspect-ratio:5/4)]:col-span-3"
                   >
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/60">
-                        Game length
-                      </span>
-                      <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-white/35">
-                        30s – 60:00
-                      </span>
-                    </div>
-
-                    {/* Stepper row: [−1:00][−0:10]  MM:SS  [+0:10][+1:00] */}
                     <div
-                      role="toolbar"
-                      aria-label="Adjust game length"
-                      className="flex flex-wrap items-center justify-center gap-1.5 overflow-x-auto sm:flex-nowrap sm:gap-3 xl:gap-4"
+                      className="rounded-3xl border border-white/10 bg-black/40 p-3 backdrop-blur-md sm:p-5 xl:p-7"
+                      style={{ boxShadow: `0 0 40px ${themeTokens.accent}18 inset` }}
                     >
-
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => bumpDuration(-60)}
-                          className={stepBtn}
-                          aria-label="Decrease game length by one minute"
-                          title="−1:00"
-                        >
-                          <span className="flex flex-col items-center leading-none">
-                            <Minus className="h-4 w-4" aria-hidden />
-                            <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">1:00</span>
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => bumpDuration(-10)}
-                          className={stepBtn}
-                          aria-label="Decrease game length by ten seconds"
-                          title="−0:10"
-                        >
-                          <span className="flex flex-col items-center leading-none">
-                            <Minus className="h-4 w-4" aria-hidden />
-                            <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">0:10</span>
-                          </span>
-                        </button>
-                      </div>
-
-                      <div
-                        className="mx-1 grid min-w-[8.5rem] flex-1 place-items-center rounded-2xl border border-white/10 bg-black/50 px-4 py-2 sm:min-w-[12rem]"
-                        aria-live="polite"
-                        aria-label={`Current game length ${durLabel}`}
-                      >
-                        <span
-                          className="font-mono font-black tabular-nums leading-none text-white"
-                          style={{
-                            fontSize: "clamp(30px, 6vw, 56px)",
-                            color: themeTokens.accent,
-                            textShadow: `0 0 24px ${themeTokens.accent}55`,
-                          }}
-                        >
-                          {durLabel}
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/60">
+                          Game length
+                        </span>
+                        <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-white/35">
+                          30s – 60:00
                         </span>
                       </div>
 
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => bumpDuration(+10)}
-                          className={stepBtn}
-                          aria-label="Increase game length by ten seconds"
-                          title="+0:10"
+                      {/* Stepper row: [−1:00][−0:10]  MM:SS  [+0:10][+1:00] */}
+                      <div
+                        role="toolbar"
+                        aria-label="Adjust game length"
+                        className="flex flex-wrap items-center justify-center gap-1.5 overflow-x-auto sm:flex-nowrap sm:gap-3 xl:gap-4"
+                      >
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => bumpDuration(-60)}
+                            className={stepBtn}
+                            aria-label="Decrease game length by one minute"
+                            title="−1:00"
+                          >
+                            <span className="flex flex-col items-center leading-none">
+                              <Minus className="h-4 w-4" aria-hidden />
+                              <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">
+                                1:00
+                              </span>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => bumpDuration(-10)}
+                            className={stepBtn}
+                            aria-label="Decrease game length by ten seconds"
+                            title="−0:10"
+                          >
+                            <span className="flex flex-col items-center leading-none">
+                              <Minus className="h-4 w-4" aria-hidden />
+                              <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">
+                                0:10
+                              </span>
+                            </span>
+                          </button>
+                        </div>
+
+                        <div
+                          className="mx-1 grid min-w-[8.5rem] flex-1 place-items-center rounded-2xl border border-white/10 bg-black/50 px-4 py-2 sm:min-w-[12rem]"
+                          aria-live="polite"
+                          aria-label={`Current game length ${durLabel}`}
                         >
-                          <span className="flex flex-col items-center leading-none">
-                            <Plus className="h-4 w-4" aria-hidden />
-                            <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">0:10</span>
+                          <span
+                            className="font-mono font-black tabular-nums leading-none text-white"
+                            style={{
+                              fontSize: "clamp(30px, 6vw, 56px)",
+                              color: themeTokens.accent,
+                              textShadow: `0 0 24px ${themeTokens.accent}55`,
+                            }}
+                          >
+                            {durLabel}
                           </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => bumpDuration(+60)}
-                          className={stepBtn}
-                          aria-label="Increase game length by one minute"
-                          title="+1:00"
-                        >
-                          <span className="flex flex-col items-center leading-none">
-                            <Plus className="h-4 w-4" aria-hidden />
-                            <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">1:00</span>
-                          </span>
-                        </button>
+                        </div>
+
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => bumpDuration(+10)}
+                            className={stepBtn}
+                            aria-label="Increase game length by ten seconds"
+                            title="+0:10"
+                          >
+                            <span className="flex flex-col items-center leading-none">
+                              <Plus className="h-4 w-4" aria-hidden />
+                              <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">
+                                0:10
+                              </span>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => bumpDuration(+60)}
+                            className={stepBtn}
+                            aria-label="Increase game length by one minute"
+                            title="+1:00"
+                          >
+                            <span className="flex flex-col items-center leading-none">
+                              <Plus className="h-4 w-4" aria-hidden />
+                              <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">
+                                1:00
+                              </span>
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Quick presets — 5 → 60 min. */}
+                      <div
+                        role="group"
+                        aria-label="Quick game length presets"
+                        className="mt-4 flex flex-wrap justify-center gap-1.5 sm:gap-2"
+                      >
+                        {[5, 7, 10, 15, 20, 30, 45, 60].map((min) => {
+                          const sec = min * 60;
+                          const active = dur === sec;
+                          return (
+                            <button
+                              key={min}
+                              type="button"
+                              onClick={() => setPresetDuration(sec)}
+                              className={`min-h-[40px] rounded-full px-3.5 text-xs font-bold tabular-nums uppercase tracking-[0.16em] transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+                                active
+                                  ? "text-black"
+                                  : "border border-white/12 bg-white/[0.06] text-white/80 hover:border-white/25 hover:text-white"
+                              }`}
+                              style={
+                                active
+                                  ? {
+                                      background: themeTokens.accent,
+                                      boxShadow: `0 0 20px ${themeTokens.accent}66`,
+                                    }
+                                  : undefined
+                              }
+                              aria-label={`Set game length to ${min} minutes`}
+                              aria-pressed={active}
+                            >
+                              {min}m
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
-
-                    {/* Quick presets — 5 → 60 min. */}
-                    <div
-                      role="group"
-                      aria-label="Quick game length presets"
-                      className="mt-4 flex flex-wrap justify-center gap-1.5 sm:gap-2"
-                    >
-
-                      {[5, 7, 10, 15, 20, 30, 45, 60].map((min) => {
-                        const sec = min * 60;
-                        const active = dur === sec;
-                        return (
-                          <button
-                            key={min}
-                            type="button"
-                            onClick={() => setPresetDuration(sec)}
-                            className={`min-h-[40px] rounded-full px-3.5 text-xs font-bold tabular-nums uppercase tracking-[0.16em] transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
-                              active
-                                ? "text-black"
-                                : "border border-white/12 bg-white/[0.06] text-white/80 hover:border-white/25 hover:text-white"
-                            }`}
-                            style={active ? { background: themeTokens.accent, boxShadow: `0 0 20px ${themeTokens.accent}66` } : undefined}
-                            aria-label={`Set game length to ${min} minutes`}
-                            aria-pressed={active}
-                          >
-                            {min}m
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </section>
-
-              );
-            })()}
+                  </section>
+                );
+              })()}
 
             {/* Next Up panel — teams + winner-stays rotation preview */}
             {hasProArena && (data.teams?.length ?? 0) >= 2 && (
@@ -2197,8 +2569,7 @@ function ArenaInner({
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 h-1"
           style={{
-            background:
-              "linear-gradient(90deg, transparent, #facc15aa, transparent)",
+            background: "linear-gradient(90deg, transparent, #facc15aa, transparent)",
           }}
         />
       )}
@@ -2211,13 +2582,12 @@ function ArenaInner({
         className="pointer-events-none absolute bottom-2 left-3 z-20 select-none font-display text-[10px] font-bold uppercase tracking-[0.32em] sm:bottom-3 sm:left-4 sm:text-[11px]"
         style={{
           color: isGolden ? "#fde68a" : "rgba(255,255,255,0.55)",
-          textShadow: isGolden
-            ? "0 0 12px rgba(250,204,21,0.35)"
-            : "0 1px 2px rgba(0,0,0,0.6)",
+          textShadow: isGolden ? "0 0 12px rgba(250,204,21,0.35)" : "0 1px 2px rgba(0,0,0,0.6)",
           letterSpacing: "0.32em",
         }}
       >
-        No Ego · Just <span style={{ color: isGolden ? "#facc15" : themeTokens.accent }}>ILWIR</span>
+        No Ego · Just{" "}
+        <span style={{ color: isGolden ? "#facc15" : themeTokens.accent }}>ILWIR</span>
       </div>
 
       {/* Live mirror QR modal */}
@@ -2263,9 +2633,15 @@ function ArenaInner({
             </div>
             <div className="mt-4 grid place-items-center rounded-2xl bg-white p-3">
               {qrDataUrl ? (
-                <img src={qrDataUrl} alt={`QR code for ${qrMode === "play" ? "/play marketing page" : "live mirror"}`} className="h-64 w-64" />
+                <img
+                  src={qrDataUrl}
+                  alt={`QR code for ${qrMode === "play" ? "/play marketing page" : "live mirror"}`}
+                  className="h-64 w-64"
+                />
               ) : (
-                <div className={`h-64 w-64 rounded-xl bg-slate-200 ${reducedMotion ? "" : "animate-pulse"}`} />
+                <div
+                  className={`h-64 w-64 rounded-xl bg-slate-200 ${reducedMotion ? "" : "animate-pulse"}`}
+                />
               )}
             </div>
             <p className="mt-3 break-all text-[11px] text-white/50">{qrTargetUrl}</p>
@@ -2275,7 +2651,9 @@ function ArenaInner({
                   try {
                     if (navigator.clipboard?.writeText) {
                       await navigator.clipboard.writeText(qrTargetUrl);
-                      toast.success(qrMode === "play" ? "/play link copied" : "Mirror link copied to clipboard");
+                      toast.success(
+                        qrMode === "play" ? "/play link copied" : "Mirror link copied to clipboard",
+                      );
                     } else {
                       throw new Error("Clipboard unavailable");
                     }
@@ -2346,7 +2724,11 @@ function ArenaInner({
       {goalSheet && (
         <PlayerPickerSheet
           title="Who scored?"
-          subtitle={goalSheet.scorer ? "Optional: who assisted?" : "Tap a name — or Skip for an anonymous goal"}
+          subtitle={
+            goalSheet.scorer
+              ? "Optional: who assisted?"
+              : "Tap a name — or Skip for an anonymous goal"
+          }
           roster={(goalSheet.side === "left" ? records?.leftRoster : records?.rightRoster) ?? []}
           accent={themeTokens.accent}
           onPick={(uid) => {
@@ -2354,7 +2736,11 @@ function ArenaInner({
               // First step picks the scorer; advance to assist step.
               setGoalSheet({ side: goalSheet.side, scorer: uid });
             } else {
-              goalM.mutate({ side: goalSheet.side, scorer_user_id: goalSheet.scorer, assist_user_id: uid });
+              goalM.mutate({
+                side: goalSheet.side,
+                scorer_user_id: goalSheet.scorer,
+                assist_user_id: uid,
+              });
               setGoalSheet(null);
             }
           }}
@@ -2396,31 +2782,37 @@ function ArenaInner({
       )}
 
       {/* ───── Game detail sheet ───── */}
-      {gameDetailNum !== null && (() => {
-        const g = (records?.completedGames ?? []).find((x) => x.game_number === gameDetailNum);
-        if (!g) return null;
-        return (
-          <GameDetailSheet
-            game={g as any}
-            accent={themeTokens.accent}
-            canHost={canControl}
-            finalized={finalized}
-            onClose={() => setGameDetailNum(null)}
-            onEdit={(patch) => editM.mutate({ session_id: sessionId, game_number: g.game_number, ...patch })}
-            onReopen={(restore) => {
-              reopenM.mutate({ game_number: g.game_number, restore_scores: restore });
-              setGameDetailNum(null);
-            }}
-          />
-        );
-      })()}
+      {gameDetailNum !== null &&
+        (() => {
+          const g = (records?.completedGames ?? []).find((x) => x.game_number === gameDetailNum);
+          if (!g) return null;
+          return (
+            <GameDetailSheet
+              game={g as any}
+              accent={themeTokens.accent}
+              canHost={canControl}
+              finalized={finalized}
+              onClose={() => setGameDetailNum(null)}
+              onEdit={(patch) =>
+                editM.mutate({ session_id: sessionId, game_number: g.game_number, ...patch })
+              }
+              onReopen={(restore) => {
+                reopenM.mutate({ game_number: g.game_number, restore_scores: restore });
+                setGameDetailNum(null);
+              }}
+            />
+          );
+        })()}
 
       {/* ───── Finalize-anytime confirm ───── */}
       {finalizeOpen && (
         <FinalizeConfirmSheet
           summary={{
             games: records?.completedGames?.length ?? 0,
-            goals: (records?.completedGames ?? []).reduce((s: number, g: any) => s + Number(g.left_score ?? 0) + Number(g.right_score ?? 0), 0),
+            goals: (records?.completedGames ?? []).reduce(
+              (s: number, g: any) => s + Number(g.left_score ?? 0) + Number(g.right_score ?? 0),
+              0,
+            ),
             mvpsPending: (records?.completedGames ?? []).filter((g: any) => !g.mvp_user_id).length,
           }}
           accent={themeTokens.accent}
@@ -2480,14 +2872,12 @@ function NextUpPanel({
         ? "right"
         : "draw"
     : null;
-  const stayLabel =
-    winnerSide === "left" ? leftLabel : winnerSide === "right" ? rightLabel : null;
+  const stayLabel = winnerSide === "left" ? leftLabel : winnerSide === "right" ? rightLabel : null;
   const stayColor =
     winnerSide === "left" ? leftColor : winnerSide === "right" ? rightColor : "#ffffff";
   const nextChallenger = queue[0];
   const usesWinnerStays = rotation === "winner_stays";
-  const restartImminent =
-    status === "running" && remaining > 0 && remaining <= 15;
+  const restartImminent = status === "running" && remaining > 0 && remaining <= 15;
   const restartNow = status === "ended" || (status === "running" && remaining === 0);
 
   return (
@@ -2533,7 +2923,11 @@ function NextUpPanel({
         {usesWinnerStays && stayLabel ? (
           <span
             className="rounded-full border px-3 py-1 text-xs font-bold"
-            style={{ borderColor: `${stayColor}66`, background: `${stayColor}1A`, color: stayColor }}
+            style={{
+              borderColor: `${stayColor}66`,
+              background: `${stayColor}1A`,
+              color: stayColor,
+            }}
           >
             🏆 {stayLabel} stays
           </span>
@@ -2542,7 +2936,9 @@ function NextUpPanel({
             Awaiting result
           </span>
         )}
-        <span className="text-white/40" aria-hidden>vs</span>
+        <span className="text-white/40" aria-hidden>
+          vs
+        </span>
         {nextChallenger ? (
           <span
             className="rounded-full border px-3 py-1 text-xs font-bold"
@@ -2706,7 +3102,10 @@ function ControlBar({
           {(["left", "right", "draw"] as const).map((w) => (
             <button
               key={w}
-              onClick={() => { onEnd(w); setWinnerPickerOpen(false); }}
+              onClick={() => {
+                onEnd(w);
+                setWinnerPickerOpen(false);
+              }}
               className="min-h-[56px] rounded-full bg-black/70 px-5 font-bold uppercase tracking-[0.22em] text-white focus-visible:ring-2 focus-visible:ring-white"
               aria-label={w === "draw" ? "Record a draw" : `${w} side wins`}
             >
@@ -2736,7 +3135,8 @@ function ControlBar({
               Reset current game?
             </p>
             <p id="reset-game-desc" className="mt-1 text-xs text-white/60">
-              Scores return to 0–0 and the countdown restarts. The session keeps running and prior games stay logged.
+              Scores return to 0–0 and the countdown restarts. The session keeps running and prior
+              games stay logged.
             </p>
             <div className="mt-3 flex justify-center gap-2">
               <button
@@ -2748,7 +3148,10 @@ function ControlBar({
                 Cancel
               </button>
               <button
-                onClick={() => { onReset(); setResetConfirmOpen(false); }}
+                onClick={() => {
+                  onReset();
+                  setResetConfirmOpen(false);
+                }}
                 className="min-h-[44px] rounded-full bg-rose-500 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-rose-200"
                 aria-label="Confirm reset current game"
               >
@@ -2764,11 +3167,19 @@ function ControlBar({
 
 /* ───────── Accessible live announcer (score / buzzer / timer) ───────── */
 function ArenaLiveAnnouncer({
-  leftLabel, rightLabel, leftScore, rightScore, remaining, status,
+  leftLabel,
+  rightLabel,
+  leftScore,
+  rightScore,
+  remaining,
+  status,
 }: {
-  leftLabel: string; rightLabel: string;
-  leftScore: number; rightScore: number;
-  remaining: number; status: string;
+  leftLabel: string;
+  rightLabel: string;
+  leftScore: number;
+  rightScore: number;
+  remaining: number;
+  status: string;
 }) {
   const [scoreMsg, setScoreMsg] = useState("");
   const [buzzerMsg, setBuzzerMsg] = useState("");
@@ -2799,23 +3210,35 @@ function ArenaLiveAnnouncer({
 
   return (
     <>
-      <span className="sr-only" role="status" aria-live="assertive" aria-atomic="true">{buzzerMsg}</span>
-      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{scoreMsg}</span>
-      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{timerMsg}</span>
+      <span className="sr-only" role="status" aria-live="assertive" aria-atomic="true">
+        {buzzerMsg}
+      </span>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {scoreMsg}
+      </span>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {timerMsg}
+      </span>
     </>
   );
 }
 
-
 /* ArenaDigits lives in @/lib/arena-engine — shared with /staff/arena. */
-
 
 /* ──────────────────────────── RecapStrip ──────────────────────────── */
 const RecapStrip = memo(function RecapStrip({
   games,
   onOpen,
 }: {
-  games: Array<{ game_number: number; left_label: string | null; right_label: string | null; left_score: number; right_score: number; winner_side: string | null; mvp_name: string | null }>;
+  games: Array<{
+    game_number: number;
+    left_label: string | null;
+    right_label: string | null;
+    left_score: number;
+    right_score: number;
+    winner_side: string | null;
+    mvp_name: string | null;
+  }>;
   onOpen: (n: number) => void;
 }) {
   if (!games || games.length === 0) return null;
@@ -2837,9 +3260,14 @@ const RecapStrip = memo(function RecapStrip({
             aria-label={`Game ${g.game_number} details — ${g.left_label ?? "A"} ${g.left_score}, ${g.right_label ?? "B"} ${g.right_score}`}
             role="listitem"
           >
-            G{g.game_number} · <span className={winLeft ? "text-emerald-300" : ""}>{(g.left_label ?? "A").slice(0, 3)} {g.left_score}</span>
+            G{g.game_number} ·{" "}
+            <span className={winLeft ? "text-emerald-300" : ""}>
+              {(g.left_label ?? "A").slice(0, 3)} {g.left_score}
+            </span>
             <span className="mx-1 text-white/40">–</span>
-            <span className={winRight ? "text-emerald-300" : ""}>{g.right_score} {(g.right_label ?? "B").slice(0, 3)}</span>
+            <span className={winRight ? "text-emerald-300" : ""}>
+              {g.right_score} {(g.right_label ?? "B").slice(0, 3)}
+            </span>
             {g.mvp_name && <span className="ml-2 text-yellow-300">★</span>}
           </button>
         );
@@ -2854,9 +3282,12 @@ const RecapStrip = memo(function RecapStrip({
 function useDialogFocus<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => {
-    const prev = (typeof document !== "undefined" ? document.activeElement : null) as HTMLElement | null;
+    const prev = (
+      typeof document !== "undefined" ? document.activeElement : null
+    ) as HTMLElement | null;
     const node = ref.current;
-    const SEL = 'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    const SEL =
+      'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
     if (node) {
       const first = node.querySelector<HTMLElement>(SEL);
       (first ?? node).focus();
@@ -2864,16 +3295,29 @@ function useDialogFocus<T extends HTMLElement>() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Tab" || !node) return;
       const items = Array.from(node.querySelectorAll<HTMLElement>(SEL));
-      if (items.length === 0) { e.preventDefault(); return; }
-      const first = items[0]; const last = items[items.length - 1];
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
       const active = document.activeElement as HTMLElement | null;
-      if (e.shiftKey && (active === first || !node.contains(active))) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && (active === last || !node.contains(active))) { e.preventDefault(); first.focus(); }
+      if (e.shiftKey && (active === first || !node.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !node.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      try { prev?.focus?.(); } catch { /* */ }
+      try {
+        prev?.focus?.();
+      } catch {
+        /* */
+      }
     };
   }, []);
   return ref;
@@ -2883,7 +3327,14 @@ function useDialogFocus<T extends HTMLElement>() {
  * Mobile-first bottom sheet — big tap targets, keyboard navigable,
  * Skip / Close always present so it never blocks the flow. */
 const PlayerPickerSheet = memo(function PlayerPickerSheet({
-  title, subtitle, roster, accent, mvpHalo, onPick, onSkip, onClose,
+  title,
+  subtitle,
+  roster,
+  accent,
+  mvpHalo,
+  onPick,
+  onSkip,
+  onClose,
 }: {
   title: string;
   subtitle?: string;
@@ -2896,14 +3347,20 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
 }) {
   const [tiers, setTiers] = useState<Record<string, DisplayTier>>({});
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   useEffect(() => {
     let alive = true;
-    void resolveMembershipTiers(roster.map((r) => r.user_id)).then((t) => { if (alive) setTiers(t); });
-    return () => { alive = false; };
+    void resolveMembershipTiers(roster.map((r) => r.user_id)).then((t) => {
+      if (alive) setTiers(t);
+    });
+    return () => {
+      alive = false;
+    };
   }, [roster]);
   const panelRef = useDialogFocus<HTMLDivElement>();
   return (
@@ -2987,12 +3444,20 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
 
 /* ──────────────────────── GameDetailSheet ──────────────────────── */
 const GameDetailSheet = memo(function GameDetailSheet({
-  game, accent, canHost = false, finalized = false, onClose, onEdit, onReopen,
+  game,
+  accent,
+  canHost = false,
+  finalized = false,
+  onClose,
+  onEdit,
+  onReopen,
 }: {
   game: {
     game_number: number;
-    left_label: string | null; right_label: string | null;
-    left_score: number; right_score: number;
+    left_label: string | null;
+    right_label: string | null;
+    left_score: number;
+    right_score: number;
     mvp_name: string | null;
     goals: Array<{ side: string; scorer_name: string | null; assist_name: string | null }>;
   };
@@ -3000,11 +3465,17 @@ const GameDetailSheet = memo(function GameDetailSheet({
   canHost?: boolean;
   finalized?: boolean;
   onClose: () => void;
-  onEdit?: (patch: { left_score?: number; right_score?: number; winner_side?: "left" | "right" | "draw" }) => void;
+  onEdit?: (patch: {
+    left_score?: number;
+    right_score?: number;
+    winner_side?: "left" | "right" | "draw";
+  }) => void;
   onReopen?: (restoreScores: boolean) => void;
 }) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
@@ -3021,22 +3492,31 @@ const GameDetailSheet = memo(function GameDetailSheet({
       aria-label={`Game ${game.game_number} details`}
       onClick={onClose}
     >
-      <div ref={panelRef} tabIndex={-1} className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b0f10] p-5 focus:outline-none" onClick={(e) => e.stopPropagation()}>
-        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">Game record</p>
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b0f10] p-5 focus:outline-none"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">
+          Game record
+        </p>
         <h3 className="mt-1 font-display text-2xl font-bold text-white">
-          Game {game.game_number}: {game.left_label ?? "A"} {game.left_score} – {game.right_score} {game.right_label ?? "B"}
+          Game {game.game_number}: {game.left_label ?? "A"} {game.left_score} – {game.right_score}{" "}
+          {game.right_label ?? "B"}
         </h3>
-        {game.mvp_name && (
-          <p className="mt-2 text-sm text-yellow-300">★ MVP — {game.mvp_name}</p>
-        )}
+        {game.mvp_name && <p className="mt-2 text-sm text-yellow-300">★ MVP — {game.mvp_name}</p>}
         <div className="mt-4 space-y-1.5 text-sm text-white/85">
           {game.goals.length === 0 ? (
             <p className="text-white/50">No individual goals recorded.</p>
           ) : (
             game.goals.map((g, i) => (
               <p key={i}>
-                <span className="inline-block w-12 text-[10px] font-bold uppercase tracking-[0.22em] text-white/40">{g.side.toUpperCase()}</span>
-                ⚽ {g.scorer_name ?? "Anonymous"} {g.assist_name && <span className="text-white/60">(assist: {g.assist_name})</span>}
+                <span className="inline-block w-12 text-[10px] font-bold uppercase tracking-[0.22em] text-white/40">
+                  {g.side.toUpperCase()}
+                </span>
+                ⚽ {g.scorer_name ?? "Anonymous"}{" "}
+                {g.assist_name && <span className="text-white/60">(assist: {g.assist_name})</span>}
               </p>
             ))
           )}
@@ -3044,21 +3524,44 @@ const GameDetailSheet = memo(function GameDetailSheet({
 
         {canHost && !finalized && editing && (
           <div className="mt-5 rounded-2xl border border-white/15 bg-black/40 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/60">Edit final score</p>
-            <p className="mt-1 text-[11px] text-white/50">Changes this recorded game. Your squad sees the update live.</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/60">
+              Edit final score
+            </p>
+            <p className="mt-1 text-[11px] text-white/50">
+              Changes this recorded game. Your squad sees the update live.
+            </p>
             <div className="mt-3 flex items-center justify-center gap-3 text-white">
               <label className="flex items-center gap-2 text-sm">
                 <span className="w-16 text-right text-white/70">{game.left_label ?? "A"}</span>
-                <input type="number" min={0} value={left} onChange={(e) => setLeft(Math.max(0, Number(e.target.value) || 0))} className="w-16 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-center text-lg font-bold tabular-nums" aria-label="Left score" />
+                <input
+                  type="number"
+                  min={0}
+                  value={left}
+                  onChange={(e) => setLeft(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-16 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-center text-lg font-bold tabular-nums"
+                  aria-label="Left score"
+                />
               </label>
               <span className="text-white/40">–</span>
               <label className="flex items-center gap-2 text-sm">
-                <input type="number" min={0} value={right} onChange={(e) => setRight(Math.max(0, Number(e.target.value) || 0))} className="w-16 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-center text-lg font-bold tabular-nums" aria-label="Right score" />
+                <input
+                  type="number"
+                  min={0}
+                  value={right}
+                  onChange={(e) => setRight(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-16 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-center text-lg font-bold tabular-nums"
+                  aria-label="Right score"
+                />
                 <span className="w-16 text-left text-white/70">{game.right_label ?? "B"}</span>
               </label>
             </div>
             <div className="mt-3 flex justify-end gap-2">
-              <button onClick={() => setEditing(false)} className="min-h-[40px] rounded-full border border-white/20 px-4 text-xs font-bold text-white">Cancel</button>
+              <button
+                onClick={() => setEditing(false)}
+                className="min-h-[40px] rounded-full border border-white/20 px-4 text-xs font-bold text-white"
+              >
+                Cancel
+              </button>
               <button
                 onClick={() => {
                   if (!onEdit) return;
@@ -3077,12 +3580,20 @@ const GameDetailSheet = memo(function GameDetailSheet({
 
         {canHost && !finalized && confirmReopen && (
           <div className="mt-5 rounded-2xl border border-rose-400/40 bg-rose-950/30 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-rose-300">⚠ Reopen Game {game.game_number}</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-rose-300">
+              ⚠ Reopen Game {game.game_number}
+            </p>
             <p className="mt-1 text-[12px] text-white/80">
-              Reopening Game {game.game_number} makes it the live game again. The current recorded scores will be removed and replayed.
+              Reopening Game {game.game_number} makes it the live game again. The current recorded
+              scores will be removed and replayed.
             </p>
             <div className="mt-3 flex flex-wrap justify-end gap-2">
-              <button onClick={() => setConfirmReopen(false)} className="min-h-[40px] rounded-full border border-white/20 px-4 text-xs font-bold text-white">Cancel</button>
+              <button
+                onClick={() => setConfirmReopen(false)}
+                className="min-h-[40px] rounded-full border border-white/20 px-4 text-xs font-bold text-white"
+              >
+                Cancel
+              </button>
               <button
                 onClick={() => onReopen?.(true)}
                 className="min-h-[40px] rounded-full border border-white/25 px-4 text-xs font-bold text-white"
@@ -3120,7 +3631,9 @@ const GameDetailSheet = memo(function GameDetailSheet({
             </>
           )}
           {canHost && finalized && (
-            <span className="self-center text-[11px] text-white/50">Finalized — edit/redo not allowed.</span>
+            <span className="self-center text-[11px] text-white/50">
+              Finalized — edit/redo not allowed.
+            </span>
           )}
           <button
             onClick={onClose}
@@ -3140,7 +3653,11 @@ const GameDetailSheet = memo(function GameDetailSheet({
  * other persistent control. Surfaces a quick summary + a warning so hosts
  * can finalize anytime — including with zero games recorded. */
 const FinalizeConfirmSheet = memo(function FinalizeConfirmSheet({
-  summary, accent, pending = false, onCancel, onConfirm,
+  summary,
+  accent,
+  pending = false,
+  onCancel,
+  onConfirm,
 }: {
   summary: { games: number; goals: number; mvpsPending: number };
   accent: string;
@@ -3149,24 +3666,40 @@ const FinalizeConfirmSheet = memo(function FinalizeConfirmSheet({
   onConfirm: () => void;
 }) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
   const panelRef = useDialogFocus<HTMLDivElement>();
   const zero = summary.games === 0;
   return (
-    <div className="absolute inset-0 z-50 grid place-items-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Finalize session">
-      <div ref={panelRef} tabIndex={-1} className="w-full max-w-md rounded-3xl border border-yellow-400/40 bg-[#0b0f10] p-6 focus:outline-none">
-        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-yellow-200">Finalize session</p>
-        <h3 className="mt-1 font-display text-2xl font-bold text-white">🏁 Bank stats to leaderboards</h3>
+    <div
+      className="absolute inset-0 z-50 grid place-items-center bg-black/80 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Finalize session"
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="w-full max-w-md rounded-3xl border border-yellow-400/40 bg-[#0b0f10] p-6 focus:outline-none"
+      >
+        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-yellow-200">
+          Finalize session
+        </p>
+        <h3 className="mt-1 font-display text-2xl font-bold text-white">
+          🏁 Bank stats to leaderboards
+        </h3>
         <p className="mt-2 text-sm text-white/75">
           {zero
             ? "No games recorded yet — finalize on attendance only?"
             : `${summary.games} game${summary.games === 1 ? "" : "s"} recorded · ${summary.goals} goal${summary.goals === 1 ? "" : "s"}${summary.mvpsPending ? ` · MVPs pending: ${summary.mvpsPending}` : ""}.`}
         </p>
         <p className="mt-3 rounded-xl border border-yellow-400/25 bg-yellow-500/5 p-3 text-[12px] text-yellow-100">
-          Finalizing ends scoring and banks stats to the leaderboards. You can't add more games after this.
+          Finalizing ends scoring and banks stats to the leaderboards. You can't add more games
+          after this.
         </p>
         <div className="mt-5 flex justify-end gap-2">
           <button
@@ -3192,7 +3725,10 @@ const FinalizeConfirmSheet = memo(function FinalizeConfirmSheet({
 
 /* ──────────────────────── FinalizeSummary ──────────────────────── */
 const FinalizeSummary = memo(function FinalizeSummary({
-  summary, accent, isElite, onClose,
+  summary,
+  accent,
+  isElite,
+  onClose,
 }: {
   summary: {
     topScorer: { display_name: string; count: number } | null;
@@ -3200,10 +3736,30 @@ const FinalizeSummary = memo(function FinalizeSummary({
     mostMvps: { display_name: string; count: number } | null;
     totalGoals: number;
     gamesPlayed: number;
-    perPlayer: Array<{ user_id: string; display_name: string | null; avatar_url: string | null; goals: number; assists: number; mvps: number }>;
-    softFlags?: Array<{ user_id: string; kind: string; value: number; games: number; sport: string | null; note: string }>;
+    perPlayer: Array<{
+      user_id: string;
+      display_name: string | null;
+      avatar_url: string | null;
+      goals: number;
+      assists: number;
+      mvps: number;
+    }>;
+    softFlags?: Array<{
+      user_id: string;
+      kind: string;
+      value: number;
+      games: number;
+      sport: string | null;
+      note: string;
+    }>;
     cricket?: {
-      rows: Array<{ user_id: string; display_name: string | null; runs: number; wickets: number; flagged: boolean }>;
+      rows: Array<{
+        user_id: string;
+        display_name: string | null;
+        runs: number;
+        wickets: number;
+        flagged: boolean;
+      }>;
       totalRuns: number;
       totalWickets: number;
     } | null;
@@ -3212,24 +3768,33 @@ const FinalizeSummary = memo(function FinalizeSummary({
   isElite?: boolean;
   onClose: () => void;
 }) {
-
   const share = useCallback(() => {
     const text = summary.topScorer
       ? `🏆 Session results — Top Scorer: ${summary.topScorer.display_name} (${summary.topScorer.count}). ${summary.totalGoals} goals across ${summary.gamesPlayed} games.`
       : `Session finalized — ${summary.totalGoals} goals across ${summary.gamesPlayed} games.`;
     try {
       if (navigator.share) navigator.share({ text }).catch(() => {});
-      else if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => toast.success("Summary copied"));
-    } catch {/* */}
+      else if (navigator.clipboard?.writeText)
+        navigator.clipboard.writeText(text).then(() => toast.success("Summary copied"));
+    } catch {
+      /* */
+    }
   }, [summary]);
   const panelRef = useDialogFocus<HTMLDivElement>();
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="absolute inset-0 z-50 grid place-items-center bg-black/85 p-4" role="dialog" aria-modal="true" aria-label="Session summary">
+    <div
+      className="absolute inset-0 z-50 grid place-items-center bg-black/85 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Session summary"
+    >
       <div
         ref={panelRef}
         tabIndex={-1}
@@ -3243,11 +3808,22 @@ const FinalizeSummary = memo(function FinalizeSummary({
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.28em]" style={{ color: accent }}>Session finalized</p>
+            <p
+              className="text-[10px] font-bold uppercase tracking-[0.28em]"
+              style={{ color: accent }}
+            >
+              Session finalized
+            </p>
             <h2 className="mt-1 font-display text-3xl font-bold text-white">🏆 Match Records</h2>
-            <p className="mt-1 text-sm text-white/60">These now count on the Top Scorers & Top Assists leaderboards.</p>
+            <p className="mt-1 text-sm text-white/60">
+              These now count on the Top Scorers & Top Assists leaderboards.
+            </p>
           </div>
-          <button onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/80" aria-label="Close summary">
+          <button
+            onClick={onClose}
+            className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/80"
+            aria-label="Close summary"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -3259,11 +3835,17 @@ const FinalizeSummary = memo(function FinalizeSummary({
             { k: "Most MVPs", v: summary.mostMvps, unit: "MVP" },
           ].map((card) => (
             <div key={card.k} className="rounded-2xl border border-white/10 bg-black/40 p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/50">{card.k}</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/50">
+                {card.k}
+              </p>
               {card.v ? (
                 <>
-                  <p className="mt-1 truncate font-display text-lg font-bold text-white">{card.v.display_name}</p>
-                  <p className="text-2xl font-bold tabular-nums" style={{ color: accent }}>{card.v.count} <span className="text-xs text-white/50">{card.unit}</span></p>
+                  <p className="mt-1 truncate font-display text-lg font-bold text-white">
+                    {card.v.display_name}
+                  </p>
+                  <p className="text-2xl font-bold tabular-nums" style={{ color: accent }}>
+                    {card.v.count} <span className="text-xs text-white/50">{card.unit}</span>
+                  </p>
                 </>
               ) : (
                 <p className="mt-1 text-sm text-white/40">No entries</p>
@@ -3274,12 +3856,20 @@ const FinalizeSummary = memo(function FinalizeSummary({
 
         <div className="mt-4 grid grid-cols-2 gap-3 text-center">
           <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/50">Total goals</p>
-            <p className="font-display text-2xl font-bold text-white tabular-nums">{summary.totalGoals}</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/50">
+              Total goals
+            </p>
+            <p className="font-display text-2xl font-bold text-white tabular-nums">
+              {summary.totalGoals}
+            </p>
           </div>
           <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/50">Games played</p>
-            <p className="font-display text-2xl font-bold text-white tabular-nums">{summary.gamesPlayed}</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/50">
+              Games played
+            </p>
+            <p className="font-display text-2xl font-bold text-white tabular-nums">
+              {summary.gamesPlayed}
+            </p>
           </div>
         </div>
 
@@ -3287,7 +3877,12 @@ const FinalizeSummary = memo(function FinalizeSummary({
           <div className="mt-4 max-h-48 overflow-y-auto rounded-xl border border-white/10">
             <table className="w-full text-left text-sm text-white/80">
               <thead className="sticky top-0 bg-black/60 text-[10px] uppercase tracking-[0.22em] text-white/50">
-                <tr><th className="px-3 py-2">Player</th><th className="px-2 py-2 text-right">G</th><th className="px-2 py-2 text-right">A</th><th className="px-2 py-2 text-right">MVP</th></tr>
+                <tr>
+                  <th className="px-3 py-2">Player</th>
+                  <th className="px-2 py-2 text-right">G</th>
+                  <th className="px-2 py-2 text-right">A</th>
+                  <th className="px-2 py-2 text-right">MVP</th>
+                </tr>
               </thead>
               <tbody>
                 {summary.perPlayer.map((p) => (
@@ -3306,13 +3901,22 @@ const FinalizeSummary = memo(function FinalizeSummary({
         {summary.cricket && (
           <div className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4">
             <div className="flex items-center justify-between">
-              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">🏏 Cricket Summary</p>
-              <p className="text-xs text-white/60 tabular-nums">{summary.cricket.totalRuns} R · {summary.cricket.totalWickets} W</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">
+                🏏 Cricket Summary
+              </p>
+              <p className="text-xs text-white/60 tabular-nums">
+                {summary.cricket.totalRuns} R · {summary.cricket.totalWickets} W
+              </p>
             </div>
             <div className="mt-3 max-h-44 overflow-y-auto rounded-lg border border-white/10">
               <table className="w-full text-left text-sm text-white/85">
                 <thead className="sticky top-0 bg-black/60 text-[10px] uppercase tracking-[0.22em] text-white/50">
-                  <tr><th className="px-3 py-2">Player</th><th className="px-2 py-2 text-right">R</th><th className="px-2 py-2 text-right">W</th><th className="px-2 py-2 text-right">Flag</th></tr>
+                  <tr>
+                    <th className="px-3 py-2">Player</th>
+                    <th className="px-2 py-2 text-right">R</th>
+                    <th className="px-2 py-2 text-right">W</th>
+                    <th className="px-2 py-2 text-right">Flag</th>
+                  </tr>
                 </thead>
                 <tbody>
                   {summary.cricket.rows.map((r) => (
@@ -3321,7 +3925,13 @@ const FinalizeSummary = memo(function FinalizeSummary({
                       <td className="px-2 py-1.5 text-right tabular-nums">{r.runs}</td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{r.wickets}</td>
                       <td className="px-2 py-1.5 text-right">
-                        {r.flagged ? <span className="rounded-full border border-amber-400/40 px-1.5 py-0.5 text-[10px] text-amber-300">soft-flag</span> : <span className="text-white/30">—</span>}
+                        {r.flagged ? (
+                          <span className="rounded-full border border-amber-400/40 px-1.5 py-0.5 text-[10px] text-amber-300">
+                            soft-flag
+                          </span>
+                        ) : (
+                          <span className="text-white/30">—</span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -3336,14 +3946,16 @@ const FinalizeSummary = memo(function FinalizeSummary({
             <p className="font-bold uppercase tracking-[0.22em] text-amber-300">Soft-flag review</p>
             <ul className="mt-2 space-y-1">
               {summary.softFlags.map((f, i) => (
-                <li key={i} className="truncate">• {f.note} <span className="text-amber-200/60">({f.kind})</span></li>
+                <li key={i} className="truncate">
+                  • {f.note} <span className="text-amber-200/60">({f.kind})</span>
+                </li>
               ))}
             </ul>
-            <p className="mt-2 text-[10px] text-amber-200/70">Recorded for review — does not block leaderboard credit.</p>
+            <p className="mt-2 text-[10px] text-amber-200/70">
+              Recorded for review — does not block leaderboard credit.
+            </p>
           </div>
         )}
-
-
 
         <div className="mt-5 flex justify-end gap-2">
           <button

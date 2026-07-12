@@ -27,7 +27,11 @@ function fetchLatest(name) {
 function readInstalled(name) {
   const p = resolve(root, "node_modules", name, "package.json");
   if (!existsSync(p)) return null;
-  try { return JSON.parse(readFileSync(p, "utf8")).version; } catch { return null; }
+  try {
+    return JSON.parse(readFileSync(p, "utf8")).version;
+  } catch {
+    return null;
+  }
 }
 
 const tanstackNames = [];
@@ -43,7 +47,10 @@ let nmDrift = 0;
 if (ci) {
   console.log("[align-tanstack] --ci mode: verifying pins vs node_modules");
   for (const [, name] of tanstackNames) {
-    const pin = String(pkg.dependencies?.[name] ?? pkg.devDependencies?.[name]).replace(/^[\^~]/, "");
+    const pin = String(pkg.dependencies?.[name] ?? pkg.devDependencies?.[name]).replace(
+      /^[\^~]/,
+      "",
+    );
     const installed = readInstalled(name);
     if (installed && installed !== pin) {
       console.warn(`  drift: ${name} pinned ${pin}, installed ${installed}`);
@@ -76,7 +83,9 @@ if (ci) {
   } else {
     console.log("[align-tanstack] package.json already aligned");
     // ensure node_modules matches without re-resolving
-    try { execSync("bun install --frozen-lockfile", { stdio: "inherit", cwd: root }); } catch {}
+    try {
+      execSync("bun install --frozen-lockfile", { stdio: "inherit", cwd: root });
+    } catch {}
   }
 }
 

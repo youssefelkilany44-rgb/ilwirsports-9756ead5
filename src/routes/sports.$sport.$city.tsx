@@ -29,16 +29,21 @@ export const Route = createFileRoute("/sports/$sport/$city")({
     const title = `${loaderData.sport.name} in ${loaderData.city.name} | ${APP_BRAND}`;
     const description = `${loaderData.recentSessions.length} upcoming ${loaderData.sport.name.toLowerCase()} sessions, ${loaderData.topClubs.length} clubs and local guides in ${loaderData.city.name}.`;
     const eventScripts = loaderData.recentSessions.slice(0, 10).map((s: any) =>
-      jsonLdScript(buildSportsEventJsonLd({
-        url: s.slug ? `${APP_ORIGIN}/session/${s.slug}` : `${APP_ORIGIN}/sessions/${s.id}`,
-        name: s.title, sport: loaderData.sport.name,
-        startDate: s.start_at, city: s.city ?? loaderData.city.name,
-        venueName: s.venue_name ?? undefined,
-      })),
+      jsonLdScript(
+        buildSportsEventJsonLd({
+          url: s.slug ? `${APP_ORIGIN}/session/${s.slug}` : `${APP_ORIGIN}/sessions/${s.id}`,
+          name: s.title,
+          sport: loaderData.sport.name,
+          startDate: s.start_at,
+          city: s.city ?? loaderData.city.name,
+          venueName: s.venue_name ?? undefined,
+        }),
+      ),
     );
     return {
       meta: [
-        { title }, { name: "description", content: description },
+        { title },
+        { name: "description", content: description },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:url", content: url },
@@ -48,17 +53,26 @@ export const Route = createFileRoute("/sports/$sport/$city")({
       ],
       links: [{ rel: "canonical", href: url }],
       scripts: [
-        jsonLdScript(buildBreadcrumbJsonLd([
-          { name: "Home", url: APP_ORIGIN },
-          { name: loaderData.sport.name, url: `${APP_ORIGIN}/sports/${params.sport}` },
-          { name: loaderData.city.name, url },
-        ])),
+        jsonLdScript(
+          buildBreadcrumbJsonLd([
+            { name: "Home", url: APP_ORIGIN },
+            { name: loaderData.sport.name, url: `${APP_ORIGIN}/sports/${params.sport}` },
+            { name: loaderData.city.name, url },
+          ]),
+        ),
         ...eventScripts,
         ...((loaderData as any).content?.faqs?.length
-          ? [jsonLdScript(buildFaqJsonLd(
-              (loaderData as any).content.faqs.map((f: any) => ({ question: f.q, answer: f.a })),
-              url,
-            ))]
+          ? [
+              jsonLdScript(
+                buildFaqJsonLd(
+                  (loaderData as any).content.faqs.map((f: any) => ({
+                    question: f.q,
+                    answer: f.a,
+                  })),
+                  url,
+                ),
+              ),
+            ]
           : []),
       ],
     };
@@ -72,9 +86,15 @@ function SportCityHub() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 text-foreground">
       <nav className="text-xs text-muted-foreground">
-        <Link to="/">Home</Link> / <Link to="/sports/$sport" params={{ sport }}>{d.sport.name}</Link> / {d.city.name}
+        <Link to="/">Home</Link> /{" "}
+        <Link to="/sports/$sport" params={{ sport }}>
+          {d.sport.name}
+        </Link>{" "}
+        / {d.city.name}
       </nav>
-      <h1 className="mt-4 font-display text-4xl font-bold">{d.sport.name} in {d.city.name}</h1>
+      <h1 className="mt-4 font-display text-4xl font-bold">
+        {d.sport.name} in {d.city.name}
+      </h1>
 
       {d.recentSessions.length > 0 && (
         <section className="mt-10">
@@ -82,9 +102,13 @@ function SportCityHub() {
           <ul className="mt-4 space-y-2">
             {d.recentSessions.map((s: any) => (
               <li key={s.id} className="rounded-lg border border-border bg-card/40 p-3">
-                <Link to={s.slug ? "/session/$slug" as never : "/sessions/$id" as never}
-                  params={s.slug ? { slug: s.slug } as never : { id: s.id } as never}
-                  className="font-medium hover:underline">{s.title}</Link>
+                <Link
+                  to={s.slug ? ("/session/$slug" as never) : ("/sessions/$id" as never)}
+                  params={s.slug ? ({ slug: s.slug } as never) : ({ id: s.id } as never)}
+                  className="font-medium hover:underline"
+                >
+                  {s.title}
+                </Link>
                 <div className="text-xs text-muted-foreground">
                   {new Date(s.start_at).toLocaleString()} · {s.venue_name ?? s.city ?? ""}
                 </div>
@@ -99,10 +123,16 @@ function SportCityHub() {
           <h2 className="font-display text-xl font-semibold">Clubs</h2>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {d.topClubs.map((c: any) => (
-              <Link key={c.id} to="/club/$clubId" params={{ clubId: c.id ?? c.slug }}
-                className="rounded-xl border border-border bg-card/40 p-4 hover:bg-card/70">
+              <Link
+                key={c.id}
+                to="/club/$clubId"
+                params={{ clubId: c.id ?? c.slug }}
+                className="rounded-xl border border-border bg-card/40 p-4 hover:bg-card/70"
+              >
                 <div className="font-semibold">{c.name}</div>
-                <div className="text-xs text-muted-foreground">{c.city ?? ""} · {c.member_count ?? 0} members</div>
+                <div className="text-xs text-muted-foreground">
+                  {c.city ?? ""} · {c.member_count ?? 0} members
+                </div>
               </Link>
             ))}
           </div>
@@ -115,7 +145,13 @@ function SportCityHub() {
           <ul className="mt-4 space-y-2">
             {d.articles.map((a: any) => (
               <li key={a.slug}>
-                <Link to="/blog/$slug" params={{ slug: a.slug }} className="font-medium hover:underline">{a.title}</Link>
+                <Link
+                  to="/blog/$slug"
+                  params={{ slug: a.slug }}
+                  className="font-medium hover:underline"
+                >
+                  {a.title}
+                </Link>
                 {a.excerpt && <p className="text-xs text-muted-foreground">{a.excerpt}</p>}
               </li>
             ))}

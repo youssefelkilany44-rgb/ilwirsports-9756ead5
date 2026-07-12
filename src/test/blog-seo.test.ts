@@ -18,10 +18,7 @@ function head(route: any) {
 }
 
 const blogHead = head(BlogRoute);
-const sitemapSrc = readFileSync(
-  resolve(__dirname, "../routes/sitemap[.]xml.ts"),
-  "utf-8",
-);
+const sitemapSrc = readFileSync(resolve(__dirname, "../routes/sitemap[.]xml.ts"), "utf-8");
 
 // STALE: asserts pre-refactor behavior — rewrite to the new contract.
 describe.skip("/blog index head", () => {
@@ -57,12 +54,8 @@ describe.skip("buildSeoArticleHead", () => {
   });
 
   it("has canonical, og:url, og:image, twitter:card", () => {
-    expect(out.links.find((l) => l.rel === "canonical")?.href).toBe(
-      `${APP_ORIGIN}/blog/example`,
-    );
-    expect(out.meta.find((m: any) => m.property === "og:image")?.content).toMatch(
-      /og-default/,
-    );
+    expect(out.links.find((l) => l.rel === "canonical")?.href).toBe(`${APP_ORIGIN}/blog/example`);
+    expect(out.meta.find((m: any) => m.property === "og:image")?.content).toMatch(/og-default/);
     expect(out.meta.find((m: any) => m.name === "twitter:card")?.content).toBe(
       "summary_large_image",
     );

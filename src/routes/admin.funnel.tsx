@@ -20,9 +20,10 @@ import { Loader2, ArrowDown, TrendingDown, Users, RefreshCw, Download } from "lu
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { confirmAdminExport, downloadCSV } from "@/lib/admin-export";
 
-
 export const Route = createFileRoute("/admin/funnel")({
-  head: () => ({ meta: [{ title: "Join funnel · Admin" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [{ title: "Join funnel · Admin" }, { name: "robots", content: "noindex,nofollow" }],
+  }),
   component: FunnelPage,
 });
 
@@ -48,13 +49,41 @@ type StageDef = { key: StageKey; label: string; sub: string };
 
 // Exhaustive: adding/removing a StageKey without updating STAGES fails to compile.
 const STAGES = [
-  { key: "participant_record", label: "Participant record created", sub: "session_participants persisted row (real journey, not a browser tap)" },
-  { key: "on_roster_or_waitlist", label: "On roster / waitlist", sub: "status ∈ joined · waitlist · attended" },
-  { key: "payment_not_started", label: "Paid — payment not started", sub: "paid session, no participant_payments row (checkout friction)" },
-  { key: "payment_pending", label: "Payment pending", sub: "status ∈ pending · reupload_requested (review/provider delay)" },
-  { key: "payment_approved", label: "Payment approved", sub: "participant_payments.status = approved" },
-  { key: "payment_rejected", label: "Payment rejected", sub: "participant_payments.status = rejected" },
-  { key: "attended", label: "Attendance confirmed", sub: "session_participants.attended_at (QR / manual check-in)" },
+  {
+    key: "participant_record",
+    label: "Participant record created",
+    sub: "session_participants persisted row (real journey, not a browser tap)",
+  },
+  {
+    key: "on_roster_or_waitlist",
+    label: "On roster / waitlist",
+    sub: "status ∈ joined · waitlist · attended",
+  },
+  {
+    key: "payment_not_started",
+    label: "Paid — payment not started",
+    sub: "paid session, no participant_payments row (checkout friction)",
+  },
+  {
+    key: "payment_pending",
+    label: "Payment pending",
+    sub: "status ∈ pending · reupload_requested (review/provider delay)",
+  },
+  {
+    key: "payment_approved",
+    label: "Payment approved",
+    sub: "participant_payments.status = approved",
+  },
+  {
+    key: "payment_rejected",
+    label: "Payment rejected",
+    sub: "participant_payments.status = rejected",
+  },
+  {
+    key: "attended",
+    label: "Attendance confirmed",
+    sub: "session_participants.attended_at (QR / manual check-in)",
+  },
 ] as const satisfies ReadonlyArray<StageDef>;
 
 type StageCounts = Record<StageKey, number>;
@@ -79,7 +108,13 @@ function FunnelPage() {
   });
   useEffect(() => {
     if (error && isAdminDenied(error)) {
-      logDenial({ data: { surface: "join_funnel_truth", action: "unauthorized_page_view", metadata: { from, to } } }).catch(() => {});
+      logDenial({
+        data: {
+          surface: "join_funnel_truth",
+          action: "unauthorized_page_view",
+          metadata: { from, to },
+        },
+      }).catch(() => {});
     }
   }, [error, from, to, logDenial]);
 
@@ -150,8 +185,11 @@ function FunnelPage() {
           <h1 className="font-display text-2xl font-bold text-emerald-50">Join Funnel</h1>
           {data && (
             <p className="mt-1 text-[11px] text-emerald-200/50">
-              {data.totals.unique_journeys.toLocaleString()} unique journeys · {data.totals.raw_participant_rows.toLocaleString()} raw participant rows in range
-              {data.generated_at ? ` · updated ${new Date(data.generated_at).toLocaleTimeString()}` : ""}
+              {data.totals.unique_journeys.toLocaleString()} unique journeys ·{" "}
+              {data.totals.raw_participant_rows.toLocaleString()} raw participant rows in range
+              {data.generated_at
+                ? ` · updated ${new Date(data.generated_at).toLocaleTimeString()}`
+                : ""}
             </p>
           )}
         </div>
@@ -162,7 +200,9 @@ function FunnelPage() {
                 key={r.key}
                 onClick={() => setRange(r.key)}
                 className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
-                  range === r.key ? "bg-emerald-500/20 text-emerald-50" : "text-emerald-200/50 hover:text-emerald-100"
+                  range === r.key
+                    ? "bg-emerald-500/20 text-emerald-50"
+                    : "text-emerald-200/50 hover:text-emerald-100"
                 }`}
               >
                 {r.label}
@@ -182,21 +222,26 @@ function FunnelPage() {
                 ["Flow", "Stage", "Count"],
                 ...cols.flatMap((c) => STAGES.map((s) => [c.title, s.label, c.counts[s.key] ?? 0])),
               ];
-              if (!confirmAdminExport({
-                label: "Join Funnel CSV",
-                rowCount: rows.length - 1,
-                from,
-                to,
-                filters: { "Range": range },
-              })) return;
-              downloadCSV(`join-funnel-${range}-${new Date().toISOString().slice(0, 10)}.csv`, rows);
+              if (
+                !confirmAdminExport({
+                  label: "Join Funnel CSV",
+                  rowCount: rows.length - 1,
+                  from,
+                  to,
+                  filters: { Range: range },
+                })
+              )
+                return;
+              downloadCSV(
+                `join-funnel-${range}-${new Date().toISOString().slice(0, 10)}.csv`,
+                rows,
+              );
             }}
             disabled={!data}
             className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20 disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" /> Export CSV
           </button>
-
         </div>
       </header>
 
@@ -218,7 +263,13 @@ function FunnelPage() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-3">
           {cols.map((c) => (
-            <FunnelColumn key={c.title} title={c.title} tone={c.tone} counts={c.counts} icon={c.title === "All" ? <Users className="h-4 w-4" /> : undefined} />
+            <FunnelColumn
+              key={c.title}
+              title={c.title}
+              tone={c.tone}
+              counts={c.counts}
+              icon={c.title === "All" ? <Users className="h-4 w-4" /> : undefined}
+            />
           ))}
         </div>
       )}
@@ -229,10 +280,22 @@ function FunnelPage() {
             Supporting diagnostics (advisory, not funnel stages)
           </p>
           <ul className="space-y-0.5">
-            <li>Observed browser join taps in range: <span className="tabular-nums text-emerald-100">{data.supporting.browser_join_taps.toLocaleString()}</span></li>
-            <li>attendance_audit_log server-confirmed check-ins: <span className="tabular-nums text-emerald-100">{data.supporting.attendance_audit_checkins.toLocaleString()}</span></li>
+            <li>
+              Observed browser join taps in range:{" "}
+              <span className="tabular-nums text-emerald-100">
+                {data.supporting.browser_join_taps.toLocaleString()}
+              </span>
+            </li>
+            <li>
+              attendance_audit_log server-confirmed check-ins:{" "}
+              <span className="tabular-nums text-emerald-100">
+                {data.supporting.attendance_audit_checkins.toLocaleString()}
+              </span>
+            </li>
             {data.all.attended === 0 && (
-              <li className="text-amber-200/80">No server-confirmed check-ins recorded in this range.</li>
+              <li className="text-amber-200/80">
+                No server-confirmed check-ins recorded in this range.
+              </li>
             )}
           </ul>
           <p className="mt-1 text-[10px] text-emerald-200/40">{data.supporting.note}</p>
@@ -266,9 +329,13 @@ function FunnelColumn({
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           {icon}
-          <h2 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-emerald-100">{title}</h2>
+          <h2 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-emerald-100">
+            {title}
+          </h2>
         </div>
-        <span className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/40">n = {top}</span>
+        <span className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/40">
+          n = {top}
+        </span>
       </div>
       <div className="space-y-2">
         {STAGES.map((s, i) => {
@@ -297,11 +364,20 @@ function FunnelColumn({
                   )}
                 </div>
               )}
-              <div className={`relative overflow-hidden rounded-lg border bg-gradient-to-r ${accent} p-3 ${isPaymentRowForFree ? "opacity-40" : ""}`}>
-                <div className="absolute inset-y-0 left-0 bg-white/5" style={{ width: `${pctOfTop}%` }} aria-hidden />
+              <div
+                className={`relative overflow-hidden rounded-lg border bg-gradient-to-r ${accent} p-3 ${isPaymentRowForFree ? "opacity-40" : ""}`}
+              >
+                <div
+                  className="absolute inset-y-0 left-0 bg-white/5"
+                  style={{ width: `${pctOfTop}%` }}
+                  aria-hidden
+                />
                 <div className="relative flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold">{s.label}{isPaymentRowForFree ? " (n/a for free flow)" : ""}</p>
+                    <p className="text-xs font-semibold">
+                      {s.label}
+                      {isPaymentRowForFree ? " (n/a for free flow)" : ""}
+                    </p>
                     <p className="text-[10px] opacity-60">{s.sub}</p>
                   </div>
                   <div className="text-right">

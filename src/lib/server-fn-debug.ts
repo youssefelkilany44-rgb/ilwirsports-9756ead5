@@ -1,5 +1,11 @@
 type RouteKey = { file?: string; export?: string } | null;
-type JsonDebugValue = string | number | boolean | null | JsonDebugValue[] | { [key: string]: JsonDebugValue };
+type JsonDebugValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonDebugValue[]
+  | { [key: string]: JsonDebugValue };
 
 export type ServerFnQueryDebug = {
   table: string;
@@ -44,7 +50,10 @@ function decodeSerovalPayload(payload: string | null): JsonDebugValue | null {
         encodedData.p.k.forEach((key: unknown, index: number) => {
           if (typeof key !== "string") return;
           const value = encodedData.p.v?.[index];
-          out[key] = value && typeof value === "object" && "s" in value ? ((value as { s: JsonDebugValue }).s ?? null) : null;
+          out[key] =
+            value && typeof value === "object" && "s" in value
+              ? ((value as { s: JsonDebugValue }).s ?? null)
+              : null;
         });
         return { data: out };
       }
@@ -61,7 +70,9 @@ export function decodeServerFnRouteKey(pathname: string): RouteKey {
   try {
     const b64 = m[1].replace(/-/g, "+").replace(/_/g, "/");
     const pad = b64.length % 4 === 0 ? "" : "=".repeat(4 - (b64.length % 4));
-    const decoded = (globalThis.atob ?? ((s: string) => Buffer.from(s, "base64").toString("utf8")))(b64 + pad);
+    const decoded = (globalThis.atob ?? ((s: string) => Buffer.from(s, "base64").toString("utf8")))(
+      b64 + pad,
+    );
     const parsed = JSON.parse(typeof decoded === "string" ? decoded : String(decoded));
     return {
       file: typeof parsed?.file === "string" ? parsed.file : undefined,
@@ -87,7 +98,11 @@ export function inferServerFnSupabaseQuery(routeKey: RouteKey): ServerFnQueryDeb
       table: "xp_events",
       operation: "select",
       select: "id, amount, reason, ref_type, ref_id, metadata, created_at",
-      filters: ["user_id = auth.uid()", "reason IN reasons (optional)", "created_at before/after cursor (optional)"],
+      filters: [
+        "user_id = auth.uid()",
+        "reason IN reasons (optional)",
+        "created_at before/after cursor (optional)",
+      ],
       note: "Profile XP activity feed pagination.",
     },
     getIdentity: {
@@ -137,7 +152,7 @@ export function recordServerFnFailure(input: {
   const payload = url.searchParams.get("payload");
   const decodedPayload = decodeSerovalPayload(payload);
   const message = input.error instanceof Error ? input.error.message : String(input.error);
-  const stack = input.error instanceof Error ? input.error.stack ?? null : null;
+  const stack = input.error instanceof Error ? (input.error.stack ?? null) : null;
   const record: ServerFnFailureRecord = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     at: new Date().toISOString(),
@@ -150,7 +165,9 @@ export function recordServerFnFailure(input: {
     payload,
     decodedPayload,
     payloadPreview: payload ? payload.slice(0, MAX_PAYLOAD_PREVIEW) : null,
-    decodedPayloadPreview: decodedPayload ? JSON.stringify(decodedPayload, null, 2).slice(0, MAX_PAYLOAD_PREVIEW) : null,
+    decodedPayloadPreview: decodedPayload
+      ? JSON.stringify(decodedPayload, null, 2).slice(0, MAX_PAYLOAD_PREVIEW)
+      : null,
     message,
     stack,
     tanstackVersions: input.tanstackVersions,
@@ -176,10 +193,19 @@ export function recordServerFnFailure(input: {
   // fire-and-forget a POST so on-call gets notified when /_serverFn 500s,
   // especially for /profile-related routes. Silently no-op when unset.
   try {
-    const webhook = (globalThis as any)?.process?.env?.SERVERFN_ALERT_WEBHOOK_URL as string | undefined;
+    const webhook = (globalThis as any)?.process?.env?.SERVERFN_ALERT_WEBHOOK_URL as
+      | string
+      | undefined;
     if (webhook) {
-      const isProfile = (record.supabaseQuery?.note ?? "").toLowerCase().includes("profile")
-        || ["getXpFeedPage", "getWeeklyPlan", "getPlanCompletions", "completeMission", "updateReminderSettings"].includes(record.routeName ?? "");
+      const isProfile =
+        (record.supabaseQuery?.note ?? "").toLowerCase().includes("profile") ||
+        [
+          "getXpFeedPage",
+          "getWeeklyPlan",
+          "getPlanCompletions",
+          "completeMission",
+          "updateReminderSettings",
+        ].includes(record.routeName ?? "");
       void fetch(webhook, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -203,7 +229,6 @@ export function recordServerFnFailure(input: {
   }
   return record;
 }
-
 
 export function getLastServerFnFailure(): ServerFnFailureRecord | null {
   return lastFailure;

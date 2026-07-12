@@ -17,10 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2, ShieldCheck, ShieldAlert, Sparkles } from "lucide-react";
 import { APP_BRAND, APP_ORIGIN, shareUrl } from "@/lib/routes";
 import { parseInviteToken } from "@/lib/invite-tokens";
-import {
-  previewShortInvite,
-  redeemShortInvite,
-} from "@/lib/invite-tokens.functions";
+import { previewShortInvite, redeemShortInvite } from "@/lib/invite-tokens.functions";
 import { redeemSessionInvite } from "@/lib/sessions.functions";
 import { stashDeepLink } from "@/lib/deferred-deeplink";
 import { useAuth } from "@/lib/auth";
@@ -102,8 +99,7 @@ function InviteReader() {
   const previewQuery = useQuery({
     queryKey: ["invite-preview", parsed?.code, parsed?.signature],
     enabled: !!parsed,
-    queryFn: () =>
-      preview({ data: { code: parsed!.code, signature: parsed!.signature } }),
+    queryFn: () => preview({ data: { code: parsed!.code, signature: parsed!.signature } }),
     staleTime: 60_000,
   });
 
@@ -136,10 +132,13 @@ function InviteReader() {
     if (!res) return;
     if (res.status !== "ok") {
       const reason =
-        res.status === "expired" ? "This invite has expired." :
-        res.status === "exhausted" ? "This invite has reached its limit." :
-        res.status === "revoked" ? "This invite has been revoked." :
-        "This invite isn't valid.";
+        res.status === "expired"
+          ? "This invite has expired."
+          : res.status === "exhausted"
+            ? "This invite has reached its limit."
+            : res.status === "revoked"
+              ? "This invite has been revoked."
+              : "This invite isn't valid.";
       setState({ phase: "invalid", reason });
       track("invite.invalid", { status: res.status });
       return;
@@ -206,7 +205,13 @@ function InviteReader() {
     const startAt = previewQuery.data?.status === "ok" ? previewQuery.data.session?.startAt : null;
     const when = startAt ? new Date(startAt) : null;
     const whenLabel = when
-      ? when.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      ? when.toLocaleString(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })
       : null;
     return (
       <div className="relative min-h-dvh overflow-hidden bg-background">
@@ -285,20 +290,27 @@ function InviteReader() {
   }
 
   const title =
-    state.phase === "invalid" || state.phase === "error" ? "Invite unavailable" :
-    state.phase === "ready" && state.sessionTitle ? state.sessionTitle :
-    "Opening your invite";
+    state.phase === "invalid" || state.phase === "error"
+      ? "Invite unavailable"
+      : state.phase === "ready" && state.sessionTitle
+        ? state.sessionTitle
+        : "Opening your invite";
 
   const subtitle =
-    state.phase === "invalid" ? state.reason :
-    state.phase === "error" ? state.message :
-    state.phase === "ready" && state.venue ? state.venue :
-    "Verifying premium signature…";
+    state.phase === "invalid"
+      ? state.reason
+      : state.phase === "error"
+        ? state.message
+        : state.phase === "ready" && state.venue
+          ? state.venue
+          : "Verifying premium signature…";
 
   const Icon =
-    state.phase === "invalid" || state.phase === "error" ? ShieldAlert :
-    state.phase === "ready" ? Sparkles :
-    Loader2;
+    state.phase === "invalid" || state.phase === "error"
+      ? ShieldAlert
+      : state.phase === "ready"
+        ? Sparkles
+        : Loader2;
 
   const spinning =
     state.phase === "parsing" || state.phase === "previewing" || state.phase === "redeeming";

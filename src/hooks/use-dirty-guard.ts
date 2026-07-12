@@ -40,10 +40,7 @@ export function useDirtyGuard({ dirty, message }: DirtyGuardOptions) {
         action();
         return;
       }
-      const ok = window.confirm(
-        message ??
-          "You have unsaved changes. Discard them and continue?",
-      );
+      const ok = window.confirm(message ?? "You have unsaved changes. Discard them and continue?");
       if (ok) action();
     },
     [dirty, message],

@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { resolveJakimZoneDetailed, isLikelySingapore, isLikelyMalaysia } from "@/lib/prayer-reference";
+import {
+  resolveJakimZoneDetailed,
+  isLikelySingapore,
+  isLikelyMalaysia,
+} from "@/lib/prayer-reference";
 import { useStaffLens } from "@/hooks/use-staff-lens";
 
 export const Route = createFileRoute("/dev/zone-verifier")({
@@ -74,8 +78,8 @@ function ZoneVerifier() {
       <div className="mx-auto max-w-xl">
         <h1 className="font-display text-2xl font-bold">Zone verifier</h1>
         <p className="mt-1 text-xs text-mist">
-          Developer-only. Enter a coordinate to see the nearest JAKIM zone,
-          centroid distance, and Malaysia/Singapore geofence result.
+          Developer-only. Enter a coordinate to see the nearest JAKIM zone, centroid distance, and
+          Malaysia/Singapore geofence result.
         </p>
 
         <div className="mt-6 grid grid-cols-2 gap-3">
@@ -132,7 +136,6 @@ function ZoneVerifier() {
           )}
         </div>
 
-
         <div className="mt-6">
           <p className="mb-2 text-[10px] uppercase tracking-[0.2em] text-mist">Presets</p>
           <div className="flex flex-wrap gap-2">
@@ -140,7 +143,10 @@ function ZoneVerifier() {
               <button
                 key={name}
                 type="button"
-                onClick={() => { setLat(String(la)); setLng(String(ln)); }}
+                onClick={() => {
+                  setLat(String(la));
+                  setLng(String(ln));
+                }}
                 className="rounded-full border border-mist/30 px-3 py-1 text-[11px] text-pearl hover:border-gold hover:text-gold"
               >
                 {name}

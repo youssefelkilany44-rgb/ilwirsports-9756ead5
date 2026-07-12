@@ -6,8 +6,7 @@ export function CapacityBar({ taken, total }: { taken: number; total: number }) 
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div
           className={
-            "h-full rounded-full transition-all " +
-            (full ? "bg-gold" : "bg-gradient-emerald")
+            "h-full rounded-full transition-all " + (full ? "bg-gold" : "bg-gradient-emerald")
           }
           style={{ width: `${pct}%` }}
         />

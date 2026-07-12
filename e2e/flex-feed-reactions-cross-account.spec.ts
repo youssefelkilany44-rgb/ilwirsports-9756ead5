@@ -45,8 +45,14 @@ test.describe("flex feed reactions — cross-account persistence", () => {
   async function signIn(page: Page, email: string, password: string) {
     await page.goto("/auth", { waitUntil: "domcontentloaded" });
     await page.getByLabel(/email/i).first().fill(email);
-    await page.getByLabel(/password/i).first().fill(password);
-    await page.getByRole("button", { name: /sign in|log in/i }).first().click();
+    await page
+      .getByLabel(/password/i)
+      .first()
+      .fill(password);
+    await page
+      .getByRole("button", { name: /sign in|log in/i })
+      .first()
+      .click();
     await page.waitForURL((url) => !url.pathname.startsWith("/auth"), { timeout: 30_000 });
   }
 
@@ -71,7 +77,6 @@ test.describe("flex feed reactions — cross-account persistence", () => {
   const fireBtn = (page: Page) => reactionBtn(page, "🔥");
   const clapBtn = (page: Page) => reactionBtn(page, "👏");
 
-
   test("alpha reacts 🔥, beta reacts 👏, both see each other", async ({ browser }, testInfo) => {
     const ctxA = await browser.newContext();
     const ctxB = await browser.newContext();
@@ -85,7 +90,9 @@ test.describe("flex feed reactions — cross-account persistence", () => {
       // 1) Alpha reacts 🔥
       await gotoActivity(pageA);
       await (await fireBtn(pageA)).click();
-      await expect(await fireBtn(pageA)).toHaveAttribute("aria-pressed", "true", { timeout: 10_000 });
+      await expect(await fireBtn(pageA)).toHaveAttribute("aria-pressed", "true", {
+        timeout: 10_000,
+      });
       await testInfo.attach("1-alpha-reacted-fire.png", {
         body: await pageA.screenshot(),
         contentType: "image/png",
@@ -101,7 +108,9 @@ test.describe("flex feed reactions — cross-account persistence", () => {
 
       // 3) Beta reacts 👏
       await (await clapBtn(pageB)).click();
-      await expect(await clapBtn(pageB)).toHaveAttribute("aria-pressed", "true", { timeout: 10_000 });
+      await expect(await clapBtn(pageB)).toHaveAttribute("aria-pressed", "true", {
+        timeout: 10_000,
+      });
 
       // 4) Refresh Alpha, sees Beta's 👏
       await pageA.reload({ waitUntil: "domcontentloaded" });
@@ -116,14 +125,17 @@ test.describe("flex feed reactions — cross-account persistence", () => {
       try {
         const a = await fireBtn(pageA);
         if ((await a.getAttribute("aria-pressed")) === "true") await a.click({ timeout: 5_000 });
-      } catch { /* noop */ }
+      } catch {
+        /* noop */
+      }
       try {
         const b = await clapBtn(pageB);
         if ((await b.getAttribute("aria-pressed")) === "true") await b.click({ timeout: 5_000 });
-      } catch { /* noop */ }
+      } catch {
+        /* noop */
+      }
       await ctxA.close();
       await ctxB.close();
     }
   });
 });
-

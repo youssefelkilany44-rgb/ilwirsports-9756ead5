@@ -23,7 +23,12 @@ export default defineTool({
     const result = html ? validateHtmlJsonLd(html) : validateJsonLd(json as any);
 
     const errors = result.errors.map((e) => ({ severity: "error" as const, ...e }));
-    const warnings: Array<{ severity: "warning"; type: string; missing: string[]; detail?: string }> = [];
+    const warnings: Array<{
+      severity: "warning";
+      type: string;
+      missing: string[];
+      detail?: string;
+    }> = [];
 
     // FAQPage honesty: emitted with no real Q/A pairs.
     const flat = Array.isArray(json) ? json : json ? [json] : [];
@@ -34,7 +39,13 @@ export default defineTool({
         if (isFaq) {
           const items = (node as any).mainEntity;
           if (!Array.isArray(items) || items.length === 0) {
-            warnings.push({ severity: "warning", type: "FAQPage", missing: ["authored-questions"], detail: "FAQPage emitted without any authored Q/A pairs — remove the JSON-LD or add real content." });
+            warnings.push({
+              severity: "warning",
+              type: "FAQPage",
+              missing: ["authored-questions"],
+              detail:
+                "FAQPage emitted without any authored Q/A pairs — remove the JSON-LD or add real content.",
+            });
           }
         }
       }

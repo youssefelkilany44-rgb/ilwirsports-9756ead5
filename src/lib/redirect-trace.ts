@@ -80,7 +80,7 @@ export function traceRedirect(
     // but do not allocate console output.
     const pathname =
       typeof window === "undefined"
-        ? (ctx?.pathname as string | undefined) ?? "<ssr>"
+        ? ((ctx?.pathname as string | undefined) ?? "<ssr>")
         : window.location.pathname;
     const minimal: RedirectAuditEntry = {
       ts: new Date().toISOString(),
@@ -98,7 +98,7 @@ export function traceRedirect(
 
   const pathname =
     typeof window === "undefined"
-      ? (ctx?.pathname as string | undefined) ?? "<ssr>"
+      ? ((ctx?.pathname as string | undefined) ?? "<ssr>")
       : window.location.pathname;
   const entry: RedirectAuditEntry = {
     ts: new Date().toISOString(),
@@ -115,10 +115,8 @@ export function traceRedirect(
   }
 
   const extra = ctx ? ` ${JSON.stringify(ctx)}` : "";
-  // eslint-disable-next-line no-console
-  console.log(
-    `[redirect] ${entry.ts} ${pathname} source=${source} -> target=${target}${extra}`,
-  );
+
+  console.log(`[redirect] ${entry.ts} ${pathname} source=${source} -> target=${target}${extra}`);
   return entry;
 }
 

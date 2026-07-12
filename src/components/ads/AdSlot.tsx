@@ -32,7 +32,7 @@ function isDebugEnabled(): boolean {
 
 function debugLog(where: string, payload: Record<string, unknown>) {
   if (!isDebugEnabled()) return;
-  // eslint-disable-next-line no-console
+
   console.log(`[AdSlot:${where}]`, payload);
 }
 
@@ -67,8 +67,7 @@ function PlaceholderCard({
     borderRadius: 20,
     boxSizing: "border-box",
     overflow: "hidden",
-    background:
-      "linear-gradient(135deg, #000 0%, #031a0a 50%, #000 100%)",
+    background: "linear-gradient(135deg, #000 0%, #031a0a 50%, #000 100%)",
     border: "1px solid rgba(212, 175, 55, 0.28)",
     boxShadow:
       "0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(16,185,129,0.08) inset, 0 0 24px rgba(16,185,129,0.08)",
@@ -80,8 +79,7 @@ function PlaceholderCard({
   const glowStyle: React.CSSProperties = {
     position: "absolute",
     inset: 0,
-    background:
-      "radial-gradient(circle at 50% 50%, rgba(16,185,129,0.12) 0%, transparent 70%)",
+    background: "radial-gradient(circle at 50% 50%, rgba(16,185,129,0.12) 0%, transparent 70%)",
     pointerEvents: "none",
   };
 
@@ -125,7 +123,9 @@ function PlaceholderCard({
         <div style={glowStyle} aria-hidden />
         <div style={shimmerStyle} aria-hidden />
         <div style={markStyle}>
-          ILWIR<span style={dotStyle} aria-hidden />SPORTS
+          ILWIR
+          <span style={dotStyle} aria-hidden />
+          SPORTS
         </div>
         {debug && (
           <div
@@ -152,9 +152,7 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
   const effectiveSlotId = isRealSlot(slotId) ? (slotId as string) : DEFAULT_AD_SLOT_ID;
   const hasRealSlot = isRealSlot(slotId);
   const [ready, setReady] = useState(false);
-  const [blockReason, setBlockReason] = useState<BlockReason>(
-    hasRealSlot ? null : "no-slot",
-  );
+  const [blockReason, setBlockReason] = useState<BlockReason>(hasRealSlot ? null : "no-slot");
   const pushedRef = useRef(false);
   const insRef = useRef<HTMLModElement | null>(null);
   const debug = typeof window !== "undefined" && isDebugEnabled();
@@ -167,8 +165,7 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
       return;
     }
     const consent = getAdsConsent();
-    const blocked = !!(window as unknown as { __ilwirAdsBlocked?: boolean })
-      .__ilwirAdsBlocked;
+    const blocked = !!(window as unknown as { __ilwirAdsBlocked?: boolean }).__ilwirAdsBlocked;
     debugLog("mount", { consent, blocked, path: window.location.pathname });
     if (consent !== "granted") {
       setBlockReason("consent");

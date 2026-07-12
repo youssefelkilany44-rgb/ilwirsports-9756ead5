@@ -6,15 +6,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
-import {
-  choosePayAtVenue,
-  getMyPayment,
-  submitReceipt,
-} from "@/lib/payments-flow.functions";
-import {
-  isAllowedImage,
-  sha256OfFile,
-} from "@/lib/payment-image-utils";
+import { choosePayAtVenue, getMyPayment, submitReceipt } from "@/lib/payments-flow.functions";
+import { isAllowedImage, sha256OfFile } from "@/lib/payment-image-utils";
 import { PremiumButton } from "@/components/ui/ilwir";
 
 /**
@@ -143,15 +136,9 @@ function PayCard({
         className={`relative grid h-11 w-11 place-items-center rounded-xl bg-card ${accentText}`}
         style={{ boxShadow: `0 0 24px ${accent}33 inset` }}
       >
-        {loading ? (
-          <Loader2 className="h-5 w-5 animate-spin" />
-        ) : (
-          <Icon className="h-5 w-5" />
-        )}
+        {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Icon className="h-5 w-5" />}
       </div>
-      <h4 className="relative mt-4 font-display text-base font-bold text-pearl">
-        {title}
-      </h4>
+      <h4 className="relative mt-4 font-display text-base font-bold text-pearl">{title}</h4>
       <p className="relative mt-1 text-[11px] leading-relaxed text-mist">{sub}</p>
     </motion.button>
   );
@@ -205,7 +192,9 @@ function PaymentStatusCard({
   return (
     <div className="rounded-2xl border border-border bg-gradient-onyx p-4 shadow-elegant">
       <div className="flex items-start gap-3">
-        <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-full bg-card ${accent}`}>
+        <div
+          className={`grid h-10 w-10 shrink-0 place-items-center rounded-full bg-card ${accent}`}
+        >
           {status === "approved" ? (
             <CheckCircle2 className="h-5 w-5" />
           ) : (
@@ -216,9 +205,7 @@ function PaymentStatusCard({
           <p className={`text-[10px] font-bold uppercase tracking-[0.28em] ${accent}`}>
             {amount} · {method === "upload" ? "Receipt upload" : "Pay at venue"}
           </p>
-          <h4 className="mt-1 font-display text-base font-bold text-pearl">
-            {c.title}
-          </h4>
+          <h4 className="mt-1 font-display text-base font-bold text-pearl">{c.title}</h4>
           <p className="mt-1 text-[11px] leading-relaxed text-mist">{c.sub}</p>
         </div>
       </div>
@@ -257,9 +244,7 @@ function ReceiptUploadSheet({
         .from("manual-payments")
         .upload(path, file, { upsert: true, contentType: file.type });
       if (error) throw error;
-      const { data: pub } = supabase.storage
-        .from("manual-payments")
-        .getPublicUrl(path);
+      const { data: pub } = supabase.storage.from("manual-payments").getPublicUrl(path);
       await submit({
         data: {
           session_id: sessionId,
@@ -296,12 +281,10 @@ function ReceiptUploadSheet({
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
           DuitNow Receipt
         </p>
-        <h3 className="mt-1 font-display text-xl font-bold text-pearl">
-          Upload your transfer
-        </h3>
+        <h3 className="mt-1 font-display text-xl font-bold text-pearl">Upload your transfer</h3>
         <p className="mt-1 text-[12px] text-mist">
-          Drop a clear photo of your DuitNow confirmation. Host will verify and
-          unlock your QR within an hour.
+          Drop a clear photo of your DuitNow confirmation. Host will verify and unlock your QR
+          within an hour.
         </p>
 
         <label className="mt-5 flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-emerald-core/40 bg-background p-8 text-center transition-colors hover:border-emerald-core">

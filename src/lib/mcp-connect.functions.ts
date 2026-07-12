@@ -19,7 +19,10 @@ export const getMcpConnectionStatus = createServerFn({ method: "GET" })
       schema: (s: string) => {
         from: (t: string) => {
           select: (c: string) => {
-            eq: (c: string, v: unknown) => {
+            eq: (
+              c: string,
+              v: unknown,
+            ) => {
               is: (
                 c: string,
                 v: unknown,
@@ -27,12 +30,18 @@ export const getMcpConnectionStatus = createServerFn({ method: "GET" })
             };
           };
           update: (v: Record<string, unknown>) => {
-            eq: (c: string, v: unknown) => {
+            eq: (
+              c: string,
+              v: unknown,
+            ) => {
               is: (
                 c: string,
                 v: unknown,
               ) => {
-                select: (c: string) => Promise<{ data: Array<{ id: string }> | null; error: { message: string } | null }>;
+                select: (c: string) => Promise<{
+                  data: Array<{ id: string }> | null;
+                  error: { message: string } | null;
+                }>;
               };
             };
           };
@@ -77,12 +86,18 @@ export const disconnectMcp = createServerFn({ method: "POST" })
       schema: (s: string) => {
         from: (t: string) => {
           update: (v: Record<string, unknown>) => {
-            eq: (c: string, v: unknown) => {
+            eq: (
+              c: string,
+              v: unknown,
+            ) => {
               is: (
                 c: string,
                 v: unknown,
               ) => {
-                select: (c: string) => Promise<{ data: Array<{ id: string }> | null; error: { message: string } | null }>;
+                select: (c: string) => Promise<{
+                  data: Array<{ id: string }> | null;
+                  error: { message: string } | null;
+                }>;
               };
             };
           };

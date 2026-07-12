@@ -11,7 +11,23 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ChevronUp, ChevronDown, Info, Crown, X, Trophy, Sparkles, Users, Swords, ListChecks, Check, Activity, GitBranch, ChevronRight, Lock } from "lucide-react";
+import {
+  ChevronUp,
+  ChevronDown,
+  Info,
+  Crown,
+  X,
+  Trophy,
+  Sparkles,
+  Users,
+  Swords,
+  ListChecks,
+  Check,
+  Activity,
+  GitBranch,
+  ChevronRight,
+  Lock,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
@@ -21,24 +37,38 @@ import { FlexActivityFeed } from "./FlexActivityFeed";
 import { FlexPlayoffs } from "./FlexPlayoffs";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
 
-
-
 type FlexTab = "overview" | "standings" | "feed" | "playoffs" | "matches" | "propose" | "players";
 
-const TABS: Array<{ k: FlexTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { k: "overview",  label: "Overview",      icon: Sparkles },
-  { k: "standings", label: "Standings",     icon: Trophy },
-  { k: "feed",      label: "Activity",      icon: Activity },
-  { k: "playoffs",  label: "Playoffs",      icon: GitBranch },
-  { k: "matches",   label: "My Matches",    icon: ListChecks },
-  { k: "propose",   label: "Propose Match", icon: Swords },
-  { k: "players",   label: "Players",       icon: Users },
+const TABS: Array<{
+  k: FlexTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { k: "overview", label: "Overview", icon: Sparkles },
+  { k: "standings", label: "Standings", icon: Trophy },
+  { k: "feed", label: "Activity", icon: Activity },
+  { k: "playoffs", label: "Playoffs", icon: GitBranch },
+  { k: "matches", label: "My Matches", icon: ListChecks },
+  { k: "propose", label: "Propose Match", icon: Swords },
+  { k: "players", label: "Players", icon: Users },
 ];
 
 export function FlexLeagueShell({
-  league, leagueId, uid, myTier,
+  league,
+  leagueId,
+  uid,
+  myTier,
 }: {
-  league: { id: string; name: string; sport: string; format: string; city: string | null; description: string | null; sport_config: any; club_id?: string | null };
+  league: {
+    id: string;
+    name: string;
+    sport: string;
+    format: string;
+    city: string | null;
+    description: string | null;
+    sport_config: any;
+    club_id?: string | null;
+  };
   leagueId: string;
   uid: string | null;
   myTier: DisplayTier;
@@ -91,7 +121,8 @@ export function FlexLeagueShell({
       return data ?? null;
     },
   });
-  const canJoin = !!uid && !!activeSeason && !meInSeason && (activeSeason as any).status !== "completed";
+  const canJoin =
+    !!uid && !!activeSeason && !meInSeason && (activeSeason as any).status !== "completed";
 
   return (
     <div className="min-h-dvh pb-[calc(var(--bottom-nav-h)+1.25rem)]">
@@ -107,9 +138,12 @@ export function FlexLeagueShell({
         </div>
         <h1 className="text-2xl font-bold">{league.name}</h1>
         <div className="text-xs text-muted-foreground mt-1">
-          {league.sport}{league.city ? ` · ${league.city}` : ""}
+          {league.sport}
+          {league.city ? ` · ${league.city}` : ""}
         </div>
-        {league.description && <p className="mt-3 text-sm text-muted-foreground">{league.description}</p>}
+        {league.description && (
+          <p className="mt-3 text-sm text-muted-foreground">{league.description}</p>
+        )}
         {canJoin && (
           <button
             onClick={() => setJoinOpen(true)}
@@ -128,15 +162,19 @@ export function FlexLeagueShell({
       {/* Tabs — horizontally snap-scroll on mobile with edge fades + scroll hint */}
       <TabRail tabs={TABS} active={tab} onChange={setTab} />
 
-
       {/* Season picker */}
       {seasons.length > 1 && tab !== "overview" && (
         <div className="px-4 mt-4 flex flex-wrap gap-2">
           {seasons.map((s) => (
-            <button key={s.id} onClick={() => setSeasonId(s.id)}
+            <button
+              key={s.id}
+              onClick={() => setSeasonId(s.id)}
               className={`rounded-full px-3 py-1 text-[11px] border ${
-                activeSeasonId === s.id ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"
-              }`}>
+                activeSeasonId === s.id
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border text-muted-foreground"
+              }`}
+            >
               {s.name}
             </button>
           ))}
@@ -247,18 +285,33 @@ export function FlexLeagueShell({
 /* ── Overview ─────────────────────────────────────────────────────────── */
 
 function OverviewBody({
-  seasons, divisions, isDoubles, sport, myTier,
-}: { seasons: any[]; divisions: any[]; isDoubles: boolean; sport: string; myTier: DisplayTier }) {
+  seasons,
+  divisions,
+  isDoubles,
+  sport,
+  myTier,
+}: {
+  seasons: any[];
+  divisions: any[];
+  isDoubles: boolean;
+  sport: string;
+  myTier: DisplayTier;
+}) {
   const openSeason = seasons.find((s) => s.status === "open") ?? seasons[0] ?? null;
   return (
     <div className="px-4 mt-6 space-y-4">
       <PremiumCard className="p-4">
-        <div className="text-[10px] uppercase tracking-[0.25em] text-emerald-glow">How this league works</div>
+        <div className="text-[10px] uppercase tracking-[0.25em] text-emerald-glow">
+          How this league works
+        </div>
         <p className="mt-2 text-sm leading-relaxed text-pearl/90">
-          This is a <span className="font-semibold text-pearl">flex {isDoubles ? "doubles" : "singles"} ladder</span> for {sport}.
-          You pick a division, propose matches with other players, agree a time + venue,
-          play, and report the result. Standings update automatically using ILWIR Honours scoring,
-          and your rating moves with every confirmed match.
+          This is a{" "}
+          <span className="font-semibold text-pearl">
+            flex {isDoubles ? "doubles" : "singles"} ladder
+          </span>{" "}
+          for {sport}. You pick a division, propose matches with other players, agree a time +
+          venue, play, and report the result. Standings update automatically using ILWIR Honours
+          scoring, and your rating moves with every confirmed match.
         </p>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px]">
           <Stat label="Divisions" value={String(divisions.length || "—")} />
@@ -280,7 +333,6 @@ function OverviewBody({
       )}
 
       <ProInsightsCard locked={myTier !== "pro"} />
-
     </div>
   );
 }
@@ -293,7 +345,6 @@ function Stat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
-
 
 /* ── Standings ────────────────────────────────────────────────────────── */
 
@@ -345,7 +396,11 @@ function TabRail<T extends string>({
     onChange(tabs[next].k);
     requestAnimationFrame(() => {
       tabRefs.current[next]?.focus();
-      tabRefs.current[next]?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+      tabRefs.current[next]?.scrollIntoView({
+        block: "nearest",
+        inline: "center",
+        behavior: "smooth",
+      });
     });
   };
 
@@ -394,7 +449,11 @@ function TabRail<T extends string>({
               onClick={() => {
                 onChange(k);
                 requestAnimationFrame(() => {
-                  tabRefs.current[i]?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+                  tabRefs.current[i]?.scrollIntoView({
+                    block: "nearest",
+                    inline: "center",
+                    behavior: "smooth",
+                  });
                 });
               }}
               onFocus={() => {
@@ -411,7 +470,6 @@ function TabRail<T extends string>({
               {label}
             </button>
           );
-
         })}
       </div>
     </div>
@@ -435,8 +493,6 @@ export function SubTabSkeleton({ rows = 4, label = "Loading" }: { rows?: number;
   );
 }
 
-
-
 /* ── ProInsightsCard ──────────────────────────────────────────────────── */
 
 function ProInsightsCard({ locked }: { locked: boolean }) {
@@ -456,15 +512,21 @@ function ProInsightsCard({ locked }: { locked: boolean }) {
         }
         className={`${sharedSurface} border-white/10 bg-white/[0.03] hover:bg-white/[0.05]`}
       >
-        <div aria-hidden="true" className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-[oklch(0.7_0.22_320_/_0.12)] blur-3xl" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-[oklch(0.7_0.22_320_/_0.12)] blur-3xl"
+        />
         <div className="relative flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-pearl/50">
               <Lock className="size-3" aria-hidden="true" /> Pro insights
             </p>
-            <h3 className="mt-1 font-display text-base font-bold text-pearl/80">Locked — Pro only</h3>
+            <h3 className="mt-1 font-display text-base font-bold text-pearl/80">
+              Locked — Pro only
+            </h3>
             <p className="mt-1 text-[12px] leading-relaxed text-mist">
-              Tap to learn how Pro unlocks division win-rate trends, opponent strength curves, and Honours velocity.
+              Tap to learn how Pro unlocks division win-rate trends, opponent strength curves, and
+              Honours velocity.
             </p>
           </div>
           <span className="shrink-0 rounded-full border border-white/15 bg-white/[0.04] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-pearl/60">
@@ -481,13 +543,21 @@ function ProInsightsCard({ locked }: { locked: boolean }) {
       aria-label="Open Pro insights"
       className={`${sharedSurface} border-[oklch(0.78_0.18_310_/_0.4)] bg-gradient-to-br from-[oklch(0.18_0.08_280)] via-[oklch(0.14_0.06_300)] to-[oklch(0.16_0.10_320)] shadow-[0_4px_24px_oklch(0.6_0.22_310_/_0.18),inset_0_1px_0_oklch(0.85_0.15_310_/_0.18)] hover:brightness-110`}
     >
-      <div aria-hidden="true" className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-[oklch(0.7_0.22_320_/_0.35)] blur-3xl" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-[oklch(0.7_0.22_320_/_0.35)] blur-3xl"
+      />
       <div className="relative flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[oklch(0.85_0.18_310)]">⚡ Pro insights</p>
-          <h3 className="mt-1 font-display text-base font-bold text-pearl">Coming soon — Pro analytics</h3>
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[oklch(0.85_0.18_310)]">
+            ⚡ Pro insights
+          </p>
+          <h3 className="mt-1 font-display text-base font-bold text-pearl">
+            Coming soon — Pro analytics
+          </h3>
           <p className="mt-1 text-[12px] leading-relaxed text-pearl/70">
-            Your division win-rate trend, opponent strength curve, and Honours velocity — unlocked for Pro members.
+            Your division win-rate trend, opponent strength curve, and Honours velocity — unlocked
+            for Pro members.
           </p>
         </div>
         <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[oklch(0.85_0.18_310_/_0.5)] bg-[oklch(0.7_0.22_320_/_0.15)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[oklch(0.9_0.12_310)]">
@@ -498,24 +568,40 @@ function ProInsightsCard({ locked }: { locked: boolean }) {
   );
 }
 
-
 type FlexStandingRow = {
   user_id: string;
-  played: number; won: number; lost: number;
+  played: number;
+  won: number;
+  lost: number;
   league_points: number;
-  sets_for: number; sets_against: number;
-  rank: number; prevRank: number | null;
-  rating: number; rd: number;
+  sets_for: number;
+  sets_against: number;
+  rank: number;
+  prevRank: number | null;
+  rating: number;
+  rd: number;
   profile?: { display_name: string | null; avatar_url: string | null; display_tier: string | null };
 };
 
 function StandingsBody({
-  seasonId, divisionId, uid, onScoring,
-}: { seasonId: string | null; divisionId: string | null; uid: string | null; onScoring: () => void }) {
+  seasonId,
+  divisionId,
+  uid,
+  onScoring,
+}: {
+  seasonId: string | null;
+  divisionId: string | null;
+  uid: string | null;
+  onScoring: () => void;
+}) {
   const prevRanksRef = useRef<Record<string, number>>({});
   const [tick, setTick] = useState(0);
 
-  const { data: rows, isLoading, refetch } = useQuery({
+  const {
+    data: rows,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: ["flex-standings", seasonId, divisionId, tick],
     enabled: !!seasonId,
     queryFn: async (): Promise<FlexStandingRow[]> => {
@@ -530,18 +616,24 @@ function StandingsBody({
       if (!ids.length) return [];
 
       const [{ data: players }, { data: profs }] = await Promise.all([
-        supabase.from("flex_players")
+        supabase
+          .from("flex_players")
           .select("user_id, rating, rating_deviation")
           .eq("season_id", seasonId)
           .in("user_id", ids),
-        supabase.from("profiles")
+        supabase
+          .from("profiles")
           .select("id, display_name, avatar_url, display_tier")
           .in("id", ids),
       ]);
       const pmap: Record<string, any> = {};
-      (players ?? []).forEach((p: any) => { pmap[p.user_id] = p; });
+      (players ?? []).forEach((p: any) => {
+        pmap[p.user_id] = p;
+      });
       const profMap: Record<string, any> = {};
-      (profs ?? []).forEach((p: any) => { profMap[p.id] = p; });
+      (profs ?? []).forEach((p: any) => {
+        profMap[p.id] = p;
+      });
 
       const sorted = [...(st ?? [])].sort((a: any, b: any) => {
         if (b.league_points !== a.league_points) return b.league_points - a.league_points;
@@ -568,9 +660,18 @@ function StandingsBody({
   useEffect(() => {
     if (!seasonId) return;
     return createSafeChannel(`flex-standings-${seasonId}`, (ch) =>
-      ch.on("postgres_changes",
-        { event: "*", schema: "public", table: "flex_standings", filter: `season_id=eq.${seasonId}` },
-        () => { setTick((t) => t + 1); refetch(); },
+      ch.on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "flex_standings",
+          filter: `season_id=eq.${seasonId}`,
+        },
+        () => {
+          setTick((t) => t + 1);
+          refetch();
+        },
       ),
     );
   }, [seasonId, refetch]);
@@ -578,7 +679,9 @@ function StandingsBody({
   useEffect(() => {
     if (!rows) return;
     const next: Record<string, number> = {};
-    rows.forEach((r) => { next[r.user_id] = r.rank; });
+    rows.forEach((r) => {
+      next[r.user_id] = r.rank;
+    });
     prevRanksRef.current = next;
   }, [rows]);
 
@@ -613,7 +716,11 @@ function StandingsBody({
           <div>#</div>
           <div>Player</div>
           <div className="grid grid-cols-5 gap-3 text-right tabular-nums">
-            <span>P</span><span>W</span><span>L</span><span>HON</span><span>Rating</span>
+            <span>P</span>
+            <span>W</span>
+            <span>L</span>
+            <span>HON</span>
+            <span>Rating</span>
           </div>
         </div>
         {rows.map((r) => {
@@ -630,9 +737,12 @@ function StandingsBody({
             >
               <div className="text-sm font-semibold tabular-nums inline-flex items-center gap-0.5">
                 {r.rank}
-                {moved && (up
-                  ? <ChevronUp className="size-3 text-emerald-glow" />
-                  : <ChevronDown className="size-3 text-red-400" />)}
+                {moved &&
+                  (up ? (
+                    <ChevronUp className="size-3 text-emerald-glow" />
+                  ) : (
+                    <ChevronDown className="size-3 text-red-400" />
+                  ))}
               </div>
               <div className="flex items-center gap-2 min-w-0">
                 <AvatarTier
@@ -644,7 +754,11 @@ function StandingsBody({
                 />
                 <span className="truncate text-sm">
                   {r.profile?.display_name ?? "Player"}
-                  {isMe && <span className="ml-1.5 text-[10px] uppercase tracking-wider text-emerald-glow">You</span>}
+                  {isMe && (
+                    <span className="ml-1.5 text-[10px] uppercase tracking-wider text-emerald-glow">
+                      You
+                    </span>
+                  )}
                 </span>
                 {tier === "elite" && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-200">
@@ -656,7 +770,9 @@ function StandingsBody({
                 <span>{r.played}</span>
                 <span>{r.won}</span>
                 <span>{r.lost}</span>
-                <span className="text-pearl font-semibold"><CountUp value={r.league_points} /></span>
+                <span className="text-pearl font-semibold">
+                  <CountUp value={r.league_points} />
+                </span>
                 <span className="inline-flex items-center justify-end">
                   <span className="rounded-md border border-border/60 bg-background/60 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
                     {Math.round(r.rating)}
@@ -667,7 +783,6 @@ function StandingsBody({
           );
         })}
       </PremiumCard>
-
     </div>
   );
 }
@@ -676,7 +791,10 @@ function ScoringHeader({ onScoring }: { onScoring: () => void }) {
   return (
     <div className="flex items-center justify-between">
       <div className="text-xs uppercase tracking-wider text-muted-foreground">Honours Board</div>
-      <button onClick={onScoring} className="inline-flex items-center gap-1 text-[11px] text-primary">
+      <button
+        onClick={onScoring}
+        className="inline-flex items-center gap-1 text-[11px] text-primary"
+      >
         <Info className="size-3" /> How scoring works
       </button>
     </div>
@@ -686,9 +804,14 @@ function ScoringHeader({ onScoring }: { onScoring: () => void }) {
 /* ── Teaching empty state ─────────────────────────────────────────────── */
 
 function TeachingEmpty({
-  intro, title, body, cta,
+  intro,
+  title,
+  body,
+  cta,
 }: {
-  intro: string; title: string; body: string;
+  intro: string;
+  title: string;
+  body: string;
   cta?: { label: string; onClick: () => void };
 }) {
   return (
@@ -706,7 +829,6 @@ function TeachingEmpty({
           </button>
         )}
       </div>
-
     </div>
   );
 }
@@ -714,34 +836,58 @@ function TeachingEmpty({
 /* ── Scoring sheet ────────────────────────────────────────────────────── */
 
 function ScoringSheet({
-  cfg, isDoubles, onClose,
-}: { cfg: Record<string, any>; isDoubles: boolean; onClose: () => void }) {
-  const winPts    = cfg.win_pts        ?? 3;
-  const lossPts   = cfg.loss_pts       ?? 0;
-  const setBonus  = cfg.set_bonus_pts  ?? 1;
+  cfg,
+  isDoubles,
+  onClose,
+}: {
+  cfg: Record<string, any>;
+  isDoubles: boolean;
+  onClose: () => void;
+}) {
+  const winPts = cfg.win_pts ?? 3;
+  const lossPts = cfg.loss_pts ?? 0;
+  const setBonus = cfg.set_bonus_pts ?? 1;
   const sweepBonus = cfg.sweep_bonus_pts ?? 1;
-  const antiGrind = cfg.same_pair_cap  ?? 2;
+  const antiGrind = cfg.same_pair_cap ?? 2;
   return (
-    <div className="fixed inset-0 z-[110] bg-black/70 grid place-items-end sm:place-items-center p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-3xl border border-border bg-card p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-[110] bg-black/70 grid place-items-end sm:place-items-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-3xl border border-border bg-card p-5 space-y-4"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between">
           <h3 className="font-semibold inline-flex items-center gap-2">
             <Info className="size-4 text-primary" /> How scoring works
           </h3>
-          <button onClick={onClose} aria-label="Close" className="p-1 -mr-1 text-muted-foreground"><X className="size-4" /></button>
+          <button onClick={onClose} aria-label="Close" className="p-1 -mr-1 text-muted-foreground">
+            <X className="size-4" />
+          </button>
         </div>
 
         <div className="space-y-3 text-sm">
-          <Row label="Win">{winPts} {winPts === 1 ? "Honour" : "Honours"}</Row>
-          <Row label="Loss">{lossPts} {lossPts === 1 ? "Honour" : "Honours"}</Row>
-          <Row label="Per set won">+{setBonus} {setBonus === 1 ? "Honour" : "Honours"}</Row>
-          <Row label="Clean sweep">+{sweepBonus} {sweepBonus === 1 ? "Honour" : "Honours"}</Row>
-          <Row label="Anti-grinding">Max {antiGrind} matches vs the same {isDoubles ? "pair" : "opponent"} per season window</Row>
+          <Row label="Win">
+            {winPts} {winPts === 1 ? "Honour" : "Honours"}
+          </Row>
+          <Row label="Loss">
+            {lossPts} {lossPts === 1 ? "Honour" : "Honours"}
+          </Row>
+          <Row label="Per set won">
+            +{setBonus} {setBonus === 1 ? "Honour" : "Honours"}
+          </Row>
+          <Row label="Clean sweep">
+            +{sweepBonus} {sweepBonus === 1 ? "Honour" : "Honours"}
+          </Row>
+          <Row label="Anti-grinding">
+            Max {antiGrind} matches vs the same {isDoubles ? "pair" : "opponent"} per season window
+          </Row>
         </div>
 
         <div className="rounded-xl border border-emerald-glow/30 bg-emerald-glow/[0.05] p-3 text-xs leading-relaxed text-muted-foreground">
-          <span className="text-emerald-glow font-semibold">Tiebreakers:</span> Honours → set difference → sets won.
-          Your rating uses Glicko-1 and updates after every confirmed match.
+          <span className="text-emerald-glow font-semibold">Tiebreakers:</span> Honours → set
+          difference → sets won. Your rating uses Glicko-1 and updates after every confirmed match.
         </div>
 
         <button
@@ -773,9 +919,16 @@ function CountUp({ value, durationMs = 650 }: { value: number; durationMs?: numb
   const [display, setDisplay] = useState<number>(value);
   const fromRef = useRef<number>(value);
   useEffect(() => {
-    if (typeof window === "undefined") { setDisplay(value); return; }
+    if (typeof window === "undefined") {
+      setDisplay(value);
+      return;
+    }
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || value === fromRef.current) { setDisplay(value); fromRef.current = value; return; }
+    if (reduce || value === fromRef.current) {
+      setDisplay(value);
+      fromRef.current = value;
+      return;
+    }
     const start = performance.now();
     const from = fromRef.current;
     let raf = 0;

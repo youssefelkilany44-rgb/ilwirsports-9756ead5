@@ -30,12 +30,7 @@ export type ResolvedDeepLink = {
   label: string;
 };
 
-const REQUIRES_ID = new Set<DeepLinkTargetType>([
-  "session",
-  "club",
-  "tournament",
-  "profile",
-]);
+const REQUIRES_ID = new Set<DeepLinkTargetType>(["session", "club", "tournament", "profile"]);
 
 export function resolveDeepLink(target: DeepLinkTarget): ResolvedDeepLink {
   const { type, id } = target;

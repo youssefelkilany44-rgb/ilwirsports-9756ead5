@@ -10,16 +10,16 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) },
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
     from: () => ({ insert: async () => ({ data: null, error: null }) }),
   },
 }));
 
-import {
-  track,
-  getAnalyticsBuffer,
-  __resetAnalyticsBufferForTests,
-} from "@/lib/analytics";
+import { track, getAnalyticsBuffer, __resetAnalyticsBufferForTests } from "@/lib/analytics";
 
 type Ev = { name: string; props?: Record<string, unknown>; ts: number };
 

@@ -26,10 +26,7 @@ import {
 const MAX_PER_SESSION = 4;
 const COOLDOWN_MIN = 10;
 
-const TEMPLATE_KEYS = HOST_TEMPLATES.map((t) => t.key) as [
-  HostTemplateKey,
-  ...HostTemplateKey[],
-];
+const TEMPLATE_KEYS = HOST_TEMPLATES.map((t) => t.key) as [HostTemplateKey, ...HostTemplateKey[]];
 
 export const sendHostTemplate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -83,14 +80,10 @@ export const sendHostTemplate = createServerFn({ method: "POST" })
       if (ms > lastSentMs) lastSentMs = ms;
     }
     if (sendBuckets.size >= MAX_PER_SESSION) {
-      throw new Error(
-        `Cap reached: max ${MAX_PER_SESSION} host pushes per session.`,
-      );
+      throw new Error(`Cap reached: max ${MAX_PER_SESSION} host pushes per session.`);
     }
     if (lastSentMs > 0 && Date.now() - lastSentMs < COOLDOWN_MIN * 60_000) {
-      const waitMin = Math.ceil(
-        (COOLDOWN_MIN * 60_000 - (Date.now() - lastSentMs)) / 60_000,
-      );
+      const waitMin = Math.ceil((COOLDOWN_MIN * 60_000 - (Date.now() - lastSentMs)) / 60_000);
       throw new Error(`Cooldown: wait ${waitMin} more minute(s).`);
     }
 
@@ -106,11 +99,7 @@ export const sendHostTemplate = createServerFn({ method: "POST" })
       if (p.user_id) recipients.add(p.user_id);
     }
 
-    const { title, body } = interpolateTemplate(
-      template,
-      session.title,
-      data.vars ?? {},
-    );
+    const { title, body } = interpolateTemplate(template, session.title, data.vars ?? {});
 
     // Stamp every fan-out with the same dedup key per minute so
     // accidental double-taps on the host UI don't double-send.
@@ -188,4 +177,3 @@ export const getSessionPushDelivery = createServerFn({ method: "POST" })
     }
     return { total: (rows ?? []).length, delivered, failed, skipped };
   });
-

@@ -14,8 +14,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 
-const ISO_8601 =
-  /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+const ISO_8601 = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
 type LiveReport = {
   hasInternalLinkGraph: boolean;
@@ -74,8 +73,8 @@ function scanLive(): LiveReport {
       /* ignore malformed JSON-LD */
     }
   }
-  const hasInternalLinkGraph = Array.from(document.querySelectorAll("section h2")).some(
-    (h) => /Explore the network/i.test(h.textContent || ""),
+  const hasInternalLinkGraph = Array.from(document.querySelectorAll("section h2")).some((h) =>
+    /Explore the network/i.test(h.textContent || ""),
   );
   return { hasInternalLinkGraph, types: Array.from(new Set(types)), sportsEvent };
 }
@@ -104,9 +103,7 @@ export function validateAllowlist(input: string): { valid: string[]; invalid: st
   const invalid: string[] = [];
   for (const p of parts) {
     const ok =
-      p.startsWith("/") &&
-      ALLOWLIST_PATTERN.test(p) &&
-      (!p.includes("*") || p.endsWith("/*"));
+      p.startsWith("/") && ALLOWLIST_PATTERN.test(p) && (!p.includes("*") || p.endsWith("/*"));
     (ok ? valid : invalid).push(p);
   }
   return { valid, invalid };
@@ -136,7 +133,9 @@ function readPrev(): PrevSnapshot | null {
 }
 
 function writePrev(snap: PrevSnapshot) {
-  try { window.localStorage.setItem(PREV_KEY, JSON.stringify(snap)); } catch {}
+  try {
+    window.localStorage.setItem(PREV_KEY, JSON.stringify(snap));
+  } catch {}
 }
 
 type Settings = { autoRescan: boolean; lastRunAt?: string };
@@ -150,7 +149,9 @@ function readSettings(): Settings {
   }
 }
 function writeSettings(s: Settings) {
-  try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
+  try {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  } catch {}
 }
 
 export function computeRegression(
@@ -184,7 +185,9 @@ function buildReport(live: LiveReport, coverage: Coverage | null, path: string) 
           count: coverage.count,
           passing: coverage.passing,
           meta: coverage.meta ?? null,
-          missingInternalLinkGraph: coverage.results.filter((r) => !r.hasInternalLinks).map((r) => r.path),
+          missingInternalLinkGraph: coverage.results
+            .filter((r) => !r.hasInternalLinks)
+            .map((r) => r.path),
           missingSportsEvent: coverage.results
             .filter((r) => r.kind === "tournament" || r.kind === "session")
             .filter((r) => !r.validatedTypes.includes("SportsEvent"))
@@ -244,7 +247,12 @@ export function SeoDiagnosticsPanel() {
   const [coverageAttempt, setCoverageAttempt] = useState(0);
   const [settings, setSettings] = useState<Settings>({ autoRescan: false });
   const [progress, setProgress] = useState<
-    { pattern: string; status: "pending" | "scanning" | "ok" | "failed"; failingPaths?: string[]; error?: string }[]
+    {
+      pattern: string;
+      status: "pending" | "scanning" | "ok" | "failed";
+      failingPaths?: string[];
+      error?: string;
+    }[]
   >([]);
   const [dispatchKey, setDispatchKey] = useState("");
   const [extraInputs, setExtraInputs] = useState("{}");
@@ -254,7 +262,7 @@ export function SeoDiagnosticsPanel() {
   async function runWorkflow() {
     setDispatchBusy(true);
     setDispatchResult(null);
-    let extra: Record<string, string> = {};
+    const extra: Record<string, string> = {};
     const trimmed = extraInputs.trim();
     if (trimmed && trimmed !== "{}") {
       try {
@@ -268,7 +276,11 @@ export function SeoDiagnosticsPanel() {
         }
       } catch (e: any) {
         setDispatchBusy(false);
-        setDispatchResult({ ok: false, stage: "client-validate", error: `extra inputs invalid: ${e?.message ?? e}` });
+        setDispatchResult({
+          ok: false,
+          stage: "client-validate",
+          error: `extra inputs invalid: ${e?.message ?? e}`,
+        });
         return;
       }
     }
@@ -297,7 +309,6 @@ export function SeoDiagnosticsPanel() {
     setDispatchBusy(false);
   }
 
-
   const validation = useMemo(() => validateAllowlist(allow), [allow]);
 
   useEffect(() => {
@@ -314,7 +325,9 @@ export function SeoDiagnosticsPanel() {
   // Persist allowlist on every change so the next reload restores it.
   useEffect(() => {
     if (!enabled) return;
-    try { window.localStorage.setItem(ALLOW_KEY, allow); } catch {}
+    try {
+      window.localStorage.setItem(ALLOW_KEY, allow);
+    } catch {}
   }, [allow, enabled]);
 
   useEffect(() => {
@@ -348,9 +361,7 @@ export function SeoDiagnosticsPanel() {
     // Sequential per-pattern scan gives real-time progress feedback.
     for (let i = 0; i < valid.length; i++) {
       const pattern = valid[i];
-      setProgress((prev) =>
-        prev.map((p, idx) => (idx === i ? { ...p, status: "scanning" } : p)),
-      );
+      setProgress((prev) => prev.map((p, idx) => (idx === i ? { ...p, status: "scanning" } : p)));
       let lastErr: string | null = null;
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
         setCoverageAttempt(attempt);
@@ -365,9 +376,7 @@ export function SeoDiagnosticsPanel() {
           meta = meta ?? data.meta;
           const failing = data.results.filter((x) => !x.ok).map((x) => x.path);
           setProgress((prev) =>
-            prev.map((p, idx) =>
-              idx === i ? { ...p, status: "ok", failingPaths: failing } : p,
-            ),
+            prev.map((p, idx) => (idx === i ? { ...p, status: "ok", failingPaths: failing } : p)),
           );
           lastErr = null;
           break;
@@ -380,9 +389,7 @@ export function SeoDiagnosticsPanel() {
       }
       if (lastErr) {
         setProgress((prev) =>
-          prev.map((p, idx) =>
-            idx === i ? { ...p, status: "failed", error: lastErr! } : p,
-          ),
+          prev.map((p, idx) => (idx === i ? { ...p, status: "failed", error: lastErr! } : p)),
         );
       }
     }
@@ -408,7 +415,6 @@ export function SeoDiagnosticsPanel() {
     setCoverageBusy(false);
     setCoverageAttempt(0);
   }
-
 
   const missingILG = useMemo(
     () => (coverage?.results ?? []).filter((r) => !r.hasInternalLinks),
@@ -461,7 +467,9 @@ export function SeoDiagnosticsPanel() {
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="font-bold uppercase tracking-[0.2em] text-gold">SEO diag</span>
-        <button onClick={() => setEnabled(false)} className="text-mist hover:text-pearl">×</button>
+        <button onClick={() => setEnabled(false)} className="text-mist hover:text-pearl">
+          ×
+        </button>
       </div>
 
       <div className="text-[10px] uppercase tracking-wider text-mist">This page</div>
@@ -508,7 +516,10 @@ export function SeoDiagnosticsPanel() {
             key={ex}
             onClick={() => {
               const parts = new Set(
-                allow.split(/[\n,]/).map((s) => s.trim()).filter(Boolean),
+                allow
+                  .split(/[\n,]/)
+                  .map((s) => s.trim())
+                  .filter(Boolean),
               );
               parts.add(ex);
               setAllow(Array.from(parts).join(","));
@@ -530,7 +541,8 @@ export function SeoDiagnosticsPanel() {
           invalid pattern{validation.invalid.length > 1 ? "s" : ""}:{" "}
           <code className="text-pearl">{validation.invalid.join(", ")}</code>
           <div className="text-[9px] text-mist">
-            patterns must start with “/”, use only A–Z, a–z, 0–9, “.”, “_”, “-”, “~”, “/”, and may end with “/*”
+            patterns must start with “/”, use only A–Z, a–z, 0–9, “.”, “_”, “-”, “~”, “/”, and may
+            end with “/*”
           </div>
         </div>
       )}
@@ -540,25 +552,23 @@ export function SeoDiagnosticsPanel() {
         <div className="flex gap-1">
           <button
             onClick={loadCoverage}
-            disabled={coverageBusy || validation.invalid.length > 0 || validation.valid.length === 0}
+            disabled={
+              coverageBusy || validation.invalid.length > 0 || validation.valid.length === 0
+            }
             title={
               validation.invalid.length > 0
                 ? "fix invalid patterns first"
                 : validation.valid.length === 0
-                ? "add at least one pattern"
-                : "scan"
+                  ? "add at least one pattern"
+                  : "scan"
             }
             className="rounded-md border border-gold/30 px-2 py-0.5 text-[10px] text-pearl hover:border-gold disabled:opacity-50"
           >
-            {coverageBusy
-              ? `scanning… (${coverageAttempt}/4)`
-              : coverage ? "Re-run scan" : "Scan"}
+            {coverageBusy ? `scanning… (${coverageAttempt}/4)` : coverage ? "Re-run scan" : "Scan"}
           </button>
         </div>
       </div>
-      {coverageError && (
-        <div className="mt-1 text-rose-300">scan failed: {coverageError}</div>
-      )}
+      {coverageError && <div className="mt-1 text-rose-300">scan failed: {coverageError}</div>}
       {coverageBusy && (
         <div className="mt-1 text-mist">retrying on transient errors with backoff…</div>
       )}
@@ -572,10 +582,10 @@ export function SeoDiagnosticsPanel() {
                   p.status === "ok"
                     ? "bg-emerald-400"
                     : p.status === "failed"
-                    ? "bg-rose-400"
-                    : p.status === "scanning"
-                    ? "bg-amber-300 animate-pulse"
-                    : "bg-graphite"
+                      ? "bg-rose-400"
+                      : p.status === "scanning"
+                        ? "bg-amber-300 animate-pulse"
+                        : "bg-graphite"
                 }`}
               />
               <span className="flex-1 break-all">
@@ -584,12 +594,12 @@ export function SeoDiagnosticsPanel() {
                   {p.status === "scanning"
                     ? "crawling…"
                     : p.status === "ok"
-                    ? p.failingPaths && p.failingPaths.length > 0
-                      ? `failing: ${p.failingPaths.join(", ")}`
-                      : "all pass"
-                    : p.status === "failed"
-                    ? `failed (${p.error})`
-                    : "queued"}
+                      ? p.failingPaths && p.failingPaths.length > 0
+                        ? `failing: ${p.failingPaths.join(", ")}`
+                        : "all pass"
+                      : p.status === "failed"
+                        ? `failed (${p.error})`
+                        : "queued"}
                 </span>
               </span>
             </li>
@@ -602,10 +612,16 @@ export function SeoDiagnosticsPanel() {
           <div className="text-mist">
             {coverage.passing}/{coverage.count} passing
             {coverage.meta?.runId && (
-              <> · run <code className="text-pearl">{coverage.meta.runId}</code></>
+              <>
+                {" "}
+                · run <code className="text-pearl">{coverage.meta.runId}</code>
+              </>
             )}
             {coverage.meta?.branch && (
-              <> · <code className="text-pearl">{coverage.meta.branch}</code></>
+              <>
+                {" "}
+                · <code className="text-pearl">{coverage.meta.branch}</code>
+              </>
             )}
           </div>
           {missingILG.length > 0 && (
@@ -615,7 +631,9 @@ export function SeoDiagnosticsPanel() {
               </summary>
               <ul className="mt-1 space-y-0.5 pl-3 text-mist">
                 {missingILG.map((r) => (
-                  <li key={r.path} className="break-all">{r.path}</li>
+                  <li key={r.path} className="break-all">
+                    {r.path}
+                  </li>
                 ))}
               </ul>
             </details>
@@ -627,7 +645,9 @@ export function SeoDiagnosticsPanel() {
               </summary>
               <ul className="mt-1 space-y-0.5 pl-3 text-mist">
                 {missingEvent.map((r) => (
-                  <li key={r.path} className="break-all">{r.path}</li>
+                  <li key={r.path} className="break-all">
+                    {r.path}
+                  </li>
                 ))}
               </ul>
             </details>
@@ -646,10 +666,16 @@ export function SeoDiagnosticsPanel() {
               <>
                 vs baseline · {new Date(prev.generatedAt).toLocaleString()}
                 {prev.baselineRunId && (
-                  <> · run <code className="text-pearl">{prev.baselineRunId}</code></>
+                  <>
+                    {" "}
+                    · run <code className="text-pearl">{prev.baselineRunId}</code>
+                  </>
                 )}
                 {prev.baselineBranch && (
-                  <> · branch <code className="text-pearl">{prev.baselineBranch}</code></>
+                  <>
+                    {" "}
+                    · branch <code className="text-pearl">{prev.baselineBranch}</code>
+                  </>
                 )}
               </>
             ) : (

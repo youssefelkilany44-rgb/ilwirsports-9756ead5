@@ -16,14 +16,12 @@ const buttonVariants = cva(
       variant: {
         primary:
           "bg-gradient-emerald text-primary-foreground glow-emerald-md hover:glow-emerald-lg premium-shine",
-        gold:
-          "bg-gradient-gold text-onyx glow-gold-md hover:glow-gold-lg premium-shine",
+        gold: "bg-gradient-gold text-onyx glow-gold-md hover:glow-gold-lg premium-shine",
         ghost:
           "bg-[var(--surface-glass)] text-pearl hairline-soft hover:hairline-strong backdrop-blur-xl",
         outline:
           "border border-border bg-transparent text-pearl hover:border-emerald-core/40 hover:text-pearl",
-        danger:
-          "bg-destructive text-destructive-foreground shadow-depth-2 hover:opacity-90",
+        danger: "bg-destructive text-destructive-foreground shadow-depth-2 hover:opacity-90",
       },
       size: {
         sm: "h-9 px-4 text-[12px]",

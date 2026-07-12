@@ -24,10 +24,7 @@ function NotificationRowSkeleton({ delay = 0 }: { delay?: number }) {
 
 export function NotificationListSkeleton() {
   return (
-    <ul
-      className="divide-y divide-white/5"
-      data-notification-list-skeleton
-    >
+    <ul className="divide-y divide-white/5" data-notification-list-skeleton>
       {Array.from({ length: 5 }).map((_, i) => (
         <NotificationRowSkeleton key={i} delay={i * 0.1} />
       ))}

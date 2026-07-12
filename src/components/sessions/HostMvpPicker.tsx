@@ -32,12 +32,42 @@ const CATEGORY_META: Record<
   MvpCategory,
   { label: string; icon: React.ComponentType<{ className?: string }>; tone: string; xp: number }
 > = {
-  mvp: { label: "Session MVP", icon: Crown, tone: "from-gold/30 to-amber-200/10 border-gold/50 text-gold", xp: 120 },
-  leadership: { label: "Leadership", icon: Shield, tone: "from-emerald-core/25 to-emerald-glow/5 border-emerald-core/50 text-emerald-glow", xp: 80 },
-  workrate: { label: "Workrate", icon: Flame, tone: "from-rose-400/20 to-amber-300/5 border-rose-400/40 text-rose-200", xp: 80 },
-  respect: { label: "Respect", icon: HandHeart, tone: "from-sky-400/20 to-emerald-glow/5 border-sky-400/40 text-sky-200", xp: 60 },
-  most_improved: { label: "Most Improved", icon: TrendingUp, tone: "from-violet-400/20 to-emerald-glow/5 border-violet-400/40 text-violet-200", xp: 50 },
-  brotherhood: { label: "Brotherhood", icon: Users, tone: "from-emerald-glow/20 to-gold/10 border-emerald-glow/40 text-emerald-glow", xp: 40 },
+  mvp: {
+    label: "Session MVP",
+    icon: Crown,
+    tone: "from-gold/30 to-amber-200/10 border-gold/50 text-gold",
+    xp: 120,
+  },
+  leadership: {
+    label: "Leadership",
+    icon: Shield,
+    tone: "from-emerald-core/25 to-emerald-glow/5 border-emerald-core/50 text-emerald-glow",
+    xp: 80,
+  },
+  workrate: {
+    label: "Workrate",
+    icon: Flame,
+    tone: "from-rose-400/20 to-amber-300/5 border-rose-400/40 text-rose-200",
+    xp: 80,
+  },
+  respect: {
+    label: "Respect",
+    icon: HandHeart,
+    tone: "from-sky-400/20 to-emerald-glow/5 border-sky-400/40 text-sky-200",
+    xp: 60,
+  },
+  most_improved: {
+    label: "Most Improved",
+    icon: TrendingUp,
+    tone: "from-violet-400/20 to-emerald-glow/5 border-violet-400/40 text-violet-200",
+    xp: 50,
+  },
+  brotherhood: {
+    label: "Brotherhood",
+    icon: Users,
+    tone: "from-emerald-glow/20 to-gold/10 border-emerald-glow/40 text-emerald-glow",
+    xp: 40,
+  },
 };
 
 export function HostMvpPicker({
@@ -110,7 +140,9 @@ export function HostMvpPicker({
     onError: (e: any) => {
       const msg = e?.message ?? "Could not revoke";
       if (/24 hours/i.test(msg)) {
-        toast.error("Revoke window expired", { description: "Awards can only be revoked within 24 hours." });
+        toast.error("Revoke window expired", {
+          description: "Awards can only be revoked within 24 hours.",
+        });
       } else {
         toast.error(msg);
       }
@@ -153,7 +185,9 @@ export function HostMvpPicker({
             <Crown className="h-5 w-5 text-gold" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">Awaiting MVP</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+              Awaiting MVP
+            </p>
             <h2 className="font-display text-lg font-bold text-pearl">Recognize your players</h2>
           </div>
         </div>
@@ -194,7 +228,13 @@ export function HostMvpPicker({
       {currentAward && (
         <div className="flex items-center justify-between rounded-2xl border border-emerald-core/40 bg-emerald-core/10 p-3">
           <div className="flex items-center gap-3 min-w-0">
-            <PlayerChip slot="avatar" size="md" userId={currentAward.user_id} avatarUrl={currentAward.profile?.avatar_url} displayName={currentAward.profile?.display_name} />
+            <PlayerChip
+              slot="avatar"
+              size="md"
+              userId={currentAward.user_id}
+              avatarUrl={currentAward.profile?.avatar_url}
+              displayName={currentAward.profile?.display_name}
+            />
             <div className="min-w-0">
               <p className="truncate font-display text-sm font-bold text-pearl">
                 {currentAward.profile?.display_name ?? "Player"}
@@ -241,7 +281,13 @@ export function HostMvpPicker({
                       : "border-border bg-card/60"
                   }`}
                 >
-                  <PlayerChip slot="avatar" size="md" userId={c.user_id} avatarUrl={c.avatar_url} displayName={c.display_name} />
+                  <PlayerChip
+                    slot="avatar"
+                    size="md"
+                    userId={c.user_id}
+                    avatarUrl={c.avatar_url}
+                    displayName={c.display_name}
+                  />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-display text-sm font-bold text-pearl">
                       {c.display_name ?? "Player"}
@@ -309,6 +355,3 @@ export function HostMvpPicker({
     </section>
   );
 }
-
-
-

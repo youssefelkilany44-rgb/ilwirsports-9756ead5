@@ -21,7 +21,7 @@ function parseOrFriendly<T>(action: string, schema: z.ZodType<T>, input: unknown
     message: i.message,
   }));
   // Structured log for diagnosis without reproducing manually.
-  // eslint-disable-next-line no-console
+
   console.warn(
     "[membership-admin.validation]",
     JSON.stringify({ action, issues, at: new Date().toISOString() }),
@@ -55,7 +55,11 @@ async function snapshotMembership(userId: string, tier: string) {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin
-      .from("memberships").select("*").eq("user_id", userId).eq("tier", tier as any).maybeSingle();
+      .from("memberships")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("tier", tier as any)
+      .maybeSingle();
     return data;
   } catch {
     return null;
@@ -77,18 +81,23 @@ async function assertAdmin(context: any) {
 
 export const adminListMemberships = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { tier?: string; status?: string; q?: string; limit?: number; offset?: number } | undefined) =>
-    parseOrFriendly(
-      "adminListMemberships",
-      z.object({
-        tier: ALL_TIER.optional(),
-        status: STATUS.optional(),
-        q: z.string().max(120).optional(),
-        limit: z.number().int().min(1).max(500).optional(),
-        offset: z.number().int().min(0).optional(),
-      }),
-      d ?? {},
-    ),
+  .inputValidator(
+    (
+      d:
+        | { tier?: string; status?: string; q?: string; limit?: number; offset?: number }
+        | undefined,
+    ) =>
+      parseOrFriendly(
+        "adminListMemberships",
+        z.object({
+          tier: ALL_TIER.optional(),
+          status: STATUS.optional(),
+          q: z.string().max(120).optional(),
+          limit: z.number().int().min(1).max(500).optional(),
+          offset: z.number().int().min(0).optional(),
+        }),
+        d ?? {},
+      ),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
@@ -119,7 +128,10 @@ export const adminListPendingIntents = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     // hydrate username for display
     const ids = Array.from(new Set((data ?? []).map((r) => r.user_id)));
-    let profileMap: Record<string, { username: string | null; display_name: string | null; avatar_url: string | null }> = {};
+    const profileMap: Record<
+      string,
+      { username: string | null; display_name: string | null; avatar_url: string | null }
+    > = {};
     if (ids.length) {
       const { data: profs } = await supabaseAdmin
         .from("profiles")
@@ -142,17 +154,23 @@ export const adminMembershipKpis = createServerFn({ method: "GET" })
 
 export const adminGrantMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { user_id: string; tier: "plus" | "pro" | "elite"; cycle?: "monthly" | "yearly"; note?: string }) =>
-    parseOrFriendly(
-      "adminGrantMembership",
-      z.object({
-        user_id: z.string().uuid(),
-        tier: TIER,
-        cycle: z.enum(["monthly", "yearly"]).optional(),
-        note: z.string().max(500).optional(),
-      }),
-      d,
-    ),
+  .inputValidator(
+    (d: {
+      user_id: string;
+      tier: "plus" | "pro" | "elite";
+      cycle?: "monthly" | "yearly";
+      note?: string;
+    }) =>
+      parseOrFriendly(
+        "adminGrantMembership",
+        z.object({
+          user_id: z.string().uuid(),
+          tier: TIER,
+          cycle: z.enum(["monthly", "yearly"]).optional(),
+          note: z.string().max(500).optional(),
+        }),
+        d,
+      ),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
@@ -180,17 +198,18 @@ export const adminGrantMembership = createServerFn({ method: "POST" })
 
 export const adminRevokeMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { user_id: string; tier: "plus" | "pro" | "elite"; hard?: boolean; note?: string }) =>
-    parseOrFriendly(
-      "adminRevokeMembership",
-      z.object({
-        user_id: z.string().uuid(),
-        tier: TIER,
-        hard: z.boolean().optional(),
-        note: z.string().max(500).optional(),
-      }),
-      d,
-    ),
+  .inputValidator(
+    (d: { user_id: string; tier: "plus" | "pro" | "elite"; hard?: boolean; note?: string }) =>
+      parseOrFriendly(
+        "adminRevokeMembership",
+        z.object({
+          user_id: z.string().uuid(),
+          tier: TIER,
+          hard: z.boolean().optional(),
+          note: z.string().max(500).optional(),
+        }),
+        d,
+      ),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
@@ -252,7 +271,9 @@ export const adminResetTestMembership = createServerFn({ method: "POST" })
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: rows } = await supabaseAdmin
-        .from("memberships").select("*").eq("user_id", data.user_id);
+        .from("memberships")
+        .select("*")
+        .eq("user_id", data.user_id);
       before = rows;
     } catch {}
     const { error } = await supabase.rpc("admin_reset_test_membership", {
@@ -270,7 +291,9 @@ export const adminResetTestMembership = createServerFn({ method: "POST" })
       const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
       for (const r of rows ?? []) {
         if (r?.provider === "hitpay" && r.recurring_billing_id) {
-          try { await hitpayCancelRecurring(r.recurring_billing_id); } catch {}
+          try {
+            await hitpayCancelRecurring(r.recurring_billing_id);
+          } catch {}
         }
       }
     } catch (e) {

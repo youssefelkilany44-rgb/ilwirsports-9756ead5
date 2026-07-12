@@ -5,7 +5,8 @@ import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
 export default defineTool({
   name: "get_product_draft",
   title: "Get product AI draft",
-  description: "Load a single AI draft snapshot by id, including the full snapshot payload. Admin only.",
+  description:
+    "Load a single AI draft snapshot by id, including the full snapshot payload. Admin only.",
   inputSchema: { id: z.string().uuid() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ id }, ctx) => {

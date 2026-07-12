@@ -51,13 +51,7 @@ export function AuthEmailShell({
   );
 }
 
-export function AuthPrimaryButton({
-  href,
-  label,
-}: {
-  href: string;
-  label: string;
-}) {
+export function AuthPrimaryButton({ href, label }: { href: string; label: string }) {
   return (
     <Section style={s.ctaSection}>
       <Button style={s.buttonPrimary} href={href}>

@@ -45,19 +45,10 @@ function makeServer(opts: { hostId: string; sessionId: string; seed: Req[] }) {
       r.decided_by = callerId;
       return { ok: true };
     },
-    cancel({
-      callerId,
-      sessionId,
-    }: {
-      callerId: string;
-      sessionId: string;
-    }) {
+    cancel({ callerId, sessionId }: { callerId: string; sessionId: string }) {
       // Mirrors: scoped update by user_id = auth.uid() AND status='pending'
       const r = Array.from(reqs.values()).find(
-        (x) =>
-          x.session_id === sessionId &&
-          x.user_id === callerId &&
-          x.status === "pending",
+        (x) => x.session_id === sessionId && x.user_id === callerId && x.status === "pending",
       );
       if (!r) {
         // No-op for non-owner or non-pending — nothing flips, mirroring RLS.

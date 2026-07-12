@@ -30,11 +30,7 @@ type AutoEmailArgs = {
   critical: boolean;
 };
 
-function isInQuietHours(
-  start?: string | null,
-  end?: string | null,
-  now = new Date(),
-): boolean {
+function isInQuietHours(start?: string | null, end?: string | null, now = new Date()): boolean {
   if (!start || !end) return false;
   const cur = now.getHours() * 60 + now.getMinutes();
   const parse = (s: string) => {
@@ -72,9 +68,7 @@ export async function autoEmailSessionParticipants(
         "id, notif_minimal_mode, notif_quiet_start, notif_quiet_end, notif_sessions, notif_session_emails",
       )
       .in("id", ids);
-    const prefByUser = new Map<string, any>(
-      (profs ?? []).map((p: any) => [p.id, p]),
-    );
+    const prefByUser = new Map<string, any>((profs ?? []).map((p: any) => [p.id, p]));
 
     const emailByUser = new Map<string, string>();
     for (const uid of ids) {
@@ -103,8 +97,6 @@ export async function autoEmailSessionParticipants(
     let skipped = 0;
     let failed = 0;
     const dispatchRows: any[] = [];
-
-
 
     for (const uid of ids) {
       const email = emailByUser.get(uid);

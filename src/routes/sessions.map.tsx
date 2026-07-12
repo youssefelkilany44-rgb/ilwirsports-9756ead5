@@ -22,10 +22,7 @@ import {
   Users2,
   X as XIcon,
 } from "lucide-react";
-import {
-  deterministicReason,
-  getSessionFacts,
-} from "@/lib/recommendation-text";
+import { deterministicReason, getSessionFacts } from "@/lib/recommendation-text";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,11 +34,7 @@ import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { transitions, dur, ease } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
-import {
-  attachResizeListeners,
-  createInvalidator,
-  installModalLock,
-} from "@/lib/leaflet-resize";
+import { attachResizeListeners, createInvalidator, installModalLock } from "@/lib/leaflet-resize";
 import { useSessionParticipation } from "@/hooks/use-session-participation";
 import { useBackNavigation } from "@/components/navigation/BackButton";
 
@@ -131,43 +124,35 @@ function SessionsMapPage() {
   });
 
   // Map UI 'weekend' to backend 'week' (filtered to Fri/Sat/Sun client-side).
-  const backendWhen: "any" | "today" | "tomorrow" | "week" =
-    when === "weekend" ? "week" : when;
+  const backendWhen: "any" | "today" | "tomorrow" | "week" = when === "weekend" ? "week" : when;
 
   const fetchNearby = useServerFn(listNearbySessions);
-  const {
-    data,
-    isLoading,
-    isError,
-    refetch,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = useInfiniteQuery({
-    queryKey: [
-      "nearby-sessions-map",
-      { sportId, when, query, radiusKm, lat: geo.lat, lng: geo.lng },
-    ],
-    initialPageParam: null as string | null,
-    queryFn: async ({ pageParam }) =>
-      (await fetchNearby({
-        data: {
-          lat: geo.lat,
-          lng: geo.lng,
-          radius_km: radiusKm,
-          sport_id: sportId,
-          fee: "any",
-          when: backendWhen,
-          query: query || null,
-          limit: 30,
-          cursor: pageParam,
-        },
-      })) as any,
-    getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
-    enabled: geoReady,
-    placeholderData: (prev) => prev,
-    staleTime: 30_000,
-  });
+  const { data, isLoading, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useInfiniteQuery({
+      queryKey: [
+        "nearby-sessions-map",
+        { sportId, when, query, radiusKm, lat: geo.lat, lng: geo.lng },
+      ],
+      initialPageParam: null as string | null,
+      queryFn: async ({ pageParam }) =>
+        (await fetchNearby({
+          data: {
+            lat: geo.lat,
+            lng: geo.lng,
+            radius_km: radiusKm,
+            sport_id: sportId,
+            fee: "any",
+            when: backendWhen,
+            query: query || null,
+            limit: 30,
+            cursor: pageParam,
+          },
+        })) as any,
+      getNextPageParam: (last: any) => last?.nextCursor ?? undefined,
+      enabled: geoReady,
+      placeholderData: (prev) => prev,
+      staleTime: 30_000,
+    });
 
   const rawSessions = useMemo<any[]>(
     () => (data?.pages ?? []).flatMap((p: any) => p?.items ?? []),
@@ -290,7 +275,10 @@ function SessionsMapPage() {
             <ArrowLeft className="h-[18px] w-[18px]" />
           </button>
           <div className="group relative flex flex-1 items-center gap-2.5 rounded-full bg-[var(--surface-glass)] px-4 py-3 backdrop-blur-xl hairline-soft focus-within:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent),0_0_28px_-6px_color-mix(in_oklab,var(--emerald-glow)_45%,transparent)]">
-            <Search className="h-4 w-4 text-mist group-focus-within:text-emerald-glow" aria-hidden="true" />
+            <Search
+              className="h-4 w-4 text-mist group-focus-within:text-emerald-glow"
+              aria-hidden="true"
+            />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -314,13 +302,19 @@ function SessionsMapPage() {
         <div className="pointer-events-auto inline-flex w-fit gap-1 rounded-full bg-[var(--surface-glass)] p-1 backdrop-blur-xl hairline-soft">
           <ModeTab
             active={mode === "discover"}
-            onClick={() => { haptic(8); setMode("discover"); }}
+            onClick={() => {
+              haptic(8);
+              setMode("discover");
+            }}
             icon={<Radar className="h-3 w-3" />}
             label="Discover"
           />
           <ModeTab
             active={mode === "hosting"}
-            onClick={() => { haptic(8); setMode("hosting"); }}
+            onClick={() => {
+              haptic(8);
+              setMode("hosting");
+            }}
             icon={<Crown className="h-3 w-3" />}
             label="Hosting"
           />
@@ -343,7 +337,10 @@ function SessionsMapPage() {
             <Chip
               key={t.v}
               active={when === t.v}
-              onClick={() => { haptic(6); setWhen(when === t.v ? "any" : (t.v as WhenFilter)); }}
+              onClick={() => {
+                haptic(6);
+                setWhen(when === t.v ? "any" : (t.v as WhenFilter));
+              }}
               label={t.label}
               ariaLabel={`Filter sessions by ${t.label.toLowerCase()}${when === t.v ? ", currently selected" : ""}`}
             />
@@ -360,7 +357,10 @@ function SessionsMapPage() {
             <Chip
               key={r}
               active={radiusKm === r}
-              onClick={() => { haptic(6); setRadiusKm(r); }}
+              onClick={() => {
+                haptic(6);
+                setRadiusKm(r);
+              }}
               label={`${r} km`}
               ariaLabel={`Search within ${r} kilometers${radiusKm === r ? ", currently selected" : ""}`}
             />
@@ -377,7 +377,10 @@ function SessionsMapPage() {
             <Chip
               key={s.id}
               active={sportId === s.id}
-              onClick={() => { haptic(6); setSportId(sportId === s.id ? null : s.id); }}
+              onClick={() => {
+                haptic(6);
+                setSportId(sportId === s.id ? null : s.id);
+              }}
               label={s.name}
               ariaLabel={`Filter by ${s.name}${sportId === s.id ? ", currently selected" : ""}`}
             />
@@ -388,7 +391,10 @@ function SessionsMapPage() {
         {usingCachedLocation && !geoBlocked && (
           <button
             type="button"
-            onClick={() => { haptic(8); geo.request(); }}
+            onClick={() => {
+              haptic(8);
+              geo.request();
+            }}
             className="pointer-events-auto inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--surface-glass)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-xl hairline-soft hover:text-pearl"
             aria-label="Refresh to use my current location"
           >
@@ -399,9 +405,7 @@ function SessionsMapPage() {
 
         {/* Geolocation denied/unavailable banner with manual fallback */}
         {geoBlocked && !geoReady && (
-          <ManualLocationBanner
-            onPick={(lat, lng) => geo.set(lat, lng)}
-          />
+          <ManualLocationBanner onPick={(lat, lng) => geo.set(lat, lng)} />
         )}
       </div>
 
@@ -499,7 +503,8 @@ function formatTime(iso?: string | null) {
   try {
     return new Date(iso).toLocaleString(undefined, {
       hour: "numeric",
-      minute: "2-digit", hour12: true,
+      minute: "2-digit",
+      hour12: true,
       weekday: "short",
     });
   } catch {
@@ -512,11 +517,7 @@ function formatTime(iso?: string | null) {
  * Offers a city search (Nominatim forward geocode) plus a one-tap
  * fallback to a sensible default city center so the map stays usable.
  */
-function ManualLocationBanner({
-  onPick,
-}: {
-  onPick: (lat: number, lng: number) => void;
-}) {
+function ManualLocationBanner({ onPick }: { onPick: (lat: number, lng: number) => void }) {
   const [city, setCity] = useState("");
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -553,9 +554,7 @@ function ManualLocationBanner({
           <MapPinOff className="h-3.5 w-3.5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-semibold text-pearl">
-            Location is off
-          </p>
+          <p className="text-[12px] font-semibold text-pearl">Location is off</p>
           <p className="mt-0.5 text-[11px] text-mist">
             Type a city to center the map, or use a default below.
           </p>
@@ -600,9 +599,7 @@ function ManualLocationBanner({
           </button>
         ))}
       </div>
-      {error && (
-        <p className="mt-1.5 text-[11px] text-rose-400/90">{error}</p>
-      )}
+      {error && <p className="mt-1.5 text-[11px] text-rose-400/90">{error}</p>}
     </div>
   );
 }
@@ -646,14 +643,11 @@ function DarkLeafletMap({
           // Cheaper compositor — Leaflet uses transform-only panning when on.
           preferCanvas: true,
         }).setView([center.lat, center.lng], 13);
-        L.tileLayer(
-          "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-          {
-            attribution: "© OpenStreetMap, © CARTO",
-            maxZoom: 19,
-            subdomains: "abcd",
-          },
-        ).addTo(mapRef.current);
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+          attribution: "© OpenStreetMap, © CARTO",
+          maxZoom: 19,
+          subdomains: "abcd",
+        }).addTo(mapRef.current);
       } else {
         mapRef.current.setView([center.lat, center.lng], mapRef.current.getZoom());
       }
@@ -887,9 +881,7 @@ function BottomSheet({
                         {s.title}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-mist">
-                        <span className="text-emerald-glow">
-                          {s.sports?.name ?? "Session"}
-                        </span>
+                        <span className="text-emerald-glow">{s.sports?.name ?? "Session"}</span>
                         <span>{formatTime(s.start_at)}</span>
                         {s.distance_km != null && (
                           <span className="inline-flex items-center gap-1">
@@ -963,8 +955,7 @@ function EmptyMapState({
           Set a location to discover sessions
         </p>
         <p className="mt-1 max-w-xs text-[12px] text-mist">
-          We need a starting point to find games near you. Pick a city above
-          to get started.
+          We need a starting point to find games near you. Pick a city above to get started.
         </p>
       </div>
     );
@@ -1002,8 +993,8 @@ function EmptyMapState({
         Your city is quiet right now.
       </p>
       <p className="mt-1 max-w-xs text-[12px] text-mist">
-        New sessions usually appear in the evening. Expand your range or host one
-        to get the night started.
+        New sessions usually appear in the evening. Expand your range or host one to get the night
+        started.
       </p>
       <Link
         to="/sessions/new"
@@ -1061,7 +1052,6 @@ function SelectedSessionSheet({
     joinedSeed: session ? Number(session.joined_count ?? 0) : null,
     capacitySeed: session ? Number(session.capacity ?? 0) : null,
   });
-
 
   if (!session) return null;
 
@@ -1186,12 +1176,19 @@ function SelectedSessionSheet({
               )}
 
               <div className="grid grid-cols-2 gap-2">
-                <SheetMeta icon={<CalendarDays className="h-3.5 w-3.5" />} label={dateLabel || "—"} />
+                <SheetMeta
+                  icon={<CalendarDays className="h-3.5 w-3.5" />}
+                  label={dateLabel || "—"}
+                />
                 <SheetMeta icon={<Clock className="h-3.5 w-3.5" />} label={timeLabel || "—"} />
                 <SheetMeta
                   icon={<Users2 className="h-3.5 w-3.5" />}
                   label={`${joined}/${cap || "—"} joined`}
-                  hint={remaining != null ? `${remaining} spot${remaining === 1 ? "" : "s"} left` : undefined}
+                  hint={
+                    remaining != null
+                      ? `${remaining} spot${remaining === 1 ? "" : "s"} left`
+                      : undefined
+                  }
                 />
                 <SheetMeta
                   icon={<MapPin className="h-3.5 w-3.5" />}
@@ -1264,15 +1261,7 @@ function SelectedSessionSheet({
   );
 }
 
-function SheetMeta({
-  icon,
-  label,
-  hint,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  hint?: string;
-}) {
+function SheetMeta({ icon, label, hint }: { icon: React.ReactNode; label: string; hint?: string }) {
   return (
     <div className="flex items-start gap-2 rounded-2xl bg-card/50 p-2.5 hairline-soft">
       <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
@@ -1280,7 +1269,9 @@ function SheetMeta({
       </span>
       <div className="min-w-0">
         <p className="truncate text-[12px] font-semibold text-pearl">{label}</p>
-        {hint && <p className="truncate text-[10px] uppercase tracking-[0.18em] text-mist">{hint}</p>}
+        {hint && (
+          <p className="truncate text-[10px] uppercase tracking-[0.18em] text-mist">{hint}</p>
+        )}
       </div>
     </div>
   );

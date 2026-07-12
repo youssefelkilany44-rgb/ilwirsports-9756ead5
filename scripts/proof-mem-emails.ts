@@ -1,4 +1,7 @@
-import { sendMembershipReceipt, sendMembershipRenewalReminder } from "@/lib/membership-emails.server";
+import {
+  sendMembershipReceipt,
+  sendMembershipRenewalReminder,
+} from "@/lib/membership-emails.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const USER_ID = "c4e67932-ac7a-4510-a21e-050992e5aaa7";
@@ -59,7 +62,12 @@ async function main() {
     .eq("tier", TIER)
     .select()
     .single();
-  console.log("nudged membership period_end →", msUpd?.period_end, "cancel_at_period_end=", msUpd?.cancel_at_period_end);
+  console.log(
+    "nudged membership period_end →",
+    msUpd?.period_end,
+    "cancel_at_period_end=",
+    msUpd?.cancel_at_period_end,
+  );
 
   const r3 = await sendMembershipRenewalReminder({
     userId: USER_ID,
@@ -94,4 +102,9 @@ async function main() {
   console.log("membership reminder latch:", msAfter);
 }
 
-main().then(() => process.exit(0)).catch((e) => { console.error("FATAL", e); process.exit(1); });
+main()
+  .then(() => process.exit(0))
+  .catch((e) => {
+    console.error("FATAL", e);
+    process.exit(1);
+  });

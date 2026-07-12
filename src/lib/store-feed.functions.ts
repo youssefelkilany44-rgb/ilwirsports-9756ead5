@@ -12,9 +12,7 @@ import { loadFeedItems, feedMeta } from "@/lib/store-feed.server";
 export const getStoreFeedPreview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { limit?: number } | undefined) =>
-    z
-      .object({ limit: z.number().int().min(1).max(20).default(5) })
-      .parse(d ?? {}),
+    z.object({ limit: z.number().int().min(1).max(20).default(5) }).parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;

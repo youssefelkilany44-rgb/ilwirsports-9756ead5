@@ -104,7 +104,9 @@ export function VerificationJourneyStrip() {
   useEffect(() => {
     try {
       setSessionDismiss(sessionStorage.getItem(DISMISS_KEY) === "1");
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
     setVisited(readVisited());
   }, []);
 
@@ -112,7 +114,10 @@ export function VerificationJourneyStrip() {
     let cancel = false;
     const load = async () => {
       const uid = authBoot.getState().user?.id;
-      if (!uid) { setVerified(null); return; }
+      if (!uid) {
+        setVerified(null);
+        return;
+      }
       const { data } = await supabase
         .from("profiles")
         .select("is_verified, journey_dismissed_at")
@@ -124,7 +129,10 @@ export function VerificationJourneyStrip() {
     };
     load();
     const unsub = authBoot.subscribe(load);
-    return () => { cancel = true; unsub(); };
+    return () => {
+      cancel = true;
+      unsub();
+    };
   }, []);
 
   const step = useMemo(() => resolveStep(pathname), [pathname]);
@@ -150,7 +158,11 @@ export function VerificationJourneyStrip() {
     e.preventDefault();
     e.stopPropagation();
     if (!confirmKill) {
-      try { sessionStorage.setItem(DISMISS_KEY, "1"); } catch { /* noop */ }
+      try {
+        sessionStorage.setItem(DISMISS_KEY, "1");
+      } catch {
+        /* noop */
+      }
       setSessionDismiss(true);
       return;
     }
@@ -174,7 +186,9 @@ export function VerificationJourneyStrip() {
         .from("profiles")
         .update({ journey_dismissed_at: new Date().toISOString() })
         .eq("id", uid);
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
   };
 
   const Inner = (
@@ -208,7 +222,11 @@ export function VerificationJourneyStrip() {
         type="button"
         onClick={softDismiss}
         onContextMenu={armKill}
-        onDoubleClick={(e) => { e.preventDefault(); e.stopPropagation(); persistDismiss(); }}
+        onDoubleClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          persistDismiss();
+        }}
         aria-label={confirmKill ? "Tap again to hide forever" : "Dismiss verification journey"}
         title={confirmKill ? "Tap again to hide forever" : "Dismiss (double-tap to hide forever)"}
         className={cn(
@@ -216,7 +234,11 @@ export function VerificationJourneyStrip() {
           confirmKill && "bg-red-500/20 text-red-300",
         )}
       >
-        {confirmKill ? <span className="text-[10px] font-semibold">Hide forever?</span> : <X className="h-3.5 w-3.5" />}
+        {confirmKill ? (
+          <span className="text-[10px] font-semibold">Hide forever?</span>
+        ) : (
+          <X className="h-3.5 w-3.5" />
+        )}
       </button>
     </div>
   );
@@ -226,7 +248,9 @@ export function VerificationJourneyStrip() {
   );
 
   return step.cta ? (
-    <Link to={step.cta.to} className={wrapperCls}>{Inner}</Link>
+    <Link to={step.cta.to} className={wrapperCls}>
+      {Inner}
+    </Link>
   ) : (
     <div className={wrapperCls}>{Inner}</div>
   );

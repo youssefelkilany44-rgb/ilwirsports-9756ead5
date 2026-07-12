@@ -17,8 +17,10 @@ import { getVenuePrayerContext, type VenuePrayerContext } from "@/lib/rsvp.funct
 import { NextPrayerLine } from "@/components/sessions/NextPrayerLine";
 
 function friendlyWindow(w: "T-90m" | "T-60m" | "T-45m"): string {
-  if (w === "T-90m") return "Next reminder about 90 min before kickoff — first nudge to pending players.";
-  if (w === "T-60m") return "Next reminder about 60 min before kickoff — quick re-confirm to everyone who said yes.";
+  if (w === "T-90m")
+    return "Next reminder about 90 min before kickoff — first nudge to pending players.";
+  if (w === "T-60m")
+    return "Next reminder about 60 min before kickoff — quick re-confirm to everyone who said yes.";
   return "Next reminder about 45 min before kickoff — the final call.";
 }
 
@@ -41,8 +43,10 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
 
   const reasonCopy = (r?: VenuePrayerContext["reason"] | null): string => {
     if (r === "no_venue") return "Add a venue and kickoff time so we can line up prayer reminders.";
-    if (r === "no_coords") return "This venue is missing coordinates, so we can't line up prayer times just yet.";
-    if (r === "unavailable") return "Prayer times couldn't be fetched on our last check — we'll try again automatically.";
+    if (r === "no_coords")
+      return "This venue is missing coordinates, so we can't line up prayer times just yet.";
+    if (r === "unavailable")
+      return "Prayer times couldn't be fetched on our last check — we'll try again automatically.";
     return "No prayer falls within 6 hours before kickoff at this venue, so no prayer line will be added.";
   };
 
@@ -62,12 +66,17 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
 
       {loading && (
         <div className="mt-3 flex items-center gap-2 text-xs text-mist">
-          <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:[animation:none]" aria-hidden />
+          <Loader2
+            className="h-3.5 w-3.5 animate-spin motion-reduce:[animation:none]"
+            aria-hidden
+          />
           Loading…
         </div>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-xs text-coral">{error}</p>
+        <p role="alert" className="mt-3 text-xs text-coral">
+          {error}
+        </p>
       )}
 
       {!loading && !error && ctx && (

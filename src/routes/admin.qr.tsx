@@ -53,7 +53,6 @@ function AdminQrPage() {
 
       <AdminSurfaceGuide entryId="qr" className="mt-4" />
 
-
       <div className="mt-6 rounded-2xl border border-border bg-card p-4">
         <p className="text-xs uppercase tracking-[0.2em] text-mist">Current QR</p>
         <div className="mt-3 grid place-items-center rounded-xl bg-white p-4">
@@ -110,17 +109,41 @@ type QrVariantKey = "jersey" | "event" | "club" | "invite" | "store";
 type QrVariant = { key: QrVariantKey; label: string; url: string; scanCta: string };
 
 const QR_VARIANTS: QrVariant[] = [
-  { key: "jersey", label: "Jersey QR", url: "https://ilwirsports.app/play", scanCta: "Scan to Join ILWIR" },
-  { key: "event", label: "Event QR", url: "https://ilwirsports.app/events", scanCta: "Scan to Enter" },
-  { key: "club", label: "Club QR", url: "https://ilwirsports.app/clubs", scanCta: "Scan to Join Club" },
-  { key: "invite", label: "Invite QR", url: "https://ilwirsports.app/invite", scanCta: "Scan to Join Session" },
-  { key: "store", label: "Store QR", url: "https://ilwirsports.app/store", scanCta: "Scan to Visit Store" },
+  {
+    key: "jersey",
+    label: "Jersey QR",
+    url: "https://ilwirsports.app/play",
+    scanCta: "Scan to Join ILWIR",
+  },
+  {
+    key: "event",
+    label: "Event QR",
+    url: "https://ilwirsports.app/events",
+    scanCta: "Scan to Enter",
+  },
+  {
+    key: "club",
+    label: "Club QR",
+    url: "https://ilwirsports.app/clubs",
+    scanCta: "Scan to Join Club",
+  },
+  {
+    key: "invite",
+    label: "Invite QR",
+    url: "https://ilwirsports.app/invite",
+    scanCta: "Scan to Join Session",
+  },
+  {
+    key: "store",
+    label: "Store QR",
+    url: "https://ilwirsports.app/store",
+    scanCta: "Scan to Visit Store",
+  },
 ];
 // Back-compat for tests/snapshots that reference the original constant.
 const JERSEY_URL = QR_VARIANTS[0].url;
 
-const SHIELD_PATH =
-  "M50 4 L94 18 V58 C94 84 74 100 50 106 C26 100 6 84 6 58 V18 Z";
+const SHIELD_PATH = "M50 4 L94 18 V58 C94 84 74 100 50 106 C26 100 6 84 6 58 V18 Z";
 
 // ILWIR brand inks
 const INK_GOLD = "#D4AF37";
@@ -140,11 +163,7 @@ type RenderOpts = {
 };
 
 function isFinderModule(x: number, y: number, n: number) {
-  return (
-    (x < 7 && y < 7) ||
-    (x >= n - 7 && y < 7) ||
-    (x < 7 && y >= n - 7)
-  );
+  return (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
 }
 
 function roundRectPath(
@@ -436,7 +455,7 @@ function JerseyQrSection() {
     }).catch((err) => {
       if (cancelled) return;
       setQrError("Failed to render QR preview. Check colors are valid hex.");
-      // eslint-disable-next-line no-console
+
       console.warn("[jersey-qr] preview render failed", err);
     });
     return () => {
@@ -472,7 +491,7 @@ function JerseyQrSection() {
       })
       .catch((err) => {
         toast.error("PNG export failed");
-        // eslint-disable-next-line no-console
+
         console.warn("[jersey-qr] PNG export failed", err);
       });
   };
@@ -499,7 +518,7 @@ function JerseyQrSection() {
       })
       .catch((err) => {
         toast.error("SVG export failed");
-        // eslint-disable-next-line no-console
+
         console.warn("[jersey-qr] SVG export failed", err);
       });
   };
@@ -562,7 +581,7 @@ ${tiles
       w.document.close();
     } catch (err) {
       toast.error("Print sheet failed");
-      // eslint-disable-next-line no-console
+
       console.warn("[jersey-qr] print sheet failed", err);
     }
   };
@@ -637,12 +656,17 @@ ${tiles
           <div
             aria-hidden
             className="pointer-events-none absolute -top-24 -left-24 h-64 w-64 rounded-full"
-            style={{ background: "radial-gradient(closest-side, rgba(201,168,76,0.25), transparent 70%)" }}
+            style={{
+              background: "radial-gradient(closest-side, rgba(201,168,76,0.25), transparent 70%)",
+            }}
           />
           <div
             aria-hidden
             className="pointer-events-none absolute -bottom-28 -right-20 h-72 w-72 rounded-full"
-            style={{ background: "radial-gradient(closest-side, color-mix(in oklab, var(--emerald-glow) 55%, transparent), transparent 70%)" }}
+            style={{
+              background:
+                "radial-gradient(closest-side, color-mix(in oklab, var(--emerald-glow) 55%, transparent), transparent 70%)",
+            }}
           />
           <svg
             aria-hidden
@@ -711,7 +735,11 @@ ${tiles
                       <stop offset="1" stopColor="#c9a84c" />
                     </linearGradient>
                   </defs>
-                  <path d="M4 26 L10 8 L22 20 L32 4 L42 20 L54 8 L60 26 Z" fill="url(#kc)" stroke="#8b6f2a" />
+                  <path
+                    d="M4 26 L10 8 L22 20 L32 4 L42 20 L54 8 L60 26 Z"
+                    fill="url(#kc)"
+                    stroke="#8b6f2a"
+                  />
                   <circle cx="10" cy="8" r="2" fill="#fff2b8" />
                   <circle cx="32" cy="4" r="2.4" fill="#fff2b8" />
                   <circle cx="54" cy="8" r="2" fill="#fff2b8" />
@@ -727,9 +755,16 @@ ${tiles
               >
                 ILWIR SPORTS
               </p>
-              <div className="mx-auto mt-2 h-px w-32" style={{ background: "linear-gradient(90deg, transparent, #c9a84c, transparent)" }} />
-              <h2 className="mt-3 font-display text-2xl font-bold text-pearl">{variant.label} · Club Artifact</h2>
-              <p className="mt-1 text-[11px] uppercase tracking-[0.3em] text-mist">{variant.scanCta}</p>
+              <div
+                className="mx-auto mt-2 h-px w-32"
+                style={{ background: "linear-gradient(90deg, transparent, #c9a84c, transparent)" }}
+              />
+              <h2 className="mt-3 font-display text-2xl font-bold text-pearl">
+                {variant.label} · Club Artifact
+              </h2>
+              <p className="mt-1 text-[11px] uppercase tracking-[0.3em] text-mist">
+                {variant.scanCta}
+              </p>
             </div>
 
             <div className="relative mx-auto mt-6 w-fit">
@@ -797,7 +832,10 @@ ${tiles
             )}
 
             <div className="mt-6 text-center">
-              <div className="mx-auto h-px w-40" style={{ background: "linear-gradient(90deg, transparent, #c9a84c, transparent)" }} />
+              <div
+                className="mx-auto h-px w-40"
+                style={{ background: "linear-gradient(90deg, transparent, #c9a84c, transparent)" }}
+              />
               <p
                 className="mt-3 font-display text-[13px] font-bold uppercase tracking-[0.32em]"
                 style={{
@@ -819,7 +857,9 @@ ${tiles
       {/* Controls panel */}
       <div className="rounded-2xl border border-border bg-card p-4 space-y-4">
         <fieldset>
-          <legend className="block text-xs uppercase tracking-[0.18em] text-mist mb-2">Premium Mode</legend>
+          <legend className="block text-xs uppercase tracking-[0.18em] text-mist mb-2">
+            Premium Mode
+          </legend>
           <div role="radiogroup" aria-label="Premium mode" className="flex gap-4">
             {(["classic", "king", "legend"] as Mode[]).map((m) => (
               <label key={m} className="flex items-center gap-1.5 text-sm text-pearl capitalize">
@@ -849,7 +889,10 @@ ${tiles
         </label>
 
         <div>
-          <label htmlFor="jersey-qr-url" className="block text-xs uppercase tracking-[0.18em] text-mist mb-1">
+          <label
+            htmlFor="jersey-qr-url"
+            className="block text-xs uppercase tracking-[0.18em] text-mist mb-1"
+          >
             Destination
           </label>
           <input
@@ -881,22 +924,60 @@ ${tiles
               </label>
             ))}
           </div>
-          <p className="mt-1 text-xs text-mist">Level H required for sublimation jersey printing & crest overlay</p>
+          <p className="mt-1 text-xs text-mist">
+            Level H required for sublimation jersey printing & crest overlay
+          </p>
         </fieldset>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="jersey-qr-fg" className="block text-xs uppercase tracking-[0.18em] text-mist mb-1">Foreground</label>
+            <label
+              htmlFor="jersey-qr-fg"
+              className="block text-xs uppercase tracking-[0.18em] text-mist mb-1"
+            >
+              Foreground
+            </label>
             <div className="flex gap-2">
-              <input id="jersey-qr-fg" type="color" value={fgColor} onChange={(e) => setFgColor(e.target.value)} aria-label="Foreground color picker" className="h-9 w-12 cursor-pointer rounded border border-border bg-transparent" />
-              <input type="text" value={fgColor} onChange={(e) => setFgColor(e.target.value)} aria-label="Foreground color hex value" className="flex-1 rounded-lg border border-border bg-background/40 px-2 text-sm text-pearl" />
+              <input
+                id="jersey-qr-fg"
+                type="color"
+                value={fgColor}
+                onChange={(e) => setFgColor(e.target.value)}
+                aria-label="Foreground color picker"
+                className="h-9 w-12 cursor-pointer rounded border border-border bg-transparent"
+              />
+              <input
+                type="text"
+                value={fgColor}
+                onChange={(e) => setFgColor(e.target.value)}
+                aria-label="Foreground color hex value"
+                className="flex-1 rounded-lg border border-border bg-background/40 px-2 text-sm text-pearl"
+              />
             </div>
           </div>
           <div>
-            <label htmlFor="jersey-qr-bg" className="block text-xs uppercase tracking-[0.18em] text-mist mb-1">Background</label>
+            <label
+              htmlFor="jersey-qr-bg"
+              className="block text-xs uppercase tracking-[0.18em] text-mist mb-1"
+            >
+              Background
+            </label>
             <div className="flex gap-2">
-              <input id="jersey-qr-bg" type="color" value={bgColor} onChange={(e) => setBgColor(e.target.value)} aria-label="Background color picker" className="h-9 w-12 cursor-pointer rounded border border-border bg-transparent" />
-              <input type="text" value={bgColor} onChange={(e) => setBgColor(e.target.value)} aria-label="Background color hex value" className="flex-1 rounded-lg border border-border bg-background/40 px-2 text-sm text-pearl" />
+              <input
+                id="jersey-qr-bg"
+                type="color"
+                value={bgColor}
+                onChange={(e) => setBgColor(e.target.value)}
+                aria-label="Background color picker"
+                className="h-9 w-12 cursor-pointer rounded border border-border bg-transparent"
+              />
+              <input
+                type="text"
+                value={bgColor}
+                onChange={(e) => setBgColor(e.target.value)}
+                aria-label="Background color hex value"
+                className="flex-1 rounded-lg border border-border bg-background/40 px-2 text-sm text-pearl"
+              />
             </div>
           </div>
         </div>
@@ -906,7 +987,14 @@ ${tiles
           <div role="radiogroup" aria-label="QR pixel size" className="flex gap-4">
             {([256, 512, 1024] as QrSize[]).map((s) => (
               <label key={s} className="flex items-center gap-1.5 text-sm text-pearl">
-                <input type="radio" name="qrSize" value={s} checked={size === s} onChange={() => setSize(s)} aria-label={`Download size ${s} pixels`} />
+                <input
+                  type="radio"
+                  name="qrSize"
+                  value={s}
+                  checked={size === s}
+                  onChange={() => setSize(s)}
+                  aria-label={`Download size ${s} pixels`}
+                />
                 {s}px
               </label>
             ))}
@@ -921,10 +1009,25 @@ ${tiles
         </div>
 
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          <Button id="download-png-btn" onClick={downloadPng}>Download PNG</Button>
-          <Button id="download-svg-btn" variant="outline" onClick={downloadSvg}>Download SVG</Button>
-          <Button id="test-link-btn" variant="outline" onClick={() => window.open(variant.url, "_blank")}>Test Scan</Button>
-          <Button id="download-print-sheet-btn" variant="outline" onClick={downloadPrintSheet} data-testid="qr-print-sheet">
+          <Button id="download-png-btn" onClick={downloadPng}>
+            Download PNG
+          </Button>
+          <Button id="download-svg-btn" variant="outline" onClick={downloadSvg}>
+            Download SVG
+          </Button>
+          <Button
+            id="test-link-btn"
+            variant="outline"
+            onClick={() => window.open(variant.url, "_blank")}
+          >
+            Test Scan
+          </Button>
+          <Button
+            id="download-print-sheet-btn"
+            variant="outline"
+            onClick={downloadPrintSheet}
+            data-testid="qr-print-sheet"
+          >
             Print Sheet
           </Button>
         </div>
@@ -935,4 +1038,3 @@ ${tiles
 
 // Keep JERSEY_URL referenced for older imports/snapshots.
 export const __JERSEY_URL__ = JERSEY_URL;
-

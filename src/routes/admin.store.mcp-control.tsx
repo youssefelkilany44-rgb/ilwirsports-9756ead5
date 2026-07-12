@@ -27,18 +27,28 @@ type Row = {
 const getMcpControl = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
-    z.object({ hours: z.number().int().min(1).max(168).default(24), limit: z.number().int().min(1).max(500).default(200) }).parse(d ?? {}),
+    z
+      .object({
+        hours: z.number().int().min(1).max(168).default(24),
+        limit: z.number().int().min(1).max(500).default(200),
+      })
+      .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: isAdmin, error: rErr } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+    const { data: isAdmin, error: rErr } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
     if (rErr) throw new Error(rErr.message);
     if (!isAdmin) throw new Error("Admin access required");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const since = new Date(Date.now() - data.hours * 3600_000).toISOString();
     const { data: rows, error } = await supabaseAdmin
       .from("mcp_tool_calls")
-      .select("id, created_at, user_id, tool, duration_ms, ok, error_code, error_message, rate_limited")
+      .select(
+        "id, created_at, user_id, tool, duration_ms, ok, error_code, error_message, rate_limited",
+      )
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(data.limit);
@@ -48,7 +58,10 @@ const getMcpControl = createServerFn({ method: "GET" })
     const total = list.length;
     const errors = list.filter((r) => !r.ok).length;
     const rateLimited = list.filter((r) => r.rate_limited).length;
-    const byTool = new Map<string, { calls: number; errors: number; avgMs: number; totalMs: number }>();
+    const byTool = new Map<
+      string,
+      { calls: number; errors: number; avgMs: number; totalMs: number }
+    >();
     for (const r of list) {
       const s = byTool.get(r.tool) ?? { calls: 0, errors: 0, avgMs: 0, totalMs: 0 };
       s.calls++;
@@ -66,7 +79,9 @@ const getMcpControl = createServerFn({ method: "GET" })
 
 export const Route = createFileRoute("/admin/store/mcp-control")({
   component: McpControl,
-  head: () => ({ meta: [{ title: "MCP Control Tower — ILWIR Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "MCP Control Tower — ILWIR Admin" }, { name: "robots", content: "noindex" }],
+  }),
 });
 
 function McpControl() {
@@ -125,7 +140,11 @@ function McpControl() {
             </thead>
             <tbody>
               {d.perTool.length === 0 && (
-                <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">No tool calls yet in this window.</td></tr>
+                <tr>
+                  <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                    No tool calls yet in this window.
+                  </td>
+                </tr>
               )}
               {d.perTool.map((t) => (
                 <tr key={t.tool} className="border-t">
@@ -158,13 +177,21 @@ function McpControl() {
             </thead>
             <tbody>
               {d.rows.length === 0 && (
-                <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">No recent calls.</td></tr>
+                <tr>
+                  <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                    No recent calls.
+                  </td>
+                </tr>
               )}
               {d.rows.map((r) => (
                 <tr key={r.id} className="border-t align-top">
-                  <td className="p-2 whitespace-nowrap text-xs">{new Date(r.created_at).toLocaleTimeString()}</td>
+                  <td className="p-2 whitespace-nowrap text-xs">
+                    {new Date(r.created_at).toLocaleTimeString()}
+                  </td>
                   <td className="p-2 font-mono text-xs">{r.tool}</td>
-                  <td className="p-2 font-mono text-[10px] text-muted-foreground">{r.user_id?.slice(0, 8) ?? "anon"}</td>
+                  <td className="p-2 font-mono text-[10px] text-muted-foreground">
+                    {r.user_id?.slice(0, 8) ?? "anon"}
+                  </td>
                   <td className="p-2 text-right">{r.duration_ms ?? "—"}</td>
                   <td className="p-2 text-xs">
                     {r.ok ? (
@@ -186,9 +213,19 @@ function McpControl() {
   );
 }
 
-function Stat({ label, value, tone = "ok" }: { label: string; value: number | string; tone?: "ok" | "warn" }) {
+function Stat({
+  label,
+  value,
+  tone = "ok",
+}: {
+  label: string;
+  value: number | string;
+  tone?: "ok" | "warn";
+}) {
   return (
-    <div className={`rounded-lg border p-3 ${tone === "warn" ? "bg-destructive/5 border-destructive/30" : "bg-card"}`}>
+    <div
+      className={`rounded-lg border p-3 ${tone === "warn" ? "bg-destructive/5 border-destructive/30" : "bg-card"}`}
+    >
       <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className="text-2xl font-semibold mt-1">{value}</div>
     </div>

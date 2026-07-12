@@ -4,7 +4,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { getFlexMatchDisputeTimeline } from "@/lib/flex-leagues.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
-import { ArrowLeft, Loader2, CheckCircle2, AlertTriangle, Clock, Shield, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ArrowLeft,
+  Loader2,
+  CheckCircle2,
+  AlertTriangle,
+  Clock,
+  Shield,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 
 export const Route = createFileRoute("/admin/flex-disputes/$matchId")({
   head: () => ({ meta: [{ title: "Flex Dispute Timeline · ILWIR Admin" }] }),
@@ -16,7 +26,8 @@ const PAGE_SIZE = 20;
 function outcomeColor(o: string) {
   if (o === "scan_recorded") return "text-emerald-glow border-emerald-core/40 bg-emerald-core/10";
   if (o === "already_scanned") return "text-mist border-border bg-card/60";
-  if (o === "rate_limited" || o === "qr_token_expired") return "text-amber-300 border-amber-500/40 bg-amber-500/10";
+  if (o === "rate_limited" || o === "qr_token_expired")
+    return "text-amber-300 border-amber-500/40 bg-amber-500/10";
   return "text-rose-300 border-rose-500/40 bg-rose-500/10";
 }
 
@@ -33,7 +44,10 @@ function DisputePage() {
 
   return (
     <main className="mx-auto max-w-4xl px-5 py-10">
-      <Link to="/admin" className="mb-6 inline-flex items-center gap-1.5 text-[11px] text-mist hover:text-pearl">
+      <Link
+        to="/admin"
+        className="mb-6 inline-flex items-center gap-1.5 text-[11px] text-mist hover:text-pearl"
+      >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to Admin
       </Link>
       <div className="flex items-center gap-3">
@@ -44,10 +58,10 @@ function DisputePage() {
 
       <AdminSurfaceGuide entryId="flex-disputes" className="mt-4" />
 
-
-
       {isLoading ? (
-        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-emerald-glow" /></div>
+        <div className="flex justify-center py-16">
+          <Loader2 className="h-6 w-6 animate-spin text-emerald-glow" />
+        </div>
       ) : error ? (
         <div className="mt-8 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-sm text-rose-200">
           <AlertTriangle className="mb-2 h-5 w-5" aria-hidden="true" />
@@ -58,24 +72,51 @@ function DisputePage() {
           <section className="mt-6 grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-border bg-card/60 p-4">
               <p className="text-[10px] uppercase tracking-wider text-mist/60">Side A</p>
-              <p className="mt-1 font-mono text-xs text-pearl break-all">{data.match.side_a_user_id ?? "—"}</p>
+              <p className="mt-1 font-mono text-xs text-pearl break-all">
+                {data.match.side_a_user_id ?? "—"}
+              </p>
               <p className="mt-2 flex items-center gap-1.5 text-[11px]">
-                {data.match.side_a_scanned_at ? <><CheckCircle2 className="h-3.5 w-3.5 text-emerald-glow" aria-hidden="true" /><span className="text-emerald-glow">Scanned {new Date(data.match.side_a_scanned_at).toLocaleString()}</span></> : <span className="text-mist/60">Not yet scanned</span>}
+                {data.match.side_a_scanned_at ? (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-glow" aria-hidden="true" />
+                    <span className="text-emerald-glow">
+                      Scanned {new Date(data.match.side_a_scanned_at).toLocaleString()}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-mist/60">Not yet scanned</span>
+                )}
               </p>
             </div>
             <div className="rounded-2xl border border-border bg-card/60 p-4">
               <p className="text-[10px] uppercase tracking-wider text-mist/60">Side B</p>
-              <p className="mt-1 font-mono text-xs text-pearl break-all">{data.match.side_b_user_id ?? "—"}</p>
+              <p className="mt-1 font-mono text-xs text-pearl break-all">
+                {data.match.side_b_user_id ?? "—"}
+              </p>
               <p className="mt-2 flex items-center gap-1.5 text-[11px]">
-                {data.match.side_b_scanned_at ? <><CheckCircle2 className="h-3.5 w-3.5 text-emerald-glow" aria-hidden="true" /><span className="text-emerald-glow">Scanned {new Date(data.match.side_b_scanned_at).toLocaleString()}</span></> : <span className="text-mist/60">Not yet scanned</span>}
+                {data.match.side_b_scanned_at ? (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-glow" aria-hidden="true" />
+                    <span className="text-emerald-glow">
+                      Scanned {new Date(data.match.side_b_scanned_at).toLocaleString()}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-mist/60">Not yet scanned</span>
+                )}
               </p>
             </div>
           </section>
 
           <section className="mt-6 rounded-2xl border border-border bg-card/40 p-4 text-[11px] text-mist">
-            <div className="flex items-center gap-2"><span className="font-semibold text-pearl">Status:</span> {data.match.status}</div>
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-pearl">Status:</span> {data.match.status}
+            </div>
             {data.match.qr_token_expires_at && (
-              <div className="mt-1 flex items-center gap-2"><Clock className="h-3 w-3" aria-hidden="true" />QR expires {new Date(data.match.qr_token_expires_at).toLocaleString()}</div>
+              <div className="mt-1 flex items-center gap-2">
+                <Clock className="h-3 w-3" aria-hidden="true" />
+                QR expires {new Date(data.match.qr_token_expires_at).toLocaleString()}
+              </div>
             )}
           </section>
 
@@ -92,7 +133,10 @@ function DisputeEventList({ events }: { events: any[] }) {
   const [outcome, setOutcome] = useState<string>("all");
   const [page, setPage] = useState(0);
 
-  const outcomes = useMemo(() => Array.from(new Set(events.map((e) => e.outcome))).sort(), [events]);
+  const outcomes = useMemo(
+    () => Array.from(new Set(events.map((e) => e.outcome))).sort(),
+    [events],
+  );
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -107,7 +151,10 @@ function DisputeEventList({ events }: { events: any[] }) {
         e.ip_address,
         e.user_agent,
         e.outcome,
-      ].filter(Boolean).join(" ").toLowerCase();
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
       return hay.includes(needle);
     });
   }, [events, q, side, outcome]);
@@ -118,15 +165,23 @@ function DisputeEventList({ events }: { events: any[] }) {
 
   return (
     <>
-      <h2 className="mt-8 font-display text-lg font-bold text-pearl">Scan Audit Timeline ({filtered.length}/{events.length})</h2>
+      <h2 className="mt-8 font-display text-lg font-bold text-pearl">
+        Scan Audit Timeline ({filtered.length}/{events.length})
+      </h2>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[180px]">
-          <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-mist/60" aria-hidden="true" />
+          <Search
+            className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-mist/60"
+            aria-hidden="true"
+          />
           <input
             type="search"
             value={q}
-            onChange={(e) => { setQ(e.target.value); setPage(0); }}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(0);
+            }}
             placeholder="Search user, IP, UA…"
             aria-label="Search dispute events"
             className="w-full rounded-full border border-border bg-card/60 py-1.5 pl-9 pr-3 text-[12px] text-pearl placeholder:text-mist/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
@@ -134,7 +189,10 @@ function DisputeEventList({ events }: { events: any[] }) {
         </div>
         <select
           value={side}
-          onChange={(e) => { setSide(e.target.value as any); setPage(0); }}
+          onChange={(e) => {
+            setSide(e.target.value as any);
+            setPage(0);
+          }}
           aria-label="Filter by side"
           className="rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-pearl"
         >
@@ -144,34 +202,63 @@ function DisputeEventList({ events }: { events: any[] }) {
         </select>
         <select
           value={outcome}
-          onChange={(e) => { setOutcome(e.target.value); setPage(0); }}
+          onChange={(e) => {
+            setOutcome(e.target.value);
+            setPage(0);
+          }}
           aria-label="Filter by outcome"
           className="rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-pearl"
         >
           <option value="all">All outcomes</option>
-          {outcomes.map((o) => <option key={o} value={o}>{o}</option>)}
+          {outcomes.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
         </select>
       </div>
 
       <div className="mt-3 space-y-2">
         {!slice.length ? (
-          <div className="rounded-2xl border border-border bg-card/60 p-6 text-center text-sm text-mist">No scan attempts match these filters.</div>
-        ) : slice.map((e: any) => (
-          <div key={e.id} className="rounded-xl border border-border bg-card/60 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${outcomeColor(e.outcome)}`}>{e.outcome}</span>
-                <span className="text-[11px] uppercase tracking-wider text-mist/60">side {e.side}</span>
-              </div>
-              <time className="text-[11px] text-mist/70" dateTime={e.created_at}>{new Date(e.created_at).toLocaleString()}</time>
-            </div>
-            <div className="mt-2 grid gap-1 text-[11px] text-mist/80 sm:grid-cols-2">
-              <div><span className="text-mist/50">user:</span> <span className="font-mono text-pearl">{e.profile?.display_name ?? e.profile?.username ?? e.user_id}</span></div>
-              <div className="font-mono break-all"><span className="text-mist/50">ip:</span> {e.ip_address ?? "—"}</div>
-              <div className="sm:col-span-2 break-all"><span className="text-mist/50">ua:</span> <span className="font-mono">{e.user_agent ?? "—"}</span></div>
-            </div>
+          <div className="rounded-2xl border border-border bg-card/60 p-6 text-center text-sm text-mist">
+            No scan attempts match these filters.
           </div>
-        ))}
+        ) : (
+          slice.map((e: any) => (
+            <div key={e.id} className="rounded-xl border border-border bg-card/60 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${outcomeColor(e.outcome)}`}
+                  >
+                    {e.outcome}
+                  </span>
+                  <span className="text-[11px] uppercase tracking-wider text-mist/60">
+                    side {e.side}
+                  </span>
+                </div>
+                <time className="text-[11px] text-mist/70" dateTime={e.created_at}>
+                  {new Date(e.created_at).toLocaleString()}
+                </time>
+              </div>
+              <div className="mt-2 grid gap-1 text-[11px] text-mist/80 sm:grid-cols-2">
+                <div>
+                  <span className="text-mist/50">user:</span>{" "}
+                  <span className="font-mono text-pearl">
+                    {e.profile?.display_name ?? e.profile?.username ?? e.user_id}
+                  </span>
+                </div>
+                <div className="font-mono break-all">
+                  <span className="text-mist/50">ip:</span> {e.ip_address ?? "—"}
+                </div>
+                <div className="sm:col-span-2 break-all">
+                  <span className="text-mist/50">ua:</span>{" "}
+                  <span className="font-mono">{e.user_agent ?? "—"}</span>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
       </div>
 
       {pageCount > 1 && (
@@ -185,7 +272,9 @@ function DisputeEventList({ events }: { events: any[] }) {
           >
             <ChevronLeft className="h-3 w-3" aria-hidden="true" /> Prev
           </button>
-          <span className="text-[11px] text-mist/70">Page {safePage + 1} of {pageCount}</span>
+          <span className="text-[11px] text-mist/70">
+            Page {safePage + 1} of {pageCount}
+          </span>
           <button
             type="button"
             onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}

@@ -61,7 +61,8 @@ export function categoryForSessionType(type: string): NotifyCategory {
  */
 const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
 const PHONE_RE = /(?:\+?\d[\s\-.]?){8,}\d/;
-const TOKEN_RE = /\b(?:sk_|pk_|Bearer\s+[A-Za-z0-9\-._~+/=]{20,}|eyJ[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,})\b/;
+const TOKEN_RE =
+  /\b(?:sk_|pk_|Bearer\s+[A-Za-z0-9\-._~+/=]{20,}|eyJ[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,})\b/;
 
 export type PiiCheck = { ok: true } | { ok: false; reason: string; field: string };
 
@@ -84,7 +85,11 @@ export function checkNoPii(payload: {
   return { ok: true };
 }
 
-export function assertNoPii(payload: { title?: string | null; body?: string | null; url?: string | null }) {
+export function assertNoPii(payload: {
+  title?: string | null;
+  body?: string | null;
+  url?: string | null;
+}) {
   const r = checkNoPii(payload);
   if (!r.ok) throw new Error(`PII check failed (${r.reason} in ${r.field})`);
 }

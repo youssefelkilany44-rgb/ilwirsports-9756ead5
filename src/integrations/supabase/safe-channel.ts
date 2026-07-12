@@ -47,9 +47,11 @@ export function createSafeChannel(
   let ch: RealtimeChannel | null = null;
   try {
     ch = channelOpts
-      ? (supabase as unknown as {
-          channel: (t: string, o?: Record<string, unknown>) => RealtimeChannel;
-        }).channel(topic, channelOpts)
+      ? (
+          supabase as unknown as {
+            channel: (t: string, o?: Record<string, unknown>) => RealtimeChannel;
+          }
+        ).channel(topic, channelOpts)
       : supabase.channel(topic);
   } catch {
     return () => {};
@@ -60,16 +62,24 @@ export function createSafeChannel(
   } catch {
     // Setup threw (e.g. ".on after subscribe()"). Tear down anything that
     // was registered and bail — caller keeps rendering via normal query.
-    try { void Promise.resolve(supabase.removeChannel(ch)).catch(() => {}); } catch {}
+    try {
+      void Promise.resolve(supabase.removeChannel(ch)).catch(() => {});
+    } catch {}
     return () => {};
   }
 
   try {
     ch.subscribe((status, err) => {
-      try { onStatus?.(status, err); } catch { /* swallow callback throws */ }
+      try {
+        onStatus?.(status, err);
+      } catch {
+        /* swallow callback throws */
+      }
     });
   } catch {
-    try { void Promise.resolve(supabase.removeChannel(ch)).catch(() => {}); } catch {}
+    try {
+      void Promise.resolve(supabase.removeChannel(ch)).catch(() => {});
+    } catch {}
     return () => {};
   }
 
@@ -101,10 +111,18 @@ export function safeSubscribe(
   if (!channel) return;
   try {
     channel.subscribe((status, err) => {
-      try { callback?.(status, err); } catch { /* swallow */ }
+      try {
+        callback?.(status, err);
+      } catch {
+        /* swallow */
+      }
     });
   } catch {
-    try { void Promise.resolve(supabase.removeChannel(channel)).catch(() => {}); } catch { /* ignore */ }
+    try {
+      void Promise.resolve(supabase.removeChannel(channel)).catch(() => {});
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -112,5 +130,7 @@ export function safeRemoveChannel(channel: RealtimeChannel | null | undefined): 
   if (!channel) return;
   try {
     void Promise.resolve(supabase.removeChannel(channel)).catch(() => {});
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }

@@ -6,7 +6,8 @@ import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { z } from "zod";
 
 export const Route = createFileRoute("/wishlist/manage")({
-  validateSearch: (s: Record<string, unknown>) => z.object({ token: z.string().min(20).max(80) }).parse(s),
+  validateSearch: (s: Record<string, unknown>) =>
+    z.object({ token: z.string().min(20).max(80) }).parse(s),
   head: () => ({
     meta: [{ title: "Manage wishlist alerts · ILWIR" }, { name: "robots", content: "noindex" }],
   }),
@@ -29,8 +30,14 @@ function ManageAlerts() {
   const get = useServerFn(getWishlistByToken);
   const upd = useServerFn(updateWishlistPrefsByToken);
   const [row, setRow] = useState<any>(null);
-  const [prefs, setPrefs] = useState<Prefs>({ back_in_stock: true, price_drop: true, low_stock: true });
-  const [status, setStatus] = useState<"validating" | "valid" | "invalid" | "saving" | "saved" | "error">("validating");
+  const [prefs, setPrefs] = useState<Prefs>({
+    back_in_stock: true,
+    price_drop: true,
+    low_stock: true,
+  });
+  const [status, setStatus] = useState<
+    "validating" | "valid" | "invalid" | "saving" | "saved" | "error"
+  >("validating");
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [unsubscribed, setUnsubscribed] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -60,7 +67,9 @@ function ManageAlerts() {
     try {
       const r: any = await upd({ data: { token, alert_prefs: next, unsubscribe } });
       setPrefs(r.alert_prefs);
-      setUnsubscribed(!r.alert_prefs.back_in_stock && !r.alert_prefs.price_drop && !r.alert_prefs.low_stock);
+      setUnsubscribed(
+        !r.alert_prefs.back_in_stock && !r.alert_prefs.price_drop && !r.alert_prefs.low_stock,
+      );
       setStatus("saved");
     } catch (e) {
       setErrMsg((e as Error).message);
@@ -87,7 +96,8 @@ function ManageAlerts() {
     return (
       <div className="mx-auto max-w-md p-6 text-pearl">
         <div className="flex items-center gap-2 text-red-300">
-          <XCircle className="h-5 w-5" /> <span className="font-semibold">Link invalid or expired</span>
+          <XCircle className="h-5 w-5" />{" "}
+          <span className="font-semibold">Link invalid or expired</span>
         </div>
         <p className="mt-2 text-sm text-mist">{errMsg ?? "Please open the latest email link."}</p>
       </div>

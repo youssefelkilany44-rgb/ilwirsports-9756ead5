@@ -212,11 +212,9 @@ export const HOST_TEMPLATES: HostTemplate[] = [
   },
 ];
 
-export const TEMPLATES_BY_KEY: Record<HostTemplateKey, HostTemplate> =
-  Object.fromEntries(HOST_TEMPLATES.map((t) => [t.key, t])) as Record<
-    HostTemplateKey,
-    HostTemplate
-  >;
+export const TEMPLATES_BY_KEY: Record<HostTemplateKey, HostTemplate> = Object.fromEntries(
+  HOST_TEMPLATES.map((t) => [t.key, t]),
+) as Record<HostTemplateKey, HostTemplate>;
 
 /** Replace {placeholders} with values from `vars` (plus auto-inject sessionTitle). */
 export function interpolateTemplate(
@@ -226,8 +224,6 @@ export function interpolateTemplate(
 ): { title: string; body: string } {
   const merged: Record<string, string> = { ...vars, sessionTitle };
   const replace = (s: string) =>
-    s.replace(/\{(\w+)\}/g, (_m, k: string) =>
-      merged[k] != null ? merged[k] : `{${k}}`,
-    );
+    s.replace(/\{(\w+)\}/g, (_m, k: string) => (merged[k] != null ? merged[k] : `{${k}}`));
   return { title: replace(template.title), body: replace(template.body) };
 }

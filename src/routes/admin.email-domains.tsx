@@ -60,9 +60,8 @@ function EmailDomainsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Email Health</h1>
           <p className="text-sm text-slate-400">
-            All email (auth + app) on{" "}
-            <code className="text-slate-300">mail.ilwirsports.app</code> via
-            Lovable Emails.
+            All email (auth + app) on <code className="text-slate-300">mail.ilwirsports.app</code>{" "}
+            via Lovable Emails.
           </p>
         </div>
         <label className="flex items-center gap-2 text-sm">
@@ -85,9 +84,8 @@ function EmailDomainsPage() {
           <div>
             <h2 className="text-lg font-semibold">mail.ilwirsports.app</h2>
             <p className="text-xs text-slate-500">
-              Single verified sender for signup, OTP, password reset, magic
-              links, invites, sessions, orders, payments, summaries, and
-              announcements.
+              Single verified sender for signup, OTP, password reset, magic links, invites,
+              sessions, orders, payments, summaries, and announcements.
             </p>
           </div>
           <SendActivityBadge
@@ -128,7 +126,8 @@ function EmailDomainsPage() {
           <p className="mt-3 text-xs text-slate-500">
             No emails in this window yet. Domain may still be verifying — check
             <a className="text-sky-400 hover:underline" href="/admin/email-health">
-              {" "}Cloud → Emails
+              {" "}
+              Cloud → Emails
             </a>{" "}
             for SPF, DKIM, and DMARC status.
           </p>
@@ -137,8 +136,8 @@ function EmailDomainsPage() {
 
       <footer className="text-xs text-slate-500">
         Single-domain policy is enforced in code via{" "}
-        <code className="text-slate-300">src/lib/email/router.ts</code>. Any
-        attempt to send from a different sender domain or provider throws{" "}
+        <code className="text-slate-300">src/lib/email/router.ts</code>. Any attempt to send from a
+        different sender domain or provider throws{" "}
         <code className="text-slate-300">EmailRoutingError</code>.
       </footer>
     </div>

@@ -32,17 +32,37 @@ export function evaluateDmMediaPolicy(args: {
 }): { allowed: boolean; rule: string; reason: string } {
   const parsed = parseDmMediaPath(args.path);
   if (!parsed) {
-    return { allowed: false, rule: "dm_media_path_layout", reason: "Path must be {threadId}/{senderId}/{fileName}." };
+    return {
+      allowed: false,
+      rule: "dm_media_path_layout",
+      reason: "Path must be {threadId}/{senderId}/{fileName}.",
+    };
   }
   if (!args.thread || args.thread.id !== parsed.threadId) {
-    return { allowed: false, rule: "dm_media_thread_exists", reason: "Thread folder does not match an existing DM thread." };
+    return {
+      allowed: false,
+      rule: "dm_media_thread_exists",
+      reason: "Thread folder does not match an existing DM thread.",
+    };
   }
   const participant = args.userId === args.thread.user_a || args.userId === args.thread.user_b;
   if (!participant) {
-    return { allowed: false, rule: "dm_media_thread_participant", reason: "Only thread participants can read DM media." };
+    return {
+      allowed: false,
+      rule: "dm_media_thread_participant",
+      reason: "Only thread participants can read DM media.",
+    };
   }
   if (["upload", "update", "delete"].includes(args.operation) && parsed.senderId !== args.userId) {
-    return { allowed: false, rule: "dm_media_sender_folder", reason: "Writers must use their own sender folder inside the thread." };
+    return {
+      allowed: false,
+      rule: "dm_media_sender_folder",
+      reason: "Writers must use their own sender folder inside the thread.",
+    };
   }
-  return { allowed: true, rule: `dm_media_${args.operation}`, reason: "Allowed by the dm-media path and participant contract." };
+  return {
+    allowed: true,
+    rule: `dm_media_${args.operation}`,
+    reason: "Allowed by the dm-media path and participant contract.",
+  };
 }

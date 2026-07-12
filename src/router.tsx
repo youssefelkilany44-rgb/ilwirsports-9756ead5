@@ -21,7 +21,11 @@ function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => vo
   }
   // Lazily grab router so we can fully recover (re-run loaders), not just reset boundary.
   let invalidate: (() => void) | undefined;
-  try { invalidate = useRouter().invalidate; } catch { /* outside router */ }
+  try {
+    invalidate = useRouter().invalidate;
+  } catch {
+    /* outside router */
+  }
 
   return (
     <div
@@ -46,14 +50,33 @@ function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => vo
       </p>
       <div style={{ display: "flex", gap: 12 }}>
         <button
-          onClick={() => { invalidate?.(); reset(); }}
-          style={{ padding: "10px 18px", borderRadius: 999, border: 0, background: "#f5f5f7", color: "#0b0b0d", fontWeight: 600 }}
+          onClick={() => {
+            invalidate?.();
+            reset();
+          }}
+          style={{
+            padding: "10px 18px",
+            borderRadius: 999,
+            border: 0,
+            background: "#f5f5f7",
+            color: "#0b0b0d",
+            fontWeight: 600,
+          }}
         >
           Try again
         </button>
         <button
-          onClick={() => { if (typeof window !== "undefined") window.location.href = "/"; }}
-          style={{ padding: "10px 18px", borderRadius: 999, border: "1px solid #2a2a2e", background: "transparent", color: "#f5f5f7", fontWeight: 600 }}
+          onClick={() => {
+            if (typeof window !== "undefined") window.location.href = "/";
+          }}
+          style={{
+            padding: "10px 18px",
+            borderRadius: 999,
+            border: "1px solid #2a2a2e",
+            background: "transparent",
+            color: "#f5f5f7",
+            fontWeight: 600,
+          }}
         >
           Go home
         </button>

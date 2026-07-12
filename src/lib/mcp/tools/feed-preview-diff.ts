@@ -48,12 +48,28 @@ export default defineTool({
         id: it.id,
         storefront,
         google: { title: it.title, price: it.price, availability: it.availability },
-        meta: { title: it.title, price: it.price, availability: it.availability === "in_stock" ? "in stock" : "out of stock" },
-        tiktok: { title: it.title, price: it.price, availability: it.availability === "in_stock" ? "in stock" : "out of stock" },
+        meta: {
+          title: it.title,
+          price: it.price,
+          availability: it.availability === "in_stock" ? "in stock" : "out of stock",
+        },
+        tiktok: {
+          title: it.title,
+          price: it.price,
+          availability: it.availability === "in_stock" ? "in stock" : "out of stock",
+        },
         warnings,
       };
     });
     const filtered = only_mismatches ? rows.filter((r) => r.warnings.length > 0) : rows;
-    return jsonResult({ rows: filtered, skipped, total: rows.length, mismatches: rows.filter((r) => r.warnings.length > 0).length }, "diff");
+    return jsonResult(
+      {
+        rows: filtered,
+        skipped,
+        total: rows.length,
+        mismatches: rows.filter((r) => r.warnings.length > 0).length,
+      },
+      "diff",
+    );
   },
 });

@@ -40,24 +40,18 @@ export async function postPaymentNotice(
 
   const sess = (pay as any).sessions ?? {};
   const ids = [participantUserId, sess.host_id].filter(Boolean);
-  const profMap = ids.length
-    ? await fetchProfilesByIds(supabase, ids)
-    : new Map<string, any>();
+  const profMap = ids.length ? await fetchProfilesByIds(supabase, ids) : new Map<string, any>();
   const playerName =
     profMap.get(participantUserId)?.display_name ||
     profMap.get(participantUserId)?.username ||
     "Player";
   const hostName =
-    profMap.get(sess.host_id)?.display_name ||
-    profMap.get(sess.host_id)?.username ||
-    "Admin";
+    profMap.get(sess.host_id)?.display_name || profMap.get(sess.host_id)?.username || "Admin";
 
   const cents = pay.amount_cents ?? sess.fee_cents ?? 0;
   const amount = (cents / 100).toFixed(2);
   const currency = sess.currency || "MYR";
-  const dateStr = sess.start_at
-    ? new Date(sess.start_at).toISOString().slice(0, 10)
-    : "TBA";
+  const dateStr = sess.start_at ? new Date(sess.start_at).toISOString().slice(0, 10) : "TBA";
 
   const body =
     `Hi ${hostName}, I've registered and completed payment for this session.\n\n` +

@@ -1,9 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  sessionLockCopy,
-  LOCK_REASONS,
-  type CommunicationMutation,
-} from "@/lib/session-lock-copy";
+import { sessionLockCopy, LOCK_REASONS, type CommunicationMutation } from "@/lib/session-lock-copy";
 
 describe("sessionLockCopy — unified lock/cancel messaging", () => {
   it("returns non-blocking copy when session is open", () => {
@@ -43,9 +39,7 @@ describe("sessionLockCopy — unified lock/cancel messaging", () => {
   it("actionDisabledReason on a locked session matches the server error", () => {
     // Must mirror the throw string in sendSessionPlayerUpdate for parity.
     const c = sessionLockCopy({ joins_locked: true, status: "scheduled" });
-    expect(c.actionDisabledReason).toBe(
-      "Session is locked — reopen to post a player note",
-    );
+    expect(c.actionDisabledReason).toBe("Session is locked — reopen to post a player note");
   });
 });
 
@@ -127,12 +121,16 @@ describe("sessionLockCopy — server/UI parity for every communication mutation"
 
   it("parity strings are stable across cross-midnight reschedules", () => {
     const a = sessionLockCopy({
-      joins_locked: true, status: "scheduled",
-      start_at: "2026-07-04T22:00:00Z", end_at: "2026-07-05T00:30:00Z",
+      joins_locked: true,
+      status: "scheduled",
+      start_at: "2026-07-04T22:00:00Z",
+      end_at: "2026-07-05T00:30:00Z",
     } as any);
     const b = sessionLockCopy({
-      joins_locked: true, status: "scheduled",
-      start_at: "2026-07-05T23:30:00Z", end_at: "2026-07-06T01:00:00Z",
+      joins_locked: true,
+      status: "scheduled",
+      start_at: "2026-07-05T23:30:00Z",
+      end_at: "2026-07-06T01:00:00Z",
     } as any);
     for (const m of mutations) expect(a.reasonFor(m)).toBe(b.reasonFor(m));
   });
@@ -148,5 +146,3 @@ describe("sessionLockCopy — server/UI parity for every communication mutation"
     }
   });
 });
-
-

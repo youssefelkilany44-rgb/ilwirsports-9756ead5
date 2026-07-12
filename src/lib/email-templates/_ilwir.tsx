@@ -66,13 +66,7 @@ function PrimaryCTA({ href, label }: { href: string; label: string }) {
   );
 }
 
-function MetaBlock({
-  label,
-  value,
-}: {
-  label: string;
-  value: React.ReactNode;
-}) {
+function MetaBlock({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <>
       <Text style={s.metaRow}>{label}</Text>
@@ -101,10 +95,7 @@ export const SessionConfirmation: React.FC<SessionConfirmationProps> = ({
   arrivalTime,
   sessionUrl,
 }) => (
-  <Shell
-    preview={`${sessionTitle} is confirmed — ${sessionWhen}`}
-    eyebrow="Session Confirmed"
-  >
+  <Shell preview={`${sessionTitle} is confirmed — ${sessionWhen}`} eyebrow="Session Confirmed">
     <Heading style={s.h1}>{sessionTitle} is confirmed</Heading>
     <Text style={s.text}>{greet(name)}</Text>
     <Text style={s.emphasis}>
@@ -114,9 +105,7 @@ export const SessionConfirmation: React.FC<SessionConfirmationProps> = ({
     </Text>
     <Hr style={s.divider} />
     {venueName && <MetaBlock label="Venue" value={venueName} />}
-    {arrivalTime && (
-      <MetaBlock label="Arrival recommended" value={arrivalTime} />
-    )}
+    {arrivalTime && <MetaBlock label="Arrival recommended" value={arrivalTime} />}
     <PrimaryCTA href={sessionUrl || deepLink("/")} label="Open Session" />
     <Text style={{ ...s.text, marginTop: "24px" }}>{BRAND.signature}</Text>
   </Shell>
@@ -142,24 +131,15 @@ export const SessionPrep: React.FC<SessionPrepProps> = ({
   jerseyColor,
   sessionUrl,
 }) => (
-  <Shell
-    preview={`${sessionTitle} — prepare with discipline`}
-    eyebrow="24-Hour Preparation"
-  >
+  <Shell preview={`${sessionTitle} — prepare with discipline`} eyebrow="24-Hour Preparation">
     <Heading style={s.h1}>{sessionTitle}</Heading>
     <Text style={s.text}>{greet(name)}</Text>
-    <Text style={s.emphasis}>
-      {whenLine}. Hydrate early. Rest well. Show up disciplined.
-    </Text>
+    <Text style={s.emphasis}>{whenLine}. Hydrate early. Rest well. Show up disciplined.</Text>
     <Hr style={s.divider} />
     {venueName && <MetaBlock label="Venue" value={venueName} />}
-    {jerseyColor && (
-      <MetaBlock label="Bring" value={`Your ${jerseyColor} ILWIR jersey`} />
-    )}
+    {jerseyColor && <MetaBlock label="Bring" value={`Your ${jerseyColor} ILWIR jersey`} />}
     <PrimaryCTA href={sessionUrl || deepLink("/")} label="View Session" />
-    <Text style={{ ...s.text, marginTop: "24px" }}>
-      Lead with workrate. Respect the game.
-    </Text>
+    <Text style={{ ...s.text, marginTop: "24px" }}>Lead with workrate. Respect the game.</Text>
   </Shell>
 );
 
@@ -181,11 +161,10 @@ export const SessionArrival: React.FC<SessionArrivalProps> = ({
   venueName,
   sessionUrl,
 }) => (
-  <Shell
-    preview={`${sessionTitle} starts ${startTime}`}
-    eyebrow="Arrival Reminder"
-  >
-    <Heading style={s.h1}>{sessionTitle} starts {startTime}</Heading>
+  <Shell preview={`${sessionTitle} starts ${startTime}`} eyebrow="Arrival Reminder">
+    <Heading style={s.h1}>
+      {sessionTitle} starts {startTime}
+    </Heading>
     <Text style={s.text}>{greet(name)}</Text>
     <Text style={s.emphasis}>
       Hydrate early.
@@ -222,9 +201,7 @@ export const CheckInOpen: React.FC<CheckInOpenProps> = ({
   <Shell preview="Check-in is now open" eyebrow="Check-In Open">
     <Heading style={s.h1}>Check-in is open</Heading>
     <Text style={s.text}>{greet(name)}</Text>
-    <Text style={s.emphasis}>
-      Scan your QR or tap below to mark attendance for {sessionTitle}.
-    </Text>
+    <Text style={s.emphasis}>Scan your QR or tap below to mark attendance for {sessionTitle}.</Text>
     <PrimaryCTA href={checkInUrl || deepLink("/")} label="Check In Now" />
   </Shell>
 );
@@ -245,10 +222,7 @@ export const SessionThankYou: React.FC<ThankYouProps> = ({
   highlightLine,
   sessionUrl,
 }) => (
-  <Shell
-    preview="Thank you for showing up"
-    eyebrow="After the Session"
-  >
+  <Shell preview="Thank you for showing up" eyebrow="After the Session">
     <Heading style={s.h1}>Thank you for showing up</Heading>
     <Text style={s.text}>{greet(name)}</Text>
     <Text style={s.emphasis}>
@@ -263,10 +237,7 @@ export const SessionThankYou: React.FC<ThankYouProps> = ({
         <Text style={s.metaValue}>{highlightLine}</Text>
       </>
     )}
-    <PrimaryCTA
-      href={sessionUrl || deepLink("/")}
-      label="View Highlights"
-    />
+    <PrimaryCTA href={sessionUrl || deepLink("/")} label="View Highlights" />
   </Shell>
 );
 
@@ -313,10 +284,7 @@ export const SessionRescheduled: React.FC<SessionRescheduledProps> = ({
   venueName,
   sessionUrl,
 }) => (
-  <Shell
-    preview={`${sessionTitle} rescheduled — ${newWhen}`}
-    eyebrow="Session Rescheduled"
-  >
+  <Shell preview={`${sessionTitle} rescheduled — ${newWhen}`} eyebrow="Session Rescheduled">
     <Heading style={s.h1}>{sessionTitle} has a new time</Heading>
     <Text style={s.text}>{greet(name)}</Text>
     <Text style={s.emphasis}>It now begins {newWhen}.</Text>
@@ -351,9 +319,7 @@ export const VenueUpdate: React.FC<VenueUpdateProps> = ({
   <Shell preview={`Venue update — ${venueName}`} eyebrow="Venue Update">
     <Heading style={s.h1}>Venue update</Heading>
     <Text style={s.text}>{greet(name)}</Text>
-    <Text style={s.emphasis}>
-      For {sessionTitle}, please note the venue change below.
-    </Text>
+    <Text style={s.emphasis}>For {sessionTitle}, please note the venue change below.</Text>
     <Hr style={s.divider} />
     <MetaBlock label="New venue" value={venueName} />
     {note && <Text style={s.text}>{note}</Text>}
@@ -464,18 +430,13 @@ export const RamadanAdjustment: React.FC<RamadanAdjustmentProps> = ({
   newWhen = "after Tarawih",
   sessionUrl,
 }) => (
-  <Shell
-    preview={`Ramadan timing — ${sessionTitle}`}
-    eyebrow="Ramadan Timing"
-  >
+  <Shell preview={`Ramadan timing — ${sessionTitle}`} eyebrow="Ramadan Timing">
     <Heading style={s.h1}>Ramadan timing update</Heading>
     <Text style={s.text}>{greet(name)}</Text>
     <Text style={s.emphasis}>
       For Ramadan, {sessionTitle} will now begin {newWhen}.
     </Text>
-    <Text style={s.text}>
-      Pray well. Eat well. Show up with intention.
-    </Text>
+    <Text style={s.text}>Pray well. Eat well. Show up with intention.</Text>
     <PrimaryCTA href={sessionUrl || deepLink("/")} label="Open Session" />
   </Shell>
 );

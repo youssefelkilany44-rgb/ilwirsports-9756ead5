@@ -13,7 +13,11 @@ import { haversine } from "@/lib/geo";
 import { formatDistance } from "@/lib/distance";
 import { NearMeControl, useNearMe } from "@/components/seo/NearMeControl";
 import { CityDiscoveryModules } from "@/components/seo/CityDiscoveryModules";
-import { InternalLinkGraph, buildGraphHubs, type GraphItem } from "@/components/seo/InternalLinkGraph";
+import {
+  InternalLinkGraph,
+  buildGraphHubs,
+  type GraphItem,
+} from "@/components/seo/InternalLinkGraph";
 import { PageLocaleSwitcher } from "@/components/seo/PageLocaleSwitcher";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import type {
@@ -42,11 +46,26 @@ function fmtPrice(cents: number, currency: string) {
 }
 
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString("en-MY", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
 }
 
 export function PublicCityPage(props: Props) {
-  const { sport, city, sportSlug, citySlug, clubs, sessions, tournaments, profiles, trendingSports, faqs } = props;
+  const {
+    sport,
+    city,
+    sportSlug,
+    citySlug,
+    clubs,
+    sessions,
+    tournaments,
+    profiles,
+    trendingSports,
+    faqs,
+  } = props;
   const hasData = clubs.length + sessions.length + tournaments.length + profiles.length > 0;
   const nearMe = useNearMe();
 
@@ -57,9 +76,7 @@ export function PublicCityPage(props: Props) {
       s,
       km: s.lat != null && s.lng != null ? haversine(c.lat, c.lng, s.lat, s.lng) : null,
     }));
-    const filtered = withDist.filter(
-      (x) => x.km == null || x.km <= nearMe.state.radiusKm,
-    );
+    const filtered = withDist.filter((x) => x.km == null || x.km <= nearMe.state.radiusKm);
     if (nearMe.state.sort) {
       filtered.sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity));
     }
@@ -85,7 +102,8 @@ export function PublicCityPage(props: Props) {
           {sport} in {city}.
         </h1>
         <p className="mt-4 max-w-xl text-sm text-mist md:text-base">
-          Open {sport.toLowerCase()} sessions, founder-led clubs, tournaments and hosts across {city}. Built for the {city} player — prayer-aware, no group-chat chaos.
+          Open {sport.toLowerCase()} sessions, founder-led clubs, tournaments and hosts across{" "}
+          {city}. Built for the {city} player — prayer-aware, no group-chat chaos.
         </p>
 
         <div className="mt-7 flex flex-wrap gap-3">
@@ -103,11 +121,7 @@ export function PublicCityPage(props: Props) {
           </a>
         </div>
 
-        <NearMeControl
-          state={nearMe.state}
-          setState={nearMe.setState}
-          mounted={nearMe.mounted}
-        />
+        <NearMeControl state={nearMe.state} setState={nearMe.setState} mounted={nearMe.mounted} />
 
         {/* Upcoming sessions */}
         <Section title={`Upcoming ${sport.toLowerCase()} sessions in ${city}`}>
@@ -148,7 +162,9 @@ export function PublicCityPage(props: Props) {
         {/* Public clubs */}
         <Section title={`${sport} clubs in ${city}`}>
           {clubs.length === 0 ? (
-            <EmptyHint cta={`No public ${sport.toLowerCase()} chapters in ${city} yet. Found one.`} />
+            <EmptyHint
+              cta={`No public ${sport.toLowerCase()} chapters in ${city} yet. Found one.`}
+            />
           ) : (
             <ul className="grid gap-3 md:grid-cols-2">
               {clubs.map((c) => (
@@ -160,13 +176,21 @@ export function PublicCityPage(props: Props) {
                   >
                     <div className="flex items-center gap-3">
                       {c.logo_url ? (
-                        <img src={c.logo_url} alt={c.name} className="h-10 w-10 rounded-xl border border-gold/20 object-cover" loading="lazy" />
+                        <img
+                          src={c.logo_url}
+                          alt={c.name}
+                          className="h-10 w-10 rounded-xl border border-gold/20 object-cover"
+                          loading="lazy"
+                        />
                       ) : (
                         <div className="h-10 w-10 rounded-xl border border-gold/20 bg-background/40" />
                       )}
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-pearl">{c.name}</p>
-                        <p className="font-mono text-[11px] text-mist">{String(c.member_count).padStart(3, "0")} members{c.city ? ` · ${c.city}` : ""}</p>
+                        <p className="font-mono text-[11px] text-mist">
+                          {String(c.member_count).padStart(3, "0")} members
+                          {c.city ? ` · ${c.city}` : ""}
+                        </p>
                       </div>
                     </div>
                   </Link>
@@ -190,10 +214,14 @@ export function PublicCityPage(props: Props) {
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="truncate text-sm font-semibold text-pearl">{t.name}</span>
                       {t.starts_at && (
-                        <span className="shrink-0 text-[11px] uppercase tracking-wider text-gold">{fmtDate(t.starts_at)}</span>
+                        <span className="shrink-0 text-[11px] uppercase tracking-wider text-gold">
+                          {fmtDate(t.starts_at)}
+                        </span>
                       )}
                     </div>
-                    <p className="mt-1 text-[12px] text-mist">{t.format.replace(/_/g, " ")} · up to {t.max_teams} teams</p>
+                    <p className="mt-1 text-[12px] text-mist">
+                      {t.format.replace(/_/g, " ")} · up to {t.max_teams} teams
+                    </p>
                   </Link>
                 </li>
               ))}
@@ -252,25 +280,33 @@ export function PublicCityPage(props: Props) {
         {/* Cross-network internal links */}
         <InternalLinkGraph
           title="Explore the network"
-          clubs={clubs.slice(0, 5).map((c): GraphItem => ({
-            href: `/club/${c.slug}`,
-            label: c.name,
-            meta: `${String(c.member_count).padStart(3, "0")} members`,
-          }))}
-          athletes={profiles.slice(0, 5).map((p): GraphItem => ({
-            href: `/u/${p.username}`,
-            label: `@${p.username}`,
-          }))}
-          sessions={sessions.slice(0, 5).map((s): GraphItem => ({
-            href: s.slug ? `/session/${s.slug}` : `/sessions/${s.id}`,
-            label: s.title,
-            meta: fmtDate(s.start_at),
-          }))}
-          tournaments={tournaments.slice(0, 5).map((t): GraphItem => ({
-            href: `/tournament/${t.id}`,
-            label: t.name,
-            meta: t.starts_at ? fmtDate(t.starts_at) : undefined,
-          }))}
+          clubs={clubs.slice(0, 5).map(
+            (c): GraphItem => ({
+              href: `/club/${c.slug}`,
+              label: c.name,
+              meta: `${String(c.member_count).padStart(3, "0")} members`,
+            }),
+          )}
+          athletes={profiles.slice(0, 5).map(
+            (p): GraphItem => ({
+              href: `/u/${p.username}`,
+              label: `@${p.username}`,
+            }),
+          )}
+          sessions={sessions.slice(0, 5).map(
+            (s): GraphItem => ({
+              href: s.slug ? `/session/${s.slug}` : `/sessions/${s.id}`,
+              label: s.title,
+              meta: fmtDate(s.start_at),
+            }),
+          )}
+          tournaments={tournaments.slice(0, 5).map(
+            (t): GraphItem => ({
+              href: `/tournament/${t.id}`,
+              label: t.name,
+              meta: t.starts_at ? fmtDate(t.starts_at) : undefined,
+            }),
+          )}
           hubs={buildGraphHubs([
             { label: `${sport} Malaysia`, href: `/${sportSlug}-malaysia` },
             { label: "All sports in Malaysia", href: "/sports-malaysia" },
@@ -281,7 +317,10 @@ export function PublicCityPage(props: Props) {
         <Section title="Questions">
           <div className="space-y-3">
             {faqs.map((f) => (
-              <details key={f.q} className="rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md">
+              <details
+                key={f.q}
+                className="rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md"
+              >
                 <summary className="cursor-pointer text-sm font-semibold text-pearl">{f.q}</summary>
                 <p className="mt-2 text-[13px] leading-relaxed text-mist">{f.a}</p>
               </details>
@@ -291,12 +330,26 @@ export function PublicCityPage(props: Props) {
 
         <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">
           <h2 className="font-display text-2xl font-bold">
-            {hasData ? `Play ${sport.toLowerCase()} in ${city} this week.` : `Be the founder of ${sport.toLowerCase()} in ${city}.`}
+            {hasData
+              ? `Play ${sport.toLowerCase()} in ${city} this week.`
+              : `Be the founder of ${sport.toLowerCase()} in ${city}.`}
           </h2>
-          <p className="mt-2 text-sm text-mist">Join {APP_BRAND} — premium, prayer-aware, no ego.</p>
+          <p className="mt-2 text-sm text-mist">
+            Join {APP_BRAND} — premium, prayer-aware, no ego.
+          </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <a href="/discover" className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90">Find a session</a>
-            <a href="/login" className="inline-flex items-center justify-center rounded-2xl border border-gold/30 bg-background/30 px-5 py-3 text-sm font-semibold text-pearl transition hover:bg-card/60">Create free account</a>
+            <a
+              href="/discover"
+              className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90"
+            >
+              Find a session
+            </a>
+            <a
+              href="/login"
+              className="inline-flex items-center justify-center rounded-2xl border border-gold/30 bg-background/30 px-5 py-3 text-sm font-semibold text-pearl transition hover:bg-card/60"
+            >
+              Create free account
+            </a>
           </div>
         </section>
 
@@ -319,7 +372,9 @@ function EmptyHint({ cta }: { cta: string }) {
   return (
     <div className="rounded-2xl border border-gold/20 bg-card/40 p-5 text-center text-[13px] text-mist backdrop-blur-md">
       {cta}{" "}
-      <a href="/host" className="font-semibold text-gold underline-offset-4 hover:underline">Host →</a>
+      <a href="/host" className="font-semibold text-gold underline-offset-4 hover:underline">
+        Host →
+      </a>
     </div>
   );
 }

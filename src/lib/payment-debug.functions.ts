@@ -53,9 +53,7 @@ export const listPaymentAuditLogs = createServerFn({ method: "GET" })
  * order_status, has_audit_trail. */
 export const getOrderReceiptStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { order_id: string }) =>
-    z.object({ order_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { order_id: string }) => z.object({ order_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const { data: order } = await supabase

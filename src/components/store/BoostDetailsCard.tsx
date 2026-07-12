@@ -86,9 +86,7 @@ export function BoostDetailsCard({ className = "" }: { className?: string }) {
         <span className="font-mono tabular-nums">{fmt(remaining)}</span>
         <span className="text-amber-200/60">remaining</span>
       </div>
-      <div className="mt-1 text-[11px] text-amber-200/60">
-        Ends {expiresText}
-      </div>
+      <div className="mt-1 text-[11px] text-amber-200/60">Ends {expiresText}</div>
     </div>
   );
 }

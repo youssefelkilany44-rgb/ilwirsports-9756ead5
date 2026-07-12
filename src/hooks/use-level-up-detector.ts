@@ -63,14 +63,14 @@ export function useLevelUpDetector() {
   // Realtime: any new xp_events row for this user triggers a refetch.
   useEffect(() => {
     if (!userId) return;
-    return createSafeChannel(
-      `xp-detector:${userId}`,
-      (ch) =>
-        ch.on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "xp_events", filter: `user_id=eq.${userId}` },
-          () => { refetch(); },
-        ),
+    return createSafeChannel(`xp-detector:${userId}`, (ch) =>
+      ch.on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "xp_events", filter: `user_id=eq.${userId}` },
+        () => {
+          refetch();
+        },
+      ),
     );
   }, [userId, refetch]);
 

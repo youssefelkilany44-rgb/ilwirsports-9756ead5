@@ -37,10 +37,7 @@ function makeSupabase() {
         // Postgres ILIKE is case-insensitive substring/wildcard matching
         // across the entire string (newlines included). Build an
         // equivalent JS regex with the `s` flag so `.` matches \n.
-        const re = new RegExp(
-          "^" + pattern.replace(/%/g, ".*").replace(/_/g, ".") + "$",
-          "is",
-        );
+        const re = new RegExp("^" + pattern.replace(/%/g, ".*").replace(/_/g, ".") + "$", "is");
         filters.push((r) => typeof r[col] === "string" && re.test(r[col]));
         return api;
       },
@@ -136,7 +133,7 @@ describe("postPaymentNotice — idempotent system message with reference_id", ()
     expect(msg.kind).toBe("system");
     expect(msg.body).toContain("Reference ID: SU-0607-K7QM");
     expect(msg.body).toContain("Coach Salim"); // host display name resolved
-    expect(msg.body).toContain("Idris");        // player display name resolved
+    expect(msg.body).toContain("Idris"); // player display name resolved
     expect(msg.body).toContain("Sunday Futsal");
     expect(msg.body).toContain("MYR 15.00");
   });

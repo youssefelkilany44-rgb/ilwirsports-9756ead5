@@ -6,11 +6,7 @@
  *  - Localized dictionaries retain EN steps/destination when omitted.
  */
 import { describe, it, expect } from "vitest";
-import {
-  getGuide,
-  isWalkthroughId,
-  WALKTHROUGH_IDS,
-} from "@/lib/ask-ilwir/walkthrough-guides";
+import { getGuide, isWalkthroughId, WALKTHROUGH_IDS } from "@/lib/ask-ilwir/walkthrough-guides";
 
 describe("walkthrough guides", () => {
   it("every id resolves in English", () => {

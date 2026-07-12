@@ -7,7 +7,8 @@ type Check = { key: string; status: "pass" | "warn" | "fail"; note?: string };
 export default defineTool({
   name: "admin_diagnose_product",
   title: "Admin: diagnose product",
-  description: "Admin-only. Pass/warn/fail checklist for a product across storefront + feed readiness.",
+  description:
+    "Admin-only. Pass/warn/fail checklist for a product across storefront + feed readiness.",
   inputSchema: { product_id: z.string().uuid() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ product_id }, ctx) => {
@@ -22,21 +23,46 @@ export default defineTool({
         .maybeSingle();
       if (error || !p) return errorResult("Product not found", "not_found");
       const prod: any = p;
-      const stock = (prod.product_variants ?? []).reduce((s: number, v: any) => s + (v.stock ?? 0), 0);
+      const stock = (prod.product_variants ?? []).reduce(
+        (s: number, v: any) => s + (v.stock ?? 0),
+        0,
+      );
       const meta = prod.metadata ?? {};
       const checks: Check[] = [
         { key: "public_title", status: prod.title ? "pass" : "fail" },
         { key: "slug", status: prod.slug ? "pass" : "fail" },
-        { key: "active_and_published", status: prod.is_active && prod.status === "published" ? "pass" : "warn", note: "Not active/published — not on storefront." },
+        {
+          key: "active_and_published",
+          status: prod.is_active && prod.status === "published" ? "pass" : "warn",
+          note: "Not active/published — not on storefront.",
+        },
         { key: "image_link", status: (prod.product_images ?? []).length > 0 ? "pass" : "fail" },
-        { key: "price_myr", status: (prod.price_cents ?? 0) > 0 && (prod.currency ?? "").toUpperCase() === "MYR" ? "pass" : "warn" },
-        { key: "availability", status: stock > 0 ? "pass" : "warn", note: stock > 0 ? undefined : "Out of stock" },
+        {
+          key: "price_myr",
+          status:
+            (prod.price_cents ?? 0) > 0 && (prod.currency ?? "").toUpperCase() === "MYR"
+              ? "pass"
+              : "warn",
+        },
+        {
+          key: "availability",
+          status: stock > 0 ? "pass" : "warn",
+          note: stock > 0 ? undefined : "Out of stock",
+        },
         { key: "seo_title", status: meta.seo_title ? "pass" : "warn" },
         { key: "seo_meta", status: meta.seo_description ? "pass" : "warn" },
-        { key: "faq_honesty", status: !Array.isArray(prod.faq) || prod.faq.length === 0 ? "warn" : "pass", note: "Do not emit FAQPage JSON-LD without authored Q/A." },
-        { key: "jsonld_eligible", status: prod.title && prod.slug && (prod.price_cents ?? 0) > 0 ? "pass" : "fail" },
+        {
+          key: "faq_honesty",
+          status: !Array.isArray(prod.faq) || prod.faq.length === 0 ? "warn" : "pass",
+          note: "Do not emit FAQPage JSON-LD without authored Q/A.",
+        },
+        {
+          key: "jsonld_eligible",
+          status: prod.title && prod.slug && (prod.price_cents ?? 0) > 0 ? "pass" : "fail",
+        },
       ];
-      let feed_included = false; let feed_reason: string | null = null;
+      let feed_included = false;
+      let feed_reason: string | null = null;
       try {
         const { loadFeedItems } = await import("@/lib/store-feed.server");
         const feed = await loadFeedItems();
@@ -46,7 +72,11 @@ export default defineTool({
           feed_reason = s?.reason ?? "Not present in feed output.";
         }
       } catch {}
-      checks.push({ key: "feed_inclusion", status: feed_included ? "pass" : "warn", note: feed_reason ?? undefined });
+      checks.push({
+        key: "feed_inclusion",
+        status: feed_included ? "pass" : "warn",
+        note: feed_reason ?? undefined,
+      });
       const summary = {
         pass: checks.filter((c) => c.status === "pass").length,
         warn: checks.filter((c) => c.status === "warn").length,

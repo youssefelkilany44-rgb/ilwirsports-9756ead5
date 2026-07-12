@@ -12,13 +12,23 @@ let onMessageHandler: ((payload: any) => void) | null = null;
 
 vi.mock("@/lib/error-reporter", () => ({ reportClientError: vi.fn() }));
 vi.mock("sonner", () => ({
-  toast: Object.assign(
-    (msg: string, opts?: any) => toastSpy({ msg, opts }),
-    { error: (msg: string, opts?: any) => toastSpy({ msg, opts }) },
-  ),
+  toast: Object.assign((msg: string, opts?: any) => toastSpy({ msg, opts }), {
+    error: (msg: string, opts?: any) => toastSpy({ msg, opts }),
+  }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, from: () => ({ upsert: async () => ({ error: null }), delete: () => ({ eq: vi.fn() }), insert: vi.fn() }) },
+  supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+    from: () => ({
+      upsert: async () => ({ error: null }),
+      delete: () => ({ eq: vi.fn() }),
+      insert: vi.fn(),
+    }),
+  },
 }));
 vi.mock("@/lib/current-user", () => ({ currentSession: vi.fn().mockResolvedValue(null) }));
 vi.mock("@/hooks/use-pwa-install", () => ({ isStandalone: () => false }));
@@ -26,7 +36,9 @@ vi.mock("firebase/app", () => ({ initializeApp: () => ({}), getApps: () => [{}] 
 vi.mock("firebase/messaging", () => ({
   getMessaging: () => ({}),
   getToken: async () => "tok",
-  onMessage: (_m: unknown, cb: any) => { onMessageHandler = cb; },
+  onMessage: (_m: unknown, cb: any) => {
+    onMessageHandler = cb;
+  },
   isSupported: async () => true,
 }));
 
@@ -35,7 +47,12 @@ beforeEach(() => {
   onMessageHandler = null;
   Object.defineProperty(window, "location", {
     configurable: true,
-    value: { ...window.location, hostname: "ilwirsports.app", href: "https://ilwirsports.app/", assign: vi.fn() },
+    value: {
+      ...window.location,
+      hostname: "ilwirsports.app",
+      href: "https://ilwirsports.app/",
+      assign: vi.fn(),
+    },
   });
   (globalThis as any).Notification = function () {} as any;
   (globalThis as any).Notification.permission = "granted";
@@ -46,8 +63,8 @@ beforeEach(() => {
   (window as any).PushManager = function () {};
   Object.defineProperty(window, "self", { configurable: true, value: window });
   Object.defineProperty(window, "top", { configurable: true, value: window });
-  globalThis.fetch = vi.fn(async () =>
-    new Response(JSON.stringify({ apiKey: "k", projectId: "p" }), { status: 200 }),
+  globalThis.fetch = vi.fn(
+    async () => new Response(JSON.stringify({ apiKey: "k", projectId: "p" }), { status: 200 }),
   ) as any;
 });
 
@@ -70,7 +87,9 @@ async function dispatch(payload: any) {
 }
 
 describe("FCM link sources", () => {
-  beforeEach(async () => { await setup(); });
+  beforeEach(async () => {
+    await setup();
+  });
 
   it("fcmOptions.link takes precedence over data.click_action and data.link", async () => {
     const c = await dispatch({

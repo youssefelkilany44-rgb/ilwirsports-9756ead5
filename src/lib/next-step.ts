@@ -26,8 +26,7 @@ export type NextStepContext = {
 
 export function resolveNextStep(ctx: NextStepContext): string {
   const redirect = ctx.redirect?.trim();
-  const safeRedirect =
-    redirect && isSafeInternalPath(redirect) ? redirect : null;
+  const safeRedirect = redirect && isSafeInternalPath(redirect) ? redirect : null;
 
   // Loop guards: never honor a redirect that points back at a step the
   // user has just cleared, or at an auth surface they came from.
@@ -50,7 +49,6 @@ export function resolveNextStep(ctx: NextStepContext): string {
   }
 
   if (ctx.onboardingComplete === false) return "/onboarding";
-
 
   if (ctx.isStaff) return "/admin";
 

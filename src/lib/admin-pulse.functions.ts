@@ -108,10 +108,7 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
 
     const [classRes, presRes, newRes, ondoneRes, joinsRes, attRes, threadsRes, supMsgRes, susRes] =
       await Promise.all([
-        supabaseAdmin
-          .from("account_classifications")
-          .select("user_id, account_kind")
-          .limit(50000),
+        supabaseAdmin.from("account_classifications").select("user_id, account_kind").limit(50000),
         supabaseAdmin
           .from("user_presence")
           .select("user_id, last_seen_at")
@@ -192,10 +189,14 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
 
     // Enrich profile-less rows with lightweight identity lookup.
     const idsNeedingProfile = new Set<string>();
-    for (const r of (joinsRes.data ?? []) as any[]) if (eligible(r.user_id)) idsNeedingProfile.add(r.user_id);
-    for (const r of (attRes.data ?? []) as any[]) if (eligible(r.user_id)) idsNeedingProfile.add(r.user_id);
-    for (const t of (threadsRes.data ?? []) as any[]) if (eligible(t.user_id)) idsNeedingProfile.add(t.user_id);
-    for (const r of (susRes.data ?? []) as any[]) if (eligible(r.user_id)) idsNeedingProfile.add(r.user_id);
+    for (const r of (joinsRes.data ?? []) as any[])
+      if (eligible(r.user_id)) idsNeedingProfile.add(r.user_id);
+    for (const r of (attRes.data ?? []) as any[])
+      if (eligible(r.user_id)) idsNeedingProfile.add(r.user_id);
+    for (const t of (threadsRes.data ?? []) as any[])
+      if (eligible(t.user_id)) idsNeedingProfile.add(t.user_id);
+    for (const r of (susRes.data ?? []) as any[])
+      if (eligible(r.user_id)) idsNeedingProfile.add(r.user_id);
 
     // First-ever join / attendance: for each user seen in the window, look up
     // their earliest join/attendance across all history and only mark it as
@@ -236,7 +237,10 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
     }
 
     const idsArr = Array.from(idsNeedingProfile);
-    const profileMap = new Map<string, { display_name: string | null; username: string | null; city: string | null }>();
+    const profileMap = new Map<
+      string,
+      { display_name: string | null; username: string | null; city: string | null }
+    >();
     if (idsArr.length > 0) {
       const { data: profs } = await supabaseAdmin
         .from("profiles")
@@ -252,13 +256,20 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
     if (canSeeReports) {
       reportsRes = await supabaseAdmin
         .from("reports")
-        .select("id, reported_user_id:target_id, reporter_id, reason, created_at, status, target_type")
+        .select(
+          "id, reported_user_id:target_id, reporter_id, reason, created_at, status, target_type",
+        )
         .gte("created_at", windowStart)
         .order("created_at", { ascending: false })
         .limit(limit);
       const extraIds: string[] = [];
       for (const r of (reportsRes.data ?? []) as any[]) {
-        if (r.target_type === "user" && r.reported_user_id && eligible(r.reported_user_id) && !profileMap.has(r.reported_user_id)) {
+        if (
+          r.target_type === "user" &&
+          r.reported_user_id &&
+          eligible(r.reported_user_id) &&
+          !profileMap.has(r.reported_user_id)
+        ) {
           extraIds.push(r.reported_user_id);
         }
       }
@@ -268,7 +279,11 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
           .select("id, display_name, username, city")
           .in("id", extraIds);
         for (const p of (extra ?? []) as any[])
-          profileMap.set(p.id, { display_name: p.display_name, username: p.username, city: p.city });
+          profileMap.set(p.id, {
+            display_name: p.display_name,
+            username: p.username,
+            city: p.city,
+          });
       }
     }
 
@@ -281,7 +296,9 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       const [{ data: audits }, { count: pendingCount }] = await Promise.all([
         supabaseAdmin
           .from("payment_audit_logs")
-          .select("id, payment_id, session_id, actor_id, action, previous_status, new_status, created_at")
+          .select(
+            "id, payment_id, session_id, actor_id, action, previous_status, new_status, created_at",
+          )
           .gte("created_at", windowStart)
           .order("created_at", { ascending: false })
           .limit(limit),
@@ -321,7 +338,11 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
           .select("id, display_name, username, city")
           .in("id", missing);
         for (const p of (extra ?? []) as any[])
-          profileMap.set(p.id, { display_name: p.display_name, username: p.username, city: p.city });
+          profileMap.set(p.id, {
+            display_name: p.display_name,
+            username: p.username,
+            city: p.city,
+          });
       }
     }
 
@@ -349,7 +370,6 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       });
       // Account closure requests moved to profiles_private.deletion_requested_at
       // and are emitted from a separate rail; nothing to push here.
-
     }
 
     // Onboarding completed — immutable source, per-player one-shot.
@@ -373,22 +393,23 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
     // Session joins — distinguish first-ever vs ongoing.
     const emittedFirstJoin = new Set<string>();
     for (const r of (joinsRes.data ?? []) as any[]) {
-      const profile = profileMap.get(r.user_id) ?? { display_name: null, username: null, city: null };
+      const profile = profileMap.get(r.user_id) ?? {
+        display_name: null,
+        username: null,
+        city: null,
+      };
       const firstTs = firstJoinByUser.get(r.user_id);
-      const isFirst =
-        firstTs && r.joined_at === firstTs && !emittedFirstJoin.has(r.user_id);
+      const isFirst = firstTs && r.joined_at === firstTs && !emittedFirstJoin.has(r.user_id);
       if (isFirst) emittedFirstJoin.add(r.user_id);
       push({
-        id: isFirst
-          ? `firstjoin:${r.user_id}`
-          : `join:${r.user_id}:${r.session_id}:${r.joined_at}`,
+        id: isFirst ? `firstjoin:${r.user_id}` : `join:${r.user_id}:${r.session_id}:${r.joined_at}`,
         ts: r.joined_at,
         source: "session_participants.joined_at",
         action: isFirst
           ? "First session joined"
           : r.status === "waitlist"
-          ? "Waitlisted for session"
-          : "Joined a session",
+            ? "Waitlisted for session"
+            : "Joined a session",
         user_id: r.user_id,
         display_name: profile.display_name,
         username: profile.username,
@@ -405,15 +426,16 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
     for (const r of (attRes.data ?? []) as any[]) {
       if (!r.attended_at) continue;
       const firstTs = firstAttByUser.get(r.user_id);
-      const isFirst =
-        firstTs && r.attended_at === firstTs && !emittedFirstAtt.has(r.user_id);
+      const isFirst = firstTs && r.attended_at === firstTs && !emittedFirstAtt.has(r.user_id);
       if (isFirst) emittedFirstAtt.add(r.user_id);
       if (isFirst && eligible(r.user_id) && r.attended_at >= dayStart) firstAttendanceToday++;
-      const profile = profileMap.get(r.user_id) ?? { display_name: null, username: null, city: null };
+      const profile = profileMap.get(r.user_id) ?? {
+        display_name: null,
+        username: null,
+        city: null,
+      };
       push({
-        id: isFirst
-          ? `firstatt:${r.user_id}`
-          : `att:${r.user_id}:${r.session_id}:${r.attended_at}`,
+        id: isFirst ? `firstatt:${r.user_id}` : `att:${r.user_id}:${r.session_id}:${r.attended_at}`,
         ts: r.attended_at,
         source: "session_participants.attended_at",
         action: isFirst ? "First attendance (confirmed)" : "Checked in to a session",
@@ -438,7 +460,11 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       if (!isPlayerAuthored) continue;
       if (seenSupportThread.has(m.thread_id)) continue;
       seenSupportThread.add(m.thread_id);
-      const profile = profileMap.get(thread.user_id) ?? { display_name: null, username: null, city: null };
+      const profile = profileMap.get(thread.user_id) ?? {
+        display_name: null,
+        username: null,
+        city: null,
+      };
       push({
         id: `sup:${m.thread_id}:${m.id}`,
         ts: m.created_at,
@@ -460,7 +486,11 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       for (const r of paymentAudits) {
         const owner = r.__owner as { user_id: string; session_id: string | null } | null;
         if (!owner?.user_id) continue;
-        const profile = profileMap.get(owner.user_id) ?? { display_name: null, username: null, city: null };
+        const profile = profileMap.get(owner.user_id) ?? {
+          display_name: null,
+          username: null,
+          city: null,
+        };
         const ns = r.new_status ?? r.action;
         let action = "Payment updated";
         let severity: "info" | "warn" | "urgent" = "info";
@@ -498,7 +528,11 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
 
     let urgentSafety = 0;
     for (const s of (susRes.data ?? []) as any[]) {
-      const profile = profileMap.get(s.user_id) ?? { display_name: null, username: null, city: null };
+      const profile = profileMap.get(s.user_id) ?? {
+        display_name: null,
+        username: null,
+        city: null,
+      };
       push({
         id: `sus:${s.id}`,
         ts: s.suspended_at,
@@ -517,7 +551,11 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
         // Only report events targeting a user carry a valid user_id — other
         // target_types (session, message, thread) don't populate the alias.
         if (r.target_type !== "user" || !r.reported_user_id) continue;
-        const profile = profileMap.get(r.reported_user_id) ?? { display_name: null, username: null, city: null };
+        const profile = profileMap.get(r.reported_user_id) ?? {
+          display_name: null,
+          username: null,
+          city: null,
+        };
         push({
           id: `rep:${r.id}`,
           ts: r.created_at,
@@ -624,10 +662,7 @@ export const getGrowthAtlasCityDrill = createServerFn({ method: "POST" })
         .ilike("city", data.city)
         .limit(20000),
       supabaseAdmin.from("account_classifications").select("user_id, account_kind"),
-      supabaseAdmin
-        .from("user_presence")
-        .select("user_id, last_seen_at")
-        .gte("last_seen_at", d7),
+      supabaseAdmin.from("user_presence").select("user_id, last_seen_at").gte("last_seen_at", d7),
       supabaseAdmin.from("user_sport_prefs").select("user_id, favorite_sport_ids"),
       supabaseAdmin.from("sports").select("id, name"),
     ]);

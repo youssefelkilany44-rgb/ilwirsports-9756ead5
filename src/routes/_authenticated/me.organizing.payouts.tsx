@@ -35,61 +35,75 @@ function MyPayouts() {
         <h1 className="font-display text-sm font-bold text-pearl">Payouts</h1>
       </div>
       <div className="px-4 pt-6">
-      <header className="mb-5">
-        <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-glow">Payouts</p>
-        <h1 className="font-display text-2xl font-bold text-pearl mt-1">Your payout history</h1>
-      </header>
+        <header className="mb-5">
+          <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-glow">Payouts</p>
+          <h1 className="font-display text-2xl font-bold text-pearl mt-1">Your payout history</h1>
+        </header>
 
-      {earnings && (
-        <div className="grid grid-cols-3 gap-2 mb-5">
-          <Stat label="Paid out" value={fmt(earnings.paid_out_cents)} tone="emerald" />
-          <Stat label="In progress" value={fmt(earnings.in_flight_cents + earnings.pending_payout_cents)} tone="amber" />
-          <Stat label="Unbatched" value={fmt(earnings.unbatched_net_cents)} tone="muted" />
-        </div>
-      )}
+        {earnings && (
+          <div className="grid grid-cols-3 gap-2 mb-5">
+            <Stat label="Paid out" value={fmt(earnings.paid_out_cents)} tone="emerald" />
+            <Stat
+              label="In progress"
+              value={fmt(earnings.in_flight_cents + earnings.pending_payout_cents)}
+              tone="amber"
+            />
+            <Stat label="Unbatched" value={fmt(earnings.unbatched_net_cents)} tone="muted" />
+          </div>
+        )}
 
-      {items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border/70 bg-card/40 p-6 text-center text-sm text-muted-foreground">
-          No payouts yet. Once your competitions earn over RM 50 in a cycle, a payout is queued.
-        </div>
-      ) : (
-        <ul className="grid gap-2.5">
-          {items.map((p) => (
-            <li key={p.id} className="rounded-2xl border border-border bg-card/70 p-3.5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    {new Date(p.period_start).toLocaleDateString()} → {new Date(p.period_end).toLocaleDateString()}
+        {items.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border/70 bg-card/40 p-6 text-center text-sm text-muted-foreground">
+            No payouts yet. Once your competitions earn over RM 50 in a cycle, a payout is queued.
+          </div>
+        ) : (
+          <ul className="grid gap-2.5">
+            {items.map((p) => (
+              <li key={p.id} className="rounded-2xl border border-border bg-card/70 p-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      {new Date(p.period_start).toLocaleDateString()} →{" "}
+                      {new Date(p.period_end).toLocaleDateString()}
+                    </div>
+                    <div className="font-display text-lg font-bold text-pearl mt-0.5">
+                      {fmt(p.net_cents)}
+                    </div>
+                    <div className="text-[12px] text-muted-foreground">
+                      {p.order_count} order{p.order_count === 1 ? "" : "s"} · gross{" "}
+                      {fmt(p.gross_cents)} · commission {fmt(p.commission_cents)}
+                    </div>
+                    {p.hitpay_payout_id && (
+                      <div className="text-[11px] text-muted-foreground mt-1">
+                        Ref: {p.hitpay_payout_id}
+                      </div>
+                    )}
+                    {p.failed_reason && (
+                      <div className="text-[12px] text-red-300 mt-1">{p.failed_reason}</div>
+                    )}
                   </div>
-                  <div className="font-display text-lg font-bold text-pearl mt-0.5">{fmt(p.net_cents)}</div>
-                  <div className="text-[12px] text-muted-foreground">
-                    {p.order_count} order{p.order_count === 1 ? "" : "s"} · gross {fmt(p.gross_cents)} · commission {fmt(p.commission_cents)}
-                  </div>
-                  {p.hitpay_payout_id && (
-                    <div className="text-[11px] text-muted-foreground mt-1">Ref: {p.hitpay_payout_id}</div>
-                  )}
-                  {p.failed_reason && (
-                    <div className="text-[12px] text-red-300 mt-1">{p.failed_reason}</div>
-                  )}
+                  <StatusPill status={p.status} />
                 </div>
-                <StatusPill status={p.status} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </main>
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone: "emerald" | "amber" | "muted" }) {
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone: "emerald" | "amber" | "muted";
+}) {
   const colors =
-    tone === "emerald"
-      ? "text-emerald-300"
-      : tone === "amber"
-        ? "text-amber-300"
-        : "text-pearl";
+    tone === "emerald" ? "text-emerald-300" : tone === "amber" ? "text-amber-300" : "text-pearl";
   return (
     <div className="rounded-2xl border border-border bg-card/70 p-3">
       <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
@@ -108,7 +122,9 @@ function StatusPill({ status }: { status: string }) {
   const m = map[status] ?? map.pending;
   const Icon = m.icon;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium shrink-0 ${m.cls}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium shrink-0 ${m.cls}`}
+    >
       <Icon className="size-3.5" /> {m.label}
     </span>
   );

@@ -62,7 +62,9 @@ export const Route = createFileRoute("/api/public/hooks/payout-cron")({
         // Aggregate confirmed registrations in the window
         const { data: rows } = await supabaseAdmin
           .from("tournament_registrations")
-          .select("organizer_user_id,amount_cents,commission_cents,net_to_organizer_cents,updated_at")
+          .select(
+            "organizer_user_id,amount_cents,commission_cents,net_to_organizer_cents,updated_at",
+          )
           .eq("status", "confirmed")
           .not("organizer_user_id", "is", null)
           .gte("updated_at", `${start}T00:00:00Z`)
@@ -76,7 +78,10 @@ export const Route = createFileRoute("/api/public/hooks/payout-cron")({
           .maybeSingle();
         const minCents = Number((minRow as any)?.value ?? 5000);
 
-        const agg = new Map<string, { gross: number; commission: number; net: number; count: number }>();
+        const agg = new Map<
+          string,
+          { gross: number; commission: number; net: number; count: number }
+        >();
         for (const r of (rows ?? []) as any[]) {
           const orgTier = tiersByUser.get(r.organizer_user_id) ?? "free";
           if (!targetTiers.includes(orgTier)) continue;
@@ -95,26 +100,31 @@ export const Route = createFileRoute("/api/public/hooks/payout-cron")({
             skipped += 1;
             continue;
           }
-          const { error } = await supabaseAdmin
-            .from("organizer_payouts")
-            .upsert(
-              {
-                organizer_user_id: orgId,
-                period_start: start,
-                period_end: end,
-                gross_cents: v.gross,
-                commission_cents: v.commission,
-                net_cents: v.net,
-                order_count: v.count,
-                status: "pending",
-              },
-              { onConflict: "organizer_user_id,period_start,period_end", ignoreDuplicates: true },
-            );
+          const { error } = await supabaseAdmin.from("organizer_payouts").upsert(
+            {
+              organizer_user_id: orgId,
+              period_start: start,
+              period_end: end,
+              gross_cents: v.gross,
+              commission_cents: v.commission,
+              net_cents: v.net,
+              order_count: v.count,
+              status: "pending",
+            },
+            { onConflict: "organizer_user_id,period_start,period_end", ignoreDuplicates: true },
+          );
           if (!error) inserted += 1;
         }
 
         return new Response(
-          JSON.stringify({ cadence, periodStart: start, periodEnd: end, inserted, skipped, minCents }),
+          JSON.stringify({
+            cadence,
+            periodStart: start,
+            periodEnd: end,
+            inserted,
+            skipped,
+            minCents,
+          }),
           { headers: { "Content-Type": "application/json" } },
         );
       },

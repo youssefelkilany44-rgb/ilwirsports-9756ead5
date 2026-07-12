@@ -20,12 +20,22 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { getMcpConnectionStatus, disconnectMcp, type McpConnectionStatus } from "@/lib/mcp-connect.functions";
+import {
+  getMcpConnectionStatus,
+  disconnectMcp,
+  type McpConnectionStatus,
+} from "@/lib/mcp-connect.functions";
 
 const MCP_URL = "https://ilwirsports.app/mcp";
 
 type Platform = "chatgpt" | "claude";
-type TelemetryStep = "copy_mcp" | "open_connector" | "approve" | "run_test" | "disconnect" | "status_check";
+type TelemetryStep =
+  | "copy_mcp"
+  | "open_connector"
+  | "approve"
+  | "run_test"
+  | "disconnect"
+  | "status_check";
 
 const TEST_PROMPTS = [
   "@ilwirsports what should I do next?",
@@ -152,7 +162,9 @@ export function ConnectPage() {
       bc.onmessage = (ev) => {
         if (ev?.data?.type === "approved" || ev?.data?.type === "revoked") void loadStatus();
       };
-    } catch { /* older browsers: skip */ }
+    } catch {
+      /* older browsers: skip */
+    }
     const onMsg = (ev: MessageEvent) => {
       if ((ev?.data as { type?: string } | null)?.type === "ilwir:mcp:approved") void loadStatus();
     };
@@ -170,7 +182,12 @@ export function ConnectPage() {
         .channel(`mcp-connect-${uid}`)
         .on(
           "postgres_changes" as never,
-          { event: "INSERT", schema: "public", table: "mcp_tool_calls", filter: `user_id=eq.${uid}` } as never,
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "mcp_tool_calls",
+            filter: `user_id=eq.${uid}`,
+          } as never,
           () => void loadStatus(),
         )
         .subscribe();
@@ -220,7 +237,10 @@ export function ConnectPage() {
   }
 
   async function handleDisconnect(opts: { retry?: boolean } = {}) {
-    if (!opts.retry && !confirm("Disconnect Ask ILWIR from ChatGPT / Claude? You can reconnect anytime."))
+    if (
+      !opts.retry &&
+      !confirm("Disconnect Ask ILWIR from ChatGPT / Claude? You can reconnect anytime.")
+    )
       return;
     setDisconnecting(true);
     setDisconnectError(null);
@@ -236,7 +256,9 @@ export function ConnectPage() {
       void trackConnect("disconnect", { ok: true, revoked: res.revoked });
       try {
         new BroadcastChannel("ilwir:mcp").postMessage({ type: "revoked" });
-      } catch { /* noop */ }
+      } catch {
+        /* noop */
+      }
       // Guarantee UI reverts to "Not connected" even if the reload race-loses.
       setStatus((s) => (s ? { ...s, connected: false, consents: 0, activeClients: [] } : s));
       await loadStatus();
@@ -268,7 +290,8 @@ export function ConnectPage() {
             Connect to ChatGPT or Claude
           </h1>
           <p className="mt-3 text-sm sm:text-base text-emerald-100/70 max-w-xl mx-auto">
-            Bring your ILWIR sports life into your favourite AI. Baby-step setup — no passwords, no keys.
+            Bring your ILWIR sports life into your favourite AI. Baby-step setup — no passwords, no
+            keys.
           </p>
         </div>
 
@@ -305,8 +328,17 @@ export function ConnectPage() {
               </div>
             </div>
             <div className="flex gap-2">
-              <Button size="sm" variant="ghost" onClick={loadStatus} disabled={statusLoading} className="text-emerald-200/80">
-                <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${statusLoading ? "animate-spin" : ""}`} /> Refresh
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={loadStatus}
+                disabled={statusLoading}
+                className="text-emerald-200/80"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 mr-1.5 ${statusLoading ? "animate-spin" : ""}`}
+                />{" "}
+                Refresh
               </Button>
               {connected && (
                 <Button
@@ -342,7 +374,11 @@ export function ConnectPage() {
                   disabled={disconnecting}
                   className="border-red-500/40 text-red-100 hover:bg-red-500/20 h-7 text-[11px]"
                 >
-                  {disconnecting ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <RefreshCw className="w-3 h-3 mr-1" />}
+                  {disconnecting ? (
+                    <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                  ) : (
+                    <RefreshCw className="w-3 h-3 mr-1" />
+                  )}
                   Retry
                 </Button>
                 <Button
@@ -355,7 +391,8 @@ export function ConnectPage() {
                 </Button>
               </div>
               <div className="mt-2 text-[11px] text-red-100/70">
-                Still stuck? Open ChatGPT / Claude → Connectors and remove ILWIR from there — that revokes access on the AI side.
+                Still stuck? Open ChatGPT / Claude → Connectors and remove ILWIR from there — that
+                revokes access on the AI side.
               </div>
             </div>
           )}
@@ -371,14 +408,16 @@ export function ConnectPage() {
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-amber-100">Sign in to connect</div>
                   <div className="text-xs text-amber-100/70">
-                    ChatGPT & Claude connect as your ILWIR account. Sign in first, then come back to finish.
+                    ChatGPT & Claude connect as your ILWIR account. Sign in first, then come back to
+                    finish.
                   </div>
                 </div>
               </div>
               <Button
                 size="sm"
                 onClick={() => {
-                  const here = typeof window !== "undefined" ? window.location.pathname : "/ask-ilwir/connect";
+                  const here =
+                    typeof window !== "undefined" ? window.location.pathname : "/ask-ilwir/connect";
                   window.location.href = `/auth?next=${encodeURIComponent(here)}`;
                 }}
                 className="bg-amber-500 text-black hover:bg-amber-400 shrink-0"
@@ -388,9 +427,6 @@ export function ConnectPage() {
             </CardContent>
           </Card>
         )}
-
-
-
 
         {/* MCP URL card */}
         <Card className="mb-6 bg-black/40 border-emerald-500/20 backdrop-blur-sm">
@@ -438,10 +474,16 @@ export function ConnectPage() {
         {/* Setup tabs */}
         <Tabs defaultValue="chatgpt" className="mb-8" key={refreshKey}>
           <TabsList className="grid grid-cols-2 bg-black/40 border border-emerald-500/20">
-            <TabsTrigger value="chatgpt" className="data-[state=active]:bg-emerald-500/20 data-[state=active]:text-amber-300">
+            <TabsTrigger
+              value="chatgpt"
+              className="data-[state=active]:bg-emerald-500/20 data-[state=active]:text-amber-300"
+            >
               ChatGPT
             </TabsTrigger>
-            <TabsTrigger value="claude" className="data-[state=active]:bg-emerald-500/20 data-[state=active]:text-amber-300">
+            <TabsTrigger
+              value="claude"
+              className="data-[state=active]:bg-emerald-500/20 data-[state=active]:text-amber-300"
+            >
               Claude
             </TabsTrigger>
           </TabsList>
@@ -484,9 +526,16 @@ export function ConnectPage() {
                 key={p}
                 className="flex flex-col sm:flex-row gap-2 p-2 rounded-md bg-emerald-950/40 border border-emerald-500/20"
               >
-                <span className="flex-1 font-mono text-xs sm:text-sm text-emerald-100 self-center break-words">{p}</span>
+                <span className="flex-1 font-mono text-xs sm:text-sm text-emerald-100 self-center break-words">
+                  {p}
+                </span>
                 <div className="flex gap-1.5 flex-wrap">
-                  <Button size="sm" variant="ghost" onClick={() => copyPrompt(p)} className="text-emerald-200/80">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => copyPrompt(p)}
+                    className="text-emerald-200/80"
+                  >
                     <Copy className="w-3.5 h-3.5" />
                   </Button>
                   <Button
@@ -537,8 +586,8 @@ export function ConnectPage() {
           <Card className="mb-6 bg-gradient-to-br from-emerald-950/60 to-black/40 border-amber-500/20">
             <CardContent className="pt-6">
               <p className="text-sm text-emerald-100/80">
-                <span className="font-semibold text-amber-300">Not connected?</span> You can still use Ask ILWIR
-                inside the app. ChatGPT / Claude connection is completely optional.
+                <span className="font-semibold text-amber-300">Not connected?</span> You can still
+                use Ask ILWIR inside the app. ChatGPT / Claude connection is completely optional.
               </p>
             </CardContent>
           </Card>
@@ -568,7 +617,15 @@ export function ConnectPage() {
   );
 }
 
-function GuideCard({ title, steps, platform }: { title: string; steps: string[]; platform: Platform }) {
+function GuideCard({
+  title,
+  steps,
+  platform,
+}: {
+  title: string;
+  steps: string[];
+  platform: Platform;
+}) {
   return (
     <Card className="mt-3 bg-black/40 border-emerald-500/20">
       <CardHeader>
@@ -584,7 +641,9 @@ function GuideCard({ title, steps, platform }: { title: string; steps: string[];
               <span className="pt-1 flex-1">{step}</span>
               {i === 4 && (
                 <button
-                  onClick={() => void trackConnect("approve", { platform, ok: true, marked_by_user: true })}
+                  onClick={() =>
+                    void trackConnect("approve", { platform, ok: true, marked_by_user: true })
+                  }
                   className="text-[10px] uppercase tracking-wide text-emerald-300/70 hover:text-amber-300 shrink-0"
                 >
                   Mark done

@@ -49,7 +49,9 @@ function StatusPill({ status }: { status: string }) {
     revoked: "bg-rose-500/10 text-rose-300 border-rose-500/30",
   };
   return (
-    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.15em] ${map[status] ?? ""}`}>
+    <span
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.15em] ${map[status] ?? ""}`}
+    >
       {status}
     </span>
   );
@@ -84,7 +86,10 @@ function InviteTokensAdmin() {
           <h1 className="mt-3 font-display text-2xl text-pearl">
             {error instanceof Error ? error.message : "Couldn't load analytics."}
           </h1>
-          <Link to="/admin" className="mt-6 inline-block rounded-full border border-emerald-core/30 px-5 py-2 text-xs uppercase tracking-[0.2em] text-pearl">
+          <Link
+            to="/admin"
+            className="mt-6 inline-block rounded-full border border-emerald-core/30 px-5 py-2 text-xs uppercase tracking-[0.2em] text-pearl"
+          >
             Back to admin
           </Link>
         </div>
@@ -107,10 +112,13 @@ function InviteTokensAdmin() {
       <div className="mx-auto max-w-6xl">
         <header className="mb-8 flex items-center justify-between">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-emerald-glow">ILWIR · ADMIN</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-emerald-glow">
+              ILWIR · ADMIN
+            </p>
             <h1 className="mt-2 font-display text-3xl font-bold">Invite token health</h1>
             <p className="mt-1 text-sm text-mist">
-              Premium signed invites · last {t.windowDays} days · {isFetching ? "refreshing…" : "auto-refresh 60s"}
+              Premium signed invites · last {t.windowDays} days ·{" "}
+              {isFetching ? "refreshing…" : "auto-refresh 60s"}
             </p>
           </div>
           <button
@@ -123,18 +131,25 @@ function InviteTokensAdmin() {
 
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {cards.map((c) => (
-            <div key={c.label} className="rounded-2xl border border-emerald-core/15 bg-emerald-core/5 p-4">
+            <div
+              key={c.label}
+              className="rounded-2xl border border-emerald-core/15 bg-emerald-core/5 p-4"
+            >
               <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-mist">
                 <c.icon className="h-3.5 w-3.5" /> {c.label}
               </div>
-              <div className="mt-2 font-display text-2xl font-bold text-pearl">{c.value.toLocaleString()}</div>
+              <div className="mt-2 font-display text-2xl font-bold text-pearl">
+                {c.value.toLocaleString()}
+              </div>
               <div className="mt-1 text-[10px] text-mist">{c.hint}</div>
             </div>
           ))}
         </section>
 
         <section className="mt-8 rounded-2xl border border-emerald-core/15 bg-emerald-core/5 p-5">
-          <h2 className="font-display text-sm uppercase tracking-[0.25em] text-mist">14-day flow</h2>
+          <h2 className="font-display text-sm uppercase tracking-[0.25em] text-mist">
+            14-day flow
+          </h2>
           {data.series.length === 0 ? (
             <p className="mt-4 text-sm text-mist">No activity in this window.</p>
           ) : (
@@ -189,13 +204,18 @@ function InviteTokensAdmin() {
                 <tbody className="divide-y divide-emerald-core/10">
                   {data.recent.map((r) => (
                     <tr key={r.id} className="align-middle">
-                      <td className="py-2"><StatusPill status={r.status} /></td>
+                      <td className="py-2">
+                        <StatusPill status={r.status} />
+                      </td>
                       <td className="font-mono text-pearl">
-                        {r.uses}<span className="text-mist"> / {r.maxUses}</span>
+                        {r.uses}
+                        <span className="text-mist"> / {r.maxUses}</span>
                       </td>
                       <td className="text-mist">{fmtAbs(r.expiresAt)}</td>
                       <td className="text-mist">{fmtRel(r.createdAt)}</td>
-                      <td className="font-mono text-[10px] text-mist">…{r.signatureSuffix.slice(-4)}</td>
+                      <td className="font-mono text-[10px] text-mist">
+                        …{r.signatureSuffix.slice(-4)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -211,16 +231,21 @@ function InviteTokensAdmin() {
               <Users2 className="h-3.5 w-3.5" /> Top hosts
             </h2>
             <ul className="mt-4 space-y-2 text-sm">
-              {data.topHosts.length === 0 && (
-                <li className="text-mist">No mints yet.</li>
-              )}
+              {data.topHosts.length === 0 && <li className="text-mist">No mints yet.</li>}
               {data.topHosts.map((h) => (
-                <li key={h.userId} className="flex items-center justify-between rounded-lg bg-background/40 px-3 py-2">
+                <li
+                  key={h.userId}
+                  className="flex items-center justify-between rounded-lg bg-background/40 px-3 py-2"
+                >
                   <div>
-                    <div className="text-pearl">{h.displayName ?? h.username ?? h.userId.slice(0, 8)}</div>
+                    <div className="text-pearl">
+                      {h.displayName ?? h.username ?? h.userId.slice(0, 8)}
+                    </div>
                     {h.username && <div className="text-[10px] text-mist">@{h.username}</div>}
                   </div>
-                  <span className="font-display text-lg font-bold text-emerald-glow">{h.count}</span>
+                  <span className="font-display text-lg font-bold text-emerald-glow">
+                    {h.count}
+                  </span>
                 </li>
               ))}
             </ul>

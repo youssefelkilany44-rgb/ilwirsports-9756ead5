@@ -2,7 +2,17 @@ import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, Megaphone, Trophy, Users, Calendar, Pin, Trash2, Share2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Loader2,
+  Megaphone,
+  Trophy,
+  Users,
+  Calendar,
+  Pin,
+  Trash2,
+  Share2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
@@ -15,7 +25,6 @@ import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Shimmer } from "@/components/ui/Shimmer";
 
 import { PlayerChip } from "@/components/identity/PlayerChip";
-
 
 import {
   getClubDetail,
@@ -45,7 +54,7 @@ export const Route = createFileRoute("/clubs/$clubId")({
     const title = p ? `${p.name} — Club on ILWIR SPORTS` : "Club — ILWIR SPORTS";
     const desc = p
       ? (p.description?.slice(0, 155) ??
-          `${p.name}${p.region ? ` · ${p.region}` : ""} · ${p.memberCount ?? 0} members on ILWIR SPORTS.`)
+        `${p.name}${p.region ? ` · ${p.region}` : ""} · ${p.memberCount ?? 0} members on ILWIR SPORTS.`)
       : "A club on ILWIR SPORTS — sessions, crew, rankings, announcements.";
     const meta = [
       { title },
@@ -101,8 +110,15 @@ export const Route = createFileRoute("/clubs/$clubId")({
   ),
 });
 
-
-const TABS = ["Overview", "Crew", "Sessions", "Competitions", "Rankings", "Announcements", "About"] as const;
+const TABS = [
+  "Overview",
+  "Crew",
+  "Sessions",
+  "Competitions",
+  "Rankings",
+  "Announcements",
+  "About",
+] as const;
 type Tab = (typeof TABS)[number];
 
 function ClubDetailPage() {
@@ -114,7 +130,6 @@ function ClubDetailPage() {
   const [busy, setBusy] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [feeSheetOpen, setFeeSheetOpen] = useState(false);
-
 
   const fetchDetail = useServerFn(getClubDetail);
   const join = useServerFn(joinClub);
@@ -130,9 +145,15 @@ function ClubDetailPage() {
   if (isLoading) {
     return (
       <div className="min-h-screen px-5 pt-6 space-y-4">
-        <div className="relative h-40 w-full overflow-hidden rounded-3xl border border-border bg-card/60"><Shimmer /></div>
-        <div className="relative h-20 w-full overflow-hidden rounded-2xl border border-border bg-card/60"><Shimmer /></div>
-        <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-border bg-card/60"><Shimmer /></div>
+        <div className="relative h-40 w-full overflow-hidden rounded-3xl border border-border bg-card/60">
+          <Shimmer />
+        </div>
+        <div className="relative h-20 w-full overflow-hidden rounded-2xl border border-border bg-card/60">
+          <Shimmer />
+        </div>
+        <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-border bg-card/60">
+          <Shimmer />
+        </div>
       </div>
     );
   }
@@ -162,7 +183,10 @@ function ClubDetailPage() {
           title="Club not found"
           description="It may have been removed or set to private."
           action={
-            <Link to="/clubs" className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold">
+            <Link
+              to="/clubs"
+              className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+            >
               Back to clubs
             </Link>
           }
@@ -200,12 +224,13 @@ function ClubDetailPage() {
     }
   }
 
-
   async function submitAnnouncement() {
     if (!annTitle.trim()) return;
     setBusy(true);
     try {
-      await postAnn({ data: { clubId: c.id, title: annTitle.trim(), body: annBody.trim() || undefined } });
+      await postAnn({
+        data: { clubId: c.id, title: annTitle.trim(), body: annBody.trim() || undefined },
+      });
       setAnnTitle("");
       setAnnBody("");
       qc.invalidateQueries({ queryKey: ["club", clubId] });
@@ -216,7 +241,6 @@ function ClubDetailPage() {
       setBusy(false);
     }
   }
-
 
   return (
     <div className="min-h-screen bg-background pb-28">
@@ -278,7 +302,6 @@ function ClubDetailPage() {
                   ? "Join · paid"
                   : "Join"}
           </button>
-
         </div>
         {isAdmin && (
           <div className="mt-3">
@@ -291,17 +314,12 @@ function ClubDetailPage() {
             </Link>
           </div>
         )}
-        {c.description && (
-          <p className="mt-3 text-sm leading-relaxed text-mist">{c.description}</p>
-        )}
+        {c.description && <p className="mt-3 text-sm leading-relaxed text-mist">{c.description}</p>}
       </div>
 
       <div className="px-5">
         <StaffClubChip clubId={c.id} />
       </div>
-
-
-
 
       <div className="mt-5 flex gap-2 overflow-x-auto px-5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map((t) => (
@@ -309,9 +327,7 @@ function ClubDetailPage() {
             key={t}
             onClick={() => setTab(t)}
             className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] ${
-              tab === t
-                ? "bg-pearl text-onyx"
-                : "border border-border bg-card text-mist"
+              tab === t ? "bg-pearl text-onyx" : "border border-border bg-card text-mist"
             }`}
           >
             {t}
@@ -322,15 +338,32 @@ function ClubDetailPage() {
       <div className="mt-5 px-5">
         {tab === "Overview" && (
           <div className="space-y-4">
-            <Stat icon={<Users className="h-4 w-4 text-emerald-glow" />} label="Members" value={c.member_count} />
-            <Stat icon={<Calendar className="h-4 w-4 text-emerald-glow" />} label="Upcoming sessions" value={data.sessions.length} />
-            <Stat icon={<Megaphone className="h-4 w-4 text-emerald-glow" />} label="Announcements" value={data.announcements.length} />
+            <Stat
+              icon={<Users className="h-4 w-4 text-emerald-glow" />}
+              label="Members"
+              value={c.member_count}
+            />
+            <Stat
+              icon={<Calendar className="h-4 w-4 text-emerald-glow" />}
+              label="Upcoming sessions"
+              value={data.sessions.length}
+            />
+            <Stat
+              icon={<Megaphone className="h-4 w-4 text-emerald-glow" />}
+              label="Announcements"
+              value={data.announcements.length}
+            />
             {(data.sponsors ?? []).length > 0 && (
               <div>
-                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Sponsors</h3>
+                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+                  Sponsors
+                </h3>
                 <div className="flex flex-wrap gap-2">
                   {(data.sponsors as any[]).map((s) => (
-                    <span key={s.id} className="rounded-full border border-gold/30 bg-card px-3 py-1.5 text-[11px] text-pearl">
+                    <span
+                      key={s.id}
+                      className="rounded-full border border-gold/30 bg-card px-3 py-1.5 text-[11px] text-pearl"
+                    >
                       {s.name}
                     </span>
                   ))}
@@ -361,7 +394,6 @@ function ClubDetailPage() {
           </ul>
         )}
 
-
         {tab === "Sessions" && (
           <ul className="space-y-2">
             {(data.sessions as any[]).length === 0 ? (
@@ -386,128 +418,143 @@ function ClubDetailPage() {
           </ul>
         )}
 
-        {tab === "Competitions" && (() => {
-          const tournaments = ((data as any).tournaments as any[] ?? []);
-          const leagues = ((data as any).leagues as any[] ?? []);
-          const empty = tournaments.length === 0 && leagues.length === 0;
-          return (
-            <div className="space-y-4">
-              {isAdmin && (
-                <div className="grid grid-cols-2 gap-2">
-                  <Link
-                    to="/tournaments/new"
-                    search={{ clubId: c.id, clubIdInvalid: false }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-gold"
-                  >
-                    <Trophy className="h-3.5 w-3.5" /> Run tournament
-                  </Link>
-                  <Link
-                    to="/leagues/new"
-                    search={{ clubId: c.id, clubIdInvalid: false }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow"
-                  >
-                    <Trophy className="h-3.5 w-3.5" /> Launch league
-                  </Link>
-                </div>
-              )}
-              {empty ? (
-                <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
-                  <Trophy className="mx-auto mb-2 h-5 w-5 text-gold" />
-                  <p>No competitions yet.</p>
-                  <p className="mt-1 text-[11px] text-mist/70">
-                    {isAdmin
-                      ? "Run a tournament or launch a league above — your members get notified."
-                      : "The club hasn't organized any competitions yet. Check back soon."}
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {leagues.length > 0 && (
-                    <div>
-                      <p className="mb-2 text-[11px] uppercase tracking-[0.2em] text-mist">Leagues</p>
-                      <ul className="space-y-2">
-                        {leagues.map((l) => (
-                          <Link
-                            key={l.id}
-                            to="/leagues/$leagueId"
-                            params={{ leagueId: l.id }}
-                            className="block rounded-2xl border border-border bg-card p-4"
-                          >
-                            <p className="font-display text-sm font-bold text-pearl">{l.name}</p>
-                            <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-mist">
-                              {l.format ?? "league"} · {l.status}
-                            </p>
-                          </Link>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {tournaments.length > 0 && (
-                    <div>
-                      <p className="mb-2 text-[11px] uppercase tracking-[0.2em] text-mist">Tournaments</p>
-                      <ul className="space-y-2">
-                        {tournaments.map((t) => (
-                          <Link
-                            key={t.id}
-                            to="/tournaments/$tournamentId"
-                            params={{ tournamentId: t.id }}
-                            className="block rounded-2xl border border-border bg-card p-4"
-                          >
-                            <p className="font-display text-sm font-bold text-pearl">{t.name}</p>
-                            <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-mist">
-                              {t.status}
-                              {t.starts_at ? ` · ${new Date(t.starts_at).toLocaleDateString()}` : ""}
-                            </p>
-                          </Link>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          );
-        })()}
-
-        {tab === "Rankings" && (() => {
-          const vocab = getClubSportVocab((c as any)?.sport?.slug ?? null);
-          return (
-          <div className="space-y-4">
-            <ClubXpStandings clubId={clubId} />
-            <ul className="space-y-2">
-              {(data.rankings as any[]).length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
-                  No matches played yet.
-                </p>
-              ) : (
-                <>
-                  <p className="px-1 text-[10px] uppercase tracking-[0.22em] text-mist">
-                    {vocab.metricLabel} · {vocab.winsLabel} / {vocab.lossesLabel}
-                  </p>
-                  {(data.rankings as any[]).map((r, i) => (
-                    <li key={r.user_id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
-                      <span className="grid h-7 w-7 place-items-center rounded-full bg-gold/15 text-[11px] font-bold text-gold">
-                        {i + 1}
-                      </span>
-                      <div className="flex-1">
-                        <p className="text-sm text-pearl">{r.profiles?.display_name ?? "Player"}</p>
-                        <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
-                          {r.wins} {vocab.winsLabel[0]} · {r.losses} {vocab.lossesLabel[0]} · {r.mvp_count} MVP
+        {tab === "Competitions" &&
+          (() => {
+            const tournaments = ((data as any).tournaments as any[]) ?? [];
+            const leagues = ((data as any).leagues as any[]) ?? [];
+            const empty = tournaments.length === 0 && leagues.length === 0;
+            return (
+              <div className="space-y-4">
+                {isAdmin && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link
+                      to="/tournaments/new"
+                      search={{ clubId: c.id, clubIdInvalid: false }}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-gold"
+                    >
+                      <Trophy className="h-3.5 w-3.5" /> Run tournament
+                    </Link>
+                    <Link
+                      to="/leagues/new"
+                      search={{ clubId: c.id, clubIdInvalid: false }}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow"
+                    >
+                      <Trophy className="h-3.5 w-3.5" /> Launch league
+                    </Link>
+                  </div>
+                )}
+                {empty ? (
+                  <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+                    <Trophy className="mx-auto mb-2 h-5 w-5 text-gold" />
+                    <p>No competitions yet.</p>
+                    <p className="mt-1 text-[11px] text-mist/70">
+                      {isAdmin
+                        ? "Run a tournament or launch a league above — your members get notified."
+                        : "The club hasn't organized any competitions yet. Check back soon."}
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {leagues.length > 0 && (
+                      <div>
+                        <p className="mb-2 text-[11px] uppercase tracking-[0.2em] text-mist">
+                          Leagues
                         </p>
+                        <ul className="space-y-2">
+                          {leagues.map((l) => (
+                            <Link
+                              key={l.id}
+                              to="/leagues/$leagueId"
+                              params={{ leagueId: l.id }}
+                              className="block rounded-2xl border border-border bg-card p-4"
+                            >
+                              <p className="font-display text-sm font-bold text-pearl">{l.name}</p>
+                              <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-mist">
+                                {l.format ?? "league"} · {l.status}
+                              </p>
+                            </Link>
+                          ))}
+                        </ul>
                       </div>
-                      <span className="font-display text-base font-bold text-emerald-glow">
-                        {r.points}
-                        <span className="ml-1 text-[10px] font-mono uppercase tracking-[0.18em] text-mist">{vocab.metricSuffix}</span>
-                      </span>
-                    </li>
-                  ))}
-                </>
-              )}
-            </ul>
-          </div>
-          );
-        })()}
+                    )}
+                    {tournaments.length > 0 && (
+                      <div>
+                        <p className="mb-2 text-[11px] uppercase tracking-[0.2em] text-mist">
+                          Tournaments
+                        </p>
+                        <ul className="space-y-2">
+                          {tournaments.map((t) => (
+                            <Link
+                              key={t.id}
+                              to="/tournaments/$tournamentId"
+                              params={{ tournamentId: t.id }}
+                              className="block rounded-2xl border border-border bg-card p-4"
+                            >
+                              <p className="font-display text-sm font-bold text-pearl">{t.name}</p>
+                              <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-mist">
+                                {t.status}
+                                {t.starts_at
+                                  ? ` · ${new Date(t.starts_at).toLocaleDateString()}`
+                                  : ""}
+                              </p>
+                            </Link>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })()}
 
+        {tab === "Rankings" &&
+          (() => {
+            const vocab = getClubSportVocab((c as any)?.sport?.slug ?? null);
+            return (
+              <div className="space-y-4">
+                <ClubXpStandings clubId={clubId} />
+                <ul className="space-y-2">
+                  {(data.rankings as any[]).length === 0 ? (
+                    <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+                      No matches played yet.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="px-1 text-[10px] uppercase tracking-[0.22em] text-mist">
+                        {vocab.metricLabel} · {vocab.winsLabel} / {vocab.lossesLabel}
+                      </p>
+                      {(data.rankings as any[]).map((r, i) => (
+                        <li
+                          key={r.user_id}
+                          className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3"
+                        >
+                          <span className="grid h-7 w-7 place-items-center rounded-full bg-gold/15 text-[11px] font-bold text-gold">
+                            {i + 1}
+                          </span>
+                          <div className="flex-1">
+                            <p className="text-sm text-pearl">
+                              {r.profiles?.display_name ?? "Player"}
+                            </p>
+                            <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
+                              {r.wins} {vocab.winsLabel[0]} · {r.losses} {vocab.lossesLabel[0]} ·{" "}
+                              {r.mvp_count} MVP
+                            </p>
+                          </div>
+                          <span className="font-display text-base font-bold text-emerald-glow">
+                            {r.points}
+                            <span className="ml-1 text-[10px] font-mono uppercase tracking-[0.18em] text-mist">
+                              {vocab.metricSuffix}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </>
+                  )}
+                </ul>
+              </div>
+            );
+          })()}
 
         {tab === "Announcements" && (
           <div className="space-y-3">
@@ -573,12 +620,16 @@ function ClubDetailPage() {
           <div className="space-y-4">
             {c.description && (
               <div className="rounded-2xl border border-border bg-card p-4">
-                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Story</h3>
+                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+                  Story
+                </h3>
                 <p className="text-sm leading-relaxed text-pearl">{c.description}</p>
               </div>
             )}
             <div className="rounded-2xl border border-border bg-card p-4">
-              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Sport & Region</h3>
+              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+                Sport & Region
+              </h3>
               <p className="text-sm text-pearl">
                 {(c as any).sport?.name ?? "—"}
                 {c.region ? ` · ${c.region}` : ""}
@@ -586,13 +637,18 @@ function ClubDetailPage() {
               </p>
             </div>
             <div className="rounded-2xl border border-border bg-card p-4">
-              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Fee plan</h3>
-              {((data as any).plans as any[] ?? []).length === 0 ? (
+              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+                Fee plan
+              </h3>
+              {(((data as any).plans as any[]) ?? []).length === 0 ? (
                 <p className="text-sm text-mist">Free to join.</p>
               ) : (
                 <ul className="space-y-2">
                   {((data as any).plans as any[]).map((p) => (
-                    <li key={p.id} className="flex items-center justify-between rounded-xl border border-border bg-background px-3 py-2">
+                    <li
+                      key={p.id}
+                      className="flex items-center justify-between rounded-xl border border-border bg-background px-3 py-2"
+                    >
                       <span className="text-sm text-pearl">{p.name}</span>
                       <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-gold">
                         {p.currency} {(p.fee_cents / 100).toFixed(2)} · {p.period}
@@ -602,9 +658,11 @@ function ClubDetailPage() {
                 </ul>
               )}
             </div>
-            {((data as any).whatsapp as any[] ?? []).length > 0 && (
+            {(((data as any).whatsapp as any[]) ?? []).length > 0 && (
               <div className="rounded-2xl border border-border bg-card p-4">
-                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">WhatsApp</h3>
+                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+                  WhatsApp
+                </h3>
                 <ul className="space-y-2">
                   {((data as any).whatsapp as any[]).map((w) => (
                     <li key={w.id}>
@@ -645,11 +703,20 @@ function ClubDetailPage() {
   );
 }
 
-
-function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: number | string }) {
+function Stat({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: number | string;
+}) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
-      <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/15">{icon}</div>
+      <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/15">
+        {icon}
+      </div>
       <div className="flex-1">
         <p className="text-[10px] uppercase tracking-[0.22em] text-mist">{label}</p>
         <p className="font-display text-lg font-bold text-pearl">{value}</p>

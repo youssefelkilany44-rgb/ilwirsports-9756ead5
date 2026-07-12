@@ -21,8 +21,7 @@ const RETRY_DELAYS_MS = [0, 50, 200];
 let firstDelayLogged = false;
 
 export async function getAccessTokenWithRetry(): Promise<string | null> {
-  const start =
-    typeof performance !== "undefined" ? performance.now() : Date.now();
+  const start = typeof performance !== "undefined" ? performance.now() : Date.now();
   let attempts = 0;
   for (let i = 0; i < RETRY_DELAYS_MS.length; i++) {
     if (RETRY_DELAYS_MS[i] > 0) {
@@ -37,13 +36,11 @@ export async function getAccessTokenWithRetry(): Promise<string | null> {
         if (attempts > 1 && !firstDelayLogged) {
           firstDelayLogged = true;
           const waited =
-            (typeof performance !== "undefined"
-              ? performance.now()
-              : Date.now()) - start;
-          console.info(
-            "[server-fn] first call delayed waiting for Supabase session hydration",
-            { attempts, waitedMs: Math.round(waited) },
-          );
+            (typeof performance !== "undefined" ? performance.now() : Date.now()) - start;
+          console.info("[server-fn] first call delayed waiting for Supabase session hydration", {
+            attempts,
+            waitedMs: Math.round(waited),
+          });
           try {
             window.dispatchEvent(
               new CustomEvent("ilwir:server-fn-hydration-delay", {

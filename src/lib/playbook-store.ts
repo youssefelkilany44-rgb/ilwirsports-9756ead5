@@ -27,21 +27,87 @@ export type Play = {
 
 export const PLAYBOOK: Record<Exclude<MembershipTier, "free">, Play[]> = {
   plus: [
-    { id: "card.reveal", title: "Reveal your Gold card", desc: "Your player card now wears the Gold finish. Open it and show it off.", cta: "See my card", to: "/profile" },
-    { id: "card.share", title: "Share your card", desc: "Send it to WhatsApp or Instagram, or copy the link. Friends who join through it become your referrals.", cta: "Share", to: "/profile" },
-    { id: "store.early", title: "Catch early drops", desc: "You get new drops 48h before everyone. Take a look at what's coming.", cta: "See drops", to: "/store" },
+    {
+      id: "card.reveal",
+      title: "Reveal your Gold card",
+      desc: "Your player card now wears the Gold finish. Open it and show it off.",
+      cta: "See my card",
+      to: "/profile",
+    },
+    {
+      id: "card.share",
+      title: "Share your card",
+      desc: "Send it to WhatsApp or Instagram, or copy the link. Friends who join through it become your referrals.",
+      cta: "Share",
+      to: "/profile",
+    },
+    {
+      id: "store.early",
+      title: "Catch early drops",
+      desc: "You get new drops 48h before everyone. Take a look at what's coming.",
+      cta: "See drops",
+      to: "/store",
+    },
   ],
   pro: [
-    { id: "card.reveal", title: "Reveal your Holo card", desc: "Your player card now wears the Holographic Pro finish. Open it and show it off.", cta: "See my card", to: "/profile" },
-    { id: "card.share", title: "Share your card", desc: "Send it to WhatsApp or Instagram, or copy the link. Friends who join through it become your referrals.", cta: "Share", to: "/profile" },
-    { id: "store.discount", title: "Shop member pricing", desc: "Your 5% member discount is auto-applied to everything in the Store — no code needed. Go see your prices.", cta: "Shop", to: "/store" },
-    { id: "session.boost", title: "Use your free XP Boost", desc: "Your free XP Boost — earn double XP for 24 hours, once a month.", cta: "Use boost", to: "/profile" },
+    {
+      id: "card.reveal",
+      title: "Reveal your Holo card",
+      desc: "Your player card now wears the Holographic Pro finish. Open it and show it off.",
+      cta: "See my card",
+      to: "/profile",
+    },
+    {
+      id: "card.share",
+      title: "Share your card",
+      desc: "Send it to WhatsApp or Instagram, or copy the link. Friends who join through it become your referrals.",
+      cta: "Share",
+      to: "/profile",
+    },
+    {
+      id: "store.discount",
+      title: "Shop member pricing",
+      desc: "Your 5% member discount is auto-applied to everything in the Store — no code needed. Go see your prices.",
+      cta: "Shop",
+      to: "/store",
+    },
+    {
+      id: "session.boost",
+      title: "Use your free XP Boost",
+      desc: "Your free XP Boost — earn double XP for 24 hours, once a month.",
+      cta: "Use boost",
+      to: "/profile",
+    },
   ],
   elite: [
-    { id: "card.reveal", title: "Reveal your Crown card", desc: "Your player card now wears the Elite Crown finish. Open it and show it off.", cta: "See my card", to: "/profile" },
-    { id: "card.share", title: "Share your card", desc: "Send it to WhatsApp or Instagram, or copy the link. Friends who join through it become your referrals.", cta: "Share", to: "/profile" },
-    { id: "store.discount", title: "Shop member pricing", desc: "Your 10% member discount + free shipping is auto-applied to everything in the Store — no code needed.", cta: "Shop", to: "/store" },
-    { id: "vip.use", title: "Use your free XP Boost", desc: "Your free XP Boost — earn double XP for 7 days, once a month.", cta: "Use boost", to: "/profile" },
+    {
+      id: "card.reveal",
+      title: "Reveal your Crown card",
+      desc: "Your player card now wears the Elite Crown finish. Open it and show it off.",
+      cta: "See my card",
+      to: "/profile",
+    },
+    {
+      id: "card.share",
+      title: "Share your card",
+      desc: "Send it to WhatsApp or Instagram, or copy the link. Friends who join through it become your referrals.",
+      cta: "Share",
+      to: "/profile",
+    },
+    {
+      id: "store.discount",
+      title: "Shop member pricing",
+      desc: "Your 10% member discount + free shipping is auto-applied to everything in the Store — no code needed.",
+      cta: "Shop",
+      to: "/store",
+    },
+    {
+      id: "vip.use",
+      title: "Use your free XP Boost",
+      desc: "Your free XP Boost — earn double XP for 7 days, once a month.",
+      cta: "Use boost",
+      to: "/profile",
+    },
   ],
 };
 
@@ -122,8 +188,7 @@ export const usePlaybookStore = create<State>()(
           set({ tier, membershipKey, completed: true });
           return;
         }
-        const sameCycle =
-          s.tier === tier && s.membershipKey === membershipKey && !!membershipKey;
+        const sameCycle = s.tier === tier && s.membershipKey === membershipKey && !!membershipKey;
         const persisted = readPersistedPlaybook();
         const persistedSame =
           persisted?.tier === tier &&
@@ -156,13 +221,14 @@ export const usePlaybookStore = create<State>()(
       setDropsCelebrated: () => set({ drops_celebrated: true }),
       sync: () => {
         const persisted = readPersistedPlaybook();
-        if (!persisted?.tier && !((persisted as any)?.completedUsers)) return false;
+        if (!persisted?.tier && !(persisted as any)?.completedUsers) return false;
         set((s) => {
           const tier = (persisted?.tier ?? s.tier) as Exclude<MembershipTier, "free"> | null;
           const membershipKey =
-            ((persisted as any)?.membershipKey as string | null | undefined) ?? s.membershipKey ?? null;
-          const sameCycle =
-            s.tier === tier && s.membershipKey === membershipKey;
+            ((persisted as any)?.membershipKey as string | null | undefined) ??
+            s.membershipKey ??
+            null;
+          const sameCycle = s.tier === tier && s.membershipKey === membershipKey;
           const done = sameCycle
             ? { ...(persisted?.done ?? {}), ...s.done, "card.reveal": true }
             : { ...(persisted?.done ?? {}), "card.reveal": true };

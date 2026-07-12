@@ -11,7 +11,9 @@
 import { readdirSync } from "node:fs";
 
 const live = new Set(readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql")));
-const dump = new Set(readdirSync("docs/db-dump/supabase/migrations").filter((f) => f.endsWith(".sql")));
+const dump = new Set(
+  readdirSync("docs/db-dump/supabase/migrations").filter((f) => f.endsWith(".sql")),
+);
 
 const onlyLive = [...live].filter((f) => !dump.has(f)).sort();
 const onlyDump = [...dump].filter((f) => !live.has(f)).sort();

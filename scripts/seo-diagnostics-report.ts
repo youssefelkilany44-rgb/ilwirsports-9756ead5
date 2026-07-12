@@ -16,7 +16,11 @@ type Vitest = {
   testResults: Array<{
     name: string;
     status: "passed" | "failed";
-    assertionResults: Array<{ fullName: string; status: "passed" | "failed"; failureMessages?: string[] }>;
+    assertionResults: Array<{
+      fullName: string;
+      status: "passed" | "failed";
+      failureMessages?: string[];
+    }>;
   }>;
 };
 

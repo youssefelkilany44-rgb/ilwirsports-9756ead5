@@ -1,9 +1,17 @@
-import { test, expect, request, type Page, type Response, type ConsoleMessage } from "@playwright/test";
+import {
+  test,
+  expect,
+  request,
+  type Page,
+  type Response,
+  type ConsoleMessage,
+} from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL;
-const SUPABASE_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_PUBLISHABLE_KEY;
+const SUPABASE_KEY =
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_PUBLISHABLE_KEY;
 const EMAIL = process.env.TEST_EMAIL ?? process.env.NON_STAFF_E2E_EMAIL;
 const PASSWORD = process.env.TEST_PASSWORD ?? process.env.NON_STAFF_E2E_PASSWORD;
 const ARTIFACT_DIR = process.env.SEVEN_TABS_ARTIFACT_DIR ?? "test-results/seven-tabs";
@@ -73,7 +81,10 @@ async function seedSession(page: Page) {
 }
 
 test.describe("authenticated seven-tab smoke", () => {
-  test.skip(!SUPABASE_URL || !SUPABASE_KEY || !EMAIL || !PASSWORD, "Missing E2E auth/backend env vars");
+  test.skip(
+    !SUPABASE_URL || !SUPABASE_KEY || !EMAIL || !PASSWORD,
+    "Missing E2E auth/backend env vars",
+  );
 
   test("clicks through all tabs without backend auth/RLS failures", async ({ page }, testInfo) => {
     let currentTab: TabLabel = "SignIn";
@@ -82,7 +93,8 @@ test.describe("authenticated seven-tab smoke", () => {
 
     page.on("console", (msg: ConsoleMessage) => {
       const text = msg.text();
-      if (msg.type() === "error" && FATAL_PATTERNS.some((re) => re.test(text))) fatalErrors.push(text);
+      if (msg.type() === "error" && FATAL_PATTERNS.some((re) => re.test(text)))
+        fatalErrors.push(text);
     });
     page.on("pageerror", (err) => {
       if (FATAL_PATTERNS.some((re) => re.test(err.message))) fatalErrors.push(err.message);
@@ -120,7 +132,9 @@ test.describe("authenticated seven-tab smoke", () => {
       await nav.getByRole("link", { name: new RegExp(`^${tab.label}`) }).click();
       await page.waitForURL((url) => url.pathname === tab.path, { timeout: 15_000 });
       // Tab content must render within the budget even if analytics_events writes fail.
-      await expect(page.locator("body"), `${tab.label} rendered`).toContainText(tab.heading, { timeout: 15_000 });
+      await expect(page.locator("body"), `${tab.label} rendered`).toContainText(tab.heading, {
+        timeout: 15_000,
+      });
       const renderMs = Date.now() - tabStart;
       tabRenderMs[tab.label] = renderMs;
       expect(renderMs, `${tab.label} rendered within budget`).toBeLessThan(15_000);
@@ -156,7 +170,10 @@ test.describe("authenticated seven-tab smoke", () => {
     mkdirSync(ARTIFACT_DIR, { recursive: true });
     const logPath = join(ARTIFACT_DIR, "backend-errors.json");
     writeFileSync(logPath, JSON.stringify({ summary, byTab, fatalErrors }, null, 2));
-    await testInfo.attach("backend-errors.json", { path: logPath, contentType: "application/json" });
+    await testInfo.attach("backend-errors.json", {
+      path: logPath,
+      contentType: "application/json",
+    });
     await testInfo.attach("backend-errors-summary.json", {
       body: JSON.stringify(summary, null, 2),
       contentType: "application/json",

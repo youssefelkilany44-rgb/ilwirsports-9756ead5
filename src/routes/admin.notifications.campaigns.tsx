@@ -121,7 +121,9 @@ function FcmBanner() {
   const fetchStatus = useServerFn(getFcmStatus);
   const { data } = useQuery({ queryKey: ["fcm-status"], queryFn: () => fetchStatus() });
   if (!data) return null;
-  const missing = Object.entries(data).filter(([, v]) => !v).map(([k]) => k);
+  const missing = Object.entries(data)
+    .filter(([, v]) => !v)
+    .map(([k]) => k);
   if (missing.length === 0)
     return (
       <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/5 p-4 text-sm text-emerald-100">
@@ -162,11 +164,17 @@ function buildAudience(
     case "topic":
       return raw.topic.trim() ? { type, topic: raw.topic.trim() } : null;
     case "countries": {
-      const list = raw.countries.split(",").map((s) => s.trim()).filter(Boolean);
+      const list = raw.countries
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
       return list.length ? { type, countries: list } : null;
     }
     case "cities": {
-      const list = raw.cities.split(",").map((s) => s.trim()).filter(Boolean);
+      const list = raw.cities
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
       return list.length ? { type, cities: list } : null;
     }
     case "club":
@@ -540,8 +548,7 @@ function CampaignCenter() {
           />
         </div>
         <p className="text-xs text-emerald-200/60">
-          Resolved URL:{" "}
-          <code className="text-emerald-300">{resolvedUrl ?? "— invalid —"}</code>
+          Resolved URL: <code className="text-emerald-300">{resolvedUrl ?? "— invalid —"}</code>
         </p>
       </section>
 
@@ -699,12 +706,9 @@ function CampaignCenter() {
                         id: row.id,
                         title: row.title,
                         body: "",
-                        category:
-                          (CATEGORIES.includes(
-                            row.category as (typeof CATEGORIES)[number],
-                          )
-                            ? row.category
-                            : "general") as (typeof CATEGORIES)[number],
+                        category: (CATEGORIES.includes(row.category as (typeof CATEGORIES)[number])
+                          ? row.category
+                          : "general") as (typeof CATEGORIES)[number],
                         scheduled_at: row.scheduled_at,
                         audience: row.audience,
                         deep_link_target: row.deep_link_target ?? {

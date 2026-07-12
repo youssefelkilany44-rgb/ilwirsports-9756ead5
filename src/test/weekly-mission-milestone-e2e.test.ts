@@ -21,14 +21,8 @@ let serverSrc = "";
 let routeSrc = "";
 
 beforeAll(() => {
-  serverSrc = fs.readFileSync(
-    path.join(process.cwd(), "src/lib/profile.functions.ts"),
-    "utf8",
-  );
-  routeSrc = fs.readFileSync(
-    path.join(process.cwd(), "src/routes/_tabs.profile.tsx"),
-    "utf8",
-  );
+  serverSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/profile.functions.ts"), "utf8");
+  routeSrc = fs.readFileSync(path.join(process.cwd(), "src/routes/_tabs.profile.tsx"), "utf8");
 });
 
 describe("weekly mission completion → milestone unlock (e2e source guard)", () => {

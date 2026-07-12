@@ -15,13 +15,18 @@ import { execSync } from "node:child_process";
 import { load } from "js-yaml";
 
 const WORKFLOW = ".github/workflows/secdef-audit.yml";
-const BRANCHES = (process.env.BRANCHES ?? "main").split(",").map((s) => s.trim()).filter(Boolean);
+const BRANCHES = (process.env.BRANCHES ?? "main")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 const APPLY = process.argv.includes("--apply");
 
 const yml = load(readFileSync(WORKFLOW, "utf8"));
 const jobIds = Object.keys(yml.jobs ?? {});
 if (jobIds.length !== 1) {
-  console.error(`FAIL: expected exactly 1 job in ${WORKFLOW}, found: ${jobIds.join(", ") || "(none)"}`);
+  console.error(
+    `FAIL: expected exactly 1 job in ${WORKFLOW}, found: ${jobIds.join(", ") || "(none)"}`,
+  );
   process.exit(1);
 }
 const jobName = jobIds[0];
@@ -29,11 +34,15 @@ console.log(`workflow job id: ${jobName}`);
 
 let repo;
 try {
-  repo = execSync("gh repo view --json nameWithOwner -q .nameWithOwner", { encoding: "utf8" }).trim();
+  repo = execSync("gh repo view --json nameWithOwner -q .nameWithOwner", {
+    encoding: "utf8",
+  }).trim();
 } catch {
   console.log("gh CLI unavailable — printing intended commands instead.");
   for (const b of BRANCHES) {
-    console.log(`gh api -X PUT repos/<owner>/<repo>/branches/${b}/protection/required_status_checks \\`);
+    console.log(
+      `gh api -X PUT repos/<owner>/<repo>/branches/${b}/protection/required_status_checks \\`,
+    );
     console.log(`  -F strict=true -F contexts[]='${jobName}'`);
   }
   process.exit(0);
@@ -52,7 +61,9 @@ for (const branch of BRANCHES) {
     console.log(`[${branch}] no protection rule yet`);
   }
   const has = current.includes(jobName);
-  console.log(`[${branch}] required checks: ${current.join(", ") || "(none)"} — ${has ? "ok" : "MISSING " + jobName}`);
+  console.log(
+    `[${branch}] required checks: ${current.join(", ") || "(none)"} — ${has ? "ok" : "MISSING " + jobName}`,
+  );
   if (!has) {
     failed = true;
     if (APPLY) {

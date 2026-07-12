@@ -13,15 +13,14 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { computeCanonicalReputation } from "@/lib/reputation-compute.server";
 import { ovrTier } from "@/lib/stat-meta";
 
-
 export type StatKey = "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM";
 
 export type StatBlock = {
   key: StatKey;
   label: string; // long name e.g. "Attack"
   value: number; // 0..99
-  tip: string;   // motivational short copy
-  how: string;   // calculation breakdown
+  tip: string; // motivational short copy
+  how: string; // calculation breakdown
 };
 
 export type AthleteAchievement = {
@@ -54,7 +53,7 @@ export type AthleteStatsOutput = {
   streak: { current: number; best: number };
   wins: number;
   consistency: number; // 0..100
-  heatmap: number[];   // 12 weeks * 7 days = 84 cells, oldest first
+  heatmap: number[]; // 12 weeks * 7 days = 84 cells, oldest first
   progression: { week: string; xp: number }[]; // last 8 weeks
   achievements: AthleteAchievement[];
   totals: {
@@ -68,7 +67,10 @@ export type AthleteStatsOutput = {
   };
 };
 
-function rankFor(level: number, mvp: number): { title: string; tier: "bronze" | "silver" | "gold" | "obsidian" } {
+function rankFor(
+  level: number,
+  mvp: number,
+): { title: string; tier: "bronze" | "silver" | "gold" | "obsidian" } {
   if (level >= 25 || mvp >= 25) return { title: "Obsidian Legend", tier: "obsidian" };
   if (level >= 15 || mvp >= 10) return { title: "Gold Captain", tier: "gold" };
   if (level >= 8) return { title: "Silver Striker", tier: "silver" };
@@ -129,7 +131,10 @@ export const getAthleteStats = createServerFn({ method: "POST" })
           return t >= wkStart && t < wkEnd;
         })
         .reduce((a, e) => a + (e.amount ?? 0), 0);
-      const label = new Date(wkStart).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      const label = new Date(wkStart).toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+      });
       progression.push({ week: label, xp });
     }
 
@@ -148,20 +153,118 @@ export const getAthleteStats = createServerFn({ method: "POST" })
     }
 
     const achievements: AthleteAchievement[] = [
-      { id: "first_mvp", title: "First MVP", desc: "Win your first match MVP.", unlocked: mvp >= 1, progress: { have: Math.min(mvp, 1), need: 1 }, tier: "gold" },
-      { id: "host_debut", title: "Host Debut", desc: "Host your first session.", unlocked: hosted >= 1, progress: { have: Math.min(hosted, 1), need: 1 }, tier: "silver" },
-      { id: "community_builder", title: "Community Builder", desc: "Host 5 sessions for the squad.", unlocked: hosted >= 5, progress: { have: Math.min(hosted, 5), need: 5 }, tier: "gold" },
-      { id: "squad_leader", title: "Squad Leader", desc: "Host 10 sessions.", unlocked: hosted >= 10, progress: { have: Math.min(hosted, 10), need: 10 }, tier: "gold" },
-      { id: "iron_attendance", title: "Iron Attendance", desc: "Hit 90% attendance over 60 days.", unlocked: consistency >= 90 && joined60 >= 6, progress: { have: consistency, need: 90 }, tier: "gold" },
-      { id: "reliable_player", title: "Reliable Player", desc: "Hold 80% attendance.", unlocked: consistency >= 80 && joined60 >= 5, progress: { have: consistency, need: 80 }, tier: "silver" },
-      { id: "iron_body", title: "Iron Body", desc: "Attend 10 sessions in 60 days.", unlocked: attended60 >= 10, progress: { have: Math.min(attended60, 10), need: 10 }, tier: "silver" },
-      { id: "weekend_captain", title: "Weekend Captain", desc: "Play 5 weekend sessions.", unlocked: weekendCount >= 5, progress: { have: Math.min(weekendCount, 5), need: 5 }, tier: "silver" },
-      { id: "night_runner", title: "Night Runner", desc: "Play 5 after-dark sessions.", unlocked: nightCount >= 5, progress: { have: Math.min(nightCount, 5), need: 5 }, tier: "silver" },
-      { id: "silent_assassin", title: "Silent Assassin", desc: "Earn 5 MVPs without hosting.", unlocked: mvp >= 5 && hosted === 0, progress: { have: Math.min(mvp, 5), need: 5 }, tier: "gold" },
-      { id: "brotherhood_builder", title: "Brotherhood Builder", desc: "Refer 3 players who join.", unlocked: referrals >= 3, progress: { have: Math.min(referrals, 3), need: 3 }, tier: "bronze" },
-      { id: "ramadan_warrior", title: "Ramadan Warrior", desc: "Play 3 evening sessions in iftar window.", unlocked: ramadanish >= 3, progress: { have: Math.min(ramadanish, 3), need: 3 }, tier: "gold" },
-      { id: "seven_day_fire", title: "Seven-Day Fire", desc: "Maintain a 7-day streak.", unlocked: streakCurrent >= 7 || best >= 7, progress: { have: Math.min(Math.max(streakCurrent, best), 7), need: 7 }, tier: "silver" },
-      { id: "mvp_legend", title: "MVP Legend", desc: "Earn 10 MVPs.", unlocked: mvp >= 10, progress: { have: Math.min(mvp, 10), need: 10 }, tier: "gold" },
+      {
+        id: "first_mvp",
+        title: "First MVP",
+        desc: "Win your first match MVP.",
+        unlocked: mvp >= 1,
+        progress: { have: Math.min(mvp, 1), need: 1 },
+        tier: "gold",
+      },
+      {
+        id: "host_debut",
+        title: "Host Debut",
+        desc: "Host your first session.",
+        unlocked: hosted >= 1,
+        progress: { have: Math.min(hosted, 1), need: 1 },
+        tier: "silver",
+      },
+      {
+        id: "community_builder",
+        title: "Community Builder",
+        desc: "Host 5 sessions for the squad.",
+        unlocked: hosted >= 5,
+        progress: { have: Math.min(hosted, 5), need: 5 },
+        tier: "gold",
+      },
+      {
+        id: "squad_leader",
+        title: "Squad Leader",
+        desc: "Host 10 sessions.",
+        unlocked: hosted >= 10,
+        progress: { have: Math.min(hosted, 10), need: 10 },
+        tier: "gold",
+      },
+      {
+        id: "iron_attendance",
+        title: "Iron Attendance",
+        desc: "Hit 90% attendance over 60 days.",
+        unlocked: consistency >= 90 && joined60 >= 6,
+        progress: { have: consistency, need: 90 },
+        tier: "gold",
+      },
+      {
+        id: "reliable_player",
+        title: "Reliable Player",
+        desc: "Hold 80% attendance.",
+        unlocked: consistency >= 80 && joined60 >= 5,
+        progress: { have: consistency, need: 80 },
+        tier: "silver",
+      },
+      {
+        id: "iron_body",
+        title: "Iron Body",
+        desc: "Attend 10 sessions in 60 days.",
+        unlocked: attended60 >= 10,
+        progress: { have: Math.min(attended60, 10), need: 10 },
+        tier: "silver",
+      },
+      {
+        id: "weekend_captain",
+        title: "Weekend Captain",
+        desc: "Play 5 weekend sessions.",
+        unlocked: weekendCount >= 5,
+        progress: { have: Math.min(weekendCount, 5), need: 5 },
+        tier: "silver",
+      },
+      {
+        id: "night_runner",
+        title: "Night Runner",
+        desc: "Play 5 after-dark sessions.",
+        unlocked: nightCount >= 5,
+        progress: { have: Math.min(nightCount, 5), need: 5 },
+        tier: "silver",
+      },
+      {
+        id: "silent_assassin",
+        title: "Silent Assassin",
+        desc: "Earn 5 MVPs without hosting.",
+        unlocked: mvp >= 5 && hosted === 0,
+        progress: { have: Math.min(mvp, 5), need: 5 },
+        tier: "gold",
+      },
+      {
+        id: "brotherhood_builder",
+        title: "Brotherhood Builder",
+        desc: "Refer 3 players who join.",
+        unlocked: referrals >= 3,
+        progress: { have: Math.min(referrals, 3), need: 3 },
+        tier: "bronze",
+      },
+      {
+        id: "ramadan_warrior",
+        title: "Ramadan Warrior",
+        desc: "Play 3 evening sessions in iftar window.",
+        unlocked: ramadanish >= 3,
+        progress: { have: Math.min(ramadanish, 3), need: 3 },
+        tier: "gold",
+      },
+      {
+        id: "seven_day_fire",
+        title: "Seven-Day Fire",
+        desc: "Maintain a 7-day streak.",
+        unlocked: streakCurrent >= 7 || best >= 7,
+        progress: { have: Math.min(Math.max(streakCurrent, best), 7), need: 7 },
+        tier: "silver",
+      },
+      {
+        id: "mvp_legend",
+        title: "MVP Legend",
+        desc: "Earn 10 MVPs.",
+        unlocked: mvp >= 10,
+        progress: { have: Math.min(mvp, 10), need: 10 },
+        tier: "gold",
+      },
     ];
 
     // --- Live status ---

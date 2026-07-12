@@ -29,6 +29,4 @@ if (!Number.isFinite(mb) || mb < REQUIRED_MB) {
   process.exit(1);
 }
 
-console.log(
-  `[verify-node-heap] OK — heap=${mb}MB (>= required ${REQUIRED_MB}MB)`,
-);
+console.log(`[verify-node-heap] OK — heap=${mb}MB (>= required ${REQUIRED_MB}MB)`);

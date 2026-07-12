@@ -18,10 +18,7 @@ export type LockableSession = {
 export type LockCopyViewer = "host" | "player" | "guest";
 
 /** Every host-driven mutation gated by lock/cancel status. */
-export type CommunicationMutation =
-  | "postNote"
-  | "createInvite"
-  | "shareInvite";
+export type CommunicationMutation = "postNote" | "createInvite" | "shareInvite";
 
 export type SessionLockCopy = {
   /** True when the session is locked or cancelled — hide/disable join CTA. */
@@ -88,12 +85,7 @@ export function mapServerLockError(
   error: unknown,
   mutation: CommunicationMutation = "postNote",
 ): string | null {
-  const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === "string"
-        ? error
-        : "";
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
   if (!message) return null;
   if (ALL_LOCK_REASON_STRINGS.includes(message)) {
     // Prefer the exact string the server threw so UI/server stay byte-identical.
@@ -102,11 +94,9 @@ export function mapServerLockError(
   // Heuristic fallbacks for legacy handlers that haven't been migrated yet.
   const lower = message.toLowerCase();
   if (lower.includes("cancelled")) return CANCELLED_REASONS[mutation];
-  if (lower.includes("locked") && lower.includes("session"))
-    return LOCKED_REASONS[mutation];
+  if (lower.includes("locked") && lower.includes("session")) return LOCKED_REASONS[mutation];
   return null;
 }
-
 
 export function sessionLockCopy(
   session: LockableSession,

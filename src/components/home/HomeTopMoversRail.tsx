@@ -44,7 +44,13 @@ function MoverCard({ m }: { m: TopMover }) {
         size={56}
       />
       <p className="line-clamp-1 text-[12px]">
-        <TierName name={m.display_name ?? "Player"} tier={m.display_tier} fallbackColor="text-pearl" verified={m.is_verified} verifiedSize="xs" />
+        <TierName
+          name={m.display_name ?? "Player"}
+          tier={m.display_tier}
+          fallbackColor="text-pearl"
+          verified={m.is_verified}
+          verifiedSize="xs"
+        />
       </p>
       <div className="flex items-center justify-center gap-1.5">
         <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-glow/15 text-[10px] font-bold text-emerald-glow">
@@ -88,11 +94,7 @@ function normalizeMovers(raw: unknown): TopMover[] {
 
 function MoversSkeleton() {
   return (
-    <div
-      className="flex gap-3 overflow-hidden px-5 pb-3"
-      aria-hidden
-      role="presentation"
-    >
+    <div className="flex gap-3 overflow-hidden px-5 pb-3" aria-hidden role="presentation">
       {Array.from({ length: 4 }).map((_, i) => (
         <div
           key={i}
@@ -168,7 +170,6 @@ export function HomeTopMoversRail() {
       </section>
     );
   }
-
 
   return (
     <section className="mt-8">

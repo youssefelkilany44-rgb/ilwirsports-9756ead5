@@ -24,11 +24,8 @@ export function AwaitingApprovalCard({
   queuePosition,
   status = "pending",
 }: Props) {
-  const amount =
-    typeof amountCents === "number" ? (amountCents / 100).toFixed(2) : "—";
-  const submitted = submittedAt
-    ? format(new Date(submittedAt), "PP · p")
-    : "Just now";
+  const amount = typeof amountCents === "number" ? (amountCents / 100).toFixed(2) : "—";
+  const submitted = submittedAt ? format(new Date(submittedAt), "PP · p") : "Just now";
 
   return (
     <motion.div
@@ -52,9 +49,7 @@ export function AwaitingApprovalCard({
 
         <div className="flex-1">
           <div className="flex items-center gap-2">
-            <h3 className="text-base font-semibold tracking-tight">
-              Awaiting Approval
-            </h3>
+            <h3 className="text-base font-semibold tracking-tight">Awaiting Approval</h3>
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300 ring-1 ring-emerald-400/30">
               <span className="relative flex h-1.5 w-1.5">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
@@ -64,8 +59,7 @@ export function AwaitingApprovalCard({
             </span>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Your receipt is queued for the host. You'll be notified the moment
-            it's verified.
+            Your receipt is queued for the host. You'll be notified the moment it's verified.
           </p>
 
           <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
@@ -89,9 +83,7 @@ export function AwaitingApprovalCard({
               {typeof queuePosition === "number" && queuePosition > 0 && (
                 <div className="flex items-center gap-1.5 text-emerald-300">
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  <span className="text-[11px] font-medium">
-                    #{queuePosition} in queue
-                  </span>
+                  <span className="text-[11px] font-medium">#{queuePosition} in queue</span>
                 </div>
               )}
             </div>

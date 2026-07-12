@@ -12,26 +12,25 @@ export const exportMyData = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
 
-    const [profile, profilePrivate, sessions, notifications, blocks, reports] =
-      await Promise.all([
-        supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-        supabase.from("profiles_private").select("*").eq("id", userId).maybeSingle(),
-        supabase
-          .from("session_participants")
-          .select("session_id, status, joined_at")
-          .eq("user_id", userId),
-        supabase
-          .from("notifications")
-          .select("id, type, title, body, link, created_at, read_at")
-          .eq("user_id", userId)
-          .order("created_at", { ascending: false })
-          .limit(500),
-        supabase.from("user_blocks").select("blocked_id, reason, created_at"),
-        supabase
-          .from("reports")
-          .select("id, target_type, status, created_at")
-          .eq("reporter_id", userId),
-      ]);
+    const [profile, profilePrivate, sessions, notifications, blocks, reports] = await Promise.all([
+      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+      supabase.from("profiles_private").select("*").eq("id", userId).maybeSingle(),
+      supabase
+        .from("session_participants")
+        .select("session_id, status, joined_at")
+        .eq("user_id", userId),
+      supabase
+        .from("notifications")
+        .select("id, type, title, body, link, created_at, read_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(500),
+      supabase.from("user_blocks").select("blocked_id, reason, created_at"),
+      supabase
+        .from("reports")
+        .select("id, target_type, status, created_at")
+        .eq("reporter_id", userId),
+    ]);
 
     return {
       generated_at: new Date().toISOString(),
@@ -52,9 +51,7 @@ export const exportMyData = createServerFn({ method: "POST" })
  */
 export const requestAccountDeletion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) =>
-    z.object({ confirm: z.literal("DELETE") }).parse(input),
-  )
+  .inputValidator((input) => z.object({ confirm: z.literal("DELETE") }).parse(input))
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     const { error } = await supabase
@@ -108,9 +105,7 @@ export const getDeletionStatus = createServerFn({ method: "GET" })
  */
 export const resetAllSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) =>
-    z.object({ confirm: z.literal("RESET") }).parse(input),
-  )
+  .inputValidator((input) => z.object({ confirm: z.literal("RESET") }).parse(input))
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     const defaults = {

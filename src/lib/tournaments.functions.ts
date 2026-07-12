@@ -55,7 +55,13 @@ export const createTournament = createServerFn({ method: "POST" })
 
 async function notifyClubCompetitionPublished(
   supabase: any,
-  args: { clubId: string; organizerId: string; compName: string; compKind: "league" | "tournament"; link: string },
+  args: {
+    clubId: string;
+    organizerId: string;
+    compName: string;
+    compKind: "league" | "tournament";
+    link: string;
+  },
 ) {
   try {
     const [{ data: club }, { data: organizer }, { data: members }] = await Promise.all([
@@ -177,7 +183,7 @@ export const generateBracket = createServerFn({ method: "POST" })
 
     if (t.format === "single_elim") {
       const size = nextPow2(teams.length);
-      const slots: (typeof teams[number] | null)[] = [];
+      const slots: ((typeof teams)[number] | null)[] = [];
       for (let i = 0; i < size; i++) slots.push(teams[i] ?? null);
 
       const rounds: { id: string; round: number; slot: number }[][] = [];
@@ -324,7 +330,9 @@ export const updateMatchScore = createServerFn({ method: "POST" })
         const fm: any = finalMatch;
         const winnerTeamId =
           fm && fm.home_score != null && fm.away_score != null && fm.home_score !== fm.away_score
-            ? (fm.home_score > fm.away_score ? fm.home_team_id : fm.away_team_id)
+            ? fm.home_score > fm.away_score
+              ? fm.home_team_id
+              : fm.away_team_id
             : null;
         if (winnerTeamId) {
           const { data: team } = await supabase
@@ -335,20 +343,23 @@ export const updateMatchScore = createServerFn({ method: "POST" })
           const winnerUserId = (team as any)?.captain_id ?? null;
           if (winnerUserId) {
             try {
-              await supabase
-                .from("tournament_celebrations")
-                .insert({ tournament_id: updated.tournament_id, winner_user_id: winnerUserId } as any);
-            } catch { /* idempotent: ON CONFLICT noop */ }
+              await supabase.from("tournament_celebrations").insert({
+                tournament_id: updated.tournament_id,
+                winner_user_id: winnerUserId,
+              } as any);
+            } catch {
+              /* idempotent: ON CONFLICT noop */
+            }
             try {
-              await supabase
-                .from("admin_audit_log")
-                .insert({
-                  action: "tournament.champion_celebrated",
-                  target_type: "tournament",
-                  target_id: updated.tournament_id,
-                  metadata: { winner_user_id: winnerUserId } as any,
-                } as any);
-            } catch { /* audit best-effort */ }
+              await supabase.from("admin_audit_log").insert({
+                action: "tournament.champion_celebrated",
+                target_type: "tournament",
+                target_id: updated.tournament_id,
+                metadata: { winner_user_id: winnerUserId } as any,
+              } as any);
+            } catch {
+              /* audit best-effort */
+            }
           }
         }
       }
@@ -405,13 +416,11 @@ export const castMvpVote = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { error } = await supabase
-      .from("tournament_mvp_votes")
-      .insert({
-        match_id: data.match_id,
-        voter_id: userId,
-        candidate_user_id: data.candidate_user_id,
-      });
+    const { error } = await supabase.from("tournament_mvp_votes").insert({
+      match_id: data.match_id,
+      voter_id: userId,
+      candidate_user_id: data.candidate_user_id,
+    });
     if (error) throw new Error(error.message);
     return { ok: true };
   });

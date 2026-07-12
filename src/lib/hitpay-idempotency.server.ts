@@ -16,7 +16,9 @@
  */
 export interface HitpayAdminLike {
   from: (table: string) => {
-    insert: (row: Record<string, unknown>) => Promise<{ error: { code?: string; message?: string } | null }>;
+    insert: (
+      row: Record<string, unknown>,
+    ) => Promise<{ error: { code?: string; message?: string } | null }>;
   };
 }
 

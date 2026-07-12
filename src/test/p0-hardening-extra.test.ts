@@ -25,7 +25,16 @@ vi.mock("@/lib/storage.functions", () => ({
   createSignedUploadUrl: stalledSignedUrl,
 }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, storage: { from: () => ({ upload: vi.fn(), getPublicUrl: () => ({ data: { publicUrl: "" } }) }) } },
+  supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+    storage: {
+      from: () => ({ upload: vi.fn(), getPublicUrl: () => ({ data: { publicUrl: "" } }) }),
+    },
+  },
 }));
 
 beforeEach(() => {
@@ -57,9 +66,9 @@ describe("P0/7.1 media upload stalls past 60s", () => {
     // 3 attempts × (60s timeout + backoff 400ms, then 1200ms)
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000); // attempt 1
-      await vi.advanceTimersByTimeAsync(400);    // backoff
+      await vi.advanceTimersByTimeAsync(400); // backoff
       await vi.advanceTimersByTimeAsync(60_000); // attempt 2
-      await vi.advanceTimersByTimeAsync(1200);   // backoff
+      await vi.advanceTimersByTimeAsync(1200); // backoff
       await vi.advanceTimersByTimeAsync(60_000); // attempt 3
     });
     // settle microtasks for the dynamic import of error-reporter
@@ -71,9 +80,7 @@ describe("P0/7.1 media upload stalls past 60s", () => {
     expect(result.current.status).toBe("error");
     expect(result.current.error).toMatch(/timed out|Upload/i);
     expect(rejected).toBeInstanceOf(Error);
-    expect(reportMock).toHaveBeenCalledWith(
-      expect.objectContaining({ source: "media-upload" }),
-    );
+    expect(reportMock).toHaveBeenCalledWith(expect.objectContaining({ source: "media-upload" }));
     // reset() restores idle so the "tap to retry" UI is reachable
     act(() => result.current.reset());
     expect(result.current.status).toBe("idle");
@@ -127,9 +134,7 @@ describe("admin functions: no bare console.* (use reportServerError)", () => {
     for (const f of files) {
       const src = readFileSync(join(dir, f), "utf8");
       // Strip line comments + block comments so doc references don't trip us.
-      const stripped = src
-        .replace(/\/\*[\s\S]*?\*\//g, "")
-        .replace(/^\s*\/\/.*$/gm, "");
+      const stripped = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
       if (/\bconsole\.(log|warn|error|info|debug)\s*\(/.test(stripped)) {
         offenders.push(f);
       }

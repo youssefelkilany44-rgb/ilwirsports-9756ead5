@@ -23,42 +23,54 @@ export function ArenaOfflineReadiness({ compact = false }: { compact?: boolean }
     let cancelled = false;
     void (async () => {
       // Fire-and-forget register — safe: refused in dev/preview/iframe.
-      try { await registerArenaSw(); } catch { /* noop */ }
+      try {
+        await registerArenaSw();
+      } catch {
+        /* noop */
+      }
       const p = await probeArenaOfflineReadiness();
       if (cancelled) return;
       if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
         setState("unsupported");
-        setDetail("This browser can't cache the arena for cold-offline use. It will still run fully once open.");
+        setDetail(
+          "This browser can't cache the arena for cold-offline use. It will still run fully once open.",
+        );
         return;
       }
       if (p.swActive && p.precached) {
         setState("ready");
-        setDetail("Arena is cached. It will open with no internet. Live sync to other devices still needs a connection.");
+        setDetail(
+          "Arena is cached. It will open with no internet. Live sync to other devices still needs a connection.",
+        );
       } else {
         setState("priming");
-        setDetail("Caching the arena for offline use. Come back once and it'll open without internet next time.");
+        setDetail(
+          "Caching the arena for offline use. Come back once and it'll open without internet next time.",
+        );
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const label =
-    state === "ready" ? "Offline-ready" :
-    state === "priming" ? "Priming offline" :
-    state === "unsupported" ? "Runtime-only" :
-    "Checking…";
+    state === "ready"
+      ? "Offline-ready"
+      : state === "priming"
+        ? "Priming offline"
+        : state === "unsupported"
+          ? "Runtime-only"
+          : "Checking…";
 
   const cls =
     state === "ready"
       ? "bg-emerald-500/15 text-emerald-200 ring-emerald-400/40"
       : state === "unsupported"
-      ? "bg-white/10 text-white/70 ring-white/20"
-      : "bg-sky-500/15 text-sky-200 ring-sky-400/40";
+        ? "bg-white/10 text-white/70 ring-white/20"
+        : "bg-sky-500/15 text-sky-200 ring-sky-400/40";
 
-  const Icon =
-    state === "ready" ? CloudCheck :
-    state === "unsupported" ? CloudOff :
-    CloudCog;
+  const Icon = state === "ready" ? CloudCheck : state === "unsupported" ? CloudOff : CloudCog;
 
   return (
     <span

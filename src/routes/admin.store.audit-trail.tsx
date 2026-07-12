@@ -52,10 +52,10 @@ function AuditTrailPage() {
       r.entity_id ?? "",
       r.actor ?? "system",
     ]);
-    downloadCSV(
-      `product-audit-trail-${new Date().toISOString().slice(0, 10)}.csv`,
-      [header, ...body],
-    );
+    downloadCSV(`product-audit-trail-${new Date().toISOString().slice(0, 10)}.csv`, [
+      header,
+      ...body,
+    ]);
     toast.success(`Exported ${rows.length} audit row(s).`);
   };
 
@@ -149,7 +149,9 @@ function AuditTrailPage() {
                   <td className="px-4 py-3 text-emerald-50/90">
                     <div className="truncate">{r.product_title}</div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] text-emerald-200/40">{r.entity_id}</span>
+                      <span className="font-mono text-[10px] text-emerald-200/40">
+                        {r.entity_id}
+                      </span>
                       {r.entity_id && (
                         <Link
                           to="/admin/store/audit-events/$productId"

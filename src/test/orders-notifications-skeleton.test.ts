@@ -24,9 +24,7 @@ describe("orders + notifications loading skeletons", () => {
 
   it.skip("/notifications imports and renders NotificationListSkeleton in the loading branch", () => {
     const src = read("src/routes/notifications.tsx");
-    expect(src).toContain(
-      'from "@/components/notifications/NotificationListSkeleton"',
-    );
+    expect(src).toContain('from "@/components/notifications/NotificationListSkeleton"');
     expect(src).toMatch(/isLoading \? \(\s*<NotificationListSkeleton \/>/);
     expect(src).not.toMatch(/text-center text-sm text-mist">Loading…/);
   });

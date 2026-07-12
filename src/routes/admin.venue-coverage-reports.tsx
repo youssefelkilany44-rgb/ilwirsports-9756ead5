@@ -10,7 +10,14 @@ import {
   type SeedingRunRow,
 } from "@/lib/venues.functions";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { RefreshCw, CalendarClock, ListChecks } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
@@ -54,7 +61,11 @@ function statusClass(s: string) {
 
 function StatusPill({ s }: { s: string }) {
   return (
-    <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-[0.15em] ${statusClass(s)}`}>{s}</span>
+    <span
+      className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-[0.15em] ${statusClass(s)}`}
+    >
+      {s}
+    </span>
   );
 }
 
@@ -68,7 +79,9 @@ function fmt(d: string | null) {
 }
 
 function AdminCoverageReportsPage() {
-  const [statusFilter, setStatusFilter] = useState<"all" | "queued" | "running" | "completed" | "failed">("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "queued" | "running" | "completed" | "failed"
+  >("all");
 
   const reportsFn = useServerFn(listCoverageReportsFn);
   const runsFn = useServerFn(listSeedingRunsFn);
@@ -100,8 +113,15 @@ function AdminCoverageReportsPage() {
       <section>
         <h2 className="mb-2 flex items-center gap-2 font-display text-lg font-semibold">
           <CalendarClock className="h-4 w-4" /> Scheduled reports
-          <Button variant="ghost" size="sm" onClick={() => reportsQ.refetch()} disabled={reportsQ.isFetching}>
-            <RefreshCw className={reportsQ.isFetching ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => reportsQ.refetch()}
+            disabled={reportsQ.isFetching}
+          >
+            <RefreshCw
+              className={reportsQ.isFetching ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"}
+            />
           </Button>
         </h2>
         <div className="overflow-x-auto rounded-2xl border border-white/10">
@@ -120,17 +140,25 @@ function AdminCoverageReportsPage() {
               {(reportsQ.data?.reports ?? []).length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center text-mist">
-                    {reportsQ.isFetching ? "Loading…" : "No coverage reports yet — the daily snapshot runs at 02:00 UTC."}
+                    {reportsQ.isFetching
+                      ? "Loading…"
+                      : "No coverage reports yet — the daily snapshot runs at 02:00 UTC."}
                   </TableCell>
                 </TableRow>
               ) : (
                 (reportsQ.data?.reports ?? []).map((r) => (
                   <TableRow key={r.id} data-testid="coverage-report-row">
                     <TableCell className="capitalize">{r.kind}</TableCell>
-                    <TableCell><StatusPill s={r.status} /></TableCell>
+                    <TableCell>
+                      <StatusPill s={r.status} />
+                    </TableCell>
                     <TableCell className="font-mono">{r.totals?.venues ?? "—"}</TableCell>
-                    <TableCell className="font-mono">{r.totals?.countries_with_zero_coverage ?? "—"}</TableCell>
-                    <TableCell className="font-mono">{r.totals?.cities_with_zero_coverage ?? "—"}</TableCell>
+                    <TableCell className="font-mono">
+                      {r.totals?.countries_with_zero_coverage ?? "—"}
+                    </TableCell>
+                    <TableCell className="font-mono">
+                      {r.totals?.cities_with_zero_coverage ?? "—"}
+                    </TableCell>
                     <TableCell className="text-mist">{fmt(r.generated_at)}</TableCell>
                   </TableRow>
                 ))
@@ -157,8 +185,15 @@ function AdminCoverageReportsPage() {
                 {s}
               </Button>
             ))}
-            <Button variant="ghost" size="sm" onClick={() => runsQ.refetch()} disabled={runsQ.isFetching}>
-              <RefreshCw className={runsQ.isFetching ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => runsQ.refetch()}
+              disabled={runsQ.isFetching}
+            >
+              <RefreshCw
+                className={runsQ.isFetching ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"}
+              />
             </Button>
           </div>
         </div>
@@ -189,13 +224,17 @@ function AdminCoverageReportsPage() {
                     <TableCell>{r.ecosystem ?? "—"}</TableCell>
                     <TableCell className="uppercase">{r.country ?? "—"}</TableCell>
                     <TableCell>{r.sport_slug ?? "—"}</TableCell>
-                    <TableCell><StatusPill s={r.status} /></TableCell>
+                    <TableCell>
+                      <StatusPill s={r.status} />
+                    </TableCell>
                     <TableCell className="text-right font-mono">{r.venues_added}</TableCell>
                     <TableCell className="text-mist">{fmt(r.queued_at)}</TableCell>
                     <TableCell className="text-mist">{fmt(r.finished_at)}</TableCell>
                     <TableCell>
                       {r.report_id ? (
-                        <Link to={"/admin/venue-coverage" as never} className="text-sm underline">View</Link>
+                        <Link to={"/admin/venue-coverage" as never} className="text-sm underline">
+                          View
+                        </Link>
                       ) : (
                         <span className="text-mist">—</span>
                       )}

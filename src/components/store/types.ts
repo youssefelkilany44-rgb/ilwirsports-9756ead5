@@ -35,7 +35,6 @@ export type StorefrontProduct = {
   total_stock?: number | null;
 };
 
-
 export type StorefrontReview = {
   id: string;
   rating: number;

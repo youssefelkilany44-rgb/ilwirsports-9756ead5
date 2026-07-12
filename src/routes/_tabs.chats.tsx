@@ -3,7 +3,19 @@ import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { memo, useEffect, useMemo, useState } from "react";
-import { Search, UserPlus2, Mail, MessageCircle, Lock, Ban, CalendarClock, Radio, Users, Sparkles, MapPin } from "lucide-react";
+import {
+  Search,
+  UserPlus2,
+  Mail,
+  MessageCircle,
+  Lock,
+  Ban,
+  CalendarClock,
+  Radio,
+  Users,
+  Sparkles,
+  MapPin,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { currentUserId } from "@/lib/current-user";
@@ -26,14 +38,24 @@ import { MembershipInlineBanner } from "@/components/membership/MembershipEntry"
 import { SupportPinnedRows } from "@/components/support/SupportPinnedRow";
 import { ErrorState } from "@/components/ui/empty-state";
 
-
-
 export const Route = createFileRoute("/_tabs/chats")({
-  component: () => (<FeatureGate feature="chats"><ChatsPage /></FeatureGate>),
+  component: () => (
+    <FeatureGate feature="chats">
+      <ChatsPage />
+    </FeatureGate>
+  ),
 });
 
 type TopTab = "chats" | "requests";
-type Filter = "all" | "active" | "hosting" | "upcoming" | "ended" | "cancelled" | "blocked" | "history";
+type Filter =
+  | "all"
+  | "active"
+  | "hosting"
+  | "upcoming"
+  | "ended"
+  | "cancelled"
+  | "blocked"
+  | "history";
 
 type ChatRow = {
   id: string;
@@ -56,7 +78,6 @@ type ChatRow = {
   /** For direct messages: whether the other user has the ILWIR blue tick. */
   otherVerified?: boolean;
   sortTs?: number;
-
 };
 
 function ChatsPage() {
@@ -72,7 +93,12 @@ function ChatsPage() {
     staleTime: 30_000,
   });
   const requestCount = requestsList?.length ?? 0;
-  const { data: rows = [], isLoading, isError, refetch } = useQuery<ChatRow[]>({
+  const {
+    data: rows = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<ChatRow[]>({
     queryKey: ["chats-overview"],
     queryFn: fetchChats,
     staleTime: 15_000,
@@ -88,32 +114,83 @@ function ChatsPage() {
       const uid = await currentUserId();
       if (!uid || cancelled) return;
       const invalidate = () => qc.invalidateQueries({ queryKey: ["chats-overview"] });
-      cleanup = createSafeChannel(
-        `chats-overview-${uid}`,
-        (ch) =>
-          ch
-            .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_messages" }, invalidate)
-            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dm_messages" }, invalidate)
-            .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_threads" }, invalidate)
-            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dm_threads" }, invalidate)
-            .on("postgres_changes", { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` }, invalidate)
-            .on("postgres_changes", { event: "INSERT", schema: "public", table: "session_chat_messages" }, invalidate)
-            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "session_chat_messages" }, invalidate)
-            .on("postgres_changes", { event: "*", schema: "public", table: "session_chat_reads", filter: `user_id=eq.${uid}` }, invalidate)
-            // Lock / unlock / end / cancellation flips the lifecycle chip and
-            // can move a row between the active / history filters — refresh.
-            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "sessions" }, invalidate)
-            .on(
-              "postgres_changes",
-              { event: "*", schema: "public", table: "friendships", filter: `addressee_id=eq.${uid}` },
-              () => qc.invalidateQueries({ queryKey: ["friend-requests-incoming"] }),
-            ),
+      cleanup = createSafeChannel(`chats-overview-${uid}`, (ch) =>
+        ch
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "dm_messages" },
+            invalidate,
+          )
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "dm_messages" },
+            invalidate,
+          )
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "dm_threads" },
+            invalidate,
+          )
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "dm_threads" },
+            invalidate,
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` },
+            invalidate,
+          )
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "session_chat_messages" },
+            invalidate,
+          )
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "session_chat_messages" },
+            invalidate,
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "session_chat_reads",
+              filter: `user_id=eq.${uid}`,
+            },
+            invalidate,
+          )
+          // Lock / unlock / end / cancellation flips the lifecycle chip and
+          // can move a row between the active / history filters — refresh.
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "sessions" },
+            invalidate,
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "friendships",
+              filter: `addressee_id=eq.${uid}`,
+            },
+            () => qc.invalidateQueries({ queryKey: ["friend-requests-incoming"] }),
+          ),
       );
-      if (cancelled) { try { cleanup?.(); } catch {} cleanup = null; }
+      if (cancelled) {
+        try {
+          cleanup?.();
+        } catch {}
+        cleanup = null;
+      }
     })();
     return () => {
       cancelled = true;
-      try { cleanup?.(); } catch {}
+      try {
+        cleanup?.();
+      } catch {}
     };
   }, [qc]);
 
@@ -127,8 +204,6 @@ function ChatsPage() {
     staleTime: 30_000,
   });
 
-
-
   const filtered = useMemo(() => {
     let r = rows;
     const lc = (x: ChatRow) => x.lifecycle ?? "active";
@@ -138,7 +213,8 @@ function ChatsPage() {
     else if (filter === "ended") r = r.filter((x) => lc(x) === "ended" || lc(x) === "locked");
     else if (filter === "cancelled") r = r.filter((x) => lc(x) === "cancelled");
     else if (filter === "blocked") r = r.filter((x) => lc(x) === "blocked");
-    else if (filter === "history") r = r.filter((x) => ["ended", "cancelled", "locked"].includes(lc(x)));
+    else if (filter === "history")
+      r = r.filter((x) => ["ended", "cancelled", "locked"].includes(lc(x)));
     else r = r.filter((x) => !["ended", "cancelled", "locked"].includes(lc(x)));
     if (q.trim()) {
       const n = q.toLowerCase();
@@ -171,7 +247,9 @@ function ChatsPage() {
                     aria-label={`${requestCount} pending`}
                     className={cn(
                       "ml-2 inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold leading-4",
-                      active ? "bg-onyx/80 text-emerald-glow" : "bg-emerald-glow/20 text-emerald-glow",
+                      active
+                        ? "bg-onyx/80 text-emerald-glow"
+                        : "bg-emerald-glow/20 text-emerald-glow",
                     )}
                   >
                     {requestCount}
@@ -203,7 +281,18 @@ function ChatsPage() {
 
         {tab === "chats" && (
           <div className="mt-4 flex items-center gap-2 overflow-x-auto pb-1 text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {(["all", "active", "hosting", "upcoming", "ended", "cancelled", "blocked", "history"] as Filter[]).map((f) => {
+            {(
+              [
+                "all",
+                "active",
+                "hosting",
+                "upcoming",
+                "ended",
+                "cancelled",
+                "blocked",
+                "history",
+              ] as Filter[]
+            ).map((f) => {
               const active = filter === f;
               return (
                 <button
@@ -211,9 +300,7 @@ function ChatsPage() {
                   onClick={() => setFilter(f)}
                   className={cn(
                     "shrink-0 capitalize transition-colors rounded-full px-3 py-1",
-                    active
-                      ? "bg-white/[0.08] text-pearl font-semibold"
-                      : "text-mist",
+                    active ? "bg-white/[0.08] text-pearl font-semibold" : "text-mist",
                   )}
                 >
                   {f}
@@ -232,7 +319,11 @@ function ChatsPage() {
 
       <main className="mt-4">
         {tab === "requests" ? (
-          requestCount > 0 ? <FriendRequestsCard /> : <RequestsEmpty />
+          requestCount > 0 ? (
+            <FriendRequestsCard />
+          ) : (
+            <RequestsEmpty />
+          )
         ) : (
           <>
             {!searchActive && <SupportPinnedRows />}
@@ -262,44 +353,42 @@ function ChatsPage() {
             ) : filtered.length === 0 && !searchActive ? (
               <ChatsEmpty />
             ) : filtered.length === 0 ? null : (
-
-          <ul className="divide-y divide-white/5">
-            {filtered.map((row) => (
-              <li key={row.id}>
-                {row.kind === "session" ? (
-                  <Link
-                    to="/sessions/$sessionId/chat"
-                    params={{ sessionId: row.refId }}
-                    className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
-                  >
-                    <ChatRowBody row={row} />
-                  </Link>
-                ) : row.kind === "club" ? (
-                  <Link
-                    to="/clubs/$clubId/room"
-                    params={{ clubId: row.refId }}
-                    className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
-                  >
-                    <ChatRowBody row={row} />
-                  </Link>
-                ) : row.kind === "direct" && row.otherUserId ? (
-                  <Link
-                    to="/dm/$userId"
-                    params={{ userId: row.otherUserId }}
-                    state={{ from: "/chats" } as never}
-                    className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
-                  >
-                    <ChatRowBody row={row} />
-                  </Link>
-                ) : null}
-              </li>
-            ))}
+              <ul className="divide-y divide-white/5">
+                {filtered.map((row) => (
+                  <li key={row.id}>
+                    {row.kind === "session" ? (
+                      <Link
+                        to="/sessions/$sessionId/chat"
+                        params={{ sessionId: row.refId }}
+                        className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
+                      >
+                        <ChatRowBody row={row} />
+                      </Link>
+                    ) : row.kind === "club" ? (
+                      <Link
+                        to="/clubs/$clubId/room"
+                        params={{ clubId: row.refId }}
+                        className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
+                      >
+                        <ChatRowBody row={row} />
+                      </Link>
+                    ) : row.kind === "direct" && row.otherUserId ? (
+                      <Link
+                        to="/dm/$userId"
+                        params={{ userId: row.otherUserId }}
+                        state={{ from: "/chats" } as never}
+                        className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
+                      >
+                        <ChatRowBody row={row} />
+                      </Link>
+                    ) : null}
+                  </li>
+                ))}
               </ul>
             )}
           </>
         )}
       </main>
-
     </div>
   );
 }
@@ -338,7 +427,9 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
           />
         </div>
       ) : (
-        <Avatar className={cn("h-12 w-12 border border-white/10", archived && "opacity-60 grayscale")}>
+        <Avatar
+          className={cn("h-12 w-12 border border-white/10", archived && "opacity-60 grayscale")}
+        >
           {row.avatar ? <AvatarImage src={row.avatar} alt={row.title} /> : null}
           <AvatarFallback className="bg-white/[0.06] text-pearl text-sm">
             {initials(row.title)}
@@ -347,9 +438,19 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <h3 className={cn("truncate text-[15px] font-semibold", archived ? "text-mist" : "text-pearl")}>
+          <h3
+            className={cn(
+              "truncate text-[15px] font-semibold",
+              archived ? "text-mist" : "text-pearl",
+            )}
+          >
             {isDm ? (
-              <TierName name={row.title} tier={row.otherTier} fallbackColor={archived ? "text-mist" : "text-pearl"} verified={!!row.otherVerified} />
+              <TierName
+                name={row.title}
+                tier={row.otherTier}
+                fallbackColor={archived ? "text-mist" : "text-pearl"}
+                verified={!!row.otherVerified}
+              />
             ) : (
               row.title
             )}
@@ -367,13 +468,22 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
           )}
           <LifecycleChip lifecycle={lc} />
         </div>
-        <p className={cn("mt-0.5 truncate text-[13px] flex items-center gap-1", archived ? "text-mist/60" : "text-mist")}>
+        <p
+          className={cn(
+            "mt-0.5 truncate text-[13px] flex items-center gap-1",
+            archived ? "text-mist/60" : "text-mist",
+          )}
+        >
           {row.readOnly && <Lock className="h-3 w-3 shrink-0" />}
           <span className="truncate">{row.preview}</span>
         </p>
       </div>
       <div className="flex flex-col items-end gap-1">
-        {row.ts && <span className={cn("text-[11px]", archived ? "text-mist/60" : "text-mist")}>{row.ts}</span>}
+        {row.ts && (
+          <span className={cn("text-[11px]", archived ? "text-mist/60" : "text-mist")}>
+            {row.ts}
+          </span>
+        )}
         {row.unread && !archived ? (
           <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-[var(--emerald-glow)] px-1.5 text-[10px] font-bold text-onyx">
             {row.unread}
@@ -450,9 +560,7 @@ function UniversalSearchResults({
 }) {
   const openPlayer = useOpenPlayer();
   const totalCount =
-    (results?.players.length ?? 0) +
-    (results?.clubs.length ?? 0) +
-    (results?.sessions.length ?? 0);
+    (results?.players.length ?? 0) + (results?.clubs.length ?? 0) + (results?.sessions.length ?? 0);
 
   return (
     <section
@@ -647,13 +755,8 @@ async function fetchChats(): Promise<ChatRow[]> {
     Promise.resolve({ data: [] as any[] }),
   ]);
 
-
-
-
   const sessionMap = new Map<string, ChatRow>();
-  (hosted.data ?? []).forEach((s: any) =>
-    sessionMap.set(s.id, sessionRow(s, true, "joined")),
-  );
+  (hosted.data ?? []).forEach((s: any) => sessionMap.set(s.id, sessionRow(s, true, "joined")));
   (joined.data ?? []).forEach((row: any) => {
     const s = row.sessions;
     if (!s || sessionMap.has(s.id)) return;
@@ -688,7 +791,8 @@ async function fetchChats(): Promise<ChatRow[]> {
           .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle();
-        const cutoff = mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
+        const cutoff =
+          mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
         const { count } = await supabase
           .from("session_chat_messages")
           .select("id", { count: "exact", head: true })
@@ -776,7 +880,8 @@ async function fetchChats(): Promise<ChatRow[]> {
           .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle();
-        const cutoff = mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
+        const cutoff =
+          mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
         const { count } = await supabase
           .from("dm_messages")
           .select("id", { count: "exact", head: true })
@@ -794,18 +899,17 @@ async function fetchChats(): Promise<ChatRow[]> {
       const prof = profById.get(otherId);
       const last = latestBy.get(t.id);
       const ts = last?.created_at ?? t.last_message_at;
-      const previewBody =
-        last?.deleted_at
-          ? "Message deleted"
-          : last?.kind === "image"
-            ? "📷 Photo"
-            : last?.kind === "audio"
-              ? "🎤 Voice message"
-              : last?.kind === "text"
-                ? (last.body ?? "")
-                : last?.kind
-                  ? `[${last.kind}]`
-                  : "Say salaam";
+      const previewBody = last?.deleted_at
+        ? "Message deleted"
+        : last?.kind === "image"
+          ? "📷 Photo"
+          : last?.kind === "audio"
+            ? "🎤 Voice message"
+            : last?.kind === "text"
+              ? (last.body ?? "")
+              : last?.kind
+                ? `[${last.kind}]`
+                : "Say salaam";
       const mine = last && last.sender_id === uid;
       directRows.push({
         id: `direct-${t.id}`,
@@ -832,7 +936,6 @@ async function fetchChats(): Promise<ChatRow[]> {
   return [...directRows, ...sessionRows, ...clubRows];
 }
 
-
 const GRACE_MS = 3 * 60 * 60 * 1000;
 
 function classifyLifecycle(s: any, partStatus: string): NonNullable<ChatRow["lifecycle"]> {
@@ -841,11 +944,7 @@ function classifyLifecycle(s: any, partStatus: string): NonNullable<ChatRow["lif
   if (s.chat_status === "locked") return "locked";
   if (s.chat_status === "ended") return "ended";
   const start = s.start_at ? new Date(s.start_at).getTime() : null;
-  const end = s.end_at
-    ? new Date(s.end_at).getTime()
-    : start
-      ? start + 2 * 60 * 60 * 1000
-      : null;
+  const end = s.end_at ? new Date(s.end_at).getTime() : start ? start + 2 * 60 * 60 * 1000 : null;
   if (end && end + GRACE_MS < Date.now()) return "locked";
   if (s.status === "live") return "active";
   if (start && start > Date.now()) return "upcoming";

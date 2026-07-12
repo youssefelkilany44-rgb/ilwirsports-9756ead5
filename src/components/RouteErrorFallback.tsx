@@ -24,16 +24,24 @@ function redactSensitive<T extends string | null | undefined>(value: T): T {
   if (value == null) return value;
   let out = String(value);
   // JWT-shaped: xxx.yyy.zzz
-  out = out.replace(/\b[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[redacted]");
+  out = out.replace(
+    /\b[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
+    "[redacted]",
+  );
   // bearer/authorization headers
-  out = out.replace(/\b(bearer|token|authorization|apikey|api[-_ ]?key)\s*[:=]\s*[^\s'"`]+/gi, "$1=[redacted]");
+  out = out.replace(
+    /\b(bearer|token|authorization|apikey|api[-_ ]?key)\s*[:=]\s*[^\s'"`]+/gi,
+    "$1=[redacted]",
+  );
   // long opaque tokens (24+ chars, alnum + _-)
   out = out.replace(/\b[A-Za-z0-9_-]{24,}\b/g, "[redacted]");
   // common secret query params
-  out = out.replace(/([?&](?:access_token|refresh_token|api_key|token|key)=)[^&\s]+/gi, "$1[redacted]");
+  out = out.replace(
+    /([?&](?:access_token|refresh_token|api_key|token|key)=)[^&\s]+/gi,
+    "$1[redacted]",
+  );
   return out as T;
 }
-
 
 interface Props {
   source: string;
@@ -142,9 +150,7 @@ export function RouteErrorFallback({
         >
           {title}
         </h1>
-        {description ? (
-          <p className="mt-2 text-sm text-white/60">{description}</p>
-        ) : null}
+        {description ? <p className="mt-2 text-sm text-white/60">{description}</p> : null}
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {renderCta(primary, "primary")}
           {secondary ? renderCta(secondary, "secondary") : null}

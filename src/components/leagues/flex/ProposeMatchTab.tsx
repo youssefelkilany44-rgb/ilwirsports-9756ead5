@@ -19,12 +19,24 @@ import { toast } from "sonner";
 type Player = {
   user_id: string;
   rating: number;
-  profile: { display_name: string | null; avatar_url: string | null; display_tier: string | null } | null;
+  profile: {
+    display_name: string | null;
+    avatar_url: string | null;
+    display_tier: string | null;
+  } | null;
 };
 
 export function ProposeMatchTab({
-  seasonId, divisionId, leagueId, isDoubles,
-}: { seasonId: string | null; divisionId: string | null; leagueId: string; isDoubles: boolean }) {
+  seasonId,
+  divisionId,
+  leagueId,
+  isDoubles,
+}: {
+  seasonId: string | null;
+  divisionId: string | null;
+  leagueId: string;
+  isDoubles: boolean;
+}) {
   const me = useUserId();
   const navigate = useNavigate();
   const proposeFn = useServerFn(proposeFlexMatch);
@@ -53,10 +65,16 @@ export function ProposeMatchTab({
         .select("id, display_name, avatar_url, display_tier")
         .in("id", ids);
       const pm: Record<string, any> = {};
-      (profs ?? []).forEach((p: any) => { pm[p.id] = p; });
+      (profs ?? []).forEach((p: any) => {
+        pm[p.id] = p;
+      });
       return (rows ?? [])
         .filter((r: any) => r.user_id !== me)
-        .map((r: any) => ({ user_id: r.user_id, rating: r.rating ?? 1500, profile: pm[r.user_id] ?? null }));
+        .map((r: any) => ({
+          user_id: r.user_id,
+          rating: r.rating ?? 1500,
+          profile: pm[r.user_id] ?? null,
+        }));
     },
   });
 
@@ -84,7 +102,8 @@ export function ProposeMatchTab({
       const msg = e?.message || "";
       if (msg.includes("anti_grinding_cap_reached")) {
         toast.error("Match cap reached", {
-          description: "You've already played the maximum allowed matches against this opponent this window. Try a different player.",
+          description:
+            "You've already played the maximum allowed matches against this opponent this window. Try a different player.",
         });
       } else if (msg.includes("cannot_play_self")) {
         toast.error("Pick a different player.");
@@ -109,7 +128,9 @@ export function ProposeMatchTab({
   return (
     <div className="px-4 mt-5 space-y-4">
       <p className="text-xs text-muted-foreground leading-relaxed">
-        Challenge another player in your division.{isDoubles && " Doubles partner picker is coming soon — singles works today."} We'll open a DM thread so you can coordinate time and venue.
+        Challenge another player in your division.
+        {isDoubles && " Doubles partner picker is coming soon — singles works today."} We'll open a
+        DM thread so you can coordinate time and venue.
       </p>
 
       <Section title="1. Pick opponent">
@@ -119,10 +140,10 @@ export function ProposeMatchTab({
             <div className="h-10 rounded-xl border border-white/8 bg-white/[0.04] motion-safe:animate-pulse motion-reduce:animate-none" />
             <span className="sr-only">Loading players…</span>
           </div>
-
         ) : players.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground text-center">
-            No other players in your division yet. Invite friends to join — proposals open up as soon as a second player registers.
+            No other players in your division yet. Invite friends to join — proposals open up as
+            soon as a second player registers.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-1.5 max-h-72 overflow-y-auto pr-1">
@@ -149,7 +170,11 @@ export function ProposeMatchTab({
                     subline={`Rating ${Math.round(p.rating)}`}
                     className="flex-1 min-w-0"
                   />
-                  {selected && <span className="text-[10px] uppercase tracking-wider text-primary font-semibold">Picked</span>}
+                  {selected && (
+                    <span className="text-[10px] uppercase tracking-wider text-primary font-semibold">
+                      Picked
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -164,21 +189,27 @@ export function ProposeMatchTab({
           onChange={(e) => setScheduledAt(e.target.value)}
           className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
         />
-        <p className="text-[11px] text-muted-foreground mt-1.5">Optional — you can also agree the time in chat.</p>
+        <p className="text-[11px] text-muted-foreground mt-1.5">
+          Optional — you can also agree the time in chat.
+        </p>
       </Section>
 
       <Section title="3. Deuce format">
         <div className="grid grid-cols-3 gap-1.5">
-          {([
-            ["itf", "ITF Deuce"],
-            ["three_point", "3-point"],
-            ["sudden_death", "Sudden death"],
-          ] as const).map(([k, l]) => (
+          {(
+            [
+              ["itf", "ITF Deuce"],
+              ["three_point", "3-point"],
+              ["sudden_death", "Sudden death"],
+            ] as const
+          ).map(([k, l]) => (
             <button
               key={k}
               onClick={() => setDeuce(k)}
               className={`rounded-xl border px-2 py-2 text-[11px] font-medium ${
-                deuce === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"
+                deuce === k
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border text-muted-foreground"
               }`}
             >
               {l}
@@ -190,7 +221,8 @@ export function ProposeMatchTab({
       <div className="rounded-xl border border-amber-400/30 bg-amber-500/[0.06] p-3 text-[11px] text-amber-200/90 flex gap-2">
         <AlertTriangle className="size-4 shrink-0 mt-0.5" />
         <span>
-          We cap repeat matches against the same opponent to keep the ladder honest. If you've already played them recently this season, propose a different opponent.
+          We cap repeat matches against the same opponent to keep the ladder honest. If you've
+          already played them recently this season, propose a different opponent.
         </span>
       </div>
 
@@ -219,7 +251,9 @@ export function ProposeMatchTab({
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="space-y-2">
-      <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground font-semibold">{title}</div>
+      <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground font-semibold">
+        {title}
+      </div>
       {children}
     </div>
   );

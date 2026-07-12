@@ -2,11 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  getStagingState,
-  rollbackStoreVersion,
-  getVersionDiff,
-} from "@/lib/store-admin.functions";
+import { getStagingState, rollbackStoreVersion, getVersionDiff } from "@/lib/store-admin.functions";
 import { History, Undo2, CheckCircle2, GitCompare, X } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store/versions")({ component: VersionsPage });
@@ -16,7 +12,10 @@ function VersionsPage() {
   const rollback = useServerFn(rollbackStoreVersion);
   const qc = useQueryClient();
 
-  const { data, isLoading } = useQuery({ queryKey: ["staging-state"], queryFn: () => fetchState() });
+  const { data, isLoading } = useQuery({
+    queryKey: ["staging-state"],
+    queryFn: () => fetchState(),
+  });
   const rollbackMut = useMutation({
     mutationFn: (id: string) => rollback({ data: { version_id: id } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["staging-state"] }),
@@ -100,7 +99,13 @@ function VersionsPage() {
         })}
       </div>
 
-      {diffOpen && <DiffModal versionId={diffOpen.id} compareTo={diffOpen.compareTo} onClose={() => setDiffOpen(null)} />}
+      {diffOpen && (
+        <DiffModal
+          versionId={diffOpen.id}
+          compareTo={diffOpen.compareTo}
+          onClose={() => setDiffOpen(null)}
+        />
+      )}
     </div>
   );
 }
@@ -133,12 +138,16 @@ function DiffModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <div className="relative w-full max-w-lg rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
-        <button onClick={onClose} className="absolute right-4 top-4 text-emerald-200/60 hover:text-emerald-100">
+        <button
+          onClick={onClose}
+          className="absolute right-4 top-4 text-emerald-200/60 hover:text-emerald-100"
+        >
           <X className="h-4 w-4" />
         </button>
         <h2 className="font-display text-xl font-bold text-emerald-50">Version diff</h2>
         <p className="mt-1 text-xs text-emerald-200/60">
-          {data?.target?.label ?? "—"} {data?.base ? `vs ${data.base.label}` : "(no previous version)"}
+          {data?.target?.label ?? "—"}{" "}
+          {data?.base ? `vs ${data.base.label}` : "(no previous version)"}
         </p>
 
         {isLoading && <p className="mt-4 text-sm text-emerald-200/50">Loading…</p>}

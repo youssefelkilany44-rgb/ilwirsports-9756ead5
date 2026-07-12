@@ -17,11 +17,7 @@ import {
   clubConsoleReturnTo,
   upgradeCtaAnalyticsPayload,
 } from "@/lib/club-console-helpers";
-import {
-  track,
-  getLastEvent,
-  __resetAnalyticsBufferForTests,
-} from "@/lib/analytics";
+import { track, getLastEvent, __resetAnalyticsBufferForTests } from "@/lib/analytics";
 import { Route as TournamentsNewRoute } from "@/routes/tournaments.new";
 import { Route as LeaguesNewRoute } from "@/routes/leagues.new";
 
@@ -85,8 +81,7 @@ describe("Notifications filter change analytics", () => {
 });
 
 describe("Create tab safeguard: missing/invalid ?clubId=", () => {
-  const run = (route: any, input: Record<string, unknown>) =>
-    route.options.validateSearch(input);
+  const run = (route: any, input: Record<string, unknown>) => route.options.validateSearch(input);
 
   it.each([
     ["tournaments.new", TournamentsNewRoute],

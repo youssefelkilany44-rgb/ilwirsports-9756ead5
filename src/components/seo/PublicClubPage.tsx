@@ -37,7 +37,11 @@ function fmtPrice(cents: number, currency: string) {
 }
 
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString("en-MY", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
 }
 
 export function PublicClubPage({ club, sessions, tournaments }: Props) {
@@ -49,7 +53,11 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
       {club.banner_url ? (
         <div className="relative h-56 w-full overflow-hidden md:h-72">
-          <img src={club.banner_url} alt={`${club.name} banner`} className="h-full w-full object-cover" />
+          <img
+            src={club.banner_url}
+            alt={`${club.name} banner`}
+            className="h-full w-full object-cover"
+          />
           <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-background/60 to-background" />
         </div>
       ) : (
@@ -71,7 +79,9 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
             <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">
               {club.sport ? `${club.sport} · ` : ""}CLUB
             </p>
-            <h1 className="mt-1 truncate font-display text-3xl font-bold leading-tight md:text-4xl">{club.name}</h1>
+            <h1 className="mt-1 truncate font-display text-3xl font-bold leading-tight md:text-4xl">
+              {club.name}
+            </h1>
             <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-mist">
               {String(club.member_count).padStart(3, "0")} members
               {cityLabel ? ` · ${cityLabel}` : ""}
@@ -103,7 +113,10 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
         {club.tags?.length > 0 && (
           <ul className="mt-6 flex flex-wrap gap-2">
             {club.tags.map((t) => (
-              <li key={t} className="rounded-full border border-gold/20 bg-card/40 px-3 py-1 text-[11px] text-mist backdrop-blur-md">
+              <li
+                key={t}
+                className="rounded-full border border-gold/20 bg-card/40 px-3 py-1 text-[11px] text-mist backdrop-blur-md"
+              >
                 {t}
               </li>
             ))}
@@ -150,10 +163,14 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="truncate text-sm font-semibold text-pearl">{t.name}</span>
                       {t.starts_at && (
-                        <span className="shrink-0 text-[11px] uppercase tracking-wider text-gold">{fmtDate(t.starts_at)}</span>
+                        <span className="shrink-0 text-[11px] uppercase tracking-wider text-gold">
+                          {fmtDate(t.starts_at)}
+                        </span>
                       )}
                     </div>
-                    <p className="mt-1 text-[12px] text-mist">{t.format.replace(/_/g, " ")} · up to {t.max_teams} teams</p>
+                    <p className="mt-1 text-[12px] text-mist">
+                      {t.format.replace(/_/g, " ")} · up to {t.max_teams} teams
+                    </p>
                   </Link>
                 </li>
               ))}
@@ -187,21 +204,33 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
 
         <RelatedContent type="club" id={club.slug} title="More on ILWIR" />
 
-        {("updated_at" in club) && (club as { updated_at?: string }).updated_at && (
+        {"updated_at" in club && (club as { updated_at?: string }).updated_at && (
           <div className="mt-6 text-center">
             <UpdatedBadge date={(club as { updated_at?: string }).updated_at!} />
           </div>
         )}
 
-
-
-
         <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">
-          <h2 className="font-display text-2xl font-bold">Join {club.name} on {APP_BRAND}</h2>
-          <p className="mt-2 text-sm text-mist">Private chapter. Founder-led. Entry is by invitation or quiet apply.</p>
+          <h2 className="font-display text-2xl font-bold">
+            Join {club.name} on {APP_BRAND}
+          </h2>
+          <p className="mt-2 text-sm text-mist">
+            Private chapter. Founder-led. Entry is by invitation or quiet apply.
+          </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <Link to="/clubs/$clubId" params={{ clubId: club.id }} className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90">Apply</Link>
-            <a href="/login" className="inline-flex items-center justify-center rounded-2xl border border-gold/30 bg-background/30 px-5 py-3 text-sm font-semibold text-pearl transition hover:bg-card/60">Create free account</a>
+            <Link
+              to="/clubs/$clubId"
+              params={{ clubId: club.id }}
+              className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90"
+            >
+              Apply
+            </Link>
+            <a
+              href="/login"
+              className="inline-flex items-center justify-center rounded-2xl border border-gold/30 bg-background/30 px-5 py-3 text-sm font-semibold text-pearl transition hover:bg-card/60"
+            >
+              Create free account
+            </a>
           </div>
         </section>
       </main>

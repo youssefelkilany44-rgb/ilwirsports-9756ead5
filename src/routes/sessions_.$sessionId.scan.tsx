@@ -17,10 +17,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
-import {
-  scanAttendance,
-  lookupParticipantForScan,
-} from "@/lib/attendance.functions";
+import { scanAttendance, lookupParticipantForScan } from "@/lib/attendance.functions";
 import { XpCelebration } from "@/components/sessions/XpCelebration";
 import { BackButton } from "@/components/navigation/BackButton";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
@@ -84,8 +81,7 @@ function classifyError(msg: string): { reason: ScanReason; copy: string } {
       reason: "wrong_session",
       copy: "This QR belongs to another session.",
     };
-  if (m.includes("not the host"))
-    return { reason: "not_host", copy: "Only the host can scan." };
+  if (m.includes("not the host")) return { reason: "not_host", copy: "Only the host can scan." };
   if (m.includes("participant not found"))
     return {
       reason: "not_found",
@@ -129,9 +125,7 @@ function classifyCameraError(err: any): {
   }
   return {
     reason: "camera_unavailable",
-    copy:
-      err?.message ??
-      "Could not start camera. Use manual entry below to mark attendance.",
+    copy: err?.message ?? "Could not start camera. Use manual entry below to mark attendance.",
   };
 }
 
@@ -270,12 +264,7 @@ function ScannerPage() {
         data.status === "completed" ||
         (data.end_at && new Date(data.end_at).getTime() < Date.now());
       setSessionState({
-        status:
-          data.status === "cancelled"
-            ? "cancelled"
-            : ended
-              ? "ended"
-              : "active",
+        status: data.status === "cancelled" ? "cancelled" : ended ? "ended" : "active",
         title: data.title ?? undefined,
       });
     })();
@@ -284,8 +273,7 @@ function ScannerPage() {
     };
   }, [sessionId]);
 
-  const scanLocked =
-    sessionState.status === "cancelled" || sessionState.status === "ended";
+  const scanLocked = sessionState.status === "cancelled" || sessionState.status === "ended";
 
   function pushEntry(entry: Omit<ScanEntry, "id" | "at">) {
     idCounter.current += 1;
@@ -309,10 +297,7 @@ function ScannerPage() {
           ? "Session is cancelled — scanning disabled."
           : "Session has ended — scanning closed.";
       pushEntry({
-        reason:
-          sessionState.status === "cancelled"
-            ? "session_cancelled"
-            : "session_ended",
+        reason: sessionState.status === "cancelled" ? "session_cancelled" : "session_ended",
         name: copy,
       });
       toast.error(copy);
@@ -336,10 +321,8 @@ function ScannerPage() {
       pushEntry({ reason, name: copy, message: e?.message });
       toast.error(copy);
       // If server reports lifecycle change mid-scan, reflect it in UI state.
-      if (reason === "session_cancelled")
-        setSessionState((s) => ({ ...s, status: "cancelled" }));
-      if (reason === "session_ended")
-        setSessionState((s) => ({ ...s, status: "ended" }));
+      if (reason === "session_cancelled") setSessionState((s) => ({ ...s, status: "cancelled" }));
+      if (reason === "session_ended") setSessionState((s) => ({ ...s, status: "ended" }));
     }
   }
 
@@ -351,10 +334,7 @@ function ScannerPage() {
           ? "Session is cancelled — scanning disabled."
           : "Session has ended — scanning closed.";
       setError({
-        reason:
-          sessionState.status === "cancelled"
-            ? "session_cancelled"
-            : "session_ended",
+        reason: sessionState.status === "cancelled" ? "session_cancelled" : "session_ended",
         copy,
       });
       return;
@@ -377,7 +357,6 @@ function ScannerPage() {
       setManualOpen(true);
     }
   }
-
 
   async function stop() {
     try {
@@ -450,275 +429,257 @@ function ScannerPage() {
     return () => {
       stop();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <>
-    <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/scan" />
-    <div className="min-h-screen bg-onyx pb-10">
-      <XpCelebration
-        open={!!celebrate}
-        rewards={
-          celebrate
-            ? [
-                `${celebrate.name} earned +120 XP`,
-                "Squad attendance trust +1",
-                "Host streak protected",
-              ]
-            : []
-        }
-        onDone={() => setCelebrate(null)}
-      />
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
-        <BackButton fallbackTo={`/sessions/${sessionId}/host`} />
-        <div className="flex-1">
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-            Attendance scanner
-          </p>
-          <h1 className="font-display text-base font-bold text-pearl">
-            Welcome the squad
-          </h1>
-        </div>
-      </header>
-
-      <div className="px-5 pt-6">
-        <div className="relative mx-auto aspect-square w-full max-w-sm overflow-hidden rounded-3xl border border-emerald-core/30 bg-black shadow-elegant">
-          <div
-            id={containerId}
-            className="absolute inset-0 [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
-          />
-          {!scanning && (
-            <div className="absolute inset-0 grid place-items-center text-mist">
-              <div className="text-center">
-                <Camera className="mx-auto h-10 w-10 text-emerald-glow" />
-                <p className="mt-3 text-xs uppercase tracking-[0.22em]">
-                  Camera idle
-                </p>
-              </div>
-            </div>
-          )}
-          {scanning && (
-            <>
-              <div className="pointer-events-none absolute inset-8 rounded-2xl border-2 border-emerald-glow/70 [box-shadow:0_0_30px_oklch(0.78_0.16_160_/_0.5)_inset]" />
-              <motion.div
-                className="pointer-events-none absolute inset-x-8 h-[2px]"
-                style={{
-                  background:
-                    "linear-gradient(90deg, transparent, oklch(0.78 0.16 160), transparent)",
-                  boxShadow: "0 0 16px oklch(0.78 0.16 160)",
-                }}
-                animate={{ top: ["12%", "82%", "12%"] }}
-                transition={{
-                  duration: 2.4,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-              />
-            </>
-          )}
-        </div>
-
-        {scanLocked && (
-          <div
-            className={`mt-4 flex items-start gap-2 rounded-2xl border p-3 text-[12px] ${
-              sessionState.status === "cancelled"
-                ? "border-destructive/40 bg-destructive/10 text-destructive"
-                : "border-destructive/40 bg-destructive/10 text-destructive"
-            }`}
-            role="alert"
-          >
-            {sessionState.status === "cancelled" ? (
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-            ) : (
-              <Clock className="mt-0.5 h-4 w-4 shrink-0" />
-            )}
-            <div>
-              <p className="font-bold uppercase tracking-[0.18em] text-[10px]">
-                {sessionState.status === "cancelled"
-                  ? "Session cancelled"
-                  : "Session ended"}
-              </p>
-              <p className="mt-0.5">
-                Attendance scanning is closed for this session.
-              </p>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-5 flex items-center justify-center gap-3">
-          {!scanning ? (
-            <button
-              onClick={start}
-              disabled={scanLocked}
-              className="flex items-center gap-2 rounded-full bg-gradient-emerald px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Camera className="h-4 w-4" /> Start scanning
-            </button>
-          ) : (
-            <button
-              onClick={stop}
-              className="rounded-full border border-border bg-card px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist"
-            >
-              Stop
-            </button>
-          )}
-          <button
-            onClick={() => setManualOpen((v) => !v)}
-            aria-pressed={manualOpen}
-            disabled={scanLocked}
-            className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <Keyboard className="h-4 w-4" />
-            Manual
-          </button>
-        </div>
-
-        {error && (
-          <div
-            className={`mt-4 flex items-start gap-2 rounded-2xl border p-3 text-[12px] ${
-              error.reason === "permission_denied"
-                ? "border-destructive/40 bg-destructive/10 text-destructive"
-                : error.reason === "camera_unavailable"
-                  ? "border-border bg-card text-mist"
-                  : "border-destructive/40 bg-destructive/10 text-destructive"
-            }`}
-            role="alert"
-          >
-            {error.reason === "permission_denied" ? (
-              <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-            ) : error.reason === "camera_unavailable" ? (
-              <Camera className="mt-0.5 h-4 w-4 shrink-0" />
-            ) : (
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            )}
-            <div>
-              <p className="font-bold uppercase tracking-[0.18em] text-[10px]">
-                {error.reason === "permission_denied"
-                  ? "Camera permission denied"
-                  : error.reason === "camera_unavailable"
-                    ? "Camera unavailable"
-                    : "Scanner error"}
-              </p>
-              <p className="mt-0.5">{error.copy}</p>
-            </div>
-          </div>
-        )}
-
-
-        <AnimatePresence initial={false}>
-          {manualOpen && (
-            <motion.form
-              onSubmit={submitManual}
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="mt-4 overflow-hidden rounded-2xl border border-border bg-card p-3"
-            >
-              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                Manual entry — paste participant ID or QR payload
-              </p>
-              <div className="mt-2 flex gap-2">
-                <input
-                  value={manualValue}
-                  onChange={(e) => setManualValue(e.target.value)}
-                  placeholder="ilwir://attend/… or participant UUID"
-                  className="flex-1 rounded-xl border border-border bg-black/40 px-3 py-2 text-[12px] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={
-                    preview.state === "loading" ||
-                    (preview.state === "ready" &&
-                      preview.result?.ok === false)
-                  }
-                  className="rounded-xl bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-40"
-                >
-                  Mark
-                </button>
-              </div>
-              {preview.state !== "idle" && (
-                <ManualPreview state={preview.state} result={preview.result} />
-              )}
-            </motion.form>
-          )}
-        </AnimatePresence>
-
-        {history.length > 0 && (
-          <div className="mt-6">
-            <p className="px-1 text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
-              Last {history.length} scan{history.length === 1 ? "" : "s"}
+      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/scan" />
+      <div className="min-h-screen bg-onyx pb-10">
+        <XpCelebration
+          open={!!celebrate}
+          rewards={
+            celebrate
+              ? [
+                  `${celebrate.name} earned +120 XP`,
+                  "Squad attendance trust +1",
+                  "Host streak protected",
+                ]
+              : []
+          }
+          onDone={() => setCelebrate(null)}
+        />
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
+          <BackButton fallbackTo={`/sessions/${sessionId}/host`} />
+          <div className="flex-1">
+            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+              Attendance scanner
             </p>
-            <ul className="mt-2 space-y-2">
-              <AnimatePresence initial={false}>
-                {history.map((entry) => {
-                  const s = reasonStyle(entry.reason);
-                  const Icon = s.icon;
-                  const positive =
-                    entry.reason === "ok" || entry.reason === "already";
-                  return (
-                    <motion.li
-                      key={entry.id}
-                      layout
-                      initial={{ opacity: 0, y: 14, scale: 0.96 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      className={`flex items-center gap-3 rounded-2xl border bg-gradient-onyx p-3 ${s.ring}`}
-                    >
-                      <div
-                        className={`grid h-10 w-10 place-items-center rounded-full ${s.chipBg} ${s.accent}`}
-                      >
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className={`text-[10px] font-bold uppercase tracking-[0.22em] ${s.accent}`}
-                        >
-                          {entry.reason === "ok"
-                            ? "Attendance confirmed"
-                            : entry.reason === "already"
-                              ? "Already checked in"
-                              : entry.reason === "not_unlocked"
-                                ? "Not unlocked yet"
-                                : entry.reason === "wrong_session"
-                                  ? "Wrong session"
-                                  : entry.reason === "not_host"
-                                    ? "Host only"
-                                    : entry.reason === "not_found"
-                                      ? "Not on roster"
-                                      : entry.reason === "invalid_qr"
-                                        ? "Invalid QR"
-                                        : "Scan failed"}
-                        </p>
-                        <p className="truncate font-display text-sm font-bold text-pearl">
-                          {entry.name}
-                        </p>
-                      </div>
-                      {positive && entry.reason === "ok" && (
-                        <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
-                          +120 XP
-                        </p>
-                      )}
-                    </motion.li>
-                  );
-                })}
-              </AnimatePresence>
-            </ul>
+            <h1 className="font-display text-base font-bold text-pearl">Welcome the squad</h1>
           </div>
-        )}
+        </header>
+
+        <div className="px-5 pt-6">
+          <div className="relative mx-auto aspect-square w-full max-w-sm overflow-hidden rounded-3xl border border-emerald-core/30 bg-black shadow-elegant">
+            <div
+              id={containerId}
+              className="absolute inset-0 [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
+            />
+            {!scanning && (
+              <div className="absolute inset-0 grid place-items-center text-mist">
+                <div className="text-center">
+                  <Camera className="mx-auto h-10 w-10 text-emerald-glow" />
+                  <p className="mt-3 text-xs uppercase tracking-[0.22em]">Camera idle</p>
+                </div>
+              </div>
+            )}
+            {scanning && (
+              <>
+                <div className="pointer-events-none absolute inset-8 rounded-2xl border-2 border-emerald-glow/70 [box-shadow:0_0_30px_oklch(0.78_0.16_160_/_0.5)_inset]" />
+                <motion.div
+                  className="pointer-events-none absolute inset-x-8 h-[2px]"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, transparent, oklch(0.78 0.16 160), transparent)",
+                    boxShadow: "0 0 16px oklch(0.78 0.16 160)",
+                  }}
+                  animate={{ top: ["12%", "82%", "12%"] }}
+                  transition={{
+                    duration: 2.4,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                />
+              </>
+            )}
+          </div>
+
+          {scanLocked && (
+            <div
+              className={`mt-4 flex items-start gap-2 rounded-2xl border p-3 text-[12px] ${
+                sessionState.status === "cancelled"
+                  ? "border-destructive/40 bg-destructive/10 text-destructive"
+                  : "border-destructive/40 bg-destructive/10 text-destructive"
+              }`}
+              role="alert"
+            >
+              {sessionState.status === "cancelled" ? (
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <Clock className="mt-0.5 h-4 w-4 shrink-0" />
+              )}
+              <div>
+                <p className="font-bold uppercase tracking-[0.18em] text-[10px]">
+                  {sessionState.status === "cancelled" ? "Session cancelled" : "Session ended"}
+                </p>
+                <p className="mt-0.5">Attendance scanning is closed for this session.</p>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-5 flex items-center justify-center gap-3">
+            {!scanning ? (
+              <button
+                onClick={start}
+                disabled={scanLocked}
+                className="flex items-center gap-2 rounded-full bg-gradient-emerald px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Camera className="h-4 w-4" /> Start scanning
+              </button>
+            ) : (
+              <button
+                onClick={stop}
+                className="rounded-full border border-border bg-card px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist"
+              >
+                Stop
+              </button>
+            )}
+            <button
+              onClick={() => setManualOpen((v) => !v)}
+              aria-pressed={manualOpen}
+              disabled={scanLocked}
+              className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Keyboard className="h-4 w-4" />
+              Manual
+            </button>
+          </div>
+
+          {error && (
+            <div
+              className={`mt-4 flex items-start gap-2 rounded-2xl border p-3 text-[12px] ${
+                error.reason === "permission_denied"
+                  ? "border-destructive/40 bg-destructive/10 text-destructive"
+                  : error.reason === "camera_unavailable"
+                    ? "border-border bg-card text-mist"
+                    : "border-destructive/40 bg-destructive/10 text-destructive"
+              }`}
+              role="alert"
+            >
+              {error.reason === "permission_denied" ? (
+                <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : error.reason === "camera_unavailable" ? (
+                <Camera className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              )}
+              <div>
+                <p className="font-bold uppercase tracking-[0.18em] text-[10px]">
+                  {error.reason === "permission_denied"
+                    ? "Camera permission denied"
+                    : error.reason === "camera_unavailable"
+                      ? "Camera unavailable"
+                      : "Scanner error"}
+                </p>
+                <p className="mt-0.5">{error.copy}</p>
+              </div>
+            </div>
+          )}
+
+          <AnimatePresence initial={false}>
+            {manualOpen && (
+              <motion.form
+                onSubmit={submitManual}
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="mt-4 overflow-hidden rounded-2xl border border-border bg-card p-3"
+              >
+                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+                  Manual entry — paste participant ID or QR payload
+                </p>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    value={manualValue}
+                    onChange={(e) => setManualValue(e.target.value)}
+                    placeholder="ilwir://attend/… or participant UUID"
+                    className="flex-1 rounded-xl border border-border bg-black/40 px-3 py-2 text-[12px] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={
+                      preview.state === "loading" ||
+                      (preview.state === "ready" && preview.result?.ok === false)
+                    }
+                    className="rounded-xl bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-40"
+                  >
+                    Mark
+                  </button>
+                </div>
+                {preview.state !== "idle" && (
+                  <ManualPreview state={preview.state} result={preview.result} />
+                )}
+              </motion.form>
+            )}
+          </AnimatePresence>
+
+          {history.length > 0 && (
+            <div className="mt-6">
+              <p className="px-1 text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
+                Last {history.length} scan{history.length === 1 ? "" : "s"}
+              </p>
+              <ul className="mt-2 space-y-2">
+                <AnimatePresence initial={false}>
+                  {history.map((entry) => {
+                    const s = reasonStyle(entry.reason);
+                    const Icon = s.icon;
+                    const positive = entry.reason === "ok" || entry.reason === "already";
+                    return (
+                      <motion.li
+                        key={entry.id}
+                        layout
+                        initial={{ opacity: 0, y: 14, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        className={`flex items-center gap-3 rounded-2xl border bg-gradient-onyx p-3 ${s.ring}`}
+                      >
+                        <div
+                          className={`grid h-10 w-10 place-items-center rounded-full ${s.chipBg} ${s.accent}`}
+                        >
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`text-[10px] font-bold uppercase tracking-[0.22em] ${s.accent}`}
+                          >
+                            {entry.reason === "ok"
+                              ? "Attendance confirmed"
+                              : entry.reason === "already"
+                                ? "Already checked in"
+                                : entry.reason === "not_unlocked"
+                                  ? "Not unlocked yet"
+                                  : entry.reason === "wrong_session"
+                                    ? "Wrong session"
+                                    : entry.reason === "not_host"
+                                      ? "Host only"
+                                      : entry.reason === "not_found"
+                                        ? "Not on roster"
+                                        : entry.reason === "invalid_qr"
+                                          ? "Invalid QR"
+                                          : "Scan failed"}
+                          </p>
+                          <p className="truncate font-display text-sm font-bold text-pearl">
+                            {entry.name}
+                          </p>
+                        </div>
+                        {positive && entry.reason === "ok" && (
+                          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+                            +120 XP
+                          </p>
+                        )}
+                      </motion.li>
+                    );
+                  })}
+                </AnimatePresence>
+              </ul>
+            </div>
+          )}
+        </div>
       </div>
-    </div>
     </>
   );
 }
 
-function ManualPreview({
-  state,
-  result,
-}: {
-  state: "loading" | "ready";
-  result?: any;
-}) {
+function ManualPreview({ state, result }: { state: "loading" | "ready"; result?: any }) {
   if (state === "loading") {
     return (
       <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-black/30 p-2.5 text-[11px] text-mist">
@@ -734,18 +695,12 @@ function ManualPreview({
   const profile = result.participant?.profiles ?? null;
   const positive = result.ok === true && reason === "ok";
   return (
-    <div
-      className={`mt-3 flex items-center gap-3 rounded-xl border bg-black/30 p-2.5 ${s.ring}`}
-    >
-      <div
-        className={`grid h-9 w-9 place-items-center rounded-full ${s.chipBg} ${s.accent}`}
-      >
+    <div className={`mt-3 flex items-center gap-3 rounded-xl border bg-black/30 p-2.5 ${s.ring}`}>
+      <div className={`grid h-9 w-9 place-items-center rounded-full ${s.chipBg} ${s.accent}`}>
         <Icon className="h-4 w-4" />
       </div>
       <div className="min-w-0 flex-1">
-        <p
-          className={`text-[10px] font-bold uppercase tracking-[0.22em] ${s.accent}`}
-        >
+        <p className={`text-[10px] font-bold uppercase tracking-[0.22em] ${s.accent}`}>
           {reason === "ok"
             ? "Ready to mark attended"
             : reason === "already"
@@ -763,10 +718,7 @@ function ManualPreview({
                         : "Unavailable"}
         </p>
         <p className="truncate font-display text-sm font-bold text-pearl">
-          {profile?.display_name ??
-            profile?.username ??
-            result.message ??
-            "—"}
+          {profile?.display_name ?? profile?.username ?? result.message ?? "—"}
         </p>
       </div>
       {positive && (

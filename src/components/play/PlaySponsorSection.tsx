@@ -22,10 +22,7 @@ import {
   getPlayPageConfig,
   type PlayPageSponsor,
 } from "@/lib/play-page.functions";
-import {
-  parsePlayPageConfig,
-  filterAndSortPlaySponsors,
-} from "@/lib/play-page-helpers";
+import { parsePlayPageConfig, filterAndSortPlaySponsors } from "@/lib/play-page-helpers";
 
 /** Swallow render errors from a sponsor block so /play never blanks out. */
 class SafeBlock extends Component<{ children: ReactNode; name: string }, { failed: boolean }> {
@@ -34,7 +31,6 @@ class SafeBlock extends Component<{ children: ReactNode; name: string }, { faile
     return { failed: true };
   }
   componentDidCatch(err: unknown) {
-    // eslint-disable-next-line no-console
     console.warn("[PlaySponsorSection] block render failed", this.props.name, err);
   }
   render() {
@@ -60,7 +56,15 @@ function toSponsorDTO(s: PlayPageSponsor): SponsorDTO {
 /** Skeleton matching the AdSlot / AdsterraNativeBanner premium card footprint. */
 function AdBlockSkeleton() {
   return (
-    <div style={{ padding: "20px 24px", width: "100%", boxSizing: "border-box", display: "flex", justifyContent: "center" }}>
+    <div
+      style={{
+        padding: "20px 24px",
+        width: "100%",
+        boxSizing: "border-box",
+        display: "flex",
+        justifyContent: "center",
+      }}
+    >
       <div
         aria-hidden
         className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02]"
@@ -124,9 +128,7 @@ export function PlaySponsorSection() {
     retry: 1,
   });
 
-  const sponsors = filterAndSortPlaySponsors(
-    Array.isArray(sponsorsQ.data) ? sponsorsQ.data : [],
-  );
+  const sponsors = filterAndSortPlaySponsors(Array.isArray(sponsorsQ.data) ? sponsorsQ.data : []);
   const cfg = parsePlayPageConfig(configQ.data ?? undefined);
 
   const rawConfig = (configQ.data ?? {}) as Record<string, unknown>;

@@ -35,8 +35,10 @@ function CampaignStatusPage() {
   });
 
   const buckets = useMemo(() => {
-    const map: Record<Status, typeof data extends infer T ? Extract<T, unknown[]> : never> =
-      Object.fromEntries(STATUSES.map((s) => [s, [] as unknown[]])) as never;
+    const map: Record<
+      Status,
+      typeof data extends infer T ? Extract<T, unknown[]> : never
+    > = Object.fromEntries(STATUSES.map((s) => [s, [] as unknown[]])) as never;
     (data ?? []).forEach((row: any) => {
       const s = (STATUSES as readonly string[]).includes(row.status) ? row.status : "draft";
       (map as any)[s].push(row);
@@ -118,7 +120,9 @@ function CampaignStatusPage() {
                         <tr key={row.id} className="border-t">
                           <td className="px-3 py-2 font-medium">{row.title}</td>
                           <td className="px-3 py-2">{row.category ?? "—"}</td>
-                          <td className="px-3 py-2 text-muted-foreground">{fmt(row.scheduled_at)}</td>
+                          <td className="px-3 py-2 text-muted-foreground">
+                            {fmt(row.scheduled_at)}
+                          </td>
                           <td className="px-3 py-2 text-muted-foreground">{fmt(row.created_at)}</td>
                           <td className="px-3 py-2 text-muted-foreground">{fmt(row.updated_at)}</td>
                         </tr>

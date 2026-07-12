@@ -54,18 +54,14 @@ export const evaluateVerificationAlerts = createServerFn({ method: "POST" })
     });
     if (!isAdmin && !isSuper) throw new Error("Admin only");
 
-    const since = new Date(
-      Date.now() - ALERT_RULES.windowHours * 3600_000,
-    ).toISOString();
+    const since = new Date(Date.now() - ALERT_RULES.windowHours * 3600_000).toISOString();
     const { data: rows } = await supabase.rpc("verification_stats", {
       _since: since,
     });
     const stats: Bucket[] = (rows ?? []) as Bucket[];
 
     const totalOf = (kind: string) =>
-      stats
-        .filter((r) => r.kind === kind)
-        .reduce((acc, r) => acc + Number(r.total), 0);
+      stats.filter((r) => r.kind === kind).reduce((acc, r) => acc + Number(r.total), 0);
 
     const ocrStarted = totalOf("ocr_started");
     const ocrFailed = totalOf("ocr_failed");
@@ -105,16 +101,12 @@ export const evaluateVerificationAlerts = createServerFn({ method: "POST" })
     // Deliver as in-app notifications to all admins, suppressing duplicate
     // alerts during the cooldown window via a check on the recent
     // notifications table (admin client bypasses RLS).
-    const cooldownSince = new Date(
-      Date.now() - ALERT_RULES.cooldownMinutes * 60_000,
-    ).toISOString();
+    const cooldownSince = new Date(Date.now() - ALERT_RULES.cooldownMinutes * 60_000).toISOString();
     const { data: admins } = await supabaseAdmin
       .from("user_roles")
       .select("user_id")
       .in("role", ["admin"]);
-    const adminIds = Array.from(
-      new Set((admins ?? []).map((r: any) => r.user_id as string)),
-    );
+    const adminIds = Array.from(new Set((admins ?? []).map((r: any) => r.user_id as string)));
 
     let delivered = 0;
     for (const t of triggered) {

@@ -12,11 +12,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-export type VerificationTrigger =
-  | "qr_checkin"
-  | "host_confirm"
-  | "first_session"
-  | "manual";
+export type VerificationTrigger = "qr_checkin" | "host_confirm" | "first_session" | "manual";
 
 const Trigger = z.enum(["qr_checkin", "host_confirm", "first_session", "manual"]);
 
@@ -46,9 +42,7 @@ const TRIGGER_COPY: Record<VerificationTrigger, { title: string; body: string }>
  */
 export const maybeAutoVerify = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { trigger: VerificationTrigger }) =>
-    z.object({ trigger: Trigger }).parse(d),
-  )
+  .inputValidator((d: { trigger: VerificationTrigger }) => z.object({ trigger: Trigger }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const { data: prof } = await supabase
@@ -93,8 +87,7 @@ export const getMyVerificationCelebration = createServerFn({ method: "GET" })
       .select("is_verified, verified_trigger, verification_celebrated_at")
       .eq("id", userId)
       .maybeSingle();
-    const shouldCelebrate =
-      !!data?.is_verified && !data?.verification_celebrated_at;
+    const shouldCelebrate = !!data?.is_verified && !data?.verification_celebrated_at;
     return {
       shouldCelebrate,
       trigger: (data?.verified_trigger as VerificationTrigger | null) ?? "manual",

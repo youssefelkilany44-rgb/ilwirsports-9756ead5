@@ -53,7 +53,6 @@ function ClubRoomPage() {
 
   return (
     <div
-
       data-tab-accent="chats"
       data-chat-detached
       className="relative min-h-[100dvh] bg-background"
@@ -65,7 +64,6 @@ function ClubRoomPage() {
         paddingBottom: "var(--composer-clearance)",
       }}
     >
-
       <AmbientGlow />
 
       {/* Banner */}
@@ -116,9 +114,7 @@ function ClubRoomPage() {
             <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-mist">
               ILWIR · Club Room
             </p>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-pearl">
-              {c.name}
-            </h1>
+            <h1 className="font-display text-2xl font-bold tracking-tight text-pearl">{c.name}</h1>
             <p className="mt-1 text-[11px] text-mist">
               {c.member_count ?? 0} members{c.region ? ` · ${c.region}` : ""}
             </p>
@@ -220,7 +216,9 @@ function ClubRoomPage() {
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-[var(--emerald-core)]/40 to-[var(--gold)]/20 glow-emerald-sm">
             <Crown className="h-6 w-6 text-pearl" />
           </div>
-          <h3 className="mt-3 font-display text-lg text-pearl">Realtime club chat is warming up.</h3>
+          <h3 className="mt-3 font-display text-lg text-pearl">
+            Realtime club chat is warming up.
+          </h3>
           <p className="mt-1 text-xs text-mist">
             Drop a message below — your crew will see it the moment they open ILWIR.
           </p>

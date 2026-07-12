@@ -130,11 +130,7 @@ async function computeCanonicalReputationUncached(
       .gte("created_at", since90)
       .order("created_at", { ascending: false })
       .limit(800),
-    supabase
-      .from("xp_events")
-      .select("amount")
-      .eq("user_id", userId)
-      .limit(50000),
+    supabase.from("xp_events").select("amount").eq("user_id", userId).limit(50000),
     supabase
       .from("session_participants")
       .select("status,joined_at,attended_at,session:session_id(start_at)")
@@ -181,7 +177,10 @@ async function computeCanonicalReputationUncached(
   const xp30d = xpEvents
     .filter((e) => new Date(e.created_at).getTime() >= since30Ms)
     .reduce((a, e) => a + (e.amount ?? 0), 0);
-  const xpTotalAllTime = (xpAllRes.data ?? []).reduce((a: number, row: any) => a + (row.amount ?? 0), 0);
+  const xpTotalAllTime = (xpAllRes.data ?? []).reduce(
+    (a: number, row: any) => a + (row.amount ?? 0),
+    0,
+  );
   const { level } = levelFromXp(xpTotalAllTime);
 
   const dayKeys = new Set<string>();
@@ -214,7 +213,9 @@ async function computeCanonicalReputationUncached(
     PAC: clamp(35 + sessions30 * 6),
     STA: clamp(consistency * 0.7 + Math.min(joined60, 20) * 1.5 + 20),
     ENG: clamp(30 + prayers * 2 + planDone * 3 + shares * 2 + (level - 1) * 2),
-    DIS: clamp(45 + punctuality * 3 + noShowAvoided * 3 + streakCurrent * 2 - (joined60 - attended60) * 4),
+    DIS: clamp(
+      45 + punctuality * 3 + noShowAvoided * 3 + streakCurrent * 2 - (joined60 - attended60) * 4,
+    ),
     IMM: clamp(40 + mvp * 4 + hosted * 3 + referrals * 3 + (level - 1) * 1.5),
   };
 

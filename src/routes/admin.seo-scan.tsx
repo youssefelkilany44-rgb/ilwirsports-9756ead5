@@ -26,10 +26,7 @@ type Report = { ok: boolean; count: number; passing: number; results: Row[] };
 
 export const Route = createFileRoute("/admin/seo-scan")({
   head: () => ({
-    meta: [
-      { title: "SEO scan — ILWIR" },
-      { name: "robots", content: "noindex,nofollow" },
-    ],
+    meta: [{ title: "SEO scan — ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   component: SeoScanPage,
 });
@@ -71,19 +68,23 @@ function SeoScanPage() {
           </button>
         </div>
 
-        {q.isLoading && (
-          <p className="mt-10 text-sm text-mist">Crawling public pages…</p>
-        )}
-        {q.isError && (
-          <p className="mt-10 text-sm text-red-400">Scan failed. Retry.</p>
-        )}
+        {q.isLoading && <p className="mt-10 text-sm text-mist">Crawling public pages…</p>}
+        {q.isError && <p className="mt-10 text-sm text-red-400">Scan failed. Retry.</p>}
 
         {r && (
           <>
             <section className="mt-8 grid gap-3 md:grid-cols-3">
               <Stat label="Pages crawled" value={String(r.count)} />
-              <Stat label="Passing" value={`${r.passing}/${r.count}`} good={r.passing === r.count} />
-              <Stat label="Failing" value={String(r.count - r.passing)} bad={r.passing !== r.count} />
+              <Stat
+                label="Passing"
+                value={`${r.passing}/${r.count}`}
+                good={r.passing === r.count}
+              />
+              <Stat
+                label="Failing"
+                value={String(r.count - r.passing)}
+                bad={r.passing !== r.count}
+              />
             </section>
 
             {failing.length > 0 && (
@@ -108,7 +109,10 @@ function SeoScanPage() {
                       </div>
                       <ul className="mt-3 space-y-2 text-[12px]">
                         {row.errors.map((e, i) => (
-                          <li key={i} className="rounded-lg border border-border/40 bg-background/40 p-3">
+                          <li
+                            key={i}
+                            className="rounded-lg border border-border/40 bg-background/40 p-3"
+                          >
                             <div className="flex items-baseline justify-between gap-3">
                               <span className="font-mono text-pearl">{e.type}</span>
                               <span className="text-mist">missing: {e.missing.join(", ")}</span>

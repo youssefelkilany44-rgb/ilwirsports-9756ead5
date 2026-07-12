@@ -23,10 +23,16 @@ export default defineTool({
     if (!guard.ok) return guardError(guard);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: product } = await supabaseAdmin
-      .from("products").select("id").eq("id", product_id).maybeSingle();
+      .from("products")
+      .select("id")
+      .eq("id", product_id)
+      .maybeSingle();
     if (!product) return errorResult("Product not found");
     const { data: draft } = await supabaseAdmin
-      .from("product_seo_drafts").select("*").eq("product_id", product_id).maybeSingle();
+      .from("product_seo_drafts")
+      .select("*")
+      .eq("product_id", product_id)
+      .maybeSingle();
     if (!draft) return errorResult("No draft to publish");
     const faq = Array.isArray((draft as any).faq) ? (draft as any).faq : null;
     const rawPillars = (draft as any).pillars;

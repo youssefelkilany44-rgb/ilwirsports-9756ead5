@@ -20,9 +20,7 @@ test("robots.txt disallows /admin", async () => {
     .split(/\r?\n/)
     .filter((l) => /^Disallow:/i.test(l))
     .map((l) => l.replace(/^Disallow:\s*/i, "").trim());
-  const blocksAdmin = disallows.some(
-    (d) => d === "/" || d === "/admin" || d.startsWith("/admin/"),
-  );
+  const blocksAdmin = disallows.some((d) => d === "/" || d === "/admin" || d.startsWith("/admin/"));
   expect(blocksAdmin, `robots.txt must Disallow /admin (got: ${disallows.join(", ")})`).toBe(true);
 });
 

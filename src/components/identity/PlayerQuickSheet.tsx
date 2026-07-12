@@ -25,16 +25,8 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import {
-  getPlayerQuickProfile,
-  type PlayerQuickProfile,
-} from "@/lib/player-identity.functions";
-import {
-  requestFriend,
-  respondFriend,
-  unfriend,
-  toggleFollow,
-} from "@/lib/social.functions";
+import { getPlayerQuickProfile, type PlayerQuickProfile } from "@/lib/player-identity.functions";
+import { requestFriend, respondFriend, unfriend, toggleFollow } from "@/lib/social.functions";
 import { SmartImage } from "@/components/SmartImage";
 import { EliteIdentityCard } from "@/components/identity/EliteIdentityCard";
 import { getPublicReputation } from "@/lib/reputation-public.functions";
@@ -111,17 +103,9 @@ function SheetSkeleton() {
   );
 }
 
-function SheetBody({
-  profile,
-  onClose,
-}: {
-  profile: PlayerQuickProfile;
-  onClose: () => void;
-}) {
+function SheetBody({ profile, onClose }: { profile: PlayerQuickProfile; onClose: () => void }) {
   // identity card composes its own header
-  const memberYear = profile.member_since
-    ? new Date(profile.member_since).getFullYear()
-    : null;
+  const memberYear = profile.member_since ? new Date(profile.member_since).getFullYear() : null;
   const handle = profile.username ?? profile.id.slice(0, 8);
   const topSport = profile.sports[0] ?? null;
 
@@ -181,7 +165,6 @@ function SheetBody({
         identity={profile.identity}
         tier={(profile.display_tier as any) ?? getMembershipTier(profile.id)}
       />
-
 
       {/* Dynamic sports title chip */}
       <div className="mt-3 flex items-center justify-center">
@@ -363,9 +346,7 @@ function SocialActions({ profile }: { profile: PlayerQuickProfile }) {
         friend_status: res.status,
         friend_direction: res.status === "pending" ? "out" : "out",
       });
-      toast.success(
-        res.status === "accepted" ? "You're now connected" : "Request sent",
-      );
+      toast.success(res.status === "accepted" ? "You're now connected" : "Request sent");
     },
     onError: (e: any) => toast.error(e?.message ?? "Couldn't send request"),
   });
@@ -398,8 +379,7 @@ function SocialActions({ profile }: { profile: PlayerQuickProfile }) {
   });
 
   const followM = useMutation({
-    mutationFn: (next: boolean) =>
-      followFn({ data: { userId: profile.id, follow: next } }),
+    mutationFn: (next: boolean) => followFn({ data: { userId: profile.id, follow: next } }),
     onMutate: (next) => {
       const prev = profile.edge.is_following;
       patch({ is_following: next });
@@ -413,10 +393,7 @@ function SocialActions({ profile }: { profile: PlayerQuickProfile }) {
 
   const { friend_status, friend_direction, is_following } = profile.edge;
   const pending =
-    requestM.isPending ||
-    acceptM.isPending ||
-    declineM.isPending ||
-    unfriendM.isPending;
+    requestM.isPending || acceptM.isPending || declineM.isPending || unfriendM.isPending;
 
   return (
     <div className="mt-2 space-y-2">
@@ -428,7 +405,11 @@ function SocialActions({ profile }: { profile: PlayerQuickProfile }) {
             onClick={() => acceptM.mutate()}
             className="flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-core/50 bg-emerald-core/15 px-4 py-2.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow transition active:scale-[0.98] disabled:opacity-60"
           >
-            {acceptM.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+            {acceptM.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Check className="h-3.5 w-3.5" />
+            )}
             Accept
           </button>
           <button
@@ -518,22 +499,21 @@ function FriendButton({
       onClick={onRequest}
       className="flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-core/50 bg-emerald-core/10 px-4 py-2.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow transition active:scale-[0.98] disabled:opacity-60"
     >
-      {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
+      {pending ? (
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+      ) : (
+        <UserPlus className="h-3.5 w-3.5" />
+      )}
       Add friend
     </button>
   );
 }
 
-
 function StatTile({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-2xl border border-border bg-background/40 px-3 py-2 text-center">
-      <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">
-        {label}
-      </p>
-      <p className="font-display text-lg font-black leading-tight text-pearl">
-        {value}
-      </p>
+      <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">{label}</p>
+      <p className="font-display text-lg font-black leading-tight text-pearl">{value}</p>
     </div>
   );
 }

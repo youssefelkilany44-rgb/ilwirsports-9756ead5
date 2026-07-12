@@ -41,7 +41,6 @@ export function TierName({
     <VerifiedTick size={verifiedSize} variant={verifiedVariant} className="ml-1" />
   ) : null;
 
-
   if (t === "free") {
     return (
       <span className={`inline-flex items-center font-bold ${fallbackColor ?? ""} ${className}`}>

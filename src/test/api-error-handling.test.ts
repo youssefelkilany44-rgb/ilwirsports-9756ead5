@@ -1,9 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import {
-  createAppQueryClient,
-  extractStatus,
-  isAuthError,
-} from "@/lib/query-client";
+import { createAppQueryClient, extractStatus, isAuthError } from "@/lib/query-client";
 
 class HttpError extends Error {
   status: number;
@@ -126,10 +122,7 @@ describe("query retry behavior", () => {
 });
 
 describe("mutation retry behavior", () => {
-  async function runMutation(
-    client: ReturnType<typeof createAppQueryClient>,
-    mutationFn: any,
-  ) {
+  async function runMutation(client: ReturnType<typeof createAppQueryClient>, mutationFn: any) {
     try {
       return await client
         .getMutationCache()

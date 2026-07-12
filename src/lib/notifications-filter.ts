@@ -23,10 +23,7 @@ export function isSessionNotification(type: string | null | undefined): boolean 
   return !!type && type.startsWith("session_");
 }
 
-export function matchesFilter(
-  type: string | null | undefined,
-  filter: FilterTab,
-): boolean {
+export function matchesFilter(type: string | null | undefined, filter: FilterTab): boolean {
   switch (filter) {
     case "all":
       return true;

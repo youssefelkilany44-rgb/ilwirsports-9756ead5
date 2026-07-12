@@ -30,7 +30,8 @@ export async function requestCameraAccess(): Promise<boolean> {
       });
     } else {
       toast.error("Camera unavailable", {
-        description: (err as Error).message || "Could not open the camera. Try uploading a file instead.",
+        description:
+          (err as Error).message || "Could not open the camera. Try uploading a file instead.",
         duration: 5000,
       });
     }

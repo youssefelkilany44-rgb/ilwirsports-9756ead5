@@ -51,46 +51,92 @@ export function getMembershipTier(userId?: string | null): MembershipTier {
 // ============================================================================
 
 export type PerkKey =
-  | "host.unlimited" | "host.featured" | "host.spotlight7d" | "host.proTools"
-  | "host.topOfSessions" | "host.topOfHome"
-  | "history.full" | "weather.advanced" | "missions.membersOnly"
-  | "streak.freezes2" | "voices.all"
-  | "store.earlyAccess48h" | "store.earlyAccess72h"
-  | "store.discount5" | "store.discount10" | "store.freeShipping"
-  | "badge.gold" | "badge.eliteRing"
+  | "host.unlimited"
+  | "host.featured"
+  | "host.spotlight7d"
+  | "host.proTools"
+  | "host.topOfSessions"
+  | "host.topOfHome"
+  | "history.full"
+  | "weather.advanced"
+  | "missions.membersOnly"
+  | "streak.freezes2"
+  | "voices.all"
+  | "store.earlyAccess48h"
+  | "store.earlyAccess72h"
+  | "store.discount5"
+  | "store.discount10"
+  | "store.freeShipping"
+  | "badge.gold"
+  | "badge.eliteRing"
   | "ai.advancedInsights"
-  | "clubs.three" | "clubs.unlimited" | "clubs.featured"
-  | "fees.discount10" | "fees.discount25" | "fees.prioritySlot"
-  | "fees.leagueDiscount10" | "fees.leagueDiscount25"
-  | "entry.prioritySlot" | "team.featuredBadge"
-  | "leagues.advancedStandings" | "leagues.coachTools"
-  | "support.priority" | "themes.custom"
-  | "boost.24hMonthly" | "boost.7dMonthly"
-  | "barakahFund" | "vip"
-  | "fixtures.balanced" | "fixtures.ai_balance" | "fixtures.elite_team_names"
+  | "clubs.three"
+  | "clubs.unlimited"
+  | "clubs.featured"
+  | "fees.discount10"
+  | "fees.discount25"
+  | "fees.prioritySlot"
+  | "fees.leagueDiscount10"
+  | "fees.leagueDiscount25"
+  | "entry.prioritySlot"
+  | "team.featuredBadge"
+  | "leagues.advancedStandings"
+  | "leagues.coachTools"
+  | "support.priority"
+  | "themes.custom"
+  | "boost.24hMonthly"
+  | "boost.7dMonthly"
+  | "barakahFund"
+  | "vip"
+  | "fixtures.balanced"
+  | "fixtures.ai_balance"
+  | "fixtures.elite_team_names"
   | "arena.proMode"
   | "calls.aiConfirm";
 
 const RANK: Record<MembershipTier, number> = { free: 0, plus: 1, pro: 2, elite: 3 };
 
 const PERK_MIN_TIER: Record<PerkKey, MembershipTier> = {
-  "host.unlimited": "plus", "host.featured": "plus", "host.spotlight7d": "plus",
-  "host.proTools": "plus", "host.topOfSessions": "pro", "host.topOfHome": "elite",
-  "history.full": "plus", "weather.advanced": "plus", "missions.membersOnly": "plus",
-  "streak.freezes2": "plus", "voices.all": "plus",
-  "store.earlyAccess48h": "plus", "store.earlyAccess72h": "elite",
-  "store.discount5": "pro", "store.discount10": "elite", "store.freeShipping": "elite",
-  "badge.gold": "plus", "badge.eliteRing": "elite",
+  "host.unlimited": "plus",
+  "host.featured": "plus",
+  "host.spotlight7d": "plus",
+  "host.proTools": "plus",
+  "host.topOfSessions": "pro",
+  "host.topOfHome": "elite",
+  "history.full": "plus",
+  "weather.advanced": "plus",
+  "missions.membersOnly": "plus",
+  "streak.freezes2": "plus",
+  "voices.all": "plus",
+  "store.earlyAccess48h": "plus",
+  "store.earlyAccess72h": "elite",
+  "store.discount5": "pro",
+  "store.discount10": "elite",
+  "store.freeShipping": "elite",
+  "badge.gold": "plus",
+  "badge.eliteRing": "elite",
   "ai.advancedInsights": "pro",
-  "clubs.three": "pro", "clubs.unlimited": "elite", "clubs.featured": "pro",
-  "fees.discount10": "pro", "fees.discount25": "elite", "fees.prioritySlot": "elite",
-  "fees.leagueDiscount10": "pro", "fees.leagueDiscount25": "elite",
-  "entry.prioritySlot": "elite", "team.featuredBadge": "elite",
-  "leagues.advancedStandings": "pro", "leagues.coachTools": "pro",
-  "support.priority": "pro", "themes.custom": "pro",
-  "boost.24hMonthly": "pro", "boost.7dMonthly": "elite",
-  "barakahFund": "elite", "vip": "elite",
-  "fixtures.balanced": "plus", "fixtures.ai_balance": "pro", "fixtures.elite_team_names": "elite",
+  "clubs.three": "pro",
+  "clubs.unlimited": "elite",
+  "clubs.featured": "pro",
+  "fees.discount10": "pro",
+  "fees.discount25": "elite",
+  "fees.prioritySlot": "elite",
+  "fees.leagueDiscount10": "pro",
+  "fees.leagueDiscount25": "elite",
+  "entry.prioritySlot": "elite",
+  "team.featuredBadge": "elite",
+  "leagues.advancedStandings": "pro",
+  "leagues.coachTools": "pro",
+  "support.priority": "pro",
+  "themes.custom": "pro",
+  "boost.24hMonthly": "pro",
+  "boost.7dMonthly": "elite",
+  barakahFund: "elite",
+  vip: "elite",
+  "fixtures.balanced": "plus",
+  "fixtures.ai_balance": "pro",
+  "fixtures.elite_team_names": "elite",
   "arena.proMode": "pro",
   "calls.aiConfirm": "pro",
 };
@@ -149,15 +195,42 @@ export function requiredTierFor(perk: PerkKey): MembershipTier {
  * Do NOT define colors here. All values come from `./tier-theme`.
  */
 
-export const TIER_VISUALS: Record<MembershipTier, {
-  frame: string;
-  innerTint: string;
-  showFoil: boolean;
-  eliteRing: boolean;
-  label: string;
-}> = {
-  free:  { frame: TIER_THEME.free.ringGradient,  innerTint: TIER_INNER_TINT.free,  showFoil: false, eliteRing: false, label: TIER_THEME.free.label  },
-  plus:  { frame: TIER_THEME.plus.ringGradient,  innerTint: TIER_INNER_TINT.plus,  showFoil: true,  eliteRing: false, label: TIER_THEME.plus.label  },
-  pro:   { frame: TIER_THEME.pro.ringGradient,   innerTint: TIER_INNER_TINT.pro,   showFoil: true,  eliteRing: false, label: TIER_THEME.pro.label   },
-  elite: { frame: TIER_THEME.elite.ringGradient, innerTint: TIER_INNER_TINT.elite, showFoil: true,  eliteRing: true,  label: TIER_THEME.elite.label },
+export const TIER_VISUALS: Record<
+  MembershipTier,
+  {
+    frame: string;
+    innerTint: string;
+    showFoil: boolean;
+    eliteRing: boolean;
+    label: string;
+  }
+> = {
+  free: {
+    frame: TIER_THEME.free.ringGradient,
+    innerTint: TIER_INNER_TINT.free,
+    showFoil: false,
+    eliteRing: false,
+    label: TIER_THEME.free.label,
+  },
+  plus: {
+    frame: TIER_THEME.plus.ringGradient,
+    innerTint: TIER_INNER_TINT.plus,
+    showFoil: true,
+    eliteRing: false,
+    label: TIER_THEME.plus.label,
+  },
+  pro: {
+    frame: TIER_THEME.pro.ringGradient,
+    innerTint: TIER_INNER_TINT.pro,
+    showFoil: true,
+    eliteRing: false,
+    label: TIER_THEME.pro.label,
+  },
+  elite: {
+    frame: TIER_THEME.elite.ringGradient,
+    innerTint: TIER_INNER_TINT.elite,
+    showFoil: true,
+    eliteRing: true,
+    label: TIER_THEME.elite.label,
+  },
 };

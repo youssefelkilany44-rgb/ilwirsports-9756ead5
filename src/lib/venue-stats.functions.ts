@@ -68,9 +68,7 @@ export const getVenueLiveStatsFn = createServerFn({ method: "POST" })
     const { data: rows, count } = await q.limit(200);
     const sessionsThisMonth = count ?? rows?.length ?? 0;
 
-    const upcomingRows = (rows ?? []).filter(
-      (r: any) => new Date(r.start_at) > now,
-    );
+    const upcomingRows = (rows ?? []).filter((r: any) => new Date(r.start_at) > now);
     const upcoming = upcomingRows.length;
 
     let popularity: VenueLiveStats["popularity"] = null;
@@ -101,8 +99,7 @@ export const getVenueLiveStatsFn = createServerFn({ method: "POST" })
         .select("user_id")
         .in("session_id", upcomingIds)
         .in("status", ["joined", "attended"]);
-      activePlayersNearby = new Set((parts ?? []).map((p: any) => p.user_id))
-        .size;
+      activePlayersNearby = new Set((parts ?? []).map((p: any) => p.user_id)).size;
     }
 
     // Peak activity period — modal hour from this month's sessions.
@@ -130,18 +127,15 @@ export const getVenueLiveStatsFn = createServerFn({ method: "POST" })
 
       // Prayer-friendly: low/zero density during zuhr (13–14) and maghrib (18:30–19:30)
       // relative to surrounding hours.
-      const around = (a: number, b: number) =>
-        hourly.slice(a, b).reduce((s, n) => s + n, 0);
+      const around = (a: number, b: number) => hourly.slice(a, b).reduce((s, n) => s + n, 0);
       const zuhr = around(13, 15);
       const beforeZuhr = around(11, 13);
       const afterZuhr = around(15, 17);
       const maghrib = around(18, 20);
       const beforeMaghrib = around(16, 18);
       const afterMaghrib = around(20, 22);
-      const respectsZuhr =
-        zuhr === 0 && (beforeZuhr > 0 || afterZuhr > 0);
-      const respectsMaghrib =
-        maghrib === 0 && (beforeMaghrib > 0 || afterMaghrib > 0);
+      const respectsZuhr = zuhr === 0 && (beforeZuhr > 0 || afterZuhr > 0);
+      const respectsMaghrib = maghrib === 0 && (beforeMaghrib > 0 || afterMaghrib > 0);
       prayerFriendly = respectsZuhr || respectsMaghrib;
     }
 

@@ -94,8 +94,7 @@ function run(args, label) {
 }
 
 const dry = run([], "Preflight against current baselines");
-const onlyVisual =
-  dry.status !== 0 && process.env.ALLOW_VISUAL_DRIFT === "1";
+const onlyVisual = dry.status !== 0 && process.env.ALLOW_VISUAL_DRIFT === "1";
 
 if (dryRun) {
   // Show which baseline PNGs would be (re)written without touching disk.
@@ -107,8 +106,13 @@ if (dryRun) {
     ],
     { encoding: "utf8" },
   );
-  const files = (list.stdout ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
-  console.log(`\n— dry-run: ${files.length} baseline file(s) would be regenerated for project=${project}:`);
+  const files = (list.stdout ?? "")
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  console.log(
+    `\n— dry-run: ${files.length} baseline file(s) would be regenerated for project=${project}:`,
+  );
   for (const f of files) console.log(`   ${f}`);
   console.log("\n(no files written — re-run with --confirm to apply)");
   process.exit(dry.status);

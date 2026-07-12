@@ -7,7 +7,12 @@ import { getVenueCoverageAuditFn, type VenueCoverageReport } from "@/lib/venues.
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "@/components/ui/table";
 import { AlertTriangle, Globe2, MapPinOff, RefreshCw, Download, FileText } from "lucide-react";
 import { exportVenueCoverageCsv, exportVenueCoveragePdf } from "@/lib/venue-coverage-export";
@@ -115,19 +120,38 @@ function AdminVenueCoveragePage() {
       </header>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <Input placeholder="Country (ISO-2 e.g. GB)" value={country} onChange={(e) => setCountry(e.target.value)} />
-        <Input placeholder="Ecosystem (e.g. emea)" value={ecosystem} onChange={(e) => setEcosystem(e.target.value)} />
-        <Input placeholder="Sport slug (e.g. football)" value={sportSlug} onChange={(e) => setSportSlug(e.target.value)} />
+        <Input
+          placeholder="Country (ISO-2 e.g. GB)"
+          value={country}
+          onChange={(e) => setCountry(e.target.value)}
+        />
+        <Input
+          placeholder="Ecosystem (e.g. emea)"
+          value={ecosystem}
+          onChange={(e) => setEcosystem(e.target.value)}
+        />
+        <Input
+          placeholder="Sport slug (e.g. football)"
+          value={sportSlug}
+          onChange={(e) => setSportSlug(e.target.value)}
+        />
       </div>
 
       {error ? (
-        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-4 text-rose-100" role="alert">
+        <div
+          className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-4 text-rose-100"
+          role="alert"
+        >
           {(error as Error).message}
         </div>
       ) : null}
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        <Stat label="Total venues" value={totals?.venues ?? 0} testid="venue-coverage-total-venues" />
+        <Stat
+          label="Total venues"
+          value={totals?.venues ?? 0}
+          testid="venue-coverage-total-venues"
+        />
         <Stat label="Cities covered" value={totals?.cities_covered ?? 0} />
         <Stat label="Countries covered" value={totals?.countries_covered ?? 0} />
         <Stat
@@ -167,7 +191,10 @@ function AdminVenueCoveragePage() {
               ) : (
                 grouped.flatMap(([, group]) =>
                   group.map((r, i) => (
-                    <TableRow key={`${r.ecosystem}-${r.country}-${r.state}-${r.city}-${i}`} data-testid="venue-coverage-row">
+                    <TableRow
+                      key={`${r.ecosystem}-${r.country}-${r.state}-${r.city}-${i}`}
+                      data-testid="venue-coverage-row"
+                    >
                       <TableCell>{r.ecosystem ?? "—"}</TableCell>
                       <TableCell className="uppercase">{r.country}</TableCell>
                       <TableCell>{r.state ?? "—"}</TableCell>
@@ -193,7 +220,11 @@ function AdminVenueCoveragePage() {
               <li className="text-mist">All target-market countries have at least one venue.</li>
             ) : (
               (data?.empty_countries ?? []).map((c) => (
-                <li key={c.country} data-testid="venue-coverage-empty-country-row" className="flex justify-between">
+                <li
+                  key={c.country}
+                  data-testid="venue-coverage-empty-country-row"
+                  className="flex justify-between"
+                >
                   <span className="uppercase">{c.country}</span>
                   <span className="text-mist">{c.name ?? ""}</span>
                 </li>
@@ -211,7 +242,11 @@ function AdminVenueCoveragePage() {
               <li className="text-mist">No configured default cities are missing venues.</li>
             ) : (
               (data?.empty_cities ?? []).map((c) => (
-                <li key={`${c.country}-${c.city}`} data-testid="venue-coverage-empty-city-row" className="flex justify-between">
+                <li
+                  key={`${c.country}-${c.city}`}
+                  data-testid="venue-coverage-empty-city-row"
+                  className="flex justify-between"
+                >
                   <span>{c.city}</span>
                   <span className="uppercase text-mist">{c.country}</span>
                 </li>
@@ -225,8 +260,16 @@ function AdminVenueCoveragePage() {
 }
 
 function Stat({
-  label, value, tone = "ok", testid,
-}: { label: string; value: number; tone?: "ok" | "warn"; testid?: string }) {
+  label,
+  value,
+  tone = "ok",
+  testid,
+}: {
+  label: string;
+  value: number;
+  tone?: "ok" | "warn";
+  testid?: string;
+}) {
   const cls =
     tone === "warn"
       ? "border-amber-400/30 bg-amber-400/5 text-amber-100"

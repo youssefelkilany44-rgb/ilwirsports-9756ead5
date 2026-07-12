@@ -12,7 +12,10 @@ import { parseSportCitySlug, slugToCityName, slugToSportName } from "@/lib/seo-p
 import { ukSportAccent } from "@/lib/uk-seo";
 
 function esc(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]!));
+  return s.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!,
+  );
 }
 
 export const Route = createFileRoute("/og/$sportCity")({

@@ -41,9 +41,7 @@ function redactEmail(email?: string | null) {
   return `${l[0]}***@${d}`;
 }
 
-export type SendResult =
-  | { sent: true; messageId: string }
-  | { sent: false; reason: string };
+export type SendResult = { sent: true; messageId: string } | { sent: false; reason: string };
 
 export interface SendServerEmailArgs {
   templateName: string;
@@ -52,9 +50,7 @@ export interface SendServerEmailArgs {
   idempotencyKey?: string;
 }
 
-export async function sendTransactionalEmailServer(
-  args: SendServerEmailArgs,
-): Promise<SendResult> {
+export async function sendTransactionalEmailServer(args: SendServerEmailArgs): Promise<SendResult> {
   const template = TEMPLATES[args.templateName];
   if (!template) {
     return { sent: false, reason: `unknown_template:${args.templateName}` };
@@ -102,7 +98,6 @@ export async function sendTransactionalEmailServer(
     }
     return { sent: false, reason: "invalid_product_url" };
   }
-
 
   const recipient = (template.to || args.recipientEmail)?.trim();
   if (!recipient) return { sent: false, reason: "missing_recipient" };

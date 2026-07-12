@@ -27,10 +27,7 @@ import { ChevronDown, ChevronRight, Flag } from "lucide-react";
 
 export const Route = createFileRoute("/admin/reports")({
   head: () => ({
-    meta: [
-      { title: "Reports · Admin · ILWIR" },
-      { name: "robots", content: "noindex,nofollow" },
-    ],
+    meta: [{ title: "Reports · Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   component: ReportsPage,
 });
@@ -63,10 +60,8 @@ function deriveSeverity(r: any): Severity {
   const txt = `${r.reason ?? ""} ${r.details ?? ""}`.toLowerCase();
   if (/(csam|child|terror|weapon|suicide|self.?harm|threat|violence|doxx|gore)/.test(txt))
     return "Critical";
-  if (/(harass|hate|racist|stalk|impersonat|scam|fraud|nud|sex)/.test(txt))
-    return "High";
-  if (r.target_type === "user" || /(spam|abuse|inappropriate|offensive)/.test(txt))
-    return "Medium";
+  if (/(harass|hate|racist|stalk|impersonat|scam|fraud|nud|sex)/.test(txt)) return "High";
+  if (r.target_type === "user" || /(spam|abuse|inappropriate|offensive)/.test(txt)) return "Medium";
   return "Low";
 }
 
@@ -93,8 +88,7 @@ function ReportsPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin-reports", status],
-    queryFn: () =>
-      listFn({ data: status === "all" ? {} : { status: status as Status } }),
+    queryFn: () => listFn({ data: status === "all" ? {} : { status: status as Status } }),
   });
 
   const filtered = useMemo(() => {
@@ -136,9 +130,9 @@ function ReportsPage() {
         <h1 className="font-display text-2xl font-bold text-emerald-50">Reports</h1>
       </div>
       <p className="-mt-2 text-xs text-emerald-200/60">
-        Triage flagged content: review the reported item, mark Reviewing while you
-        investigate, then Resolve (action taken) or Dismiss (no violation) with a
-        moderator note. Bulk-actions apply the same decision to every selected row.
+        Triage flagged content: review the reported item, mark Reviewing while you investigate, then
+        Resolve (action taken) or Dismiss (no violation) with a moderator note. Bulk-actions apply
+        the same decision to every selected row.
       </p>
 
       <TabGuide tab="reports" />
@@ -148,7 +142,10 @@ function ReportsPage() {
           {(["all", ...STATUSES] as const).map((s) => (
             <button
               key={s}
-              onClick={() => { setStatus(s as any); setPage(0); }}
+              onClick={() => {
+                setStatus(s as any);
+                setPage(0);
+              }}
               className={`rounded-full px-3 py-1 text-[11px] uppercase tracking-wider ${
                 status === s
                   ? "bg-emerald-500/20 text-emerald-100 ring-1 ring-emerald-400/40"
@@ -161,7 +158,10 @@ function ReportsPage() {
         </div>
         <select
           value={typeFilter}
-          onChange={(e) => { setTypeFilter(e.target.value); setPage(0); }}
+          onChange={(e) => {
+            setTypeFilter(e.target.value);
+            setPage(0);
+          }}
           className="ml-auto h-8 rounded-md border bg-background px-2 text-xs"
         >
           {TYPE_FILTERS.map((t) => (
@@ -174,15 +174,9 @@ function ReportsPage() {
 
       {selectedIds.length > 0 && (
         <div className="flex items-center justify-between rounded-lg border border-emerald-700/40 bg-emerald-900/20 px-3 py-2 text-xs">
-          <span className="text-emerald-100">
-            {selectedIds.length} selected
-          </span>
+          <span className="text-emerald-100">{selectedIds.length} selected</span>
           <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => openDialog(selectedIds, "resolved")}
-            >
+            <Button size="sm" variant="outline" onClick={() => openDialog(selectedIds, "resolved")}>
               Bulk Resolve
             </Button>
             <Button
@@ -247,17 +241,13 @@ function ReportsPage() {
                         type="checkbox"
                         aria-label={`Select report ${r.id}`}
                         checked={!!selected[r.id]}
-                        onChange={(e) =>
-                          setSelected((s) => ({ ...s, [r.id]: e.target.checked }))
-                        }
+                        onChange={(e) => setSelected((s) => ({ ...s, [r.id]: e.target.checked }))}
                       />
                     </TableCell>
                     <TableCell>
                       <button
                         type="button"
-                        onClick={() =>
-                          setExpanded((s) => ({ ...s, [r.id]: !s[r.id] }))
-                        }
+                        onClick={() => setExpanded((s) => ({ ...s, [r.id]: !s[r.id] }))}
                         className="text-emerald-200/70 hover:text-emerald-100"
                         aria-label={isOpen ? "Collapse" : "Expand"}
                       >
@@ -296,25 +286,23 @@ function ReportsPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
-                        {(["reviewing", "resolved", "dismissed"] as const).map(
-                          (next) => (
-                            <Button
-                              key={next}
-                              size="sm"
-                              variant="outline"
-                              disabled={mut.isPending}
-                              onClick={() => {
-                                if (next === "reviewing") {
-                                  mut.mutate({ ids: [r.id], status: next });
-                                } else {
-                                  openDialog([r.id], next);
-                                }
-                              }}
-                            >
-                              {next}
-                            </Button>
-                          ),
-                        )}
+                        {(["reviewing", "resolved", "dismissed"] as const).map((next) => (
+                          <Button
+                            key={next}
+                            size="sm"
+                            variant="outline"
+                            disabled={mut.isPending}
+                            onClick={() => {
+                              if (next === "reviewing") {
+                                mut.mutate({ ids: [r.id], status: next });
+                              } else {
+                                openDialog([r.id], next);
+                              }
+                            }}
+                          >
+                            {next}
+                          </Button>
+                        ))}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -326,14 +314,10 @@ function ReportsPage() {
                             <span className="font-semibold text-emerald-200/80">
                               Reporter note:
                             </span>{" "}
-                            {r.details || (
-                              <span className="text-emerald-200/40">(none)</span>
-                            )}
+                            {r.details || <span className="text-emerald-200/40">(none)</span>}
                           </div>
                           <div>
-                            <span className="font-semibold text-emerald-200/80">
-                              Target:
-                            </span>{" "}
+                            <span className="font-semibold text-emerald-200/80">Target:</span>{" "}
                             <code className="rounded bg-emerald-950/60 px-1 py-0.5">
                               {r.target_type}:{r.target_id}
                             </code>
@@ -386,19 +370,16 @@ function ReportsPage() {
         </div>
       </div>
 
-      <Dialog
-        open={dialog.open}
-        onOpenChange={(o) => setDialog((d) => ({ ...d, open: o }))}
-      >
+      <Dialog open={dialog.open} onOpenChange={(o) => setDialog((d) => ({ ...d, open: o }))}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {dialog.next === "resolved" ? "Resolve" : "Dismiss"}{" "}
-              {dialog.ids.length} report{dialog.ids.length === 1 ? "" : "s"}
+              {dialog.next === "resolved" ? "Resolve" : "Dismiss"} {dialog.ids.length} report
+              {dialog.ids.length === 1 ? "" : "s"}
             </DialogTitle>
             <DialogDescription>
-              Add an optional moderator note. It's stored on each report and visible
-              to other moderators.
+              Add an optional moderator note. It's stored on each report and visible to other
+              moderators.
             </DialogDescription>
           </DialogHeader>
           <Textarea
@@ -409,10 +390,7 @@ function ReportsPage() {
             maxLength={500}
           />
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDialog((d) => ({ ...d, open: false }))}
-            >
+            <Button variant="outline" onClick={() => setDialog((d) => ({ ...d, open: false }))}>
               Cancel
             </Button>
             <Button

@@ -14,7 +14,9 @@ const baseSeed = { popularity_score: 0, source: "seed" as const, featured: false
 
 describe("venue_badge contract per session bucket", () => {
   it("Featured bucket → 'featured' chip", () => {
-    expect(classifyVenueBadge({ ...baseSeed, featured: true, popularity_score: 82 })).toBe("featured");
+    expect(classifyVenueBadge({ ...baseSeed, featured: true, popularity_score: 82 })).toBe(
+      "featured",
+    );
   });
 
   it("Trending This Week bucket → 'trending' chip (>= threshold)", () => {
@@ -38,7 +40,9 @@ describe("venue_badge contract per session bucket", () => {
   });
 
   it("Community Favorites bucket → 'community' chip", () => {
-    expect(classifyVenueBadge({ ...baseSeed, favorite_count: T.COMMUNITY_FAVORITES })).toBe("community");
+    expect(classifyVenueBadge({ ...baseSeed, favorite_count: T.COMMUNITY_FAVORITES })).toBe(
+      "community",
+    );
   });
 
   it("Host Favorites bucket → 'host' chip for host-created venue", () => {
@@ -55,9 +59,9 @@ describe("venue_badge contract per session bucket", () => {
 
   it("Recently Used bucket → preserves reputation chip from underlying venue", () => {
     // Recently-used inherits whatever the venue's own signals classify to.
-    expect(
-      classifyVenueBadge({ ...baseSeed, popularity_score: 95, session_count: 10 }),
-    ).toBe("popular");
+    expect(classifyVenueBadge({ ...baseSeed, popularity_score: 95, session_count: 10 })).toBe(
+      "popular",
+    );
   });
 
   it("Priority: Trending beats Popular even at high popularity_score", () => {
@@ -71,8 +75,8 @@ describe("venue_badge contract per session bucket", () => {
   });
 
   it("Priority: Community beats Popular when both apply", () => {
-    expect(
-      classifyVenueBadge({ ...baseSeed, favorite_count: 10, session_count: 20 }),
-    ).toBe("community");
+    expect(classifyVenueBadge({ ...baseSeed, favorite_count: 10, session_count: 20 })).toBe(
+      "community",
+    );
   });
 });

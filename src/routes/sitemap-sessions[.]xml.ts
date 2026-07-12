@@ -9,9 +9,7 @@ export const Route = createFileRoute("/sitemap-sessions.xml")({
       GET: async () => {
         const entries: SitemapEntry[] = [];
         try {
-          const sinceIso = new Date(
-            Date.now() - 1000 * 60 * 60 * 24 * 30,
-          ).toISOString();
+          const sinceIso = new Date(Date.now() - 1000 * 60 * 60 * 24 * 30).toISOString();
           const { data } = await supabaseAdmin
             .from("sessions")
             .select("slug, updated_at, start_at")

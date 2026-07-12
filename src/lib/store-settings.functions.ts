@@ -7,17 +7,15 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  * No auth required because the number is a public contact link rendered on
  * checkout success + orders pages.
  */
-export const getStoreWhatsappNumber = createServerFn({ method: "GET" }).handler(
-  async () => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin
-      .from("store_deployment")
-      .select("whatsapp_order_number")
-      .eq("id", true)
-      .maybeSingle();
-    return { whatsapp_number: data?.whatsapp_order_number ?? null };
-  },
-);
+export const getStoreWhatsappNumber = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("store_deployment")
+    .select("whatsapp_order_number")
+    .eq("id", true)
+    .maybeSingle();
+  return { whatsapp_number: data?.whatsapp_order_number ?? null };
+});
 
 /** Admin-only write. RLS enforces admin via policy; we also pre-check. */
 export const setStoreWhatsappNumber = createServerFn({ method: "POST" })

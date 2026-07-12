@@ -4,10 +4,24 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowRight, Check, Loader2, Camera, Sparkles, X,
-  Trophy, Goal, CircleDot, Target, Dribbble, Hand,
-  Volleyball, Phone as PhoneIcon, ShieldCheck, Users2,
-  type LucideIcon } from "lucide-react";
+  ArrowRight,
+  Check,
+  Loader2,
+  Camera,
+  Sparkles,
+  X,
+  Trophy,
+  Goal,
+  CircleDot,
+  Target,
+  Dribbble,
+  Hand,
+  Volleyball,
+  Phone as PhoneIcon,
+  ShieldCheck,
+  Users2,
+  type LucideIcon,
+} from "lucide-react";
 import { normalizeToE164, describeNormalizeError } from "@/lib/phone-e164";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -24,7 +38,11 @@ import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
 import { AuthBootGate } from "@/components/auth/AuthBootGate";
 import { LocationBenefitCard } from "@/components/location/LocationBenefitCard";
-import { ONBOARDING_STEPS, ONBOARDING_TOTAL_STEPS, ONBOARDING_VERSION } from "@/lib/onboarding-manifest";
+import {
+  ONBOARDING_STEPS,
+  ONBOARDING_TOTAL_STEPS,
+  ONBOARDING_VERSION,
+} from "@/lib/onboarding-manifest";
 
 /* ============================================================
  * Resume persistence: serialize {step, picked, avatarPreview}
@@ -62,8 +80,10 @@ function loadResumeState(): ResumeState | null {
         positionSport: typeof p.positionSport === "string" ? p.positionSport : "",
         size: typeof p.size === "string" ? p.size : "",
         gender: typeof p.gender === "string" ? p.gender : "",
-        phone: typeof p.phone === "string" ? p.phone : "" },
-      avatarPreview: typeof parsed.avatarPreview === "string" ? parsed.avatarPreview : null };
+        phone: typeof p.phone === "string" ? p.phone : "",
+      },
+      avatarPreview: typeof parsed.avatarPreview === "string" ? parsed.avatarPreview : null,
+    };
   } catch {
     return null;
   }
@@ -115,8 +135,10 @@ function loadDiagState(): DiagState | null {
       lastErrorContext: typeof p.lastErrorContext === "string" ? p.lastErrorContext : undefined,
       avatarAttempts: typeof p.avatarAttempts === "number" ? p.avatarAttempts : undefined,
       avatarSkipped: typeof p.avatarSkipped === "boolean" ? p.avatarSkipped : undefined,
-      avatarLastErrorCode: typeof p.avatarLastErrorCode === "string" ? p.avatarLastErrorCode : undefined,
-      avatarLastErrorMessage: typeof p.avatarLastErrorMessage === "string" ? p.avatarLastErrorMessage : undefined,
+      avatarLastErrorCode:
+        typeof p.avatarLastErrorCode === "string" ? p.avatarLastErrorCode : undefined,
+      avatarLastErrorMessage:
+        typeof p.avatarLastErrorMessage === "string" ? p.avatarLastErrorMessage : undefined,
       avatarLastErrorAt: typeof p.avatarLastErrorAt === "number" ? p.avatarLastErrorAt : undefined,
       avatarLastErrorKind:
         p.avatarLastErrorKind === "timeout" ||
@@ -128,10 +150,13 @@ function loadDiagState(): DiagState | null {
       avatarAttemptHistory: Array.isArray(p.avatarAttemptHistory)
         ? p.avatarAttemptHistory.filter((n): n is number => typeof n === "number").slice(-10)
         : undefined,
-      lastPermissionCode: typeof p.lastPermissionCode === "string" ? p.lastPermissionCode : undefined,
-      lastPermissionMessage: typeof p.lastPermissionMessage === "string" ? p.lastPermissionMessage : undefined,
+      lastPermissionCode:
+        typeof p.lastPermissionCode === "string" ? p.lastPermissionCode : undefined,
+      lastPermissionMessage:
+        typeof p.lastPermissionMessage === "string" ? p.lastPermissionMessage : undefined,
       lastPermissionAt: typeof p.lastPermissionAt === "number" ? p.lastPermissionAt : undefined,
-      lastPermissionContext: typeof p.lastPermissionContext === "string" ? p.lastPermissionContext : undefined,
+      lastPermissionContext:
+        typeof p.lastPermissionContext === "string" ? p.lastPermissionContext : undefined,
     };
   } catch {
     return null;
@@ -147,10 +172,14 @@ function clearDiagState() {
 }
 /** Classify an avatar upload failure into a stable kind so toast + diagnostics
  * agree on the cause (timeout vs permission vs network vs unknown). */
-function classifyAvatarError(err: { code?: string; message?: string }): "timeout" | "permission" | "network" | "unknown" {
+function classifyAvatarError(err: {
+  code?: string;
+  message?: string;
+}): "timeout" | "permission" | "network" | "unknown" {
   const msg = err.message || "";
   if (err.code === "TIMEOUT" || /timed out|timeout/i.test(msg)) return "timeout";
-  if (err.code === "42501" || /permission denied|unauthorized|forbidden|not allowed|rls/i.test(msg)) return "permission";
+  if (err.code === "42501" || /permission denied|unauthorized|forbidden|not allowed|rls/i.test(msg))
+    return "permission";
   if (/network|fetch|failed to fetch|offline|connection/i.test(msg)) return "network";
   return "unknown";
 }
@@ -177,22 +206,27 @@ function getSportInsight(sport: string, skill: string): string | undefined {
       beginner: "Beginner pickup runs every weekend.",
       intermediate: "Active evening 7-a-side leagues.",
       advanced: "Competitive 11v11 nights near you.",
-      pro: "Elite trial sessions trending up." },
+      pro: "Elite trial sessions trending up.",
+    },
     Futsal: {
       beginner: "Indoor learner courts after Isha.",
       intermediate: "Fastest growing indoor scene.",
       advanced: "High-tempo PRO nights weekly.",
-      pro: "Tournament-grade futsal circuits live." },
+      pro: "Tournament-grade futsal circuits live.",
+    },
     Basketball: {
       beginner: "Casual hoops sessions every weekend.",
       intermediate: "Active urban courts in your city.",
       advanced: "Competitive 5v5 runs after Maghrib.",
-      pro: "Elite scrimmages trending nearby." },
+      pro: "Elite scrimmages trending nearby.",
+    },
     Padel: {
       beginner: "Beginner-friendly clubs opening up.",
       intermediate: "Premium clubs trending up.",
       advanced: "Competitive doubles every weekend.",
-      pro: "PRO-tier tournaments in your region." } };
+      pro: "PRO-tier tournaments in your region.",
+    },
+  };
   const tier = tieredInsights[sport]?.[skill];
   if (tier) return tier;
   return sportInsights[sport];
@@ -212,7 +246,8 @@ export const Route = createFileRoute("/onboarding")({
     return out;
   },
   head: () => ({ meta: [{ title: "Welcome — ILWIR" }] }),
-  component: OnboardingPageGated });
+  component: OnboardingPageGated,
+});
 
 function OnboardingPageGated() {
   return (
@@ -233,19 +268,82 @@ type SportMeta = {
   emoji: string;
 };
 const sportsList: SportMeta[] = [
-  { name: "Badminton",   icon: CircleDot,  desc: "Smashes & rallies.",             from: "#a78bfa", to: "#7c3aed", emoji: "🏸" },
-  { name: "Basketball",  icon: Dribbble,   desc: "Hoops & fastbreaks.",            from: "#fb923c", to: "#dc2626", emoji: "🏀" },
-  { name: "Football",    icon: Trophy,     desc: "11-a-side. The beautiful game.", from: "#10b981", to: "#059669", emoji: "⚽" },
-  { name: "Futsal",      icon: Goal,       desc: "Fast 5-a-side indoor.",          from: "#f59e0b", to: "#ea580c", emoji: "🥅" },
-  { name: "Netball",     icon: Hand,       desc: "Pass, pivot, shoot.",            from: "#f472b6", to: "#db2777", emoji: "🏐" },
-  { name: "Padel",       icon: CircleDot,  desc: "Glass-walled doubles.",          from: "#5eead4", to: "#0d9488", emoji: "🎾" },
-  { name: "Pickleball",  icon: Target,     desc: "Paddle court craze.",            from: "#84cc16", to: "#16a34a", emoji: "🥒" },
-  { name: "Tennis",      icon: CircleDot,  desc: "Serves & baseline duels.",       from: "#bef264", to: "#65a30d", emoji: "🎾" },
-  { name: "Volleyball",  icon: Volleyball, desc: "Sets, spikes, blocks.",          from: "#fde047", to: "#f59e0b", emoji: "🏐" },
+  {
+    name: "Badminton",
+    icon: CircleDot,
+    desc: "Smashes & rallies.",
+    from: "#a78bfa",
+    to: "#7c3aed",
+    emoji: "🏸",
+  },
+  {
+    name: "Basketball",
+    icon: Dribbble,
+    desc: "Hoops & fastbreaks.",
+    from: "#fb923c",
+    to: "#dc2626",
+    emoji: "🏀",
+  },
+  {
+    name: "Football",
+    icon: Trophy,
+    desc: "11-a-side. The beautiful game.",
+    from: "#10b981",
+    to: "#059669",
+    emoji: "⚽",
+  },
+  {
+    name: "Futsal",
+    icon: Goal,
+    desc: "Fast 5-a-side indoor.",
+    from: "#f59e0b",
+    to: "#ea580c",
+    emoji: "🥅",
+  },
+  {
+    name: "Netball",
+    icon: Hand,
+    desc: "Pass, pivot, shoot.",
+    from: "#f472b6",
+    to: "#db2777",
+    emoji: "🏐",
+  },
+  {
+    name: "Padel",
+    icon: CircleDot,
+    desc: "Glass-walled doubles.",
+    from: "#5eead4",
+    to: "#0d9488",
+    emoji: "🎾",
+  },
+  {
+    name: "Pickleball",
+    icon: Target,
+    desc: "Paddle court craze.",
+    from: "#84cc16",
+    to: "#16a34a",
+    emoji: "🥒",
+  },
+  {
+    name: "Tennis",
+    icon: CircleDot,
+    desc: "Serves & baseline duels.",
+    from: "#bef264",
+    to: "#65a30d",
+    emoji: "🎾",
+  },
+  {
+    name: "Volleyball",
+    icon: Volleyball,
+    desc: "Sets, spikes, blocks.",
+    from: "#fde047",
+    to: "#f59e0b",
+    emoji: "🏐",
+  },
 ];
 const skills = ["beginner", "intermediate", "advanced", "pro"] as const;
 type SkillMeta = {
-  name: typeof skills[number];
+  name: (typeof skills)[number];
   label: string;
   desc: string;
   from: string;
@@ -254,10 +352,42 @@ type SkillMeta = {
   level: number; // 1..4 bars
 };
 const skillMeta: SkillMeta[] = [
-  { name: "beginner",     label: "Beginner",     desc: "Just lacing up. Learning the ropes.",     from: "#34d399", to: "#059669", emoji: "🌱", level: 1 },
-  { name: "intermediate", label: "Intermediate", desc: "Solid fundamentals. Playing weekly.",      from: "#38bdf8", to: "#0369a1", emoji: "⚡", level: 2 },
-  { name: "advanced",     label: "Advanced",     desc: "Sharp technique. Competing seriously.",    from: "#a78bfa", to: "#6d28d9", emoji: "🔥", level: 3 },
-  { name: "pro",          label: "Pro",          desc: "Elite tier. Train, perform, dominate.",    from: "#fbbf24", to: "#b45309", emoji: "👑", level: 4 },
+  {
+    name: "beginner",
+    label: "Beginner",
+    desc: "Just lacing up. Learning the ropes.",
+    from: "#34d399",
+    to: "#059669",
+    emoji: "🌱",
+    level: 1,
+  },
+  {
+    name: "intermediate",
+    label: "Intermediate",
+    desc: "Solid fundamentals. Playing weekly.",
+    from: "#38bdf8",
+    to: "#0369a1",
+    emoji: "⚡",
+    level: 2,
+  },
+  {
+    name: "advanced",
+    label: "Advanced",
+    desc: "Sharp technique. Competing seriously.",
+    from: "#a78bfa",
+    to: "#6d28d9",
+    emoji: "🔥",
+    level: 3,
+  },
+  {
+    name: "pro",
+    label: "Pro",
+    desc: "Elite tier. Train, perform, dominate.",
+    from: "#fbbf24",
+    to: "#b45309",
+    emoji: "👑",
+    level: 4,
+  },
 ];
 const positions = ["GK", "DF", "MF", "FW", "Any"];
 type PositionMeta = {
@@ -269,11 +399,46 @@ type PositionMeta = {
   emoji: string;
 };
 const positionMeta: PositionMeta[] = [
-  { code: "GK",  label: "Goalkeeper",  desc: "Last line. Calm hands.",     from: "#fbbf24", to: "#b45309", emoji: "🧤" },
-  { code: "DF",  label: "Defender",    desc: "Wall it. Win it back.",      from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
-  { code: "MF",  label: "Midfielder",  desc: "Engine. Tempo. Vision.",     from: "#34d399", to: "#047857", emoji: "🎯" },
-  { code: "FW",  label: "Forward",     desc: "Find the net. End it.",      from: "#fb7185", to: "#9f1239", emoji: "⚡" },
-  { code: "Any", label: "Anywhere",    desc: "Wherever the team needs.",   from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+  {
+    code: "GK",
+    label: "Goalkeeper",
+    desc: "Last line. Calm hands.",
+    from: "#fbbf24",
+    to: "#b45309",
+    emoji: "🧤",
+  },
+  {
+    code: "DF",
+    label: "Defender",
+    desc: "Wall it. Win it back.",
+    from: "#38bdf8",
+    to: "#0369a1",
+    emoji: "🛡️",
+  },
+  {
+    code: "MF",
+    label: "Midfielder",
+    desc: "Engine. Tempo. Vision.",
+    from: "#34d399",
+    to: "#047857",
+    emoji: "🎯",
+  },
+  {
+    code: "FW",
+    label: "Forward",
+    desc: "Find the net. End it.",
+    from: "#fb7185",
+    to: "#9f1239",
+    emoji: "⚡",
+  },
+  {
+    code: "Any",
+    label: "Anywhere",
+    desc: "Wherever the team needs.",
+    from: "#a78bfa",
+    to: "#6d28d9",
+    emoji: "✨",
+  },
 ];
 const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
 
@@ -301,72 +466,319 @@ const welcomeTaglines = [
 
 /** Per-sport micro-insight shown under a selected SportTile. */
 const sportInsights: Record<string, string> = {
-  Football:   "Strong evening community near you.",
-  Futsal:     "Fastest growing indoor scene.",
+  Football: "Strong evening community near you.",
+  Futsal: "Fastest growing indoor scene.",
   Basketball: "Active urban courts in your city.",
-  Badminton:  "Most active after Maghrib.",
-  Padel:      "Premium clubs trending up.",
-  Tennis:     "Weekend doubles popular nearby.",
+  Badminton: "Most active after Maghrib.",
+  Padel: "Premium clubs trending up.",
+  Tennis: "Weekend doubles popular nearby.",
   Volleyball: "Beach + indoor crews active.",
-  Netball:    "Sisters' nights running weekly.",
-  Pickleball: "Newest scene — early adopters welcome." };
+  Netball: "Sisters' nights running weekly.",
+  Pickleball: "Newest scene — early adopters welcome.",
+};
 
 /** Sport-specific position presets — only shown for selected sports. */
 const sportPositions: Record<string, PositionMeta[]> = {
   Football: [
-    { code: "GK", label: "Goalkeeper", desc: "Last line. Calm hands.",  from: "#fbbf24", to: "#b45309", emoji: "🧤" },
-    { code: "DF", label: "Defender",   desc: "Wall it. Win it back.",   from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
-    { code: "MF", label: "Midfielder", desc: "Engine. Tempo. Vision.",  from: "#34d399", to: "#047857", emoji: "🎯" },
-    { code: "FW", label: "Forward",    desc: "Find the net. End it.",   from: "#fb7185", to: "#9f1239", emoji: "⚡" },
-    { code: "Any", label: "Anywhere",  desc: "Wherever needed.",        from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+    {
+      code: "GK",
+      label: "Goalkeeper",
+      desc: "Last line. Calm hands.",
+      from: "#fbbf24",
+      to: "#b45309",
+      emoji: "🧤",
+    },
+    {
+      code: "DF",
+      label: "Defender",
+      desc: "Wall it. Win it back.",
+      from: "#38bdf8",
+      to: "#0369a1",
+      emoji: "🛡️",
+    },
+    {
+      code: "MF",
+      label: "Midfielder",
+      desc: "Engine. Tempo. Vision.",
+      from: "#34d399",
+      to: "#047857",
+      emoji: "🎯",
+    },
+    {
+      code: "FW",
+      label: "Forward",
+      desc: "Find the net. End it.",
+      from: "#fb7185",
+      to: "#9f1239",
+      emoji: "⚡",
+    },
+    {
+      code: "Any",
+      label: "Anywhere",
+      desc: "Wherever needed.",
+      from: "#a78bfa",
+      to: "#6d28d9",
+      emoji: "✨",
+    },
   ],
   Futsal: [
-    { code: "GK",  label: "Goalkeeper", desc: "Sweeper-keeper.",        from: "#fbbf24", to: "#b45309", emoji: "🧤" },
-    { code: "FX",  label: "Fixo",       desc: "Defensive anchor.",      from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
-    { code: "AL",  label: "Ala",        desc: "Wing engine.",           from: "#34d399", to: "#047857", emoji: "🎯" },
-    { code: "PV",  label: "Pivot",      desc: "Front man. Finish.",     from: "#fb7185", to: "#9f1239", emoji: "⚡" },
-    { code: "Any", label: "Anywhere",   desc: "Wherever needed.",       from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+    {
+      code: "GK",
+      label: "Goalkeeper",
+      desc: "Sweeper-keeper.",
+      from: "#fbbf24",
+      to: "#b45309",
+      emoji: "🧤",
+    },
+    {
+      code: "FX",
+      label: "Fixo",
+      desc: "Defensive anchor.",
+      from: "#38bdf8",
+      to: "#0369a1",
+      emoji: "🛡️",
+    },
+    { code: "AL", label: "Ala", desc: "Wing engine.", from: "#34d399", to: "#047857", emoji: "🎯" },
+    {
+      code: "PV",
+      label: "Pivot",
+      desc: "Front man. Finish.",
+      from: "#fb7185",
+      to: "#9f1239",
+      emoji: "⚡",
+    },
+    {
+      code: "Any",
+      label: "Anywhere",
+      desc: "Wherever needed.",
+      from: "#a78bfa",
+      to: "#6d28d9",
+      emoji: "✨",
+    },
   ],
   Basketball: [
-    { code: "G",   label: "Guard",   desc: "Run the floor.",            from: "#38bdf8", to: "#0369a1", emoji: "🎯" },
-    { code: "F",   label: "Forward", desc: "Versatile scorer.",         from: "#34d399", to: "#047857", emoji: "⚡" },
-    { code: "C",   label: "Center",  desc: "Paint protector.",          from: "#fb7185", to: "#9f1239", emoji: "🛡️" },
-    { code: "Any", label: "Anywhere",desc: "Positionless hooper.",      from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+    {
+      code: "G",
+      label: "Guard",
+      desc: "Run the floor.",
+      from: "#38bdf8",
+      to: "#0369a1",
+      emoji: "🎯",
+    },
+    {
+      code: "F",
+      label: "Forward",
+      desc: "Versatile scorer.",
+      from: "#34d399",
+      to: "#047857",
+      emoji: "⚡",
+    },
+    {
+      code: "C",
+      label: "Center",
+      desc: "Paint protector.",
+      from: "#fb7185",
+      to: "#9f1239",
+      emoji: "🛡️",
+    },
+    {
+      code: "Any",
+      label: "Anywhere",
+      desc: "Positionless hooper.",
+      from: "#a78bfa",
+      to: "#6d28d9",
+      emoji: "✨",
+    },
   ],
   Volleyball: [
-    { code: "S",   label: "Setter",   desc: "Tempo controller.",        from: "#34d399", to: "#047857", emoji: "🎯" },
-    { code: "L",   label: "Libero",   desc: "Defensive specialist.",    from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
-    { code: "MB",  label: "Middle",   desc: "Block + quick attack.",    from: "#fbbf24", to: "#b45309", emoji: "⚡" },
-    { code: "OH",  label: "Outside",  desc: "Power hitter.",            from: "#fb7185", to: "#9f1239", emoji: "🔥" },
-    { code: "Any", label: "Anywhere", desc: "Floor general.",           from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+    {
+      code: "S",
+      label: "Setter",
+      desc: "Tempo controller.",
+      from: "#34d399",
+      to: "#047857",
+      emoji: "🎯",
+    },
+    {
+      code: "L",
+      label: "Libero",
+      desc: "Defensive specialist.",
+      from: "#38bdf8",
+      to: "#0369a1",
+      emoji: "🛡️",
+    },
+    {
+      code: "MB",
+      label: "Middle",
+      desc: "Block + quick attack.",
+      from: "#fbbf24",
+      to: "#b45309",
+      emoji: "⚡",
+    },
+    {
+      code: "OH",
+      label: "Outside",
+      desc: "Power hitter.",
+      from: "#fb7185",
+      to: "#9f1239",
+      emoji: "🔥",
+    },
+    {
+      code: "Any",
+      label: "Anywhere",
+      desc: "Floor general.",
+      from: "#a78bfa",
+      to: "#6d28d9",
+      emoji: "✨",
+    },
   ],
   Padel: [
-    { code: "L",   label: "Left side", desc: "Forehand glass king.",    from: "#34d399", to: "#047857", emoji: "🎯" },
-    { code: "R",   label: "Right side",desc: "Smash finisher.",         from: "#fb7185", to: "#9f1239", emoji: "⚡" },
-    { code: "Any", label: "Both",      desc: "Switch as needed.",       from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+    {
+      code: "L",
+      label: "Left side",
+      desc: "Forehand glass king.",
+      from: "#34d399",
+      to: "#047857",
+      emoji: "🎯",
+    },
+    {
+      code: "R",
+      label: "Right side",
+      desc: "Smash finisher.",
+      from: "#fb7185",
+      to: "#9f1239",
+      emoji: "⚡",
+    },
+    {
+      code: "Any",
+      label: "Both",
+      desc: "Switch as needed.",
+      from: "#a78bfa",
+      to: "#6d28d9",
+      emoji: "✨",
+    },
   ],
   Tennis: [
-    { code: "BL",  label: "Baseliner", desc: "Grind from the back.",    from: "#38bdf8", to: "#0369a1", emoji: "🎯" },
-    { code: "SV",  label: "Serve-volley", desc: "Net attacker.",        from: "#fb7185", to: "#9f1239", emoji: "⚡" },
-    { code: "Any", label: "All-court",  desc: "Adapt every point.",     from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+    {
+      code: "BL",
+      label: "Baseliner",
+      desc: "Grind from the back.",
+      from: "#38bdf8",
+      to: "#0369a1",
+      emoji: "🎯",
+    },
+    {
+      code: "SV",
+      label: "Serve-volley",
+      desc: "Net attacker.",
+      from: "#fb7185",
+      to: "#9f1239",
+      emoji: "⚡",
+    },
+    {
+      code: "Any",
+      label: "All-court",
+      desc: "Adapt every point.",
+      from: "#a78bfa",
+      to: "#6d28d9",
+      emoji: "✨",
+    },
   ],
   Badminton: [
-    { code: "SG",  label: "Singles",  desc: "Court coverage king.",     from: "#38bdf8", to: "#0369a1", emoji: "🎯" },
-    { code: "DB",  label: "Doubles",  desc: "Net + smash specialist.",  from: "#fb7185", to: "#9f1239", emoji: "⚡" },
-    { code: "Any", label: "Both",     desc: "Versatile shuttler.",      from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+    {
+      code: "SG",
+      label: "Singles",
+      desc: "Court coverage king.",
+      from: "#38bdf8",
+      to: "#0369a1",
+      emoji: "🎯",
+    },
+    {
+      code: "DB",
+      label: "Doubles",
+      desc: "Net + smash specialist.",
+      from: "#fb7185",
+      to: "#9f1239",
+      emoji: "⚡",
+    },
+    {
+      code: "Any",
+      label: "Both",
+      desc: "Versatile shuttler.",
+      from: "#a78bfa",
+      to: "#6d28d9",
+      emoji: "✨",
+    },
   ],
   Pickleball: [
-    { code: "L",   label: "Left side",  desc: "Anchor the kitchen.",    from: "#34d399", to: "#047857", emoji: "🎯" },
-    { code: "R",   label: "Right side", desc: "Forehand finisher.",     from: "#fb7185", to: "#9f1239", emoji: "⚡" },
-    { code: "Any", label: "Both",       desc: "Stack & switch.",        from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
+    {
+      code: "L",
+      label: "Left side",
+      desc: "Anchor the kitchen.",
+      from: "#34d399",
+      to: "#047857",
+      emoji: "🎯",
+    },
+    {
+      code: "R",
+      label: "Right side",
+      desc: "Forehand finisher.",
+      from: "#fb7185",
+      to: "#9f1239",
+      emoji: "⚡",
+    },
+    {
+      code: "Any",
+      label: "Both",
+      desc: "Stack & switch.",
+      from: "#a78bfa",
+      to: "#6d28d9",
+      emoji: "✨",
+    },
   ],
   Netball: [
-    { code: "GS",  label: "Goal Shoot", desc: "Convert in the D.",      from: "#fb7185", to: "#9f1239", emoji: "🎯" },
-    { code: "GA",  label: "Goal Attack",desc: "Feeder + finisher.",     from: "#fbbf24", to: "#b45309", emoji: "⚡" },
-    { code: "C",   label: "Centre",     desc: "Engine room.",           from: "#34d399", to: "#047857", emoji: "🔥" },
-    { code: "WD",  label: "Wing Def",   desc: "Lock down attackers.",   from: "#38bdf8", to: "#0369a1", emoji: "🛡️" },
-    { code: "Any", label: "Anywhere",   desc: "Versatile court.",       from: "#a78bfa", to: "#6d28d9", emoji: "✨" },
-  ] };
+    {
+      code: "GS",
+      label: "Goal Shoot",
+      desc: "Convert in the D.",
+      from: "#fb7185",
+      to: "#9f1239",
+      emoji: "🎯",
+    },
+    {
+      code: "GA",
+      label: "Goal Attack",
+      desc: "Feeder + finisher.",
+      from: "#fbbf24",
+      to: "#b45309",
+      emoji: "⚡",
+    },
+    {
+      code: "C",
+      label: "Centre",
+      desc: "Engine room.",
+      from: "#34d399",
+      to: "#047857",
+      emoji: "🔥",
+    },
+    {
+      code: "WD",
+      label: "Wing Def",
+      desc: "Lock down attackers.",
+      from: "#38bdf8",
+      to: "#0369a1",
+      emoji: "🛡️",
+    },
+    {
+      code: "Any",
+      label: "Anywhere",
+      desc: "Versatile court.",
+      from: "#a78bfa",
+      to: "#6d28d9",
+      emoji: "✨",
+    },
+  ],
+};
 
 /** Static archetype derivation — sport + skill + position. */
 function deriveArchetype(sport: string, skill: string, position: string): string {
@@ -385,14 +797,14 @@ function deriveArchetype(sport: string, skill: string, position: string): string
     "Padel:L": "Glass Tactician",
     "Padel:R": "Smash Closer",
     "Tennis:BL": "Baseline Grinder",
-    "Badminton:SG": "Court Sweeper" };
+    "Badminton:SG": "Court Sweeper",
+  };
   const archetype = map[key];
   if (archetype) return archetype;
   if (skill === "pro" || skill === "advanced") return "Elite Operator";
   if (skill === "intermediate") return "Rising Workhorse";
   return "Discipline First";
 }
-
 
 function OnboardingPage() {
   const navigate = useNavigate();
@@ -406,7 +818,7 @@ function OnboardingPage() {
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<{
     sports: string[];
-    skill: typeof skills[number] | "";
+    skill: (typeof skills)[number] | "";
     position: string;
     positionSport: string;
     size: string;
@@ -428,7 +840,8 @@ function OnboardingPage() {
     err: { code?: string; message?: string } | null | undefined,
   ) =>
     setDiag((d) => {
-      const isPerm = err?.code === "42501" || /permission denied|rls|not allowed/i.test(err?.message ?? "");
+      const isPerm =
+        err?.code === "42501" || /permission denied|rls|not allowed/i.test(err?.message ?? "");
       return {
         ...d,
         lastErrorContext: context,
@@ -460,8 +873,7 @@ function OnboardingPage() {
         avatarSkipped: false,
       };
     });
-  const markAvatarSkipped = () =>
-    setDiag((d) => ({ ...d, avatarSkipped: true }));
+  const markAvatarSkipped = () => setDiag((d) => ({ ...d, avatarSkipped: true }));
   // Reset only avatar-retry + last-error fields; preserves lastStep + permission
   // history so support can still trace what caused the original failure.
   const resetDiagAvatar = () =>
@@ -483,9 +895,7 @@ function OnboardingPage() {
   // safety, then randomized after mount.
   const [welcomeTagline, setWelcomeTagline] = useState(welcomeTaglines[0]);
   useEffect(() => {
-    setWelcomeTagline(
-      welcomeTaglines[Math.floor(Math.random() * welcomeTaglines.length)],
-    );
+    setWelcomeTagline(welcomeTaglines[Math.floor(Math.random() * welcomeTaglines.length)]);
   }, []);
 
   // Post-mount: restore any previously saved progress. Runs client-only so
@@ -518,10 +928,10 @@ function OnboardingPage() {
           gender: g === "male" || g === "female" ? g : p.gender,
           phone: typeof phoneRow?.phone === "string" && !p.phone ? phoneRow.phone : p.phone,
         }));
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     })();
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Resume persistence — write whenever core state changes, but only after
@@ -573,11 +983,13 @@ function OnboardingPage() {
         sportEventGuard.current.set(key, now);
         track(evt, {
           sport: v,
-          total_selected: isOn ? p.sports.length - 1 : p.sports.length + 1 });
+          total_selected: isOn ? p.sports.length - 1 : p.sports.length + 1,
+        });
       }
       return {
         ...p,
-        sports: isOn ? p.sports.filter((x) => x !== v) : [...p.sports, v] };
+        sports: isOn ? p.sports.filter((x) => x !== v) : [...p.sports, v],
+      };
     });
 
   // Hardened `onboarding_started`: per-tab guard via sessionStorage + module
@@ -606,9 +1018,7 @@ function OnboardingPage() {
     (picked.gender === "male" || picked.gender === "female" ? 1 : 0) +
     (normalizeToE164(picked.phone).ok ? 1 : 0);
   const progress =
-    step === 1
-      ? ((step + mergedSubCount / 3) / total) * 100
-      : ((step + 1) / total) * 100;
+    step === 1 ? ((step + mergedSubCount / 3) / total) * 100 : ((step + 1) / total) * 100;
   // Reduced-motion preference for skipping auto-scroll + heavy springs on the merged step.
   const prefersReducedMotion =
     typeof window !== "undefined" &&
@@ -625,10 +1035,13 @@ function OnboardingPage() {
     if (step !== 1) return;
     if (prefersReducedMotion) return;
     const wentFromZero = prevSportsCount.current === 0 && picked.sports.length > 0;
-    if (wentFromZero) mergedGenderRef.current?.scrollIntoView({ behavior: scrollBehavior, block: "center" });
+    if (wentFromZero)
+      mergedGenderRef.current?.scrollIntoView({ behavior: scrollBehavior, block: "center" });
     prevSportsCount.current = picked.sports.length;
-    const genderJustPicked = !prevGender.current && (picked.gender === "male" || picked.gender === "female");
-    if (genderJustPicked) mergedPhoneRef.current?.scrollIntoView({ behavior: scrollBehavior, block: "center" });
+    const genderJustPicked =
+      !prevGender.current && (picked.gender === "male" || picked.gender === "female");
+    if (genderJustPicked)
+      mergedPhoneRef.current?.scrollIntoView({ behavior: scrollBehavior, block: "center" });
     prevGender.current = picked.gender;
   }, [step, picked.sports.length, picked.gender, prefersReducedMotion, scrollBehavior]);
   useEffect(() => {
@@ -650,9 +1063,11 @@ function OnboardingPage() {
     // Defer until Step 1 mounts.
     const t = window.setTimeout(() => {
       const target =
-        section === "gender" ? mergedGenderRef.current :
-        section === "phone" ? mergedPhoneRef.current :
-        mergedSportsRef.current;
+        section === "gender"
+          ? mergedGenderRef.current
+          : section === "phone"
+            ? mergedPhoneRef.current
+            : mergedSportsRef.current;
       target?.scrollIntoView({ behavior: scrollBehavior, block: "start" });
       target?.focus?.();
     }, 60);
@@ -712,7 +1127,8 @@ function OnboardingPage() {
         track("sport_selection_complete", {
           selected_count: picked.sports.length,
           sports: picked.sports,
-          duration_ms: dur });
+          duration_ms: dur,
+        });
       }
       // Skill picker complete fires the first time the user moves off step 2.
       if (left === 2 && !skillSelectionCompleted.current) {
@@ -720,7 +1136,8 @@ function OnboardingPage() {
         track("skill_selection_complete", {
           tier: picked.skill || null,
           selected: Boolean(picked.skill),
-          duration_ms: dur });
+          duration_ms: dur,
+        });
       }
     }
     stepEnteredAt.current = Date.now();
@@ -767,7 +1184,8 @@ function OnboardingPage() {
       field_count: completedFields.length,
       sports_count: picked.sports.length,
       has_position: Boolean(picked.position),
-      onboarding_version: ONBOARDING_VERSION });
+      onboarding_version: ONBOARDING_VERSION,
+    });
 
     // Final manifest step timing — `setStep` never fires for the last step,
     // so we record it here at submission time.
@@ -776,7 +1194,8 @@ function OnboardingPage() {
       stepTimedFired.current.add(finalStepIndex);
       track(`step_${total}_timing`, {
         step: finalStepIndex,
-        duration_ms: Date.now() - stepEnteredAt.current });
+        duration_ms: Date.now() - stepEnteredAt.current,
+      });
     }
     // Backstop sport_selection_complete in case user submitted directly.
     if (!sportSelectionCompleted.current) {
@@ -784,7 +1203,8 @@ function OnboardingPage() {
       track("sport_selection_complete", {
         selected_count: picked.sports.length,
         sports: picked.sports,
-        duration_ms: 0 });
+        duration_ms: 0,
+      });
     }
     // Backstop skill_selection_complete in case user moved fast through.
     if (!skillSelectionCompleted.current) {
@@ -792,7 +1212,8 @@ function OnboardingPage() {
       track("skill_selection_complete", {
         tier: picked.skill || null,
         selected: Boolean(picked.skill),
-        duration_ms: 0 });
+        duration_ms: 0,
+      });
     }
 
     const authUser = authBoot.getState().user;
@@ -811,7 +1232,8 @@ function OnboardingPage() {
       position: picked.position || null,
       jersey_size: picked.size,
       onboarding_version: ONBOARDING_VERSION,
-      step_key: "review_finish" };
+      step_key: "review_finish",
+    };
 
     // If the user is somehow already onboarded, skip the DB work but still
     // record the funnel completion (idempotent via trackOnce key).
@@ -823,12 +1245,16 @@ function OnboardingPage() {
     if (existing?.onboarded) {
       trackOnce(`onboarding_completed:${userId}`, "onboarding_completed", {
         ...completedProps,
-        already_onboarded: true });
+        already_onboarded: true,
+      });
       clearResumeState();
       clearDiagState();
       setBusy(false);
       {
-        const dest = resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true });
+        const dest = resolveNextStep({
+          redirect: search.redirect ?? null,
+          onboardingComplete: true,
+        });
         navigate({ to: dest as never, replace: true });
       }
       return;
@@ -846,12 +1272,11 @@ function OnboardingPage() {
       const uploadPromise = supabase.storage
         .from("avatars")
         .upload(path, file, { upsert: true, contentType: file.type });
-      const timeoutPromise = new Promise<{ error: { code: string; message: string } }>(
-        (resolve) =>
-          window.setTimeout(
-            () => resolve({ error: { code: "TIMEOUT", message: "Upload timed out after 20s" } }),
-            20000,
-          ),
+      const timeoutPromise = new Promise<{ error: { code: string; message: string } }>((resolve) =>
+        window.setTimeout(
+          () => resolve({ error: { code: "TIMEOUT", message: "Upload timed out after 20s" } }),
+          20000,
+        ),
       );
       const result = (await Promise.race([uploadPromise, timeoutPromise])) as
         | { error: { code?: string; message?: string } | null }
@@ -912,15 +1337,17 @@ function OnboardingPage() {
               markAvatarSkipped();
               recordDiag("avatar_skipped");
               track("onboarding_avatar_skipped", {});
-              toast.success("Skipped photo. Tap Complete to finish — we'll glow up a letter avatar.", {
-                id: toastId,
-              });
+              toast.success(
+                "Skipped photo. Tap Complete to finish — we'll glow up a letter avatar.",
+                {
+                  id: toastId,
+                },
+              );
             },
           },
         });
       }
     }
-
 
     // Belt-and-braces: if the trigger missed it (e.g. legacy users predating
     // the Google-metadata fix), fill display_name + avatar_url from auth
@@ -935,10 +1362,8 @@ function OnboardingPage() {
       (typeof meta.avatar_url === "string" && meta.avatar_url) ||
       (typeof meta.picture === "string" && meta.picture) ||
       null;
-    const fallbackDisplayName =
-      !existing?.display_name?.trim() && metaName ? metaName : null;
-    const fallbackAvatar =
-      !avatarUrl && !existing?.avatar_url && metaAvatar ? metaAvatar : null;
+    const fallbackDisplayName = !existing?.display_name?.trim() && metaName ? metaName : null;
+    const fallbackAvatar = !avatarUrl && !existing?.avatar_url && metaAvatar ? metaAvatar : null;
 
     const friendlyError = (err: { message?: string; code?: string } | null | undefined) => {
       const msg = err?.message || "";
@@ -970,23 +1395,22 @@ function OnboardingPage() {
 
     // Ensure the public profile row exists before touching the private one
     // (profiles_private.id has a FK to profiles.id).
-    const { error: pErr } = await supabase
-      .from("profiles")
-      .upsert(
-        {
-          id: userId,
-          onboarded: true,
-          gender: picked.gender,
-          phone: phoneE164,
-          phone_verified_at: null,
-          ...(avatarUrl
-            ? { avatar_url: avatarUrl }
-            : fallbackAvatar
-              ? { avatar_url: fallbackAvatar }
-              : {}),
-          ...(fallbackDisplayName ? { display_name: fallbackDisplayName } : {}) },
-        { onConflict: "id" },
-      );
+    const { error: pErr } = await supabase.from("profiles").upsert(
+      {
+        id: userId,
+        onboarded: true,
+        gender: picked.gender,
+        phone: phoneE164,
+        phone_verified_at: null,
+        ...(avatarUrl
+          ? { avatar_url: avatarUrl }
+          : fallbackAvatar
+            ? { avatar_url: fallbackAvatar }
+            : {}),
+        ...(fallbackDisplayName ? { display_name: fallbackDisplayName } : {}),
+      },
+      { onConflict: "id" },
+    );
     if (pErr) {
       completing.current = false;
       setBusy(false);
@@ -1014,22 +1438,23 @@ function OnboardingPage() {
         user_id: userId,
         sport_id: s.id,
         skill_level: picked.skill || "beginner",
-        positions: picked.position ? [picked.position] : [] }));
+        positions: picked.position ? [picked.position] : [],
+      }));
       const { error: usErr } = await supabase
         .from("user_sports")
         .upsert(rows, { onConflict: "user_id,sport_id" });
       if (usErr) recordDiagError("user_sports_upsert", usErr);
       else recordDiag("user_sports_saved");
       // Mirror key answers into user_sport_prefs so recommendations + Player Card pick them up immediately.
-      const skillForPrefs =
-        picked.skill === "pro" ? "advanced" : (picked.skill || "any");
+      const skillForPrefs = picked.skill === "pro" ? "advanced" : picked.skill || "any";
       const { error: uspErr } = await supabase.from("user_sport_prefs").upsert(
         {
           user_id: userId,
           favorite_sport_ids: sports.map((s) => s.id),
           skill_level: skillForPrefs,
           preferred_position: picked.position || null,
-          updated_at: new Date().toISOString() },
+          updated_at: new Date().toISOString(),
+        },
         { onConflict: "user_id" },
       );
       if (uspErr) recordDiagError("user_sport_prefs_upsert", uspErr);
@@ -1043,10 +1468,12 @@ function OnboardingPage() {
         preferred_time_bands: ["evening"],
         barakah_mode: false,
         session_energy: "balanced",
-        preferred_position: picked.position || null };
+        preferred_position: picked.position || null,
+      };
       qc.setQueryData(["my-sport-prefs"], (old: any) => ({
         sports: old?.sports ?? sports.map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
-        prefs: seededPrefs }));
+        prefs: seededPrefs,
+      }));
     }
     setBusy(false);
     recordDiag("completed");
@@ -1078,7 +1505,10 @@ function OnboardingPage() {
   };
 
   return (
-    <div data-protected-shell="onboarding" className="relative flex min-h-dvh flex-col bg-background">
+    <div
+      data-protected-shell="onboarding"
+      className="relative flex min-h-dvh flex-col bg-background"
+    >
       {step === 4 && <FinaleAtmosphere />}
 
       <div
@@ -1086,7 +1516,8 @@ function OnboardingPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[40vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.35), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.35), transparent 70%)",
+        }}
       />
 
       <header className="relative z-10 flex items-center gap-4 px-5 pt-5">
@@ -1094,10 +1525,20 @@ function OnboardingPage() {
           <span className="font-display text-sm font-bold text-primary-foreground">I</span>
         </div>
         <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-gradient-emerald transition-all motion-reduce:transition-none" style={{ width: `${progress}%` }} aria-hidden />
+          <div
+            className="h-full rounded-full bg-gradient-emerald transition-all motion-reduce:transition-none"
+            style={{ width: `${progress}%` }}
+            aria-hidden
+          />
         </div>
-        <div className="sr-only" role="status" aria-live="polite">Step {step + 1} of {total}{currentManifestStep ? `, ${currentManifestStep.playerLabel}` : ""}{step === 1 ? `, ${mergedSubCount} of 3 sections complete` : ""}</div>
-        <span className="text-[10px] uppercase tracking-[0.3em] text-mist">{step + 1}/{total}</span>
+        <div className="sr-only" role="status" aria-live="polite">
+          Step {step + 1} of {total}
+          {currentManifestStep ? `, ${currentManifestStep.playerLabel}` : ""}
+          {step === 1 ? `, ${mergedSubCount} of 3 sections complete` : ""}
+        </div>
+        <span className="text-[10px] uppercase tracking-[0.3em] text-mist">
+          {step + 1}/{total}
+        </span>
         <button
           type="button"
           onClick={() => setDiagOpen((o) => !o)}
@@ -1150,7 +1591,9 @@ function OnboardingPage() {
       {diagOpen && (
         <div className="relative z-10 mx-5 mt-3 rounded-xl border border-border/60 bg-card/80 p-3 text-xs text-mist shadow-sm">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold uppercase tracking-[0.2em] text-foreground/80">Diagnostics</span>
+            <span className="font-semibold uppercase tracking-[0.2em] text-foreground/80">
+              Diagnostics
+            </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -1187,7 +1630,9 @@ function OnboardingPage() {
                     userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null,
                   };
                   try {
-                    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+                    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+                      type: "application/json",
+                    });
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement("a");
                     a.href = url;
@@ -1228,7 +1673,9 @@ function OnboardingPage() {
             </div>
             <div className="flex justify-between gap-3">
               <dt>Current step</dt>
-              <dd className="font-mono text-foreground/90">{step + 1}/{total}</dd>
+              <dd className="font-mono text-foreground/90">
+                {step + 1}/{total}
+              </dd>
             </div>
             {diag.lastErrorContext && (
               <>
@@ -1300,7 +1747,9 @@ function OnboardingPage() {
                         const delta = prev ? `+${Math.round((ts - prev) / 1000)}s` : "—";
                         return (
                           <li key={ts} className="flex justify-between gap-3">
-                            <span>#{(diag.avatarAttempts ?? arr.length) - (arr.length - 1 - i)}</span>
+                            <span>
+                              #{(diag.avatarAttempts ?? arr.length) - (arr.length - 1 - i)}
+                            </span>
                             <span>{new Date(ts).toLocaleTimeString()}</span>
                             <span>{delta}</span>
                           </li>
@@ -1335,12 +1784,21 @@ function OnboardingPage() {
               return false;
             };
             const checks: Array<{ label: string; ok: boolean }> = [
-              { label: "Onboarding", ok: diag.lastStep === "completed" || hasOnceKey("onboarding_completed") },
-              { label: "Session join", ok: hasOnceKey("session_join") || hasOnceKey("session_joined") },
+              {
+                label: "Onboarding",
+                ok: diag.lastStep === "completed" || hasOnceKey("onboarding_completed"),
+              },
+              {
+                label: "Session join",
+                ok: hasOnceKey("session_join") || hasOnceKey("session_joined"),
+              },
               { label: "RSVP", ok: hasOnceKey("rsvp_") },
               { label: "Club create", ok: hasOnceKey("club_created") || hasOnceKey("club_create") },
               { label: "Chat", ok: hasOnceKey("chat_sent") || hasOnceKey("chat_message") },
-              { label: "Payment receipt", ok: hasOnceKey("payment_receipt") || hasOnceKey("payment_received") },
+              {
+                label: "Payment receipt",
+                ok: hasOnceKey("payment_receipt") || hasOnceKey("payment_received"),
+              },
               { label: "MVP vote", ok: hasOnceKey("mvp_vote") || hasOnceKey("mvp_voted") },
             ];
             return (
@@ -1349,9 +1807,7 @@ function OnboardingPage() {
                   <div className="text-[10px] uppercase tracking-[0.2em] text-mist">
                     Home destination after finish
                   </div>
-                  <div className="mt-1 break-all font-mono text-foreground/90">
-                    {homeDest}
-                  </div>
+                  <div className="mt-1 break-all font-mono text-foreground/90">{homeDest}</div>
                   {redirectParam && (
                     <div className="mt-1 text-[10px] text-mist/80">
                       ?redirect = <span className="font-mono">{redirectParam}</span>
@@ -1390,13 +1846,11 @@ function OnboardingPage() {
             );
           })()}
           <p className="mt-2 text-[10px] text-mist/80">
-            Your progress is saved automatically — sign in again on any device to continue where you left off.
-            The diagnostics above survive page refreshes during retries.
+            Your progress is saved automatically — sign in again on any device to continue where you
+            left off. The diagnostics above survive page refreshes during retries.
           </p>
         </div>
       )}
-
-
 
       <main className="relative z-10 flex flex-1 flex-col px-5 py-6">
         <AnimatePresence mode="wait">
@@ -1424,7 +1878,9 @@ function OnboardingPage() {
                   transition={{ duration: 0.5, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
                   className="mt-2 font-display text-[32px] font-bold leading-[1.05] text-pearl"
                 >
-                  No Ego.<br />Just <span className="text-gradient-emerald">ILWIR</span>.
+                  No Ego.
+                  <br />
+                  Just <span className="text-gradient-emerald">ILWIR</span>.
                 </motion.h1>
                 <motion.p
                   key={welcomeTagline}
@@ -1442,11 +1898,14 @@ function OnboardingPage() {
                   transition={{ duration: 0.5, delay: 0.2 }}
                   className="mt-3 text-sm leading-relaxed text-mist"
                 >
-                  The first premium Islamic sports super-app. Sessions, clubs, tournaments, deen — one ecosystem for the Muslim athlete.
+                  The first premium Islamic sports super-app. Sessions, clubs, tournaments, deen —
+                  one ecosystem for the Muslim athlete.
                 </motion.p>
                 <div className="mt-6 flex items-center gap-3">
                   <span className="h-px flex-1 bg-gradient-to-r from-transparent to-border" />
-                  <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-glow">The Five Pillars</span>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-glow">
+                    The Five Pillars
+                  </span>
                   <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border" />
                 </div>
                 <motion.div
@@ -1455,14 +1914,16 @@ function OnboardingPage() {
                   animate="show"
                   variants={{
                     hidden: {},
-                    show: { transition: { staggerChildren: 0.13, delayChildren: 0.25 } } }}
+                    show: { transition: { staggerChildren: 0.13, delayChildren: 0.25 } },
+                  }}
                 >
                   {code.map((c, i) => (
                     <motion.div
                       key={c.l}
                       variants={{
                         hidden: { opacity: 0, x: -18, scale: 0.96 },
-                        show: { opacity: 1, x: 0, scale: 1 } }}
+                        show: { opacity: 1, x: 0, scale: 1 },
+                      }}
                       transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
                       className="group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-border bg-card p-3.5"
                     >
@@ -1498,8 +1959,12 @@ function OnboardingPage() {
 
             {step === 1 && (
               <>
-                <h1 className="font-display text-[28px] font-bold leading-tight text-pearl">Build your player profile</h1>
-                <p className="mt-2 text-sm text-mist">Three quick picks — sports, sessions, and how we reach you. Keep scrolling.</p>
+                <h1 className="font-display text-[28px] font-bold leading-tight text-pearl">
+                  Build your player profile
+                </h1>
+                <p className="mt-2 text-sm text-mist">
+                  Three quick picks — sports, sessions, and how we reach you. Keep scrolling.
+                </p>
 
                 {/* Section 1 — Sports */}
                 <section
@@ -1509,8 +1974,15 @@ function OnboardingPage() {
                   tabIndex={-1}
                   className="mt-6 scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 rounded-2xl"
                 >
-                  <h2 id="onb-section-sports-heading" className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">01 · What do you play?</h2>
-                  <p className="mt-1 text-[12px] text-mist">Tap every sport you play. They light up just for you.</p>
+                  <h2
+                    id="onb-section-sports-heading"
+                    className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow"
+                  >
+                    01 · What do you play?
+                  </h2>
+                  <p className="mt-1 text-[12px] text-mist">
+                    Tap every sport you play. They light up just for you.
+                  </p>
                   <div className="relative mt-3">
                     <div className="grid grid-cols-2 gap-2.5">
                       {sportsList.map((s, i) => (
@@ -1525,15 +1997,23 @@ function OnboardingPage() {
                       ))}
                     </div>
                     {/* Bottom scroll-fade affordance — subtle hint there's more below */}
-                    <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent" />
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent"
+                    />
                   </div>
                   {picked.sports.length === 0 && (
-                    <p className="mt-2 text-[11px] text-amber-200/80">Pick at least 1 sport to unlock the next section.</p>
+                    <p className="mt-2 text-[11px] text-amber-200/80">
+                      Pick at least 1 sport to unlock the next section.
+                    </p>
                   )}
                 </section>
 
                 {/* Divider */}
-                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" aria-hidden />
+                <div
+                  className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent"
+                  aria-hidden
+                />
 
                 {/* Section 2 — Gender */}
                 <section
@@ -1543,8 +2023,16 @@ function OnboardingPage() {
                   tabIndex={-1}
                   className="scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 rounded-2xl"
                 >
-                  <h2 id="onb-section-gender-heading" className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">02 · How should we address you?</h2>
-                  <p className="mt-1 text-[12px] text-mist">We use this to match you to men's or women's sessions — so you only see games you can actually play.</p>
+                  <h2
+                    id="onb-section-gender-heading"
+                    className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow"
+                  >
+                    02 · How should we address you?
+                  </h2>
+                  <p className="mt-1 text-[12px] text-mist">
+                    We use this to match you to men's or women's sessions — so you only see games
+                    you can actually play.
+                  </p>
                   <div className="mt-3 grid grid-cols-2 gap-3">
                     {(["male", "female"] as const).map((g) => {
                       const selected = picked.gender === g;
@@ -1577,9 +2065,17 @@ function OnboardingPage() {
                               className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-400/30"
                             />
                           )}
-                          <Users2 className={cn("h-5 w-5 shrink-0", selected ? "text-emerald-300" : "text-mist")} aria-hidden />
+                          <Users2
+                            className={cn(
+                              "h-5 w-5 shrink-0",
+                              selected ? "text-emerald-300" : "text-mist",
+                            )}
+                            aria-hidden
+                          />
                           <div className="min-w-0">
-                            <p className="font-display text-base font-bold capitalize text-pearl">{g}</p>
+                            <p className="font-display text-base font-bold capitalize text-pearl">
+                              {g}
+                            </p>
                             <p className="text-[10px] uppercase tracking-[0.2em] text-mist/80">
                               {g === "male" ? "Brother" : "Sister"}
                             </p>
@@ -1601,7 +2097,10 @@ function OnboardingPage() {
                 </section>
 
                 {/* Divider */}
-                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" aria-hidden />
+                <div
+                  className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent"
+                  aria-hidden
+                />
 
                 {/* Section 3 — Phone */}
                 <section
@@ -1611,8 +2110,15 @@ function OnboardingPage() {
                   tabIndex={-1}
                   className="scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 rounded-2xl"
                 >
-                  <h2 id="onb-section-phone-heading" className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">03 · Stay in the loop</h2>
-                  <p className="mt-1 text-[12px] text-mist">So your captain and ILWIR can reach you when the match is on.</p>
+                  <h2
+                    id="onb-section-phone-heading"
+                    className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow"
+                  >
+                    03 · Stay in the loop
+                  </h2>
+                  <p className="mt-1 text-[12px] text-mist">
+                    So your captain and ILWIR can reach you when the match is on.
+                  </p>
                   <div className="mt-3">
                     <PhoneStep
                       value={picked.phone}
@@ -1626,11 +2132,7 @@ function OnboardingPage() {
 
             {step === 2 && (
               <Step title="Skill level" sub="Be honest. Workrate beats hype.">
-                <div
-                  role="radiogroup"
-                  aria-label="Select your skill level"
-                  className="space-y-2.5"
-                >
+                <div role="radiogroup" aria-label="Select your skill level" className="space-y-2.5">
                   {skillMeta.map((m, i) => (
                     <SkillCard
                       key={m.name}
@@ -1640,9 +2142,7 @@ function OnboardingPage() {
                         const wasSelected = picked.skill === m.name;
                         setPicked({ ...picked, skill: wasSelected ? "" : m.name });
                         track(
-                          wasSelected
-                            ? "onboarding_skill_deselected"
-                            : "onboarding_skill_selected",
+                          wasSelected ? "onboarding_skill_deselected" : "onboarding_skill_selected",
                           { tier: m.name, level: m.level },
                         );
                       }}
@@ -1660,16 +2160,14 @@ function OnboardingPage() {
                 pickedPosition={picked.position}
                 pickedPositionSport={picked.positionSport}
                 onSelect={(sport: string, code: string) => {
-                  const wasSelected =
-                    picked.position === code && picked.positionSport === sport;
+                  const wasSelected = picked.position === code && picked.positionSport === sport;
                   setPicked({
                     ...picked,
                     position: wasSelected ? "" : code,
-                    positionSport: wasSelected ? "" : sport });
+                    positionSport: wasSelected ? "" : sport,
+                  });
                   track(
-                    wasSelected
-                      ? "onboarding_position_deselected"
-                      : "onboarding_position_selected",
+                    wasSelected ? "onboarding_position_deselected" : "onboarding_position_selected",
                     { position: code, sport },
                   );
                 }}
@@ -1697,7 +2195,9 @@ function OnboardingPage() {
                 />
                 <div className="mt-6 mb-2 flex items-center gap-3">
                   <span className="h-px flex-1 bg-gradient-to-r from-transparent to-border" />
-                  <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-glow">Jersey size</span>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-glow">
+                    Jersey size
+                  </span>
                   <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border" />
                 </div>
                 <div
@@ -1714,9 +2214,7 @@ function OnboardingPage() {
                         const wasSelected = picked.size === s;
                         setPicked({ ...picked, size: wasSelected ? "" : s });
                         track(
-                          wasSelected
-                            ? "onboarding_size_deselected"
-                            : "onboarding_size_selected",
+                          wasSelected ? "onboarding_size_deselected" : "onboarding_size_selected",
                           { size: s },
                         );
                       }}
@@ -1726,7 +2224,9 @@ function OnboardingPage() {
                 </div>
                 <div className="mt-6 mb-2 flex items-center gap-3">
                   <span className="h-px flex-1 bg-gradient-to-r from-transparent to-border" />
-                  <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-glow">Live discovery</span>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-emerald-glow">
+                    Live discovery
+                  </span>
                   <span className="h-px flex-1 bg-gradient-to-l from-transparent to-border" />
                 </div>
                 <LocationBenefitCard variant="block" />
@@ -1759,25 +2259,28 @@ function OnboardingPage() {
             const phoneValid = normalizeToE164(picked.phone).ok;
             const genderValid = picked.gender === "male" || picked.gender === "female";
             const stepReady =
-              step === 0 ? true :
-              step === 1 ? (picked.sports.length > 0 && genderValid && phoneValid) :
-              step === 2 ? Boolean(picked.skill) :
-              step === 3 ? true :
-              step === 4 ? Boolean(picked.size) :
-              /* step 5 review */ (
-                picked.sports.length > 0 &&
-                Boolean(picked.skill) &&
-                Boolean(picked.size) &&
-                genderValid &&
-                phoneValid
-              );
+              step === 0
+                ? true
+                : step === 1
+                  ? picked.sports.length > 0 && genderValid && phoneValid
+                  : step === 2
+                    ? Boolean(picked.skill)
+                    : step === 3
+                      ? true
+                      : step === 4
+                        ? Boolean(picked.size)
+                        : /* step 5 review */ picked.sports.length > 0 &&
+                          Boolean(picked.skill) &&
+                          Boolean(picked.size) &&
+                          genderValid &&
+                          phoneValid;
             const stepGuidance =
               step === 1 && !(picked.sports.length > 0 && genderValid && phoneValid)
-                ? (picked.sports.length === 0
-                    ? "Pick at least 1 sport to continue — this tailors your sessions and player card."
-                    : !genderValid
-                      ? "Pick men's or women's so we match you to the right sessions."
-                      : "Add a valid mobile number so your captain can reach you.")
+                ? picked.sports.length === 0
+                  ? "Pick at least 1 sport to continue — this tailors your sessions and player card."
+                  : !genderValid
+                    ? "Pick men's or women's so we match you to the right sessions."
+                    : "Add a valid mobile number so your captain can reach you."
                 : null;
             if (step < total - 1) {
               return (
@@ -1795,17 +2298,10 @@ function OnboardingPage() {
                 </div>
               );
             }
-            return (
-              <FinaleCTA
-                busy={busy}
-                ready={stepReady}
-                onClick={finish}
-              />
-            );
+            return <FinaleCTA busy={busy} ready={stepReady} onClick={finish} />;
           })()}
         </div>
       </main>
-
 
       {/* Avatar crop modal — square frame, zoom + drag, 512×512 JPEG output. */}
       <AvatarCropModal
@@ -1841,7 +2337,15 @@ function Step({ title, sub, children }: { title: string; sub: string; children: 
  * border, green check celebration when valid, and the AI-call expectation +
  * consent copy. Writes profiles.phone on finish (handled in finish()).
  */
-function PhoneStep({ value, onChange, compact = false }: { value: string; onChange: (v: string) => void; compact?: boolean }) {
+function PhoneStep({
+  value,
+  onChange,
+  compact = false,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  compact?: boolean;
+}) {
   const [savedPhone, setSavedPhone] = useState<string | null>(null);
   const [savedLoaded, setSavedLoaded] = useState(false);
 
@@ -1858,7 +2362,7 @@ function PhoneStep({ value, onChange, compact = false }: { value: string; onChan
         const { data } = await supabase.rpc("get_my_phone");
         if (cancelled) return;
         const row = Array.isArray(data) ? (data[0] as any) : (data as any);
-        const p = typeof row === "string" ? row : row?.phone ?? null;
+        const p = typeof row === "string" ? row : (row?.phone ?? null);
         if (p) setSavedPhone(p);
       } catch {
         /* ignore */
@@ -1871,7 +2375,6 @@ function PhoneStep({ value, onChange, compact = false }: { value: string; onChan
     };
   }, []);
 
-
   const validation = useMemo(() => {
     if (!value.trim()) return { state: "empty" as const };
     const r = normalizeToE164(value);
@@ -1880,101 +2383,112 @@ function PhoneStep({ value, onChange, compact = false }: { value: string; onChan
   }, [value]);
 
   const savedNormalized = savedPhone ? normalizeToE164(savedPhone) : null;
-  const hasSaved = savedLoaded && savedNormalized?.ok && savedNormalized.e164 !== (validation.state === "valid" ? validation.e164 : "");
+  const hasSaved =
+    savedLoaded &&
+    savedNormalized?.ok &&
+    savedNormalized.e164 !== (validation.state === "valid" ? validation.e164 : "");
 
   const body = (
-      <section className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-5">
-        {hasSaved && savedNormalized?.ok && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-100/90">
-            <span>
-              Saved on your profile:{" "}
-              <span className="font-mono text-emerald-200">{savedNormalized.e164}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => onChange(savedNormalized.e164)}
-              className="rounded-full border border-emerald-400/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-200 hover:bg-emerald-400/10"
-            >
-              Use saved
-            </button>
-          </div>
-        )}
-
-        <label className="block">
-          <span className="text-xs font-semibold uppercase tracking-wider text-mist">
-            Mobile number
+    <section className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-5">
+      {hasSaved && savedNormalized?.ok && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-100/90">
+          <span>
+            Saved on your profile:{" "}
+            <span className="font-mono text-emerald-200">{savedNormalized.e164}</span>
           </span>
-          <motion.div
-            animate={
-              validation.state === "valid"
-                ? { boxShadow: "0 0 0 1px oklch(0.78 0.18 160 / 0.55), 0 18px 40px -22px oklch(0.78 0.18 160 / 0.55)" }
-                : { boxShadow: "0 0 0 0 transparent" }
-            }
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className={cn(
-              "mt-2 flex items-center gap-2 rounded-xl border bg-background px-3 transition-colors",
-              validation.state === "invalid"
-                ? "border-rose-500/40"
-                : validation.state === "valid"
-                  ? "border-emerald-500/50"
-                  : "border-white/10",
-            )}
+          <button
+            type="button"
+            onClick={() => onChange(savedNormalized.e164)}
+            className="rounded-full border border-emerald-400/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-200 hover:bg-emerald-400/10"
           >
-            <PhoneIcon className={cn("h-4 w-4", validation.state === "valid" ? "text-emerald-300" : "text-emerald-300/70")} />
-            <Input
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="+60 12 345 6789"
-              className="border-0 bg-transparent shadow-none focus-visible:ring-0"
-              value={value}
-              onChange={(e) => onChange(e.target.value)}
-              aria-invalid={validation.state === "invalid"}
-            />
-            {validation.state === "valid" && (
-              <motion.span
-                initial={{ scale: 0, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: "spring", stiffness: 420, damping: 20 }}
-              >
-                <Check className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden />
-              </motion.span>
-            )}
-          </motion.div>
-          <span className="mt-1 block text-[11px] text-mist/70">
-            Default country: Malaysia (+60). Use full international format for others.
-          </span>
-          {validation.state === "valid" && (
-            <p className="mt-1 text-[11px] text-emerald-300">
-              Will dial as <span className="font-mono">{validation.e164}</span>
-            </p>
-          )}
-          {validation.state === "invalid" && (
-            <p role="alert" className="mt-1 text-[11px] text-rose-300">
-              {validation.message} — try <span className="font-mono">+60 12 345 6789</span>
-            </p>
-          )}
-          <p className="mt-2 text-[11px] text-mist/80">
-            We'll only WhatsApp/call you for match updates — never spam, never shared.
-          </p>
-        </label>
-
-        <div className="space-y-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3">
-          <p className="flex items-start gap-2 text-xs text-emerald-100/85">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-            <span>
-              ILWIR's assistant may WhatsApp or call you to confirm your spot — so you never miss
-              a game or play short. Only your captain and ILWIR see it. Never shared.
-            </span>
-          </p>
-          <Link
-            to="/settings/notifications"
-            search={{ returnTo: "/onboarding?section=phone" } as never}
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-200 transition hover:bg-emerald-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
-          >
-            Manage AI calls (allow_ai_calls) <ArrowRight className="h-3 w-3" aria-hidden />
-          </Link>
+            Use saved
+          </button>
         </div>
-      </section>
+      )}
+
+      <label className="block">
+        <span className="text-xs font-semibold uppercase tracking-wider text-mist">
+          Mobile number
+        </span>
+        <motion.div
+          animate={
+            validation.state === "valid"
+              ? {
+                  boxShadow:
+                    "0 0 0 1px oklch(0.78 0.18 160 / 0.55), 0 18px 40px -22px oklch(0.78 0.18 160 / 0.55)",
+                }
+              : { boxShadow: "0 0 0 0 transparent" }
+          }
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          className={cn(
+            "mt-2 flex items-center gap-2 rounded-xl border bg-background px-3 transition-colors",
+            validation.state === "invalid"
+              ? "border-rose-500/40"
+              : validation.state === "valid"
+                ? "border-emerald-500/50"
+                : "border-white/10",
+          )}
+        >
+          <PhoneIcon
+            className={cn(
+              "h-4 w-4",
+              validation.state === "valid" ? "text-emerald-300" : "text-emerald-300/70",
+            )}
+          />
+          <Input
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="+60 12 345 6789"
+            className="border-0 bg-transparent shadow-none focus-visible:ring-0"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            aria-invalid={validation.state === "invalid"}
+          />
+          {validation.state === "valid" && (
+            <motion.span
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 420, damping: 20 }}
+            >
+              <Check className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden />
+            </motion.span>
+          )}
+        </motion.div>
+        <span className="mt-1 block text-[11px] text-mist/70">
+          Default country: Malaysia (+60). Use full international format for others.
+        </span>
+        {validation.state === "valid" && (
+          <p className="mt-1 text-[11px] text-emerald-300">
+            Will dial as <span className="font-mono">{validation.e164}</span>
+          </p>
+        )}
+        {validation.state === "invalid" && (
+          <p role="alert" className="mt-1 text-[11px] text-rose-300">
+            {validation.message} — try <span className="font-mono">+60 12 345 6789</span>
+          </p>
+        )}
+        <p className="mt-2 text-[11px] text-mist/80">
+          We'll only WhatsApp/call you for match updates — never spam, never shared.
+        </p>
+      </label>
+
+      <div className="space-y-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3">
+        <p className="flex items-start gap-2 text-xs text-emerald-100/85">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+          <span>
+            ILWIR's assistant may WhatsApp or call you to confirm your spot — so you never miss a
+            game or play short. Only your captain and ILWIR see it. Never shared.
+          </span>
+        </p>
+        <Link
+          to="/settings/notifications"
+          search={{ returnTo: "/onboarding?section=phone" } as never}
+          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-200 transition hover:bg-emerald-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
+        >
+          Manage AI calls (allow_ai_calls) <ArrowRight className="h-3 w-3" aria-hidden />
+        </Link>
+      </div>
+    </section>
   );
   if (compact) return body;
   return (
@@ -2044,7 +2558,12 @@ function ReviewPanel({
       key: "gender",
       label: "Gender",
       value: (
-        <span className={cn("font-display text-sm font-bold capitalize", gender ? "text-pearl" : "text-rose-300/80")}>
+        <span
+          className={cn(
+            "font-display text-sm font-bold capitalize",
+            gender ? "text-pearl" : "text-rose-300/80",
+          )}
+        >
           {gender || "Not set"}
         </span>
       ),
@@ -2055,7 +2574,9 @@ function ReviewPanel({
       key: "phone",
       label: "Phone",
       value: (
-        <span className={cn("font-mono text-sm", phoneOk ? "text-emerald-200" : "text-rose-300/80")}>
+        <span
+          className={cn("font-mono text-sm", phoneOk ? "text-emerald-200" : "text-rose-300/80")}
+        >
           {phoneDisplay}
         </span>
       ),
@@ -2130,17 +2651,12 @@ function ReviewPanel({
 
         <p className="relative mt-4 flex items-start gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3 text-[11px] text-emerald-100/80">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />
-          <span>
-            Sport. Brotherhood. Community. Identity. Deen. Tap Complete to enter ILWIR.
-          </span>
+          <span>Sport. Brotherhood. Community. Identity. Deen. Tap Complete to enter ILWIR.</span>
         </p>
       </motion.section>
     </Step>
   );
 }
-
-
-
 
 /**
  * Premium sport tile with vibrant per-sport gradient, animated emoji + lucide
@@ -2151,7 +2667,8 @@ function SportTile({
   selected,
   onToggle,
   index,
-  insight }: {
+  insight,
+}: {
   sport: SportMeta;
   selected: boolean;
   onToggle: () => void;
@@ -2190,7 +2707,8 @@ function SportTile({
         selected
           ? {
               backgroundImage: `linear-gradient(135deg, ${sport.from}26, ${sport.to}40)`,
-              boxShadow: `0 0 0 1px ${sport.from}66, 0 10px 30px -12px ${sport.to}80, inset 0 1px 0 ${sport.from}33` }
+              boxShadow: `0 0 0 1px ${sport.from}66, 0 10px 30px -12px ${sport.to}80, inset 0 1px 0 ${sport.from}33`,
+            }
           : undefined
       }
     >
@@ -2204,7 +2722,9 @@ function SportTile({
             animate={{ opacity: 0, scale: 1.4 }}
             transition={{ duration: 0.7, ease: "easeOut" }}
             className="pointer-events-none absolute -inset-1 -z-10 rounded-3xl blur-2xl"
-            style={{ background: `radial-gradient(closest-side, ${sport.from}80, transparent 70%)` }}
+            style={{
+              background: `radial-gradient(closest-side, ${sport.from}80, transparent 70%)`,
+            }}
           />
         )}
       </AnimatePresence>
@@ -2222,7 +2742,8 @@ function SportTile({
               style={{
                 left: r.x - 40,
                 top: r.y - 40,
-                background: `radial-gradient(circle, ${sport.from} 0%, transparent 70%)` }}
+                background: `radial-gradient(circle, ${sport.from} 0%, transparent 70%)`,
+              }}
               className="absolute h-20 w-20 rounded-full"
             />
           ))}
@@ -2232,9 +2753,7 @@ function SportTile({
       {/* Icon block */}
       <motion.span
         animate={
-          selected
-            ? { rotate: [0, -10, 8, 0], scale: [1, 1.18, 1.05] }
-            : { rotate: 0, scale: 1 }
+          selected ? { rotate: [0, -10, 8, 0], scale: [1, 1.18, 1.05] } : { rotate: 0, scale: 1 }
         }
         transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
         className={cn(
@@ -2246,7 +2765,8 @@ function SportTile({
           selected
             ? {
                 backgroundImage: `linear-gradient(135deg, ${sport.from}, ${sport.to})`,
-                boxShadow: `0 6px 18px -6px ${sport.to}cc, inset 0 1px 0 #ffffff33` }
+                boxShadow: `0 6px 18px -6px ${sport.to}cc, inset 0 1px 0 #ffffff33`,
+              }
             : undefined
         }
       >
@@ -2293,16 +2813,15 @@ function SportTile({
                 className="grid h-5 w-5 place-items-center rounded-full"
                 style={{
                   backgroundImage: `linear-gradient(135deg, ${sport.from}, ${sport.to})`,
-                  boxShadow: `0 4px 12px -2px ${sport.to}aa` }}
+                  boxShadow: `0 4px 12px -2px ${sport.to}aa`,
+                }}
               >
                 <Check className="h-3 w-3 text-white" strokeWidth={3} />
               </motion.span>
             )}
           </AnimatePresence>
         </span>
-        <span className="mt-0.5 block text-[11px] leading-snug text-mist">
-          {sport.desc}
-        </span>
+        <span className="mt-0.5 block text-[11px] leading-snug text-mist">{sport.desc}</span>
         {/* Hybrid AI insight — appears once selected; tier-aware via getSportInsight. */}
         <AnimatePresence>
           {selected && insight && (
@@ -2333,7 +2852,8 @@ function SkillCard({
   meta,
   selected,
   onSelect,
-  index }: {
+  index,
+}: {
   meta: SkillMeta;
   selected: boolean;
   onSelect: () => void;
@@ -2387,12 +2907,14 @@ function SkillCard({
       animate={{
         opacity: 1,
         y: selected ? -2 : 0,
-        scale: selected ? 1.015 : 1 }}
+        scale: selected ? 1.015 : 1,
+      }}
       transition={{
         delay: Math.min(index * 0.05, 0.2),
         type: "spring",
         stiffness: 320,
-        damping: 22 }}
+        damping: 22,
+      }}
       whileTap={{ scale: 0.97 }}
       whileHover={{ y: -2 }}
       role="radio"
@@ -2411,7 +2933,8 @@ function SkillCard({
         selected
           ? {
               backgroundImage: `linear-gradient(135deg, ${meta.from}26, ${meta.to}40)`,
-              boxShadow: `0 0 0 1px ${meta.from}66, 0 14px 38px -14px ${meta.to}aa, inset 0 1px 0 ${meta.from}33` }
+              boxShadow: `0 0 0 1px ${meta.from}66, 0 14px 38px -14px ${meta.to}aa, inset 0 1px 0 ${meta.from}33`,
+            }
           : undefined
       }
     >
@@ -2443,7 +2966,8 @@ function SkillCard({
               style={{
                 left: r.x - 50,
                 top: r.y - 50,
-                background: `radial-gradient(circle, ${meta.from} 0%, transparent 70%)` }}
+                background: `radial-gradient(circle, ${meta.from} 0%, transparent 70%)`,
+              }}
               className="absolute h-24 w-24 rounded-full"
             />
           ))}
@@ -2453,9 +2977,7 @@ function SkillCard({
       {/* Emoji medallion */}
       <motion.span
         animate={
-          selected
-            ? { rotate: [0, -12, 10, 0], scale: [1, 1.2, 1.08] }
-            : { rotate: 0, scale: 1 }
+          selected ? { rotate: [0, -12, 10, 0], scale: [1, 1.2, 1.08] } : { rotate: 0, scale: 1 }
         }
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
         className={cn(
@@ -2467,7 +2989,8 @@ function SkillCard({
           selected
             ? {
                 backgroundImage: `linear-gradient(135deg, ${meta.from}, ${meta.to})`,
-                boxShadow: `0 8px 22px -8px ${meta.to}cc, inset 0 1px 0 #ffffff33` }
+                boxShadow: `0 8px 22px -8px ${meta.to}cc, inset 0 1px 0 #ffffff33`,
+              }
             : undefined
         }
       >
@@ -2502,16 +3025,15 @@ function SkillCard({
                 className="grid h-5 w-5 place-items-center rounded-full"
                 style={{
                   backgroundImage: `linear-gradient(135deg, ${meta.from}, ${meta.to})`,
-                  boxShadow: `0 4px 12px -2px ${meta.to}aa` }}
+                  boxShadow: `0 4px 12px -2px ${meta.to}aa`,
+                }}
               >
                 <Check className="h-3 w-3 text-white" strokeWidth={3} />
               </motion.span>
             )}
           </AnimatePresence>
         </span>
-        <span className="mt-0.5 block text-[11px] leading-snug text-mist">
-          {meta.desc}
-        </span>
+        <span className="mt-0.5 block text-[11px] leading-snug text-mist">{meta.desc}</span>
 
         {/* Progression bars — fill smoothly to the tier on select,
             revert cleanly to a dim baseline on deselect. */}
@@ -2533,21 +3055,21 @@ function SkillCard({
                   initial={false}
                   animate={{
                     scaleX: selected ? (inTier ? 1 : 0.15) : inTier ? 0.55 : 0.1,
-                    opacity: selected ? (inTier ? 1 : 0.2) : inTier ? 0.55 : 0.18 }}
+                    opacity: selected ? (inTier ? 1 : 0.2) : inTier ? 0.55 : 0.18,
+                  }}
                   transition={{
                     type: "spring",
                     stiffness: 260,
                     damping: 26,
-                    delay: selected && inTier ? (i - 1) * 0.07 : 0 }}
+                    delay: selected && inTier ? (i - 1) * 0.07 : 0,
+                  }}
                   style={{
                     width: "100%",
                     background: inTier
                       ? `linear-gradient(90deg, ${meta.from}, ${meta.to})`
                       : `linear-gradient(90deg, ${meta.from}55, ${meta.to}55)`,
-                    boxShadow:
-                      selected && inTier
-                        ? `0 0 10px -1px ${meta.from}cc`
-                        : undefined }}
+                    boxShadow: selected && inTier ? `0 0 10px -1px ${meta.from}cc` : undefined,
+                  }}
                 />
               </span>
             );
@@ -2570,7 +3092,8 @@ function PositionCard({
   meta,
   selected,
   onSelect,
-  index }: {
+  index,
+}: {
   meta: PositionMeta;
   selected: boolean;
   onSelect: () => void;
@@ -2620,12 +3143,14 @@ function PositionCard({
       animate={{
         opacity: 1,
         y: selected ? -3 : 0,
-        scale: selected ? 1.02 : 1 }}
+        scale: selected ? 1.02 : 1,
+      }}
       transition={{
         delay: Math.min(index * 0.05, 0.2),
         type: "spring",
         stiffness: 320,
-        damping: 22 }}
+        damping: 22,
+      }}
       whileTap={{ scale: 0.95 }}
       whileHover={{ y: -2 }}
       className={cn(
@@ -2640,7 +3165,8 @@ function PositionCard({
         selected
           ? {
               backgroundImage: `linear-gradient(150deg, ${meta.from}26, ${meta.to}40)`,
-              boxShadow: `0 0 0 1px ${meta.from}80, 0 16px 40px -16px ${meta.to}cc, inset 0 1px 0 ${meta.from}40` }
+              boxShadow: `0 0 0 1px ${meta.from}80, 0 16px 40px -16px ${meta.to}cc, inset 0 1px 0 ${meta.from}40`,
+            }
           : undefined
       }
     >
@@ -2655,17 +3181,18 @@ function PositionCard({
             exit={{ opacity: 0 }}
             transition={{
               opacity: { duration: 0.35 },
-              rotate: { duration: 6, ease: "linear", repeat: Infinity } }}
+              rotate: { duration: 6, ease: "linear", repeat: Infinity },
+            }}
             className="pointer-events-none absolute -inset-px -z-10 rounded-2xl"
             style={{
               background: `conic-gradient(from 0deg, ${meta.from}, transparent 35%, ${meta.to}, transparent 75%, ${meta.from})`,
-              maskImage:
-                "linear-gradient(#000, #000) content-box, linear-gradient(#000, #000)",
+              maskImage: "linear-gradient(#000, #000) content-box, linear-gradient(#000, #000)",
               WebkitMaskImage:
                 "linear-gradient(#000, #000) content-box, linear-gradient(#000, #000)",
               padding: 1,
               WebkitMaskComposite: "xor",
-              maskComposite: "exclude" }}
+              maskComposite: "exclude",
+            }}
           />
         )}
       </AnimatePresence>
@@ -2681,7 +3208,8 @@ function PositionCard({
             transition={{ duration: 0.8, ease: "easeOut" }}
             className="pointer-events-none absolute -inset-2 -z-10 rounded-3xl blur-2xl"
             style={{
-              background: `radial-gradient(closest-side, ${meta.from}90, transparent 70%)` }}
+              background: `radial-gradient(closest-side, ${meta.from}90, transparent 70%)`,
+            }}
           />
         )}
       </AnimatePresence>
@@ -2699,7 +3227,8 @@ function PositionCard({
               style={{
                 left: r.x - 48,
                 top: r.y - 48,
-                background: `radial-gradient(circle, ${meta.from} 0%, transparent 70%)` }}
+                background: `radial-gradient(circle, ${meta.from} 0%, transparent 70%)`,
+              }}
               className="absolute h-24 w-24 rounded-full"
             />
           ))}
@@ -2709,9 +3238,7 @@ function PositionCard({
       {/* Emoji medallion */}
       <motion.span
         animate={
-          selected
-            ? { rotate: [0, -10, 8, 0], scale: [1, 1.18, 1.06] }
-            : { rotate: 0, scale: 1 }
+          selected ? { rotate: [0, -10, 8, 0], scale: [1, 1.18, 1.06] } : { rotate: 0, scale: 1 }
         }
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
         className={cn(
@@ -2723,7 +3250,8 @@ function PositionCard({
           selected
             ? {
                 backgroundImage: `linear-gradient(135deg, ${meta.from}, ${meta.to})`,
-                boxShadow: `0 8px 22px -8px ${meta.to}cc, inset 0 1px 0 #ffffff33` }
+                boxShadow: `0 8px 22px -8px ${meta.to}cc, inset 0 1px 0 #ffffff33`,
+              }
             : undefined
         }
       >
@@ -2749,7 +3277,8 @@ function PositionCard({
               className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full ring-2 ring-background"
               style={{
                 backgroundImage: `linear-gradient(135deg, ${meta.from}, ${meta.to})`,
-                boxShadow: `0 4px 12px -2px ${meta.to}aa` }}
+                boxShadow: `0 4px 12px -2px ${meta.to}aa`,
+              }}
             >
               <Check className="h-3 w-3 text-white" strokeWidth={3} />
             </motion.span>
@@ -2765,9 +3294,7 @@ function PositionCard({
         >
           {meta.code}
         </span>
-        <span className="text-[11px] font-medium leading-snug text-mist">
-          {meta.label}
-        </span>
+        <span className="text-[11px] font-medium leading-snug text-mist">{meta.label}</span>
       </span>
 
       <span className="sr-only" aria-live="polite">
@@ -2791,18 +3318,17 @@ function FinaleAtmosphere() {
     duration: 11 + (i % 6) * 1.8,
     size: 1.2 + (i % 4) * 0.7,
     gold: i % 4 === 0,
-    drift: (i % 2 === 0 ? 1 : -1) * (14 + (i % 4) * 10) }));
+    drift: (i % 2 === 0 ? 1 : -1) * (14 + (i % 4) * 10),
+  }));
   return (
-    <div
-      aria-hidden
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-    >
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
       {/* Base deep gradient floor */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            "linear-gradient(180deg, oklch(0.16 0.015 160) 0%, oklch(0.11 0.01 160) 55%, oklch(0.08 0.005 160) 100%)" }}
+            "linear-gradient(180deg, oklch(0.16 0.015 160) 0%, oklch(0.11 0.01 160) 55%, oklch(0.08 0.005 160) 100%)",
+        }}
       />
       {/* Bright emerald top wash (behind progress bar / title) */}
       <motion.div
@@ -2811,7 +3337,8 @@ function FinaleAtmosphere() {
         transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
         style={{
           background:
-            "radial-gradient(60% 70% at 50% 0%, oklch(0.55 0.16 160 / 0.55), transparent 70%)" }}
+            "radial-gradient(60% 70% at 50% 0%, oklch(0.55 0.16 160 / 0.55), transparent 70%)",
+        }}
       />
       {/* Deep emerald wash — top-left accent */}
       <motion.div
@@ -2820,7 +3347,8 @@ function FinaleAtmosphere() {
         transition={{ duration: 9, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
         style={{
           background:
-            "radial-gradient(55% 50% at 15% 10%, oklch(0.5 0.15 160 / 0.4), transparent 70%)" }}
+            "radial-gradient(55% 50% at 15% 10%, oklch(0.5 0.15 160 / 0.4), transparent 70%)",
+        }}
       />
       {/* Gold halo bottom-right */}
       <motion.div
@@ -2829,7 +3357,8 @@ function FinaleAtmosphere() {
         transition={{ duration: 11, repeat: Infinity, ease: "easeInOut", delay: 1.5 }}
         style={{
           background:
-            "radial-gradient(60% 50% at 85% 92%, oklch(0.72 0.12 80 / 0.28), transparent 72%)" }}
+            "radial-gradient(60% 50% at 85% 92%, oklch(0.72 0.12 80 / 0.28), transparent 72%)",
+        }}
       />
       {/* Soft spotlight beam from above */}
       <motion.div
@@ -2837,19 +3366,18 @@ function FinaleAtmosphere() {
         animate={{ opacity: [0.16, 0.28, 0.16] }}
         transition={{ duration: 10, repeat: Infinity, ease: "easeInOut", delay: 0.4 }}
         style={{
-          background:
-            "linear-gradient(180deg, oklch(0.95 0.04 90 / 0.18), transparent 70%)",
-          maskImage:
-            "radial-gradient(55% 80% at 50% 0%, #000 30%, transparent 75%)",
-          WebkitMaskImage:
-            "radial-gradient(55% 80% at 50% 0%, #000 30%, transparent 75%)" }}
+          background: "linear-gradient(180deg, oklch(0.95 0.04 90 / 0.18), transparent 70%)",
+          maskImage: "radial-gradient(55% 80% at 50% 0%, #000 30%, transparent 75%)",
+          WebkitMaskImage: "radial-gradient(55% 80% at 50% 0%, #000 30%, transparent 75%)",
+        }}
       />
       {/* Vignette to anchor center */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            "radial-gradient(80% 70% at 50% 50%, transparent 50%, oklch(0.06 0 0 / 0.7) 100%)" }}
+            "radial-gradient(80% 70% at 50% 50%, transparent 50%, oklch(0.06 0 0 / 0.7) 100%)",
+        }}
       />
       {/* Slow rotating conic shimmer */}
       <motion.div
@@ -2858,14 +3386,16 @@ function FinaleAtmosphere() {
         transition={{ duration: 120, repeat: Infinity, ease: "linear" }}
         style={{
           background:
-            "conic-gradient(from 0deg, transparent, oklch(0.78 0.13 80 / 0.45), transparent 28%, oklch(0.55 0.14 160 / 0.5), transparent 62%)" }}
+            "conic-gradient(from 0deg, transparent, oklch(0.78 0.13 80 / 0.45), transparent 28%, oklch(0.55 0.14 160 / 0.5), transparent 62%)",
+        }}
       />
       {/* Fine grain noise via SVG for premium texture */}
       <div
         className="absolute inset-0 opacity-[0.04] mix-blend-overlay"
         style={{
           backgroundImage:
-            "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.7'/></svg>\")" }}
+            "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.7'/></svg>\")",
+        }}
       />
       {/* Floating particles */}
       {particles.map((p) => (
@@ -2877,21 +3407,22 @@ function FinaleAtmosphere() {
             bottom: -10,
             width: p.size,
             height: p.size,
-            background: p.gold
-              ? "oklch(0.85 0.14 80 / 0.85)"
-              : "oklch(0.78 0.16 160 / 0.8)",
+            background: p.gold ? "oklch(0.85 0.14 80 / 0.85)" : "oklch(0.78 0.16 160 / 0.8)",
             boxShadow: p.gold
               ? "0 0 10px oklch(0.85 0.14 80 / 0.55)"
-              : "0 0 10px oklch(0.78 0.16 160 / 0.5)" }}
+              : "0 0 10px oklch(0.78 0.16 160 / 0.5)",
+          }}
           animate={{
             y: [0, -360, -420],
             opacity: [0, 0.85, 0],
-            x: [0, p.drift, 0] }}
+            x: [0, p.drift, 0],
+          }}
           transition={{
             duration: p.duration,
             repeat: Infinity,
             delay: p.delay,
-            ease: "easeOut" }}
+            ease: "easeOut",
+          }}
         />
       ))}
     </div>
@@ -2908,7 +3439,8 @@ function SizeCard({
   size,
   selected,
   onSelect,
-  index }: {
+  index,
+}: {
   size: string;
   selected: boolean;
   onSelect: () => void;
@@ -2962,11 +3494,13 @@ function SizeCard({
       initial={{ opacity: 0, y: 12 }}
       animate={{
         opacity: 1,
-        y: selected ? -2 : 0 }}
+        y: selected ? -2 : 0,
+      }}
       transition={{
         delay: Math.min(index * 0.05, 0.22),
         duration: 0.45,
-        ease: [0.22, 1, 0.36, 1] }}
+        ease: [0.22, 1, 0.36, 1],
+      }}
       whileTap={{ scale: 0.97 }}
       whileHover={{ y: -2 }}
       className={cn(
@@ -2982,7 +3516,8 @@ function SizeCard({
           ? {
               backgroundImage: `${fabricTexture}, linear-gradient(140deg, oklch(0.22 0.04 160 / 0.85) 0%, oklch(0.18 0.02 80 / 0.6) 60%, oklch(0.20 0.05 80 / 0.85) 100%)`,
               boxShadow:
-                "0 0 0 1px oklch(0.78 0.13 80 / 0.55), 0 18px 50px -22px oklch(0.55 0.14 160 / 0.55), inset 0 1px 0 oklch(1 0 0 / 0.08), inset 0 0 0 1px oklch(0.78 0.13 80 / 0.18)" }
+                "0 0 0 1px oklch(0.78 0.13 80 / 0.55), 0 18px 50px -22px oklch(0.55 0.14 160 / 0.55), inset 0 1px 0 oklch(1 0 0 / 0.08), inset 0 0 0 1px oklch(0.78 0.13 80 / 0.18)",
+            }
           : { backgroundImage: fabricTexture }
       }
     >
@@ -2991,9 +3526,9 @@ function SizeCard({
         aria-hidden
         className="pointer-events-none absolute -left-6 -top-8 h-24 w-24 rounded-full opacity-60 blur-2xl transition-opacity duration-500"
         style={{
-          background:
-            "radial-gradient(closest-side, oklch(1 0 0 / 0.12), transparent 70%)",
-          opacity: selected ? 0.9 : 0.4 }}
+          background: "radial-gradient(closest-side, oklch(1 0 0 / 0.12), transparent 70%)",
+          opacity: selected ? 0.9 : 0.4,
+        }}
       />
 
       {/* Breathing emerald glow when selected (calm, slow) */}
@@ -3009,7 +3544,8 @@ function SizeCard({
             className="pointer-events-none absolute -inset-4 -z-10 rounded-3xl blur-2xl"
             style={{
               background:
-                "radial-gradient(closest-side, oklch(0.68 0.16 158 / 0.55), transparent 70%)" }}
+                "radial-gradient(closest-side, oklch(0.68 0.16 158 / 0.55), transparent 70%)",
+            }}
           />
         )}
       </AnimatePresence>
@@ -3028,7 +3564,8 @@ function SizeCard({
                 left: r.x - 36,
                 top: r.y - 36,
                 background:
-                  "radial-gradient(circle, oklch(0.85 0.12 82 / 0.55) 0%, transparent 70%)" }}
+                  "radial-gradient(circle, oklch(0.85 0.12 82 / 0.55) 0%, transparent 70%)",
+              }}
               className="absolute h-[72px] w-[72px] rounded-full"
             />
           ))}
@@ -3066,7 +3603,8 @@ function SizeCard({
                       ? selected
                         ? "oklch(0.85 0.14 80 / 0.95)"
                         : "oklch(0.72 0.005 90 / 0.55)"
-                      : "oklch(1 0 0 / 0.08)" }}
+                      : "oklch(1 0 0 / 0.08)",
+                }}
               />
             ))}
           </span>
@@ -3079,9 +3617,7 @@ function SizeCard({
             "font-display text-3xl font-black leading-none tracking-tight transition-colors duration-300",
             selected ? "text-gradient-gold" : "text-pearl",
           )}
-          style={
-            selected ? { textShadow: "0 1px 0 oklch(1 0 0 / 0.12)" } : undefined
-          }
+          style={selected ? { textShadow: "0 1px 0 oklch(1 0 0 / 0.12)" } : undefined}
         >
           {size}
         </motion.span>
@@ -3092,9 +3628,7 @@ function SizeCard({
         aria-hidden
         className={cn(
           "absolute right-3 top-3 h-1.5 w-1.5 rounded-full transition-all duration-300",
-          selected
-            ? "bg-gold shadow-[0_0_8px_oklch(0.85_0.14_80_/_0.7)]"
-            : "bg-mist/30",
+          selected ? "bg-gold shadow-[0_0_8px_oklch(0.85_0.14_80_/_0.7)]" : "bg-mist/30",
         )}
       />
 
@@ -3111,7 +3645,8 @@ function SizeCard({
             className="pointer-events-none absolute bottom-2.5 left-4 right-4 h-px origin-left"
             style={{
               background:
-                "repeating-linear-gradient(90deg, oklch(0.85 0.14 80 / 0.85) 0 4px, transparent 4px 8px)" }}
+                "repeating-linear-gradient(90deg, oklch(0.85 0.14 80 / 0.85) 0 4px, transparent 4px 8px)",
+            }}
           />
         )}
       </AnimatePresence>
@@ -3130,7 +3665,8 @@ function SizeCard({
 function FinaleCTA({
   busy,
   ready,
-  onClick }: {
+  onClick,
+}: {
   busy: boolean;
   ready: boolean;
   onClick: () => void;
@@ -3145,11 +3681,13 @@ function FinaleCTA({
       whileTap={{ scale: 0.97 }}
       animate={
         ready && !busy
-          ? { boxShadow: [
-              "0 10px 30px -12px rgba(251,191,36,0.55), 0 0 0 0 rgba(251,191,36,0.0)",
-              "0 14px 38px -12px rgba(251,191,36,0.85), 0 0 0 6px rgba(251,191,36,0.18)",
-              "0 10px 30px -12px rgba(251,191,36,0.55), 0 0 0 0 rgba(251,191,36,0.0)",
-            ] }
+          ? {
+              boxShadow: [
+                "0 10px 30px -12px rgba(251,191,36,0.55), 0 0 0 0 rgba(251,191,36,0.0)",
+                "0 14px 38px -12px rgba(251,191,36,0.85), 0 0 0 6px rgba(251,191,36,0.18)",
+                "0 10px 30px -12px rgba(251,191,36,0.55), 0 0 0 0 rgba(251,191,36,0.0)",
+              ],
+            }
           : { boxShadow: "0 10px 28px -14px rgba(251,191,36,0.45)" }
       }
       transition={{ duration: 2.4, repeat: ready && !busy ? Infinity : 0, ease: "easeInOut" }}
@@ -3167,8 +3705,8 @@ function FinaleCTA({
           aria-hidden
           className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12"
           style={{
-            background:
-              "linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent)" }}
+            background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent)",
+          }}
           animate={{ x: ["0%", "420%"] }}
           transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut", repeatDelay: 0.6 }}
         />
@@ -3180,7 +3718,8 @@ function FinaleCTA({
           aria-hidden
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] origin-left"
           style={{
-            background: "linear-gradient(90deg, #1a1a1a40, #1a1a1a, #1a1a1a40)" }}
+            background: "linear-gradient(90deg, #1a1a1a40, #1a1a1a, #1a1a1a40)",
+          }}
           initial={{ scaleX: 0 }}
           animate={{ scaleX: [0, 0.7, 0.95] }}
           transition={{ duration: 1.6, ease: "easeOut" }}
@@ -3226,7 +3765,8 @@ function Step3PositionsBlock({
   pickedSkill,
   pickedPosition,
   pickedPositionSport,
-  onSelect }: {
+  onSelect,
+}: {
   pickedSports: string[];
   pickedSkill: string;
   pickedPosition: string;
@@ -3240,10 +3780,7 @@ function Step3PositionsBlock({
       : null;
 
   return (
-    <Step
-      title="Play style + positions"
-      sub="Where do you play best in each sport?"
-    >
+    <Step title="Play style + positions" sub="Where do you play best in each sport?">
       <AnimatePresence>
         {archetype && (
           <motion.div
@@ -3284,7 +3821,8 @@ function Step3PositionsBlock({
                   active && meta
                     ? {
                         backgroundImage: `linear-gradient(135deg, ${meta.from}33, ${meta.to}55)`,
-                        boxShadow: `0 0 0 1px ${meta.from}66, 0 6px 16px -8px ${meta.to}99` }
+                        boxShadow: `0 0 0 1px ${meta.from}66, 0 6px 16px -8px ${meta.to}99`,
+                      }
                     : undefined
                 }
               >
@@ -3315,9 +3853,7 @@ function Step3PositionsBlock({
                   <PositionCard
                     key={p.code}
                     meta={p}
-                    selected={
-                      pickedPosition === p.code && pickedPositionSport === sport
-                    }
+                    selected={pickedPosition === p.code && pickedPositionSport === sport}
                     onSelect={() => onSelect(sport, p.code)}
                     index={i}
                   />
@@ -3340,7 +3876,8 @@ function AvatarUploadCard({
   fallbackLetter,
   sportTint,
   onPick,
-  onClear }: {
+  onClear,
+}: {
   preview: string | null;
   busy: boolean;
   fallbackLetter: string;
@@ -3372,7 +3909,8 @@ function AvatarUploadCard({
           aria-hidden
           className="absolute -inset-1.5 rounded-full"
           style={{
-            background: `conic-gradient(from 0deg, ${ringFrom}, ${ringTo}, ${ringFrom})` }}
+            background: `conic-gradient(from 0deg, ${ringFrom}, ${ringTo}, ${ringFrom})`,
+          }}
           animate={{ rotate: 360 }}
           transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
         />
@@ -3380,7 +3918,8 @@ function AvatarUploadCard({
           aria-hidden
           className="absolute -inset-3 rounded-full blur-xl opacity-60"
           style={{
-            background: `radial-gradient(closest-side, ${ringFrom}66, transparent 70%)` }}
+            background: `radial-gradient(closest-side, ${ringFrom}66, transparent 70%)`,
+          }}
           animate={{ opacity: [0.4, 0.7, 0.4] }}
           transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
         />
@@ -3391,17 +3930,14 @@ function AvatarUploadCard({
           aria-label="Upload profile photo"
         >
           {preview ? (
-            <img
-              src={preview}
-              alt=""
-              className="h-full w-full object-cover"
-            />
+            <img src={preview} alt="" className="h-full w-full object-cover" />
           ) : (
             <span
               className="grid h-full w-full place-items-center font-display text-4xl font-black text-pearl"
               style={{
                 backgroundImage: `linear-gradient(135deg, ${ringFrom}, ${ringTo})`,
-                textShadow: "0 2px 8px rgba(0,0,0,0.4)" }}
+                textShadow: "0 2px 8px rgba(0,0,0,0.4)",
+              }}
             >
               {fallbackLetter}
             </span>

@@ -152,7 +152,12 @@ function AuditPage() {
     const lines = [header.join(",")];
     for (const r of rows) {
       const label =
-        r.after?.label ?? r.after?.title ?? r.after?.slug ?? r.before?.label ?? r.before?.title ?? "";
+        r.after?.label ??
+        r.after?.title ??
+        r.after?.slug ??
+        r.before?.label ??
+        r.before?.title ??
+        "";
       lines.push(
         [
           new Date(r.created_at).toISOString(),
@@ -338,7 +343,9 @@ function AuditPage() {
                   <td className="px-4 py-3 font-mono text-[11px] text-emerald-200/50">
                     {row.actor ? row.actor.slice(0, 8) : "system"}
                   </td>
-                  <td className={`px-4 py-3 text-xs ${isFailed ? "text-rose-200" : "text-emerald-100/70"}`}>
+                  <td
+                    className={`px-4 py-3 text-xs ${isFailed ? "text-rose-200" : "text-emerald-100/70"}`}
+                  >
                     {label}
                   </td>
                   <td className="px-4 py-3 text-right">
@@ -410,8 +417,7 @@ function AuditPage() {
 
 function DiffPeek({ entry, onClose }: { entry: any; onClose: () => void }) {
   const fetchDiff = useServerFn(getVersionDiff);
-  const isVersion =
-    (entry.action === "deploy" || entry.action === "rollback") && entry.entity_id;
+  const isVersion = (entry.action === "deploy" || entry.action === "rollback") && entry.entity_id;
   const { data, isLoading } = useQuery({
     queryKey: ["audit-version-diff", entry.entity_id, entry.id],
     queryFn: () => fetchDiff({ data: { version_id: entry.entity_id } }),
@@ -503,9 +509,7 @@ function DiffPeek({ entry, onClose }: { entry: any; onClose: () => void }) {
             </pre>
           </div>
           <div>
-            <h3 className="mb-2 text-[11px] uppercase tracking-wider text-emerald-200/50">
-              After
-            </h3>
+            <h3 className="mb-2 text-[11px] uppercase tracking-wider text-emerald-200/50">After</h3>
             <pre className="max-h-72 overflow-auto rounded-lg border border-emerald-900/30 bg-black/50 p-3 text-[11px] text-emerald-100/80">
               {entry.after ? JSON.stringify(entry.after, null, 2) : "—"}
             </pre>

@@ -6,8 +6,11 @@ import {
   type SearchableMessage,
 } from "@/lib/dm-search";
 
-const mk = (id: string, body: string | null, created_at = "2026-01-01T00:00:00Z"): SearchableMessage =>
-  ({ id, body, created_at });
+const mk = (
+  id: string,
+  body: string | null,
+  created_at = "2026-01-01T00:00:00Z",
+): SearchableMessage => ({ id, body, created_at });
 
 describe("matchesQuery", () => {
   it("returns true for an empty query (no filter)", () => {
@@ -46,11 +49,11 @@ describe("filterMessagesByQuery", () => {
   ];
 
   it("returns all messages for an empty query", () => {
-    expect(filterMessagesByQuery(corpus, "").map(m => m.id)).toEqual(["1","2","3","4","5"]);
+    expect(filterMessagesByQuery(corpus, "").map((m) => m.id)).toEqual(["1", "2", "3", "4", "5"]);
   });
 
   it("filters case-insensitively", () => {
-    expect(filterMessagesByQuery(corpus, "match").map(m => m.id)).toEqual(["2","4"]);
+    expect(filterMessagesByQuery(corpus, "match").map((m) => m.id)).toEqual(["2", "4"]);
   });
 
   it("returns [] when no message matches", () => {

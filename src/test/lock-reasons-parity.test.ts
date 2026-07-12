@@ -15,11 +15,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, join } from "node:path";
-import {
-  LOCK_REASONS,
-  ALL_LOCK_REASON_STRINGS,
-  mapServerLockError,
-} from "@/lib/session-lock-copy";
+import { LOCK_REASONS, ALL_LOCK_REASON_STRINGS, mapServerLockError } from "@/lib/session-lock-copy";
 
 const ROOT = resolve(__dirname, "../..");
 const LIB = join(ROOT, "src/lib");
@@ -36,9 +32,7 @@ function walk(dir: string): string[] {
 }
 
 const SERVER_FILES = walk(LIB).filter(
-  (f) =>
-    /\.(functions|server)\.ts$/.test(f) &&
-    !f.endsWith("session-lock-copy.ts"),
+  (f) => /\.(functions|server)\.ts$/.test(f) && !f.endsWith("session-lock-copy.ts"),
 );
 
 describe("lock/cancel server throws — LOCK_REASONS parity", () => {
@@ -62,10 +56,7 @@ describe("lock/cancel server throws — LOCK_REASONS parity", () => {
   });
 
   it("no server file hard-codes a lock/cancel copy string outside session-lock-copy", () => {
-    const forbidden = [
-      "Session is locked",
-      "Session is cancelled",
-    ];
+    const forbidden = ["Session is locked", "Session is cancelled"];
     const offenders: Array<{ file: string; line: number; text: string }> = [];
     for (const file of SERVER_FILES) {
       const src = readFileSync(file, "utf8");
@@ -100,15 +91,15 @@ describe("mapServerLockError — shared error → UI reason mapping", () => {
   });
 
   it("falls back to the per-mutation locked reason for legacy 'session locked' errors", () => {
-    expect(
-      mapServerLockError(new Error("The session is locked."), "createInvite"),
-    ).toBe(LOCK_REASONS.locked.createInvite);
+    expect(mapServerLockError(new Error("The session is locked."), "createInvite")).toBe(
+      LOCK_REASONS.locked.createInvite,
+    );
   });
 
   it("falls back to the per-mutation cancelled reason for legacy 'cancelled' errors", () => {
-    expect(
-      mapServerLockError(new Error("Session was cancelled by host"), "shareInvite"),
-    ).toBe(LOCK_REASONS.cancelled.shareInvite);
+    expect(mapServerLockError(new Error("Session was cancelled by host"), "shareInvite")).toBe(
+      LOCK_REASONS.cancelled.shareInvite,
+    );
   });
 
   it("returns null for unrelated errors", () => {

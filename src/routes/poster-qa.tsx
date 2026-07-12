@@ -15,16 +15,17 @@ import { requireStaffClient } from "@/lib/require-staff-client";
 
 export const Route = createFileRoute("/poster-qa")({
   beforeLoad: () => requireStaffClient(),
-  head: () => ({ meta: [{ title: "Poster QA — ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [{ title: "Poster QA — ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
+  }),
   component: PosterQaPage,
 });
-
 
 type Mood = "joined" | "squad_needed" | "last_spots" | "live" | "mvp_completed";
 const MOODS: Mood[] = ["joined", "squad_needed", "last_spots", "live", "mvp_completed"];
 const BREAKPOINTS = [
-  { name: "Mobile (375)",  w: 188 },
-  { name: "Tablet (768)",  w: 270 },
+  { name: "Mobile (375)", w: 188 },
+  { name: "Tablet (768)", w: 270 },
   { name: "Desktop (1440)", w: 360 },
 ];
 
@@ -99,7 +100,10 @@ async function qaMood(mood: Mood, captionLen: "short" | "long" = "short"): Promi
   c.height = img.height;
   const g = c.getContext("2d")!;
   g.drawImage(img, 0, 0);
-  const qrX = 776, qrY = 1556, qrW = 244, qrH = 244;
+  const qrX = 776,
+    qrY = 1556,
+    qrW = 244,
+    qrH = 244;
   const data = g.getImageData(qrX, qrY, qrW, qrH).data;
   let lightPixels = 0;
   const total = qrW * qrH;
@@ -182,10 +186,13 @@ function PosterQaPage() {
       <div className="mx-auto max-w-6xl">
         <header className="mb-4 flex items-end justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">Internal · QA</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+              Internal · QA
+            </p>
             <h1 className="font-display text-2xl font-bold">Player poster QA</h1>
             <p className="mt-1 text-[12px] text-mist">
-              Renders the 1080×1920 poster for all 5 moods and flags QR overlap, caption overflow & wrong aspect ratio.
+              Renders the 1080×1920 poster for all 5 moods and flags QR overlap, caption overflow &
+              wrong aspect ratio.
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -198,15 +205,27 @@ function PosterQaPage() {
               />
               Stress: long caption
             </label>
-            <div className={`rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] ${
-              running ? "border-border text-mist" : summary.failed === 0 ? "border-emerald-core/50 bg-emerald-core/10 text-emerald-glow" : "border-rose-500/50 bg-rose-500/10 text-rose-200"
-            }`}>
+            <div
+              className={`rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] ${
+                running
+                  ? "border-border text-mist"
+                  : summary.failed === 0
+                    ? "border-emerald-core/50 bg-emerald-core/10 text-emerald-glow"
+                    : "border-rose-500/50 bg-rose-500/10 text-rose-200"
+              }`}
+            >
               {running ? (
-                <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Running</span>
+                <span className="inline-flex items-center gap-1">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Running
+                </span>
               ) : summary.failed === 0 ? (
-                <>✓ {summary.passed}/{summary.total} passed</>
+                <>
+                  ✓ {summary.passed}/{summary.total} passed
+                </>
               ) : (
-                <>✗ {summary.failed} failed · {summary.passed}/{summary.total} passed</>
+                <>
+                  ✗ {summary.failed} failed · {summary.passed}/{summary.total} passed
+                </>
               )}
             </div>
           </div>
@@ -216,9 +235,14 @@ function PosterQaPage() {
           {MOODS.map((mood) => {
             const r = results.find((x) => x.mood === mood);
             return (
-              <section key={mood} className="rounded-2xl border border-border bg-card/60 p-4 backdrop-blur-xl">
+              <section
+                key={mood}
+                className="rounded-2xl border border-border bg-card/60 p-4 backdrop-blur-xl"
+              >
                 <div className="mb-3 flex items-center justify-between">
-                  <h2 className="font-display text-base font-bold uppercase tracking-[0.2em] text-pearl">{mood.replace(/_/g, " ")}</h2>
+                  <h2 className="font-display text-base font-bold uppercase tracking-[0.2em] text-pearl">
+                    {mood.replace(/_/g, " ")}
+                  </h2>
                   {r && (
                     <p className="text-[10px] uppercase tracking-[0.2em] text-mist">
                       {r.width}×{r.height} · {r.durationMs}ms
@@ -238,9 +262,13 @@ function PosterQaPage() {
                             className="overflow-hidden rounded-xl border border-emerald-core/30 bg-black"
                             style={{ width: bp.w, height: (bp.w * 16) / 9 }}
                           >
-                            {r.url && <img src={r.url} alt="" className="h-full w-full object-cover" />}
+                            {r.url && (
+                              <img src={r.url} alt="" className="h-full w-full object-cover" />
+                            )}
                           </div>
-                          <p className="text-[9px] uppercase tracking-[0.2em] text-mist">{bp.name}</p>
+                          <p className="text-[9px] uppercase tracking-[0.2em] text-mist">
+                            {bp.name}
+                          </p>
                         </div>
                       ))}
                     </div>
@@ -253,7 +281,9 @@ function PosterQaPage() {
                             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-300" />
                           )}
                           <div>
-                            <p className={c.ok ? "text-pearl" : "font-semibold text-rose-200"}>{c.label}</p>
+                            <p className={c.ok ? "text-pearl" : "font-semibold text-rose-200"}>
+                              {c.label}
+                            </p>
                             {c.detail && <p className="text-[10px] text-mist">{c.detail}</p>}
                           </div>
                         </li>

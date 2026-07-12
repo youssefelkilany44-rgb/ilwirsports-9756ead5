@@ -18,13 +18,7 @@ import { milestoneHaptic } from "@/lib/haptics";
 import { toast } from "sonner";
 import { APP_ORIGIN } from "@/lib/routes";
 
-export function MilestoneCelebration({
-  active,
-  reduced,
-}: {
-  active: boolean;
-  reduced: boolean;
-}) {
+export function MilestoneCelebration({ active, reduced }: { active: boolean; reduced: boolean }) {
   const fired = useRef(false);
   const [show, setShow] = useState(false);
 
@@ -105,7 +99,8 @@ export function NextWeekPreview({ countdown }: { countdown: string | null }) {
         <div className="min-w-0 flex-1">
           <p className="font-display text-[12px] font-bold text-pearl">Next week's plan</p>
           <p className="text-[11px] text-mist">
-            A fresh AI Surge unlocks in <span className="text-emerald-glow font-semibold">{countdown}</span>.
+            A fresh AI Surge unlocks in{" "}
+            <span className="text-emerald-glow font-semibold">{countdown}</span>.
           </p>
         </div>
         <Sparkles className="h-4 w-4 text-emerald-glow/70" />

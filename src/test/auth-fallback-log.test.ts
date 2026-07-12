@@ -12,10 +12,7 @@ import {
   __resetAuthFallbackCountersForTests,
   logAuthFallback,
 } from "@/lib/auth-fallback-log";
-import {
-  markAuthLapse,
-  __resetAuthLapseForTests,
-} from "@/lib/auth-lapse";
+import { markAuthLapse, __resetAuthLapseForTests } from "@/lib/auth-lapse";
 
 class HttpError extends Error {
   status: number;

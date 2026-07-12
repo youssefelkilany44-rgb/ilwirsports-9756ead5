@@ -2,7 +2,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), message: vi.fn(), success: vi.fn() } }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) } } }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+  },
+}));
 
 import { openWhatsAppShare, whatsappNativeUrl } from "@/lib/external-open";
 import { toast } from "sonner";
@@ -28,7 +36,9 @@ describe("WhatsApp share — synchronous click contract", () => {
     window.open = vi.fn(() => ({ opener: window }) as Window) as unknown as typeof window.open;
 
     const result = openWhatsAppShare("hello brothers", {
-      platform: "desktop", context: "send_to_brotherhood", ...COMMON_OPTS,
+      platform: "desktop",
+      context: "send_to_brotherhood",
+      ...COMMON_OPTS,
     });
 
     expect(result).toEqual({ ok: true, method: "window_open" });
@@ -53,7 +63,11 @@ describe("WhatsApp share — synchronous click contract", () => {
         return el;
       });
 
-      const result = openWhatsAppShare("yo akhi", { platform, context: "send_to_brotherhood", ...COMMON_OPTS });
+      const result = openWhatsAppShare("yo akhi", {
+        platform,
+        context: "send_to_brotherhood",
+        ...COMMON_OPTS,
+      });
 
       expect(result.ok).toBe(true);
       expect(result.method).toBe("anchor");
@@ -84,10 +98,14 @@ describe("WhatsApp share — synchronous click contract", () => {
 
   it("fully blocked (all strategies fail): copies caption and shows actionable fallback toast", () => {
     window.open = vi.fn(() => null) as unknown as typeof window.open;
-    vi.spyOn(document, "createElement").mockImplementation(() => { throw new Error("blocked"); });
+    vi.spyOn(document, "createElement").mockImplementation(() => {
+      throw new Error("blocked");
+    });
     Object.defineProperty(window, "top", {
       configurable: true,
-      get: () => { throw new Error("cross-origin"); },
+      get: () => {
+        throw new Error("cross-origin");
+      },
     });
     const writeText = vi.fn();
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });

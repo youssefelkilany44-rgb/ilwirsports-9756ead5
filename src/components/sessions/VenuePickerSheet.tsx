@@ -111,18 +111,44 @@ function ensureDropPinDiagnosticsRecorder() {
   window.fetch = async (...args) => {
     try {
       const response = await originalFetch(...args);
-      if (!response.ok) push({ type: "fetch", url: String(args[0]), status: response.status, status_text: response.statusText });
+      if (!response.ok)
+        push({
+          type: "fetch",
+          url: String(args[0]),
+          status: response.status,
+          status_text: response.statusText,
+        });
       return response;
     } catch (error) {
-      push({ type: "fetch", url: String(args[0]), error_message: errorMessage(error), stack_trace: errorStack(error) });
+      push({
+        type: "fetch",
+        url: String(args[0]),
+        error_message: errorMessage(error),
+        stack_trace: errorStack(error),
+      });
       throw error;
     }
   };
-  window.addEventListener("error", (event) => {
-    const target = event.target as HTMLElement | null;
-    const url = target && (target as any).src ? String((target as any).src) : target && (target as any).href ? String((target as any).href) : null;
-    if (url) push({ type: "resource", url, tag: target?.tagName ?? null, error_message: event.message || "resource failed" });
-  }, true);
+  window.addEventListener(
+    "error",
+    (event) => {
+      const target = event.target as HTMLElement | null;
+      const url =
+        target && (target as any).src
+          ? String((target as any).src)
+          : target && (target as any).href
+            ? String((target as any).href)
+            : null;
+      if (url)
+        push({
+          type: "resource",
+          url,
+          tag: target?.tagName ?? null,
+          error_message: event.message || "resource failed",
+        });
+    },
+    true,
+  );
 }
 
 function collectDropPinNetworkFailures() {
@@ -215,8 +241,15 @@ export function VenuePickerSheet({
   const setCategory = (next: DiscoveryCategory, source: "chip" | "empty_fallback" = "chip") => {
     setCategoryRaw((prev) => {
       if (prev !== next) {
-        try { window.localStorage.setItem(CATEGORY_STORAGE_KEY, next); } catch {}
-        track("venue_picker_category_change", { from: prev, to: next, source, sport_id: sportId ?? null });
+        try {
+          window.localStorage.setItem(CATEGORY_STORAGE_KEY, next);
+        } catch {}
+        track("venue_picker_category_change", {
+          from: prev,
+          to: next,
+          source,
+          sport_id: sportId ?? null,
+        });
         if (source === "empty_fallback") {
           track("venue_picker_show_all_from_empty", { from: prev, sport_id: sportId ?? null });
         }
@@ -324,9 +357,6 @@ export function VenuePickerSheet({
     });
   }
 
-
-
-
   const gpsHeaderFiredRef = useRef(false);
   useEffect(() => {
     if (open) {
@@ -358,7 +388,6 @@ export function VenuePickerSheet({
       gpsHeaderFiredRef.current = false;
     }
   }, [open, category, sportId, geo, city, country]);
-
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(q), 180);
@@ -418,7 +447,8 @@ export function VenuePickerSheet({
     // optimistic
     setFavIds((prev) => {
       const next = new Set(prev);
-      if (isFav) next.delete(v.id); else next.add(v.id);
+      if (isFav) next.delete(v.id);
+      else next.add(v.id);
       return next;
     });
     try {
@@ -429,14 +459,23 @@ export function VenuePickerSheet({
       // rollback
       setFavIds((prev) => {
         const next = new Set(prev);
-        if (isFav) next.add(v.id); else next.delete(v.id);
+        if (isFav) next.add(v.id);
+        else next.delete(v.id);
         return next;
       });
       toast.error(err?.message || "Couldn't update favourite");
     }
   }
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["venues", sportId, debouncedQ, geo?.lat ?? null, geo?.lng ?? null, country ?? null, city ?? null],
+    queryKey: [
+      "venues",
+      sportId,
+      debouncedQ,
+      geo?.lat ?? null,
+      geo?.lng ?? null,
+      country ?? null,
+      city ?? null,
+    ],
     queryFn: () =>
       search({
         data: {
@@ -457,7 +496,10 @@ export function VenuePickerSheet({
   // so dashboards can attribute Retry funnel drop-off cleanly.
   const lastErrorKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!error) { lastErrorKeyRef.current = null; return; }
+    if (!error) {
+      lastErrorKeyRef.current = null;
+      return;
+    }
     const k = `${sportId ?? "_"}|${debouncedQ}|${category}`;
     if (lastErrorKeyRef.current === k) return;
     lastErrorKeyRef.current = k;
@@ -474,7 +516,11 @@ export function VenuePickerSheet({
   // so ranking + featured bucketing reflect actual usage, not a static
   // popularity_score. We re-issue when the venue id set or sport changes.
   const venueIdsKey = useMemo(
-    () => rawVenues.map((v) => v.id).sort().join(","),
+    () =>
+      rawVenues
+        .map((v) => v.id)
+        .sort()
+        .join(","),
     [rawVenues],
   );
   const getActivityCounts = useServerFn(getVenueActivityCountsFn);
@@ -488,14 +534,17 @@ export function VenuePickerSheet({
     staleTime: 60 * 1000,
   });
   const activityById = useMemo(() => {
-    const m = new Map<string, {
-      session_count: number;
-      booking_count: number;
-      attendance_count: number;
-      favorite_count: number;
-      recent_session_count: number;
-      repeat_host_count: number;
-    }>();
+    const m = new Map<
+      string,
+      {
+        session_count: number;
+        booking_count: number;
+        attendance_count: number;
+        favorite_count: number;
+        recent_session_count: number;
+        repeat_host_count: number;
+      }
+    >();
     for (const c of activityData?.counts ?? []) {
       m.set(c.venue_id, {
         session_count: c.session_count,
@@ -516,7 +565,6 @@ export function VenuePickerSheet({
       }),
     [rawVenues, activityById],
   );
-
 
   // filter to return any venues at all, surface it for funnel analysis.
   const lastFallbackKey = useRef<string | null>(null);
@@ -544,8 +592,7 @@ export function VenuePickerSheet({
   // the user is browsing, not actively typing a query.
   const idleMode = debouncedQ.trim().length === 0;
   const favoriteVenues = useMemo(
-    () =>
-      rankVenues(filterVenuesForSport(favVenuesData?.venues ?? [], sportSlug), geo).slice(0, 6),
+    () => rankVenues(filterVenuesForSport(favVenuesData?.venues ?? [], sportSlug), geo).slice(0, 6),
     [favVenuesData, sportSlug, geo],
   );
   const myVenues = useMemo(
@@ -582,7 +629,14 @@ export function VenuePickerSheet({
     [rankedAll, excludedIds, geo],
   );
 
-  const { nearby, trending, community: communityFavorites, featured, host: hostFavorites, popular } = buckets;
+  const {
+    nearby,
+    trending,
+    community: communityFavorites,
+    featured,
+    host: hostFavorites,
+    popular,
+  } = buckets;
   const usedIds = useMemo(() => {
     const s = new Set<string>();
     for (const v of nearby) s.add(v.id);
@@ -611,8 +665,7 @@ export function VenuePickerSheet({
   }, [sportLabel]);
   const effectiveWebQuery = typedQuery.length >= 2 ? typedQuery : sportHint;
   const isNearbyMode = typedQuery.length < 2;
-  const shouldSearchWeb =
-    !!sportId && (typedQuery.length >= 2 || (isNearbyMode && !!geo));
+  const shouldSearchWeb = !!sportId && (typedQuery.length >= 2 || (isNearbyMode && !!geo));
   const { data: webData, isFetching: webLoading } = useQuery({
     queryKey: [
       "venues-web",
@@ -654,8 +707,7 @@ export function VenuePickerSheet({
   // AI fuzzy fallback: only when geocoders + DB returned nothing for a real query.
   const aiSuggest = useServerFn(aiSuggestVenuesFn);
   const geocode = useServerFn(geocodeQueryFn);
-  const noResults =
-    !isLoading && !webLoading && venues.length === 0 && webResults.length === 0;
+  const noResults = !isLoading && !webLoading && venues.length === 0 && webResults.length === 0;
   const shouldAskAi = noResults && debouncedQ.trim().length >= 3 && !!sportId;
   const { data: aiData, isFetching: aiLoading } = useQuery({
     queryKey: ["venues-ai", debouncedQ, sportLabel ?? null, country ?? null, city ?? null],
@@ -674,7 +726,9 @@ export function VenuePickerSheet({
   const aiSuggestions: AiVenueSuggestion[] = aiData?.suggestions ?? [];
   const [resolvingAi, setResolvingAi] = useState<string | null>(null);
   const [pinPrefillName, setPinPrefillName] = useState<string>("");
-  const [cascadeProgress, setCascadeProgress] = useState<{ step: number; total: number } | null>(null);
+  const [cascadeProgress, setCascadeProgress] = useState<{ step: number; total: number } | null>(
+    null,
+  );
 
   async function pickAiSuggestion(s: AiVenueSuggestion) {
     setResolvingAi(s.name);
@@ -745,7 +799,6 @@ export function VenuePickerSheet({
         toast.message("Couldn't auto-locate — drop a pin to confirm");
         setPinPrefillName(s.name);
         goToPinDrop(s.name);
-
       }
     } catch (e: any) {
       track("venues.geocode_cascade_error", {
@@ -785,7 +838,6 @@ export function VenuePickerSheet({
     }
   }
 
-
   const queryClient = useQueryClient();
 
   // Realtime: when venues are added / edited (e.g. another athlete pins a new
@@ -804,11 +856,7 @@ export function VenuePickerSheet({
     };
     const channel = supabase
       .channel("venue-picker-realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "venues" },
-        invalidate,
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "venues" }, invalidate)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "user_favorite_venues" },
@@ -830,7 +878,7 @@ export function VenuePickerSheet({
       const id = window.setTimeout(() => {
         validateOverlayZ();
         const content = document.querySelector<HTMLElement>(
-          '[data-radix-dialog-content].z-\\[120\\]',
+          "[data-radix-dialog-content].z-\\[120\\]",
         );
         auditFocusTrap(content, "VenuePickerSheet");
       }, 80);
@@ -839,9 +887,6 @@ export function VenuePickerSheet({
     announce("Venue picker closed.");
     return undefined;
   }, [open]);
-
-
-
 
   function commit(v: SelectedVenue) {
     onSelect(v);
@@ -953,7 +998,7 @@ export function VenuePickerSheet({
         city: v.city,
         lat: v.lat,
         lng: v.lng,
-        sport_slugs: sportSlug ? [sportSlug] : v.sport_slugs ?? [],
+        sport_slugs: sportSlug ? [sportSlug] : (v.sport_slugs ?? []),
       });
     } catch (e: unknown) {
       // Per UX contract: never toast save errors here. Surface them inline on
@@ -972,702 +1017,795 @@ export function VenuePickerSheet({
     }
   }
 
-
   return (
     <>
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="bottom"
-        overlayClassName="z-[120]"
-        className={cn(
-          "z-[120] p-0 border-emerald-core/30 bg-gradient-onyx",
-          "rounded-t-[28px] max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] overflow-hidden flex flex-col",
-        )}
-      >
-        <VisuallyHidden>
-          <SheetTitle>Choose a venue</SheetTitle>
-          <SheetDescription>Browse nearby, featured, trending, and popular venues, or search for a specific location.</SheetDescription>
-        </VisuallyHidden>
-        {/* Header — GPS-aware, premium */}
-        <div
-          className="relative px-5 pt-5 pb-3 border-b border-white/5"
-          data-testid="venue-picker-gps-header"
-          data-gps-state={geo ? "ready" : "missing"}
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          side="bottom"
+          overlayClassName="z-[120]"
+          className={cn(
+            "z-[120] p-0 border-emerald-core/30 bg-gradient-onyx",
+            "rounded-t-[28px] max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] overflow-hidden flex flex-col",
+          )}
         >
-
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-2xl bg-emerald-core/15 grid place-items-center relative">
-              <MapPin className="h-5 w-5 text-emerald-core" />
-              {geo && (
-                <span
-                  className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-core border-2 border-[hsl(var(--background))]"
-                  aria-label="Location available"
-                />
-              )}
-            </div>
-            <div className="flex-1 min-w-0">
-              <h2 className="text-base font-semibold text-foreground truncate">
-                {sportLabel ? `Pick a ${sportLabel} venue` : "Pick a venue"}
-              </h2>
-              <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
-                {geo ? (
-                  <>
-                    <span className="text-emerald-glow">●</span>
-                    <span className="truncate">
-                      {[city, country].filter(Boolean).join(", ") || "Using your location"}
-                    </span>
-                  </>
-                ) : (
-                  <span className="truncate">Enable location for nearby picks</span>
-                )}
-                {sportLabel && (
-                  <span className="text-muted-foreground/60">· {sportLabel}</span>
-                )}
-              </p>
-            </div>
-            <button
-              onClick={() => onOpenChange(false)}
-              className="h-9 w-9 grid place-items-center rounded-full hover:bg-white/5"
-              aria-label="Close"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-
-          {/* Search is only meaningful on the All tab — recommendation feeds
-              (Featured/Trending/Popular/Community/Host) are curated and must
-              not be driven by user query state. */}
-          {category === "all" && (
-            <label className="mt-4 flex items-center gap-2 rounded-2xl border border-white/10 bg-black/40 px-3 h-11 focus-within:border-emerald-core/60 focus-within:shadow-[0_0_0_3px_rgba(16,185,129,0.18)] transition">
-              <Search className="h-4 w-4 text-muted-foreground shrink-0" />
-              <input
-                ref={inputRef}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search any venue, city, or area"
-                className="bg-transparent outline-none text-sm flex-1 text-foreground placeholder:text-muted-foreground"
-              />
-              {q && (
-                <button onClick={() => setQ("")} aria-label="Clear" className="text-muted-foreground">
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </label>
-          )}
-
-          {/* Scope badge — shows which cascade level the results came from */}
-          {(() => {
-            const meta = (data as any)?.meta;
-            if (!meta?.regionFallback) return null;
-            const scope = meta.fallbackScope === "ecosystem"
-              ? "Showing nearby region — no venues yet in your country"
-              : "Showing global venues — none yet in your area";
-            return (
-              <div className="mt-2 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-muted-foreground">
-                <Globe className="h-3 w-3 text-emerald-core" />
-                <span className="truncate">{scope}</span>
-              </div>
-            );
-          })()}
-
-          {/* Discovery category chips — global, work for every country */}
-          {sportId && q.length === 0 && (
-            <div
-              role="group"
-              aria-label="Filter venues by category"
-              className="mt-3 -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              {([
-                { id: "all", label: "All", icon: <Globe className="h-3 w-3" /> },
-                { id: "featured", label: "Featured", icon: <Star className="h-3 w-3 text-amber-300" /> },
-                { id: "trending", label: "Trending", icon: <Flame className="h-3 w-3 text-orange-400" /> },
-                { id: "popular", label: "Popular", icon: <Trophy className="h-3 w-3 text-amber-300" /> },
-                { id: "community", label: "Community Favourite", icon: <Heart className="h-3 w-3 text-rose-400" /> },
-                { id: "host", label: "Host Favourite", icon: <Crown className="h-3 w-3 text-amber-300" /> },
-              ] as { id: DiscoveryCategory; label: string; icon: ReactNode }[]).map((c) => {
-                const active = category === c.id;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    data-testid={`venue-picker-cat-${c.id}`}
-                    title={c.id === "trending" ? "Based on sessions hosted in the last 7 days" : undefined}
-                    aria-label={`Filter: ${c.label}${c.id === "trending" ? " (based on sessions in the last 7 days)" : ""}`}
-                    onClick={() => setCategory(c.id, "chip")}
-                    className={cn(
-                      "shrink-0 inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60",
-                      active
-                        ? "border-emerald-core/60 bg-emerald-core/[0.14] text-emerald-glow"
-                        : "border-white/10 bg-white/[0.03] text-muted-foreground hover:text-foreground hover:bg-white/[0.06]",
-                    )}
-                    aria-pressed={active}
-                  >
-                    {c.icon}
-                    {c.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-
-          {/* Recent search queries — premium chip rail */}
-          {sportId && q.length === 0 && recentQueries.length > 0 && (
-            <div className="mt-3 -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <Clock className="h-3 w-3 text-muted-foreground shrink-0" aria-hidden="true" />
-              {recentQueries.map((rq) => (
-                <button
-                  key={rq}
-                  onClick={() => {
-                    setQ(rq);
-                    setDebouncedQ(rq);
-                  }}
-                  className="shrink-0 text-[11px] px-2.5 py-1 rounded-full border border-emerald-core/25 bg-emerald-core/[0.06] text-emerald-glow hover:bg-emerald-core/[0.12] transition"
-                >
-                  {rq}
-                </button>
-              ))}
-              <button
-                onClick={() => setRecentQueries(clearRecentQueries())}
-                className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground px-2 py-1"
-                aria-label="Clear recent searches"
-              >
-                Clear
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* List — replaced by a full takeover when confirming a web venue */}
-        {editingWeb ? (
-          <WebConfirmForm
-            key={editingWeb.place_id}
-            initial={editingWeb}
-            saving={webSaving}
-            saveError={webSaveError}
-            onClearError={() => setWebSaveError(null)}
-            similar={rankedAll
-              .filter((v) => v.lat != null && v.lng != null)
-              .slice(0, 4)
-              .slice(0, 3)}
-            onPickSimilar={(v) => {
-              setWebSaveError(null);
-              setEditingWeb(null);
-              pickRow(v);
-            }}
-            onCancel={() => {
-              setWebSaveError(null);
-              setEditingWeb(null);
-            }}
-            onConfirm={confirmSaveWeb}
-          />
-        ) : (
-        <div className="flex-1 overflow-y-auto px-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
-
-          {!sportId && (
-            <EmptyState
-              icon={<Sparkles className="h-5 w-5 text-amber-300" />}
-              title="Pick a sport first"
-              hint="ILWIR will instantly show only venues that host your sport."
-            />
-          )}
-
-          {sportId && isLoading && !error && <Skeletons />}
-
-          {sportId && error && !isLoading && (
-            <div data-testid="venue-picker-error" role="alert" aria-live="assertive">
-              <EmptyState
-                icon={<Sparkles className="h-5 w-5 text-rose-400" />}
-                title="Couldn't load venues"
-                hint={`We hit a snag fetching ${category === "all" ? "venues" : category} for you. Check your connection and try again.`}
-                action={
-                  <button
-                    type="button"
-                    data-testid="venue-picker-retry"
-                    aria-label="Retry loading venues"
-                    onClick={() => {
-                      track("venue_picker_retry", {
-                        category,
-                        sport_id: sportId ?? null,
-                        source: "error_state",
-                      });
-                      void refetch();
-                    }}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/[0.08] px-3 py-1.5 text-[12px] text-emerald-glow hover:bg-emerald-core/[0.16] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
-                  >
-                    Retry
-                  </button>
-                }
-              />
-            </div>
-          )}
-
-          {sportId && !isLoading && !error && (
-            <>
-              {idleMode && favoriteVenues.length > 0 && (
-                <Section title="Favourites" accentIcon={<Star className="h-3 w-3 text-amber-300 fill-amber-300" />}>
-                  {favoriteVenues.map((v) => (
-                    <VenueRowItem
-                      key={v.id}
-                      v={v}
-                      selected={selectedId === v.id}
-                      isFavorite={favIds.has(v.id)}
-                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
-                      onClick={() => pickRow(v)}
-                    />
-                  ))}
-                </Section>
-              )}
-
-              {idleMode && myVenues.length > 0 && (
-                <Section title="My places" accentIcon={<Pin className="h-3 w-3 text-emerald-glow" />}>
-                  {myVenues.map((v) => (
-                    <VenueRowItem
-                      key={v.id}
-                      v={v}
-                      selected={selectedId === v.id}
-                      isFavorite={favIds.has(v.id)}
-                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
-                      onClick={() => pickRow(v)}
-                    />
-                  ))}
-                </Section>
-              )}
-
-              {recentsForSport.length > 0 && (
-                <Section title="Recent">
-                  {recentsForSport.map((r) => (
-                    <RecentRow
-                      key={r.id}
-                      v={r}
-                      selected={selectedId === r.id}
-                      onClick={() =>
-                        r.lat != null && r.lng != null
-                          ? commit({
-                              id: r.id,
-                              name: r.name,
-                              city: r.city,
-                              address: r.address,
-                              lat: r.lat,
-                              lng: r.lng,
-                              sport_slugs: r.sport_slugs,
-                            })
-                          : toast.error("Missing coordinates")
-                      }
-                    />
-                  ))}
-                </Section>
-              )}
-
-              {/* Curated trust signals shown BEFORE Nearby so users see
-                  Featured + Popular venues first — premium discovery. */}
-              {featured.length > 0 && (category === "all" || category === "featured") && (
-                <Section
-                  title="Featured & Trusted"
-                  accentIcon={<Star className="h-3 w-3 text-amber-300" />}
-                >
-                  {featured.map((v) => (
-                    <VenueRowItem
-                      key={v.id}
-                      v={v}
-                      selected={selectedId === v.id}
-                      isFavorite={favIds.has(v.id)}
-                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
-                      onClick={() => pickRow(v)}
-                    />
-                  ))}
-                </Section>
-              )}
-
-              {popular.length > 0 && (category === "all" || category === "popular") && (() => {
-                const bucket = geo
-                  ? pickProgressiveRadius(popular, 15, 1)
-                  : { radiusKm: 15, expanded: false, rows: popular };
-                const shown = geo && bucket.rows.length > 0 ? bucket.rows : popular;
-                return (
-                  <Section title={geo ? "Popular nearby" : "Popular venues"} accent>
-                    {geo && (
-                      <div className="mb-2 flex items-center gap-2 rounded-xl border border-emerald-core/20 bg-emerald-core/[0.06] px-3 py-1.5 text-[11px] text-emerald-core">
-                        <MapPin className="h-3 w-3" />
-                        {bucket.expanded
-                          ? `Expanding beyond 15 km — showing within ${bucket.radiusKm} km`
-                          : `Showing venues within ${bucket.radiusKm} km of you`}
-                      </div>
-                    )}
-                    {shown.map((v) => (
-                      <VenueRowItem
-                        key={v.id}
-                        v={v}
-                        selected={selectedId === v.id}
-                        isFavorite={favIds.has(v.id)}
-                        onToggleFavorite={(e) => handleToggleFavorite(v, e)}
-                        onClick={() => pickRow(v)}
-                      />
-                    ))}
-                  </Section>
-                );
-              })()}
-
-              {idleMode && nearby.length > 0 && category === "all" && (
-                <Section
-                  title={`Nearby${sportLabel ? ` ${sportLabel}` : ""}`}
-                  accentIcon={<MapPin className="h-3 w-3 text-emerald-core" />}
-                >
-                  {nearby.map((v) => (
-                    <VenueRowItem
-                      key={v.id}
-                      v={v}
-                      selected={selectedId === v.id}
-                      isFavorite={favIds.has(v.id)}
-                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
-                      onClick={() => pickRow(v)}
-                    />
-                  ))}
-                </Section>
-              )}
-
-              {trending.length > 0 && (category === "all" || category === "trending") && (
-                <Section
-                  title="Trending this week"
-                  accentIcon={<Flame className="h-3 w-3 text-orange-400" />}
-                >
-                  {trending.map((v) => (
-                    <VenueRowItem
-                      key={v.id}
-                      v={v}
-                      selected={selectedId === v.id}
-                      isFavorite={favIds.has(v.id)}
-                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
-                      onClick={() => pickRow(v)}
-                    />
-                  ))}
-                </Section>
-              )}
-
-              {communityFavorites.length > 0 && (category === "all" || category === "community") && (
-                <Section
-                  title="Community favourites"
-                  accentIcon={<Heart className="h-3 w-3 text-rose-400" />}
-                >
-                  {communityFavorites.map((v) => (
-                    <VenueRowItem
-                      key={v.id}
-                      v={v}
-                      selected={selectedId === v.id}
-                      isFavorite={favIds.has(v.id)}
-                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
-                      onClick={() => pickRow(v)}
-                    />
-                  ))}
-                </Section>
-              )}
-
-              {hostFavorites.length > 0 && (category === "all" || category === "host") && (
-                <Section
-                  title="Host favourites"
-                  accentIcon={<Pin className="h-3 w-3 text-amber-300" />}
-                >
-                  {hostFavorites.map((v) => (
-                    <VenueRowItem
-                      key={v.id}
-                      v={v}
-                      selected={selectedId === v.id}
-                      isFavorite={favIds.has(v.id)}
-                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
-                      onClick={() => pickRow(v)}
-                    />
-                  ))}
-                </Section>
-              )}
-
-              {all.length > 0 && category === "all" && (
-                <Section title="All venues">
-                  {all.map((v) => (
-                    <VenueRowItem
-                      key={v.id}
-                      v={v}
-                      selected={selectedId === v.id}
-                      isFavorite={favIds.has(v.id)}
-                      onToggleFavorite={(e) => handleToggleFavorite(v, e)}
-                      onClick={() => pickRow(v)}
-                    />
-                  ))}
-                </Section>
-              )}
-
-              {category !== "all" && (() => {
-                const map: Record<string, { rows: unknown[]; label: string; hint: string }> = {
-                  trending: {
-                    rows: trending,
-                    label: "trending venues this week",
-                    hint: "Trending is based on sessions hosted in the last 7 days. Try another filter or tap All to see every venue we found.",
-                  },
-                  featured: { rows: featured, label: "featured venues", hint: "Featured venues are hand-picked by our team. Try another filter or tap All to see every venue we found." },
-                  popular: { rows: popular, label: "popular venues", hint: "Popular venues have the most sessions overall. Try another filter or tap All to see every venue we found." },
-                  community: { rows: communityFavorites, label: "community favourites", hint: "Community favourites are the most-saved venues. Try another filter or tap All to see every venue we found." },
-                  host: { rows: hostFavorites, label: "host favourites", hint: "Host favourites are venues hosts return to often. Try another filter or tap All to see every venue we found." },
-                };
-                const entry = map[category];
-                if (!entry || entry.rows.length > 0) return null;
-                return (
-                  <div
-                    data-testid={`venue-picker-empty-${category}`}
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <EmptyState
-                      icon={<Sparkles className="h-5 w-5 text-amber-300" />}
-                      title={`No ${entry.label} yet`}
-                      hint={entry.hint}
-                      action={
-                        <button
-                          type="button"
-                          data-testid="venue-picker-show-all"
-                          aria-label="Show all venues"
-                          onClick={() => setCategory("all", "empty_fallback")}
-                          className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/[0.08] px-3 py-1.5 text-[12px] text-emerald-glow hover:bg-emerald-core/[0.16] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
-                        >
-                          Show all venues
-                        </button>
-                      }
-                    />
-                  </div>
-                );
-              })()}
-
-              {category === "all" && recentsForSport.length === 0 && nearby.length === 0 && trending.length === 0 && communityFavorites.length === 0 && featured.length === 0 && popular.length === 0 && hostFavorites.length === 0 && all.length === 0 && !webLoading && webResults.length === 0 && !aiLoading && aiSuggestions.length === 0 && (
-              <EmptyState
-                  icon={<MapPin className="h-5 w-5 text-emerald-core" />}
-                  title={debouncedQ.length >= 2 ? "Nothing found yet" : (geo ? "Looking for venues near you…" : "Type to search globally")}
-                  hint={debouncedQ.length >= 2 ? "Tap the pin below to use your search as a custom location." : (geo ? "We're pulling nearby spots — or type a venue, mall, park or area." : "Type a venue, street, mall, park or area — we search across the whole world.")}
-                />
-              )}
-            </>
-          )}
-
-          {/* Web results — Photon + Nominatim, Google-style */}
-          {sportId && shouldSearchWeb && (
-            <div className="mt-4">
-              <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
-                <Globe className="h-3 w-3 text-sky-300" />
-                {isNearbyMode ? `Nearby ${sportLabel ?? "venues"}` : "From the world"}
-                {webLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
-              </div>
-
-              {webLoading && webResults.length === 0 ? (
-                <div className="space-y-1.5 px-1">
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <div key={i} className="h-[68px] rounded-2xl bg-white/[0.03] border border-white/5 animate-pulse" />
-                  ))}
-                </div>
-              ) : webResults.length > 0 ? (
-                <div className="space-y-1.5">
-                  {webResults.map((w) => (
-                    <WebResultRow
-                      key={w.place_id}
-                      w={w}
-                      active={false}
-                      onClick={() => startEditWeb(w)}
-                    />
-                  ))}
-                </div>
-              ) : null}
-
-              {/* WebConfirmForm rendered as full-takeover above the list — see top of SheetContent body. */}
-
-            </div>
-          )}
-
-          {/* Search-only affordances (AI fuzzy, custom location, drop pin,
-              manual entry) are exclusive to the All tab. Recommendation
-              feeds must never collapse into manual-venue mode. */}
-          {category === "all" && (<>
-          {/* AI fuzzy fallback — only when geocoders + DB returned nothing */}
-          {sportId && shouldAskAi && (aiLoading || aiSuggestions.length > 0) && (
-            <div className="mt-4">
-              <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
-                <Wand2 className="h-3 w-3 text-amber-300" />
-                Did you mean
-                {aiLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
-              </div>
-              {aiLoading && aiSuggestions.length === 0 ? (
-                <div className="space-y-1.5 px-1">
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <div key={i} className="h-[54px] rounded-2xl bg-white/[0.03] border border-white/5 animate-pulse" />
-                  ))}
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {aiSuggestions.map((s) => (
-                    <button
-                      key={s.name}
-                      onClick={() => pickAiSuggestion(s)}
-                      disabled={resolvingAi !== null}
-                      className={cn(
-                        "w-full text-left flex items-center gap-3 rounded-2xl px-3 py-3 transition",
-                        "bg-amber-300/[0.04] hover:bg-amber-300/[0.08] border border-amber-300/15",
-                        "disabled:opacity-60",
-                      )}
-                    >
-                      <div className="h-10 w-10 rounded-xl grid place-items-center shrink-0 bg-amber-300/10 text-amber-300">
-                        {resolvingAi === s.name ? (
-                          <Loader2 className="h-5 w-5 animate-spin" />
-                        ) : (
-                          <Sparkles className="h-5 w-5" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium text-foreground truncate">{s.name}</div>
-                        <div className="text-[12px] text-muted-foreground truncate">
-                          {resolvingAi === s.name && cascadeProgress
-                            ? `Locating… try ${cascadeProgress.step} of ${cascadeProgress.total}`
-                            : s.hint || "Tap to locate"}
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Always-on "Use as custom location" — guarantees no dead ends */}
-          {sportId && debouncedQ.trim().length >= 3 && !editingWeb && (
-            <div className="mt-3 mx-2">
-              <button
-                onClick={useQueryAsCustom}
-                disabled={resolvingAi !== null}
-                className={cn(
-                  "w-full rounded-2xl border border-emerald-core/40 bg-emerald-core/5 px-4 py-3 text-sm text-emerald-core",
-                  "hover:bg-emerald-core/10 transition flex items-center justify-center gap-2 disabled:opacity-60",
-                )}
-              >
-                {resolvingAi === "__custom__" ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Pin className="h-4 w-4" />
-                )}
-                Use “{debouncedQ.trim().slice(0, 32)}” as a custom location
-              </button>
-            </div>
-          )}
-
-
-
-          {/* Drop pin — primary CTA. Opens a fullscreen overlay on top of
-              the picker so the user never leaves Session Creation. */}
-          <div className="mt-4 mx-2 space-y-2">
-            <div
-              data-testid="venue-picker-drop-pin-live"
-              role="status"
-              aria-live="polite"
-              className="sr-only"
-            >
-              {dropPinAnnouncement}
-            </div>
-
-            <button
-              type="button"
-              data-testid="venue-picker-drop-pin"
-              aria-label={dropPinOpen ? "Hide drop pin map" : "Open inline map to drop a pin"}
-              aria-expanded={dropPinOpen}
-              aria-controls="venue-picker-drop-pin-panel"
-              onClick={() => (dropPinOpen ? closeDropPin() : goToPinDrop(pinPrefillName || debouncedQ.trim()))}
-              className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
-            >
-              <MapIcon className="h-4 w-4 text-emerald-glow" aria-hidden="true" />
-              {dropPinOpen ? "Hide map" : "Drop a pin on the map"}
-            </button>
-
-            <div
-              id="venue-picker-drop-pin-panel"
-              ref={dropPinPanelRef}
-              role="region"
-              aria-label="Drop pin map"
-              aria-hidden={!dropPinOpen}
-              className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none ${
-                dropPinOpen ? "grid-rows-[1fr] opacity-100 mt-2" : "grid-rows-[0fr] opacity-0 mt-0"
-              }`}
-            >
-              <div className="overflow-hidden">
-                <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-2 w-full max-w-full sm:max-w-[640px] mx-auto">
-                  {dropPinOpen && (
-                    <DropPinPanel
-                      embedded
-                      sportId={sportId}
-                      sportSlug={sportSlug}
-                      initialName={dropPinPrefill}
-                      onClose={closeDropPin}
-                      onConfirm={handleDropPinConfirmed}
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
-
-
-
-            {/* Secondary actions tucked under a disclosure — keeps the
-                picker focused on suggestions rather than admin forms. */}
-            <details className="group rounded-2xl border border-white/5 bg-white/[0.02]" data-testid="venue-picker-more-options">
-              <summary
-                className="list-none cursor-pointer px-4 py-2.5 text-[11px] text-muted-foreground flex items-center justify-between hover:text-foreground transition"
-                data-testid="venue-picker-more-options-summary"
-                aria-label="More venue options"
-              >
-                <span className="flex items-center gap-1.5">
-                  <Plus className="h-3 w-3" aria-hidden="true" />
-                  More options
-                </span>
-                <span className="text-[10px] opacity-60 group-open:hidden">Manual · Custom</span>
-              </summary>
-              <div className="px-2 pb-2 space-y-2 border-t border-white/5">
-                {!showManual && (
-                  <button
-                    onClick={() => setShowManual(true)}
-                    className="mt-2 w-full rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-2.5 text-xs text-muted-foreground hover:bg-white/[0.05] transition flex items-center justify-center gap-2"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add manually with address / coordinates
-                  </button>
-                )}
-                {showManual && (
-                  <ManualForm
-                    sportId={sportId}
-                    sportSlug={sportSlug}
-                    onCancel={() => setShowManual(false)}
-                    onCreated={(row) => {
-                      setShowManual(false);
-                      if (row.lat != null && row.lng != null) {
-                        commit({
-                          id: row.id,
-                          name: row.name,
-                          address: row.address,
-                          city: row.city,
-                          lat: row.lat,
-                          lng: row.lng,
-                          sport_slugs: row.sport_slugs,
-                        });
-                      }
-                    }}
-                    addHost={addHost}
+          <VisuallyHidden>
+            <SheetTitle>Choose a venue</SheetTitle>
+            <SheetDescription>
+              Browse nearby, featured, trending, and popular venues, or search for a specific
+              location.
+            </SheetDescription>
+          </VisuallyHidden>
+          {/* Header — GPS-aware, premium */}
+          <div
+            className="relative px-5 pt-5 pb-3 border-b border-white/5"
+            data-testid="venue-picker-gps-header"
+            data-gps-state={geo ? "ready" : "missing"}
+          >
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-2xl bg-emerald-core/15 grid place-items-center relative">
+                <MapPin className="h-5 w-5 text-emerald-core" />
+                {geo && (
+                  <span
+                    className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-core border-2 border-[hsl(var(--background))]"
+                    aria-label="Location available"
                   />
                 )}
               </div>
-            </details>
+              <div className="flex-1 min-w-0">
+                <h2 className="text-base font-semibold text-foreground truncate">
+                  {sportLabel ? `Pick a ${sportLabel} venue` : "Pick a venue"}
+                </h2>
+                <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1">
+                  {geo ? (
+                    <>
+                      <span className="text-emerald-glow">●</span>
+                      <span className="truncate">
+                        {[city, country].filter(Boolean).join(", ") || "Using your location"}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="truncate">Enable location for nearby picks</span>
+                  )}
+                  {sportLabel && <span className="text-muted-foreground/60">· {sportLabel}</span>}
+                </p>
+              </div>
+              <button
+                onClick={() => onOpenChange(false)}
+                className="h-9 w-9 grid place-items-center rounded-full hover:bg-white/5"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Search is only meaningful on the All tab — recommendation feeds
+              (Featured/Trending/Popular/Community/Host) are curated and must
+              not be driven by user query state. */}
+            {category === "all" && (
+              <label className="mt-4 flex items-center gap-2 rounded-2xl border border-white/10 bg-black/40 px-3 h-11 focus-within:border-emerald-core/60 focus-within:shadow-[0_0_0_3px_rgba(16,185,129,0.18)] transition">
+                <Search className="h-4 w-4 text-muted-foreground shrink-0" />
+                <input
+                  ref={inputRef}
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Search any venue, city, or area"
+                  className="bg-transparent outline-none text-sm flex-1 text-foreground placeholder:text-muted-foreground"
+                />
+                {q && (
+                  <button
+                    onClick={() => setQ("")}
+                    aria-label="Clear"
+                    className="text-muted-foreground"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </label>
+            )}
+
+            {/* Scope badge — shows which cascade level the results came from */}
+            {(() => {
+              const meta = (data as any)?.meta;
+              if (!meta?.regionFallback) return null;
+              const scope =
+                meta.fallbackScope === "ecosystem"
+                  ? "Showing nearby region — no venues yet in your country"
+                  : "Showing global venues — none yet in your area";
+              return (
+                <div className="mt-2 flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] text-muted-foreground">
+                  <Globe className="h-3 w-3 text-emerald-core" />
+                  <span className="truncate">{scope}</span>
+                </div>
+              );
+            })()}
+
+            {/* Discovery category chips — global, work for every country */}
+            {sportId && q.length === 0 && (
+              <div
+                role="group"
+                aria-label="Filter venues by category"
+                className="mt-3 -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {(
+                  [
+                    { id: "all", label: "All", icon: <Globe className="h-3 w-3" /> },
+                    {
+                      id: "featured",
+                      label: "Featured",
+                      icon: <Star className="h-3 w-3 text-amber-300" />,
+                    },
+                    {
+                      id: "trending",
+                      label: "Trending",
+                      icon: <Flame className="h-3 w-3 text-orange-400" />,
+                    },
+                    {
+                      id: "popular",
+                      label: "Popular",
+                      icon: <Trophy className="h-3 w-3 text-amber-300" />,
+                    },
+                    {
+                      id: "community",
+                      label: "Community Favourite",
+                      icon: <Heart className="h-3 w-3 text-rose-400" />,
+                    },
+                    {
+                      id: "host",
+                      label: "Host Favourite",
+                      icon: <Crown className="h-3 w-3 text-amber-300" />,
+                    },
+                  ] as { id: DiscoveryCategory; label: string; icon: ReactNode }[]
+                ).map((c) => {
+                  const active = category === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      data-testid={`venue-picker-cat-${c.id}`}
+                      title={
+                        c.id === "trending"
+                          ? "Based on sessions hosted in the last 7 days"
+                          : undefined
+                      }
+                      aria-label={`Filter: ${c.label}${c.id === "trending" ? " (based on sessions in the last 7 days)" : ""}`}
+                      onClick={() => setCategory(c.id, "chip")}
+                      className={cn(
+                        "shrink-0 inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60",
+                        active
+                          ? "border-emerald-core/60 bg-emerald-core/[0.14] text-emerald-glow"
+                          : "border-white/10 bg-white/[0.03] text-muted-foreground hover:text-foreground hover:bg-white/[0.06]",
+                      )}
+                      aria-pressed={active}
+                    >
+                      {c.icon}
+                      {c.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Recent search queries — premium chip rail */}
+            {sportId && q.length === 0 && recentQueries.length > 0 && (
+              <div className="mt-3 -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <Clock className="h-3 w-3 text-muted-foreground shrink-0" aria-hidden="true" />
+                {recentQueries.map((rq) => (
+                  <button
+                    key={rq}
+                    onClick={() => {
+                      setQ(rq);
+                      setDebouncedQ(rq);
+                    }}
+                    className="shrink-0 text-[11px] px-2.5 py-1 rounded-full border border-emerald-core/25 bg-emerald-core/[0.06] text-emerald-glow hover:bg-emerald-core/[0.12] transition"
+                  >
+                    {rq}
+                  </button>
+                ))}
+                <button
+                  onClick={() => setRecentQueries(clearRecentQueries())}
+                  className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground px-2 py-1"
+                  aria-label="Clear recent searches"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
           </div>
 
-          </>)}
-        </div>
-        )}
-      </SheetContent>
-    </Sheet>
+          {/* List — replaced by a full takeover when confirming a web venue */}
+          {editingWeb ? (
+            <WebConfirmForm
+              key={editingWeb.place_id}
+              initial={editingWeb}
+              saving={webSaving}
+              saveError={webSaveError}
+              onClearError={() => setWebSaveError(null)}
+              similar={rankedAll
+                .filter((v) => v.lat != null && v.lng != null)
+                .slice(0, 4)
+                .slice(0, 3)}
+              onPickSimilar={(v) => {
+                setWebSaveError(null);
+                setEditingWeb(null);
+                pickRow(v);
+              }}
+              onCancel={() => {
+                setWebSaveError(null);
+                setEditingWeb(null);
+              }}
+              onConfirm={confirmSaveWeb}
+            />
+          ) : (
+            <div className="flex-1 overflow-y-auto px-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+              {!sportId && (
+                <EmptyState
+                  icon={<Sparkles className="h-5 w-5 text-amber-300" />}
+                  title="Pick a sport first"
+                  hint="ILWIR will instantly show only venues that host your sport."
+                />
+              )}
+
+              {sportId && isLoading && !error && <Skeletons />}
+
+              {sportId && error && !isLoading && (
+                <div data-testid="venue-picker-error" role="alert" aria-live="assertive">
+                  <EmptyState
+                    icon={<Sparkles className="h-5 w-5 text-rose-400" />}
+                    title="Couldn't load venues"
+                    hint={`We hit a snag fetching ${category === "all" ? "venues" : category} for you. Check your connection and try again.`}
+                    action={
+                      <button
+                        type="button"
+                        data-testid="venue-picker-retry"
+                        aria-label="Retry loading venues"
+                        onClick={() => {
+                          track("venue_picker_retry", {
+                            category,
+                            sport_id: sportId ?? null,
+                            source: "error_state",
+                          });
+                          void refetch();
+                        }}
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/[0.08] px-3 py-1.5 text-[12px] text-emerald-glow hover:bg-emerald-core/[0.16] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
+                      >
+                        Retry
+                      </button>
+                    }
+                  />
+                </div>
+              )}
+
+              {sportId && !isLoading && !error && (
+                <>
+                  {idleMode && favoriteVenues.length > 0 && (
+                    <Section
+                      title="Favourites"
+                      accentIcon={<Star className="h-3 w-3 text-amber-300 fill-amber-300" />}
+                    >
+                      {favoriteVenues.map((v) => (
+                        <VenueRowItem
+                          key={v.id}
+                          v={v}
+                          selected={selectedId === v.id}
+                          isFavorite={favIds.has(v.id)}
+                          onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                          onClick={() => pickRow(v)}
+                        />
+                      ))}
+                    </Section>
+                  )}
+
+                  {idleMode && myVenues.length > 0 && (
+                    <Section
+                      title="My places"
+                      accentIcon={<Pin className="h-3 w-3 text-emerald-glow" />}
+                    >
+                      {myVenues.map((v) => (
+                        <VenueRowItem
+                          key={v.id}
+                          v={v}
+                          selected={selectedId === v.id}
+                          isFavorite={favIds.has(v.id)}
+                          onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                          onClick={() => pickRow(v)}
+                        />
+                      ))}
+                    </Section>
+                  )}
+
+                  {recentsForSport.length > 0 && (
+                    <Section title="Recent">
+                      {recentsForSport.map((r) => (
+                        <RecentRow
+                          key={r.id}
+                          v={r}
+                          selected={selectedId === r.id}
+                          onClick={() =>
+                            r.lat != null && r.lng != null
+                              ? commit({
+                                  id: r.id,
+                                  name: r.name,
+                                  city: r.city,
+                                  address: r.address,
+                                  lat: r.lat,
+                                  lng: r.lng,
+                                  sport_slugs: r.sport_slugs,
+                                })
+                              : toast.error("Missing coordinates")
+                          }
+                        />
+                      ))}
+                    </Section>
+                  )}
+
+                  {/* Curated trust signals shown BEFORE Nearby so users see
+                  Featured + Popular venues first — premium discovery. */}
+                  {featured.length > 0 && (category === "all" || category === "featured") && (
+                    <Section
+                      title="Featured & Trusted"
+                      accentIcon={<Star className="h-3 w-3 text-amber-300" />}
+                    >
+                      {featured.map((v) => (
+                        <VenueRowItem
+                          key={v.id}
+                          v={v}
+                          selected={selectedId === v.id}
+                          isFavorite={favIds.has(v.id)}
+                          onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                          onClick={() => pickRow(v)}
+                        />
+                      ))}
+                    </Section>
+                  )}
+
+                  {popular.length > 0 &&
+                    (category === "all" || category === "popular") &&
+                    (() => {
+                      const bucket = geo
+                        ? pickProgressiveRadius(popular, 15, 1)
+                        : { radiusKm: 15, expanded: false, rows: popular };
+                      const shown = geo && bucket.rows.length > 0 ? bucket.rows : popular;
+                      return (
+                        <Section title={geo ? "Popular nearby" : "Popular venues"} accent>
+                          {geo && (
+                            <div className="mb-2 flex items-center gap-2 rounded-xl border border-emerald-core/20 bg-emerald-core/[0.06] px-3 py-1.5 text-[11px] text-emerald-core">
+                              <MapPin className="h-3 w-3" />
+                              {bucket.expanded
+                                ? `Expanding beyond 15 km — showing within ${bucket.radiusKm} km`
+                                : `Showing venues within ${bucket.radiusKm} km of you`}
+                            </div>
+                          )}
+                          {shown.map((v) => (
+                            <VenueRowItem
+                              key={v.id}
+                              v={v}
+                              selected={selectedId === v.id}
+                              isFavorite={favIds.has(v.id)}
+                              onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                              onClick={() => pickRow(v)}
+                            />
+                          ))}
+                        </Section>
+                      );
+                    })()}
+
+                  {idleMode && nearby.length > 0 && category === "all" && (
+                    <Section
+                      title={`Nearby${sportLabel ? ` ${sportLabel}` : ""}`}
+                      accentIcon={<MapPin className="h-3 w-3 text-emerald-core" />}
+                    >
+                      {nearby.map((v) => (
+                        <VenueRowItem
+                          key={v.id}
+                          v={v}
+                          selected={selectedId === v.id}
+                          isFavorite={favIds.has(v.id)}
+                          onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                          onClick={() => pickRow(v)}
+                        />
+                      ))}
+                    </Section>
+                  )}
+
+                  {trending.length > 0 && (category === "all" || category === "trending") && (
+                    <Section
+                      title="Trending this week"
+                      accentIcon={<Flame className="h-3 w-3 text-orange-400" />}
+                    >
+                      {trending.map((v) => (
+                        <VenueRowItem
+                          key={v.id}
+                          v={v}
+                          selected={selectedId === v.id}
+                          isFavorite={favIds.has(v.id)}
+                          onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                          onClick={() => pickRow(v)}
+                        />
+                      ))}
+                    </Section>
+                  )}
+
+                  {communityFavorites.length > 0 &&
+                    (category === "all" || category === "community") && (
+                      <Section
+                        title="Community favourites"
+                        accentIcon={<Heart className="h-3 w-3 text-rose-400" />}
+                      >
+                        {communityFavorites.map((v) => (
+                          <VenueRowItem
+                            key={v.id}
+                            v={v}
+                            selected={selectedId === v.id}
+                            isFavorite={favIds.has(v.id)}
+                            onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                            onClick={() => pickRow(v)}
+                          />
+                        ))}
+                      </Section>
+                    )}
+
+                  {hostFavorites.length > 0 && (category === "all" || category === "host") && (
+                    <Section
+                      title="Host favourites"
+                      accentIcon={<Pin className="h-3 w-3 text-amber-300" />}
+                    >
+                      {hostFavorites.map((v) => (
+                        <VenueRowItem
+                          key={v.id}
+                          v={v}
+                          selected={selectedId === v.id}
+                          isFavorite={favIds.has(v.id)}
+                          onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                          onClick={() => pickRow(v)}
+                        />
+                      ))}
+                    </Section>
+                  )}
+
+                  {all.length > 0 && category === "all" && (
+                    <Section title="All venues">
+                      {all.map((v) => (
+                        <VenueRowItem
+                          key={v.id}
+                          v={v}
+                          selected={selectedId === v.id}
+                          isFavorite={favIds.has(v.id)}
+                          onToggleFavorite={(e) => handleToggleFavorite(v, e)}
+                          onClick={() => pickRow(v)}
+                        />
+                      ))}
+                    </Section>
+                  )}
+
+                  {category !== "all" &&
+                    (() => {
+                      const map: Record<string, { rows: unknown[]; label: string; hint: string }> =
+                        {
+                          trending: {
+                            rows: trending,
+                            label: "trending venues this week",
+                            hint: "Trending is based on sessions hosted in the last 7 days. Try another filter or tap All to see every venue we found.",
+                          },
+                          featured: {
+                            rows: featured,
+                            label: "featured venues",
+                            hint: "Featured venues are hand-picked by our team. Try another filter or tap All to see every venue we found.",
+                          },
+                          popular: {
+                            rows: popular,
+                            label: "popular venues",
+                            hint: "Popular venues have the most sessions overall. Try another filter or tap All to see every venue we found.",
+                          },
+                          community: {
+                            rows: communityFavorites,
+                            label: "community favourites",
+                            hint: "Community favourites are the most-saved venues. Try another filter or tap All to see every venue we found.",
+                          },
+                          host: {
+                            rows: hostFavorites,
+                            label: "host favourites",
+                            hint: "Host favourites are venues hosts return to often. Try another filter or tap All to see every venue we found.",
+                          },
+                        };
+                      const entry = map[category];
+                      if (!entry || entry.rows.length > 0) return null;
+                      return (
+                        <div
+                          data-testid={`venue-picker-empty-${category}`}
+                          role="status"
+                          aria-live="polite"
+                        >
+                          <EmptyState
+                            icon={<Sparkles className="h-5 w-5 text-amber-300" />}
+                            title={`No ${entry.label} yet`}
+                            hint={entry.hint}
+                            action={
+                              <button
+                                type="button"
+                                data-testid="venue-picker-show-all"
+                                aria-label="Show all venues"
+                                onClick={() => setCategory("all", "empty_fallback")}
+                                className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/[0.08] px-3 py-1.5 text-[12px] text-emerald-glow hover:bg-emerald-core/[0.16] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
+                              >
+                                Show all venues
+                              </button>
+                            }
+                          />
+                        </div>
+                      );
+                    })()}
+
+                  {category === "all" &&
+                    recentsForSport.length === 0 &&
+                    nearby.length === 0 &&
+                    trending.length === 0 &&
+                    communityFavorites.length === 0 &&
+                    featured.length === 0 &&
+                    popular.length === 0 &&
+                    hostFavorites.length === 0 &&
+                    all.length === 0 &&
+                    !webLoading &&
+                    webResults.length === 0 &&
+                    !aiLoading &&
+                    aiSuggestions.length === 0 && (
+                      <EmptyState
+                        icon={<MapPin className="h-5 w-5 text-emerald-core" />}
+                        title={
+                          debouncedQ.length >= 2
+                            ? "Nothing found yet"
+                            : geo
+                              ? "Looking for venues near you…"
+                              : "Type to search globally"
+                        }
+                        hint={
+                          debouncedQ.length >= 2
+                            ? "Tap the pin below to use your search as a custom location."
+                            : geo
+                              ? "We're pulling nearby spots — or type a venue, mall, park or area."
+                              : "Type a venue, street, mall, park or area — we search across the whole world."
+                        }
+                      />
+                    )}
+                </>
+              )}
+
+              {/* Web results — Photon + Nominatim, Google-style */}
+              {sportId && shouldSearchWeb && (
+                <div className="mt-4">
+                  <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
+                    <Globe className="h-3 w-3 text-sky-300" />
+                    {isNearbyMode ? `Nearby ${sportLabel ?? "venues"}` : "From the world"}
+                    {webLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
+                  </div>
+
+                  {webLoading && webResults.length === 0 ? (
+                    <div className="space-y-1.5 px-1">
+                      {Array.from({ length: 3 }).map((_, i) => (
+                        <div
+                          key={i}
+                          className="h-[68px] rounded-2xl bg-white/[0.03] border border-white/5 animate-pulse"
+                        />
+                      ))}
+                    </div>
+                  ) : webResults.length > 0 ? (
+                    <div className="space-y-1.5">
+                      {webResults.map((w) => (
+                        <WebResultRow
+                          key={w.place_id}
+                          w={w}
+                          active={false}
+                          onClick={() => startEditWeb(w)}
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {/* WebConfirmForm rendered as full-takeover above the list — see top of SheetContent body. */}
+                </div>
+              )}
+
+              {/* Search-only affordances (AI fuzzy, custom location, drop pin,
+              manual entry) are exclusive to the All tab. Recommendation
+              feeds must never collapse into manual-venue mode. */}
+              {category === "all" && (
+                <>
+                  {/* AI fuzzy fallback — only when geocoders + DB returned nothing */}
+                  {sportId && shouldAskAi && (aiLoading || aiSuggestions.length > 0) && (
+                    <div className="mt-4">
+                      <div className="px-3 pb-2 text-[11px] uppercase tracking-[0.14em] text-muted-foreground flex items-center gap-2">
+                        <Wand2 className="h-3 w-3 text-amber-300" />
+                        Did you mean
+                        {aiLoading && <Loader2 className="h-3 w-3 animate-spin ml-1" />}
+                      </div>
+                      {aiLoading && aiSuggestions.length === 0 ? (
+                        <div className="space-y-1.5 px-1">
+                          {Array.from({ length: 3 }).map((_, i) => (
+                            <div
+                              key={i}
+                              className="h-[54px] rounded-2xl bg-white/[0.03] border border-white/5 animate-pulse"
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {aiSuggestions.map((s) => (
+                            <button
+                              key={s.name}
+                              onClick={() => pickAiSuggestion(s)}
+                              disabled={resolvingAi !== null}
+                              className={cn(
+                                "w-full text-left flex items-center gap-3 rounded-2xl px-3 py-3 transition",
+                                "bg-amber-300/[0.04] hover:bg-amber-300/[0.08] border border-amber-300/15",
+                                "disabled:opacity-60",
+                              )}
+                            >
+                              <div className="h-10 w-10 rounded-xl grid place-items-center shrink-0 bg-amber-300/10 text-amber-300">
+                                {resolvingAi === s.name ? (
+                                  <Loader2 className="h-5 w-5 animate-spin" />
+                                ) : (
+                                  <Sparkles className="h-5 w-5" />
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="text-sm font-medium text-foreground truncate">
+                                  {s.name}
+                                </div>
+                                <div className="text-[12px] text-muted-foreground truncate">
+                                  {resolvingAi === s.name && cascadeProgress
+                                    ? `Locating… try ${cascadeProgress.step} of ${cascadeProgress.total}`
+                                    : s.hint || "Tap to locate"}
+                                </div>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Always-on "Use as custom location" — guarantees no dead ends */}
+                  {sportId && debouncedQ.trim().length >= 3 && !editingWeb && (
+                    <div className="mt-3 mx-2">
+                      <button
+                        onClick={useQueryAsCustom}
+                        disabled={resolvingAi !== null}
+                        className={cn(
+                          "w-full rounded-2xl border border-emerald-core/40 bg-emerald-core/5 px-4 py-3 text-sm text-emerald-core",
+                          "hover:bg-emerald-core/10 transition flex items-center justify-center gap-2 disabled:opacity-60",
+                        )}
+                      >
+                        {resolvingAi === "__custom__" ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Pin className="h-4 w-4" />
+                        )}
+                        Use “{debouncedQ.trim().slice(0, 32)}” as a custom location
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Drop pin — primary CTA. Opens a fullscreen overlay on top of
+              the picker so the user never leaves Session Creation. */}
+                  <div className="mt-4 mx-2 space-y-2">
+                    <div
+                      data-testid="venue-picker-drop-pin-live"
+                      role="status"
+                      aria-live="polite"
+                      className="sr-only"
+                    >
+                      {dropPinAnnouncement}
+                    </div>
+
+                    <button
+                      type="button"
+                      data-testid="venue-picker-drop-pin"
+                      aria-label={
+                        dropPinOpen ? "Hide drop pin map" : "Open inline map to drop a pin"
+                      }
+                      aria-expanded={dropPinOpen}
+                      aria-controls="venue-picker-drop-pin-panel"
+                      onClick={() =>
+                        dropPinOpen
+                          ? closeDropPin()
+                          : goToPinDrop(pinPrefillName || debouncedQ.trim())
+                      }
+                      className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                    >
+                      <MapIcon className="h-4 w-4 text-emerald-glow" aria-hidden="true" />
+                      {dropPinOpen ? "Hide map" : "Drop a pin on the map"}
+                    </button>
+
+                    <div
+                      id="venue-picker-drop-pin-panel"
+                      ref={dropPinPanelRef}
+                      role="region"
+                      aria-label="Drop pin map"
+                      aria-hidden={!dropPinOpen}
+                      className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none ${
+                        dropPinOpen
+                          ? "grid-rows-[1fr] opacity-100 mt-2"
+                          : "grid-rows-[0fr] opacity-0 mt-0"
+                      }`}
+                    >
+                      <div className="overflow-hidden">
+                        <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-2 w-full max-w-full sm:max-w-[640px] mx-auto">
+                          {dropPinOpen && (
+                            <DropPinPanel
+                              embedded
+                              sportId={sportId}
+                              sportSlug={sportSlug}
+                              initialName={dropPinPrefill}
+                              onClose={closeDropPin}
+                              onConfirm={handleDropPinConfirmed}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Secondary actions tucked under a disclosure — keeps the
+                picker focused on suggestions rather than admin forms. */}
+                    <details
+                      className="group rounded-2xl border border-white/5 bg-white/[0.02]"
+                      data-testid="venue-picker-more-options"
+                    >
+                      <summary
+                        className="list-none cursor-pointer px-4 py-2.5 text-[11px] text-muted-foreground flex items-center justify-between hover:text-foreground transition"
+                        data-testid="venue-picker-more-options-summary"
+                        aria-label="More venue options"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Plus className="h-3 w-3" aria-hidden="true" />
+                          More options
+                        </span>
+                        <span className="text-[10px] opacity-60 group-open:hidden">
+                          Manual · Custom
+                        </span>
+                      </summary>
+                      <div className="px-2 pb-2 space-y-2 border-t border-white/5">
+                        {!showManual && (
+                          <button
+                            onClick={() => setShowManual(true)}
+                            className="mt-2 w-full rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-2.5 text-xs text-muted-foreground hover:bg-white/[0.05] transition flex items-center justify-center gap-2"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Add manually with address / coordinates
+                          </button>
+                        )}
+                        {showManual && (
+                          <ManualForm
+                            sportId={sportId}
+                            sportSlug={sportSlug}
+                            onCancel={() => setShowManual(false)}
+                            onCreated={(row) => {
+                              setShowManual(false);
+                              if (row.lat != null && row.lng != null) {
+                                commit({
+                                  id: row.id,
+                                  name: row.name,
+                                  address: row.address,
+                                  city: row.city,
+                                  lat: row.lat,
+                                  lng: row.lng,
+                                  sport_slugs: row.sport_slugs,
+                                });
+                              }
+                            }}
+                            addHost={addHost}
+                          />
+                        )}
+                      </div>
+                    </details>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
     </>
   );
 }
-
-
 
 /* ───── Subcomponents ───── */
 
@@ -1710,9 +1848,7 @@ function VenueRowItem({
   const displayName = v.nickname || v.name;
   const sub = v.nickname ? v.name : null;
   const loc =
-    [v.area_label, v.city, v.state, v.country].filter(Boolean).join(" · ") ||
-    v.address ||
-    "—";
+    [v.area_label, v.city, v.state, v.country].filter(Boolean).join(" · ") || v.address || "—";
   const glyph = sportIconForVenue(v.sport_slugs);
   return (
     <motion.button
@@ -1736,7 +1872,9 @@ function VenueRowItem({
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium text-foreground truncate flex items-center gap-2">
           {displayName}
-          {v.is_private && <Lock className="h-3 w-3 text-amber-300 shrink-0" aria-label="Private" />}
+          {v.is_private && (
+            <Lock className="h-3 w-3 text-amber-300 shrink-0" aria-label="Private" />
+          )}
           {selected && <CheckCircle2 className="h-4 w-4 text-emerald-core shrink-0" />}
         </div>
         {sub && <div className="text-[11px] text-muted-foreground/80 truncate">{sub}</div>}
@@ -1871,7 +2009,12 @@ function RecentRow({
 
 function Skeletons() {
   return (
-    <div className="mt-4 space-y-1.5 px-1" data-testid="venue-picker-skeletons" aria-busy="true" aria-label="Loading venues">
+    <div
+      className="mt-4 space-y-1.5 px-1"
+      data-testid="venue-picker-skeletons"
+      aria-busy="true"
+      aria-label="Loading venues"
+    >
       {Array.from({ length: 6 }).map((_, i) => (
         <div
           key={i}
@@ -1927,7 +2070,8 @@ function ManualForm({
   // Auto-extract lat/lng from a Google Maps URL when user pastes one.
   useEffect(() => {
     if (!maps) return;
-    const m = maps.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || maps.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+    const m =
+      maps.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || maps.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
     if (m) {
       setLat(m[1]);
       setLng(m[2]);
@@ -1957,7 +2101,7 @@ function ManualForm({
       toast.success("Venue saved");
       const row: VenueRow = {
         ...(res.venue as any),
-        sport_slugs: sportSlug ? [sportSlug] : (res.venue as any).sport_slugs ?? [],
+        sport_slugs: sportSlug ? [sportSlug] : ((res.venue as any).sport_slugs ?? []),
       };
       onCreated(row);
     } catch (e: any) {
@@ -2123,7 +2267,10 @@ function humanizeSaveError(e: unknown): { title: string; hint: string } {
     return { title: "Location looks off", hint: "Edit the address, then Retry." };
   if (msg.includes("sport"))
     return { title: "Pick a sport first", hint: "Go back and choose a sport, then Retry." };
-  return { title: "Couldn't save this venue", hint: "Tap Retry, or edit the details and try again." };
+  return {
+    title: "Couldn't save this venue",
+    hint: "Tap Retry, or edit the details and try again.",
+  };
 }
 
 function pickVenueImage(value: unknown): string | null {
@@ -2138,7 +2285,9 @@ function pickVenueImage(value: unknown): string | null {
   );
   if (direct) return direct;
   const facility = Array.isArray(v.facility_images)
-    ? v.facility_images.find((value): value is string => typeof value === "string" && value.trim().length > 0)
+    ? v.facility_images.find(
+        (value): value is string => typeof value === "string" && value.trim().length > 0,
+      )
     : null;
   return facility ?? null;
 }
@@ -2162,7 +2311,10 @@ function VenueThumb({
   return (
     <span
       data-testid={testId}
-      className={cn("relative grid shrink-0 place-items-center overflow-hidden bg-white/[0.05]", className)}
+      className={cn(
+        "relative grid shrink-0 place-items-center overflow-hidden bg-white/[0.05]",
+        className,
+      )}
       aria-busy={showImage && !loaded}
     >
       {showImage ? (
@@ -2175,7 +2327,10 @@ function VenueThumb({
             decoding="async"
             onLoad={() => setLoaded(true)}
             onError={() => setFailed(true)}
-            className={cn("absolute inset-0 h-full w-full object-cover transition-opacity", loaded ? "opacity-100" : "opacity-0")}
+            className={cn(
+              "absolute inset-0 h-full w-full object-cover transition-opacity",
+              loaded ? "opacity-100" : "opacity-0",
+            )}
           />
         </>
       ) : (
@@ -2327,17 +2482,17 @@ function WebConfirmForm({
                   >
                     <CheckCircle2 className="h-3 w-3 text-black" />
                   </span>
-
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h2 id={headingId} className="text-base font-semibold text-foreground leading-tight truncate">
+                  <h2
+                    id={headingId}
+                    className="text-base font-semibold text-foreground leading-tight truncate"
+                  >
                     {name || initial.name}
                   </h2>
                   <p className="mt-1 text-[12px] text-muted-foreground truncate">{locationLine}</p>
                   {distanceLine && (
-                    <p className="mt-1.5 text-[12px] text-emerald-glow">
-                      {distanceLine}
-                    </p>
+                    <p className="mt-1.5 text-[12px] text-emerald-glow">{distanceLine}</p>
                   )}
                 </div>
               </div>
@@ -2477,12 +2632,18 @@ function WebConfirmForm({
             ) : (
               <section
                 data-testid="venue-picker-similar-empty"
-                aria-label={similar && similar.length === 1 ? "Limited similar venues nearby" : "No similar venues nearby"}
+                aria-label={
+                  similar && similar.length === 1
+                    ? "Limited similar venues nearby"
+                    : "No similar venues nearby"
+                }
                 className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-3 py-3 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <div className="text-[12px] font-medium text-foreground">
-                    {similar && similar.length === 1 ? "Limited alternatives nearby" : "No close alternatives nearby"}
+                    {similar && similar.length === 1
+                      ? "Limited alternatives nearby"
+                      : "No close alternatives nearby"}
                   </div>
                   <div className="text-[11px] text-muted-foreground truncate">
                     {similar && similar.length === 1
@@ -2513,9 +2674,11 @@ function WebConfirmForm({
               </section>
             )}
 
-
-
-            <details ref={editDetailsRef} data-testid="venue-picker-confirm-edit-details" className="group rounded-2xl border border-white/10 bg-white/[0.02] open:bg-white/[0.03]">
+            <details
+              ref={editDetailsRef}
+              data-testid="venue-picker-confirm-edit-details"
+              className="group rounded-2xl border border-white/10 bg-white/[0.02] open:bg-white/[0.03]"
+            >
               <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between text-[13px] text-foreground">
                 <span className="font-medium">Fix venue name or address</span>
                 <span className="text-[11px] text-muted-foreground">Optional</span>
@@ -2559,7 +2722,9 @@ function WebConfirmForm({
                   aria-label="Google Maps link"
                 />
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>Coordinates: {initial.lat.toFixed(5)}, {initial.lng.toFixed(5)}</span>
+                  <span>
+                    Coordinates: {initial.lat.toFixed(5)}, {initial.lng.toFixed(5)}
+                  </span>
                   <a
                     href={osmLink}
                     target="_blank"
@@ -2627,7 +2792,6 @@ function WebConfirmForm({
                 >
                   Edit details
                 </button>
-
               </div>
             </div>
           </div>
@@ -2640,7 +2804,6 @@ function WebConfirmForm({
         role="group"
         aria-label="Confirm venue actions"
       >
-
         <div className="mb-2 flex items-center justify-between text-[11px]">
           <span className="text-muted-foreground truncate pr-2">
             Selected: <span className="text-foreground font-medium">{name || initial.name}</span>
@@ -2666,19 +2829,20 @@ function WebConfirmForm({
           aria-label={saving ? "Saving venue" : `Confirm venue ${name || initial.name}`}
           className="w-full h-12 rounded-2xl bg-gradient-emerald text-sm font-semibold text-black flex items-center justify-center gap-2 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
         >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
+          {saving ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          ) : (
+            <CheckCircle2 className="h-4 w-4" aria-hidden />
+          )}
           {saving ? "Saving venue…" : "Confirm Venue"}
         </button>
       </div>
-
     </motion.div>
   );
 }
-
 
 /* PinDropPanel + embedded VenueMapPicker were removed in the premium
  * redesign. Drop-pin now lives at the fullscreen /sessions/new/pin route,
  * so the sheet never mounts a map. Do NOT re-introduce an inline map
  * here — it violates the "no embedded map until user opts in" contract
  * (covered by e2e/venue-picker-no-embedded-map.spec.ts). */
-

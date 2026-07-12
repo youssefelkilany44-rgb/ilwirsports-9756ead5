@@ -28,11 +28,7 @@ import {
   localesForCountry,
   type Locale,
 } from "@/lib/locales";
-import {
-  localizedPath,
-  localizedSportName,
-  localizedCityName,
-} from "@/lib/seo-i18n";
+import { localizedPath, localizedSportName, localizedCityName } from "@/lib/seo-i18n";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { useDebounce } from "@/hooks/use-debounce";
 import { track } from "@/lib/analytics";
@@ -103,13 +99,9 @@ export const Route = createFileRoute("/markets")({
 });
 
 /** Distinct, sorted sport slugs across every country. */
-const ALL_SPORTS = Array.from(
-  new Set(COUNTRIES.flatMap((c) => c.sports)),
-).sort();
+const ALL_SPORTS = Array.from(new Set(COUNTRIES.flatMap((c) => c.sports))).sort();
 /** Distinct, sorted city slugs across every country. */
-const ALL_CITIES = Array.from(
-  new Set(COUNTRIES.flatMap((c) => c.cities)),
-).sort();
+const ALL_CITIES = Array.from(new Set(COUNTRIES.flatMap((c) => c.cities))).sort();
 
 function MarketsPage() {
   const { q, sport, city } = Route.useSearch();
@@ -181,7 +173,7 @@ function MarketsPage() {
         if (!hay.includes(needle)) return null;
       }
       return { ...c, sports, cities };
-    }).filter(Boolean) as Array<typeof COUNTRIES[number]>;
+    }).filter(Boolean) as Array<(typeof COUNTRIES)[number]>;
   }, [q, sport, city]);
 
   function setFilter(field: "sport" | "city", value: string) {
@@ -229,8 +221,8 @@ function MarketsPage() {
           Sports communities worldwide
         </h1>
         <p className="mt-4 max-w-2xl text-base text-mist">
-          Explore ILWIR across {COUNTRIES.length} countries — discover clubs,
-          sessions, tournaments and athletes in every supported city.
+          Explore ILWIR across {COUNTRIES.length} countries — discover clubs, sessions, tournaments
+          and athletes in every supported city.
         </p>
       </header>
 
@@ -239,10 +231,7 @@ function MarketsPage() {
         aria-label="Search markets"
         className="mb-8 rounded-2xl border border-mist/10 bg-card/30 p-4"
       >
-        <div
-          role="search"
-          className="grid grid-cols-1 gap-3 sm:grid-cols-4"
-        >
+        <div role="search" className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <label className="sm:col-span-2">
             <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.2em] text-gold/80">
               Search
@@ -267,7 +256,9 @@ function MarketsPage() {
             >
               <option value="">All sports</option>
               {sportOptions.map((s) => (
-                <option key={s.slug} value={s.slug}>{s.label}</option>
+                <option key={s.slug} value={s.slug}>
+                  {s.label}
+                </option>
               ))}
             </select>
           </label>
@@ -282,7 +273,9 @@ function MarketsPage() {
             >
               <option value="">All cities</option>
               {cityOptions.map((c) => (
-                <option key={c.slug} value={c.slug}>{c.label}</option>
+                <option key={c.slug} value={c.slug}>
+                  {c.label}
+                </option>
               ))}
             </select>
           </label>
@@ -303,7 +296,6 @@ function MarketsPage() {
           </div>
         )}
       </section>
-
 
       {/* ---------- Locale switcher (preserves selection) ---------- */}
       <section
@@ -341,7 +333,9 @@ function MarketsPage() {
               className="rounded-2xl border border-mist/10 bg-card/30 p-6"
             >
               <header className="mb-4 flex items-center gap-3">
-                <span className="text-2xl" aria-hidden>{country.flag}</span>
+                <span className="text-2xl" aria-hidden>
+                  {country.flag}
+                </span>
                 <div>
                   <h2 className="font-display text-xl font-bold">{country.name}</h2>
                   <p className="text-[10px] uppercase tracking-[0.2em] text-mist">
@@ -351,7 +345,9 @@ function MarketsPage() {
               </header>
 
               <div className="mb-4">
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-gold/70">Sports</p>
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-gold/70">
+                  Sports
+                </p>
                 <ul className="flex flex-wrap gap-2">
                   {country.sports.slice(0, 6).map((s) => (
                     <li key={s}>
@@ -367,7 +363,9 @@ function MarketsPage() {
               </div>
 
               <div>
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-gold/70">Cities</p>
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-gold/70">
+                  Cities
+                </p>
                 <ul className="space-y-1 text-sm">
                   {country.cities.slice(0, 5).map((ci) => {
                     const s = country.sports[0];
@@ -393,7 +391,11 @@ function MarketsPage() {
                   <p className="text-[10px] uppercase tracking-[0.2em] text-mist/60">Languages</p>
                   <div className="mt-1 flex flex-wrap gap-2 text-xs">
                     {locales.map((l) => (
-                      <Link key={l.code} to={localizedPath.marketHome(l)} className="text-mist hover:text-gold">
+                      <Link
+                        key={l.code}
+                        to={localizedPath.marketHome(l)}
+                        className="text-mist hover:text-gold"
+                      >
                         {l.lang.toUpperCase()}
                       </Link>
                     ))}
@@ -407,7 +409,10 @@ function MarketsPage() {
         {filtered.length === 0 && (
           <p className="col-span-full rounded-2xl border border-mist/10 bg-card/20 p-8 text-center text-sm text-mist">
             No markets match your filters yet. Try clearing them or{" "}
-            <Link to="/" className="text-gold hover:underline">tell us where ILWIR should land next</Link>.
+            <Link to="/" className="text-gold hover:underline">
+              tell us where ILWIR should land next
+            </Link>
+            .
           </p>
         )}
       </div>

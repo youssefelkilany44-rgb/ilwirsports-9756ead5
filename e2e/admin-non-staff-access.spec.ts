@@ -48,7 +48,6 @@ const NESTED_ADMIN = (ALLOWLIST.length > 0 ? ALLOWLIST : DEFAULT_NESTED_ADMIN).f
   (p) => !DENYLIST.has(p),
 );
 
-// eslint-disable-next-line no-console
 console.log(
   `[admin-non-staff] sweeping ${NESTED_ADMIN.length} routes` +
     (ALLOWLIST.length ? " (allowlist applied)" : "") +
@@ -91,29 +90,20 @@ test.describe("non-staff authenticated — must never reach /login", () => {
       });
 
       await page.goto(path, { waitUntil: "domcontentloaded" });
-      await page
-        .waitForLoadState("networkidle", { timeout: 5_000 })
-        .catch(() => {});
+      await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
 
       const final = new URL(page.url()).pathname;
 
       // Zero hops on user-facing /login.
-      const userLoginHops = chain.filter(
-        (p) => p === "/login" || p.startsWith("/login/"),
-      );
-      expect(
-        userLoginHops,
-        `chain bounced through /login: ${chain.join(" → ")}`,
-      ).toEqual([]);
+      const userLoginHops = chain.filter((p) => p === "/login" || p.startsWith("/login/"));
+      expect(userLoginHops, `chain bounced through /login: ${chain.join(" → ")}`).toEqual([]);
 
       // Acceptable end states: redirected to /admin/login (most routes)
       // or stayed on the path showing a "not authorized" view.
-      const allowed =
-        final === "/admin/login" || final === path;
-      expect(
-        allowed,
-        `non-staff at ${path} ended at ${final} (chain: ${chain.join(" → ")})`,
-      ).toBe(true);
+      const allowed = final === "/admin/login" || final === path;
+      expect(allowed, `non-staff at ${path} ended at ${final} (chain: ${chain.join(" → ")})`).toBe(
+        true,
+      );
     });
   }
 });

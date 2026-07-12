@@ -106,12 +106,16 @@ test.describe("AuthBootGate failure injection", () => {
     const persisted = await page.evaluate(() => ({
       sentinel: (window as any).__noReloadSentinel === true,
       probe:
-        (document.getElementById("__state_persist_probe") as HTMLInputElement | null)?.value ?? null,
+        (document.getElementById("__state_persist_probe") as HTMLInputElement | null)?.value ??
+        null,
       retries: ((window as any).__retryEvents ?? []) as Array<Record<string, unknown>>,
       retryCount: (window as any).__ilwirAuthBootRetries ?? 0,
       navEntries: performance.getEntriesByType("navigation").length,
     }));
-    expect(persisted.sentinel, "retry triggered a full page reload — expected in-place re-run").toBe(true);
+    expect(
+      persisted.sentinel,
+      "retry triggered a full page reload — expected in-place re-run",
+    ).toBe(true);
     expect(persisted.probe, "DOM state was wiped — retry should not reload").toBe("persisted");
     // Navigation timing entry count must be unchanged — a reload or hard
     // navigation would append a new PerformanceNavigationTiming entry.
@@ -137,9 +141,10 @@ test.describe("AuthBootGate failure injection", () => {
     const settled = await page.evaluate(
       () => ((window as any).__retryEvents ?? []) as Array<Record<string, unknown>>,
     );
-    expect(settled, "duplicate ilwir:auth-boot-retry events emitted during transition").toHaveLength(
-      1,
-    );
+    expect(
+      settled,
+      "duplicate ilwir:auth-boot-retry events emitted during transition",
+    ).toHaveLength(1);
     assertRetryPayload(settled[0], 1);
 
     // Visual regression with engine-tuned tolerance.
@@ -204,7 +209,9 @@ test.describe("protected-UI flash guard", () => {
         },
       );
       const flashed = await page.locator("[data-protected-shell]").count();
-      expect(flashed, "protected shell painted before authBoot resolved under slow network").toBe(0);
+      expect(flashed, "protected shell painted before authBoot resolved under slow network").toBe(
+        0,
+      );
 
       await assertNoProtectedFlash(page);
     });
@@ -236,9 +243,7 @@ test.describe("AuthBootGate telemetry sequencing", () => {
       await retry.click();
     }
 
-    const captured = await page.evaluate(
-      () => ((window as any).__retryEvents ?? []) as unknown[],
-    );
+    const captured = await page.evaluate(() => ((window as any).__retryEvents ?? []) as unknown[]);
     expect(captured, "expected exactly 3 retry events").toHaveLength(3);
     // Shared contract helper — throws on gaps, duplicates, version drift.
     expect(() => assertRetrySequence(captured)).not.toThrow();

@@ -96,10 +96,7 @@ export function parsePlayPageConfig(
  * Compute the insertion index for the Adsterra slot. Clamps to the
  * visible item range so it never throws on out-of-bounds positions.
  */
-export function computeAdInsertIndex(
-  sponsorCount: number,
-  adPosition: number,
-): number {
+export function computeAdInsertIndex(sponsorCount: number, adPosition: number): number {
   const target = adPosition - 1;
   return Math.min(Math.max(target, 0), Math.max(sponsorCount, 0));
 }

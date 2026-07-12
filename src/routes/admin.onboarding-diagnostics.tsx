@@ -11,7 +11,12 @@ import { Input } from "@/components/ui/input";
 import { CheckCircle2, XCircle, AlertTriangle, RefreshCw } from "lucide-react";
 
 export const Route = createFileRoute("/admin/onboarding-diagnostics")({
-  head: () => ({ meta: [{ title: "Onboarding Diagnostics · ILWIR Admin" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [
+      { title: "Onboarding Diagnostics · ILWIR Admin" },
+      { name: "robots", content: "noindex,nofollow" },
+    ],
+  }),
   component: Page,
 });
 
@@ -68,8 +73,16 @@ function Page() {
             <Row label="Target user" value={probe.data.target_user_id} mono />
             <Row label="Query" value={probe.data.query} mono />
             <Row label="Duration" value={`${probe.data.duration_ms} ms`} />
-            <Row label="Row found?" value={probe.data.row_found ? "Yes" : "No"} tone={probe.data.row_found ? "good" : "bad"} />
-            <Row label="onboarded value" value={String(probe.data.row?.onboarded ?? "null")} tone={probe.data.row?.onboarded ? "good" : "warn"} />
+            <Row
+              label="Row found?"
+              value={probe.data.row_found ? "Yes" : "No"}
+              tone={probe.data.row_found ? "good" : "bad"}
+            />
+            <Row
+              label="onboarded value"
+              value={String(probe.data.row?.onboarded ?? "null")}
+              tone={probe.data.row?.onboarded ? "good" : "warn"}
+            />
             <Row label="Effective onboarded" value={String(probe.data.effective_onboarded)} />
             <Row
               label="Will redirect to /onboarding?"
@@ -127,7 +140,8 @@ function Page() {
                 </p>
               ) : (
                 <p className="inline-flex items-center gap-2 rounded-full border border-rose-400/40 bg-rose-500/10 px-3 py-1 text-xs text-rose-200">
-                  <AlertTriangle className="h-3.5 w-3.5" /> One or more tables missing required grants
+                  <AlertTriangle className="h-3.5 w-3.5" /> One or more tables missing required
+                  grants
                 </p>
               )}
             </div>
@@ -148,19 +162,35 @@ function Page() {
                     <tr key={t.table} className="border-t border-emerald-900/20 align-top">
                       <td className="px-3 py-2 font-mono text-emerald-100">{t.table}</td>
                       <td className="px-3 py-2 text-[12px]">
-                        <GrantCell required={t.required.authenticated} granted={t.granted.authenticated} missing={t.missing.authenticated} />
+                        <GrantCell
+                          required={t.required.authenticated}
+                          granted={t.granted.authenticated}
+                          missing={t.missing.authenticated}
+                        />
                       </td>
                       <td className="px-3 py-2 text-[12px]">
-                        <GrantCell required={t.required.anon} granted={t.granted.anon} missing={t.missing.anon} />
+                        <GrantCell
+                          required={t.required.anon}
+                          granted={t.granted.anon}
+                          missing={t.missing.anon}
+                        />
                       </td>
                       <td className="px-3 py-2 text-[12px]">
-                        <GrantCell required={t.required.service_role} granted={t.granted.service_role} missing={t.missing.service_role} />
+                        <GrantCell
+                          required={t.required.service_role}
+                          granted={t.granted.service_role}
+                          missing={t.missing.service_role}
+                        />
                       </td>
                       <td className="px-3 py-2">
                         {t.ok ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" /> OK</span>
+                          <span className="inline-flex items-center gap-1 text-emerald-300">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> OK
+                          </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-rose-300"><XCircle className="h-3.5 w-3.5" /> Fix</span>
+                          <span className="inline-flex items-center gap-1 text-rose-300">
+                            <XCircle className="h-3.5 w-3.5" /> Fix
+                          </span>
                         )}
                       </td>
                     </tr>
@@ -180,23 +210,52 @@ function Page() {
   );
 }
 
-function Row({ label, value, tone, mono }: { label: string; value: string; tone?: "good" | "bad" | "warn"; mono?: boolean }) {
-  const color = tone === "good" ? "text-emerald-300" : tone === "bad" ? "text-rose-300" : tone === "warn" ? "text-amber-300" : "text-emerald-100";
+function Row({
+  label,
+  value,
+  tone,
+  mono,
+}: {
+  label: string;
+  value: string;
+  tone?: "good" | "bad" | "warn";
+  mono?: boolean;
+}) {
+  const color =
+    tone === "good"
+      ? "text-emerald-300"
+      : tone === "bad"
+        ? "text-rose-300"
+        : tone === "warn"
+          ? "text-amber-300"
+          : "text-emerald-100";
   return (
     <div className="flex items-baseline justify-between gap-4 border-b border-emerald-900/20 pb-2">
       <span className="text-xs uppercase tracking-wider text-emerald-200/40">{label}</span>
-      <span className={`${color} ${mono ? "font-mono text-[12px]" : ""} text-right break-all`}>{value}</span>
+      <span className={`${color} ${mono ? "font-mono text-[12px]" : ""} text-right break-all`}>
+        {value}
+      </span>
     </div>
   );
 }
 
-function GrantCell({ required, granted, missing }: { required: string[]; granted: string[]; missing?: string[] }) {
+function GrantCell({
+  required,
+  granted,
+  missing,
+}: {
+  required: string[];
+  granted: string[];
+  missing?: string[];
+}) {
   if (required.length === 0) {
     return <span className="text-emerald-200/30">— not required —</span>;
   }
   return (
     <div className="space-y-1">
-      <div className="text-emerald-100/80">{granted.length ? granted.join(", ") : <span className="text-emerald-200/30">none</span>}</div>
+      <div className="text-emerald-100/80">
+        {granted.length ? granted.join(", ") : <span className="text-emerald-200/30">none</span>}
+      </div>
       {missing && missing.length > 0 && (
         <div className="text-rose-300">missing: {missing.join(", ")}</div>
       )}

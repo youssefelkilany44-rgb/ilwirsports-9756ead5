@@ -3,7 +3,17 @@
  * wishlisted product or variant.
  */
 import * as React from "react";
-import { Body, Container, Head, Heading, Html, Link, Preview, Section, Text } from "@react-email/components";
+import {
+  Body,
+  Container,
+  Head,
+  Heading,
+  Html,
+  Link,
+  Preview,
+  Section,
+  Text,
+} from "@react-email/components";
 import { BRAND, styles as s } from "./_styles";
 import type { TemplateEntry } from "./registry";
 
@@ -15,10 +25,18 @@ export interface WishlistPriceDropProps {
   unsubscribeUrl: string;
 }
 
-const Email: React.FC<WishlistPriceDropProps> = ({ productTitle, productUrl, oldPrice, newPrice, unsubscribeUrl }) => (
+const Email: React.FC<WishlistPriceDropProps> = ({
+  productTitle,
+  productUrl,
+  oldPrice,
+  newPrice,
+  unsubscribeUrl,
+}) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>{productTitle} just dropped to {newPrice}.</Preview>
+    <Preview>
+      {productTitle} just dropped to {newPrice}.
+    </Preview>
     <Body style={s.body}>
       <Container style={s.container}>
         <Text style={s.eyebrow}>Price drop</Text>
@@ -27,19 +45,31 @@ const Email: React.FC<WishlistPriceDropProps> = ({ productTitle, productUrl, old
         </Heading>
         <Section style={s.card}>
           <Text style={s.metaRow}>Was</Text>
-          <Text style={{ ...s.metaValue, textDecoration: "line-through", color: "rgba(219,238,229,0.55)" }}>
+          <Text
+            style={{
+              ...s.metaValue,
+              textDecoration: "line-through",
+              color: "rgba(219,238,229,0.55)",
+            }}
+          >
             {oldPrice}
           </Text>
           <Text style={s.metaRow}>Now</Text>
           <Text style={{ ...s.metaValue, color: "#f7d774", fontSize: 22 }}>{newPrice}</Text>
         </Section>
         <Section style={{ marginTop: 24 }}>
-          <Link href={productUrl} style={s.buttonPrimary}>Shop the drop</Link>
+          <Link href={productUrl} style={s.buttonPrimary}>
+            Shop the drop
+          </Link>
         </Section>
         <Text style={s.footer}>{BRAND.signature}</Text>
-        <Text style={s.motto}>{BRAND.motto} · {BRAND.url}</Text>
+        <Text style={s.motto}>
+          {BRAND.motto} · {BRAND.url}
+        </Text>
         <Text style={s.footer}>
-          <Link href={unsubscribeUrl} style={{ color: "rgba(180,200,190,0.6)" }}>Manage alerts or unsubscribe</Link>
+          <Link href={unsubscribeUrl} style={{ color: "rgba(180,200,190,0.6)" }}>
+            Manage alerts or unsubscribe
+          </Link>
         </Text>
       </Container>
     </Body>
@@ -48,7 +78,8 @@ const Email: React.FC<WishlistPriceDropProps> = ({ productTitle, productUrl, old
 
 export const template = {
   component: Email,
-  subject: (d: Record<string, any>) => `Price drop: ${d?.productTitle ?? "your saved item"} · ${d?.newPrice ?? ""}`.trim(),
+  subject: (d: Record<string, any>) =>
+    `Price drop: ${d?.productTitle ?? "your saved item"} · ${d?.newPrice ?? ""}`.trim(),
   displayName: "Wishlist · Price drop",
   previewData: {
     productTitle: "ILWIR Match Jersey",

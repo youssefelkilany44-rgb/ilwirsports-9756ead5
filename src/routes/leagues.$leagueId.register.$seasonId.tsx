@@ -20,7 +20,6 @@ import { useMembership } from "@/hooks/use-membership";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { CompetitiveHero } from "@/components/competitive/PremiumSurfaceKit";
 
-
 export const Route = createFileRoute("/leagues/$leagueId/register/$seasonId")({
   head: () => ({ meta: [{ title: "Register Team — ILWIR" }] }),
   component: RegisterSeason,
@@ -54,7 +53,8 @@ function RegisterSeason() {
       const { data } = await supabase
         .from("league_seasons")
         .select("id, name, entry_fee_cents, max_teams, status, code_of_conduct_md")
-        .eq("id", seasonId).single();
+        .eq("id", seasonId)
+        .single();
       return data;
     },
   });
@@ -72,7 +72,8 @@ function RegisterSeason() {
       const ref =
         rail === "duitnow_receipt"
           ? [receiptRef.trim(), receiptFileName ? `file:${receiptFileName}` : null]
-              .filter(Boolean).join(" | ")
+              .filter(Boolean)
+              .join(" | ")
           : null;
       const res = await register({
         data: {
@@ -92,7 +93,9 @@ function RegisterSeason() {
       navigate({ to: "/leagues/$leagueId", params: { leagueId } });
     } catch (e) {
       toast.error((e as Error).message);
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (!uid) {
@@ -100,13 +103,19 @@ function RegisterSeason() {
       <div className="min-h-screen grid place-items-center p-6 text-center">
         <div>
           <p className="text-sm text-muted-foreground mb-3">Sign in to register a team.</p>
-          <Link to="/login" className="text-primary text-sm font-medium">Sign in</Link>
+          <Link to="/login" className="text-primary text-sm font-medium">
+            Sign in
+          </Link>
         </div>
       </div>
     );
   }
   if (!season) {
-    return <div className="min-h-screen grid place-items-center"><Loader2 className="size-5 animate-spin" /></div>;
+    return (
+      <div className="min-h-screen grid place-items-center">
+        <Loader2 className="size-5 animate-spin" />
+      </div>
+    );
   }
 
   return (
@@ -131,12 +140,16 @@ function RegisterSeason() {
       <div className="px-4 mt-4 flex items-center gap-3">
         <div className="flex flex-1 gap-1.5">
           {[1, 2, 3].map((n) => (
-            <div key={n} className={`h-1 flex-1 rounded-full ${n <= step ? "bg-gradient-to-r from-emerald-600 to-emerald-500" : "bg-white/10"}`} />
+            <div
+              key={n}
+              className={`h-1 flex-1 rounded-full ${n <= step ? "bg-gradient-to-r from-emerald-600 to-emerald-500" : "bg-white/10"}`}
+            />
           ))}
         </div>
-        <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-mist tabular-nums">{step}/3</div>
+        <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-mist tabular-nums">
+          {step}/3
+        </div>
       </div>
-
 
       {tier === "elite" && (
         <div className="mx-4 mt-4 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3 text-amber-100 text-xs inline-flex items-center gap-2">
@@ -154,27 +167,46 @@ function RegisterSeason() {
             <div className="mt-1 text-xl font-semibold tabular-nums">
               {isFree ? "Free" : `RM ${(season.entry_fee_cents / 100).toFixed(2)}`}
             </div>
-            {!isFree && <div className="mt-2"><MemberFeeDiscount feeCents={season.entry_fee_cents} /></div>}
+            {!isFree && (
+              <div className="mt-2">
+                <MemberFeeDiscount feeCents={season.entry_fee_cents} />
+              </div>
+            )}
           </div>
 
           <label className="block">
-            <span className="text-xs uppercase tracking-wider text-muted-foreground">Team name</span>
-            <input value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="e.g. Subang Strikers"
-              className="mt-2 w-full rounded-xl bg-background border border-border px-4 py-3 text-sm" />
+            <span className="text-xs uppercase tracking-wider text-muted-foreground">
+              Team name
+            </span>
+            <input
+              value={teamName}
+              onChange={(e) => setTeamName(e.target.value)}
+              placeholder="e.g. Subang Strikers"
+              className="mt-2 w-full rounded-xl bg-background border border-border px-4 py-3 text-sm"
+            />
           </label>
 
           {showUpsell && !isFree && (
-            <Link to={"/membership" as never}
-              className="block rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/15 to-amber-500/5 p-4">
+            <Link
+              to={"/membership" as never}
+              className="block rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/15 to-amber-500/5 p-4"
+            >
               <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
                 <Sparkles className="size-3" /> Member perks
               </div>
-              <p className="text-sm text-pearl mt-1">Pro saves <b>10%</b> · Elite saves <b>25%</b> + priority slot + Featured badge.</p>
+              <p className="text-sm text-pearl mt-1">
+                Pro saves <b>10%</b> · Elite saves <b>25%</b> + priority slot + Featured badge.
+              </p>
             </Link>
           )}
 
-          <button onClick={() => { if (teamName.trim().length < 2) return toast.error("Team name required"); setStep(2); }}
-            className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold">
+          <button
+            onClick={() => {
+              if (teamName.trim().length < 2) return toast.error("Team name required");
+              setStep(2);
+            }}
+            className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold"
+          >
             Continue
           </button>
         </div>
@@ -187,15 +219,26 @@ function RegisterSeason() {
             <div className="text-xs uppercase tracking-wider text-muted-foreground inline-flex items-center gap-1.5">
               <Shield className="size-4" /> Code of Conduct
             </div>
-            <pre className="mt-3 whitespace-pre-wrap text-sm text-pearl/90 font-sans leading-relaxed">{conduct}</pre>
+            <pre className="mt-3 whitespace-pre-wrap text-sm text-pearl/90 font-sans leading-relaxed">
+              {conduct}
+            </pre>
           </div>
           <label className="flex items-start gap-3 rounded-2xl border border-border bg-card/40 p-3">
-            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)}
-              className="mt-1 size-4 accent-primary" />
-            <span className="text-sm">I agree on behalf of my team to follow this Code of Conduct.</span>
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              className="mt-1 size-4 accent-primary"
+            />
+            <span className="text-sm">
+              I agree on behalf of my team to follow this Code of Conduct.
+            </span>
           </label>
-          <button onClick={() => setStep(3)} disabled={!agreed}
-            className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold disabled:opacity-50">
+          <button
+            onClick={() => setStep(3)}
+            disabled={!agreed}
+            className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold disabled:opacity-50"
+          >
             Continue
           </button>
         </div>
@@ -207,7 +250,10 @@ function RegisterSeason() {
           <div className="rounded-2xl border border-border bg-card/60 p-4 space-y-2">
             <Row label="Team" value={teamName} />
             <Row label="Season" value={season.name} />
-            <Row label="Entry" value={isFree ? "Free" : `RM ${(season.entry_fee_cents / 100).toFixed(2)}`} />
+            <Row
+              label="Entry"
+              value={isFree ? "Free" : `RM ${(season.entry_fee_cents / 100).toFixed(2)}`}
+            />
             <Row label="Code of Conduct" value="Agreed" />
             {tier === "elite" && <Row label="Status" value="Auto-confirmed (Elite)" />}
           </div>
@@ -220,56 +266,89 @@ function RegisterSeason() {
                 </div>
               )}
               {showUpsell && (
-                <Link to={"/membership" as never}
-                  className="block rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/15 to-amber-500/5 p-3 text-xs">
+                <Link
+                  to={"/membership" as never}
+                  className="block rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/15 to-amber-500/5 p-3 text-xs"
+                >
                   <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.22em] text-gold">
                     <Sparkles className="size-3" /> Save on entry
                   </span>
-                  <p className="mt-1 text-pearl/90">Pro saves 10% · Elite saves 25% + priority slot.</p>
+                  <p className="mt-1 text-pearl/90">
+                    Pro saves 10% · Elite saves 25% + priority slot.
+                  </p>
                 </Link>
               )}
               <div className="space-y-3">
-                <div className="text-xs uppercase tracking-wider text-muted-foreground">Payment method</div>
+                <div className="text-xs uppercase tracking-wider text-muted-foreground">
+                  Payment method
+                </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={() => setRail("hitpay")}
-                    className={`rounded-xl border p-3 text-sm text-left ${rail === "hitpay" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}>
+                  <button
+                    type="button"
+                    onClick={() => setRail("hitpay")}
+                    className={`rounded-xl border p-3 text-sm text-left ${rail === "hitpay" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}
+                  >
                     <div className="font-medium">HitPay</div>
-                    <div className="text-[11px] text-muted-foreground mt-0.5">FPX / cards · instant</div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                      FPX / cards · instant
+                    </div>
                   </button>
-                  <button type="button" onClick={() => setRail("duitnow_receipt")}
-                    className={`rounded-xl border p-3 text-sm text-left ${rail === "duitnow_receipt" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}>
+                  <button
+                    type="button"
+                    onClick={() => setRail("duitnow_receipt")}
+                    className={`rounded-xl border p-3 text-sm text-left ${rail === "duitnow_receipt" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}
+                  >
                     <div className="font-medium">DuitNow</div>
-                    <div className="text-[11px] text-muted-foreground mt-0.5">Submit receipt · organizer approves</div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                      Submit receipt · organizer approves
+                    </div>
                   </button>
                 </div>
                 {rail === "duitnow_receipt" && (
                   <div className="space-y-2">
                     <label className="block">
-                      <span className="text-xs uppercase tracking-wider text-muted-foreground">Receipt reference</span>
-                      <input value={receiptRef} onChange={(e) => setReceiptRef(e.target.value)}
+                      <span className="text-xs uppercase tracking-wider text-muted-foreground">
+                        Receipt reference
+                      </span>
+                      <input
+                        value={receiptRef}
+                        onChange={(e) => setReceiptRef(e.target.value)}
                         placeholder="DuitNow ref / transaction id"
-                        className="mt-2 w-full rounded-xl bg-background border border-border px-4 py-3 text-sm" />
+                        className="mt-2 w-full rounded-xl bg-background border border-border px-4 py-3 text-sm"
+                      />
                     </label>
                     <label className="block">
-                      <span className="text-xs uppercase tracking-wider text-muted-foreground">Receipt image (optional)</span>
-                      <input type="file" accept="image/*"
+                      <span className="text-xs uppercase tracking-wider text-muted-foreground">
+                        Receipt image (optional)
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
                         onChange={(e) => setReceiptFileName(e.target.files?.[0]?.name ?? null)}
-                        className="mt-2 w-full text-xs text-muted-foreground file:mr-3 file:rounded-full file:border-0 file:bg-primary/15 file:px-3 file:py-1.5 file:text-primary file:text-xs" />
+                        className="mt-2 w-full text-xs text-muted-foreground file:mr-3 file:rounded-full file:border-0 file:bg-primary/15 file:px-3 file:py-1.5 file:text-primary file:text-xs"
+                      />
                       {receiptFileName && (
-                        <span className="mt-1 inline-block text-[11px] text-emerald-glow">Attached: {receiptFileName}</span>
+                        <span className="mt-1 inline-block text-[11px] text-emerald-glow">
+                          Attached: {receiptFileName}
+                        </span>
                       )}
                     </label>
                   </div>
                 )}
                 {rail === "hitpay" && (
-                  <p className="text-[11px] text-muted-foreground">You'll be redirected to HitPay after submitting.</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    You'll be redirected to HitPay after submitting.
+                  </p>
                 )}
               </div>
             </>
           )}
 
-          <button onClick={handleSubmit} disabled={busy}
-            className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50">
+          <button
+            onClick={handleSubmit}
+            disabled={busy}
+            className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+          >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
             {isFree || tier === "elite" ? "Register team" : "Submit registration"}
           </button>

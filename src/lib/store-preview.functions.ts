@@ -4,10 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 async function assertAdmin(supabase: any, userId: string) {
-  const { data, error } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
+  const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId);
   if (error) throw new Error(error.message);
   const roles = (data ?? []).map((r: any) => r.role);
   if (!roles.some((r: string) => r === "admin" || r === "store_manager")) {
@@ -39,27 +36,21 @@ export const getPreviewVersionPref = createServerFn({ method: "GET" })
     await assertAdmin(supabase, userId);
     const ver = await getPinnedVersion(userId);
     return {
-      pinned: ver
-        ? { id: ver.id, label: ver.label, created_at: ver.created_at }
-        : null,
+      pinned: ver ? { id: ver.id, label: ver.label, created_at: ver.created_at } : null,
     };
   });
 
 export const setPreviewVersionPref = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) =>
-    z.object({ version_id: z.string().uuid().nullable() }).parse(d),
-  )
+  .inputValidator((d: any) => z.object({ version_id: z.string().uuid().nullable() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
-    const { error } = await supabaseAdmin
-      .from("admin_preview_prefs")
-      .upsert({
-        user_id: userId,
-        preview_version_id: data.version_id,
-        updated_at: new Date().toISOString(),
-      });
+    const { error } = await supabaseAdmin.from("admin_preview_prefs").upsert({
+      user_id: userId,
+      preview_version_id: data.version_id,
+      updated_at: new Date().toISOString(),
+    });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -153,9 +144,7 @@ export const getPreviewStorefront = createServerFn({ method: "GET" })
 
 export const getPreviewProduct = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { slug: string }) =>
-    z.object({ slug: z.string().min(1).max(120) }).parse(d),
-  )
+  .inputValidator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
@@ -243,7 +232,10 @@ export const addPreviewCartItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
     z
-      .object({ variant_id: z.string().uuid(), quantity: z.number().int().min(1).max(20).default(1) })
+      .object({
+        variant_id: z.string().uuid(),
+        quantity: z.number().int().min(1).max(20).default(1),
+      })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -379,9 +371,7 @@ export const createPreviewCheckout = createServerFn({ method: "POST" })
     if (orderErr) throw new Error(orderErr.message);
 
     const itemRows = lineItems.map((li) => ({ ...li, order_id: order.id }));
-    const { error: itemsInsErr } = await supabaseAdmin
-      .from("preview_order_items")
-      .insert(itemRows);
+    const { error: itemsInsErr } = await supabaseAdmin.from("preview_order_items").insert(itemRows);
     if (itemsInsErr) throw new Error(itemsInsErr.message);
 
     // Clear sandbox cart

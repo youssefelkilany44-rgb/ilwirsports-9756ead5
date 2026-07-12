@@ -12,7 +12,17 @@ import { useServerFn } from "@tanstack/react-start";
 // html-to-image is dynamically imported in the click handler so its
 // browser-only globals never run during SSR.
 import QRCode from "qrcode";
-import { Download, Loader2, Sparkles, Share2, Instagram, MessageCircle, X, Copy, Check } from "lucide-react";
+import {
+  Download,
+  Loader2,
+  Sparkles,
+  Share2,
+  Instagram,
+  MessageCircle,
+  X,
+  Copy,
+  Check,
+} from "lucide-react";
 import { toast } from "sonner";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Dialog, DialogPortal, DialogTitle, DialogClose } from "@/components/ui/dialog";
@@ -24,12 +34,14 @@ import { shareImageWithCaption, type ShareTarget } from "@/lib/native-share";
 import { track } from "@/lib/analytics";
 import { shareUrl } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { TIER_ORDER, TIER_LABEL, type MembershipTier, getMembershipTier } from "@/lib/membership-perks";
-import { recordPlayerCardShare, getCardReferralCount } from "@/lib/player-share.functions";
 import {
-  PlayerCardArtwork,
-  type PlayerCardData,
-} from "@/components/identity/PlayerCardArtwork";
+  TIER_ORDER,
+  TIER_LABEL,
+  type MembershipTier,
+  getMembershipTier,
+} from "@/lib/membership-perks";
+import { recordPlayerCardShare, getCardReferralCount } from "@/lib/player-share.functions";
+import { PlayerCardArtwork, type PlayerCardData } from "@/components/identity/PlayerCardArtwork";
 
 type Props = {
   open: boolean;
@@ -41,7 +53,12 @@ type Props = {
 
 type Aspect = "square" | "story";
 
-const CAPTIONS = (data: { level: number; streak: number; ovr: number | null; sport: string | null }) => {
+const CAPTIONS = (data: {
+  level: number;
+  streak: number;
+  ovr: number | null;
+  sport: string | null;
+}) => {
   const ovrStr = data.ovr != null ? ` · OVR ${data.ovr}` : "";
   const sportStr = data.sport ? ` ${data.sport}.` : "";
   return [
@@ -51,13 +68,7 @@ const CAPTIONS = (data: { level: number; streak: number; ovr: number | null; spo
   ];
 };
 
-export function PlayerCardExportSheet({
-  open,
-  onOpenChange,
-  userId,
-  handle,
-  displayName,
-}: Props) {
+export function PlayerCardExportSheet({ open, onOpenChange, userId, handle, displayName }: Props) {
   const viewerId = useUserId();
   const isSelf = !!viewerId && viewerId === userId;
 
@@ -127,7 +138,6 @@ export function PlayerCardExportSheet({
     track("share_card_opened", { tier: resolvedTier, aspect, surface: "player_card" });
   }, [open, resolvedTier, aspect]);
 
-
   const cardData: PlayerCardData | null = useMemo(() => {
     if (!quick.data) return null;
     const q = quick.data;
@@ -186,8 +196,7 @@ export function PlayerCardExportSheet({
     return blob;
   };
 
-  const filename = () =>
-    `${handle}-ilwir-${aspect === "story" ? "story" : "card"}.png`;
+  const filename = () => `${handle}-ilwir-${aspect === "story" ? "story" : "card"}.png`;
 
   const runShare = async (target: ShareTarget | "download") => {
     if (!cardData) return;
@@ -215,7 +224,9 @@ export function PlayerCardExportSheet({
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 5000);
-        try { await navigator.clipboard.writeText(caption); } catch {}
+        try {
+          await navigator.clipboard.writeText(caption);
+        } catch {}
         toast.success("Card downloaded — caption copied");
         track("share_card_downloaded", { tier: resolvedTier, aspect });
       } else {
@@ -237,12 +248,17 @@ export function PlayerCardExportSheet({
         try {
           const res = await recordCardShare({
             data: {
-              channel: target === "download" ? "download" : (target as "whatsapp" | "instagram_story" | "system"),
+              channel:
+                target === "download"
+                  ? "download"
+                  : (target as "whatsapp" | "instagram_story" | "system"),
               aspect,
             },
           });
           if (res?.awarded) toast.success("+5 XP · Share rewarded");
-        } catch { /* silent */ }
+        } catch {
+          /* silent */
+        }
       }
     } catch (e: any) {
       track("player_card_share_completed", {
@@ -273,276 +289,284 @@ export function PlayerCardExportSheet({
           }}
           className="fixed left-1/2 top-1/2 z-[200] flex max-h-[85vh] w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-gold/30 bg-card p-0 shadow-2xl sm:max-h-[90vh] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
         >
-
-        {/* Sticky header with always-visible close */}
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gold/15 bg-card px-5 py-3">
-          <DialogTitle className="font-display text-base tracking-wide">
-            Your ILWIR Card
-          </DialogTitle>
-          <DialogClose
-            aria-label="Close"
-            className="flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 text-xs font-semibold text-foreground transition hover:bg-white/10 active:scale-95"
-          >
-            <X className="h-4 w-4" />
-            Close
-          </DialogClose>
-        </div>
-
-
-        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-4">
-
-          {/* Lifetime referrals — credited via /u/{handle}?ref=card */}
-          {isSelf && (
-            <div className="flex items-center justify-between rounded-2xl border border-gold/20 bg-gold/[0.06] px-4 py-2.5">
-              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-foreground/70">
-                <Sparkles className="h-3.5 w-3.5 text-gold" />
-                Referrals
-              </div>
-              <div className="text-right">
-                <div className="font-display text-lg font-black leading-none text-gold">
-                  {referrals.data?.count ?? 0}
-                </div>
-                <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-foreground/50">
-                  +50 XP each
-                </div>
-              </div>
-            </div>
-          )}
-
-
-          {/* Aspect toggle */}
-          <div className="grid grid-cols-2 gap-2">
-            {(["square", "story"] as Aspect[]).map((a) => (
-              <button
-                key={a}
-                type="button"
-                onClick={() => setAspect(a)}
-                className={cn(
-                  "rounded-2xl border px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] transition active:scale-[0.98]",
-                  aspect === a
-                    ? "border-gold/60 bg-gold/15 text-gold"
-                    : "border-white/10 bg-white/[0.03] text-foreground/70 hover:text-foreground",
-                )}
-              >
-                {a === "square" ? "Square · 1:1" : "Story · 9:16"}
-              </button>
-            ))}
+          {/* Sticky header with always-visible close */}
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gold/15 bg-card px-5 py-3">
+            <DialogTitle className="font-display text-base tracking-wide">
+              Your ILWIR Card
+            </DialogTitle>
+            <DialogClose
+              aria-label="Close"
+              className="flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 text-xs font-semibold text-foreground transition hover:bg-white/10 active:scale-95"
+            >
+              <X className="h-4 w-4" />
+              Close
+            </DialogClose>
           </div>
 
-          {/* Live preview — fixed 320px wide, scaled from 1080px artwork */}
-          {(() => {
-            const PREVIEW_W = 320;
-            const SCALE = PREVIEW_W / 1080;
-            const previewH = aspect === "square" ? PREVIEW_W : Math.round(PREVIEW_W * (1920 / 1080));
-            return (
-              <div
-                className="relative mx-auto overflow-hidden rounded-2xl border border-white/10 bg-black/40"
-                style={{ width: PREVIEW_W, height: previewH }}
-              >
-                {quick.isLoading || !cardData ? (
-                  <div className="flex h-full w-full items-center justify-center text-foreground/60">
-                    <Loader2 className="h-5 w-5 animate-spin" />
+          <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-4">
+            {/* Lifetime referrals — credited via /u/{handle}?ref=card */}
+            {isSelf && (
+              <div className="flex items-center justify-between rounded-2xl border border-gold/20 bg-gold/[0.06] px-4 py-2.5">
+                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-foreground/70">
+                  <Sparkles className="h-3.5 w-3.5 text-gold" />
+                  Referrals
+                </div>
+                <div className="text-right">
+                  <div className="font-display text-lg font-black leading-none text-gold">
+                    {referrals.data?.count ?? 0}
                   </div>
-                ) : (
-                  <div
-                    style={{
-                      transformOrigin: "top left",
-                      transform: `scale(${SCALE})`,
-                      width: 1080,
-                      height: aspect === "square" ? 1080 : 1920,
-                    }}
-                  >
-                    <PlayerCardArtwork aspect={aspect} {...cardData} />
+                  <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-foreground/50">
+                    +50 XP each
                   </div>
-                )}
+                </div>
               </div>
-            );
-          })()}
+            )}
 
-          {/* Captions */}
-          {cardData ? (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 font-display text-[11px] font-bold uppercase tracking-[0.2em] text-gold/80">
-                <Sparkles className="h-3.5 w-3.5" /> Ready captions
-              </div>
-              <div className="space-y-1.5">
-                {captions.map((c, i) => {
-                  const selected = captionIdx === i;
-                  const copied = copiedIdx === i;
-                  const copyCaption = async (e: React.MouseEvent) => {
-                    e.stopPropagation();
-                    const full = `${c}\n\n${refUrl}`;
-                    try {
-                      const { copyTextWithFallback } = await import("@/lib/clipboard");
-                      const ok = await copyTextWithFallback(full);
-                      if (ok) {
-                        setCopiedIdx(i);
-                        toast.success("Caption copied");
-                        track("share_card_caption_copied", { tier: resolvedTier, aspect, index: i });
-                        setTimeout(() => setCopiedIdx((v) => (v === i ? null : v)), 1800);
-                      } else {
+            {/* Aspect toggle */}
+            <div className="grid grid-cols-2 gap-2">
+              {(["square", "story"] as Aspect[]).map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  onClick={() => setAspect(a)}
+                  className={cn(
+                    "rounded-2xl border px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] transition active:scale-[0.98]",
+                    aspect === a
+                      ? "border-gold/60 bg-gold/15 text-gold"
+                      : "border-white/10 bg-white/[0.03] text-foreground/70 hover:text-foreground",
+                  )}
+                >
+                  {a === "square" ? "Square · 1:1" : "Story · 9:16"}
+                </button>
+              ))}
+            </div>
+
+            {/* Live preview — fixed 320px wide, scaled from 1080px artwork */}
+            {(() => {
+              const PREVIEW_W = 320;
+              const SCALE = PREVIEW_W / 1080;
+              const previewH =
+                aspect === "square" ? PREVIEW_W : Math.round(PREVIEW_W * (1920 / 1080));
+              return (
+                <div
+                  className="relative mx-auto overflow-hidden rounded-2xl border border-white/10 bg-black/40"
+                  style={{ width: PREVIEW_W, height: previewH }}
+                >
+                  {quick.isLoading || !cardData ? (
+                    <div className="flex h-full w-full items-center justify-center text-foreground/60">
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        transformOrigin: "top left",
+                        transform: `scale(${SCALE})`,
+                        width: 1080,
+                        height: aspect === "square" ? 1080 : 1920,
+                      }}
+                    >
+                      <PlayerCardArtwork aspect={aspect} {...cardData} />
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Captions */}
+            {cardData ? (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 font-display text-[11px] font-bold uppercase tracking-[0.2em] text-gold/80">
+                  <Sparkles className="h-3.5 w-3.5" /> Ready captions
+                </div>
+                <div className="space-y-1.5">
+                  {captions.map((c, i) => {
+                    const selected = captionIdx === i;
+                    const copied = copiedIdx === i;
+                    const copyCaption = async (e: React.MouseEvent) => {
+                      e.stopPropagation();
+                      const full = `${c}\n\n${refUrl}`;
+                      try {
+                        const { copyTextWithFallback } = await import("@/lib/clipboard");
+                        const ok = await copyTextWithFallback(full);
+                        if (ok) {
+                          setCopiedIdx(i);
+                          toast.success("Caption copied");
+                          track("share_card_caption_copied", {
+                            tier: resolvedTier,
+                            aspect,
+                            index: i,
+                          });
+                          setTimeout(() => setCopiedIdx((v) => (v === i ? null : v)), 1800);
+                        } else {
+                          toast.error("Couldn't copy");
+                        }
+                      } catch {
                         toast.error("Couldn't copy");
                       }
-                    } catch {
-                      toast.error("Couldn't copy");
-                    }
-                  };
-                  return (
-                    <div
-                      key={i}
+                    };
+                    return (
+                      <div
+                        key={i}
+                        className={cn(
+                          "flex items-start gap-2 rounded-xl border px-3 py-2 transition",
+                          selected
+                            ? "border-gold/50 bg-gold/10"
+                            : "border-white/10 bg-white/[0.02]",
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setCaptionIdx(i)}
+                          className={cn(
+                            "flex-1 text-left text-[12px] leading-snug",
+                            selected
+                              ? "text-foreground"
+                              : "text-foreground/70 hover:text-foreground",
+                          )}
+                        >
+                          {c}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={copyCaption}
+                          aria-label={copied ? "Copied" : "Copy caption"}
+                          className={cn(
+                            "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition active:scale-95",
+                            copied
+                              ? "border-emerald-glow/60 bg-emerald-glow/15 text-emerald-glow"
+                              : "border-white/10 bg-white/[0.04] text-foreground/70 hover:text-foreground",
+                          )}
+                        >
+                          {copied ? (
+                            <Check className="h-3.5 w-3.5" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
+            {/* Staff-only tier preview override (Stage 5 readiness). */}
+            {isAdmin && (
+              <div className="rounded-2xl border border-gold/20 bg-gold/[0.04] px-3 py-2.5">
+                <p className="mb-1.5 font-display text-[9px] font-bold uppercase tracking-[0.28em] text-gold/80">
+                  Staff · tier preview
+                </p>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {TIER_ORDER.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTierOverride(t)}
                       className={cn(
-                        "flex items-start gap-2 rounded-xl border px-3 py-2 transition",
-                        selected
-                          ? "border-gold/50 bg-gold/10"
-                          : "border-white/10 bg-white/[0.02]",
+                        "rounded-lg border px-2 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] transition",
+                        (tierOverride ?? "free") === t
+                          ? "border-gold/60 bg-gold/15 text-gold"
+                          : "border-white/10 bg-white/[0.02] text-foreground/60 hover:text-foreground",
                       )}
                     >
-                      <button
-                        type="button"
-                        onClick={() => setCaptionIdx(i)}
-                        className={cn(
-                          "flex-1 text-left text-[12px] leading-snug",
-                          selected ? "text-foreground" : "text-foreground/70 hover:text-foreground",
-                        )}
-                      >
-                        {c}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={copyCaption}
-                        aria-label={copied ? "Copied" : "Copy caption"}
-                        className={cn(
-                          "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition active:scale-95",
-                          copied
-                            ? "border-emerald-glow/60 bg-emerald-glow/15 text-emerald-glow"
-                            : "border-white/10 bg-white/[0.04] text-foreground/70 hover:text-foreground",
-                        )}
-                      >
-                        {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                      </button>
-                    </div>
-                  );
-                })}
+                      {TIER_LABEL[t]}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          ) : null}
+            )}
 
-          {/* Staff-only tier preview override (Stage 5 readiness). */}
-          {isAdmin && (
-            <div className="rounded-2xl border border-gold/20 bg-gold/[0.04] px-3 py-2.5">
-              <p className="mb-1.5 font-display text-[9px] font-bold uppercase tracking-[0.28em] text-gold/80">
-                Staff · tier preview
-              </p>
-              <div className="grid grid-cols-4 gap-1.5">
-                {TIER_ORDER.map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTierOverride(t)}
-                    className={cn(
-                      "rounded-lg border px-2 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] transition",
-                      (tierOverride ?? "free") === t
-                        ? "border-gold/60 bg-gold/15 text-gold"
-                        : "border-white/10 bg-white/[0.02] text-foreground/60 hover:text-foreground",
-                    )}
-                  >
-                    {TIER_LABEL[t]}
-                  </button>
-                ))}
+            {/* Share / Download actions */}
+            <div className="grid grid-cols-1 gap-2">
+              <button
+                type="button"
+                onClick={() => runShare("whatsapp")}
+                disabled={!!busy || !cardData}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-onyx transition active:scale-[0.98] disabled:opacity-60"
+              >
+                {busy === "whatsapp" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <MessageCircle className="h-4 w-4" />
+                )}
+                Share to WhatsApp
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAspect("story");
+                  // give state a tick so the off-screen stage re-renders at 9:16
+                  setTimeout(() => void runShare("instagram_story"), 50);
+                }}
+                disabled={!!busy || !cardData}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#f58529] via-[#dd2a7b] to-[#8134af] px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-white transition active:scale-[0.98] disabled:opacity-60"
+              >
+                {busy === "instagram_story" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Instagram className="h-4 w-4" />
+                )}
+                Share to Instagram Story
+              </button>
+              <button
+                type="button"
+                onClick={() => runShare("download")}
+                disabled={!!busy || !cardData}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-gold/50 bg-gradient-to-r from-gold/20 to-gold/10 px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-gold transition active:scale-[0.98] disabled:opacity-60"
+              >
+                {busy === "download" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4" />
+                )}
+                Download PNG
+              </button>
+            </div>
+            <p className="text-center text-[10px] text-foreground/50">
+              Image is saved to your device first, then the share sheet opens with caption attached.
+            </p>
+            {/* Tier upsell + marketing line */}
+            {cardData ? (
+              <div className="space-y-1.5 rounded-2xl border border-gold/20 bg-gradient-to-b from-gold/[0.06] to-transparent px-4 py-3 text-center">
+                <p className="font-display text-[12px] font-bold tracking-wide text-gold">
+                  Show the world your game.
+                </p>
+                <p className="text-[10.5px] leading-relaxed text-foreground/65">
+                  Your card shines brighter by tier — ILWIR Elite cards are gold-framed.{" "}
+                  <a href="/membership" className="text-gold underline-offset-2 hover:underline">
+                    Upgrade to unlock your luxury card.
+                  </a>
+                </p>
               </div>
-            </div>
-          )}
-
-          {/* Share / Download actions */}
-          <div className="grid grid-cols-1 gap-2">
-            <button
-              type="button"
-              onClick={() => runShare("whatsapp")}
-              disabled={!!busy || !cardData}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-onyx transition active:scale-[0.98] disabled:opacity-60"
-            >
-              {busy === "whatsapp" ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <MessageCircle className="h-4 w-4" />
-              )}
-              Share to WhatsApp
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAspect("story");
-                // give state a tick so the off-screen stage re-renders at 9:16
-                setTimeout(() => void runShare("instagram_story"), 50);
-              }}
-              disabled={!!busy || !cardData}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#f58529] via-[#dd2a7b] to-[#8134af] px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-white transition active:scale-[0.98] disabled:opacity-60"
-            >
-              {busy === "instagram_story" ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Instagram className="h-4 w-4" />
-              )}
-              Share to Instagram Story
-            </button>
-            <button
-              type="button"
-              onClick={() => runShare("download")}
-              disabled={!!busy || !cardData}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-gold/50 bg-gradient-to-r from-gold/20 to-gold/10 px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-gold transition active:scale-[0.98] disabled:opacity-60"
-            >
-              {busy === "download" ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="h-4 w-4" />
-              )}
-              Download PNG
-            </button>
+            ) : null}
+            {/* Unused-import guard so Share2 stays imported for future surfaces */}
+            <span className="hidden">
+              <Share2 />
+            </span>
           </div>
-          <p className="text-center text-[10px] text-foreground/50">
-            Image is saved to your device first, then the share sheet opens with caption attached.
-          </p>
-          {/* Tier upsell + marketing line */}
-          {cardData ? (
-            <div className="space-y-1.5 rounded-2xl border border-gold/20 bg-gradient-to-b from-gold/[0.06] to-transparent px-4 py-3 text-center">
-              <p className="font-display text-[12px] font-bold tracking-wide text-gold">
-                Show the world your game.
-              </p>
-              <p className="text-[10.5px] leading-relaxed text-foreground/65">
-                Your card shines brighter by tier — ILWIR Elite cards are gold-framed.{" "}
-                <a href="/membership" className="text-gold underline-offset-2 hover:underline">
-                  Upgrade to unlock your luxury card.
-                </a>
-              </p>
-            </div>
-          ) : null}
-          {/* Unused-import guard so Share2 stays imported for future surfaces */}
-          <span className="hidden"><Share2 /></span>
-        </div>
 
-        {/* Off-screen full-resolution stage used for capture (1080px wide) */}
-        <div
-          ref={stageRef}
-          aria-hidden
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            width: 1080,
-            height: aspect === "story" ? 1920 : 1080,
-            pointerEvents: "none",
-            opacity: 0,
-            zIndex: -1,
-            overflow: "hidden",
-          }}
-        >
-          {cardData ? <PlayerCardArtwork aspect={aspect} exportSafe {...cardData} /> : null}
-        </div>
-        {/* Suppress unused-name reference */}
-        <span className="sr-only">{displayName}</span>
+          {/* Off-screen full-resolution stage used for capture (1080px wide) */}
+          <div
+            ref={stageRef}
+            aria-hidden
+            style={{
+              position: "fixed",
+              top: 0,
+              left: 0,
+              width: 1080,
+              height: aspect === "story" ? 1920 : 1080,
+              pointerEvents: "none",
+              opacity: 0,
+              zIndex: -1,
+              overflow: "hidden",
+            }}
+          >
+            {cardData ? <PlayerCardArtwork aspect={aspect} exportSafe {...cardData} /> : null}
+          </div>
+          {/* Suppress unused-name reference */}
+          <span className="sr-only">{displayName}</span>
         </DialogPrimitive.Content>
       </DialogPortal>
     </Dialog>
-
   );
 }

@@ -20,8 +20,7 @@ import {
 const OG_IMAGE = "https://ilwirsports.app/og-default.jpg";
 const PAGE_URL = "https://ilwirsports.app/reset-password";
 const PAGE_TITLE = "Reset password — ILWIR Sports";
-const PAGE_DESC =
-  "Choose a new password for your ILWIR Sports account.";
+const PAGE_DESC = "Choose a new password for your ILWIR Sports account.";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -58,7 +57,9 @@ function ResetPage() {
     if (typeof window === "undefined") return;
     let cancelled = false;
 
-    const checkVerification = (session: { user: { email?: string | null; email_confirmed_at?: string | null } } | null) => {
+    const checkVerification = (
+      session: { user: { email?: string | null; email_confirmed_at?: string | null } } | null,
+    ) => {
       if (!session?.user) return;
       if (!session.user.email_confirmed_at) {
         setUnverifiedEmail(session.user.email ?? null);
@@ -71,7 +72,11 @@ function ResetPage() {
     // the error to the URL hash (e.g. #error=access_denied&error_code=otp_expired).
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     const query = new URLSearchParams(window.location.search);
-    const urlError = hash.get("error_description") || hash.get("error") || query.get("error_description") || query.get("error");
+    const urlError =
+      hash.get("error_description") ||
+      hash.get("error") ||
+      query.get("error_description") ||
+      query.get("error");
     if (urlError) {
       setStatus("invalid");
       return;
@@ -189,7 +194,11 @@ function ResetPage() {
   if (unverifiedEmail) {
     return (
       <AuthShell
-        title={<>Almost <span className="text-gradient-gold">there</span>.</>}
+        title={
+          <>
+            Almost <span className="text-gradient-gold">there</span>.
+          </>
+        }
         subtitle="Verify your email to activate your account."
         backHref="/login"
       >
@@ -202,9 +211,8 @@ function ResetPage() {
               </div>
               <p className="mt-2 text-[12px] leading-relaxed text-pearl">
                 Your password is updated, but{" "}
-                <span className="font-semibold">{unverifiedEmail}</span> hasn't
-                been verified yet. Open the verification email to activate your
-                account before signing in.
+                <span className="font-semibold">{unverifiedEmail}</span> hasn't been verified yet.
+                Open the verification email to activate your account before signing in.
               </p>
               <button
                 type="button"
@@ -245,7 +253,11 @@ function ResetPage() {
   if (status === "invalid") {
     return (
       <AuthShell
-        title={<>Link <span className="text-gradient-gold">expired</span>.</>}
+        title={
+          <>
+            Link <span className="text-gradient-gold">expired</span>.
+          </>
+        }
         subtitle="This reset link is invalid or has already been used."
         backHref="/login"
       >
@@ -257,8 +269,8 @@ function ResetPage() {
                 Reset link no longer valid
               </div>
               <p className="mt-2 text-[12px] leading-relaxed text-pearl">
-                Password reset links expire after a short time and can only be
-                used once. Request a fresh link to continue.
+                Password reset links expire after a short time and can only be used once. Request a
+                fresh link to continue.
               </p>
             </div>
           </div>
@@ -274,14 +286,15 @@ function ResetPage() {
     );
   }
 
-
   return (
     <AuthShell
-      title={<>Set a <span className="text-gradient-gold">new password</span>.</>}
+      title={
+        <>
+          Set a <span className="text-gradient-gold">new password</span>.
+        </>
+      }
       subtitle={
-        ready
-          ? "Choose a new password — at least 8 characters."
-          : "Verifying your reset link…"
+        ready ? "Choose a new password — at least 8 characters." : "Verifying your reset link…"
       }
       backHref="/login"
     >

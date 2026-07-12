@@ -40,16 +40,14 @@ export function TopBar() {
   const unreadCount = liveUnread;
   const hasUnread = unreadCount > 0;
 
-
   // Realtime: toast the player when the host approves/declines any of their
   // access requests, regardless of which page they're on. Filtered by user_id
   // so the channel stays cheap and we never leak other users' updates.
   const seenRef = useRef<Map<string, string>>(new Map());
   useEffect(() => {
     if (!user?.id) return;
-    return createSafeChannel(
-      `tb-access:${user.id}`,
-      (ch) => ch.on(
+    return createSafeChannel(`tb-access:${user.id}`, (ch) =>
+      ch.on(
         "postgres_changes",
         {
           event: "UPDATE",
@@ -108,9 +106,8 @@ export function TopBar() {
   // is written for this user (push delivery, in-app campaign, etc.).
   useEffect(() => {
     if (!user?.id) return;
-    return createSafeChannel(
-      `tb-notif:${user.id}`,
-      (ch) => ch
+    return createSafeChannel(`tb-notif:${user.id}`, (ch) =>
+      ch
         .on(
           "postgres_changes",
           {
@@ -151,7 +148,8 @@ export function TopBar() {
             const prev = payload?.old;
             const next = payload?.new;
             if (!next) return;
-            void prev; void next;
+            void prev;
+            void next;
           },
         ),
     );
@@ -177,8 +175,12 @@ export function TopBar() {
         </div>
 
         <div className="min-w-0 leading-none">
-          <p className="truncate font-display text-[15px] font-bold tracking-[0.18em] text-pearl">ILWIR</p>
-          <p className="hidden text-[9px] uppercase tracking-[0.3em] text-mist sm:block">No Ego. Just ILWIR.</p>
+          <p className="truncate font-display text-[15px] font-bold tracking-[0.18em] text-pearl">
+            ILWIR
+          </p>
+          <p className="hidden text-[9px] uppercase tracking-[0.3em] text-mist sm:block">
+            No Ego. Just ILWIR.
+          </p>
         </div>
       </Link>
 
@@ -229,7 +231,6 @@ export function TopBar() {
             )}
           </Link>
         </motion.div>
-
       </div>
     </header>
   );

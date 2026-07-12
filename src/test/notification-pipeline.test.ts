@@ -42,7 +42,10 @@ describe("notification registry contract", () => {
   it("email fallback templates resolve to known transactional templates", () => {
     for (const e of FLAGSHIP_EVENTS) {
       const row = getEventByName(e.event)!;
-      expect(row.emailTemplate, `${e.event} must declare an email fallback template`).not.toBeNull();
+      expect(
+        row.emailTemplate,
+        `${e.event} must declare an email fallback template`,
+      ).not.toBeNull();
       expect(VALID_TEMPLATES.has(row.emailTemplate!)).toBe(true);
     }
   });

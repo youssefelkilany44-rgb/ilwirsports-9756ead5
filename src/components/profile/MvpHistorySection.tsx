@@ -2,17 +2,46 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { Crown, Shield, Flame, HandHeart, TrendingUp, Users, Loader2, ShieldAlert } from "lucide-react";
+import {
+  Crown,
+  Shield,
+  Flame,
+  HandHeart,
+  TrendingUp,
+  Users,
+  Loader2,
+  ShieldAlert,
+} from "lucide-react";
 import { getUserMvpHistory, type MvpCategory } from "@/lib/mvp.functions";
 import { getFriendlyDataError } from "@/lib/data-errors";
 
 const META: Record<MvpCategory, { label: string; icon: any; tone: string }> = {
   mvp: { label: "Session MVP", icon: Crown, tone: "text-gold border-gold/50 bg-gold/10" },
-  leadership: { label: "Leadership", icon: Shield, tone: "text-emerald-glow border-emerald-core/50 bg-emerald-core/10" },
-  workrate: { label: "Workrate", icon: Flame, tone: "text-rose-200 border-rose-400/40 bg-rose-400/10" },
-  respect: { label: "Respect", icon: HandHeart, tone: "text-sky-200 border-sky-400/40 bg-sky-400/10" },
-  most_improved: { label: "Most Improved", icon: TrendingUp, tone: "text-violet-200 border-violet-400/40 bg-violet-400/10" },
-  brotherhood: { label: "Brotherhood", icon: Users, tone: "text-emerald-glow border-emerald-glow/40 bg-emerald-glow/10" },
+  leadership: {
+    label: "Leadership",
+    icon: Shield,
+    tone: "text-emerald-glow border-emerald-core/50 bg-emerald-core/10",
+  },
+  workrate: {
+    label: "Workrate",
+    icon: Flame,
+    tone: "text-rose-200 border-rose-400/40 bg-rose-400/10",
+  },
+  respect: {
+    label: "Respect",
+    icon: HandHeart,
+    tone: "text-sky-200 border-sky-400/40 bg-sky-400/10",
+  },
+  most_improved: {
+    label: "Most Improved",
+    icon: TrendingUp,
+    tone: "text-violet-200 border-violet-400/40 bg-violet-400/10",
+  },
+  brotherhood: {
+    label: "Brotherhood",
+    icon: Users,
+    tone: "text-emerald-glow border-emerald-glow/40 bg-emerald-glow/10",
+  },
 };
 
 function fmtDate(iso?: string | null) {
@@ -39,7 +68,9 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
     <section className="mx-5 mt-6">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="font-display text-lg font-bold text-pearl">MVP History</h2>
-        <span className="text-[10px] uppercase tracking-[0.22em] text-mist">{awards.length} awards</span>
+        <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
+          {awards.length} awards
+        </span>
       </div>
       <div className="rounded-3xl border border-border bg-[var(--surface-glass)] p-4 backdrop-blur-xl shadow-depth-1">
         {isLoading ? (
@@ -75,7 +106,10 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
               onClick={() => {
                 try {
                   import("@/lib/analytics").then(({ track }) =>
-                    track("mvp_empty_cta_click", { surface: "profile_mvp_history", target: "sessions" }),
+                    track("mvp_empty_cta_click", {
+                      surface: "profile_mvp_history",
+                      target: "sessions",
+                    }),
                   );
                 } catch {}
               }}
@@ -91,12 +125,16 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
               const Icon = m.icon;
               return (
                 <li key={a.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-                  <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${m.tone}`}>
+                  <div
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${m.tone}`}
+                  >
                     <Icon className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-2">
-                      <p className="truncate font-display text-sm font-bold text-pearl">{m.label}</p>
+                      <p className="truncate font-display text-sm font-bold text-pearl">
+                        {m.label}
+                      </p>
                       {a.ai_suggested && (
                         <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
                           AI pick
@@ -108,7 +146,8 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
                       params={{ sessionId: a.session_id }}
                       className="text-[11px] text-mist underline-offset-2 hover:underline"
                     >
-                      {a.session?.title ?? "Session"} · {fmtDate(a.session?.start_at ?? a.created_at)}
+                      {a.session?.title ?? "Session"} ·{" "}
+                      {fmtDate(a.session?.start_at ?? a.created_at)}
                     </Link>
                     {a.reason && (
                       <p className="mt-1 text-xs leading-relaxed text-pearl/80">"{a.reason}"</p>

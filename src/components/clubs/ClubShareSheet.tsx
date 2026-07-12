@@ -22,10 +22,7 @@ export function ClubShareSheet({ club, onClose }: Props) {
   const [copied, setCopied] = useState(false);
 
   // Always canonical: prefer slug, fall back to id. NEVER window.location.origin.
-  const url = useMemo(
-    () => shareUrl.club(club.slug?.trim() || club.id),
-    [club.slug, club.id],
-  );
+  const url = useMemo(() => shareUrl.club(club.slug?.trim() || club.id), [club.slug, club.id]);
 
   const message = useMemo(
     () =>
@@ -89,9 +86,7 @@ export function ClubShareSheet({ club, onClose }: Props) {
         <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-gold">
           ILWIR · Club Invite
         </p>
-        <h2 className="mt-1 font-display text-xl font-bold text-pearl">
-          {club.name}
-        </h2>
+        <h2 className="mt-1 font-display text-xl font-bold text-pearl">{club.name}</h2>
 
         <div className="mt-5 grid place-items-center rounded-2xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/10 via-transparent to-gold/10 p-4">
           <div className="rounded-xl bg-white p-3">
@@ -110,10 +105,7 @@ export function ClubShareSheet({ club, onClose }: Props) {
         </div>
 
         <div className="mt-4 rounded-xl border border-border bg-background/60 px-3 py-2.5">
-          <p
-            data-testid="club-share-url"
-            className="truncate font-mono text-[12px] text-mist"
-          >
+          <p data-testid="club-share-url" className="truncate font-mono text-[12px] text-mist">
             {url}
           </p>
         </div>
@@ -134,9 +126,7 @@ export function ClubShareSheet({ club, onClose }: Props) {
           </button>
         </div>
 
-        <p className="mt-4 text-center text-[10px] text-mist">
-          No ego. Just ILWIR.
-        </p>
+        <p className="mt-4 text-center text-[10px] text-mist">No ego. Just ILWIR.</p>
       </div>
     </div>
   );

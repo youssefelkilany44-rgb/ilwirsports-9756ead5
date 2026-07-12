@@ -53,8 +53,7 @@ export function PerfLoggerOverlay() {
   // Toggle subscription
   useEffect(() => {
     setEnabled(isPerfDebugEnabled());
-    const onToggle = (e: Event) =>
-      setEnabled(Boolean((e as CustomEvent<boolean>).detail));
+    const onToggle = (e: Event) => setEnabled(Boolean((e as CustomEvent<boolean>).detail));
     window.addEventListener("ilwir:perf-debug-toggle", onToggle);
     return () => window.removeEventListener("ilwir:perf-debug-toggle", onToggle);
   }, []);
@@ -156,9 +155,7 @@ export function PerfLoggerOverlay() {
       style={{ pointerEvents: "auto" }}
     >
       <div className="mb-1 flex items-center justify-between">
-        <span className="font-semibold uppercase tracking-wider text-muted-foreground">
-          Perf
-        </span>
+        <span className="font-semibold uppercase tracking-wider text-muted-foreground">Perf</span>
         <button
           onClick={() => setPerfDebugEnabled(false)}
           className="text-muted-foreground hover:text-foreground"

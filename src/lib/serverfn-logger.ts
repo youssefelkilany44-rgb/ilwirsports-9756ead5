@@ -28,10 +28,10 @@ function emit(level: "info" | "warn" | "error", payload: Record<string, unknown>
 const METRICS_WEBHOOK =
   typeof process !== "undefined" ? process.env?.SERVERFN_METRICS_WEBHOOK : undefined;
 
-export let metricsSink: (
-  metric: "serverfn.error" | "serverfn.ok",
-  tags: Tags,
-) => void = (metric, tags) => {
+export const metricsSink: (metric: "serverfn.error" | "serverfn.ok", tags: Tags) => void = (
+  metric,
+  tags,
+) => {
   emit("info", { metric, tags });
   if (METRICS_WEBHOOK) {
     try {

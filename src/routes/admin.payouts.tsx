@@ -6,8 +6,23 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { CheckCircle2, Clock, XCircle, Loader2, Eye, Play, RotateCcw, Download } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  CheckCircle2,
+  Clock,
+  XCircle,
+  Loader2,
+  Eye,
+  Play,
+  RotateCcw,
+  Download,
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { PlayerChip } from "@/components/identity/PlayerChip";
@@ -22,7 +37,9 @@ import {
 } from "@/lib/payouts.functions";
 
 export const Route = createFileRoute("/admin/payouts")({
-  head: () => ({ meta: [{ title: "Payouts · ILWIR Admin" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Payouts · ILWIR Admin" }, { name: "robots", content: "noindex" }],
+  }),
   component: AdminPayouts,
 });
 
@@ -82,14 +99,17 @@ function AdminPayouts() {
       return computeFn({ data: { periodStart: start, periodEnd: end, dryRun: false } });
     },
     onSuccess: (r: any) => {
-      toast.success(`Computed payouts: ${r.inserted ?? 0} created, ${r.skipped?.length ?? 0} skipped.`);
+      toast.success(
+        `Computed payouts: ${r.inserted ?? 0} created, ${r.skipped?.length ?? 0} skipped.`,
+      );
       qc.invalidateQueries({ queryKey: ["admin-payouts"] });
     },
     onError: (e: any) => toast.error(e?.message ?? "Compute failed"),
   });
 
   const csv = useMemo(() => {
-    const header = "id,organizer,period_start,period_end,gross_cents,commission_cents,net_cents,order_count,status,bank_name,holder,last4\n";
+    const header =
+      "id,organizer,period_start,period_end,gross_cents,commission_cents,net_cents,order_count,status,bank_name,holder,last4\n";
     const lines = items.map((r) => {
       const o = r.organizer ?? {};
       return [
@@ -141,14 +161,25 @@ function AdminPayouts() {
           <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-glow">Admin</p>
           <h1 className="font-display text-2xl font-bold text-pearl mt-1">Payouts queue</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Weekly (Pro / Elite) and monthly (Free / Plus) batches. Execute the bank transfer in HitPay then mark paid here with the reference.
+            Weekly (Pro / Elite) and monthly (Free / Plus) batches. Execute the bank transfer in
+            HitPay then mark paid here with the reference.
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <Button variant="outline" size="sm" onClick={() => compute.mutate("weekly")} disabled={compute.isPending}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => compute.mutate("weekly")}
+            disabled={compute.isPending}
+          >
             <Play className="size-3.5 mr-1" /> Run weekly now
           </Button>
-          <Button variant="outline" size="sm" onClick={() => compute.mutate("monthly")} disabled={compute.isPending}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => compute.mutate("monthly")}
+            disabled={compute.isPending}
+          >
             <Play className="size-3.5 mr-1" /> Run monthly now
           </Button>
           <Button variant="outline" size="sm" onClick={downloadCsv}>
@@ -163,7 +194,9 @@ function AdminPayouts() {
             key={t.key}
             onClick={() => setTab(t.key)}
             className={`px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors ${
-              tab === t.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-pearl"
+              tab === t.key
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-pearl"
             }`}
           >
             {t.label}
@@ -200,19 +233,27 @@ function AdminPayouts() {
                     />
                     <div>
                       <div className="text-[11px] text-muted-foreground">
-                        {new Date(p.period_start).toLocaleDateString()} → {new Date(p.period_end).toLocaleDateString()} · {p.order_count} order{p.order_count === 1 ? "" : "s"}
+                        {new Date(p.period_start).toLocaleDateString()} →{" "}
+                        {new Date(p.period_end).toLocaleDateString()} · {p.order_count} order
+                        {p.order_count === 1 ? "" : "s"}
                       </div>
                       <div className="text-[12px] text-muted-foreground mt-0.5">
                         gross {fmt(p.gross_cents)} · commission {fmt(p.commission_cents)}
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-2">
-                        {o.payout_bank_name ?? "—"} · {o.payout_holder_name ?? "—"} · •••• {o.payout_bank_account_last4 ?? "—"}
-                        <button onClick={() => onReveal(p.organizer_user_id)} className="text-primary hover:underline inline-flex items-center gap-1">
+                        {o.payout_bank_name ?? "—"} · {o.payout_holder_name ?? "—"} · ••••{" "}
+                        {o.payout_bank_account_last4 ?? "—"}
+                        <button
+                          onClick={() => onReveal(p.organizer_user_id)}
+                          className="text-primary hover:underline inline-flex items-center gap-1"
+                        >
                           <Eye className="size-3" /> reveal
                         </button>
                       </div>
                       {p.hitpay_payout_id && (
-                        <div className="text-[11px] text-emerald-300 mt-1">Ref: {p.hitpay_payout_id}</div>
+                        <div className="text-[11px] text-emerald-300 mt-1">
+                          Ref: {p.hitpay_payout_id}
+                        </div>
                       )}
                       {p.failed_reason && (
                         <div className="text-[12px] text-red-300 mt-1">{p.failed_reason}</div>
@@ -220,15 +261,31 @@ function AdminPayouts() {
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-2 shrink-0">
-                    <div className="font-display text-xl font-bold text-pearl">{fmt(p.net_cents)}</div>
+                    <div className="font-display text-xl font-bold text-pearl">
+                      {fmt(p.net_cents)}
+                    </div>
                     <StatusPill status={p.status} />
                     <div className="flex gap-2">
                       {(p.status === "pending" || p.status === "in_progress") && (
                         <>
-                          <Button size="sm" onClick={() => { setPaidDialog({ id: p.id, net: p.net_cents }); setPaidRef(""); setPaidNote(""); }}>
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setPaidDialog({ id: p.id, net: p.net_cents });
+                              setPaidRef("");
+                              setPaidNote("");
+                            }}
+                          >
                             Mark paid
                           </Button>
-                          <Button size="sm" variant="outline" onClick={() => { setFailDialog({ id: p.id }); setFailReason(""); }}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setFailDialog({ id: p.id });
+                              setFailReason("");
+                            }}
+                          >
                             Mark failed
                           </Button>
                         </>
@@ -264,7 +321,8 @@ function AdminPayouts() {
           <DialogHeader>
             <DialogTitle>Mark payout paid</DialogTitle>
             <DialogDescription>
-              Sending {paidDialog ? fmt(paidDialog.net) : ""}. Paste the HitPay / bank reference from the executed transfer.
+              Sending {paidDialog ? fmt(paidDialog.net) : ""}. Paste the HitPay / bank reference
+              from the executed transfer.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -281,13 +339,21 @@ function AdminPayouts() {
               maxLength={500}
             />
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setPaidDialog(null)}>Cancel</Button>
+              <Button variant="ghost" onClick={() => setPaidDialog(null)}>
+                Cancel
+              </Button>
               <Button
                 disabled={paidRef.trim().length < 1}
                 onClick={async () => {
                   if (!paidDialog) return;
                   try {
-                    await markPaidFn({ data: { payoutId: paidDialog.id, hitpayPayoutId: paidRef.trim(), note: paidNote.trim() || undefined } });
+                    await markPaidFn({
+                      data: {
+                        payoutId: paidDialog.id,
+                        hitpayPayoutId: paidRef.trim(),
+                        note: paidNote.trim() || undefined,
+                      },
+                    });
                     toast.success("Marked paid");
                     setPaidDialog(null);
                     qc.invalidateQueries({ queryKey: ["admin-payouts"] });
@@ -316,14 +382,18 @@ function AdminPayouts() {
             maxLength={500}
           />
           <div className="flex justify-end gap-2 mt-3">
-            <Button variant="ghost" onClick={() => setFailDialog(null)}>Cancel</Button>
+            <Button variant="ghost" onClick={() => setFailDialog(null)}>
+              Cancel
+            </Button>
             <Button
               variant="destructive"
               disabled={failReason.trim().length < 3}
               onClick={async () => {
                 if (!failDialog) return;
                 try {
-                  await markFailedFn({ data: { payoutId: failDialog.id, reason: failReason.trim() } });
+                  await markFailedFn({
+                    data: { payoutId: failDialog.id, reason: failReason.trim() },
+                  });
                   toast.success("Marked failed");
                   setFailDialog(null);
                   qc.invalidateQueries({ queryKey: ["admin-payouts"] });
@@ -351,7 +421,9 @@ function StatusPill({ status }: { status: string }) {
   const m = map[status] ?? map.pending;
   const Icon = m.icon;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${m.cls}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${m.cls}`}
+    >
       <Icon className="size-3.5" /> {m.label}
     </span>
   );

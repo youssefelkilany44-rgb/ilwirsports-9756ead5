@@ -41,7 +41,11 @@ function FeedDiffPage() {
     const rows = data?.rows ?? [];
     return rows.filter((r) => {
       if (mode === "mismatches" && r.warnings.length === 0) return false;
-      if (mode === "errors" && !r.warnings.some((w: string) => ERROR_KEYWORDS.some((k) => w.includes(k)))) return false;
+      if (
+        mode === "errors" &&
+        !r.warnings.some((w: string) => ERROR_KEYWORDS.some((k) => w.includes(k)))
+      )
+        return false;
       if (!rowMatchesField(r)) return false;
       return true;
     });
@@ -53,9 +57,8 @@ function FeedDiffPage() {
         <div>
           <h1 className="font-display text-2xl text-pearl">Feed vs Storefront</h1>
           <p className="mt-1 text-sm text-emerald-200/70">
-            Side-by-side view of every product row shipping to Google Merchant,
-            Meta Catalog, and TikTok Shop — with mismatches vs the live
-            storefront highlighted.
+            Side-by-side view of every product row shipping to Google Merchant, Meta Catalog, and
+            TikTok Shop — with mismatches vs the live storefront highlighted.
           </p>
         </div>
         <button
@@ -88,8 +91,8 @@ function FeedDiffPage() {
 
       {data && data.rows.length === 0 && (
         <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100">
-          No products are currently included in the ad feeds. Publish and
-          activate at least one product to see feed rows here.
+          No products are currently included in the ad feeds. Publish and activate at least one
+          product to see feed rows here.
         </div>
       )}
 
@@ -139,15 +142,20 @@ function FeedDiffPage() {
           {groupByChannel && filteredRows.length > 0 ? (
             <div className="space-y-4">
               {(["google", "meta", "tiktok"] as const).map((channel) => {
-                const label = channel === "google" ? "Google Merchant" : channel === "meta" ? "Meta Catalog" : "TikTok Shop";
+                const label =
+                  channel === "google"
+                    ? "Google Merchant"
+                    : channel === "meta"
+                      ? "Meta Catalog"
+                      : "TikTok Shop";
                 const rowsForChannel = filteredRows.filter((r) =>
-                  r.warnings.length === 0
-                    ? mode === "all"
-                    : true,
+                  r.warnings.length === 0 ? mode === "all" : true,
                 );
                 return (
                   <section key={channel}>
-                    <h2 className="mb-2 font-display text-sm text-emerald-100">{label} · {rowsForChannel.length} row(s)</h2>
+                    <h2 className="mb-2 font-display text-sm text-emerald-100">
+                      {label} · {rowsForChannel.length} row(s)
+                    </h2>
                     <div className="space-y-3">
                       {rowsForChannel.map((r) => (
                         <RowCard key={r.id + channel} r={r} onlyChannel={channel} />
@@ -170,8 +178,7 @@ function FeedDiffPage() {
       {data && data.skipped.length > 0 && (
         <details className="mt-4 rounded-2xl border border-emerald-900/40 bg-black/30 p-3">
           <summary className="cursor-pointer text-xs text-emerald-200/80">
-            {data.skipped.length} product(s) skipped from feeds — click to
-            audit reasons
+            {data.skipped.length} product(s) skipped from feeds — click to audit reasons
           </summary>
           <ul className="mt-2 space-y-1 text-[11px] text-emerald-200/70">
             {data.skipped.map((s) => (
@@ -189,17 +196,27 @@ function FeedDiffPage() {
 function Col({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="rounded-xl bg-black/40 p-2 ring-1 ring-emerald-900/40">
-      <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-300/70">
-        {label}
-      </div>
+      <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-300/70">{label}</div>
       <div className="space-y-0.5 text-emerald-50/90">{children}</div>
     </div>
   );
 }
 
-function Field({ label, value, mismatch }: { label: string; value: React.ReactNode; mismatch?: boolean }) {
+function Field({
+  label,
+  value,
+  mismatch,
+}: {
+  label: string;
+  value: React.ReactNode;
+  mismatch?: boolean;
+}) {
   return (
-    <div className={mismatch ? "rounded bg-rose-500/15 px-1 text-rose-100 ring-1 ring-rose-400/40" : ""}>
+    <div
+      className={
+        mismatch ? "rounded bg-rose-500/15 px-1 text-rose-100 ring-1 ring-rose-400/40" : ""
+      }
+    >
       <span className="text-emerald-300/60">{label}:</span>{" "}
       <span className={mismatch ? "font-medium" : ""}>{String(value ?? "—")}</span>
       {mismatch && <span className="ml-1 text-[10px] text-rose-200">≠ storefront</span>}
@@ -212,7 +229,9 @@ function RowCard({ r, onlyChannel }: { r: any; onlyChannel?: "google" | "meta" |
   return (
     <div
       className={`rounded-2xl border p-3 ${
-        r.warnings.length ? "border-amber-500/40 bg-amber-500/5" : "border-emerald-900/40 bg-black/30"
+        r.warnings.length
+          ? "border-amber-500/40 bg-amber-500/5"
+          : "border-emerald-900/40 bg-black/30"
       }`}
     >
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -230,7 +249,9 @@ function RowCard({ r, onlyChannel }: { r: any; onlyChannel?: "google" | "meta" |
           </span>
         )}
       </div>
-      <div className={`grid grid-cols-1 gap-2 text-xs ${onlyChannel ? "sm:grid-cols-2" : "sm:grid-cols-4"}`}>
+      <div
+        className={`grid grid-cols-1 gap-2 text-xs ${onlyChannel ? "sm:grid-cols-2" : "sm:grid-cols-4"}`}
+      >
         <Col label="Storefront (live)">
           {r.storefront ? (
             <>
@@ -243,9 +264,22 @@ function RowCard({ r, onlyChannel }: { r: any; onlyChannel?: "google" | "meta" |
           )}
         </Col>
         {channels.map((k) => (
-          <Col key={k} label={k === "google" ? "Google Merchant" : k === "meta" ? "Meta Catalog" : "TikTok Shop"}>
-            <Field label="Title" value={r[k].title} mismatch={!!r.storefront && r[k].title !== r.storefront.title} />
-            <Field label="Price" value={r[k].price} mismatch={!!r.storefront && String(r[k].price) !== String(r.storefront.price)} />
+          <Col
+            key={k}
+            label={
+              k === "google" ? "Google Merchant" : k === "meta" ? "Meta Catalog" : "TikTok Shop"
+            }
+          >
+            <Field
+              label="Title"
+              value={r[k].title}
+              mismatch={!!r.storefront && r[k].title !== r.storefront.title}
+            />
+            <Field
+              label="Price"
+              value={r[k].price}
+              mismatch={!!r.storefront && String(r[k].price) !== String(r.storefront.price)}
+            />
             <Field label="Availability" value={r[k].availability} />
           </Col>
         ))}

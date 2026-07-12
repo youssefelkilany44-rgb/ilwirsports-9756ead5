@@ -5,11 +5,7 @@ import { Camera, Crop, Eye, Sparkles } from "lucide-react";
  * lift OCR accuracy on payment screenshots. Shown above the dropzone so
  * users see it BEFORE they pick a file, not after a failed upload.
  */
-export function UploadGuidanceCard({
-  variant = "receipt",
-}: {
-  variant?: "receipt" | "qr";
-}) {
+export function UploadGuidanceCard({ variant = "receipt" }: { variant?: "receipt" | "qr" }) {
   const tips =
     variant === "qr"
       ? [
@@ -51,7 +47,9 @@ export function UploadGuidanceCard({
     <div className="mb-3 rounded-2xl border border-emerald-core/30 bg-emerald-core/5 p-3">
       <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-glow">
         <Sparkles className="h-3 w-3" />
-        {variant === "qr" ? "Upload tips for fast QR verification" : "Upload tips for fast verification"}
+        {variant === "qr"
+          ? "Upload tips for fast QR verification"
+          : "Upload tips for fast verification"}
       </p>
       <ul className="space-y-1.5">
         {tips.map((t) => {

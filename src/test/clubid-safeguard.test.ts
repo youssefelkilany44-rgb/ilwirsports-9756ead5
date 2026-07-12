@@ -75,7 +75,13 @@ describe("listClubPlans clubId safeguard", () => {
   });
 
   it("soft-falls back for invalid or missing club ids", () => {
-    expect(normalizeListClubPlansInput({ clubId: "" })).toEqual({ clubId: "", includeInactive: false });
-    expect(normalizeListClubPlansInput({ clubId: 42 })).toEqual({ clubId: "", includeInactive: false });
+    expect(normalizeListClubPlansInput({ clubId: "" })).toEqual({
+      clubId: "",
+      includeInactive: false,
+    });
+    expect(normalizeListClubPlansInput({ clubId: 42 })).toEqual({
+      clubId: "",
+      includeInactive: false,
+    });
   });
 });

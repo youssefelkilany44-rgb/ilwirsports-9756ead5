@@ -60,10 +60,11 @@ export function UsersGlobe() {
 
   const filtered = useMemo(() => {
     let arr = cities.map((c) => ({ ...c, value: c.count }));
-    if (filter === "active") arr = arr.map((c) => ({ ...c, value: c.active7d })).filter((c) => c.value > 0);
-    else if (filter === "new") arr = arr.map((c) => ({ ...c, value: c.new30d })).filter((c) => c.value > 0);
-    else if (filter === "sport" && sport)
-      arr = arr.filter((c) => c.topSport === sport);
+    if (filter === "active")
+      arr = arr.map((c) => ({ ...c, value: c.active7d })).filter((c) => c.value > 0);
+    else if (filter === "new")
+      arr = arr.map((c) => ({ ...c, value: c.new30d })).filter((c) => c.value > 0);
+    else if (filter === "sport" && sport) arr = arr.filter((c) => c.topSport === sport);
     return arr;
   }, [cities, filter, sport]);
 
@@ -111,7 +112,9 @@ export function UsersGlobe() {
           >
             <option value="">Pick a sport…</option>
             {sportOptions.map((s) => (
-              <option key={s} value={s}>{s}</option>
+              <option key={s} value={s}>
+                {s}
+              </option>
             ))}
           </select>
         )}
@@ -206,9 +209,7 @@ function StatsOverlay({ totals }: { totals?: any }) {
           key={i.label}
           className="rounded-md border border-emerald-900/50 bg-emerald-950/70 px-2.5 py-1.5 text-xs backdrop-blur-md"
         >
-          <div className="text-[10px] uppercase tracking-wide text-emerald-200/50">
-            {i.label}
-          </div>
+          <div className="text-[10px] uppercase tracking-wide text-emerald-200/50">{i.label}</div>
           <div className="font-semibold text-emerald-100">{i.value}</div>
         </div>
       ))}

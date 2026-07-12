@@ -5,8 +5,21 @@ export const MAX_VIDEO_BYTES = 200 * 1024 * 1024; // 200 MB
 export const MAX_VIDEO_DURATION_S = 180; // 3 min
 
 // MIME prefixes / specific codecs we accept. Anything else → reject early.
-const ACCEPTED_IMAGE = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/gif"];
-const ACCEPTED_VIDEO_HINT = ["video/mp4", "video/quicktime", "video/webm", "video/x-m4v", "video/mpeg"];
+const ACCEPTED_IMAGE = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+  "image/gif",
+];
+const ACCEPTED_VIDEO_HINT = [
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
+  "video/x-m4v",
+  "video/mpeg",
+];
 
 export type MediaMeta = {
   duration?: number; // seconds, videos only
@@ -119,7 +132,10 @@ export async function validateMedia(file: File): Promise<ValidationResult> {
     };
   }
   // Loose mime allow-list (mobile may report "video/*" or browser-specific)
-  if (type && !ACCEPTED_VIDEO_HINT.some((m) => type === m || type.startsWith(m.split("/")[0] + "/"))) {
+  if (
+    type &&
+    !ACCEPTED_VIDEO_HINT.some((m) => type === m || type.startsWith(m.split("/")[0] + "/"))
+  ) {
     // still allow video/*; only reject totally unknown
   }
   if (type && !canBrowserPlay(type)) {

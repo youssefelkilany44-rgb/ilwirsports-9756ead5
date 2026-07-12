@@ -33,7 +33,11 @@ const KIND_META: Record<string, { label: string; icon: any; hint: string }> = {
   drop_teaser: { label: "Drop teaser", icon: Sparkles, hint: "Upcoming drop reveal" },
   xp_reward_strip: { label: "XP reward strip", icon: Award, hint: "Highlights XP unlocks" },
   countdown: { label: "Countdown", icon: Timer, hint: "Live launch timer" },
-  collection_row: { label: "Collection row", icon: ListOrdered, hint: "Horizontal collection rail" },
+  collection_row: {
+    label: "Collection row",
+    icon: ListOrdered,
+    hint: "Horizontal collection rail",
+  },
   rich_text: { label: "Rich text", icon: FileText, hint: "Editorial copy block" },
 };
 
@@ -77,7 +81,9 @@ function HomepagePage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold text-emerald-50">Homepage builder</h1>
-          <p className="text-xs text-emerald-200/50">Stack sections in the order shoppers will see them.</p>
+          <p className="text-xs text-emerald-200/50">
+            Stack sections in the order shoppers will see them.
+          </p>
         </div>
         <button
           onClick={() =>
@@ -250,35 +256,83 @@ function SectionDialog({
               className={inputCls}
             >
               {Object.entries(KIND_META).map(([k, m]) => (
-                <option key={k} value={k}>{m.label}</option>
+                <option key={k} value={k}>
+                  {m.label}
+                </option>
               ))}
             </select>
             <p className="mt-1 text-[11px] text-emerald-200/40">{KIND_META[v.kind]?.hint}</p>
           </Field>
           <Field label="Internal title (optional)">
-            <input value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} className={inputCls} />
+            <input
+              value={v.title}
+              onChange={(e) => setV({ ...v, title: e.target.value })}
+              className={inputCls}
+            />
           </Field>
 
           {/* Kind-specific structured fields */}
           {v.kind === "hero_banner" && (
             <div className="grid gap-3">
               <Field label="Eyebrow (small tag above headline)">
-                <input value={v.payload.eyebrow ?? ""} onChange={(e) => setField("eyebrow", e.target.value)} className={inputCls} placeholder="New drop" />
+                <input
+                  value={v.payload.eyebrow ?? ""}
+                  onChange={(e) => setField("eyebrow", e.target.value)}
+                  className={inputCls}
+                  placeholder="New drop"
+                />
               </Field>
               <Field label="Headline">
-                <input value={v.payload.headline ?? ""} onChange={(e) => setField("headline", e.target.value)} className={inputCls} placeholder="Built for the ILWIR player" />
+                <input
+                  value={v.payload.headline ?? ""}
+                  onChange={(e) => setField("headline", e.target.value)}
+                  className={inputCls}
+                  placeholder="Built for the ILWIR player"
+                />
               </Field>
               <Field label="Subtitle">
-                <textarea rows={2} value={v.payload.subtitle ?? ""} onChange={(e) => setField("subtitle", e.target.value)} className={inputCls} />
+                <textarea
+                  rows={2}
+                  value={v.payload.subtitle ?? ""}
+                  onChange={(e) => setField("subtitle", e.target.value)}
+                  className={inputCls}
+                />
               </Field>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field label="CTA label"><input value={v.payload.cta_label ?? ""} onChange={(e) => setField("cta_label", e.target.value)} className={inputCls} placeholder="Shop now" /></Field>
-                <Field label="CTA URL"><input value={v.payload.cta_url ?? ""} onChange={(e) => setField("cta_url", e.target.value)} className={inputCls} placeholder="/store" /></Field>
+                <Field label="CTA label">
+                  <input
+                    value={v.payload.cta_label ?? ""}
+                    onChange={(e) => setField("cta_label", e.target.value)}
+                    className={inputCls}
+                    placeholder="Shop now"
+                  />
+                </Field>
+                <Field label="CTA URL">
+                  <input
+                    value={v.payload.cta_url ?? ""}
+                    onChange={(e) => setField("cta_url", e.target.value)}
+                    className={inputCls}
+                    placeholder="/store"
+                  />
+                </Field>
               </div>
-              <Field label="Image URL"><input value={v.payload.image_url ?? ""} onChange={(e) => setField("image_url", e.target.value)} className={inputCls} placeholder="https://…" /></Field>
+              <Field label="Image URL">
+                <input
+                  value={v.payload.image_url ?? ""}
+                  onChange={(e) => setField("image_url", e.target.value)}
+                  className={inputCls}
+                  placeholder="https://…"
+                />
+              </Field>
               <Field label="Alignment">
-                <select value={v.payload.alignment ?? "left"} onChange={(e) => setField("alignment", e.target.value)} className={inputCls}>
-                  <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
+                <select
+                  value={v.payload.alignment ?? "left"}
+                  onChange={(e) => setField("alignment", e.target.value)}
+                  className={inputCls}
+                >
+                  <option value="left">Left</option>
+                  <option value="center">Center</option>
+                  <option value="right">Right</option>
                 </select>
               </Field>
             </div>
@@ -286,32 +340,94 @@ function SectionDialog({
 
           {v.kind === "rich_text" && (
             <Field label="Body copy">
-              <textarea rows={6} value={v.payload.body ?? ""} onChange={(e) => setField("body", e.target.value)} className={inputCls} placeholder="Editorial copy — shown as-is." />
+              <textarea
+                rows={6}
+                value={v.payload.body ?? ""}
+                onChange={(e) => setField("body", e.target.value)}
+                className={inputCls}
+                placeholder="Editorial copy — shown as-is."
+              />
             </Field>
           )}
 
           {v.kind === "featured_grid" && (
             <div className="grid gap-3">
-              <Field label="Title"><input value={v.payload.title ?? ""} onChange={(e) => setField("title", e.target.value)} className={inputCls} placeholder="Trending now" /></Field>
+              <Field label="Title">
+                <input
+                  value={v.payload.title ?? ""}
+                  onChange={(e) => setField("title", e.target.value)}
+                  className={inputCls}
+                  placeholder="Trending now"
+                />
+              </Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Max items"><input type="number" min={1} max={24} value={v.payload.max_items ?? 6} onChange={(e) => setField("max_items", Number(e.target.value) || 6)} className={inputCls} /></Field>
-                <Field label="Collection slug"><input value={v.payload.collection_slug ?? ""} onChange={(e) => setField("collection_slug", e.target.value)} className={inputCls} placeholder="drops" /></Field>
+                <Field label="Max items">
+                  <input
+                    type="number"
+                    min={1}
+                    max={24}
+                    value={v.payload.max_items ?? 6}
+                    onChange={(e) => setField("max_items", Number(e.target.value) || 6)}
+                    className={inputCls}
+                  />
+                </Field>
+                <Field label="Collection slug">
+                  <input
+                    value={v.payload.collection_slug ?? ""}
+                    onChange={(e) => setField("collection_slug", e.target.value)}
+                    className={inputCls}
+                    placeholder="drops"
+                  />
+                </Field>
               </div>
-              <Field label="CTA label (optional)"><input value={v.payload.cta_label ?? ""} onChange={(e) => setField("cta_label", e.target.value)} className={inputCls} placeholder="See all" /></Field>
+              <Field label="CTA label (optional)">
+                <input
+                  value={v.payload.cta_label ?? ""}
+                  onChange={(e) => setField("cta_label", e.target.value)}
+                  className={inputCls}
+                  placeholder="See all"
+                />
+              </Field>
             </div>
           )}
 
           {v.kind === "countdown" && (
             <div className="grid gap-3">
-              <Field label="Title"><input value={v.payload.title ?? ""} onChange={(e) => setField("title", e.target.value)} className={inputCls} /></Field>
-              <Field label="Ends at (ISO date/time)"><input value={v.payload.ends_at ?? ""} onChange={(e) => setField("ends_at", e.target.value)} className={inputCls} placeholder="2026-07-15T18:00:00Z" /></Field>
+              <Field label="Title">
+                <input
+                  value={v.payload.title ?? ""}
+                  onChange={(e) => setField("title", e.target.value)}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Ends at (ISO date/time)">
+                <input
+                  value={v.payload.ends_at ?? ""}
+                  onChange={(e) => setField("ends_at", e.target.value)}
+                  className={inputCls}
+                  placeholder="2026-07-15T18:00:00Z"
+                />
+              </Field>
             </div>
           )}
 
           {v.kind === "collection_row" && (
             <div className="grid gap-3">
-              <Field label="Title"><input value={v.payload.title ?? ""} onChange={(e) => setField("title", e.target.value)} className={inputCls} /></Field>
-              <Field label="Collection slug"><input value={v.payload.collection_slug ?? ""} onChange={(e) => setField("collection_slug", e.target.value)} className={inputCls} placeholder="essentials" /></Field>
+              <Field label="Title">
+                <input
+                  value={v.payload.title ?? ""}
+                  onChange={(e) => setField("title", e.target.value)}
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Collection slug">
+                <input
+                  value={v.payload.collection_slug ?? ""}
+                  onChange={(e) => setField("collection_slug", e.target.value)}
+                  className={inputCls}
+                  placeholder="essentials"
+                />
+              </Field>
             </div>
           )}
 
@@ -323,7 +439,8 @@ function SectionDialog({
               onClick={() => setShowAdvanced((s) => !s)}
               className="flex w-full items-center justify-between px-3 py-2 text-[11px] uppercase tracking-widest text-emerald-200/60"
             >
-              Advanced JSON <span className="text-emerald-300">{showAdvanced ? "Hide" : "Show"}</span>
+              Advanced JSON{" "}
+              <span className="text-emerald-300">{showAdvanced ? "Hide" : "Show"}</span>
             </button>
             {showAdvanced && (
               <div className="px-3 pb-3">
@@ -345,10 +462,19 @@ function SectionDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Sort">
-              <input type="number" value={v.sort} onChange={(e) => setV({ ...v, sort: Number(e.target.value) || 0 })} className={inputCls} />
+              <input
+                type="number"
+                value={v.sort}
+                onChange={(e) => setV({ ...v, sort: Number(e.target.value) || 0 })}
+                className={inputCls}
+              />
             </Field>
             <Field label="Status">
-              <select value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })} className={inputCls}>
+              <select
+                value={v.status}
+                onChange={(e) => setV({ ...v, status: e.target.value })}
+                className={inputCls}
+              >
                 <option value="draft">Draft</option>
                 <option value="scheduled">Scheduled</option>
                 <option value="published">Published</option>
@@ -360,13 +486,17 @@ function SectionDialog({
 
         {/* Mobile preview */}
         <div className="mt-5 rounded-2xl border border-emerald-900/40 bg-black/40 p-3">
-          <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/50">Preview (mobile)</p>
+          <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/50">
+            Preview (mobile)
+          </p>
           <SectionPreview kind={v.kind} payload={v.payload} title={v.title} />
         </div>
 
         {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-emerald-200/60">Cancel</button>
+          <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-emerald-200/60">
+            Cancel
+          </button>
           <button
             onClick={submit}
             disabled={saving}
@@ -388,26 +518,42 @@ function SectionPreview({ kind, payload, title }: { kind: string; payload: any; 
         {p.image_url ? (
           <img src={p.image_url} alt="" className="h-32 w-full object-cover" loading="lazy" />
         ) : (
-          <div className="grid h-32 w-full place-items-center text-[10px] text-emerald-300/40">no image</div>
+          <div className="grid h-32 w-full place-items-center text-[10px] text-emerald-300/40">
+            no image
+          </div>
         )}
-        <div className={`p-3 ${p.alignment === "center" ? "text-center" : p.alignment === "right" ? "text-right" : "text-left"}`}>
-          {p.eyebrow && <p className="text-[9px] uppercase tracking-widest text-amber-300">{p.eyebrow}</p>}
-          <p className="font-display text-sm font-bold text-emerald-50">{p.headline || title || "Headline"}</p>
+        <div
+          className={`p-3 ${p.alignment === "center" ? "text-center" : p.alignment === "right" ? "text-right" : "text-left"}`}
+        >
+          {p.eyebrow && (
+            <p className="text-[9px] uppercase tracking-widest text-amber-300">{p.eyebrow}</p>
+          )}
+          <p className="font-display text-sm font-bold text-emerald-50">
+            {p.headline || title || "Headline"}
+          </p>
           {p.subtitle && <p className="mt-1 text-[11px] text-emerald-200/70">{p.subtitle}</p>}
           {p.cta_label && (
-            <span className="mt-2 inline-block rounded-full bg-emerald-500 px-3 py-1 text-[10px] font-semibold text-emerald-950">{p.cta_label}</span>
+            <span className="mt-2 inline-block rounded-full bg-emerald-500 px-3 py-1 text-[10px] font-semibold text-emerald-950">
+              {p.cta_label}
+            </span>
           )}
         </div>
       </div>
     );
   }
   if (kind === "rich_text") {
-    return <p className="mx-auto max-w-[320px] whitespace-pre-wrap text-[11px] text-emerald-100/80">{p.body || "Rich text body preview…"}</p>;
+    return (
+      <p className="mx-auto max-w-[320px] whitespace-pre-wrap text-[11px] text-emerald-100/80">
+        {p.body || "Rich text body preview…"}
+      </p>
+    );
   }
   if (kind === "featured_grid") {
     return (
       <div className="mx-auto max-w-[320px]">
-        <p className="mb-2 font-display text-xs font-bold text-emerald-50">{p.title || title || "Featured"}</p>
+        <p className="mb-2 font-display text-xs font-bold text-emerald-50">
+          {p.title || title || "Featured"}
+        </p>
         <div className="grid grid-cols-2 gap-2">
           {Array.from({ length: Math.min(4, p.max_items ?? 4) }).map((_, i) => (
             <div key={i} className="aspect-square rounded-lg bg-emerald-900/30" />
@@ -429,20 +575,27 @@ function SectionPreview({ kind, payload, title }: { kind: string; payload: any; 
       <div className="mx-auto max-w-[320px]">
         <p className="mb-2 text-xs text-emerald-50">{p.title || title || "Collection"}</p>
         <div className="flex gap-2 overflow-x-auto">
-          {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-16 w-16 shrink-0 rounded bg-emerald-900/30" />)}
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-16 w-16 shrink-0 rounded bg-emerald-900/30" />
+          ))}
         </div>
       </div>
     );
   }
-  return <p className="text-[11px] text-emerald-200/50">No structured preview for this kind yet — payload will be applied.</p>;
+  return (
+    <p className="text-[11px] text-emerald-200/50">
+      No structured preview for this kind yet — payload will be applied.
+    </p>
+  );
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">{label}</span>
+      <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+        {label}
+      </span>
       {children}
     </label>
   );
 }
-

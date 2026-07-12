@@ -43,10 +43,7 @@ test.describe("/play public landing", () => {
     await expect(page.getByText("IMAN.", { exact: false })).toBeVisible();
     await expect(page.locator("#play-install-btn")).toBeVisible();
     await expect(page.locator("#card-shop")).toHaveAttribute("href", "/store");
-    await expect(page.locator("#card-whatsapp")).toHaveAttribute(
-      "href",
-      /chat\.whatsapp\.com/,
-    );
+    await expect(page.locator("#card-whatsapp")).toHaveAttribute("href", /chat\.whatsapp\.com/);
     await expect(page.getByText("GOT QUESTIONS?")).toBeVisible();
 
     // Bottom nav hidden on /play.
@@ -60,15 +57,13 @@ test.describe("/play public landing", () => {
     );
 
     // No auth-endpoint calls were made.
-    expect(
-      authRequests,
-      `unexpected auth requests on /play:\n${authRequests.join("\n")}`,
-    ).toEqual([]);
+    expect(authRequests, `unexpected auth requests on /play:\n${authRequests.join("\n")}`).toEqual(
+      [],
+    );
 
     // Filter benign noise (favicons, third-party 4xx) but fail on real errors.
     const meaningful = consoleErrors.filter(
-      (e) =>
-        !/favicon|manifest|third-party|net::ERR_BLOCKED_BY_CLIENT/i.test(e),
+      (e) => !/favicon|manifest|third-party|net::ERR_BLOCKED_BY_CLIENT/i.test(e),
     );
     expect(meaningful, `console errors on /play:\n${meaningful.join("\n")}`).toEqual([]);
 
@@ -79,8 +74,6 @@ test.describe("/play public landing", () => {
     const res = await request.get("/sitemap.xml");
     expect(res.status()).toBe(200);
     const xml = await res.text();
-    expect(xml, "sitemap.xml should include /play").toMatch(
-      /<loc>[^<]*\/play<\/loc>/,
-    );
+    expect(xml, "sitemap.xml should include /play").toMatch(/<loc>[^<]*\/play<\/loc>/);
   });
 });

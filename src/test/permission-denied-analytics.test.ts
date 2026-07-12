@@ -19,13 +19,7 @@ const PAYLOAD_SCHEMA = {
   event: "data_error.permission_denied",
   required: ["code", "intent", "resource", "route"],
   allowedCodes: ["PERMISSION_DENIED", "UNAUTHENTICATED"] as const,
-  allowedIntents: [
-    "login",
-    "join-club",
-    "host-only",
-    "contact-support",
-    "back",
-  ] as const,
+  allowedIntents: ["login", "join-club", "host-only", "contact-support", "back"] as const,
 };
 
 // Strings that should never appear in payload values.
@@ -76,7 +70,9 @@ describe("trackPermissionDenied — payload schema", () => {
     const err = pgErr(
       "permission denied; bearer eyJabcdefghij.klmnopqrstu.vwxyz1234567890abcd; password=hunter2; sk_live_abcdef0123456789",
     );
-    trackPermissionDenied(err, { route: "/sessions/x?token=eyJabcdefghij.klmnopqrstu.vwxyz1234567890" });
+    trackPermissionDenied(err, {
+      route: "/sessions/x?token=eyJabcdefghij.klmnopqrstu.vwxyz1234567890",
+    });
     // 4 calls allowed (one event) — analytics layer is responsible for redaction
     // upstream, but the dedicated payload MUST not contain raw error text.
     const props = trackMock.mock.calls[0][1] as Record<string, unknown>;

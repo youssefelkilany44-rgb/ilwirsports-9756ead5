@@ -10,10 +10,7 @@
  * Skips cleanly when /sessions/new is auth-gated.
  */
 import { test, expect, type Page } from "@playwright/test";
-import {
-  installAnalyticsCollector,
-  readEvents,
-} from "./_helpers/venue-picker-analytics";
+import { installAnalyticsCollector, readEvents } from "./_helpers/venue-picker-analytics";
 
 test.beforeEach(async ({ page }) => {
   const lines: string[] = [];
@@ -21,7 +18,9 @@ test.beforeEach(async ({ page }) => {
   page.on("console", (msg) => lines.push(`[${msg.type()}] ${msg.text()}`));
   page.on("pageerror", (error) => lines.push(`[pageerror] ${error.stack || error.message}`));
   page.on("requestfailed", (request) => {
-    lines.push(`[requestfailed] ${request.method()} ${request.url()} :: ${request.failure()?.errorText ?? "unknown"}`);
+    lines.push(
+      `[requestfailed] ${request.method()} ${request.url()} :: ${request.failure()?.errorText ?? "unknown"}`,
+    );
   });
 });
 
@@ -75,7 +74,9 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
     // Fullscreen map UI must actually render — back button + confirm CTA
     // + the Leaflet map container — not just a URL change.
     await expect(page.locator('[data-testid="venue-pin-back"]')).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('[data-testid="venue-pin-confirm"]')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('[data-testid="venue-pin-confirm"]')).toBeVisible({
+      timeout: 10_000,
+    });
     await expect(page.locator(".leaflet-container").first()).toBeVisible({
       timeout: 10_000,
     });
@@ -111,9 +112,7 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
     expect(page.url()).toMatch(/\/sessions\/new\/pin/);
   });
 
-  test("fallback alert + analytics fire when SPA navigation fails", async ({
-    page,
-  }) => {
+  test("fallback alert + analytics fire when SPA navigation fails", async ({ page }) => {
     await installAnalyticsCollector(page);
     await gotoOrSkip(page, "/sessions/new");
 
@@ -152,9 +151,7 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
     expect(page.url()).toMatch(/\/sessions\/new\/pin/);
   });
 
-  test("failure event payload includes target_route and error fields", async ({
-    page,
-  }) => {
+  test("failure event payload includes target_route and error fields", async ({ page }) => {
     await installAnalyticsCollector(page);
     await gotoOrSkip(page, "/sessions/new");
 
@@ -187,9 +184,9 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
     await cta.click();
 
     // Inline alert renders immediately on failure.
-    await expect(
-      sheet.locator('[data-testid="venue-picker-drop-pin-fallback"]'),
-    ).toBeVisible({ timeout: 3_000 });
+    await expect(sheet.locator('[data-testid="venue-picker-drop-pin-fallback"]')).toBeVisible({
+      timeout: 3_000,
+    });
 
     const fail = await page.evaluate(() => (window as any).__failureEvent);
     expect(fail).toBeTruthy();
@@ -230,14 +227,18 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
 
     await cta.click();
     await page.waitForURL(/\/sessions\/new\/pin$/, { timeout: 8_000 });
-    await expect(page.locator('[data-testid="venue-pin-map-fallback"]')).toBeVisible({ timeout: 8_000 });
+    await expect(page.locator('[data-testid="venue-pin-map-fallback"]')).toBeVisible({
+      timeout: 8_000,
+    });
 
     const retry = page.locator('[data-testid="venue-pin-map-retry"]');
     await expect(retry).toBeFocused({ timeout: 3_000 });
     await retry.click();
 
     await expect(page.locator(".leaflet-container").first()).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('[data-testid="venue-pin-map-fallback"]')).toBeHidden({ timeout: 5_000 });
+    await expect(page.locator('[data-testid="venue-pin-map-fallback"]')).toBeHidden({
+      timeout: 5_000,
+    });
     await expect(page.getByText("The map did not finish loading")).toBeHidden({ timeout: 5_000 });
 
     const events = await readEvents(page);
@@ -253,10 +254,14 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
     ).toBeTruthy();
   });
 
-  test("route chunk/network failure recovers loading state and reports diagnostics", async ({ page }) => {
+  test("route chunk/network failure recovers loading state and reports diagnostics", async ({
+    page,
+  }) => {
     await installAnalyticsCollector(page);
     await gotoOrSkip(page, "/sessions/new");
-    await page.route("**/assets/sessions-new-pin-route-chunk.js**", (route) => route.abort("failed"));
+    await page.route("**/assets/sessions-new-pin-route-chunk.js**", (route) =>
+      route.abort("failed"),
+    );
     await page.evaluate(() => {
       (window as any).__ILWIR_FORCE_DROP_PIN_ROUTE_CHUNK_FAILURES = 1;
       (window as any).__ILWIR_TEST_DISABLE_DROP_PIN_HARD_NAV = true;
@@ -267,16 +272,27 @@ test.describe("Venue picker — See/Drop-Pin CTA always navigates", () => {
 
     await cta.click();
     await expect(cta).toBeDisabled({ timeout: 2_000 });
-    await expect(sheet.locator('[data-testid="venue-picker-drop-pin-fallback"]')).toBeVisible({ timeout: 5_000 });
+    await expect(sheet.locator('[data-testid="venue-picker-drop-pin-fallback"]')).toBeVisible({
+      timeout: 5_000,
+    });
     await expect(cta).toBeEnabled({ timeout: 5_000 });
     await expect(cta).toHaveText(/drop a pin on the map/i);
 
     const fail = await page
-      .waitForFunction(() => {
-        const events = ((window as any).__events ?? []) as Array<{ name: string; props: Record<string, any> }>;
-        return events.find((e) => e.name === "venues.drop_pin_navigation_failed") ?? null;
-      }, null, { timeout: 5_000 })
-      .then((handle) => handle.jsonValue() as Promise<{ name: string; props: Record<string, any> }>);
+      .waitForFunction(
+        () => {
+          const events = ((window as any).__events ?? []) as Array<{
+            name: string;
+            props: Record<string, any>;
+          }>;
+          return events.find((e) => e.name === "venues.drop_pin_navigation_failed") ?? null;
+        },
+        null,
+        { timeout: 5_000 },
+      )
+      .then(
+        (handle) => handle.jsonValue() as Promise<{ name: string; props: Record<string, any> }>,
+      );
     expect(fail.props).toEqual(
       expect.objectContaining({
         target_route: "/sessions/new/pin",

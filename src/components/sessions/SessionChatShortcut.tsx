@@ -1,13 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { MessageCircle } from "lucide-react";
 
-export function SessionChatShortcut({
-  sessionId,
-  unread,
-}: {
-  sessionId: string;
-  unread?: number;
-}) {
+export function SessionChatShortcut({ sessionId, unread }: { sessionId: string; unread?: number }) {
   return (
     <Link
       to="/sessions/$sessionId/chat"

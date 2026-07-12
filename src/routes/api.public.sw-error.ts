@@ -50,9 +50,7 @@ export const Route = createFileRoute("/api/public/sw-error")({
         if (!parsed.success) return new Response("Bad request", { status: 400 });
 
         try {
-          const { supabaseAdmin } = await import(
-            "@/integrations/supabase/client.server"
-          );
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           await supabaseAdmin.rpc("report_client_error", {
             _source: "firebase-sw",
             _message: parsed.data.message.slice(0, 2000),

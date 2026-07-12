@@ -64,9 +64,8 @@ export function ResetAllSettings() {
         <AlertDialogHeader>
           <AlertDialogTitle>Reset every preference?</AlertDialogTitle>
           <AlertDialogDescription>
-            Theme, language, region, motion, haptics, notifications, Barakah,
-            and privacy choices will return to ILWIR defaults. Your account,
-            data, and legal consent stay intact.
+            Theme, language, region, motion, haptics, notifications, Barakah, and privacy choices
+            will return to ILWIR defaults. Your account, data, and legal consent stay intact.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -40,7 +40,12 @@ vi.mock("sonner", () => ({
 const channelHandlers: { cb: ((payload: any) => void) | null } = { cb: null };
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, channel: (_n: string) => ({
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+    channel: (_n: string) => ({
       on: (_e: string, _filter: any, cb: (p: any) => void) => {
         channelHandlers.cb = cb;
         return { subscribe: () => ({ unsubscribe: () => {} }) };
@@ -52,10 +57,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 // Minimal QueryClientProvider stand-in so the component's useQuery + the
 // invalidateQueries call from the realtime handler trigger a refetch.
-import {
-  QueryClient,
-  QueryClientProvider,
-} from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SessionAccessRequestsSection } from "@/components/sessions/SessionAccessRequestsSection";
 
 function renderWithClient(ui: React.ReactElement) {
@@ -64,9 +66,7 @@ function renderWithClient(ui: React.ReactElement) {
   });
   return {
     client,
-    ...render(
-      <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
-    ),
+    ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>),
   };
 }
 

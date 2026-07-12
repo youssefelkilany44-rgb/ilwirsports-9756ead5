@@ -35,7 +35,9 @@ function ReputationVisibilityPage() {
       if (cancelled) return;
       setValue((data as any)?.reputation_public ?? true);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [uid]);
 
   async function choose(next: boolean) {
@@ -61,7 +63,9 @@ function ReputationVisibilityPage() {
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <BackButton fallbackTo="/profile" />
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Privacy</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+            Privacy
+          </p>
           <h1 className="font-display text-2xl font-bold text-pearl">Reputation radar</h1>
         </div>
       </header>

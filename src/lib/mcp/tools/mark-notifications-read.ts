@@ -8,7 +8,8 @@ function bucketFor(type: string): Bucket {
   const t = (type ?? "").toLowerCase();
   if (t.startsWith("session") || t === "plan_reminder" || t === "weather_alert") return "sessions";
   if (t.startsWith("club") || t.includes("membership")) return "clubs";
-  if (t === "discount" || t.includes("reward") || t.includes("xp") || t.includes("boost")) return "rewards";
+  if (t === "discount" || t.includes("reward") || t.includes("xp") || t.includes("boost"))
+    return "rewards";
   if (t.startsWith("payment") || t.includes("order")) return "payments_orders";
   return "other";
 }
@@ -36,9 +37,11 @@ export default defineTool({
   },
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
-    if (!ctx.isAuthenticated()) return errorResult("Please sign in to ILWIR first.", "unauthenticated");
+    if (!ctx.isAuthenticated())
+      return errorResult("Please sign in to ILWIR first.", "unauthenticated");
     const parsed = InputSchema.safeParse(input ?? {});
-    if (!parsed.success) return errorResult(parsed.error.issues[0]?.message ?? "Invalid input.", "invalid_input");
+    if (!parsed.success)
+      return errorResult(parsed.error.issues[0]?.message ?? "Invalid input.", "invalid_input");
 
     const sb = supabaseForUser(ctx);
     const now = new Date().toISOString();
@@ -50,11 +53,14 @@ export default defineTool({
         .select("id, type")
         .is("read_at", null)
         .limit(500);
-      if (readErr) return errorResult("Could not load unread notifications.", "notifications_read_failed");
+      if (readErr)
+        return errorResult("Could not load unread notifications.", "notifications_read_failed");
       targetIds =
         parsed.data.bucket === "all"
           ? (unread ?? []).map((n: any) => n.id)
-          : (unread ?? []).filter((n: any) => bucketFor(n.type) === parsed.data.bucket).map((n: any) => n.id);
+          : (unread ?? [])
+              .filter((n: any) => bucketFor(n.type) === parsed.data.bucket)
+              .map((n: any) => n.id);
     }
 
     let marked = 0;
@@ -65,7 +71,8 @@ export default defineTool({
         .in("id", targetIds)
         .is("read_at", null)
         .select("id");
-      if (upErr) return errorResult(`Could not mark read: ${upErr.message}`, "notifications_update_failed");
+      if (upErr)
+        return errorResult(`Could not mark read: ${upErr.message}`, "notifications_update_failed");
       marked = updated?.length ?? 0;
     }
 

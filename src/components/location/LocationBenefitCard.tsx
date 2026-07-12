@@ -154,8 +154,8 @@ export function LocationBenefitCard({
               : "Discover sessions instantly near you"}
           </p>
           <p className="mt-1 text-[11px] leading-snug text-mist">
-            We use your location only to surface live sessions, venues, and
-            brothers close to you — never tracked in the background.
+            We use your location only to surface live sessions, venues, and brothers close to you —
+            never tracked in the background.
           </p>
           <div className="mt-3 flex items-center gap-2">
             <button

@@ -53,9 +53,7 @@ export function AdminTabGuide({
         <Info className="h-4 w-4 shrink-0 text-emerald-300" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold tracking-tight text-emerald-50">{title}</p>
-          {!open && (
-            <p className="mt-0.5 line-clamp-1 text-xs text-emerald-200/60">{summary}</p>
-          )}
+          {!open && <p className="mt-0.5 line-clamp-1 text-xs text-emerald-200/60">{summary}</p>}
         </div>
         <ChevronDown
           className={cn(

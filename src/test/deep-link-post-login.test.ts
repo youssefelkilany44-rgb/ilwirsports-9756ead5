@@ -11,11 +11,7 @@
  *  - Consume is idempotent (the stash is cleared on first replay).
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import {
-  stashDeepLink,
-  peekDeepLink,
-  type DeepLinkIntent,
-} from "@/lib/deferred-deeplink";
+import { stashDeepLink, peekDeepLink, type DeepLinkIntent } from "@/lib/deferred-deeplink";
 import { replayDeferredDeepLink } from "@/lib/auth";
 
 const ORIGIN = "https://app.test";
@@ -53,7 +49,7 @@ describe("post-login deep-link replay (no freeze, no hard-reload race)", () => {
     const result = replayDeferredDeepLink();
 
     expect(result).toBe("replayed");
-    expect((window.location.assign as ReturnType<typeof vi.fn>)).toHaveBeenCalledWith(intent.href);
+    expect(window.location.assign as ReturnType<typeof vi.fn>).toHaveBeenCalledWith(intent.href);
     // Stash was consumed — second call is a no-op so we don't re-navigate.
     expect(peekDeepLink()).toBeNull();
     const second = replayDeferredDeepLink();
@@ -69,7 +65,7 @@ describe("post-login deep-link replay (no freeze, no hard-reload race)", () => {
       const result = replayDeferredDeepLink();
 
       expect(result).toBe("skipped-non-auth-page");
-      expect((window.location.assign as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
+      expect(window.location.assign as ReturnType<typeof vi.fn>).not.toHaveBeenCalled();
       // Intent stays parked so login.tsx (or the next /auth/* hop) can still
       // consume it via its own redirect param.
       expect(peekDeepLink()).not.toBeNull();
@@ -81,7 +77,7 @@ describe("post-login deep-link replay (no freeze, no hard-reload race)", () => {
     setLocation("/auth/callback", "?next=x");
 
     expect(replayDeferredDeepLink()).toBe("skipped-same-href");
-    expect((window.location.assign as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
+    expect(window.location.assign as ReturnType<typeof vi.fn>).not.toHaveBeenCalled();
   });
 
   /**
@@ -113,7 +109,7 @@ describe("post-login deep-link replay (no freeze, no hard-reload race)", () => {
       // after consume, or "non-auth page" guard) is safe — the critical
       // invariant is that we did NOT call location.assign.
       expect(result).toMatch(/^skipped-/);
-      expect((window.location.assign as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
+      expect(window.location.assign as ReturnType<typeof vi.fn>).not.toHaveBeenCalled();
     },
   );
 });

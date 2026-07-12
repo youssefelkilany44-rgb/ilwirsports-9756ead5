@@ -28,7 +28,9 @@ for (const { from } of CASES) {
       await page.locator('link[rel="canonical"]').first().getAttribute("href")
     )?.replace(/\/$/, "");
 
-    expect(canonical, `${from} → ${finalUrl}: canonical must be self-referencing to final URL`)
-      .toBe(finalUrl);
+    expect(
+      canonical,
+      `${from} → ${finalUrl}: canonical must be self-referencing to final URL`,
+    ).toBe(finalUrl);
   });
 }

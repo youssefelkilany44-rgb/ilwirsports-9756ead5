@@ -28,7 +28,11 @@ import { Shimmer } from "@/components/ui/Shimmer";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
   head: () => ({ meta: [{ title: "Tournament — ILWIR" }] }),
-  component: () => (<FeatureGate feature="tournaments"><TournamentDetail /></FeatureGate>),
+  component: () => (
+    <FeatureGate feature="tournaments">
+      <TournamentDetail />
+    </FeatureGate>
+  ),
 });
 
 type Tab = "overview" | "teams" | "bracket" | "standings" | "leaderboard";
@@ -42,14 +46,18 @@ function TournamentDetail() {
   const [busy, setBusy] = useState(false);
   const [registeredName, setRegisteredName] = useState<string | null>(null);
 
-
   const reg = useServerFn(registerTeam);
   const withdraw = useServerFn(withdrawTeam);
   const generate = useServerFn(generateBracket);
   const fetchLeaderboard = useServerFn(getLeaderboard);
   const cancelReg = useServerFn(cancelTournamentRegistration);
 
-  const { data: tournament, isLoading: loadingTournament, isError: tournamentError, refetch: refetchTournament } = useQuery({
+  const {
+    data: tournament,
+    isLoading: loadingTournament,
+    isError: tournamentError,
+    refetch: refetchTournament,
+  } = useQuery({
     queryKey: ["t", tournamentId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -98,17 +106,20 @@ function TournamentDetail() {
 
   // realtime
   useEffect(() => {
-    const ch = supabase
-      .channel(`t-${tournamentId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "tournament_matches", filter: `tournament_id=eq.${tournamentId}` },
-        () => {
-          qc.invalidateQueries({ queryKey: ["t-matches", tournamentId] });
-          qc.invalidateQueries({ queryKey: ["t-leaderboard", tournamentId] });
-          qc.invalidateQueries({ queryKey: ["t", tournamentId] });
-        },
-      );
+    const ch = supabase.channel(`t-${tournamentId}`).on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "tournament_matches",
+        filter: `tournament_id=eq.${tournamentId}`,
+      },
+      () => {
+        qc.invalidateQueries({ queryKey: ["t-matches", tournamentId] });
+        qc.invalidateQueries({ queryKey: ["t-leaderboard", tournamentId] });
+        qc.invalidateQueries({ queryKey: ["t", tournamentId] });
+      },
+    );
     safeSubscribe(ch);
     return () => {
       safeRemoveChannel(ch);
@@ -153,9 +164,15 @@ function TournamentDetail() {
   if (loadingTournament) {
     return (
       <div className="min-h-screen px-5 pt-6 space-y-4">
-        <div className="relative h-40 w-full overflow-hidden rounded-3xl border border-border bg-card/60"><Shimmer /></div>
-        <div className="relative h-20 w-full overflow-hidden rounded-2xl border border-border bg-card/60"><Shimmer /></div>
-        <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-border bg-card/60"><Shimmer /></div>
+        <div className="relative h-40 w-full overflow-hidden rounded-3xl border border-border bg-card/60">
+          <Shimmer />
+        </div>
+        <div className="relative h-20 w-full overflow-hidden rounded-2xl border border-border bg-card/60">
+          <Shimmer />
+        </div>
+        <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-border bg-card/60">
+          <Shimmer />
+        </div>
       </div>
     );
   }
@@ -185,7 +202,10 @@ function TournamentDetail() {
           title="Tournament not found"
           description="It may have ended or been removed."
           action={
-            <Link to="/compete" className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold">
+            <Link
+              to="/compete"
+              className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+            >
               Back to compete
             </Link>
           }
@@ -193,7 +213,6 @@ function TournamentDetail() {
       </div>
     );
   }
-
 
   const tabs: Tab[] =
     tournament.format === "round_robin"
@@ -249,11 +268,23 @@ function TournamentDetail() {
               </p>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <Stat icon={<Users className="size-4" />} label="Teams" value={`${teams?.length ?? 0}/${tournament.max_teams}`} />
-              <Stat icon={<Trophy className="size-4" />} label="Fee" value={tournament.fee_cents ? `RM ${(tournament.fee_cents / 100).toFixed(2)}` : "Free"} />
+              <Stat
+                icon={<Users className="size-4" />}
+                label="Teams"
+                value={`${teams?.length ?? 0}/${tournament.max_teams}`}
+              />
+              <Stat
+                icon={<Trophy className="size-4" />}
+                label="Fee"
+                value={
+                  tournament.fee_cents ? `RM ${(tournament.fee_cents / 100).toFixed(2)}` : "Free"
+                }
+              />
             </div>
             {tournament.fee_cents ? (
-              <div className="-mt-2"><MemberFeeDiscount feeCents={tournament.fee_cents} /></div>
+              <div className="-mt-2">
+                <MemberFeeDiscount feeCents={tournament.fee_cents} />
+              </div>
             ) : null}
             {isHost && tournament.status === "open" && (teams?.length ?? 0) >= 2 && (
               <button
@@ -276,7 +307,8 @@ function TournamentDetail() {
                 params={{ tournamentId }}
                 className="block rounded-2xl border border-primary/40 bg-primary/10 p-4 text-center text-sm font-semibold text-primary"
               >
-                Register your team{tournament.fee_cents ? ` · RM ${(tournament.fee_cents / 100).toFixed(2)}` : ""}
+                Register your team
+                {tournament.fee_cents ? ` · RM ${(tournament.fee_cents / 100).toFixed(2)}` : ""}
               </Link>
             )}
             {isHost && (
@@ -353,9 +385,7 @@ function TournamentDetail() {
               />
             )}
             <div className="mt-6 space-y-2">
-              <div className="text-xs uppercase tracking-wider text-muted-foreground">
-                Fixtures
-              </div>
+              <div className="text-xs uppercase tracking-wider text-muted-foreground">Fixtures</div>
               {(matches ?? []).map((m) => (
                 <Link
                   key={m.id}
@@ -376,23 +406,13 @@ function TournamentDetail() {
           </div>
         )}
 
-        {tab === "leaderboard" && (
-          <LeaderboardList mvps={leaderboard ?? []} />
-        )}
+        {tab === "leaderboard" && <LeaderboardList mvps={leaderboard ?? []} />}
       </div>
     </div>
   );
 }
 
-function Stat({
-  icon,
-  label,
-  value,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-}) {
+function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="rounded-xl border border-border bg-card/60 p-3">
       <div className="text-xs uppercase tracking-wider text-muted-foreground inline-flex items-center gap-1.5">
@@ -415,8 +435,7 @@ function CancelRegistrationButton({
   run: (args: { data: { team_id: string; reason?: string } }) => Promise<any>;
 }) {
   const [busy, setBusy] = useState(false);
-  const hoursUntil =
-    startsAt ? (new Date(startsAt).getTime() - Date.now()) / 3_600_000 : Infinity;
+  const hoursUntil = startsAt ? (new Date(startsAt).getTime() - Date.now()) / 3_600_000 : Infinity;
   const withinWindow = hoursUntil >= 48;
   const tooltip = withinWindow
     ? "Cancel & request refund"
@@ -444,4 +463,3 @@ function CancelRegistrationButton({
     </button>
   );
 }
-

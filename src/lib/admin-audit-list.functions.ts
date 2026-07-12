@@ -109,7 +109,9 @@ export const listRecentAdminActivity = createServerFn({ method: "GET" })
     if (!isAdmin) return { rows: [] };
     const { data: rows } = await supabase
       .from("admin_audit_log")
-      .select("id,created_at,actor_id,actor_email,action,target_table,target_id,resource_type,resource_id")
+      .select(
+        "id,created_at,actor_id,actor_email,action,target_table,target_id,resource_type,resource_id",
+      )
       .order("created_at", { ascending: false })
       .limit(5);
     const actorIds = Array.from(new Set((rows ?? []).map((r: any) => r.actor_id).filter(Boolean)));

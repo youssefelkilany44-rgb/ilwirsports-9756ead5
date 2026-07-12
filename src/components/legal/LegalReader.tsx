@@ -114,16 +114,12 @@ export function LegalReader({
       />
 
       {/* Progress bar */}
-      <div
-        aria-hidden
-        className="fixed inset-x-0 top-0 z-50 h-[2px] bg-transparent"
-      >
+      <div aria-hidden className="fixed inset-x-0 top-0 z-50 h-[2px] bg-transparent">
         <div
           className="h-full transition-[width] duration-150"
           style={{
             width: `${progress}%`,
-            background:
-              "linear-gradient(90deg, oklch(0.42 0.12 160), oklch(0.78 0.15 92))",
+            background: "linear-gradient(90deg, oklch(0.42 0.12 160), oklch(0.78 0.15 92))",
             boxShadow: "0 0 12px oklch(0.78 0.15 92 / 0.6)",
           }}
         />
@@ -141,9 +137,7 @@ export function LegalReader({
 
           <div className="mt-5 flex items-center gap-2 text-emerald-glow">
             <Sparkles className="h-3.5 w-3.5" />
-            <p className="text-[10px] font-bold uppercase tracking-[0.35em]">
-              {eyebrow}
-            </p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.35em]">{eyebrow}</p>
           </div>
 
           <h1 className="mt-3 font-display text-4xl font-bold leading-tight text-pearl sm:text-5xl">
@@ -156,8 +150,7 @@ export function LegalReader({
             <span>Updated {updated}</span>
             <span aria-hidden>·</span>
             <span className="inline-flex items-center gap-1.5">
-              <Clock className="h-3 w-3" />
-              ~{minutes} min read
+              <Clock className="h-3 w-3" />~{minutes} min read
             </span>
           </div>
 
@@ -194,9 +187,7 @@ export function LegalReader({
                     {s.title}
                   </h2>
                 </div>
-                <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-mist">
-                  {s.body}
-                </div>
+                <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-mist">{s.body}</div>
               </section>
             ))}
           </div>
@@ -206,9 +197,7 @@ export function LegalReader({
             <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-gold">
               Operated by
             </p>
-            <p className="mt-2 font-display text-lg font-bold text-pearl">
-              {COMPANY.legalName}
-            </p>
+            <p className="mt-2 font-display text-lg font-bold text-pearl">{COMPANY.legalName}</p>
             <p className="mt-1 text-xs text-mist">{COMPANY.ownership}</p>
             <p className="mt-4 text-[10px] uppercase tracking-[0.3em] text-mist">
               Official Sponsors · {COMPANY.sponsors.join(" · ")}

@@ -42,10 +42,7 @@ export function AvatarTier({
   const isAurora = theme.sheen === "aurora";
 
   return (
-    <div
-      className="relative inline-block shrink-0"
-      style={{ width: outer, height: outer }}
-    >
+    <div className="relative inline-block shrink-0" style={{ width: outer, height: outer }}>
       {isAurora && (
         <div
           aria-hidden
@@ -56,7 +53,11 @@ export function AvatarTier({
       <div
         aria-hidden
         className={`absolute inset-0 rounded-full ${ringSpin ? "tier-ring-spin motion-reduce:[animation:none]" : ""}`}
-        style={{ background: theme.ringGradient, boxShadow: theme.sheen !== "none" ? `0 0 14px -2px ${theme.glow}` : undefined, opacity: isAurora ? 0.95 : 1 }}
+        style={{
+          background: theme.ringGradient,
+          boxShadow: theme.sheen !== "none" ? `0 0 14px -2px ${theme.glow}` : undefined,
+          opacity: isAurora ? 0.95 : 1,
+        }}
       />
       {sheen && (
         <div
@@ -73,10 +74,7 @@ export function AvatarTier({
           />
         </div>
       )}
-      <div
-        className="absolute rounded-full bg-background"
-        style={{ inset: ringWidth }}
-      >
+      <div className="absolute rounded-full bg-background" style={{ inset: ringWidth }}>
         <PlayerAvatar
           userId={userId}
           avatarUrl={avatarUrl}
@@ -121,7 +119,5 @@ export function AvatarTier({
 
 /** Normalize any unknown string into a safe DisplayTier. */
 export function asDisplayTier(value: unknown): DisplayTier {
-  return value === "plus" || value === "pro" || value === "elite"
-    ? value
-    : "free";
+  return value === "plus" || value === "pro" || value === "elite" ? value : "free";
 }

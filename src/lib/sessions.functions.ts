@@ -11,7 +11,6 @@ import {
 import { FREE_LIMITS, hasPerk, type MembershipTier } from "@/lib/membership-perks";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
-
 type CallerSupabaseResult =
   | { supabase: any; userId: string }
   | { error: "UNAUTHORIZED" | "CONFIGURATION_ERROR"; message: string };
@@ -42,12 +41,22 @@ async function getCallerSupabase(
     });
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user?.id) {
-      console.warn(JSON.stringify({ fn, level: "warn", msg: "invalid auth", input, error: error?.message }));
+      console.warn(
+        JSON.stringify({ fn, level: "warn", msg: "invalid auth", input, error: error?.message }),
+      );
       return { error: "UNAUTHORIZED", message: "Sign in required" };
     }
     return { supabase, userId: data.user.id };
   } catch (err: any) {
-    console.error(JSON.stringify({ fn, level: "error", msg: "auth setup failed", input, error: err?.message ?? String(err) }));
+    console.error(
+      JSON.stringify({
+        fn,
+        level: "error",
+        msg: "auth setup failed",
+        input,
+        error: err?.message ?? String(err),
+      }),
+    );
     return { error: "UNAUTHORIZED", message: "Sign in required" };
   }
 }
@@ -85,12 +94,12 @@ const SessionInput = z.object({
   // registry inside the handler so callers can't sneak in arbitrary keys.
   sport_settings: z
     .record(
-      z.string().min(1).max(48).regex(/^[a-z0-9_]+$/i),
-      z.union([
-        z.string().max(48),
-        z.boolean(),
-        z.array(z.string().max(48)).max(16),
-      ]),
+      z
+        .string()
+        .min(1)
+        .max(48)
+        .regex(/^[a-z0-9_]+$/i),
+      z.union([z.string().max(48), z.boolean(), z.array(z.string().max(48)).max(16)]),
     )
     .optional()
     .nullable(),
@@ -116,9 +125,7 @@ export const createSession = createServerFn({ method: "POST" })
     // never persist a known-bad state (e.g. Cricket T10 + leather ball).
     const settingsErrors = validateSportSettings(sportName, data.sport_settings);
     if (Object.keys(settingsErrors).length) {
-      throw new Error(
-        "Invalid sport settings: " + Object.values(settingsErrors).join("; "),
-      );
+      throw new Error("Invalid sport settings: " + Object.values(settingsErrors).join("; "));
     }
     // Backfill defaults when the caller didn't send anything — guarantees the
     // panel & downstream cards always have a meaningful starting point.
@@ -212,10 +219,12 @@ export const createSession = createServerFn({ method: "POST" })
         message: welcomeErr.message,
       });
     }
-    const { error: readErr } = await supabase.from("session_chat_reads").upsert(
-      { session_id: row.id, user_id: userId, last_read_at: new Date().toISOString() },
-      { onConflict: "session_id,user_id" },
-    );
+    const { error: readErr } = await supabase
+      .from("session_chat_reads")
+      .upsert(
+        { session_id: row.id, user_id: userId, last_read_at: new Date().toISOString() },
+        { onConflict: "session_id,user_id" },
+      );
     if (readErr) {
       console.warn("[createSession] non-critical chat read seed failed", {
         code: (readErr as any).code,
@@ -234,9 +243,7 @@ export const createSession = createServerFn({ method: "POST" })
  */
 export const getSessionJoinedCount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { sessionId: string }) =>
-    z.object({ sessionId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { sessionId: string }) => z.object({ sessionId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
     const { count, error } = await supabase
@@ -263,10 +270,9 @@ export const cancelSession = createServerFn({ method: "POST" })
 
     // Atomic: host check + status flip + session_change_log insert in one txn.
     // If audit insert fails inside the RPC, the status flip is rolled back.
-    const { data: rpcRes, error: rpcErr } = await supabase.rpc(
-      "cancel_session_with_audit",
-      { _session_id: data.id },
-    );
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc("cancel_session_with_audit", {
+      _session_id: data.id,
+    });
     if (rpcErr) {
       const msg = rpcErr.message ?? "Cancel failed";
       const e: any = new Error(msg);
@@ -310,7 +316,6 @@ export const cancelSession = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-
 /**
  * Mark the caller as left and auto-promote the next person
  * on the waitlist atomically. This replaces the previous client pattern of
@@ -322,9 +327,7 @@ export const cancelSession = createServerFn({ method: "POST" })
  */
 export const cancelParticipation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { sessionId: string }) =>
-    z.object({ sessionId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { sessionId: string }) => z.object({ sessionId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -411,7 +414,17 @@ export const joinSession = createServerFn({ method: "POST" })
       _session_id: data.id,
     });
     if (error) {
-      console.error(JSON.stringify({ fn: "joinSession", level: "error", msg: "rpc failed", sessionId: data.id, userId, code: (error as any).code, message: error.message }));
+      console.error(
+        JSON.stringify({
+          fn: "joinSession",
+          level: "error",
+          msg: "rpc failed",
+          sessionId: data.id,
+          userId,
+          code: (error as any).code,
+          message: error.message,
+        }),
+      );
       return { status: null, error: "JOIN_FAILED", message: error.message };
     }
     // Notify host
@@ -567,10 +580,10 @@ export const checkInWithQr = createServerFn({ method: "POST" })
     // PART 5A: attendance flip + audit row happen atomically in a single
     // SECURITY DEFINER RPC. See migration 20260703-153851. If the audit
     // insert fails the attendance update rolls back with it.
-    const { data: rpcResult, error: rpcErr } = await supabase.rpc(
-      "checkin_with_qr_self",
-      { _session_id: data.id, _token: data.token },
-    );
+    const { data: rpcResult, error: rpcErr } = await supabase.rpc("checkin_with_qr_self", {
+      _session_id: data.id,
+      _token: data.token,
+    });
     if (rpcErr) {
       // Translate PL/pgSQL RAISE codes into user-facing messages.
       const raw = String(rpcErr.message || "");
@@ -595,11 +608,7 @@ export const checkInWithQr = createServerFn({ method: "POST" })
           .single();
         let weatherTone: string | null = null;
         const venueType: string | null = (sess as any)?.venue_type ?? null;
-        if (
-          venueType === "outdoor" &&
-          (sess as any)?.lat != null &&
-          (sess as any)?.lng != null
-        ) {
+        if (venueType === "outdoor" && (sess as any)?.lat != null && (sess as any)?.lng != null) {
           const { fetchVenueForecast } = await import("@/lib/weather");
           const ac = new AbortController();
           const to = setTimeout(() => ac.abort(), 2000);
@@ -656,9 +665,6 @@ export const checkInWithQr = createServerFn({ method: "POST" })
     return { ok: true, changed };
   });
 
-
-
-
 const finiteNumber = z
   .number()
   .optional()
@@ -699,7 +705,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
     // "Error: [object Response]" and surfaces as a blank-screen runtime error).
     const log = (level: "info" | "warn" | "error", msg: string, extra?: any) => {
       const line = { fn: "listNearbySessions", level, msg, ...(extra ?? {}) };
-      // eslint-disable-next-line no-console
+
       (level === "error" ? console.error : console.log)(JSON.stringify(line));
     };
 
@@ -750,14 +756,19 @@ export const listNearbySessions = createServerFn({ method: "POST" })
 
       const now = new Date();
       if (data.when === "today") {
-        const end = new Date(now); end.setHours(23, 59, 59, 999);
+        const end = new Date(now);
+        end.setHours(23, 59, 59, 999);
         q = q.lte("start_at", end.toISOString());
       } else if (data.when === "tomorrow") {
-        const t = new Date(now); t.setDate(t.getDate() + 1); t.setHours(0, 0, 0, 0);
-        const e = new Date(t); e.setHours(23, 59, 59, 999);
+        const t = new Date(now);
+        t.setDate(t.getDate() + 1);
+        t.setHours(0, 0, 0, 0);
+        const e = new Date(t);
+        e.setHours(23, 59, 59, 999);
         q = q.gte("start_at", t.toISOString()).lte("start_at", e.toISOString());
       } else if (data.when === "week") {
-        const e = new Date(now); e.setDate(e.getDate() + 7);
+        const e = new Date(now);
+        e.setDate(e.getDate() + 7);
         q = q.lte("start_at", e.toISOString());
       }
 
@@ -773,9 +784,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       }
 
       const ids = (rows ?? []).map((r: any) => r.id);
-      const hostIds = Array.from(
-        new Set((rows ?? []).map((r: any) => r.host_id).filter(Boolean)),
-      );
+      const hostIds = Array.from(new Set((rows ?? []).map((r: any) => r.host_id).filter(Boolean)));
       const venueIds = Array.from(
         new Set((rows ?? []).map((r: any) => r.venue_id).filter(Boolean)),
       ) as string[];
@@ -810,7 +819,10 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       for (const p of (partsRes as any).data ?? []) {
         countMap[p.session_id] = (countMap[p.session_id] ?? 0) + 1;
       }
-      const hostMap: Record<string, { name: string | null; avatar: string | null; tier: string | null; verified: boolean }> = {};
+      const hostMap: Record<
+        string,
+        { name: string | null; avatar: string | null; tier: string | null; verified: boolean }
+      > = {};
       for (const pr of (profilesRes as any).data ?? []) {
         hostMap[pr.id] = {
           name: pr.display_name ?? pr.username ?? null,
@@ -820,7 +832,10 @@ export const listNearbySessions = createServerFn({ method: "POST" })
         };
       }
 
-      const venueMeta: Record<string, { popularity_score: number; source: "seed" | "host"; featured: boolean; verified: boolean }> = {};
+      const venueMeta: Record<
+        string,
+        { popularity_score: number; source: "seed" | "host"; featured: boolean; verified: boolean }
+      > = {};
       for (const v of (venuesRes as any).data ?? []) {
         venueMeta[v.id] = {
           popularity_score: Number(v.popularity_score ?? 0),
@@ -842,7 +857,11 @@ export const listNearbySessions = createServerFn({ method: "POST" })
         }
         const host = r.host_id ? hostMap[r.host_id] : null;
         let venue_badge: ReturnType<typeof classifyVenueBadge> = null;
-        let venue_social: { session_count: number; favorite_count: number; recent_session_count: number } | null = null;
+        let venue_social: {
+          session_count: number;
+          favorite_count: number;
+          recent_session_count: number;
+        } | null = null;
         if (r.venue_id && venueMeta[r.venue_id]) {
           const meta = venueMeta[r.venue_id];
           const act = activityMap[r.venue_id] ?? {};
@@ -899,7 +918,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const log = (level: "info" | "warn" | "error", msg: string, extra?: any) => {
       const line = { fn: "getSessionDetail", level, msg, session_id: data.id, ...(extra ?? {}) };
-      // eslint-disable-next-line no-console
+
       (level === "error" ? console.error : console.log)(JSON.stringify(line));
     };
 
@@ -909,7 +928,10 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       const SUPABASE_URL = process.env.SUPABASE_URL;
       const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
       if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
-        log("error", "Missing Supabase env", { hasUrl: !!SUPABASE_URL, hasKey: !!SUPABASE_PUBLISHABLE_KEY });
+        log("error", "Missing Supabase env", {
+          hasUrl: !!SUPABASE_URL,
+          hasKey: !!SUPABASE_PUBLISHABLE_KEY,
+        });
         return { session: null, participants: [], host: null, error: "CONFIG_MISSING" };
       }
 
@@ -926,7 +948,12 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         .eq("id", data.id)
         .maybeSingle();
       if (error) {
-        log("error", "session query failed", { code: (error as any).code, message: error.message, details: (error as any).details, hint: (error as any).hint });
+        log("error", "session query failed", {
+          code: (error as any).code,
+          message: error.message,
+          details: (error as any).details,
+          hint: (error as any).hint,
+        });
         return { session: null, participants: [], host: null, error: "QUERY_FAILED" };
       }
       if (!session) return { session: null, participants: [], host: null, error: "NOT_FOUND" };
@@ -937,9 +964,10 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       {
         const s: any = session;
         const joined = s.venues?.city ?? null;
-        const fromAddress = typeof s.venue_address === "string" && s.venue_address.includes(",")
-          ? s.venue_address.split(",").slice(-2, -1)[0]?.trim() || null
-          : null;
+        const fromAddress =
+          typeof s.venue_address === "string" && s.venue_address.includes(",")
+            ? s.venue_address.split(",").slice(-2, -1)[0]?.trim() || null
+            : null;
         s.venue_city = joined || fromAddress || s.venue_name || null;
       }
 
@@ -980,8 +1008,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         try {
           const { uniqueSlugFrom } = await import("@/lib/slug");
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const titleSeed =
-            (session as any).title?.toString().trim() || "session";
+          const titleSeed = (session as any).title?.toString().trim() || "session";
           const exists = async (candidate: string): Promise<boolean> => {
             const { data: hit } = await supabaseAdmin
               .from("sessions")
@@ -1009,31 +1036,44 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         }
       }
 
-
-      const [{ data: parts, error: partsError }, { data: host, error: hostError }] = await Promise.all([
-        supabase
-          .from("session_participants")
-          .select("id, user_id, status, joined_at, rsvp_status, rsvp_eta_min, rsvp_at")
-          .eq("session_id", data.id),
-        supabase
-          .from("profiles")
-          .select("id, display_name, avatar_url, username, is_verified, display_tier")
-          .eq("id", session.host_id)
-          .maybeSingle(),
-      ]);
-      if (partsError) log("warn", "participants query failed", { code: (partsError as any).code, message: partsError.message });
-      if (hostError) log("warn", "host query failed", { code: (hostError as any).code, message: hostError.message });
+      const [{ data: parts, error: partsError }, { data: host, error: hostError }] =
+        await Promise.all([
+          supabase
+            .from("session_participants")
+            .select("id, user_id, status, joined_at, rsvp_status, rsvp_eta_min, rsvp_at")
+            .eq("session_id", data.id),
+          supabase
+            .from("profiles")
+            .select("id, display_name, avatar_url, username, is_verified, display_tier")
+            .eq("id", session.host_id)
+            .maybeSingle(),
+        ]);
+      if (partsError)
+        log("warn", "participants query failed", {
+          code: (partsError as any).code,
+          message: partsError.message,
+        });
+      if (hostError)
+        log("warn", "host query failed", {
+          code: (hostError as any).code,
+          message: hostError.message,
+        });
 
       let participants: any[] = partsError ? [] : (parts ?? []);
       if (participants.length > 0) {
-        const userIds = Array.from(new Set(participants.map((p: any) => p.user_id).filter(Boolean)));
+        const userIds = Array.from(
+          new Set(participants.map((p: any) => p.user_id).filter(Boolean)),
+        );
         if (userIds.length > 0) {
           const { data: profs, error: profsError } = await supabase
             .from("profiles")
             .select("id, display_name, avatar_url, username, is_verified, display_tier")
             .in("id", userIds);
           if (profsError) {
-            log("warn", "profiles lookup failed", { code: (profsError as any).code, message: profsError.message });
+            log("warn", "profiles lookup failed", {
+              code: (profsError as any).code,
+              message: profsError.message,
+            });
           } else {
             const byId = new Map((profs ?? []).map((p: any) => [p.id, p]));
             participants = participants.map((p: any) => ({
@@ -1046,14 +1086,20 @@ export const getSessionDetail = createServerFn({ method: "POST" })
 
       // Attach venue_badge so the detail page can show the reputation chip.
       let venue_badge: import("@/lib/venues-utils").VenueBadgeKind = null;
-      let venue_social: { session_count: number; favorite_count: number; recent_session_count: number } | null = null;
+      let venue_social: {
+        session_count: number;
+        favorite_count: number;
+        recent_session_count: number;
+      } | null = null;
       try {
         const { attachVenueBadges } = await import("@/lib/venue-badge.server");
         const [withBadge] = await attachVenueBadges(supabase, [session as any]);
         venue_badge = withBadge?.venue_badge ?? null;
         venue_social = (withBadge as any)?.venue_social ?? null;
       } catch (badgeErr: any) {
-        log("warn", "venue badge attach failed", { message: badgeErr?.message ?? String(badgeErr) });
+        log("warn", "venue badge attach failed", {
+          message: badgeErr?.message ?? String(badgeErr),
+        });
       }
       // Fair host-count validation: a session is "validated" only after at
       // least one NON-HOST participant has genuinely attended (attendance
@@ -1085,7 +1131,9 @@ export const getSessionDetail = createServerFn({ method: "POST" })
             validation_celebration_seen = !!seenRow;
           }
         } catch (celebErr: any) {
-          log("warn", "celebration seen lookup failed", { message: celebErr?.message ?? String(celebErr) });
+          log("warn", "celebration seen lookup failed", {
+            message: celebErr?.message ?? String(celebErr),
+          });
         }
       }
 
@@ -1177,9 +1225,7 @@ export const listMySessions = createServerFn({ method: "POST" })
     // so cards render the Validated chip consistently.
     const allSessions = [...(hosting ?? []), ...joined] as any[];
     const sessionIds = Array.from(new Set(allSessions.map((s) => s?.id).filter(Boolean)));
-    const hostBySession = new Map<string, string>(
-      allSessions.map((s) => [s.id, s.host_id]),
-    );
+    const hostBySession = new Map<string, string>(allSessions.map((s) => [s.id, s.host_id]));
     const validatedCount = new Map<string, number>();
     if (sessionIds.length > 0) {
       const { data: attended } = await supabase
@@ -1194,7 +1240,7 @@ export const listMySessions = createServerFn({ method: "POST" })
       }
     }
     const withFlags = (s: any) => {
-      const count = s?.status === "cancelled" ? 0 : validatedCount.get(s?.id) ?? 0;
+      const count = s?.status === "cancelled" ? 0 : (validatedCount.get(s?.id) ?? 0);
       return { ...s, validated_attendance_count: count, is_validated_session: count >= 1 };
     };
     return {
@@ -1209,9 +1255,7 @@ function haversine(lat1: number, lng1: number, lat2: number, lng2: number) {
   const dLng = ((lng2 - lng1) * Math.PI) / 180;
   const a =
     Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) ** 2;
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
   return Math.round(2 * R * Math.asin(Math.sqrt(a)) * 10) / 10;
 }
 
@@ -1221,12 +1265,12 @@ const SportSettingsInput = z.object({
   id: z.string().uuid(),
   sport_settings: z
     .record(
-      z.string().min(1).max(48).regex(/^[a-z0-9_]+$/i),
-      z.union([
-        z.string().max(48),
-        z.boolean(),
-        z.array(z.string().max(48)).max(16),
-      ]),
+      z
+        .string()
+        .min(1)
+        .max(48)
+        .regex(/^[a-z0-9_]+$/i),
+      z.union([z.string().max(48), z.boolean(), z.array(z.string().max(48)).max(16)]),
     )
     .default({}),
 });
@@ -1266,9 +1310,7 @@ export const updateSessionSportSettings = createServerFn({ method: "POST" })
 
     const errors = validateSportSettings(sportName, data.sport_settings);
     if (Object.keys(errors).length) {
-      throw new Error(
-        "Invalid sport settings: " + Object.values(errors).join("; "),
-      );
+      throw new Error("Invalid sport settings: " + Object.values(errors).join("; "));
     }
     const cleaned = sanitizeSportSettings(sportName, data.sport_settings);
 
@@ -1305,8 +1347,6 @@ export const updateSessionSportSettings = createServerFn({ method: "POST" })
     return { ok: true, sport_settings: cleaned, changed: true };
   });
 
-
-
 // ===== Privacy & Invite management =====
 
 const PrivacyInput = z.object({
@@ -1341,8 +1381,6 @@ export const updateSessionPrivacy = createServerFn({ method: "POST" })
     return { ok: true, changed: (rpcRes as any)?.changed === true };
   });
 
-
-
 const CreateInviteInput = z.object({
   session_id: z.string().uuid(),
   mode: z.enum(["link", "user"]),
@@ -1357,7 +1395,10 @@ export const createSessionInvite = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     // Authorize: must be host
     const { data: sess } = await supabase
-      .from("sessions").select("host_id, joins_locked, status").eq("id", data.session_id).single();
+      .from("sessions")
+      .select("host_id, joins_locked, status")
+      .eq("id", data.session_id)
+      .single();
     if (!sess || sess.host_id !== userId) throw new Error("Only the host can create invites");
     // Lock/cancel gate — mirrors the invite UI exactly (session-lock-copy).
     if (sess.status === "cancelled") throw new Error(LOCK_REASONS.cancelled.createInvite);
@@ -1380,7 +1421,10 @@ export const createSessionInvite = createServerFn({ method: "POST" })
       row.expires_at = new Date(Date.now() + data.expires_in_days * 86400_000).toISOString();
     }
     const { data: inv, error } = await supabase
-      .from("session_invites").insert(row).select("*").single();
+      .from("session_invites")
+      .insert(row)
+      .select("*")
+      .single();
     if (error) throw new Error(error.message);
     return inv;
   });
@@ -1462,19 +1506,16 @@ export const ensureSessionShareInvite = createServerFn({ method: "POST" })
     crypto.getRandomValues(bytes);
     const token = Buffer.from(bytes).toString("base64url");
     const expiresAt = new Date(Date.now() + 30 * 86400_000).toISOString();
-    const { error } = await supabase
-      .from("session_invites")
-      .insert({
-        session_id: data.session_id,
-        created_by: userId,
-        token,
-        // 30-day rolling TTL — the host can revoke from the invite vault.
-        expires_at: expiresAt,
-      });
+    const { error } = await supabase.from("session_invites").insert({
+      session_id: data.session_id,
+      created_by: userId,
+      token,
+      // 30-day rolling TTL — the host can revoke from the invite vault.
+      expires_at: expiresAt,
+    });
     if (error) throw new Error(error.message);
     return { token, expires_at: expiresAt, rotated: !!data.rotate };
   });
-
 
 /**
  * Access-checked: return the current active link-mode invite TOKEN for a
@@ -1528,7 +1569,9 @@ export const getSessionShareInvite = createServerFn({ method: "POST" })
           _user_id: userId,
         });
         if (hi) hasAccess = true;
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
     if (!hasAccess && sess.club_id) {
       try {
@@ -1537,7 +1580,9 @@ export const getSessionShareInvite = createServerFn({ method: "POST" })
           _user_id: userId,
         });
         if (ic) hasAccess = true;
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
     if (!hasAccess) return { token: null as string | null };
 
@@ -1560,19 +1605,15 @@ export const getSessionShareInvite = createServerFn({ method: "POST" })
     const bytes = new Uint8Array(18);
     crypto.getRandomValues(bytes);
     const token = Buffer.from(bytes).toString("base64url");
-    const { error } = await supabase
-      .from("session_invites")
-      .insert({
-        session_id: data.session_id,
-        created_by: userId,
-        token,
-        expires_at: new Date(Date.now() + 30 * 86400_000).toISOString(),
-      });
+    const { error } = await supabase.from("session_invites").insert({
+      session_id: data.session_id,
+      created_by: userId,
+      token,
+      expires_at: new Date(Date.now() + 30 * 86400_000).toISOString(),
+    });
     if (error) throw new Error(error.message);
     return { token };
   });
-
-
 
 export const listSessionInvites = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -1606,9 +1647,9 @@ export const listSessionInvites = createServerFn({ method: "POST" })
     }
     return (rows ?? []).map((r: any) => ({
       ...r,
-      profiles: r.invited_user_id ? profilesById[r.invited_user_id] ?? null : null,
-      creator: r.created_by ? profilesById[r.created_by] ?? null : null,
-      revoker: r.revoked_by ? profilesById[r.revoked_by] ?? null : null,
+      profiles: r.invited_user_id ? (profilesById[r.invited_user_id] ?? null) : null,
+      creator: r.created_by ? (profilesById[r.created_by] ?? null) : null,
+      revoker: r.revoked_by ? (profilesById[r.revoked_by] ?? null) : null,
     }));
   });
 
@@ -1643,9 +1684,11 @@ export const lookupSessionByToken = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
-    const { data: rows, error } = await supabase.rpc("get_session_by_invite_token", { _token: data.token });
+    const { data: rows, error } = await supabase.rpc("get_session_by_invite_token", {
+      _token: data.token,
+    });
     if (error) throw new Error(error.message);
-    return Array.isArray(rows) ? rows[0] ?? null : rows;
+    return Array.isArray(rows) ? (rows[0] ?? null) : rows;
   });
 
 export const redeemSessionInvite = createServerFn({ method: "POST" })
@@ -1655,7 +1698,9 @@ export const redeemSessionInvite = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
-    const { data: sid, error } = await supabase.rpc("redeem_session_invite", { _token: data.token });
+    const { data: sid, error } = await supabase.rpc("redeem_session_invite", {
+      _token: data.token,
+    });
     if (error) throw new Error(error.message);
     return { session_id: sid as string };
   });
@@ -1705,8 +1750,7 @@ export const requestSessionAccess = createServerFn({ method: "POST" })
       .select("display_name, username")
       .eq("id", userId)
       .maybeSingle();
-    const requesterName =
-      (prof as any)?.display_name ?? (prof as any)?.username ?? "Someone";
+    const requesterName = (prof as any)?.display_name ?? (prof as any)?.username ?? "Someone";
 
     await supabase.rpc("create_notification", {
       _user_id: sess.host_id,
@@ -1738,7 +1782,9 @@ export const getMySessionAccessRequest = createServerFn({ method: "POST" })
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
-    const auth = await getCallerSupabase("getMySessionAccessRequest", { session_id: data.session_id });
+    const auth = await getCallerSupabase("getMySessionAccessRequest", {
+      session_id: data.session_id,
+    });
     if ("error" in auth) return { status: null, error: auth.error, message: auth.message };
     const { supabase, userId } = auth;
     const { data: row, error } = await supabase
@@ -1748,7 +1794,17 @@ export const getMySessionAccessRequest = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .maybeSingle();
     if (error) {
-      console.error(JSON.stringify({ fn: "getMySessionAccessRequest", level: "error", msg: "query failed", sessionId: data.session_id, userId, code: (error as any).code, message: error.message }));
+      console.error(
+        JSON.stringify({
+          fn: "getMySessionAccessRequest",
+          level: "error",
+          msg: "query failed",
+          sessionId: data.session_id,
+          userId,
+          code: (error as any).code,
+          message: error.message,
+        }),
+      );
       return { status: null, error: "QUERY_FAILED", message: error.message };
     }
     return row;
@@ -1776,7 +1832,9 @@ export const listSessionAccessRequests = createServerFn({ method: "GET" })
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
-    const auth = await getCallerSupabase("listSessionAccessRequests", { session_id: data.session_id });
+    const auth = await getCallerSupabase("listSessionAccessRequests", {
+      session_id: data.session_id,
+    });
     if ("error" in auth) return [];
     const { supabase, userId } = auth;
     const { data: sess, error: sessError } = await supabase
@@ -1785,7 +1843,17 @@ export const listSessionAccessRequests = createServerFn({ method: "GET" })
       .eq("id", data.session_id)
       .maybeSingle();
     if (sessError || !sess) {
-      console.error(JSON.stringify({ fn: "listSessionAccessRequests", level: "error", msg: "session lookup failed", sessionId: data.session_id, userId, code: (sessError as any)?.code, message: sessError?.message }));
+      console.error(
+        JSON.stringify({
+          fn: "listSessionAccessRequests",
+          level: "error",
+          msg: "session lookup failed",
+          sessionId: data.session_id,
+          userId,
+          code: (sessError as any)?.code,
+          message: sessError?.message,
+        }),
+      );
       return [];
     }
     if (sess.host_id !== userId) return [];
@@ -1797,7 +1865,17 @@ export const listSessionAccessRequests = createServerFn({ method: "GET" })
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false });
     if (error) {
-      console.error(JSON.stringify({ fn: "listSessionAccessRequests", level: "error", msg: "query failed", sessionId: data.session_id, userId, code: (error as any).code, message: error.message }));
+      console.error(
+        JSON.stringify({
+          fn: "listSessionAccessRequests",
+          level: "error",
+          msg: "query failed",
+          sessionId: data.session_id,
+          userId,
+          code: (error as any).code,
+          message: error.message,
+        }),
+      );
       return [];
     }
     return rows ?? [];
@@ -1825,7 +1903,12 @@ export const getSessionAccessStats = createServerFn({ method: "POST" })
       approved_rate: 0,
       drop_off_rate: 0,
       range_days: data.range_days ?? null,
-      series: [] as Array<{ day: string; approved_rate: number; drop_off_rate: number; total: number }>,
+      series: [] as Array<{
+        day: string;
+        approved_rate: number;
+        drop_off_rate: number;
+        total: number;
+      }>,
     };
     const auth = await getCallerSupabase("getSessionAccessStats", { session_id: data.session_id });
     if ("error" in auth) return empty;
@@ -1857,10 +1940,15 @@ export const getSessionAccessStats = createServerFn({ method: "POST" })
     // Build a daily series across the selected window (default 14 days when "all")
     // so the sparkline always renders ~10-30 buckets even without an explicit range.
     const days = data.range_days && data.range_days > 0 ? data.range_days : 14;
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const buckets = new Map<string, { approved: number; rejected: number; cancelled: number; pending: number }>();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const buckets = new Map<
+      string,
+      { approved: number; rejected: number; cancelled: number; pending: number }
+    >();
     for (let i = days - 1; i >= 0; i -= 1) {
-      const d = new Date(today); d.setDate(d.getDate() - i);
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
       const key = d.toISOString().slice(0, 10);
       buckets.set(key, { approved: 0, rejected: 0, cancelled: 0, pending: 0 });
     }
@@ -1939,8 +2027,7 @@ export const decideAllPendingSessionAccessRequests = createServerFn({ method: "P
       .select("display_name, username")
       .eq("id", userId)
       .maybeSingle();
-    const hostName =
-      (hostProf as any)?.display_name ?? (hostProf as any)?.username ?? "the host";
+    const hostName = (hostProf as any)?.display_name ?? (hostProf as any)?.username ?? "the host";
     const title =
       data.decision === "approved"
         ? `Access approved by ${hostName}`
@@ -1975,7 +2062,6 @@ export const decideAllPendingSessionAccessRequests = createServerFn({ method: "P
     }
     return { ok: true, count };
   });
-
 
 export const decideSessionAccessRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -2025,8 +2111,7 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
       .select("display_name, username")
       .eq("id", userId)
       .maybeSingle();
-    const hostName =
-      (hostProf as any)?.display_name ?? (hostProf as any)?.username ?? "the host";
+    const hostName = (hostProf as any)?.display_name ?? (hostProf as any)?.username ?? "the host";
     const sessTitle = (sess as any)?.title ?? "";
     const decisionTitle =
       data.decision === "approved"
@@ -2058,7 +2143,6 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
     return { ok: true, changed: true };
   });
 
-
 export const listMyAccessRequests = createServerFn({ method: "POST" })
   .inputValidator((d: { limit?: number }) =>
     z.object({ limit: z.number().int().min(1).max(100).default(50) }).parse(d),
@@ -2077,22 +2161,34 @@ export const listMyAccessRequests = createServerFn({ method: "POST" })
         .order("created_at", { ascending: false })
         .limit(data.limit);
       if (error) {
-        console.error(JSON.stringify({ fn: "listMyAccessRequests", level: "error", msg: "query failed", code: (error as any).code, message: error.message }));
+        console.error(
+          JSON.stringify({
+            fn: "listMyAccessRequests",
+            level: "error",
+            msg: "query failed",
+            code: (error as any).code,
+            message: error.message,
+          }),
+        );
         return [];
       }
       return rows ?? [];
     } catch (err: any) {
-      console.error(JSON.stringify({ fn: "listMyAccessRequests", level: "error", msg: "unhandled", message: err?.message ?? String(err) }));
+      console.error(
+        JSON.stringify({
+          fn: "listMyAccessRequests",
+          level: "error",
+          msg: "unhandled",
+          message: err?.message ?? String(err),
+        }),
+      );
       return [];
     }
   });
 
-
 export const listInviteJoins = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { invite_id: string }) =>
-    z.object({ invite_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { invite_id: string }) => z.object({ invite_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
     const { data: rows, error } = await supabase

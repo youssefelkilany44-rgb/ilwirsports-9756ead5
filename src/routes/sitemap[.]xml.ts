@@ -30,7 +30,6 @@ const CHILDREN = [
   "/sitemap-uk.xml",
 ];
 
-
 export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {

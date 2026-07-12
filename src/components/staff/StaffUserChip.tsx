@@ -74,8 +74,7 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
   });
 
   const tierMut = useMutation({
-    mutationFn: () =>
-      callTier({ data: { user_id: userId, tier, cycle: "monthly" } as any }),
+    mutationFn: () => callTier({ data: { user_id: userId, tier, cycle: "monthly" } as any }),
     onSuccess: () => {
       toast.success(`Tier set to ${tier}`);
       setTierOpen(false);
@@ -151,9 +150,7 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>{data.suspended ? "Unsuspend user" : "Suspend user"}</DialogTitle>
-                <DialogDescription>
-                  This will be logged in /admin/audit.
-                </DialogDescription>
+                <DialogDescription>This will be logged in /admin/audit.</DialogDescription>
               </DialogHeader>
               {!data.suspended && (
                 <textarea

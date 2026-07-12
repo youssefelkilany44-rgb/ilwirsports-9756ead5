@@ -47,40 +47,99 @@ const inBox = (lat: number, lng: number, b: Box) =>
 const REGION_METHODS: Array<{ box: Box; method: PrayerMethod; note: string }> = [
   // Singapore first — its box sits inside both the Malaysia-peninsular and
   // Indonesia boxes, so it must match before them.
-  { box: { latMin: 1.15, latMax: 1.47, lngMin: 103.5, lngMax: 104.1 }, method: { id: 11, name: "MUIS Singapore" }, note: "SG" },
+  {
+    box: { latMin: 1.15, latMax: 1.47, lngMin: 103.5, lngMax: 104.1 },
+    method: { id: 11, name: "MUIS Singapore" },
+    note: "SG",
+  },
   // Malaysia (peninsular + east). Method 17 = JAKIM calculation reference.
-  { box: { latMin: 0.8, latMax: 7.5, lngMin: 99, lngMax: 105.5 }, method: { id: 17, name: "JAKIM method" }, note: "MY-peninsular" },
-  { box: { latMin: -0.5, latMax: 8, lngMin: 109, lngMax: 120 }, method: { id: 17, name: "JAKIM method" }, note: "MY-east" },
+  {
+    box: { latMin: 0.8, latMax: 7.5, lngMin: 99, lngMax: 105.5 },
+    method: { id: 17, name: "JAKIM method" },
+    note: "MY-peninsular",
+  },
+  {
+    box: { latMin: -0.5, latMax: 8, lngMin: 109, lngMax: 120 },
+    method: { id: 17, name: "JAKIM method" },
+    note: "MY-east",
+  },
   // Indonesia. Method 20 = Kemenag / Sihat Indonesia.
-  { box: { latMin: -11, latMax: 6, lngMin: 95, lngMax: 141 }, method: { id: 20, name: "Kemenag Indonesia" }, note: "ID" },
+  {
+    box: { latMin: -11, latMax: 6, lngMin: 95, lngMax: 141 },
+    method: { id: 20, name: "Kemenag Indonesia" },
+    note: "ID",
+  },
   // Turkey. Method 13 = Diyanet İşleri Başkanlığı.
-  { box: { latMin: 35.5, latMax: 42.5, lngMin: 25.5, lngMax: 45 }, method: { id: 13, name: "Diyanet method" }, note: "TR" },
+  {
+    box: { latMin: 35.5, latMax: 42.5, lngMin: 25.5, lngMax: 45 },
+    method: { id: 13, name: "Diyanet method" },
+    note: "TR",
+  },
   // Iran. Method 7 = Institute of Geophysics, Tehran.
-  { box: { latMin: 24.5, latMax: 40, lngMin: 43.5, lngMax: 63.5 }, method: { id: 7, name: "Tehran Geophysics" }, note: "IR" },
+  {
+    box: { latMin: 24.5, latMax: 40, lngMin: 43.5, lngMax: 63.5 },
+    method: { id: 7, name: "Tehran Geophysics" },
+    note: "IR",
+  },
   // ── Gulf ordering is LOAD-BEARING ──────────────────────────────────────
   // The small Gulf-state boxes (Kuwait, Qatar, UAE) sit INSIDE the wider
   // Saudi Arabia box. They MUST stay listed before the Saudi entry so the
   // first-match wins for those countries. Do NOT reorder these.
   // Kuwait. Method 9.
-  { box: { latMin: 28.5, latMax: 30.2, lngMin: 46.5, lngMax: 48.5 }, method: { id: 9, name: "Kuwait" }, note: "KW" },
+  {
+    box: { latMin: 28.5, latMax: 30.2, lngMin: 46.5, lngMax: 48.5 },
+    method: { id: 9, name: "Kuwait" },
+    note: "KW",
+  },
   // Qatar. Method 10.
-  { box: { latMin: 24.4, latMax: 26.2, lngMin: 50.7, lngMax: 51.7 }, method: { id: 10, name: "Qatar" }, note: "QA" },
+  {
+    box: { latMin: 24.4, latMax: 26.2, lngMin: 50.7, lngMax: 51.7 },
+    method: { id: 10, name: "Qatar" },
+    note: "QA",
+  },
   // UAE. Method 16 = Dubai (approx).
-  { box: { latMin: 22.6, latMax: 26.1, lngMin: 51.5, lngMax: 56.4 }, method: { id: 16, name: "UAE (Dubai method)" }, note: "AE" },
+  {
+    box: { latMin: 22.6, latMax: 26.1, lngMin: 51.5, lngMax: 56.4 },
+    method: { id: 16, name: "UAE (Dubai method)" },
+    note: "AE",
+  },
   // Saudi Arabia. Method 4 = Umm al-Qura. MUST stay after KW/QA/AE above.
-  { box: { latMin: 16, latMax: 32.5, lngMin: 34.5, lngMax: 55.7 }, method: { id: 4, name: "Umm al-Qura Makkah" }, note: "SA" },
+  {
+    box: { latMin: 16, latMax: 32.5, lngMin: 34.5, lngMax: 55.7 },
+    method: { id: 4, name: "Umm al-Qura Makkah" },
+    note: "SA",
+  },
   // Egypt. Method 5 = Egyptian General Authority of Survey.
-  { box: { latMin: 21.7, latMax: 31.7, lngMin: 24.7, lngMax: 36.9 }, method: { id: 5, name: "Egyptian Survey Authority" }, note: "EG" },
+  {
+    box: { latMin: 21.7, latMax: 31.7, lngMin: 24.7, lngMax: 36.9 },
+    method: { id: 5, name: "Egyptian Survey Authority" },
+    note: "EG",
+  },
   // Morocco. Method 21 = Morocco (Ministry of Habous & Islamic Affairs).
-  { box: { latMin: 27.6, latMax: 35.95, lngMin: -13.2, lngMax: -0.9 }, method: { id: 21, name: "Morocco (Habous)" }, note: "MA" },
+  {
+    box: { latMin: 27.6, latMax: 35.95, lngMin: -13.2, lngMax: -0.9 },
+    method: { id: 21, name: "Morocco (Habous)" },
+    note: "MA",
+  },
   // Pakistan / India / Bangladesh. Method 1 = Karachi.
-  { box: { latMin: 6, latMax: 37.2, lngMin: 60, lngMax: 92.7 }, method: { id: 1, name: "Karachi" }, note: "PK-IN-BD" },
+  {
+    box: { latMin: 6, latMax: 37.2, lngMin: 60, lngMax: 92.7 },
+    method: { id: 1, name: "Karachi" },
+    note: "PK-IN-BD",
+  },
   // North America. Method 2 = ISNA.
-  { box: { latMin: 24, latMax: 72, lngMin: -168, lngMax: -52 }, method: { id: 2, name: "ISNA North America" }, note: "NA" },
+  {
+    box: { latMin: 24, latMax: 72, lngMin: -168, lngMax: -52 },
+    method: { id: 2, name: "ISNA North America" },
+    note: "NA",
+  },
   // Europe / UK. Method 3 (MWL) is the widely-cited default here.
-  { box: { latMin: 34, latMax: 71, lngMin: -11, lngMax: 25.5 }, method: { id: 3, name: "Muslim World League" }, note: "EU" },
+  {
+    box: { latMin: 34, latMax: 71, lngMin: -11, lngMax: 25.5 },
+    method: { id: 3, name: "Muslim World League" },
+    note: "EU",
+  },
 ];
-
 
 /**
  * Deterministic method selection from coordinates alone. Global default is
@@ -143,78 +202,143 @@ type ZoneEntry = { code: string; name: string; lat: number; lng: number };
 
 const JAKIM_ZONES: ZoneEntry[] = [
   // ── Johor (JHR01–04) ────────────────────────────────────────────────
-  { code: "JHR01", name: "Pulau Aur, Pulau Pemanggil",                                   lat: 2.4667, lng: 104.5167 },
-  { code: "JHR02", name: "Johor Bahru, Kota Tinggi, Kulai",                               lat: 1.7500, lng: 103.7500 },
-  { code: "JHR03", name: "Kluang, Pontian",                                               lat: 2.0290, lng: 103.3186 },
-  { code: "JHR04", name: "Batu Pahat, Muar, Segamat, Gemas Johor, Tangkak",              lat: 2.0400, lng: 102.5700 },
+  { code: "JHR01", name: "Pulau Aur, Pulau Pemanggil", lat: 2.4667, lng: 104.5167 },
+  { code: "JHR02", name: "Johor Bahru, Kota Tinggi, Kulai", lat: 1.75, lng: 103.75 },
+  { code: "JHR03", name: "Kluang, Pontian", lat: 2.029, lng: 103.3186 },
+  {
+    code: "JHR04",
+    name: "Batu Pahat, Muar, Segamat, Gemas Johor, Tangkak",
+    lat: 2.04,
+    lng: 102.57,
+  },
   // ── Kedah (KDH01–07) ────────────────────────────────────────────────
-  { code: "KDH01", name: "Kota Setar, Kubang Pasu, Pokok Sena",                          lat: 6.1200, lng: 100.3600 },
-  { code: "KDH02", name: "Kuala Muda, Yan, Pendang",                                     lat: 5.6500, lng: 100.4800 },
-  { code: "KDH03", name: "Padang Terap, Sik",                                            lat: 5.9800, lng: 100.7500 },
-  { code: "KDH04", name: "Baling",                                                       lat: 5.6800, lng: 100.9200 },
-  { code: "KDH05", name: "Bandar Baharu, Kulim",                                         lat: 5.3600, lng: 100.5600 },
-  { code: "KDH06", name: "Langkawi",                                                     lat: 6.3500, lng: 99.8000 },
-  { code: "KDH07", name: "Puncak Gunung Jerai",                                          lat: 5.7900, lng: 100.4300 },
+  { code: "KDH01", name: "Kota Setar, Kubang Pasu, Pokok Sena", lat: 6.12, lng: 100.36 },
+  { code: "KDH02", name: "Kuala Muda, Yan, Pendang", lat: 5.65, lng: 100.48 },
+  { code: "KDH03", name: "Padang Terap, Sik", lat: 5.98, lng: 100.75 },
+  { code: "KDH04", name: "Baling", lat: 5.68, lng: 100.92 },
+  { code: "KDH05", name: "Bandar Baharu, Kulim", lat: 5.36, lng: 100.56 },
+  { code: "KDH06", name: "Langkawi", lat: 6.35, lng: 99.8 },
+  { code: "KDH07", name: "Puncak Gunung Jerai", lat: 5.79, lng: 100.43 },
   // ── Kelantan (KTN01–02) ─────────────────────────────────────────────
-  { code: "KTN01", name: "Kota Bharu, Bachok, Pasir Puteh, Tumpat, Pasir Mas, Tanah Merah, Machang, Kuala Krai, Mukim Chiku", lat: 6.1300, lng: 102.2500 },
-  { code: "KTN02", name: "Gua Musang (daerah Galas dan Bertam), Jeli, Jajahan Kecil Lojing",                                  lat: 4.8800, lng: 101.9600 },
+  {
+    code: "KTN01",
+    name: "Kota Bharu, Bachok, Pasir Puteh, Tumpat, Pasir Mas, Tanah Merah, Machang, Kuala Krai, Mukim Chiku",
+    lat: 6.13,
+    lng: 102.25,
+  },
+  {
+    code: "KTN02",
+    name: "Gua Musang (daerah Galas dan Bertam), Jeli, Jajahan Kecil Lojing",
+    lat: 4.88,
+    lng: 101.96,
+  },
   // ── Melaka (MLK01) ──────────────────────────────────────────────────
-  { code: "MLK01", name: "Seluruh Negeri Melaka",                                        lat: 2.2000, lng: 102.2500 },
+  { code: "MLK01", name: "Seluruh Negeri Melaka", lat: 2.2, lng: 102.25 },
   // ── Negeri Sembilan (NGS01–02) ──────────────────────────────────────
-  { code: "NGS01", name: "Tampin, Jempol",                                               lat: 2.9500, lng: 102.2300 },
-  { code: "NGS02", name: "Jelebu, Kuala Pilah, Rembau, Port Dickson, Seremban",          lat: 2.7300, lng: 101.9400 },
+  { code: "NGS01", name: "Tampin, Jempol", lat: 2.95, lng: 102.23 },
+  {
+    code: "NGS02",
+    name: "Jelebu, Kuala Pilah, Rembau, Port Dickson, Seremban",
+    lat: 2.73,
+    lng: 101.94,
+  },
   // ── Pahang (PHG01–06) ───────────────────────────────────────────────
-  { code: "PHG01", name: "Pulau Tioman",                                                 lat: 2.7900, lng: 104.1700 },
-  { code: "PHG02", name: "Kuantan, Pekan, Rompin, Muadzam Shah",                         lat: 3.8100, lng: 103.3200 },
-  { code: "PHG03", name: "Jerantut, Temerloh, Maran, Bera, Chenor, Jengka",              lat: 3.7500, lng: 102.5000 },
-  { code: "PHG04", name: "Bentong, Lipis, Raub",                                         lat: 3.5200, lng: 101.9100 },
-  { code: "PHG05", name: "Genting Sempah, Janda Baik, Bukit Tinggi",                     lat: 3.3800, lng: 101.7900 },
-  { code: "PHG06", name: "Cameron Highlands, Genting Highlands, Bukit Fraser",           lat: 4.4700, lng: 101.3800 },
+  { code: "PHG01", name: "Pulau Tioman", lat: 2.79, lng: 104.17 },
+  { code: "PHG02", name: "Kuantan, Pekan, Rompin, Muadzam Shah", lat: 3.81, lng: 103.32 },
+  { code: "PHG03", name: "Jerantut, Temerloh, Maran, Bera, Chenor, Jengka", lat: 3.75, lng: 102.5 },
+  { code: "PHG04", name: "Bentong, Lipis, Raub", lat: 3.52, lng: 101.91 },
+  { code: "PHG05", name: "Genting Sempah, Janda Baik, Bukit Tinggi", lat: 3.38, lng: 101.79 },
+  {
+    code: "PHG06",
+    name: "Cameron Highlands, Genting Highlands, Bukit Fraser",
+    lat: 4.47,
+    lng: 101.38,
+  },
   // ── Perak (PRK01–07) ────────────────────────────────────────────────
   // PRK01 = Tapah/Slim River/Tanjung Malim highlands (NOT Ipoh — Ipoh is PRK02).
-  { code: "PRK01", name: "Tapah, Slim River, Tanjung Malim",                             lat: 3.6800, lng: 101.5200 },
-  { code: "PRK02", name: "Ipoh, Batu Gajah, Kampar, Sungai Siput",                       lat: 4.5975, lng: 101.0901 },
-  { code: "PRK03", name: "Lenggong, Pengkalan Hulu, Grik",                               lat: 5.4200, lng: 100.9700 },
-  { code: "PRK04", name: "Temengor, Belum",                                              lat: 5.5300, lng: 101.3500 },
-  { code: "PRK05", name: "Kg Gajah, Teluk Intan, Bagan Datuk, Seri Iskandar, Beruas, Parit, Lumut, Sitiawan, Pulau Pangkor", lat: 4.2000, lng: 100.9000 },
-  { code: "PRK06", name: "Selama, Taiping, Bagan Serai, Parit Buntar",                   lat: 4.8500, lng: 100.7400 },
-  { code: "PRK07", name: "Bukit Larut",                                                  lat: 4.8600, lng: 100.7900 },
+  { code: "PRK01", name: "Tapah, Slim River, Tanjung Malim", lat: 3.68, lng: 101.52 },
+  { code: "PRK02", name: "Ipoh, Batu Gajah, Kampar, Sungai Siput", lat: 4.5975, lng: 101.0901 },
+  { code: "PRK03", name: "Lenggong, Pengkalan Hulu, Grik", lat: 5.42, lng: 100.97 },
+  { code: "PRK04", name: "Temengor, Belum", lat: 5.53, lng: 101.35 },
+  {
+    code: "PRK05",
+    name: "Kg Gajah, Teluk Intan, Bagan Datuk, Seri Iskandar, Beruas, Parit, Lumut, Sitiawan, Pulau Pangkor",
+    lat: 4.2,
+    lng: 100.9,
+  },
+  { code: "PRK06", name: "Selama, Taiping, Bagan Serai, Parit Buntar", lat: 4.85, lng: 100.74 },
+  { code: "PRK07", name: "Bukit Larut", lat: 4.86, lng: 100.79 },
   // ── Perlis (PLS01) ──────────────────────────────────────────────────
-  { code: "PLS01", name: "Kangar, Padang Besar, Arau",                                   lat: 6.4400, lng: 100.2000 },
+  { code: "PLS01", name: "Kangar, Padang Besar, Arau", lat: 6.44, lng: 100.2 },
   // ── Pulau Pinang (PNG01) ────────────────────────────────────────────
-  { code: "PNG01", name: "Seluruh Negeri Pulau Pinang",                                  lat: 5.4100, lng: 100.3300 },
+  { code: "PNG01", name: "Seluruh Negeri Pulau Pinang", lat: 5.41, lng: 100.33 },
   // ── Sabah (SBH01–09) ────────────────────────────────────────────────
-  { code: "SBH01", name: "Sandakan Timur (Bahagian Sandakan)",                           lat: 5.8400, lng: 118.1200 },
-  { code: "SBH02", name: "Beluran, Telupid, Pinangah, Terusan, Kuamut",                  lat: 5.5800, lng: 117.3500 },
-  { code: "SBH03", name: "Lahad Datu, Silabukan, Kunak, Sahabat, Semporna, Tungku",      lat: 4.9500, lng: 118.3300 },
-  { code: "SBH04", name: "Bandar Tawau, Balong, Merotai, Kalabakan",                     lat: 4.2500, lng: 117.8900 },
-  { code: "SBH05", name: "Kudat, Kota Marudu, Pitas, Pulau Banggi",                      lat: 6.8800, lng: 116.8400 },
-  { code: "SBH06", name: "Gunung Kinabalu",                                              lat: 6.0750, lng: 116.5580 },
-  { code: "SBH07", name: "Kota Kinabalu, Ranau, Kota Belud, Tuaran, Penampang, Papar, Putatan", lat: 5.9800, lng: 116.0700 },
-  { code: "SBH08", name: "Pensiangan, Keningau, Tambunan, Nabawan",                      lat: 5.3400, lng: 116.1600 },
-  { code: "SBH09", name: "Beaufort, Kuala Penyu, Sipitang, Tenom, Long Pa Sia, Membakut, Weston", lat: 5.3500, lng: 115.7500 },
+  { code: "SBH01", name: "Sandakan Timur (Bahagian Sandakan)", lat: 5.84, lng: 118.12 },
+  { code: "SBH02", name: "Beluran, Telupid, Pinangah, Terusan, Kuamut", lat: 5.58, lng: 117.35 },
+  {
+    code: "SBH03",
+    name: "Lahad Datu, Silabukan, Kunak, Sahabat, Semporna, Tungku",
+    lat: 4.95,
+    lng: 118.33,
+  },
+  { code: "SBH04", name: "Bandar Tawau, Balong, Merotai, Kalabakan", lat: 4.25, lng: 117.89 },
+  { code: "SBH05", name: "Kudat, Kota Marudu, Pitas, Pulau Banggi", lat: 6.88, lng: 116.84 },
+  { code: "SBH06", name: "Gunung Kinabalu", lat: 6.075, lng: 116.558 },
+  {
+    code: "SBH07",
+    name: "Kota Kinabalu, Ranau, Kota Belud, Tuaran, Penampang, Papar, Putatan",
+    lat: 5.98,
+    lng: 116.07,
+  },
+  { code: "SBH08", name: "Pensiangan, Keningau, Tambunan, Nabawan", lat: 5.34, lng: 116.16 },
+  {
+    code: "SBH09",
+    name: "Beaufort, Kuala Penyu, Sipitang, Tenom, Long Pa Sia, Membakut, Weston",
+    lat: 5.35,
+    lng: 115.75,
+  },
   // ── Sarawak (SWK01–09) ──────────────────────────────────────────────
-  { code: "SWK01", name: "Limbang, Lawas, Sundar, Trusan",                               lat: 4.7500, lng: 115.0100 },
-  { code: "SWK02", name: "Miri, Niah, Bekenu, Sibuti, Marudi",                           lat: 4.4000, lng: 113.9900 },
-  { code: "SWK03", name: "Pandan, Belaga, Suai, Tatau, Sebauh, Bintulu",                 lat: 3.1700, lng: 113.0400 },
-  { code: "SWK04", name: "Sibu, Mukah, Dalat, Song, Igan, Oya, Balingian, Kanowit, Kapit", lat: 2.3000, lng: 111.8200 },
-  { code: "SWK05", name: "Sarikei, Matu, Julau, Rajang, Daro, Bintangor, Belawai",       lat: 2.1200, lng: 111.5200 },
-  { code: "SWK06", name: "Lubok Antu, Sri Aman, Roban, Debak, Kabong, Lingga, Engkelili, Betong, Spaoh, Pusa, Saratok", lat: 1.2400, lng: 111.4600 },
-  { code: "SWK07", name: "Serian, Simunjan, Samarahan, Sebuyau, Meludam",                lat: 1.1700, lng: 110.5700 },
-  { code: "SWK08", name: "Kuching, Bau, Lundu, Sematan",                                 lat: 1.5500, lng: 110.3400 },
-  { code: "SWK09", name: "Zon Khas (Kampung Patarikan)",                                 lat: 1.5600, lng: 110.7100 },
+  { code: "SWK01", name: "Limbang, Lawas, Sundar, Trusan", lat: 4.75, lng: 115.01 },
+  { code: "SWK02", name: "Miri, Niah, Bekenu, Sibuti, Marudi", lat: 4.4, lng: 113.99 },
+  { code: "SWK03", name: "Pandan, Belaga, Suai, Tatau, Sebauh, Bintulu", lat: 3.17, lng: 113.04 },
+  {
+    code: "SWK04",
+    name: "Sibu, Mukah, Dalat, Song, Igan, Oya, Balingian, Kanowit, Kapit",
+    lat: 2.3,
+    lng: 111.82,
+  },
+  {
+    code: "SWK05",
+    name: "Sarikei, Matu, Julau, Rajang, Daro, Bintangor, Belawai",
+    lat: 2.12,
+    lng: 111.52,
+  },
+  {
+    code: "SWK06",
+    name: "Lubok Antu, Sri Aman, Roban, Debak, Kabong, Lingga, Engkelili, Betong, Spaoh, Pusa, Saratok",
+    lat: 1.24,
+    lng: 111.46,
+  },
+  { code: "SWK07", name: "Serian, Simunjan, Samarahan, Sebuyau, Meludam", lat: 1.17, lng: 110.57 },
+  { code: "SWK08", name: "Kuching, Bau, Lundu, Sematan", lat: 1.55, lng: 110.34 },
+  { code: "SWK09", name: "Zon Khas (Kampung Patarikan)", lat: 1.56, lng: 110.71 },
   // ── Selangor (SGR01–03) ─────────────────────────────────────────────
-  { code: "SGR01", name: "Gombak, Petaling, Sepang, Hulu Langat, Hulu Selangor, S.Alam", lat: 3.0700, lng: 101.5200 },
-  { code: "SGR02", name: "Kuala Selangor, Sabak Bernam",                                 lat: 3.5500, lng: 101.2500 },
-  { code: "SGR03", name: "Klang, Kuala Langat",                                          lat: 3.0400, lng: 101.4400 },
+  {
+    code: "SGR01",
+    name: "Gombak, Petaling, Sepang, Hulu Langat, Hulu Selangor, S.Alam",
+    lat: 3.07,
+    lng: 101.52,
+  },
+  { code: "SGR02", name: "Kuala Selangor, Sabak Bernam", lat: 3.55, lng: 101.25 },
+  { code: "SGR03", name: "Klang, Kuala Langat", lat: 3.04, lng: 101.44 },
   // ── Terengganu (TRG01–04) ───────────────────────────────────────────
-  { code: "TRG01", name: "Kuala Terengganu, Marang, Kuala Nerus",                        lat: 5.3300, lng: 103.1400 },
-  { code: "TRG02", name: "Besut, Setiu",                                                 lat: 5.7600, lng: 102.5500 },
-  { code: "TRG03", name: "Hulu Terengganu",                                              lat: 5.0700, lng: 102.7700 },
-  { code: "TRG04", name: "Dungun, Kemaman",                                              lat: 4.4600, lng: 103.4200 },
+  { code: "TRG01", name: "Kuala Terengganu, Marang, Kuala Nerus", lat: 5.33, lng: 103.14 },
+  { code: "TRG02", name: "Besut, Setiu", lat: 5.76, lng: 102.55 },
+  { code: "TRG03", name: "Hulu Terengganu", lat: 5.07, lng: 102.77 },
+  { code: "TRG04", name: "Dungun, Kemaman", lat: 4.46, lng: 103.42 },
   // ── Wilayah Persekutuan (WLY01–02) ──────────────────────────────────
-  { code: "WLY01", name: "Kuala Lumpur, Putrajaya",                                      lat: 3.1400, lng: 101.6900 },
-  { code: "WLY02", name: "Labuan",                                                       lat: 5.2800, lng: 115.2400 },
+  { code: "WLY01", name: "Kuala Lumpur, Putrajaya", lat: 3.14, lng: 101.69 },
+  { code: "WLY02", name: "Labuan", lat: 5.28, lng: 115.24 },
 ];
 
 /** Malaysia national bounding box (peninsular + Borneo). Includes an
@@ -233,7 +357,8 @@ function haversineKm(aLat: number, aLng: number, bLat: number, bLng: number): nu
   const R = 6371;
   const dLat = toRad(bLat - aLat);
   const dLng = toRad(bLng - aLng);
-  const s = Math.sin(dLat / 2) ** 2 +
+  const s =
+    Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
 }
@@ -250,13 +375,19 @@ export function resolveJakimZone(lat: number, lng: number): JakimZone | null {
   let bestDist = Infinity;
   for (const z of JAKIM_ZONES) {
     const d = haversineKm(lat, lng, z.lat, z.lng);
-    if (d < bestDist) { bestDist = d; best = z; }
+    if (d < bestDist) {
+      bestDist = d;
+      best = z;
+    }
   }
   return best ? { code: best.code, name: best.name } : null;
 }
 
 /** Detailed zone resolution used by the debug panel + dev verifier. */
-export function resolveJakimZoneDetailed(lat: number, lng: number): {
+export function resolveJakimZoneDetailed(
+  lat: number,
+  lng: number,
+): {
   zone: JakimZone | null;
   distanceKm: number | null;
   inMalaysia: boolean;
@@ -269,7 +400,10 @@ export function resolveJakimZoneDetailed(lat: number, lng: number): {
   let bestDist = Infinity;
   for (const z of JAKIM_ZONES) {
     const d = haversineKm(lat, lng, z.lat, z.lng);
-    if (d < bestDist) { bestDist = d; best = z; }
+    if (d < bestDist) {
+      bestDist = d;
+      best = z;
+    }
   }
   return {
     zone: best ? { code: best.code, name: best.name } : null,
@@ -292,7 +426,6 @@ export function isLikelyMalaysia(lat: number, lng: number): boolean {
   return isInMalaysia(lat, lng);
 }
 
-
 // ── Pure helpers for Malaysia duration-response day selection ──────────
 // e-Solat returns rows shaped like `{ date: "01-Jan-2025", fajr, ... }` when
 // period=week/duration. Callers pass the venue-local target date as
@@ -300,8 +433,18 @@ export function isLikelyMalaysia(lat: number, lng: number): boolean {
 // Returns null when no row matches — never guesses.
 
 const MONTHS_3: Record<string, string> = {
-  Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06",
-  Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12",
+  Jan: "01",
+  Feb: "02",
+  Mar: "03",
+  Apr: "04",
+  May: "05",
+  Jun: "06",
+  Jul: "07",
+  Aug: "08",
+  Sep: "09",
+  Oct: "10",
+  Nov: "11",
+  Dec: "12",
 };
 
 // ── Batch 1E · Diyanet Turkey district resolver ────────────────────────
@@ -329,17 +472,35 @@ export type DiyanetDistrict = {
 
 const DIYANET_DISTRICT_BOXES: Array<{ box: Box; district: DiyanetDistrict }> = [
   // Istanbul (European side) — Fatih/Beyoğlu/Şişli/Beşiktaş/Bakırköy.
-  { box: { latMin: 40.95, latMax: 41.15, lngMin: 28.6, lngMax: 29.03 }, district: { id: "9541", name: "İstanbul (Avrupa)", confidence: "high" } },
+  {
+    box: { latMin: 40.95, latMax: 41.15, lngMin: 28.6, lngMax: 29.03 },
+    district: { id: "9541", name: "İstanbul (Avrupa)", confidence: "high" },
+  },
   // Istanbul (Asian side) — Kadıköy/Üsküdar/Ataşehir/Maltepe.
-  { box: { latMin: 40.9,  latMax: 41.12, lngMin: 29.03, lngMax: 29.35 }, district: { id: "9542", name: "İstanbul (Anadolu)", confidence: "high" } },
+  {
+    box: { latMin: 40.9, latMax: 41.12, lngMin: 29.03, lngMax: 29.35 },
+    district: { id: "9542", name: "İstanbul (Anadolu)", confidence: "high" },
+  },
   // Ankara — Çankaya/Yenimahalle/Keçiören.
-  { box: { latMin: 39.85, latMax: 40.02, lngMin: 32.7,  lngMax: 32.95 }, district: { id: "9206", name: "Ankara", confidence: "high" } },
+  {
+    box: { latMin: 39.85, latMax: 40.02, lngMin: 32.7, lngMax: 32.95 },
+    district: { id: "9206", name: "Ankara", confidence: "high" },
+  },
   // İzmir — Konak/Karşıyaka/Bornova.
-  { box: { latMin: 38.35, latMax: 38.5,  lngMin: 27.05, lngMax: 27.25 }, district: { id: "9560", name: "İzmir", confidence: "high" } },
+  {
+    box: { latMin: 38.35, latMax: 38.5, lngMin: 27.05, lngMax: 27.25 },
+    district: { id: "9560", name: "İzmir", confidence: "high" },
+  },
   // Bursa — Osmangazi/Nilüfer/Yıldırım.
-  { box: { latMin: 40.15, latMax: 40.25, lngMin: 28.95, lngMax: 29.15 }, district: { id: "9335", name: "Bursa", confidence: "high" } },
+  {
+    box: { latMin: 40.15, latMax: 40.25, lngMin: 28.95, lngMax: 29.15 },
+    district: { id: "9335", name: "Bursa", confidence: "high" },
+  },
   // Antalya — Muratpaşa/Konyaaltı.
-  { box: { latMin: 36.83, latMax: 36.95, lngMin: 30.6,  lngMax: 30.8  }, district: { id: "9225", name: "Antalya", confidence: "high" } },
+  {
+    box: { latMin: 36.83, latMax: 36.95, lngMin: 30.6, lngMax: 30.8 },
+    district: { id: "9225", name: "Antalya", confidence: "high" },
+  },
 ];
 
 export function resolveDiyanetDistrict(lat: number, lng: number): DiyanetDistrict | null {
@@ -358,16 +519,15 @@ export function resolveDiyanetDistrict(lat: number, lng: number): DiyanetDistric
  * reference (e.g. "Calculation reference · Diyanet method · Ankara"),
  * never as "Diyanet official" / "Government prayer time".
  */
-export function describeDiyanetAuthority(
-  district: DiyanetDistrict,
-): { kind: "calculated"; method: { id: number; name: string } } {
+export function describeDiyanetAuthority(district: DiyanetDistrict): {
+  kind: "calculated";
+  method: { id: number; name: string };
+} {
   return {
     kind: "calculated",
     method: { id: 13, name: `Diyanet method · ${district.name}` },
   };
 }
-
-
 
 // ── Batch 1E · JAKIM window selection ──────────────────────────────────
 // e-Solat supports `period=week` (7 days) and `period=month`. For sessions

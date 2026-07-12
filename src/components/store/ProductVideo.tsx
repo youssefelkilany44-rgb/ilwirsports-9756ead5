@@ -65,7 +65,7 @@ export function ProductVideo({
   // Dev-only autoplay diagnostic — one line per mount, per src.
   useEffect(() => {
     if (!import.meta.env.DEV || typeof window === "undefined") return;
-    // eslint-disable-next-line no-console
+
     console.info("[ProductVideo]", {
       variant,
       io: typeof IntersectionObserver !== "undefined",
@@ -120,9 +120,7 @@ export function ProductVideo({
   }, [src, errored, reducedMotion]);
 
   const effectiveAspect =
-    typeof aspectRatio === "number" && aspectRatio > 0
-      ? aspectRatio
-      : detectedAspect ?? null;
+    typeof aspectRatio === "number" && aspectRatio > 0 ? aspectRatio : (detectedAspect ?? null);
 
   const frameStyle = useMemo(
     () =>

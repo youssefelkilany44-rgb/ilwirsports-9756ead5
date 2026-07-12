@@ -3,12 +3,27 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Trophy, Sparkles, Lock, Coins, Award, Pin, Share2, HelpCircle } from "lucide-react";
+import {
+  ArrowLeft,
+  Trophy,
+  Sparkles,
+  Lock,
+  Coins,
+  Award,
+  Pin,
+  Share2,
+  HelpCircle,
+} from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { supabase } from "@/integrations/supabase/client";
-import { getMyAchievements, setBadgePin, setDeenBadgesPublic, getDeenBadgesPublic } from "@/lib/achievements.functions";
+import {
+  getMyAchievements,
+  setBadgePin,
+  setDeenBadgesPublic,
+  getDeenBadgesPublic,
+} from "@/lib/achievements.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { BackButton } from "@/components/navigation/BackButton";
 import { APP_ORIGIN } from "@/lib/routes";
@@ -23,12 +38,15 @@ export const Route = createFileRoute("/rewards/achievements")({
       {
         name: "description",
         content:
-          "Track unlocked achievements and your reward points balance across the ILWIR ecosystem." },
-    ] }),
+          "Track unlocked achievements and your reward points balance across the ILWIR ecosystem.",
+      },
+    ],
+  }),
   errorComponent: ({ error, reset }) => (
     <div className="min-h-screen bg-background p-6 text-center">
       <p className="text-sm text-mist">
-        Couldn't load achievements. {error instanceof Error && error.message ? `(${error.message})` : ""}
+        Couldn't load achievements.{" "}
+        {error instanceof Error && error.message ? `(${error.message})` : ""}
       </p>
       <button
         onClick={() => reset()}
@@ -38,7 +56,8 @@ export const Route = createFileRoute("/rewards/achievements")({
       </button>
     </div>
   ),
-  component: AchievementsPage });
+  component: AchievementsPage,
+});
 
 function AchievementsPage() {
   const { user, isReady } = useAuthReady();
@@ -77,7 +96,9 @@ function AchievementsPage() {
       { description: titles.slice(0, 3).join(" · ") },
     );
     if (!reduced && typeof navigator !== "undefined" && (navigator as any).vibrate) {
-      try { (navigator as any).vibrate([12, 40, 12]); } catch {}
+      try {
+        (navigator as any).vibrate([12, 40, 12]);
+      } catch {}
     }
   }, [data?.newlyUnlocked, data?.achievements, reduced]);
 
@@ -88,17 +109,13 @@ function AchievementsPage() {
     },
     {} as Record<string, any[]>,
   );
-  const unlockedCount = (data?.achievements ?? []).filter(
-    (a: any) => a.unlocked,
-  ).length;
+  const unlockedCount = (data?.achievements ?? []).filter((a: any) => a.unlocked).length;
 
   return (
     <div className="min-h-screen bg-background pb-16">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <BackButton fallbackTo="/profile" />
-        <h1 className="font-display text-base font-bold text-pearl">
-          Achievements & Rewards
-        </h1>
+        <h1 className="font-display text-base font-bold text-pearl">Achievements & Rewards</h1>
       </header>
 
       <section className="px-5 pt-6">
@@ -118,8 +135,7 @@ function AchievementsPage() {
               <Coins className="h-5 w-5 text-gold" />
             </div>
             <p className="mt-1 text-[11px] text-mist">
-              Earned from XP across Sport, Deen, Brotherhood and Leadership.
-              Redeem in the store.
+              Earned from XP across Sport, Deen, Brotherhood and Leadership. Redeem in the store.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2 text-center">
               <Stat label="Unlocked" value={unlockedCount} />
@@ -132,9 +148,7 @@ function AchievementsPage() {
       {isError && (
         <section className="px-5 pt-6">
           <div className="rounded-2xl border border-border bg-card p-5 text-center">
-            <p className="font-display text-sm font-bold text-pearl">
-              Couldn't load achievements
-            </p>
+            <p className="font-display text-sm font-bold text-pearl">Couldn't load achievements</p>
             <p className="mt-1 text-[12px] text-mist">
               Your badges are safe. Try again in a moment.
             </p>
@@ -158,21 +172,17 @@ function AchievementsPage() {
         {(isLoading || !isReady) && (
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-28 animate-pulse rounded-2xl bg-card"
-              />
+              <div key={i} className="h-28 animate-pulse rounded-2xl bg-card" />
             ))}
           </div>
         )}
 
-        {!isLoading && !isError &&
+        {!isLoading &&
+          !isError &&
           Object.entries(grouped).map(([cat, items]) => (
             <div key={cat} className="mt-4">
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
-                  {cat}
-                </p>
+                <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist">{cat}</p>
                 {cat === "barakah" && <DeenVisibilityToggle />}
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -191,30 +201,29 @@ function AchievementsPage() {
         <div className="mt-3 space-y-2">
           {!isError && (data?.ledger ?? []).length === 0 && (
             <p className="rounded-2xl border border-border bg-card p-4 text-center text-[12px] text-mist">
-              No reward points yet. Join sessions, host, or log Deen to start
-              earning.
+              No reward points yet. Join sessions, host, or log Deen to start earning.
             </p>
           )}
-          {!isError && (data?.ledger ?? []).map((l: any) => (
-            <div
-              key={l.id}
-              className="flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3"
-            >
-              <div>
-                <p className="font-display text-sm font-bold text-pearl">
-                  +{l.delta} pts
-                </p>
-                <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
-                  {l.source.replace(/_/g, " ")}
+          {!isError &&
+            (data?.ledger ?? []).map((l: any) => (
+              <div
+                key={l.id}
+                className="flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3"
+              >
+                <div>
+                  <p className="font-display text-sm font-bold text-pearl">+{l.delta} pts</p>
+                  <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
+                    {l.source.replace(/_/g, " ")}
+                  </p>
+                </div>
+                <p className="text-[11px] text-mist">
+                  {new Date(l.created_at).toLocaleDateString([], {
+                    day: "numeric",
+                    month: "short",
+                  })}
                 </p>
               </div>
-              <p className="text-[11px] text-mist">
-                {new Date(l.created_at).toLocaleDateString([], {
-                  day: "numeric",
-                  month: "short" })}
-              </p>
-            </div>
-          ))}
+            ))}
         </div>
       </section>
     </div>
@@ -224,9 +233,7 @@ function AchievementsPage() {
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-2xl border border-border bg-black/30 px-3 py-2">
-      <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
-        {label}
-      </p>
+      <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">{label}</p>
       <p className="font-display text-lg font-bold text-pearl">{value}</p>
     </div>
   );
@@ -234,10 +241,14 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 function rarityClasses(t?: string | null) {
   switch (t) {
-    case "legendary": return "bg-fuchsia-500/15 text-fuchsia-200 border-fuchsia-400/30";
-    case "rare":      return "bg-sky-500/15 text-sky-200 border-sky-400/30";
-    case "uncommon":  return "bg-emerald-500/15 text-emerald-200 border-emerald-400/30";
-    default:          return "bg-mist/15 text-mist border-mist/30";
+    case "legendary":
+      return "bg-fuchsia-500/15 text-fuchsia-200 border-fuchsia-400/30";
+    case "rare":
+      return "bg-sky-500/15 text-sky-200 border-sky-400/30";
+    case "uncommon":
+      return "bg-emerald-500/15 text-emerald-200 border-emerald-400/30";
+    default:
+      return "bg-mist/15 text-mist border-mist/30";
   }
 }
 
@@ -263,7 +274,9 @@ function AchievementTile({ a }: { a: any }) {
   }
 
   async function share() {
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     const player = (user?.user_metadata as any)?.full_name ?? "ILWIR Athlete";
     const origin = APP_ORIGIN;
     const imgUrl = `${origin}/api/public/og/badge/${a.code}?player=${encodeURIComponent(player)}`;
@@ -273,7 +286,9 @@ function AchievementTile({ a }: { a: any }) {
         await (navigator as any).share({ title: a.title, text, url: imgUrl });
         return;
       }
-    } catch { /* fall through */ }
+    } catch {
+      /* fall through */
+    }
     const ok = await copyTextWithFallback(`${text}\n${imgUrl}`);
     toast[ok ? "success" : "error"](ok ? "Share link copied" : "Copy failed");
   }
@@ -329,10 +344,13 @@ function AchievementTile({ a }: { a: any }) {
         {a.tier && (
           <span
             className={`inline-block rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.22em] ${
-              a.tier === "platinum" ? "bg-pearl/20 text-pearl"
-              : a.tier === "gold" ? "bg-gold/20 text-gold"
-              : a.tier === "silver" ? "bg-mist/20 text-mist"
-              : "bg-amber-900/30 text-amber-300"
+              a.tier === "platinum"
+                ? "bg-pearl/20 text-pearl"
+                : a.tier === "gold"
+                  ? "bg-gold/20 text-gold"
+                  : a.tier === "silver"
+                    ? "bg-mist/20 text-mist"
+                    : "bg-amber-900/30 text-amber-300"
             }`}
           >
             {a.tier}
@@ -343,7 +361,8 @@ function AchievementTile({ a }: { a: any }) {
             className={`inline-block rounded-full border px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.22em] ${rarityClasses(a.rarity_tier)}`}
             title={`Earned by ${a.rarity_pct ?? 0}% of players`}
           >
-            {a.rarity_tier}{a.rarity_pct != null ? ` · ${a.rarity_pct}%` : ""}
+            {a.rarity_tier}
+            {a.rarity_pct != null ? ` · ${a.rarity_pct}%` : ""}
           </span>
         )}
       </div>

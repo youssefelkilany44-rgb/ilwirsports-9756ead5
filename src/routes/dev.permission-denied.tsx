@@ -10,9 +10,7 @@ import { PermissionDeniedView } from "@/components/PermissionDeniedView";
  */
 export const Route = createFileRoute("/dev/permission-denied")({
   validateSearch: z.object({
-    intent: z
-      .enum(["denied", "join-club", "host-only", "login"])
-      .default("denied"),
+    intent: z.enum(["denied", "join-club", "host-only", "login"]).default("denied"),
   }),
   head: () => ({ meta: [{ title: "Permission denied harness" }] }),
   component: Harness,

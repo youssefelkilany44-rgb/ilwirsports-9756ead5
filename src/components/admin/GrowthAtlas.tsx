@@ -8,7 +8,13 @@ import {
   SHOWCASE_MIN_CITY_COUNT,
 } from "@/lib/admin-pulse.functions";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 import { UsersGlobe } from "@/components/admin/UsersGlobe";
 import { TabGuide } from "@/components/admin/TabGuide";
 import { Link } from "@tanstack/react-router";
@@ -60,7 +66,11 @@ export function GrowthAtlas({ includeInternalTest, onToggleInternalTest }: Props
               ? `Showcase privacy: ≥ ${SHOWCASE_MIN_CITY_COUNT} eligible real players per city`
               : `Operations privacy: ≥ ${PRIVACY_MIN_CITY_COUNT} eligible real players per city (staff aggregate view)`}
           </span>
-          {capturedAt && <span className="text-emerald-200/50">Captured {new Date(capturedAt).toLocaleString()}</span>}
+          {capturedAt && (
+            <span className="text-emerald-200/50">
+              Captured {new Date(capturedAt).toLocaleString()}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-2">
           {!showcase && (
@@ -170,8 +180,12 @@ function OperationsView({
                 </button>
                 <span className="text-emerald-200/50">{c.country}</span>
                 <span className="w-16 text-right tabular-nums text-emerald-100">{c.count}</span>
-                <span className="w-16 text-right tabular-nums text-emerald-200/60">{c.active7d}a</span>
-                <span className="w-16 text-right tabular-nums text-emerald-200/40">{c.new30d}n</span>
+                <span className="w-16 text-right tabular-nums text-emerald-200/60">
+                  {c.active7d}a
+                </span>
+                <span className="w-16 text-right tabular-nums text-emerald-200/40">
+                  {c.new30d}n
+                </span>
               </li>
             ))}
         </ul>
@@ -180,7 +194,17 @@ function OperationsView({
   );
 }
 
-function ShowcaseView({ totals, cities, hiddenCities, capturedAt }: { totals: any; cities: any[]; hiddenCities: number; capturedAt: string | null }) {
+function ShowcaseView({
+  totals,
+  cities,
+  hiddenCities,
+  capturedAt,
+}: {
+  totals: any;
+  cities: any[];
+  hiddenCities: number;
+  capturedAt: string | null;
+}) {
   return (
     <div className="space-y-4 rounded-2xl border border-emerald-900/50 bg-gradient-to-b from-black via-emerald-950/30 to-black p-6 shadow-2xl">
       <div className="text-center">
@@ -191,7 +215,8 @@ function ShowcaseView({ totals, cities, hiddenCities, capturedAt }: { totals: an
           No Ego. Just ILWIR.
         </div>
         <div className="mt-2 text-[11px] text-emerald-200/50">
-          Real-player aggregate view · captured {capturedAt ? new Date(capturedAt).toLocaleString() : "—"} · refreshes on demand
+          Real-player aggregate view · captured{" "}
+          {capturedAt ? new Date(capturedAt).toLocaleString() : "—"} · refreshes on demand
         </div>
       </div>
 
@@ -207,7 +232,8 @@ function ShowcaseView({ totals, cities, hiddenCities, capturedAt }: { totals: an
       </div>
 
       <p className="text-center text-[10px] text-emerald-200/40">
-        Identities, exact timestamps, internal/test and orphaned accounts are hidden in Showcase Mode.
+        Identities, exact timestamps, internal/test and orphaned accounts are hidden in Showcase
+        Mode.
         {hiddenCities > 0
           ? ` ${hiddenCities} city name${hiddenCities === 1 ? "" : "s"} below the ≥ ${SHOWCASE_MIN_CITY_COUNT} showcase threshold are bucketed into aggregate totals only.`
           : ""}
@@ -252,7 +278,10 @@ function CityDrillSheet({
 
   return (
     <Sheet open={!!city} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent side="right" className="w-full max-w-md overflow-y-auto bg-black text-emerald-50">
+      <SheetContent
+        side="right"
+        className="w-full max-w-md overflow-y-auto bg-black text-emerald-50"
+      >
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2 text-emerald-100">
             <MapPin className="h-4 w-4" /> {city}
@@ -266,15 +295,13 @@ function CityDrillSheet({
           <div className="mt-4 space-y-4">
             {q.data.belowOperationsThreshold ? (
               <div className="rounded-lg border border-amber-900/50 bg-amber-950/30 p-3 text-xs text-amber-100">
-                This city is below the Operations Map privacy threshold
-                (≥ {q.data.privacyThreshold}). Only aggregate metrics are shown; do
-                not publish this city name.
+                This city is below the Operations Map privacy threshold (≥ {q.data.privacyThreshold}
+                ). Only aggregate metrics are shown; do not publish this city name.
               </div>
             ) : q.data.belowShowcaseThreshold ? (
               <div className="rounded-lg border border-amber-900/50 bg-amber-950/20 p-3 text-xs text-amber-100">
-                Below the Showcase privacy threshold
-                (≥ {q.data.showcaseThreshold}). Safe for staff operations view; do
-                not include this city name in screenshots or public posts.
+                Below the Showcase privacy threshold (≥ {q.data.showcaseThreshold}). Safe for staff
+                operations view; do not include this city name in screenshots or public posts.
               </div>
             ) : null}
             <div className="grid grid-cols-2 gap-2">
@@ -306,7 +333,8 @@ function CityDrillSheet({
               </div>
             )}
             <div className="text-[11px] text-emerald-200/40">
-              Data source: <code>profiles + user_presence + account_classifications</code>. Generated {new Date(q.data.generatedAt).toLocaleTimeString()}.
+              Data source: <code>profiles + user_presence + account_classifications</code>.
+              Generated {new Date(q.data.generatedAt).toLocaleTimeString()}.
             </div>
             <Link
               to="/admin/users"

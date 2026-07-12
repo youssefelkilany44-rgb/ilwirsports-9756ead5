@@ -7,10 +7,7 @@ export const Route = createFileRoute("/admin/play-page-audit")({
   component: PlayPageAuditPage,
 });
 
-const PLAY_PAGE_ACTIONS = [
-  "play_page.config.update",
-  "play_page.sponsor.update",
-];
+const PLAY_PAGE_ACTIONS = ["play_page.config.update", "play_page.sponsor.update"];
 
 type Row = {
   id: string;
@@ -127,13 +124,15 @@ function PlayPageAuditPage() {
                   </td>
                   <td className="p-2">
                     <div className="font-medium">
-                      {r.actor?.display_name ?? r.actor?.username ?? r.actor_email ?? r.actor_id ?? "—"}
+                      {r.actor?.display_name ??
+                        r.actor?.username ??
+                        r.actor_email ??
+                        r.actor_id ??
+                        "—"}
                     </div>
                   </td>
                   <td className="p-2">
-                    <code className="text-xs bg-muted px-1.5 py-0.5 rounded">
-                      {r.action}
-                    </code>
+                    <code className="text-xs bg-muted px-1.5 py-0.5 rounded">{r.action}</code>
                   </td>
                   <td className="p-2 font-mono text-xs">
                     {r.target_table ?? "—"}
@@ -141,7 +140,7 @@ function PlayPageAuditPage() {
                   </td>
                   <td className="p-2">
                     <pre className="text-xs bg-muted/40 rounded p-2 max-w-md overflow-x-auto">
-{JSON.stringify(r.metadata, null, 2)}
+                      {JSON.stringify(r.metadata, null, 2)}
                     </pre>
                   </td>
                 </tr>

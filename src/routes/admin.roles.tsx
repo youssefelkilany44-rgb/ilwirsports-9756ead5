@@ -27,10 +27,7 @@ import { brandedUrl } from "@/lib/routes";
 
 export const Route = createFileRoute("/admin/roles")({
   head: () => ({
-    meta: [
-      { title: "Admin Roles · ILWIR" },
-      { name: "robots", content: "noindex,nofollow" },
-    ],
+    meta: [{ title: "Admin Roles · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   component: AdminRolesPage,
 });
@@ -51,8 +48,7 @@ function AdminRolesPage() {
   const [role, setRole] = useState<"admin" | "store_manager" | "moderator">("admin");
 
   const createMut = useMutation({
-    mutationFn: (vars: { email: string; role: any }) =>
-      createInviteFn({ data: vars }),
+    mutationFn: (vars: { email: string; role: any }) => createInviteFn({ data: vars }),
     onSuccess: (row: any) => {
       const link = brandedUrl(`/admin/invite/${row.token}`);
       navigator.clipboard?.writeText(link).catch(() => {});
@@ -64,8 +60,7 @@ function AdminRolesPage() {
   });
 
   const grantMut = useMutation({
-    mutationFn: (vars: { email: string; role: any }) =>
-      grantFn({ data: vars }),
+    mutationFn: (vars: { email: string; role: any }) => grantFn({ data: vars }),
     onSuccess: (res: any) => {
       if (res?.ok) {
         toast.success("Admin role granted");
@@ -82,8 +77,7 @@ function AdminRolesPage() {
   });
 
   const revokeMut = useMutation({
-    mutationFn: (vars: { user_id: string; role: any }) =>
-      revokeRoleFn({ data: vars }),
+    mutationFn: (vars: { user_id: string; role: any }) => revokeRoleFn({ data: vars }),
     onSuccess: () => {
       toast.success("Role revoked");
       qc.invalidateQueries({ queryKey: ["admins"] });
@@ -116,9 +110,7 @@ function AdminRolesPage() {
           <Shield className="h-5 w-5 text-emerald-300" />
         </div>
         <div>
-          <h1 className="font-display text-2xl font-bold text-emerald-50">
-            Admin role management
-          </h1>
+          <h1 className="font-display text-2xl font-bold text-emerald-50">Admin role management</h1>
           <p className="text-xs text-emerald-200/60">
             Grant or revoke admin access. Invites generate a one-time link valid for 7 days.
           </p>
@@ -148,9 +140,7 @@ function AdminRolesPage() {
           </select>
           <Button
             disabled={!email || createMut.isPending || grantMut.isPending}
-            onClick={() =>
-              grantMut.mutate({ email: email.trim().toLowerCase(), role })
-            }
+            onClick={() => grantMut.mutate({ email: email.trim().toLowerCase(), role })}
             className="bg-emerald-500 text-black hover:bg-emerald-400 font-semibold"
           >
             <Mail className="h-4 w-4" />
@@ -181,11 +171,7 @@ function AdminRolesPage() {
             <TableBody>
               {(invites.data ?? []).map((inv: any) => {
                 const expired = new Date(inv.expires_at).getTime() < Date.now();
-                const status = inv.used_at
-                  ? "used"
-                  : expired
-                    ? "expired"
-                    : "pending";
+                const status = inv.used_at ? "used" : expired ? "expired" : "pending";
                 return (
                   <TableRow key={inv.id}>
                     <TableCell className="text-emerald-50">{inv.email}</TableCell>
@@ -273,9 +259,7 @@ function AdminRolesPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() =>
-                        revokeMut.mutate({ user_id: a.user_id, role: a.role })
-                      }
+                      onClick={() => revokeMut.mutate({ user_id: a.user_id, role: a.role })}
                       className="border-rose-900/40 bg-black/30 text-rose-200 hover:bg-rose-500/10"
                     >
                       <Trash2 className="h-3.5 w-3.5" /> Revoke

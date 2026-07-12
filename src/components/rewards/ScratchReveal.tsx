@@ -93,11 +93,7 @@ export function ScratchReveal({
         <div
           role="button"
           tabIndex={0}
-          aria-label={
-            label
-              ? `Reveal reward code for ${label}`
-              : "Reveal reward code"
-          }
+          aria-label={label ? `Reveal reward code for ${label}` : "Reveal reward code"}
           onPointerMove={onPointerMove}
           onClick={() => {
             // Reduced-motion path: instant reveal. Full motion: tap also

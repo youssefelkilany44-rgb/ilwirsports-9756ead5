@@ -18,4 +18,5 @@ export const Route = createFileRoute("/settings/privacy/invites")({
         { value: "friends", label: "Friends only", hint: "Only people you follow." },
       ]}
     />
-  ) });
+  ),
+});

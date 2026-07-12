@@ -27,10 +27,7 @@ export function PlaybookCelebrationBridge() {
   const fired = useRef<Record<string, true>>({});
   const [burst, setBurst] = useState<{ id: PlayId; key: string } | null>(null);
 
-  const activePlayIds = useMemo(
-    () => new Set(tier ? PLAYBOOK[tier].map((p) => p.id) : []),
-    [tier],
-  );
+  const activePlayIds = useMemo(() => new Set(tier ? PLAYBOOK[tier].map((p) => p.id) : []), [tier]);
 
   useEffect(() => {
     if (!lastMarked) return;
@@ -40,7 +37,9 @@ export function PlaybookCelebrationBridge() {
     fired.current[key] = true;
 
     toast.success(TOAST_LABELS[lastMarked.id], { duration: 1800 });
-    try { haptic(14); } catch {}
+    try {
+      haptic(14);
+    } catch {}
     if (!reduced) setBurst({ id: lastMarked.id, key });
   }, [activePlayIds, lastMarked, reduced]);
 

@@ -45,7 +45,9 @@ function ManagePage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("tournaments")
-        .select("id, name, created_by, status, fee_cents, max_teams, teams_joined, review_status, review_note")
+        .select(
+          "id, name, created_by, status, fee_cents, max_teams, teams_joined, review_status, review_note",
+        )
         .eq("id", tournamentId)
         .single();
       return data;
@@ -169,7 +171,6 @@ function ManagePage() {
       </div>
 
       <div className="px-4 mt-6 grid grid-cols-3 gap-3">
-
         <Stat label="Teams" value={`${t.teams_joined ?? 0}/${t.max_teams}`} />
         <Stat label="Pending" value={String(pending.length)} />
         <Stat
@@ -232,14 +233,10 @@ function ManagePage() {
           </h2>
           <div className="space-y-2">
             {(matches ?? []).map((m) => (
-              <div
-                key={m.id}
-                className="rounded-xl border border-border bg-card/60 p-3"
-              >
+              <div key={m.id} className="rounded-xl border border-border bg-card/60 p-3">
                 <div className="flex items-center justify-between text-sm">
                   <span>
-                    R{m.round} ·{" "}
-                    {teamNames[m.home_team_id ?? ""] ?? "TBD"} vs{" "}
+                    R{m.round} · {teamNames[m.home_team_id ?? ""] ?? "TBD"} vs{" "}
                     {teamNames[m.away_team_id ?? ""] ?? "TBD"}
                   </span>
                   <span className="tabular-nums text-muted-foreground">
@@ -290,9 +287,7 @@ function ManagePage() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-border bg-card/60 p-3">
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-        {label}
-      </div>
+      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
       <div className="mt-1 font-semibold tabular-nums">{value}</div>
     </div>
   );

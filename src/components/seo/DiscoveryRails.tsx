@@ -37,9 +37,7 @@ function RailCard({ item }: { item: RailLink }) {
         {item.label}
       </div>
       {item.meta && (
-        <div className="mt-1 line-clamp-1 text-xs text-muted-foreground">
-          {item.meta}
-        </div>
+        <div className="mt-1 line-clamp-1 text-xs text-muted-foreground">{item.meta}</div>
       )}
     </a>
   );
@@ -57,14 +55,9 @@ export function DiscoveryRails({
   if (visible.length === 0) return null;
 
   return (
-    <section
-      aria-label="Discover more on ILWIR"
-      className="mt-16 border-t border-gold/10 pt-10"
-    >
+    <section aria-label="Discover more on ILWIR" className="mt-16 border-t border-gold/10 pt-10">
       <header className="mb-6">
-        <div className="text-[11px] font-bold uppercase tracking-[0.4em] text-gold">
-          {heading}
-        </div>
+        <div className="text-[11px] font-bold uppercase tracking-[0.4em] text-gold">{heading}</div>
         <h2 className="mt-2 font-display text-2xl font-bold text-foreground md:text-3xl">
           Keep exploring ILWIR
         </h2>
@@ -80,9 +73,7 @@ export function DiscoveryRails({
                   <div className="text-[10px] font-bold uppercase tracking-[0.35em] text-gold/80">
                     {r.eyebrow}
                   </div>
-                  <h3 className="font-display text-lg font-semibold text-foreground">
-                    {r.title}
-                  </h3>
+                  <h3 className="font-display text-lg font-semibold text-foreground">{r.title}</h3>
                 </div>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

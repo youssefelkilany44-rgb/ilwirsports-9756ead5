@@ -104,9 +104,17 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
         },
         () => qc.invalidateQueries({ queryKey: qKey }),
       );
-    try { ch.subscribe(); } catch { /* ignore */ }
+    try {
+      ch.subscribe();
+    } catch {
+      /* ignore */
+    }
     return () => {
-      try { void supabase.removeChannel(ch); } catch { /* ignore */ }
+      try {
+        void supabase.removeChannel(ch);
+      } catch {
+        /* ignore */
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, status]);
@@ -172,14 +180,16 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
             Session complete
           </div>
           <p className="mt-1 text-sm text-mist">
-            No MVP was chosen this time — that's okay. Attendance is saved and the
-            session is wrapped.
+            No MVP was chosen this time — that's okay. Attendance is saved and the session is
+            wrapped.
           </p>
         </div>
       );
     }
     return (
-      <div className={`mt-4 rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-amber-300/5 p-5 ${ringClass}`}>
+      <div
+        className={`mt-4 rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 to-amber-300/5 p-5 ${ringClass}`}
+      >
         <div className="flex items-center gap-3">
           <div className="relative">
             <Avatar
@@ -221,7 +231,11 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
           disabled={openMut.isPending}
           className="mt-3 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
         >
-          {openMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Vote className="h-4 w-4" />}
+          {openMut.isPending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Vote className="h-4 w-4" />
+          )}
           Open MVP voting
         </button>
       </div>
@@ -275,12 +289,11 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
           </>
         ) : hasVoted ? (
           <p className="mt-1 text-xs text-mist inline-flex items-center gap-1">
-            <Check className="h-3 w-3 text-emerald-400" /> Vote recorded. MVP revealed when voting closes.
+            <Check className="h-3 w-3 text-emerald-400" /> Vote recorded. MVP revealed when voting
+            closes.
           </p>
         ) : !data.i_am_attended ? (
-          <p className="mt-1 text-xs text-mist">
-            Get scanned in next time to vote and earn XP.
-          </p>
+          <p className="mt-1 text-xs text-mist">Get scanned in next time to vote and earn XP.</p>
         ) : null}
       </div>
 
@@ -305,7 +318,10 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
                     <div className="h-1.5 rounded-full bg-muted overflow-hidden">
                       <div
                         className="h-full bg-amber-400"
-                        style={{ width: `${pct}%`, transition: reduced ? undefined : "width 240ms ease-out" }}
+                        style={{
+                          width: `${pct}%`,
+                          transition: reduced ? undefined : "width 240ms ease-out",
+                        }}
                       />
                     </div>
                   </div>
@@ -323,8 +339,8 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
             Host wrap-up
           </div>
           <p className="mt-1 text-xs text-mist">
-            Let players vote (48h), pick the MVP directly, or resolve now using the
-            current tally. No scores entered? That's fine — attendance still counts.
+            Let players vote (48h), pick the MVP directly, or resolve now using the current tally.
+            No scores entered? That's fine — attendance still counts.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
@@ -333,7 +349,11 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
               disabled={resolveMut.isPending}
               className="inline-flex items-center gap-2 rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs font-semibold text-foreground hover:border-amber-400/60 disabled:opacity-60"
             >
-              {resolveMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trophy className="h-3.5 w-3.5" />}
+              {resolveMut.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trophy className="h-3.5 w-3.5" />
+              )}
               Resolve now (use tally)
             </button>
             <button

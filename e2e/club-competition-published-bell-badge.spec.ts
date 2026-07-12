@@ -19,9 +19,7 @@ const ENV = {
   memberPass: process.env.E2E_MEMBER_PASS,
   memberUserId: process.env.E2E_MEMBER_USER_ID,
   supabaseUrl: process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL,
-  supabaseKey:
-    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
-    process.env.SUPABASE_PUBLISHABLE_KEY,
+  supabaseKey: process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_PUBLISHABLE_KEY,
 };
 
 const ready = Object.values(ENV).every(Boolean);
@@ -101,10 +99,7 @@ async function signInOwnerUI(page: import("@playwright/test").Page) {
  */
 test.describe("@pretest-cleanup bell-badge pre-test cleanup", () => {
   test.skip(!ready, "Set E2E_* secrets to enable");
-  test("purge member notifications + leftover e2e-* clubs", async ({
-    page,
-    request,
-  }) => {
+  test("purge member notifications + leftover e2e-* clubs", async ({ page, request }) => {
     await signInOwnerUI(page);
     const res = await request.post("/_serverFn/e2eGlobalCleanupMember", {
       data: { data: { memberUserId: ENV.memberUserId } },
@@ -156,7 +151,7 @@ test.describe("club_competition_published bell badge", () => {
         const dumpBody = dump.ok() ? await dump.json() : { error: dump.status() };
         const pretty = JSON.stringify(dumpBody, null, 2);
         testInfo.annotations.push({ type: "debug-dump", description: pretty });
-        // eslint-disable-next-line no-console
+
         console.error("[bell-badge teardown] club not reset:\n" + pretty);
       }
       expect(state, `club ${id} not fully reset`).toMatchObject({
@@ -208,10 +203,7 @@ test.describe("club_competition_published bell badge", () => {
     expect(afterTourney.row?.link).toMatch(/^\/tournaments\//);
   });
 
-  test("realtime channel delivers club_competition_published insert", async ({
-    page,
-    request,
-  }) => {
+  test("realtime channel delivers club_competition_published insert", async ({ page, request }) => {
     test.skip(
       !ENV.supabaseUrl || !ENV.supabaseKey,
       "VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY required for realtime",
@@ -230,23 +222,21 @@ test.describe("club_competition_published bell badge", () => {
     expect(auth.error, `member sign-in failed: ${auth.error?.message}`).toBeNull();
 
     const received: Array<{ type: string; link: string | null }> = [];
-    const channel = memberClient
-      .channel(`e2e-bell-${Date.now()}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notifications",
-          filter: `user_id=eq.${ENV.memberUserId}`,
-        },
-        (payload) => {
-          const row = payload.new as { type?: string; link?: string | null };
-          if (row?.type === "club_competition_published") {
-            received.push({ type: row.type, link: row.link ?? null });
-          }
-        },
-      );
+    const channel = memberClient.channel(`e2e-bell-${Date.now()}`).on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "notifications",
+        filter: `user_id=eq.${ENV.memberUserId}`,
+      },
+      (payload) => {
+        const row = payload.new as { type?: string; link?: string | null };
+        if (row?.type === "club_competition_published") {
+          received.push({ type: row.type, link: row.link ?? null });
+        }
+      },
+    );
     // Wait for the realtime channel to be fully SUBSCRIBED (websocket joined +
     // postgres_changes binding active) before triggering any inserts.
     // Without this, the publish can race ahead of the binding and the INSERT
@@ -260,15 +250,9 @@ test.describe("club_competition_published bell badge", () => {
         if (status === "SUBSCRIBED") {
           clearTimeout(timer);
           resolve(status);
-        } else if (
-          status === "CHANNEL_ERROR" ||
-          status === "TIMED_OUT" ||
-          status === "CLOSED"
-        ) {
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           clearTimeout(timer);
-          reject(
-            new Error(`realtime subscribe failed: ${status} ${err?.message ?? ""}`),
-          );
+          reject(new Error(`realtime subscribe failed: ${status} ${err?.message ?? ""}`));
         }
       });
     });
@@ -361,12 +345,7 @@ test.describe("club_competition_published bell badge", () => {
 
     // Member should see +1 (from clubA only) — clubB has no member rows
     // to fan out to. Poll long enough that a leaky fan-out would surface.
-    const result = await waitForCountAndRow(
-      request,
-      baseline + 1,
-      "/leagues/",
-      8_000,
-    );
+    const result = await waitForCountAndRow(request, baseline + 1, "/leagues/", 8_000);
     expect(result.count, "clubB leaked into member's count").toBe(baseline + 1);
 
     // Give a generous extra window — if clubB's publish ever fanned out

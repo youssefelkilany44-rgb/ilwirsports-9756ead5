@@ -40,8 +40,12 @@ function ClubCardImpl({ c }: { c: Club }) {
           </div>
           <div className="min-w-0 flex-1 pt-3">
             <p className="truncate font-display text-sm font-bold text-pearl">{c.name}</p>
-            <p className="text-[11px] text-mist">{c.sport} · {c.city}</p>
-            <p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-gold">{c.members} members</p>
+            <p className="text-[11px] text-mist">
+              {c.sport} · {c.city}
+            </p>
+            <p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-gold">
+              {c.members} members
+            </p>
           </div>
         </div>
       </Link>

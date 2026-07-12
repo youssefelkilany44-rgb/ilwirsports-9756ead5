@@ -83,17 +83,10 @@ test.describe("data-access — admin diagnostics surface", () => {
     // and the two stats views; even with zero rows the query returns OK).
     const panel = page.getByTestId("data-access-checks");
     await expect(panel).toBeVisible();
-    for (const resource of [
-      "session_mvp_awards",
-      "player_shares",
-      "community_builder_stats",
-    ]) {
+    for (const resource of ["session_mvp_awards", "player_shares", "community_builder_stats"]) {
       const probe = page.getByTestId(`probe-${resource}`);
       await expect(probe, `${resource} probe missing`).toBeVisible();
-      await expect(
-        probe,
-        `${resource} returned non-OK code`,
-      ).toHaveAttribute("data-pass", "true");
+      await expect(probe, `${resource} returned non-OK code`).toHaveAttribute("data-pass", "true");
       // The granted privileges block must list at least `authenticated`.
       await expect(probe).toContainText(/authenticated/i);
       await expect(probe).toContainText(/SELECT/i);
@@ -113,15 +106,8 @@ test.describe("data-access — admin diagnostics surface", () => {
     if (await rerun.count()) {
       await rerun.click();
       await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
-      for (const resource of [
-        "session_mvp_awards",
-        "player_shares",
-        "community_builder_stats",
-      ]) {
-        await expect(page.getByTestId(`probe-${resource}`)).toHaveAttribute(
-          "data-pass",
-          "true",
-        );
+      for (const resource of ["session_mvp_awards", "player_shares", "community_builder_stats"]) {
+        await expect(page.getByTestId(`probe-${resource}`)).toHaveAttribute("data-pass", "true");
       }
     }
   });

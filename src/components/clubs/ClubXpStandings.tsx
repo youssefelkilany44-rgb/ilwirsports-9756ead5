@@ -62,7 +62,11 @@ export function ClubXpStandings({ clubId }: { clubId: string }) {
                 displayName={r.display_name ?? "Player"}
                 tier={r.display_tier}
                 size="xs"
-                subline={r.is_self ? <span className="text-[9px] uppercase tracking-wider text-gold">You</span> : null}
+                subline={
+                  r.is_self ? (
+                    <span className="text-[9px] uppercase tracking-wider text-gold">You</span>
+                  ) : null
+                }
               />
             </div>
             <span className="font-display text-sm font-bold tabular-nums text-emerald-glow">

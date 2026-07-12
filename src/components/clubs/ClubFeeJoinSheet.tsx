@@ -6,9 +6,11 @@ import { toast } from "sonner";
 import { listClubPlans, submitClubMembershipPayment } from "@/lib/club-fees.functions";
 
 function fmt(cents: number, currency: string) {
-  return new Intl.NumberFormat("en-SG", { style: "currency", currency, maximumFractionDigits: 0 }).format(
-    cents / 100,
-  );
+  return new Intl.NumberFormat("en-SG", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(cents / 100);
 }
 
 const PERIOD_LABEL: Record<string, string> = {
@@ -35,7 +37,8 @@ export function ClubFeeJoinSheet({
 
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/i;
-  const isValidClubId = typeof clubId === "string" && (UUID_RE.test(clubId) || SLUG_RE.test(clubId));
+  const isValidClubId =
+    typeof clubId === "string" && (UUID_RE.test(clubId) || SLUG_RE.test(clubId));
 
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["club-plans", clubId],
@@ -122,12 +125,16 @@ export function ClubFeeJoinSheet({
                     key={p.id}
                     onClick={() => setPlanId(p.id)}
                     className={`flex w-full items-center justify-between rounded-2xl border p-3 text-left ${
-                      active ? "border-emerald-core bg-emerald-core/10" : "border-border bg-background"
+                      active
+                        ? "border-emerald-core bg-emerald-core/10"
+                        : "border-border bg-background"
                     }`}
                   >
                     <div>
                       <p className="text-sm font-bold text-pearl">{p.name}</p>
-                      {p.description && <p className="mt-0.5 text-[11px] text-mist">{p.description}</p>}
+                      {p.description && (
+                        <p className="mt-0.5 text-[11px] text-mist">{p.description}</p>
+                      )}
                     </div>
                     <p className="font-display text-sm font-bold text-emerald-glow">
                       {fmt(p.fee_cents, p.currency)}{" "}
@@ -157,7 +164,9 @@ export function ClubFeeJoinSheet({
             </div>
 
             <label className="mt-3 block text-[10px] uppercase tracking-[0.22em] text-mist">
-              {method === "duitnow_receipt" ? "Transfer reference / receipt no." : "HitPay payment id"}
+              {method === "duitnow_receipt"
+                ? "Transfer reference / receipt no."
+                : "HitPay payment id"}
             </label>
             <input
               value={ref}

@@ -67,8 +67,7 @@ const EventNotification: React.FC<EventNotificationProps> = ({
 
 export const template = {
   component: EventNotification,
-  subject: (data: Record<string, any>) =>
-    (data?.title as string) || "An update from ILWIR",
+  subject: (data: Record<string, any>) => (data?.title as string) || "An update from ILWIR",
   displayName: "Event notification (fallback)",
   previewData: {
     title: "Your session was cancelled",

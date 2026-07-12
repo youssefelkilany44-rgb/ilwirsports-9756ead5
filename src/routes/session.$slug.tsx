@@ -61,7 +61,7 @@ export const Route = createFileRoute("/session/$slug")({
     const title = `${titleCore} — ${APP_BRAND}`.slice(0, 60);
     const descCore = p
       ? (p.description?.slice(0, 155) ??
-          `Join ${p.sportName ?? "this session"}${p.venueName ? ` at ${p.venueName}` : ""}${p.hostName ? ` · hosted by ${p.hostName}` : ""}. No Ego. Just ILWIR.`)
+        `Join ${p.sportName ?? "this session"}${p.venueName ? ` at ${p.venueName}` : ""}${p.hostName ? ` · hosted by ${p.hostName}` : ""}. No Ego. Just ILWIR.`)
       : "Join this ILWIR session. Premium, prayer-aware, no ego.";
     const scripts = p
       ? [
@@ -76,12 +76,8 @@ export const Route = createFileRoute("/session/$slug")({
               eventStatus: "https://schema.org/EventScheduled",
               eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
               ...(p.description ? { description: p.description } : {}),
-              ...(p.venueName
-                ? { location: { "@type": "Place", name: p.venueName } }
-                : {}),
-              ...(p.hostName
-                ? { organizer: { "@type": "Person", name: p.hostName } }
-                : {}),
+              ...(p.venueName ? { location: { "@type": "Place", name: p.venueName } } : {}),
+              ...(p.hostName ? { organizer: { "@type": "Person", name: p.hostName } } : {}),
               url: canonical,
               image: ogImage,
             }),
@@ -161,9 +157,15 @@ function SlugNotFound({ kind }: { kind: string }) {
   return (
     <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">{APP_BRAND}</p>
-        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">This {kind} no longer exists</h1>
-        <p className="mt-2 text-sm text-mist">The link may have been retired or the {kind} cancelled.</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+          {APP_BRAND}
+        </p>
+        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">
+          This {kind} no longer exists
+        </h1>
+        <p className="mt-2 text-sm text-mist">
+          The link may have been retired or the {kind} cancelled.
+        </p>
         <Link
           to="/sessions/map"
           className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"

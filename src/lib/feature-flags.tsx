@@ -3,7 +3,16 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 
-export type FeatureKey = "home" | "sessions" | "chats" | "clubs" | "store" | "tournaments" | "memberships" | "home_store_drops" | "ai_calls";
+export type FeatureKey =
+  | "home"
+  | "sessions"
+  | "chats"
+  | "clubs"
+  | "store"
+  | "tournaments"
+  | "memberships"
+  | "home_store_drops"
+  | "ai_calls";
 
 export const FEATURE_KEYS: FeatureKey[] = [
   "home",
@@ -65,7 +74,7 @@ async function fetchFlags(): Promise<FlagMap> {
       map[row.key as FeatureKey] = {
         key: row.key as FeatureKey,
         enabled: !!row.enabled,
-        status: (row.status === "maintenance" ? "maintenance" : "coming_soon"),
+        status: row.status === "maintenance" ? "maintenance" : "coming_soon",
         title: row.title,
         message: row.message,
         updated_at: row.updated_at,
@@ -85,9 +94,8 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
   const [live, setLive] = useState<FlagMap | null>(null);
 
   useEffect(() => {
-    return createSafeChannel(
-      "feature_flags_rt",
-      (ch) => ch.on(
+    return createSafeChannel("feature_flags_rt", (ch) =>
+      ch.on(
         "postgres_changes",
         { event: "*", schema: "public", table: "feature_flags" },
         async () => {

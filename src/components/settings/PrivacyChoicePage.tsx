@@ -40,7 +40,9 @@ export function PrivacyChoicePage({ column, eyebrow, title, options, defaultValu
       if (cancelled) return;
       setValue(((data as any)?.[column] as string) ?? defaultValue);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [column, defaultValue, userId]);
 
   async function choose(next: string) {

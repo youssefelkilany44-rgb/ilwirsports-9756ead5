@@ -69,16 +69,27 @@ function renderPage() {
 
 const sample = [
   {
-    id: "p1", slug: "alpha", title: "Alpha Jersey", price_cents: 8900, currency: "usd",
+    id: "p1",
+    slug: "alpha",
+    title: "Alpha Jersey",
+    price_cents: 8900,
+    currency: "usd",
     product_images: [{ url: "/a.jpg", position: 0 }],
   },
   {
-    id: "p2", slug: "beta", title: "Beta Hoodie", price_cents: 12000, currency: "usd",
+    id: "p2",
+    slug: "beta",
+    title: "Beta Hoodie",
+    price_cents: 12000,
+    currency: "usd",
     product_images: [{ url: "/b.jpg", position: 0 }],
   },
 ];
 
-beforeEach(() => { listProductsMock.mockReset(); trackMock.mockReset(); });
+beforeEach(() => {
+  listProductsMock.mockReset();
+  trackMock.mockReset();
+});
 afterEach(() => cleanup());
 
 const VIEWPORTS = [
@@ -127,9 +138,12 @@ describe.skip("Store tab integration", () => {
     listProductsMock.mockResolvedValue(sample);
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));
 
-    await waitFor(() => {
-      expect(screen.getAllByTestId("product-card")).toHaveLength(2);
-    }, { timeout: 3000 });
+    await waitFor(
+      () => {
+        expect(screen.getAllByTestId("product-card")).toHaveLength(2);
+      },
+      { timeout: 3000 },
+    );
   });
 });
 
@@ -157,7 +171,11 @@ describe.skip("Store tab accessibility", () => {
 
   it("loading state is a polite status with an accessible label", async () => {
     let resolve!: (v: unknown) => void;
-    listProductsMock.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    listProductsMock.mockReturnValueOnce(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
     renderPage();
     const loading = await screen.findByTestId("store-loading");
     expect(loading.getAttribute("role")).toBe("status");
@@ -195,12 +213,13 @@ describe.skip("Store tab analytics", () => {
     expect(err?.[1]).toMatchObject({ message: "boom" });
   });
 
-
   it("attaches segmentation props (filters, location, cache_hit, latency_ms)", async () => {
     listProductsMock.mockResolvedValueOnce(sample);
     renderPage();
     await waitFor(() => expect(screen.getAllByTestId("product-card")).toHaveLength(2));
-    const loaded = trackMock.mock.calls.find((c) => c[0] === "store_list_products_loaded")?.[1] as any;
+    const loaded = trackMock.mock.calls.find(
+      (c) => c[0] === "store_list_products_loaded",
+    )?.[1] as any;
     expect(loaded).toMatchObject({
       filters: { sort: "new", limit: 40 },
       cache_hit: false,
@@ -260,7 +279,11 @@ describe.skip("Store tab keyboard + focus + announcements", () => {
 
   it("loading skeleton is a polite status with sr-only label and no tab traps", async () => {
     let resolve!: (v: unknown) => void;
-    listProductsMock.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    listProductsMock.mockReturnValueOnce(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
     renderPage();
     const loading = await screen.findByTestId("store-loading");
     expect(loading.getAttribute("role")).toBe("status");
@@ -277,7 +300,11 @@ describe.skip("Store tab keyboard + focus + announcements", () => {
 
   it("transitions loading → empty → error → loaded with proper live regions", async () => {
     let resolve!: (v: unknown) => void;
-    listProductsMock.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    listProductsMock.mockReturnValueOnce(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
     renderPage();
     const loading = await screen.findByTestId("store-loading");
     expect(loading.getAttribute("aria-live")).toBe("polite");
@@ -302,10 +329,9 @@ describe.skip("Store tab keyboard + focus + announcements", () => {
     listProductsMock.mockReset();
     listProductsMock.mockResolvedValue(sample);
     fireEvent.click(retryBtn);
-    await waitFor(
-      () => expect(screen.getAllByTestId("product-card")).toHaveLength(2),
-      { timeout: 3000 },
-    );
+    await waitFor(() => expect(screen.getAllByTestId("product-card")).toHaveLength(2), {
+      timeout: 3000,
+    });
   });
 });
 
@@ -389,7 +415,6 @@ describe.skip("Store analytics payload validation", () => {
     expect(typeof perf.total_ms).toBe("number");
   });
 });
-
 
 describe.skip("Store tab visual regression (DOM snapshots across viewports)", () => {
   for (const vp of VIEWPORTS) {

@@ -46,7 +46,11 @@ describe("invite-vault token URLs are canonical", () => {
 });
 
 describe("every gated session emits /invite/<CODE> across share surfaces", () => {
-  for (const visibility of ["private", "club", "unlisted"] as const satisfies readonly SessionVisibility[]) {
+  for (const visibility of [
+    "private",
+    "club",
+    "unlisted",
+  ] as const satisfies readonly SessionVisibility[]) {
     it(`${visibility.toUpperCase()} → /invite/<CODE> (host ShareSheet)`, () => {
       const url = buildSessionShareUrl({
         id: UUID,
@@ -84,10 +88,7 @@ describe("every gated session emits /invite/<CODE> across share surfaces", () =>
 });
 
 describe("/invite/<code> OG + preview metadata point at canonical /invite/", () => {
-  const raw = readFileSync(
-    resolve(process.cwd(), "src/routes/invite.$code.tsx"),
-    "utf8",
-  );
+  const raw = readFileSync(resolve(process.cwd(), "src/routes/invite.$code.tsx"), "utf8");
   // Strip block comments AND line comments so doc references like
   // "never `?invite=`" don't trigger false positives.
   const src = raw
@@ -109,7 +110,6 @@ describe("/invite/<code> OG + preview metadata point at canonical /invite/", () 
     expect(src).toMatch(/og-default\.jpg/);
     expect(src).not.toMatch(/\/api\/public\/og\/session\//);
   });
-
 
   it("invite route head metadata never emits ?invite= query tokens", () => {
     expect(src).not.toMatch(/\?invite=/);
@@ -137,16 +137,9 @@ describe("invite-vault component surface uses canonical builders only", () => {
         .split("\n")
         .filter((l) => !/^\s*\*/.test(l) && !/^\s*\/\//.test(l))
         .join("\n");
-      expect(code, "must not read window.location.origin").not.toMatch(
-        /window\.location\.origin/,
-      );
-      expect(code, "must not build URLs with ?invite= query tokens").not.toMatch(
-        /[?&]invite=/,
-      );
-      expect(
-        code,
-        "must not embed raw session UUIDs in URL literals",
-      ).not.toMatch(
+      expect(code, "must not read window.location.origin").not.toMatch(/window\.location\.origin/);
+      expect(code, "must not build URLs with ?invite= query tokens").not.toMatch(/[?&]invite=/);
+      expect(code, "must not embed raw session UUIDs in URL literals").not.toMatch(
         /[`"][^`"]*\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
       );
     });

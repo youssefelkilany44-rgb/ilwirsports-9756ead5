@@ -40,8 +40,7 @@ export interface TierTheme {
 export const TIER_THEME: Record<MembershipTier, TierTheme> = {
   free: {
     label: "Free",
-    ringGradient:
-      "linear-gradient(135deg, #6B6F71 0%, #44484A 100%)",
+    ringGradient: "linear-gradient(135deg, #6B6F71 0%, #44484A 100%)",
     accentSolid: "#B9BEBE",
     glow: "oklch(0.50 0.006 200 / 0)",
     textGradient: "",
@@ -50,35 +49,29 @@ export const TIER_THEME: Record<MembershipTier, TierTheme> = {
   },
   plus: {
     label: "ILWIR+",
-    ringGradient:
-      "linear-gradient(135deg, #34E0A0 0%, #138A5D 100%)",
+    ringGradient: "linear-gradient(135deg, #34E0A0 0%, #138A5D 100%)",
     accentSolid: "#34E0A0",
     glow: "oklch(0.72 0.16 156 / 0.5)",
-    textGradient:
-      "linear-gradient(90deg, #6AF0B8, #34E0A0, #138A5D, #34E0A0, #6AF0B8)",
+    textGradient: "linear-gradient(90deg, #6AF0B8, #34E0A0, #138A5D, #34E0A0, #6AF0B8)",
     sheen: "sweep",
     crown: false,
   },
   pro: {
     label: "Pro",
     /** Neon Performance: EXACTLY 3 hues — neon-gold → neon-sky-blue → neon-green (closing repeat for seamless conic). */
-    ringGradient:
-      "conic-gradient(from 0deg, #FFD23F, #2A45F0, #2BE88B, #FFD23F)",
+    ringGradient: "conic-gradient(from 0deg, #FFD23F, #2A45F0, #2BE88B, #FFD23F)",
     accentSolid: "#5FE9C8",
     glow: "oklch(0.82 0.18 170 / 0.6)",
-    textGradient:
-      "linear-gradient(90deg, #FFD23F, #2A45F0, #2BE88B)",
+    textGradient: "linear-gradient(90deg, #FFD23F, #2A45F0, #2BE88B)",
     sheen: "aurora",
     crown: false,
   },
   elite: {
     label: "Elite",
-    ringGradient:
-      "conic-gradient(from 0deg, #FFE9A8, #EFB23E, #C8841F, #FFE9A8)",
+    ringGradient: "conic-gradient(from 0deg, #FFE9A8, #EFB23E, #C8841F, #FFE9A8)",
     accentSolid: "#FFD96B",
     glow: "oklch(0.90 0.16 84 / 0.85)",
-    textGradient:
-      "linear-gradient(90deg, #FFE9A8, #EFB23E, #FFE9A8)",
+    textGradient: "linear-gradient(90deg, #FFE9A8, #EFB23E, #FFE9A8)",
     sheen: "spin",
     crown: true,
   },
@@ -87,10 +80,7 @@ export const TIER_THEME: Record<MembershipTier, TierTheme> = {
 /** Soft inner radial tint used by card surfaces (matches accent, low alpha). */
 export const TIER_INNER_TINT: Record<MembershipTier, string> = {
   free: "",
-  plus:
-    "radial-gradient(120% 80% at 50% 0%, oklch(0.78 0.15 158 / 0.18), transparent 60%)",
-  pro:
-    "radial-gradient(120% 80% at 50% 0%, oklch(0.70 0.14 260 / 0.22), transparent 60%)",
-  elite:
-    "radial-gradient(120% 80% at 50% 0%, oklch(0.92 0.16 84 / 0.22), transparent 60%)",
+  plus: "radial-gradient(120% 80% at 50% 0%, oklch(0.78 0.15 158 / 0.18), transparent 60%)",
+  pro: "radial-gradient(120% 80% at 50% 0%, oklch(0.70 0.14 260 / 0.22), transparent 60%)",
+  elite: "radial-gradient(120% 80% at 50% 0%, oklch(0.92 0.16 84 / 0.22), transparent 60%)",
 };

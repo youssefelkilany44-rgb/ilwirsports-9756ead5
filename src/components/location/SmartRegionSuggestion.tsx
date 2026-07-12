@@ -13,8 +13,7 @@ import { flagEmoji, COUNTRY_NAMES } from "@/lib/location";
  * (session-level hide in RegionContext). Does not affect the live GPS map.
  */
 export function SmartRegionSuggestion({ className }: { className?: string }) {
-  const { region, suggestion, acceptSuggestion, dismissSuggestion } =
-    useRegionContext();
+  const { region, suggestion, acceptSuggestion, dismissSuggestion } = useRegionContext();
 
   return (
     <AnimatePresence mode="wait">

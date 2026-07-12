@@ -31,7 +31,9 @@ export const listAdminRpcErrors = createServerFn({ method: "POST" })
     const userId = (context as any).userId as string;
 
     const { data: roles, error: roleErr } = await supabaseAdmin
-      .from("user_roles").select("role").eq("user_id", userId);
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId);
     if (roleErr) throw new Error(roleErr.message);
     if (!(roles ?? []).some((r: any) => r.role === "admin")) {
       throw new Error("Admin access required");

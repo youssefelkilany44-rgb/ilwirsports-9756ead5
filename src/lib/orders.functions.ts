@@ -35,7 +35,10 @@ export const getReceiptUploadUrl = createServerFn({ method: "POST" })
     z
       .object({
         order_id: z.string().uuid(),
-        ext: z.string().regex(/^(png|jpe?g|heic|heif)$/i).default("jpg"),
+        ext: z
+          .string()
+          .regex(/^(png|jpe?g|heic|heif)$/i)
+          .default("jpg"),
       })
       .parse(d),
   )
@@ -57,20 +60,18 @@ export const getReceiptUploadUrl = createServerFn({ method: "POST" })
   });
 
 export const getDuitnowQrPublicUrl = createServerFn({ method: "GET" }).handler(async () => {
-  const { data } = supabaseAdmin.storage
-    .from("store-assets")
-    .getPublicUrl("duitnow-qr.png");
+  const { data } = supabaseAdmin.storage.from("store-assets").getPublicUrl("duitnow-qr.png");
   return { url: data.publicUrl ? `${data.publicUrl}?v=${Date.now()}` : null };
 });
 
 const REWARDS = [
-  { level: 3,  code: "ILWIR5",  percent: 5,  label: "Rising Discount" },
-  { level: 6,  code: "ILWIR10", percent: 10, label: "ILWIR+ Welcome" },
-  { level: 12, code: "VANG15",  percent: 15, label: "Vanguard Drop" },
+  { level: 3, code: "ILWIR5", percent: 5, label: "Rising Discount" },
+  { level: 6, code: "ILWIR10", percent: 10, label: "ILWIR+ Welcome" },
+  { level: 12, code: "VANG15", percent: 15, label: "Vanguard Drop" },
   { level: 20, code: "CHAMP20", percent: 20, label: "Champion Tier" },
-  { level: 30, code: "LGND25",  percent: 25, label: "Legend Status" },
+  { level: 30, code: "LGND25", percent: 25, label: "Legend Status" },
 ] as const;
-type RewardDef = typeof REWARDS[number];
+type RewardDef = (typeof REWARDS)[number];
 
 async function resolveRewardCode(
   supabase: any,
@@ -146,7 +147,6 @@ const ShippingSchema = z.object({
   reward_code: z.string().trim().min(2).max(40).optional().nullable(),
 });
 
-
 export const createOrderFromCart = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: z.infer<typeof ShippingSchema>) => ShippingSchema.parse(d))
@@ -194,7 +194,9 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         const eau = it.product_variants?.products?.early_access_until as string | null | undefined;
         if (eau && new Date(eau).getTime() > Date.now()) {
           const title = it.product_variants?.products?.title ?? "This product";
-          throw new Error(`MEMBERSHIP_REQUIRED: ${title} is in members-only early access. Upgrade to ILWIR+ to buy now.`);
+          throw new Error(
+            `MEMBERSHIP_REQUIRED: ${title} is in members-only early access. Upgrade to ILWIR+ to buy now.`,
+          );
         }
       }
     }
@@ -219,7 +221,8 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     for (const it of items as any[]) {
       const pid = it.product_variants?.products?.id as string | undefined;
       if (!pid) continue;
-      const unit = it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0;
+      const unit =
+        it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0;
       lineByProduct.set(pid, (lineByProduct.get(pid) ?? 0) + unit * it.quantity);
     }
     let bundleDiscount = 0;
@@ -290,9 +293,8 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       unit_price_cents:
         it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0,
       product_title: it.product_variants?.products?.title ?? "",
-      variant_label: [it.product_variants?.size, it.product_variants?.color]
-        .filter(Boolean)
-        .join(" / ") || null,
+      variant_label:
+        [it.product_variants?.size, it.product_variants?.color].filter(Boolean).join(" / ") || null,
     }));
     const { error: oiErr } = await supabase.from("order_items").insert(rows);
     if (oiErr) throw new Error(oiErr.message);
@@ -303,7 +305,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     // Values are RE-COMPUTED here from DB rows; client-sent hints are
     // never trusted.
     // ============================================================
-    let evalRow: any = {
+    const evalRow: any = {
       user_id: userId,
       order_id: order.id,
       cart_id: cart.id,
@@ -318,9 +320,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       context: {} as any,
     };
     try {
-      const { computeVolumeDiscount, computeGwpState } = await import(
-        "@/lib/store-offers"
-      );
+      const { computeVolumeDiscount, computeGwpState } = await import("@/lib/store-offers");
 
       const [gwpRes, tiersRes] = await Promise.all([
         supabaseAdmin
@@ -338,22 +338,19 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
           .eq("active", true),
       ]);
 
-      const linesForVolume = Array.from(lineByProduct.entries()).map(
-        ([pid, cents]) => {
-          const qty = (items as any[])
-            .filter((it) => it.product_variants?.products?.id === pid)
-            .reduce((a, it) => a + it.quantity, 0);
-          return {
-            product_id: pid,
-            product_title:
-              (items as any[]).find(
-                (it) => it.product_variants?.products?.id === pid,
-              )?.product_variants?.products?.title ?? null,
-            quantity: qty,
-            line_cents: cents,
-          };
-        },
-      );
+      const linesForVolume = Array.from(lineByProduct.entries()).map(([pid, cents]) => {
+        const qty = (items as any[])
+          .filter((it) => it.product_variants?.products?.id === pid)
+          .reduce((a, it) => a + it.quantity, 0);
+        return {
+          product_id: pid,
+          product_title:
+            (items as any[]).find((it) => it.product_variants?.products?.id === pid)
+              ?.product_variants?.products?.title ?? null,
+          quantity: qty,
+          line_cents: cents,
+        };
+      });
 
       const volume = computeVolumeDiscount(linesForVolume, tiersRes.data ?? []);
       if (volume.discount_cents > 0) {
@@ -368,18 +365,13 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       const subtotalPreview = (items as any[]).reduce(
         (a, it) =>
           a +
-          (it.product_variants?.price_cents ??
-            it.product_variants?.products?.price_cents ??
-            0) *
+          (it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0) *
             it.quantity,
         0,
       );
       evalRow.subtotal_cents = subtotalPreview;
 
-      const gwpState = computeGwpState(
-        subtotalPreview,
-        (gwpRes.data as any) ?? null,
-      );
+      const gwpState = computeGwpState(subtotalPreview, (gwpRes.data as any) ?? null);
       if (gwpState.active) {
         evalRow.gwp_offer_id = gwpState.offer.id;
         evalRow.gwp_reached = gwpState.reached;
@@ -405,7 +397,9 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
             const pool = (rv ?? []) as any[];
             if (pool.length > 0) {
               // Deterministic rotation: hash order.id chars mod pool.length
-              const seed = String(order.id).split("").reduce((a, c) => a + c.charCodeAt(0), 0);
+              const seed = String(order.id)
+                .split("")
+                .reduce((a, c) => a + c.charCodeAt(0), 0);
               const pick = pool[seed % pool.length];
               variantId = pick.id;
               variantTitle = pick.products?.title ?? variantTitle;
@@ -421,7 +415,8 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
             if (v && (v as any).stock > 0) {
               variantId = (v as any).id;
               variantTitle = (v as any).products?.title ?? variantTitle;
-              variantLabel = [(v as any).size, (v as any).color].filter(Boolean).join(" / ") || null;
+              variantLabel =
+                [(v as any).size, (v as any).color].filter(Boolean).join(" / ") || null;
             }
           }
           if (!variantId) {
@@ -436,7 +431,8 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
             if (v) {
               variantId = (v as any).id;
               variantTitle = (v as any).products?.title ?? variantTitle;
-              variantLabel = [(v as any).size, (v as any).color].filter(Boolean).join(" / ") || null;
+              variantLabel =
+                [(v as any).size, (v as any).color].filter(Boolean).join(" / ") || null;
             }
           }
           if (variantId) {
@@ -455,13 +451,9 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
             if (giftErr && !/duplicate key|unique/i.test(giftErr.message)) {
               throw new Error(giftErr.message);
             }
-            await supabase
-              .from("orders")
-              .update({ gwp_offer_id: offer.id })
-              .eq("id", order.id);
+            await supabase.from("orders").update({ gwp_offer_id: offer.id }).eq("id", order.id);
             evalRow.gwp_gift_variant_id = variantId;
           }
-
         } else if (offer.reward_type === "barakah") {
           const amount = Number(offer.barakah_amount_cents ?? 0);
           if (amount > 0) {
@@ -500,40 +492,38 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     // never appends a duplicate audit row.
     try {
       evalRow.idempotency_key = `checkout:${order.id}`;
-      await supabaseAdmin
-        .from("store_offer_evaluations")
-        .upsert(evalRow, {
-          onConflict: "order_id,idempotency_key",
-          ignoreDuplicates: true,
-        });
+      await supabaseAdmin.from("store_offer_evaluations").upsert(evalRow, {
+        onConflict: "order_id,idempotency_key",
+        ignoreDuplicates: true,
+      });
     } catch {
       /* audit failures never block checkout */
     }
-
-
 
     // Clear cart
     await supabase.from("cart_items").delete().eq("cart_id", cart.id);
 
     // Re-fetch with totals (set by trigger)
-    const { data: full } = await supabase
-      .from("orders")
-      .select("*")
-      .eq("id", order.id)
-      .single();
+    const { data: full } = await supabase.from("orders").select("*").eq("id", order.id).single();
 
     // Analytics: reward_code_applied (best-effort, never blocks order creation)
     if (rewardCode && rewardPercent && full) {
-      await supabaseAdmin.from("analytics_events").insert({
-        name: "reward_code_applied",
-        user_id: userId,
-        props: {
-          code: rewardCode,
-          percent: rewardPercent,
-          order_subtotal: full.subtotal_cents,
-          order_id: full.id,
-        },
-      }).then(() => {}, () => {});
+      await supabaseAdmin
+        .from("analytics_events")
+        .insert({
+          name: "reward_code_applied",
+          user_id: userId,
+          props: {
+            code: rewardCode,
+            percent: rewardPercent,
+            order_subtotal: full.subtotal_cents,
+            order_id: full.id,
+          },
+        })
+        .then(
+          () => {},
+          () => {},
+        );
     }
 
     // Money-path funnel: decisive server-side checkout_start.
@@ -553,14 +543,15 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     return full;
   });
 
-
 export const getMyOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     const { data, error } = await supabase
       .from("orders")
-      .select("id, status, total_cents, currency, created_at, order_items(id, quantity, product_title, variant_label, unit_price_cents)")
+      .select(
+        "id, status, total_cents, currency, created_at, order_items(id, quantity, product_title, variant_label, unit_price_cents)",
+      )
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -574,7 +565,9 @@ export const getOrderDetail = createServerFn({ method: "GET" })
     const { supabase, userId } = context as any;
     const { data: order, error } = await supabase
       .from("orders")
-      .select("*, order_items(*), payments(id, provider, status, amount_cents, currency, provider_ref, created_at)")
+      .select(
+        "*, order_items(*), payments(id, provider, status, amount_cents, currency, provider_ref, created_at)",
+      )
       .eq("id", data.id)
       .eq("user_id", userId)
       .maybeSingle();
@@ -597,15 +590,19 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!order || order.user_id !== userId) throw new Error("Order not found");
 
-    const { data: paymentRow, error: payErr } = await supabase.from("payments").insert({
-      user_id: userId,
-      order_id: order.id,
-      provider: "duitnow",
-      amount_cents: order.total_cents,
-      currency: order.currency,
-      status: "pending_review",
-      provider_ref: data.receipt_path,
-    }).select("id").single();
+    const { data: paymentRow, error: payErr } = await supabase
+      .from("payments")
+      .insert({
+        user_id: userId,
+        order_id: order.id,
+        provider: "duitnow",
+        amount_cents: order.total_cents,
+        currency: order.currency,
+        status: "pending_review",
+        provider_ref: data.receipt_path,
+      })
+      .select("id")
+      .single();
     if (payErr) throw new Error(payErr.message);
 
     const { error: oErr } = await supabase
@@ -658,9 +655,7 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
 
 export const startHitpayCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { order_id: string }) =>
-    z.object({ order_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { order_id: string }) => z.object({ order_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context as any;
     const { data: order } = await supabase

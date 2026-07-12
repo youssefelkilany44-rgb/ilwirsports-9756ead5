@@ -116,15 +116,18 @@ export const joinSessionAction: ActionDef<z.infer<typeof joinSchema>> = {
     "If the session has a fee, you'll be reminded to bring it.",
   ],
   execute: async ({ ctx, input }) => {
-    if (!ctx.userId) return { ok: false, code: "unauthenticated", message: "Please sign in first." };
+    if (!ctx.userId)
+      return { ok: false, code: "unauthenticated", message: "Please sign in first." };
     const { data: s } = await ctx.supabase
       .from("sessions")
       .select("id, title, host_id, capacity, status, visibility")
       .eq("id", input.session_id)
       .maybeSingle();
     if (!s) return { ok: false, code: "not_found", message: "Session not found." };
-    if ((s as any).status === "cancelled") return { ok: false, code: "cancelled", message: "This session was cancelled." };
-    if ((s as any).host_id === ctx.userId) return { ok: false, code: "is_host", message: "You host this session — you're already in." };
+    if ((s as any).status === "cancelled")
+      return { ok: false, code: "cancelled", message: "This session was cancelled." };
+    if ((s as any).host_id === ctx.userId)
+      return { ok: false, code: "is_host", message: "You host this session — you're already in." };
 
     const { error } = await ctx.supabase
       .from("session_participants")
@@ -132,7 +135,12 @@ export const joinSessionAction: ActionDef<z.infer<typeof joinSchema>> = {
         { session_id: input.session_id, user_id: ctx.userId, status: "confirmed" },
         { onConflict: "session_id,user_id" },
       );
-    if (error) return { ok: false, code: "join_failed", message: "Couldn't join — please try from the app." };
+    if (error)
+      return {
+        ok: false,
+        code: "join_failed",
+        message: "Couldn't join — please try from the app.",
+      };
     return {
       ok: true,
       code: "joined",
@@ -155,7 +163,8 @@ export const leaveSessionAction: ActionDef<z.infer<typeof leaveSchema>> = {
     "Refunds (if any) follow the host's policy.",
   ],
   execute: async ({ ctx, input }) => {
-    if (!ctx.userId) return { ok: false, code: "unauthenticated", message: "Please sign in first." };
+    if (!ctx.userId)
+      return { ok: false, code: "unauthenticated", message: "Please sign in first." };
     const { data: s } = await ctx.supabase
       .from("sessions")
       .select("id, title, host_id")
@@ -170,7 +179,12 @@ export const leaveSessionAction: ActionDef<z.infer<typeof leaveSchema>> = {
       .update({ status: "cancelled" })
       .eq("session_id", input.session_id)
       .eq("user_id", ctx.userId);
-    if (error) return { ok: false, code: "leave_failed", message: "Couldn't leave — please try from the app." };
+    if (error)
+      return {
+        ok: false,
+        code: "leave_failed",
+        message: "Couldn't leave — please try from the app.",
+      };
     return { ok: true, code: "left", message: `You've left "${(s as any).title}".` };
   },
   deepLinkPath: (input) => `/sessions/${input.session_id}`,
@@ -179,30 +193,35 @@ export const leaveSessionAction: ActionDef<z.infer<typeof leaveSchema>> = {
 export const updateProfileContactAction: ActionDef<z.infer<typeof updateContactSchema>> = {
   id: "update_profile_contact",
   title: "Update contact info",
-  description: "Update phone, gender, or city on the signed-in player's profile. Requires confirm=true.",
+  description:
+    "Update phone, gender, or city on the signed-in player's profile. Requires confirm=true.",
   schema: updateContactSchema,
   requiresConfirmation: true,
   previewFor: (input) => {
     const parts: string[] = [];
-    if (input.phone !== undefined) parts.push("Update your phone number (verification will reset if it changes).");
+    if (input.phone !== undefined)
+      parts.push("Update your phone number (verification will reset if it changes).");
     if (input.gender !== undefined) parts.push(`Set gender to ${input.gender ?? "unset"}.`);
     if (input.city !== undefined) parts.push(`Set city to ${input.city ?? "unset"}.`);
     return parts.length ? parts : ["No changes queued."];
   },
   execute: async ({ ctx, input }) => {
-    if (!ctx.userId) return { ok: false, code: "unauthenticated", message: "Please sign in first." };
+    if (!ctx.userId)
+      return { ok: false, code: "unauthenticated", message: "Please sign in first." };
     const updates: Record<string, unknown> = {};
     if (input.phone !== undefined) {
       updates.phone = input.phone && input.phone.length > 0 ? input.phone : null;
       updates.phone_verified_at = null;
     }
     if (input.gender !== undefined) updates.gender = input.gender;
-    if (input.city !== undefined) updates.city = input.city && input.city.length > 0 ? input.city : null;
+    if (input.city !== undefined)
+      updates.city = input.city && input.city.length > 0 ? input.city : null;
     if (Object.keys(updates).length === 0) {
       return { ok: false, code: "no_changes", message: "Nothing to update." };
     }
     const { error } = await ctx.supabase.from("profiles").update(updates).eq("id", ctx.userId);
-    if (error) return { ok: false, code: "update_failed", message: "Couldn't update your profile." };
+    if (error)
+      return { ok: false, code: "update_failed", message: "Couldn't update your profile." };
     return { ok: true, code: "updated", data: updates };
   },
   deepLinkPath: () => `/profile`,
@@ -211,7 +230,8 @@ export const updateProfileContactAction: ActionDef<z.infer<typeof updateContactS
 export const startWalkthroughAction: ActionDef<z.infer<typeof walkthroughSchema>> = {
   id: "start_walkthrough",
   title: "Start walkthrough",
-  description: "Start an in-app pointer walkthrough. Returns a deep link the app opens to trigger the guide.",
+  description:
+    "Start an in-app pointer walkthrough. Returns a deep link the app opens to trigger the guide.",
   schema: walkthroughSchema,
   requiresConfirmation: false,
   execute: async ({ input }) => {
@@ -241,7 +261,9 @@ export const findSessionsAction: ActionDef<z.infer<typeof findSessionsSchema>> =
     const nowIso = new Date().toISOString();
     let q = ctx.supabase
       .from("sessions")
-      .select("id, title, start_at, city, venue_name, fee_cents, currency, capacity, sports(name,slug)")
+      .select(
+        "id, title, start_at, city, venue_name, fee_cents, currency, capacity, sports(name,slug)",
+      )
       .gte("start_at", nowIso)
       .eq("visibility", "public")
       .neq("status", "cancelled")
@@ -249,11 +271,18 @@ export const findSessionsAction: ActionDef<z.infer<typeof findSessionsSchema>> =
       .limit(input.limit);
     if (input.city) q = q.ilike("city", `%${input.city}%`);
     const { data, error } = await q;
-    if (error) return { ok: false, code: "sessions_read_failed", message: "Couldn't load sessions right now." };
+    if (error)
+      return {
+        ok: false,
+        code: "sessions_read_failed",
+        message: "Couldn't load sessions right now.",
+      };
     let rows = (data ?? []) as any[];
     if (input.sport) {
       const s = input.sport.toLowerCase();
-      rows = rows.filter((r) => r.sports?.slug === s || (r.sports?.name ?? "").toLowerCase().includes(s));
+      rows = rows.filter(
+        (r) => r.sports?.slug === s || (r.sports?.name ?? "").toLowerCase().includes(s),
+      );
     }
     return { ok: true, code: "ok", data: { sessions: rows, count: rows.length } };
   },
@@ -267,13 +296,15 @@ export const myProfileSummaryAction: ActionDef<z.infer<typeof profileSummarySche
   schema: profileSummarySchema,
   requiresConfirmation: false,
   execute: async ({ ctx }) => {
-    if (!ctx.userId) return { ok: false, code: "unauthenticated", message: "Please sign in first." };
+    if (!ctx.userId)
+      return { ok: false, code: "unauthenticated", message: "Please sign in first." };
     const { data, error } = await ctx.supabase
       .from("profiles")
       .select("display_name, city, phone, xp_total, level, tier")
       .eq("id", ctx.userId)
       .maybeSingle();
-    if (error || !data) return { ok: false, code: "profile_read_failed", message: "Couldn't load your profile." };
+    if (error || !data)
+      return { ok: false, code: "profile_read_failed", message: "Couldn't load your profile." };
     return { ok: true, code: "ok", data };
   },
   deepLinkPath: () => `/profile`,
@@ -331,7 +362,9 @@ export async function runAskAction(
         will_happen: action.previewFor?.(input) ?? ["This action will be applied."],
         next_step: `Call ${action.id} again with confirm=true.`,
       },
-      deep_link: action.deepLinkPath ? absolutize(ctx.appOrigin, action.deepLinkPath(input, { ok: false })) : null,
+      deep_link: action.deepLinkPath
+        ? absolutize(ctx.appOrigin, action.deepLinkPath(input, { ok: false }))
+        : null,
     };
   }
 

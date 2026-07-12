@@ -6,7 +6,20 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { Bell, BellOff, Check, Inbox, ShieldCheck, MessageCircle, Trophy, Users, UserPlus, UserMinus, CreditCard, Crown } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  Check,
+  Inbox,
+  ShieldCheck,
+  MessageCircle,
+  Trophy,
+  Users,
+  UserPlus,
+  UserMinus,
+  CreditCard,
+  Crown,
+} from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
@@ -18,7 +31,8 @@ import { track } from "@/lib/analytics";
 export const Route = createFileRoute("/notifications")({
   beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Notifications — ILWIR Sports" }] }),
-  component: NotificationsPage });
+  component: NotificationsPage,
+});
 
 type Row = {
   id: string;
@@ -50,7 +64,8 @@ function iconFor(row: Row) {
   if (row.type === "verification_earned") return <ShieldCheck className="h-4 w-4" />;
   if (row.type?.startsWith("support_")) return <MessageCircle className="h-4 w-4" />;
   if (row.type === "payment_message") return <MessageCircle className="h-4 w-4 text-gold" />;
-  if (row.type === "achievement" || row.type === "mvp_awarded") return <Trophy className="h-4 w-4" />;
+  if (row.type === "achievement" || row.type === "mvp_awarded")
+    return <Trophy className="h-4 w-4" />;
   return null;
 }
 
@@ -66,8 +81,6 @@ function timeAgo(iso: string): string {
   if (d < 7) return `${d}d ago`;
   return new Date(iso).toLocaleDateString();
 }
-
-
 
 function NotificationsPage() {
   const navigate = useNavigate();
@@ -89,9 +102,7 @@ function NotificationsPage() {
       const [pushRes, inappRes] = await Promise.all([
         supabase
           .from("notification_history")
-          .select(
-            "id,title,body,url,category,delivered_at,opened_at,clicked_at,campaign_id",
-          )
+          .select("id,title,body,url,category,delivered_at,opened_at,clicked_at,campaign_id")
           .eq("user_id", meId)
           .order("delivered_at", { ascending: false })
           .limit(100),
@@ -189,8 +200,10 @@ function NotificationsPage() {
             body: JSON.stringify({
               campaignId: row.campaign_id,
               notificationId: rawId,
-              type: "clicked" }),
-            keepalive: true });
+              type: "clicked",
+            }),
+            keepalive: true,
+          });
         }
       } else {
         void supabase
@@ -213,7 +226,6 @@ function NotificationsPage() {
     }
   }
 
-
   return (
     <div className="min-h-dvh bg-background pb-24">
       <header className="flex items-center gap-3 px-5 pt-5">
@@ -232,12 +244,14 @@ function NotificationsPage() {
         <PushSubscribeCard />
         {rows && rows.length > 0 && (
           <div className="-mx-1 flex gap-1.5 overflow-x-auto pb-1">
-            {([
-              { id: "all", label: "All" },
-              { id: "clubs", label: "Clubs" },
-              { id: "sessions", label: "Sessions" },
-              { id: "other", label: "Other" },
-            ] as { id: FilterTab; label: string }[]).map((t) => (
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "clubs", label: "Clubs" },
+                { id: "sessions", label: "Sessions" },
+                { id: "other", label: "Other" },
+              ] as { id: FilterTab; label: string }[]
+            ).map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -276,47 +290,52 @@ function NotificationsPage() {
             {rows
               .filter((r) => matchesFilter(r.type, filter))
               .map((row) => {
-              const unread = !row.opened_at && !row.clicked_at;
-              return (
-                <li key={row.id}>
-                  <button
-                    type="button"
-                    onClick={() => openRow(row)}
-                    className={`w-full text-left rounded-2xl border p-4 transition ${
-                      unread
-                        ? "border-emerald-glow/40 bg-emerald-glow/5 hover:bg-emerald-glow/10"
-                        : "border-border bg-card/40 hover:bg-card/60"
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <div
-                        className={`mt-0.5 grid h-8 w-8 place-items-center rounded-full ${
-                          unread ? "bg-emerald-glow/20 text-emerald-glow" : "bg-card text-mist"
-                        }`}
-                      >
-                        {iconFor(row) ?? (unread ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />)}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-semibold text-pearl truncate">{row.title}</p>
-                          {row.clicked_at && <Check className="h-3 w-3 text-mist" />}
+                const unread = !row.opened_at && !row.clicked_at;
+                return (
+                  <li key={row.id}>
+                    <button
+                      type="button"
+                      onClick={() => openRow(row)}
+                      className={`w-full text-left rounded-2xl border p-4 transition ${
+                        unread
+                          ? "border-emerald-glow/40 bg-emerald-glow/5 hover:bg-emerald-glow/10"
+                          : "border-border bg-card/40 hover:bg-card/60"
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={`mt-0.5 grid h-8 w-8 place-items-center rounded-full ${
+                            unread ? "bg-emerald-glow/20 text-emerald-glow" : "bg-card text-mist"
+                          }`}
+                        >
+                          {iconFor(row) ??
+                            (unread ? (
+                              <Bell className="h-4 w-4" />
+                            ) : (
+                              <BellOff className="h-4 w-4" />
+                            ))}
                         </div>
-                        <p className="text-[12px] text-mist mt-0.5 line-clamp-2">{row.body}</p>
-                        <div className="mt-1.5 flex items-center gap-2 text-[10px] text-mist uppercase tracking-[0.18em]">
-                          <span>{timeAgo(row.delivered_at)}</span>
-                          {row.category && (
-                            <>
-                              <span>·</span>
-                              <span>{row.category}</span>
-                            </>
-                          )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-semibold text-pearl truncate">{row.title}</p>
+                            {row.clicked_at && <Check className="h-3 w-3 text-mist" />}
+                          </div>
+                          <p className="text-[12px] text-mist mt-0.5 line-clamp-2">{row.body}</p>
+                          <div className="mt-1.5 flex items-center gap-2 text-[10px] text-mist uppercase tracking-[0.18em]">
+                            <span>{timeAgo(row.delivered_at)}</span>
+                            {row.category && (
+                              <>
+                                <span>·</span>
+                                <span>{row.category}</span>
+                              </>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
+                    </button>
+                  </li>
+                );
+              })}
           </ul>
         )}
       </main>

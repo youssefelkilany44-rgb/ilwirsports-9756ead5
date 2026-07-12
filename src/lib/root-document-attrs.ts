@@ -1,9 +1,5 @@
 import type { CSSProperties } from "react";
-import {
-  getLocaleDocumentAttributes,
-  LOCALE_COOKIE_NAME,
-  parsePersistedLocale,
-} from "@/lib/i18n";
+import { getLocaleDocumentAttributes, LOCALE_COOKIE_NAME, parsePersistedLocale } from "@/lib/i18n";
 import {
   getThemeDocumentAttributes,
   parsePersistedThemeMode,
@@ -40,7 +36,8 @@ export function getRootDocumentAttributesFromCookieHeader(
 ): RootDocumentAttributes {
   const routeLocale = parseRouteLocale(opts?.pathname?.split("/").filter(Boolean)[0]);
   const locale = parsePersistedLocale(readCookie(cookieHeader, LOCALE_COOKIE_NAME)) ?? "en";
-  const themeMode = parsePersistedThemeMode(readCookie(cookieHeader, THEME_PREFS_COOKIE_NAME)) ?? "night";
+  const themeMode =
+    parsePersistedThemeMode(readCookie(cookieHeader, THEME_PREFS_COOKIE_NAME)) ?? "night";
   const localeAttrs = routeLocale
     ? { lang: routeLocale.code, dir: routeLocale.dir }
     : getLocaleDocumentAttributes(locale);

@@ -1,8 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  tzShortName,
-  cardinalFromBearing,
-} from "@/components/sessions/PremiumSessionMap";
+import { tzShortName, cardinalFromBearing } from "@/components/sessions/PremiumSessionMap";
 
 // Mirror of the private to12h() in PremiumSessionMap — kept identical so
 // regressions in either copy fail loudly.

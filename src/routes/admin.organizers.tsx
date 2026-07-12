@@ -11,10 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Inbox, Loader2, MessageCircle, ShieldAlert } from "lucide-react";
-import {
-  listOrganizerApplications,
-  decideOrganizerApplication,
-} from "@/lib/organizer.functions";
+import { listOrganizerApplications, decideOrganizerApplication } from "@/lib/organizer.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -74,7 +71,9 @@ function AdminOrganizersPage() {
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/admin" />
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Admin</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+            Admin
+          </p>
           <h1 className="font-display text-2xl font-bold text-pearl">Organizer applications</h1>
         </div>
       </header>
@@ -88,9 +87,7 @@ function AdminOrganizersPage() {
             return (
               <button
                 key={s}
-                onClick={() =>
-                  setFilter(on ? filter.filter((x) => x !== s) : [...filter, s])
-                }
+                onClick={() => setFilter(on ? filter.filter((x) => x !== s) : [...filter, s])}
                 className={`rounded-full border px-3 py-1 text-[11px] font-medium uppercase tracking-wider ${
                   on ? STATUS_TONE[s] : "border-border bg-card/40 text-mist"
                 }`}
@@ -126,7 +123,8 @@ function AdminOrganizersPage() {
                     </span>
                   </p>
                   <p className="text-[12px] text-mist">
-                    {row.sport} · {row.city} · applied {new Date(row.created_at).toLocaleDateString()}
+                    {row.sport} · {row.city} · applied{" "}
+                    {new Date(row.created_at).toLocaleDateString()}
                   </p>
                   {row.last_message?.body && (
                     <p className="mt-1 truncate text-[11px] text-mist/80">
@@ -178,7 +176,9 @@ function AdminOrganizersPage() {
               <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
                 Decide
               </p>
-              <h3 className="font-display text-xl font-bold">{decideFor.applicant?.display_name}</h3>
+              <h3 className="font-display text-xl font-bold">
+                {decideFor.applicant?.display_name}
+              </h3>
               <p className="text-[12px] text-mist">
                 {decideFor.sport} · {decideFor.city}
               </p>

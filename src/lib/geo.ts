@@ -106,10 +106,7 @@ let lastRequestAt = 0;
 let inflight: Promise<string | null> | null = null;
 let inflightKey: string | null = null;
 
-export async function reverseGeocodeArea(
-  lat: number,
-  lng: number,
-): Promise<string | null> {
+export async function reverseGeocodeArea(lat: number, lng: number): Promise<string | null> {
   const key = gridKey(lat, lng);
   const cache = readCache();
   const hit = cache[key];
@@ -131,14 +128,7 @@ export async function reverseGeocodeArea(
       const json = (await res.json()) as { address?: Record<string, string> };
       const a = json.address ?? {};
       const area =
-        a.suburb ||
-        a.neighbourhood ||
-        a.city ||
-        a.town ||
-        a.village ||
-        a.county ||
-        a.state ||
-        null;
+        a.suburb || a.neighbourhood || a.city || a.town || a.village || a.county || a.state || null;
       const next = readCache();
       next[key] = { area, ts: Date.now() };
       writeCache(next);
@@ -215,10 +205,9 @@ export const useGeoStore = create<GeoState>((set, get) => ({
         accuracy: acc,
         status: "granted",
         fromCache: false,
-        confidence:
-          precise || (acc != null && acc <= 100) ? "precise" : "approximate",
+        confidence: precise || (acc != null && acc <= 100) ? "precise" : "approximate",
         lastUpdated: now,
-        ttffMs: get().ttffMs ?? (firstFixAt - requestedAt),
+        ttffMs: get().ttffMs ?? firstFixAt - requestedAt,
       });
       writeLastKnown(pos.coords.latitude, pos.coords.longitude);
       get().loadArea();
@@ -272,8 +261,6 @@ export function haversine(lat1: number, lng1: number, lat2: number, lng2: number
   const dLng = ((lng2 - lng1) * Math.PI) / 180;
   const a =
     Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) ** 2;
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(a));
 }

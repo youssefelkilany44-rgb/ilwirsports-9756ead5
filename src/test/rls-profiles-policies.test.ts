@@ -22,7 +22,10 @@ let allSql = "";
 
 beforeAll(() => {
   const dir = path.join(process.cwd(), "supabase", "migrations");
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
   allSql = files.map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n\n");
 });
 
@@ -34,11 +37,9 @@ function profilesPolicies(): string[] {
   // `[^;]` so the match cannot cross statement boundaries into adjacent
   // CREATE FUNCTION / DROP TRIGGER blocks (which can also mention
   // `ON public.profiles`).
-  return [
-    ...allSql.matchAll(
-      /CREATE\s+POLICY[^;]+ON\s+public\.profiles\b(?!_)[^;]*;/gi,
-    ),
-  ].map((m) => m[0]);
+  return [...allSql.matchAll(/CREATE\s+POLICY[^;]+ON\s+public\.profiles\b(?!_)[^;]*;/gi)].map(
+    (m) => m[0],
+  );
 }
 
 function policiesFor(cmd: "INSERT" | "UPDATE" | "SELECT" | "DELETE" | "ALL"): string[] {
@@ -74,9 +75,7 @@ describe("RLS: public.profiles — INSERT matrix", () => {
   });
 
   it("admin role has an INSERT path via has_role('admin')", () => {
-    const adminPath = inserts().some((p) =>
-      /has_role\s*\(\s*auth\.uid\(\)\s*,\s*'admin'/i.test(p),
-    );
+    const adminPath = inserts().some((p) => /has_role\s*\(\s*auth\.uid\(\)\s*,\s*'admin'/i.test(p));
     expect(adminPath).toBe(true);
   });
 
@@ -109,9 +108,7 @@ describe("RLS: public.profiles — UPDATE matrix", () => {
   });
 
   it("admin role has an UPDATE path via has_role('admin')", () => {
-    const adminPath = updates().some((p) =>
-      /has_role\s*\(\s*auth\.uid\(\)\s*,\s*'admin'/i.test(p),
-    );
+    const adminPath = updates().some((p) => /has_role\s*\(\s*auth\.uid\(\)\s*,\s*'admin'/i.test(p));
     expect(adminPath).toBe(true);
   });
 

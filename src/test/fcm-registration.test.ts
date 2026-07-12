@@ -18,7 +18,14 @@ vi.mock("sonner", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, from: () => ({ upsert: vi.fn(), delete: () => ({ eq: vi.fn() }), insert: vi.fn() }) },
+  supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+    from: () => ({ upsert: vi.fn(), delete: () => ({ eq: vi.fn() }), insert: vi.fn() }),
+  },
 }));
 vi.mock("@/lib/current-user", () => ({ currentSession: vi.fn().mockResolvedValue(null) }));
 vi.mock("@/hooks/use-pwa-install", () => ({ isStandalone: () => false }));
@@ -68,8 +75,8 @@ beforeEach(() => {
   Object.defineProperty(window, "top", { configurable: true, value: window });
 
   // /api/public/firebase-config
-  globalThis.fetch = vi.fn(async () =>
-    new Response(JSON.stringify({ apiKey: "k", projectId: "p" }), { status: 200 }),
+  globalThis.fetch = vi.fn(
+    async () => new Response(JSON.stringify({ apiKey: "k", projectId: "p" }), { status: 200 }),
   ) as any;
 });
 
@@ -99,10 +106,15 @@ describe("FCM registration", () => {
   });
 
   it("failure path: toasts retry, reports sanitized error with attempt + platform", async () => {
-    const err = Object.assign(new Error("messaging/token-subscribe-failed Bearer abcdefghijklmnopqrstuvwxyz1234567890abcdefgh"), {
-      name: "FirebaseError",
-      code: "messaging/token-subscribe-failed",
-    });
+    const err = Object.assign(
+      new Error(
+        "messaging/token-subscribe-failed Bearer abcdefghijklmnopqrstuvwxyz1234567890abcdefgh",
+      ),
+      {
+        name: "FirebaseError",
+        code: "messaging/token-subscribe-failed",
+      },
+    );
     getTokenMock.mockRejectedValue(err);
     const fcm = await freshFcm();
 
@@ -148,15 +160,15 @@ describe("FCM registration", () => {
     vi.useFakeTimers();
     const fcm = await freshFcm();
 
-    await fcm.getDeviceToken();                  // attempt 1
+    await fcm.getDeviceToken(); // attempt 1
     await flushAsync();
     expect(getTokenMock).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(1_000);   // backoff → attempt 2
+    await vi.advanceTimersByTimeAsync(1_000); // backoff → attempt 2
     await flushAsync();
     expect(getTokenMock).toHaveBeenCalledTimes(2);
 
-    await vi.advanceTimersByTimeAsync(2_000);   // backoff → attempt 3 (last)
+    await vi.advanceTimersByTimeAsync(2_000); // backoff → attempt 3 (last)
     await flushAsync();
     expect(getTokenMock).toHaveBeenCalledTimes(3);
 
@@ -177,9 +189,7 @@ describe("FCM registration", () => {
     await vi.advanceTimersByTimeAsync(5_000);
     await flushAsync();
 
-    const finalCall = toastError.mock.calls.find(
-      (c) => c[0] === "Push notification setup failed",
-    );
+    const finalCall = toastError.mock.calls.find((c) => c[0] === "Push notification setup failed");
     expect(finalCall).toBeDefined();
     expect(finalCall![1].description).toMatch(/Settings > Notifications/);
     expect(finalCall![1].action.label).toBe("Open settings");

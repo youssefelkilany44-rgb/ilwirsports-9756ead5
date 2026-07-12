@@ -52,7 +52,10 @@ export function StoreImageDrop({
   label = "Drop images or click to upload",
   compact = false,
 }: {
-  getSignedUrl: (ext: string, opts?: { contentType?: string; size?: number }) => Promise<SignedUpload>;
+  getSignedUrl: (
+    ext: string,
+    opts?: { contentType?: string; size?: number },
+  ) => Promise<SignedUpload>;
   onUploaded: (asset: UploadedAsset) => void | Promise<void>;
   multiple?: boolean;
   label?: string;
@@ -60,7 +63,9 @@ export function StoreImageDrop({
 }) {
   const [busy, setBusy] = useState(false);
   const [hover, setHover] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number; pct: number } | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number; pct: number } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -72,7 +77,9 @@ export function StoreImageDrop({
       const raw = Array.from(files);
       // Block wrong types / oversize BEFORE requesting any signed URL.
       const badType = raw.filter((f) => !ACCEPTED_IMAGE_MIME.test(f.type));
-      const tooBig = raw.filter((f) => ACCEPTED_IMAGE_MIME.test(f.type) && f.size > MAX_IMAGE_BYTES);
+      const tooBig = raw.filter(
+        (f) => ACCEPTED_IMAGE_MIME.test(f.type) && f.size > MAX_IMAGE_BYTES,
+      );
       if (badType.length) {
         const msg = `Rejected ${badType.length} file(s) — images only`;
         setError(msg);
@@ -96,7 +103,10 @@ export function StoreImageDrop({
         const file = list[i];
         try {
           const compressed = await compressImage(file).catch(() => file);
-          const ext = ((compressed.name.split(".").pop() || "jpg").toLowerCase().match(/^[a-z0-9]{2,5}$/)?.[0]) || "jpg";
+          const ext =
+            (compressed.name.split(".").pop() || "jpg")
+              .toLowerCase()
+              .match(/^[a-z0-9]{2,5}$/)?.[0] || "jpg";
           const { signedUrl, publicUrl } = await getSignedUrl(ext, {
             contentType: compressed.type || "image/jpeg",
             size: compressed.size,

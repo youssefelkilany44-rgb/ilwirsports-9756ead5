@@ -11,8 +11,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const read = (p: string) =>
-  readFileSync(join(process.cwd(), p), "utf8");
+const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
 // STALE: asserts pre-refactor behavior — rewrite to the new contract.
 describe.skip("tap-lock wiring on cart / checkout / new-session", () => {

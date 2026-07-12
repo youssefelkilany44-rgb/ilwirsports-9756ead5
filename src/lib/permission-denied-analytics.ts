@@ -23,12 +23,13 @@ function safeRoute(input: string | null | undefined): string | null {
   }
 }
 
-export function trackPermissionDenied(err: unknown, opts: { route?: string; resource?: string } = {}) {
+export function trackPermissionDenied(
+  err: unknown,
+  opts: { route?: string; resource?: string } = {},
+) {
   const f = getFriendlyDataError(err);
   if (f.code !== "PERMISSION_DENIED" && f.code !== "UNAUTHENTICATED") return;
-  const rawRoute =
-    opts.route ??
-    (typeof window !== "undefined" ? window.location.pathname : null);
+  const rawRoute = opts.route ?? (typeof window !== "undefined" ? window.location.pathname : null);
   const route = safeRoute(rawRoute);
   track("data_error.permission_denied", {
     code: f.code,

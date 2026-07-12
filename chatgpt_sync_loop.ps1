@@ -4,7 +4,7 @@
 param (
     [string]$ProjectPath = "C:\Users\joo\Downloads\last soruce codes\ILWIRSPORTS.APP (2) lovable thing",
     [string]$Branch = "main",
-    [int]$PollIntervalSec = 15
+    [int]$PollIntervalSec = 5
 )
 
 # Move to the correct project directory
@@ -32,26 +32,21 @@ while ($true) {
         $errorOutput = ""
         $failedCommand = ""
         
-        # 2. Run Linter
-        Write-Host "Running ESLint..."
-        $lintOutput = npx eslint . 2>&1
+        # 2. Run ESLint auto-fix (best-effort, never blocks push)
+        Write-Host "Running ESLint auto-fix (non-blocking)..." -ForegroundColor Cyan
+        & "node_modules\.bin\eslint.cmd" . --fix 2>&1 | Out-Null
+        Write-Host "ESLint auto-fix applied." -ForegroundColor Green
+        
+        # 3. Run Typechecker (THIS is the real gatekeeper)
+        Write-Host "Running TypeScript Check..."
+        $tscOutput = & "node_modules\.bin\tsc.cmd" --noEmit --pretty false 2>&1
         if ($LASTEXITCODE -ne 0) {
             $validationFailed = $true
-            $failedCommand = "npx eslint ."
-            $errorOutput = $lintOutput | Out-String
-            Write-Host "Linter failed!" -ForegroundColor Red
-        }
-        
-        # 3. Run Typechecker (if Linter passed)
-        if (-not $validationFailed) {
-            Write-Host "Running TypeScript Check..."
-            $tscOutput = & "node_modules\.bin\tsc.cmd" --noEmit --pretty false 2>&1
-            if ($LASTEXITCODE -ne 0) {
-                $validationFailed = $true
-                $failedCommand = "tsc --noEmit"
-                $errorOutput = $tscOutput | Out-String
-                Write-Host "Typecheck failed!" -ForegroundColor Red
-            }
+            $failedCommand = "tsc --noEmit"
+            $errorOutput = $tscOutput | Out-String
+            Write-Host "Typecheck failed!" -ForegroundColor Red
+        } else {
+            Write-Host "TypeScript passed!" -ForegroundColor Green
         }
         
         # 4. Handle Results

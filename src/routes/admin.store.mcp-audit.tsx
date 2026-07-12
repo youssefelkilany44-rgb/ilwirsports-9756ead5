@@ -16,15 +16,20 @@ import { Loader2 } from "lucide-react";
 const listMcpAdminAudit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
-    z.object({
-      tool: z.string().optional().nullable(),
-      trace_id: z.string().optional().nullable(),
-      limit: z.number().int().min(1).max(500).default(200),
-    }).parse(d),
+    z
+      .object({
+        tool: z.string().optional().nullable(),
+        trace_id: z.string().optional().nullable(),
+        limit: z.number().int().min(1).max(500).default(200),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: isAdmin, error: rErr } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+    const { data: isAdmin, error: rErr } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
     if (rErr) throw new Error(rErr.message);
     if (!isAdmin) throw new Error("Admin access required");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -67,11 +72,24 @@ function McpAuditPage() {
         </p>
       </header>
       <div className="mb-3 flex flex-wrap gap-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-3 text-xs">
-        <select value={tool} onChange={(e) => setTool(e.target.value)} className="rounded-md bg-black/40 px-2 py-1 text-pearl ring-1 ring-emerald-900/50">
+        <select
+          value={tool}
+          onChange={(e) => setTool(e.target.value)}
+          className="rounded-md bg-black/40 px-2 py-1 text-pearl ring-1 ring-emerald-900/50"
+        >
           <option value="">All tools</option>
-          {["admin_select", "admin_insert", "admin_update", "admin_delete",
-            "admin_insert.dry_run", "admin_update.dry_run", "admin_delete.dry_run"].map((t) => (
-            <option key={t} value={t}>{t}</option>
+          {[
+            "admin_select",
+            "admin_insert",
+            "admin_update",
+            "admin_delete",
+            "admin_insert.dry_run",
+            "admin_update.dry_run",
+            "admin_delete.dry_run",
+          ].map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
           ))}
         </select>
         <input
@@ -82,7 +100,9 @@ function McpAuditPage() {
         />
       </div>
       {isLoading ? (
-        <div className="flex items-center gap-2 text-sm text-emerald-200/70"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
+        <div className="flex items-center gap-2 text-sm text-emerald-200/70">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+        </div>
       ) : rows.length === 0 ? (
         <p className="text-sm text-emerald-200/60">No MCP admin actions logged yet.</p>
       ) : (
@@ -104,16 +124,22 @@ function McpAuditPage() {
                 const a = r.after ?? {};
                 return (
                   <tr key={r.id} className="border-t border-emerald-900/30 align-top">
-                    <td className="px-2 py-2 whitespace-nowrap text-emerald-200/70">{new Date(r.created_at).toLocaleString()}</td>
+                    <td className="px-2 py-2 whitespace-nowrap text-emerald-200/70">
+                      {new Date(r.created_at).toLocaleString()}
+                    </td>
                     <td className="px-2 py-2 whitespace-nowrap">{r.action}</td>
                     <td className="px-2 py-2 whitespace-nowrap">{a.table ?? r.entity_type}</td>
                     <td className="px-2 py-2 text-right">{a.row_count ?? 0}</td>
                     <td className="px-2 py-2">{a.dry_run ? "yes" : "no"}</td>
-                    <td className="px-2 py-2 font-mono text-[10px] text-emerald-200/70">{a.trace_id ?? "—"}</td>
+                    <td className="px-2 py-2 font-mono text-[10px] text-emerald-200/70">
+                      {a.trace_id ?? "—"}
+                    </td>
                     <td className="px-2 py-2 max-w-md">
                       <details>
                         <summary className="cursor-pointer text-emerald-200/70">view</summary>
-                        <pre className="mt-1 max-h-64 overflow-auto rounded bg-black/50 p-2 text-[10px]">{JSON.stringify({ filters: a.filters, patch: a.patch }, null, 2)}</pre>
+                        <pre className="mt-1 max-h-64 overflow-auto rounded bg-black/50 p-2 text-[10px]">
+                          {JSON.stringify({ filters: a.filters, patch: a.patch }, null, 2)}
+                        </pre>
                       </details>
                     </td>
                   </tr>

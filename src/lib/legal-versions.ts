@@ -19,8 +19,7 @@ export const COMPANY = {
   tagline: "No Ego. Just ILWIR.",
   country: "Malaysia",
   attribution: 'KILANY (M) SDN BHD ("ILWIR", "we", "our", or "us")',
-  ownership:
-    "ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD.",
+  ownership: "ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD.",
   copyright: `© ${new Date().getFullYear()} KILANY (M) SDN BHD. All rights reserved.`,
   sponsors: ["Little Egypt Shop", "MySportsActivitiesClub"] as const,
   emails: {

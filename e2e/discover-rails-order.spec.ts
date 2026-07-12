@@ -20,19 +20,13 @@ async function railCards(rail: Locator) {
 }
 
 test.describe("/discover weighted rails", () => {
-  test("trending and popular rails render with server-supplied order", async ({
-    page,
-  }) => {
+  test("trending and popular rails render with server-supplied order", async ({ page }) => {
     await page.goto("/discover", { waitUntil: "domcontentloaded" });
     const section = page.locator('section[aria-label="Discover more on ILWIR"]');
     await expect(section).toBeVisible();
 
-    const trending = section.locator(
-      ':scope > div > div:has(h3:has-text("Trending sports"))',
-    );
-    const popular = section.locator(
-      ':scope > div > div:has(h3:has-text("Popular cities"))',
-    );
+    const trending = section.locator(':scope > div > div:has(h3:has-text("Trending sports"))');
+    const popular = section.locator(':scope > div > div:has(h3:has-text("Popular cities"))');
 
     // At least one of the two rails must be present with real data; both are
     // ideal but indexed data can legitimately leave one empty in low-volume

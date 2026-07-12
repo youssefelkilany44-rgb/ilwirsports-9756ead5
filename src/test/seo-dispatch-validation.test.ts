@@ -79,7 +79,11 @@ describe("retry / backoff", () => {
         calls++;
         return { res: { status: 503, headers: new Headers() } as Response };
       },
-      { sleep: async (ms) => { sleeps.push(ms); } },
+      {
+        sleep: async (ms) => {
+          sleeps.push(ms);
+        },
+      },
     );
     expect(calls).toBe(4);
     expect(attempt).toBe(4);

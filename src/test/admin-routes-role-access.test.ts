@@ -18,14 +18,14 @@ import { resolve } from "node:path";
 
 const ROUTES = [
   { file: "admin.article-clusters.tsx", url: "/admin/article-clusters" },
-  { file: "admin.articles.tsx",         url: "/admin/articles" },
-  { file: "admin.entity-backfill.tsx",  url: "/admin/entity-backfill" },
-  { file: "admin.seo-insights.tsx",     url: "/admin/seo-insights" },
-  { file: "admin.seo-findings.tsx",     url: "/admin/seo-findings" },
-  { file: "admin.seo-audit.tsx",        url: "/admin/seo-audit" },
-  { file: "admin.seo-scan.tsx",         url: "/admin/seo-scan" },
-  { file: "admin.seo-hub-qa.tsx",       url: "/admin/seo-hub-qa" },
-  { file: "admin.seo-dispatch.tsx",     url: "/admin/seo-dispatch" },
+  { file: "admin.articles.tsx", url: "/admin/articles" },
+  { file: "admin.entity-backfill.tsx", url: "/admin/entity-backfill" },
+  { file: "admin.seo-insights.tsx", url: "/admin/seo-insights" },
+  { file: "admin.seo-findings.tsx", url: "/admin/seo-findings" },
+  { file: "admin.seo-audit.tsx", url: "/admin/seo-audit" },
+  { file: "admin.seo-scan.tsx", url: "/admin/seo-scan" },
+  { file: "admin.seo-hub-qa.tsx", url: "/admin/seo-hub-qa" },
+  { file: "admin.seo-dispatch.tsx", url: "/admin/seo-dispatch" },
 ];
 
 const layoutSrc = readFileSync(resolve("src/routes/admin.tsx"), "utf8");

@@ -48,7 +48,13 @@ export default defineTool({
     if (!sess) return errorResult("Session not found", "not_found");
     if (dry_run) {
       return jsonResult(
-        { dry_run: true, session_id, would_patch: patch, current: sess, trace_id: trace_id ?? null },
+        {
+          dry_run: true,
+          session_id,
+          would_patch: patch,
+          current: sess,
+          trace_id: trace_id ?? null,
+        },
         "draft",
       );
     }
@@ -70,6 +76,9 @@ export default defineTool({
       .select("id, created_at")
       .single();
     if (error) return errorResult(error.message, "draft_write_failed");
-    return jsonResult({ draft_id: data.id, created_at: data.created_at, session_id, patch }, "draft");
+    return jsonResult(
+      { draft_id: data.id, created_at: data.created_at, session_id, patch },
+      "draft",
+    );
   },
 });

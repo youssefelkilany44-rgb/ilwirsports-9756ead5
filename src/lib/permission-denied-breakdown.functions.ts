@@ -28,10 +28,9 @@ export const getPermissionDeniedBreakdown = createServerFn({ method: "POST" })
       throw new Error("Admin access required");
     }
 
-    const { data: rows, error } = await supabaseAdmin.rpc(
-      "permission_denied_breakdown",
-      { _days: data.days } as never,
-    );
+    const { data: rows, error } = await supabaseAdmin.rpc("permission_denied_breakdown", {
+      _days: data.days,
+    } as never);
     if (error) throw new Error(error.message);
     return (rows ?? []) as Array<{
       route: string;

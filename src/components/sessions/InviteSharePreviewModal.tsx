@@ -81,8 +81,7 @@ export function InviteSharePreviewModal({
       })
       .catch((e: unknown) => {
         if (cancelled) return;
-        const msg =
-          e instanceof Error ? e.message : "Couldn't generate the invite image";
+        const msg = e instanceof Error ? e.message : "Couldn't generate the invite image";
         setError(msg);
         setBlob(null);
         setPreviewUrl(null);
@@ -150,9 +149,7 @@ export function InviteSharePreviewModal({
                 <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
                   Preview Invite
                 </p>
-                <p className="text-[11px] text-mist">
-                  Tweak the caption, then share on WhatsApp
-                </p>
+                <p className="text-[11px] text-mist">Tweak the caption, then share on WhatsApp</p>
               </div>
               <button
                 onClick={onClose}
@@ -167,9 +164,7 @@ export function InviteSharePreviewModal({
               {skipImage ? (
                 <div className="absolute inset-0 grid place-items-center gap-2 p-3 text-center text-mist">
                   <ImageOff className="h-6 w-6 text-mist" />
-                  <p className="text-[11px] uppercase tracking-[0.2em]">
-                    Sharing without image
-                  </p>
+                  <p className="text-[11px] uppercase tracking-[0.2em]">Sharing without image</p>
                   <button
                     onClick={retry}
                     className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-core/50 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
@@ -184,9 +179,7 @@ export function InviteSharePreviewModal({
               ) : error ? (
                 <div className="absolute inset-0 grid place-items-center gap-2 p-3 text-center">
                   <AlertTriangle className="h-6 w-6 text-rose-300" />
-                  <p className="text-[11px] font-semibold text-rose-200">
-                    Image failed to load
-                  </p>
+                  <p className="text-[11px] font-semibold text-rose-200">Image failed to load</p>
                   <p className="text-[10px] text-mist line-clamp-2">{error}</p>
                   <div className="mt-1 flex gap-1.5">
                     <button
@@ -208,9 +201,7 @@ export function InviteSharePreviewModal({
                   src={previewUrl}
                   alt="Invite preview"
                   className="h-full w-full object-contain"
-                  onError={() =>
-                    setError("Preview image dropped — tap retry")
-                  }
+                  onError={() => setError("Preview image dropped — tap retry")}
                 />
               ) : null}
             </div>

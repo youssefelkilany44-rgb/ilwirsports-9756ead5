@@ -66,12 +66,7 @@ const PUBLIC_PAGES = [
 ];
 
 /** Pages that MUST be noindex (admin/auth/private). */
-const PRIVATE_PAGES = [
-  "/admin",
-  "/admin/login",
-  "/auth/callback",
-  "/login",
-];
+const PRIVATE_PAGES = ["/admin", "/admin/login", "/auth/callback", "/login"];
 
 const errors = [];
 const warnings = [];
@@ -93,10 +88,16 @@ function attr(html, tagRe, name) {
   return a ? a[1] : null;
 }
 function tokens(s) {
-  return new Set((s ?? "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+  return new Set(
+    (s ?? "")
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length > 2),
+  );
 }
 function jaccard(a, b) {
-  const A = tokens(a), B = tokens(b);
+  const A = tokens(a),
+    B = tokens(b);
   if (!A.size || !B.size) return 0;
   let inter = 0;
   for (const t of A) if (B.has(t)) inter++;
@@ -108,7 +109,8 @@ function canonicalMatches(rule, canonical, finalUrl) {
   const expected = rule.expected ? rule.expected(rule.path) : `${BASE}${rule.path}`;
   if (canonical === expected) return true;
   if (rule.allowTrailingSlash) {
-    const a = canonical.replace(/\/$/, ""), b = expected.replace(/\/$/, "");
+    const a = canonical.replace(/\/$/, ""),
+      b = expected.replace(/\/$/, "");
     if (a === b) return true;
   }
   if (rule.allowRedirectTarget && canonical === finalUrl) return true;
@@ -135,9 +137,7 @@ async function auditSitemaps() {
   for (const child of REQUIRED_CHILDREN) {
     const r = await get(child);
     const urls = locs(r.text);
-    const entries = [
-      ...r.text.matchAll(/<url>([\s\S]*?)<\/url>/g),
-    ].map((m) => m[1]);
+    const entries = [...r.text.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => m[1]);
     const missingLastmod = entries.filter((e) => !/<lastmod>/i.test(e)).length;
     const inconsistentCanonical = urls.filter(
       (u) => !u.startsWith(BASE) || u.includes("?") || u.includes("#"),
@@ -154,13 +154,11 @@ async function auditSitemaps() {
     if (urls.length === 0) errors.push(`${child}: 0 URLs (expected ≥ 1)`);
     if (missingLastmod > 0)
       errors.push(`${child}: ${missingLastmod} <url> entries missing <lastmod>`);
-    for (const bad of inconsistentCanonical)
-      errors.push(`${child}: non-canonical loc (${bad})`);
+    for (const bad of inconsistentCanonical) errors.push(`${child}: non-canonical loc (${bad})`);
     for (const loc of urls) {
       const p = loc.replace(BASE, "");
       for (const d of disallows)
-        if (d && p.startsWith(d))
-          errors.push(`${child}: ${p} Disallowed by robots.txt (${d})`);
+        if (d && p.startsWith(d)) errors.push(`${child}: ${p} Disallowed by robots.txt (${d})`);
     }
   }
   return { disallows };
@@ -334,7 +332,9 @@ ${sitemapRows.map((s) => `<tr><td class="mono">${s.path}</td><td class="${s.stat
 
 <h2>Pages</h2>
 <table><tr><th>Path</th><th>Status</th><th>Canonical</th><th>Robots</th><th>JSON-LD</th><th>H1</th><th>Body chars</th><th>Issues</th></tr>
-${pageRows.map((p) => `<tr>
+${pageRows
+  .map(
+    (p) => `<tr>
   <td class="mono">${p.path}${p.kind === "private" ? " <span class=warn>(private)</span>" : ""}</td>
   <td class="${p.status === 200 ? "ok" : "bad"}">${p.status}</td>
   <td>${p.canonicalOk == null ? "—" : ok(p.canonicalOk)} <span class="mono">${p.canonical ?? "—"}</span></td>
@@ -343,7 +343,9 @@ ${pageRows.map((p) => `<tr>
   <td>${p.h1 ?? "—"}</td>
   <td>${p.bodyChars ?? "—"}</td>
   <td class="${p.issues.length ? "bad" : "ok"}">${p.issues.join("; ") || "—"}</td>
-</tr>`).join("")}
+</tr>`,
+  )
+  .join("")}
 </table>
 
 ${errors.length ? `<h2>Errors</h2><ul class="bad">${errors.map((e) => `<li>${e}</li>`).join("")}</ul>` : ""}
@@ -382,7 +384,11 @@ async function main() {
   const MAX_AGE_DAYS = Number(process.env.SEO_HISTORY_MAX_AGE_DAYS ?? 90);
   let history = [];
   if (existsSync(historyPath)) {
-    try { history = JSON.parse(readFileSync(historyPath, "utf8")); } catch { history = []; }
+    try {
+      history = JSON.parse(readFileSync(historyPath, "utf8"));
+    } catch {
+      history = [];
+    }
   }
   history.push({
     ts: report.generatedAt,
@@ -396,7 +402,8 @@ async function main() {
     pages: pageRows.length,
     sitemapUrls: sitemapRows.reduce((s, r) => s + (r.urls ?? 0), 0),
     canonicalFailures: pageRows.filter((p) => p.canonicalOk === false).length,
-    robotsFailures: pageRows.filter((p) => /noindex/i.test(p.robots ?? "") && p.kind !== "private").length,
+    robotsFailures: pageRows.filter((p) => /noindex/i.test(p.robots ?? "") && p.kind !== "private")
+      .length,
   });
   const cutoff = Date.now() - MAX_AGE_DAYS * 86400_000;
   history = history.filter((h) => new Date(h.ts).getTime() >= cutoff).slice(-MAX_ENTRIES);

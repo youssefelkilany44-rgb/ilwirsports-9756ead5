@@ -119,17 +119,15 @@ export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
         }
 
         // Idempotency: try to claim the (wishlist, event) tuple first.
-        const { error: logErr } = await supabaseAdmin
-          .from("wishlist_alert_log")
-          .insert({
-            wishlist_id: sub.id,
-            product_id: ev.product_id,
-            variant_id: ev.variant_id,
-            alert_type: ev.kind,
-            event_key: ev.event_key,
-            recipient_email: email,
-            status: "pending",
-          });
+        const { error: logErr } = await supabaseAdmin.from("wishlist_alert_log").insert({
+          wishlist_id: sub.id,
+          product_id: ev.product_id,
+          variant_id: ev.variant_id,
+          alert_type: ev.kind,
+          event_key: ev.event_key,
+          recipient_email: email,
+          status: "pending",
+        });
         if (logErr) {
           // Unique violation → this subscriber already got this event.
           out.skipped++;
@@ -142,7 +140,10 @@ export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
           productSlug: (product as any).slug,
           productUrl: productUrl((product as any).slug),
           currency: (product as any).currency ?? "MYR",
-          oldPrice: ev.kind === "price_drop" ? formatPrice(ev.old_value, (product as any).currency) : undefined,
+          oldPrice:
+            ev.kind === "price_drop"
+              ? formatPrice(ev.old_value, (product as any).currency)
+              : undefined,
           newPrice:
             ev.kind === "price_drop"
               ? formatPrice(ev.new_value, (product as any).currency)

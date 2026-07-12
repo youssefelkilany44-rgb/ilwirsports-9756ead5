@@ -153,7 +153,9 @@ export const TAB_GUIDES: Record<TabGuideKey, TabGuideCopy> = {
     title: "Audit Log",
     summary:
       "Immutable record of every privileged staff action written by server functions. Use it to trace who did what and when for suspensions, role changes and lifecycle events.",
-    bullets: ["Rows are append-only. Any missing entry means the action bypassed the audited path."],
+    bullets: [
+      "Rows are append-only. Any missing entry means the action bypassed the audited path.",
+    ],
   },
   diagnostics: {
     title: "Diagnostics",

@@ -23,7 +23,9 @@ export const callNowForSession = createServerFn({ method: "POST" })
     if ((session as any).host_id !== userId) throw new Error("Forbidden");
 
     // Perk / trial gate
-    const { data: tierData } = await supabase.rpc("get_active_membership_tier", { _user_id: userId });
+    const { data: tierData } = await supabase.rpc("get_active_membership_tier", {
+      _user_id: userId,
+    });
     const tier = ((tierData as MembershipTier | null) ?? "free") as MembershipTier;
     let allowed = hasPerk(tier, "calls.aiConfirm");
     if (!allowed) {
@@ -54,7 +56,9 @@ export const callNowForSession = createServerFn({ method: "POST" })
       .eq("session_id", data.session_id);
     const remaining = Math.max(0, MAX_CALLS_PER_SESSION - (alreadyPlaced ?? 0));
     if (remaining <= 0) {
-      throw new Error(`Session call cap reached (${MAX_CALLS_PER_SESSION}). No more AI calls can be placed for this session.`);
+      throw new Error(
+        `Session call cap reached (${MAX_CALLS_PER_SESSION}). No more AI calls can be placed for this session.`,
+      );
     }
 
     const { data: parts } = await supabaseAdmin
@@ -96,6 +100,11 @@ export const callNowForSession = createServerFn({ method: "POST" })
       if (res.ok) fired += 1;
       else skipped += 1;
     }
-    return { ok: true, fired, skipped, considered: targets.length, remaining: Math.max(0, remaining - fired) };
+    return {
+      ok: true,
+      fired,
+      skipped,
+      considered: targets.length,
+      remaining: Math.max(0, remaining - fired),
+    };
   });
-

@@ -147,8 +147,7 @@ export function validateJsonLd(input: unknown | string): JsonLdValidationResult 
 /** Extract every `<script type="application/ld+json">` payload from HTML. */
 export function extractJsonLdBlocks(html: string): string[] {
   const out: string[] = [];
-  const re =
-    /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  const re = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html)) !== null) out.push(m[1].trim());
   return out;

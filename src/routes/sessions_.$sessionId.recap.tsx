@@ -113,7 +113,7 @@ function RecapPage() {
   const awards = ((awardsQ.data as any)?.awards ?? []) as Array<any>;
   const mvpAwards = awards.filter((a) => a.category === "mvp");
   const rest = awards.filter((a) => a.category !== "mvp");
-  
+
   const isTied = mvpAwards.length > 1;
 
   const totalXp = awards.reduce(
@@ -123,239 +123,252 @@ function RecapPage() {
 
   return (
     <>
-    <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/recap" />
-    <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+3rem)]">
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/85 px-5 py-3 backdrop-blur-xl">
-        <BackButton fallbackTo={`/sessions/${sessionId}`} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-            Recap
-          </p>
-          <h1 className="truncate font-display text-base font-bold text-pearl">
-            {s?.title ?? "Session"}
-          </h1>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-2xl space-y-6 px-5 py-6">
-        {/* MVP crown slide(s) — supports tied #1 winners */}
-        <motion.section
-          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ type: "spring", stiffness: 200, damping: 22 }}
-          className="relative overflow-hidden rounded-[2rem] border border-gold/60 bg-gradient-to-br from-gold/25 via-onyx to-onyx p-6 shadow-emerald-soft backdrop-blur-xl"
-        >
-          <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-gold/20 blur-3xl" aria-hidden />
-          <div className="absolute -bottom-20 -left-10 h-44 w-44 rounded-full bg-emerald-core/15 blur-3xl" aria-hidden />
-
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
-              {isTied ? `${mvpAwards.length}-way tie · Session MVP` : "Session MVP"}
+      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/recap" />
+      <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+3rem)]">
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/85 px-5 py-3 backdrop-blur-xl">
+          <BackButton fallbackTo={`/sessions/${sessionId}`} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+              Recap
             </p>
-            {isTied && (
-              <span className="rounded-full border border-gold/50 bg-gold/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
-                Co-MVPs
-              </span>
-            )}
+            <h1 className="truncate font-display text-base font-bold text-pearl">
+              {s?.title ?? "Session"}
+            </h1>
           </div>
+        </header>
 
-          {mvpAwards.length === 0 ? (
-            <p className="mt-4 text-sm text-mist">
-              No MVP selected yet. The host can still award one for 24 hours after the session.
-            </p>
-          ) : (
-            <ul className="mt-3 space-y-3">
-              {mvpAwards.map((mvp, idx) => (
-                <motion.li
-                  key={mvp.id}
-                  initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.15 + idx * 0.08, type: "spring", stiffness: 180, damping: 18 }}
-                  className="rounded-2xl border border-gold/40 bg-onyx/50 p-4"
-                >
-                  <div className="flex items-center gap-4">
-                    <motion.div
-                      initial={reduced ? { opacity: 0 } : { scale: 0.6, rotate: -8, opacity: 0 }}
-                      animate={{ scale: 1, rotate: 0, opacity: 1 }}
-                      transition={{ delay: 0.2 + idx * 0.08, type: "spring", stiffness: 180, damping: 14 }}
-                      className="relative grid h-16 w-16 place-items-center rounded-2xl border border-gold/70 bg-onyx/70"
-                    >
-                      <Crown className="h-8 w-8 text-gold drop-shadow-[0_0_24px_rgba(212,175,75,0.9)]" />
-                      {isTied && (
-                        <span className="absolute -bottom-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full border border-gold/70 bg-onyx px-1 text-[9px] font-bold text-gold">
-                          #{idx + 1}
-                        </span>
-                      )}
-                    </motion.div>
-                    <div className="min-w-0 flex-1">
-                      <h2 className="truncate font-display text-2xl font-bold text-pearl">
-                        {mvp.profile?.display_name ?? "Player"}
-                      </h2>
-                      <p className="mt-0.5 text-xs text-mist">
-                        Awarded {new Date(mvp.created_at).toLocaleDateString()}
-                      </p>
-                    </div>
-                  </div>
-                  {mvp.reason && (
-                    <p className="mt-3 rounded-xl border border-gold/25 bg-onyx/40 p-3 text-sm italic leading-relaxed text-pearl/95">
-                      "{mvp.reason}"
-                    </p>
-                  )}
-                  <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-                    <Sparkles className="h-3 w-3" />
-                    +{CATEGORY_META.mvp.xp} XP awarded
-                  </div>
-                </motion.li>
-              ))}
-            </ul>
-          )}
-        </motion.section>
+        <main className="mx-auto max-w-2xl space-y-6 px-5 py-6">
+          {/* MVP crown slide(s) — supports tied #1 winners */}
+          <motion.section
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: "spring", stiffness: 200, damping: 22 }}
+            className="relative overflow-hidden rounded-[2rem] border border-gold/60 bg-gradient-to-br from-gold/25 via-onyx to-onyx p-6 shadow-emerald-soft backdrop-blur-xl"
+          >
+            <div
+              className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-gold/20 blur-3xl"
+              aria-hidden
+            />
+            <div
+              className="absolute -bottom-20 -left-10 h-44 w-44 rounded-full bg-emerald-core/15 blur-3xl"
+              aria-hidden
+            />
 
-        {/* Award breakdown */}
-        <motion.section
-          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl"
-        >
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-                Award breakdown
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+                {isTied ? `${mvpAwards.length}-way tie · Session MVP` : "Session MVP"}
               </p>
-              <h3 className="mt-1 font-display text-lg font-bold text-pearl">
-                {awards.length} {awards.length === 1 ? "recognition" : "recognitions"}
-              </h3>
+              {isTied && (
+                <span className="rounded-full border border-gold/50 bg-gold/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+                  Co-MVPs
+                </span>
+              )}
             </div>
-            <div className="text-right">
-              <p className="text-[10px] uppercase tracking-[0.22em] text-mist">Total XP</p>
-              <p className="font-display text-2xl font-bold text-gold">+{totalXp}</p>
-            </div>
-          </div>
 
-          {awards.length === 0 ? (
-            <p className="mt-4 text-sm text-mist">No awards yet for this session.</p>
-          ) : (
-            <ul className="mt-4 space-y-2">
-              {[...mvpAwards, ...rest].map((a, i) => {
-                const meta = CATEGORY_META[a.category as MvpCategory];
-                const Icon = meta.icon;
-                return (
+            {mvpAwards.length === 0 ? (
+              <p className="mt-4 text-sm text-mist">
+                No MVP selected yet. The host can still award one for 24 hours after the session.
+              </p>
+            ) : (
+              <ul className="mt-3 space-y-3">
+                {mvpAwards.map((mvp, idx) => (
                   <motion.li
-                    key={a.id}
-                    initial={reduced ? { opacity: 0 } : { opacity: 0, x: -8 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.15 + i * 0.05 }}
-                    className={`flex items-center gap-3 rounded-2xl border bg-gradient-to-br p-3 ${meta.tone}`}
+                    key={mvp.id}
+                    initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      delay: 0.15 + idx * 0.08,
+                      type: "spring",
+                      stiffness: 180,
+                      damping: 18,
+                    }}
+                    className="rounded-2xl border border-gold/40 bg-onyx/50 p-4"
                   >
-                    <div className="grid h-10 w-10 place-items-center rounded-xl border border-current/40 bg-onyx/60">
-                      <Icon className="h-5 w-5" />
+                    <div className="flex items-center gap-4">
+                      <motion.div
+                        initial={reduced ? { opacity: 0 } : { scale: 0.6, rotate: -8, opacity: 0 }}
+                        animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                        transition={{
+                          delay: 0.2 + idx * 0.08,
+                          type: "spring",
+                          stiffness: 180,
+                          damping: 14,
+                        }}
+                        className="relative grid h-16 w-16 place-items-center rounded-2xl border border-gold/70 bg-onyx/70"
+                      >
+                        <Crown className="h-8 w-8 text-gold drop-shadow-[0_0_24px_rgba(212,175,75,0.9)]" />
+                        {isTied && (
+                          <span className="absolute -bottom-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full border border-gold/70 bg-onyx px-1 text-[9px] font-bold text-gold">
+                            #{idx + 1}
+                          </span>
+                        )}
+                      </motion.div>
+                      <div className="min-w-0 flex-1">
+                        <h2 className="truncate font-display text-2xl font-bold text-pearl">
+                          {mvp.profile?.display_name ?? "Player"}
+                        </h2>
+                        <p className="mt-0.5 text-xs text-mist">
+                          Awarded {new Date(mvp.created_at).toLocaleDateString()}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.22em] opacity-90">
-                        {meta.label}
+                    {mvp.reason && (
+                      <p className="mt-3 rounded-xl border border-gold/25 bg-onyx/40 p-3 text-sm italic leading-relaxed text-pearl/95">
+                        "{mvp.reason}"
                       </p>
-                      <p className="truncate font-display text-sm font-bold text-pearl">
-                        {a.profile?.display_name ?? "Player"}
-                      </p>
+                    )}
+                    <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                      <Sparkles className="h-3 w-3" />+{CATEGORY_META.mvp.xp} XP awarded
                     </div>
-                    <span className="rounded-full border border-current/40 bg-onyx/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em]">
-                      +{meta.xp} XP
-                    </span>
                   </motion.li>
-                );
-              })}
-            </ul>
-          )}
-        </motion.section>
-
-        {/* Highlights — one block per tied #1 winner */}
-        {mvpAwards.map((mvp, idx) => {
-          const extras = rest.filter((a) => a.user_id === mvp.user_id);
-          const lifetimeXp =
-            CATEGORY_META.mvp.xp +
-            extras.reduce((s, a) => s + (CATEGORY_META[a.category as MvpCategory]?.xp ?? 0), 0);
-          return (
-            <motion.section
-              key={`hl-${mvp.id}`}
-              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 + idx * 0.06 }}
-              className="rounded-3xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/15 via-onyx/60 to-onyx/60 p-5 backdrop-blur-xl"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-                  {isTied ? `Highlights · Co-MVP #${idx + 1}` : "Top winner highlights"}
-                </p>
-                <Crown className="h-4 w-4 text-gold" />
-              </div>
-              <h3 className="mt-1 font-display text-lg font-bold text-pearl">
-                {mvp.profile?.display_name ?? "MVP"}
-              </h3>
-              <ul className="mt-3 space-y-2 text-sm text-pearl/95">
-                <li className="flex items-start gap-2">
-                  <Sparkles className="mt-0.5 h-4 w-4 flex-shrink-0 text-gold" />
-                  <span>{CATEGORY_META.mvp.tagline}</span>
-                </li>
-                {extras.map((a) => {
-                  const meta = CATEGORY_META[a.category as MvpCategory];
-                  const Icon = meta.icon;
-                  return (
-                    <li key={a.id} className="flex items-start gap-2">
-                      <Icon className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-glow" />
-                      <span>
-                        Also earned <strong className="text-pearl">{meta.label}</strong> — {meta.tagline}
-                      </span>
-                    </li>
-                  );
-                })}
-                <li className="flex items-start gap-2">
-                  <TrendingUp className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-glow" />
-                  <span>+{lifetimeXp} XP added to lifetime totals</span>
-                </li>
+                ))}
               </ul>
-            </motion.section>
-          );
-        })}
+            )}
+          </motion.section>
 
-
-        {/* Session summary */}
-        {s && (
+          {/* Award breakdown */}
           <motion.section
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.25 }}
-            className="rounded-3xl border border-border bg-card/60 p-5"
+            transition={{ delay: 0.1 }}
+            className="rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl"
           >
-            <div className="flex items-center gap-2 text-xs text-mist">
-              <Calendar className="h-4 w-4" />
-              <span>{formatSessionRangeLong(s.start_at, s.end_at)}</span>
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+                  Award breakdown
+                </p>
+                <h3 className="mt-1 font-display text-lg font-bold text-pearl">
+                  {awards.length} {awards.length === 1 ? "recognition" : "recognitions"}
+                </h3>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] uppercase tracking-[0.22em] text-mist">Total XP</p>
+                <p className="font-display text-2xl font-bold text-gold">+{totalXp}</p>
+              </div>
             </div>
-            {s.venue_name && (
-              <p className="mt-1 truncate text-sm text-pearl">{s.venue_name}</p>
+
+            {awards.length === 0 ? (
+              <p className="mt-4 text-sm text-mist">No awards yet for this session.</p>
+            ) : (
+              <ul className="mt-4 space-y-2">
+                {[...mvpAwards, ...rest].map((a, i) => {
+                  const meta = CATEGORY_META[a.category as MvpCategory];
+                  const Icon = meta.icon;
+                  return (
+                    <motion.li
+                      key={a.id}
+                      initial={reduced ? { opacity: 0 } : { opacity: 0, x: -8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: 0.15 + i * 0.05 }}
+                      className={`flex items-center gap-3 rounded-2xl border bg-gradient-to-br p-3 ${meta.tone}`}
+                    >
+                      <div className="grid h-10 w-10 place-items-center rounded-xl border border-current/40 bg-onyx/60">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.22em] opacity-90">
+                          {meta.label}
+                        </p>
+                        <p className="truncate font-display text-sm font-bold text-pearl">
+                          {a.profile?.display_name ?? "Player"}
+                        </p>
+                      </div>
+                      <span className="rounded-full border border-current/40 bg-onyx/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em]">
+                        +{meta.xp} XP
+                      </span>
+                    </motion.li>
+                  );
+                })}
+              </ul>
             )}
           </motion.section>
-        )}
 
-        {/* CTA */}
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Link
-            to="/sessions/$sessionId"
-            params={{ sessionId }}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl border border-border bg-card px-5 py-3 text-sm font-bold uppercase tracking-[0.2em] text-pearl"
-          >
-            Back to session
-          </Link>
-          <Link
-            to="/sessions"
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow px-5 py-3 text-sm font-bold uppercase tracking-[0.2em] text-onyx"
-          >
-            Find next session
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </main>
-    </div>
+          {/* Highlights — one block per tied #1 winner */}
+          {mvpAwards.map((mvp, idx) => {
+            const extras = rest.filter((a) => a.user_id === mvp.user_id);
+            const lifetimeXp =
+              CATEGORY_META.mvp.xp +
+              extras.reduce((s, a) => s + (CATEGORY_META[a.category as MvpCategory]?.xp ?? 0), 0);
+            return (
+              <motion.section
+                key={`hl-${mvp.id}`}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 + idx * 0.06 }}
+                className="rounded-3xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/15 via-onyx/60 to-onyx/60 p-5 backdrop-blur-xl"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+                    {isTied ? `Highlights · Co-MVP #${idx + 1}` : "Top winner highlights"}
+                  </p>
+                  <Crown className="h-4 w-4 text-gold" />
+                </div>
+                <h3 className="mt-1 font-display text-lg font-bold text-pearl">
+                  {mvp.profile?.display_name ?? "MVP"}
+                </h3>
+                <ul className="mt-3 space-y-2 text-sm text-pearl/95">
+                  <li className="flex items-start gap-2">
+                    <Sparkles className="mt-0.5 h-4 w-4 flex-shrink-0 text-gold" />
+                    <span>{CATEGORY_META.mvp.tagline}</span>
+                  </li>
+                  {extras.map((a) => {
+                    const meta = CATEGORY_META[a.category as MvpCategory];
+                    const Icon = meta.icon;
+                    return (
+                      <li key={a.id} className="flex items-start gap-2">
+                        <Icon className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-glow" />
+                        <span>
+                          Also earned <strong className="text-pearl">{meta.label}</strong> —{" "}
+                          {meta.tagline}
+                        </span>
+                      </li>
+                    );
+                  })}
+                  <li className="flex items-start gap-2">
+                    <TrendingUp className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-glow" />
+                    <span>+{lifetimeXp} XP added to lifetime totals</span>
+                  </li>
+                </ul>
+              </motion.section>
+            );
+          })}
+
+          {/* Session summary */}
+          {s && (
+            <motion.section
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.25 }}
+              className="rounded-3xl border border-border bg-card/60 p-5"
+            >
+              <div className="flex items-center gap-2 text-xs text-mist">
+                <Calendar className="h-4 w-4" />
+                <span>{formatSessionRangeLong(s.start_at, s.end_at)}</span>
+              </div>
+              {s.venue_name && <p className="mt-1 truncate text-sm text-pearl">{s.venue_name}</p>}
+            </motion.section>
+          )}
+
+          {/* CTA */}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Link
+              to="/sessions/$sessionId"
+              params={{ sessionId }}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl border border-border bg-card px-5 py-3 text-sm font-bold uppercase tracking-[0.2em] text-pearl"
+            >
+              Back to session
+            </Link>
+            <Link
+              to="/sessions"
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow px-5 py-3 text-sm font-bold uppercase tracking-[0.2em] text-onyx"
+            >
+              Find next session
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </main>
+      </div>
     </>
   );
 }

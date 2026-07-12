@@ -8,28 +8,36 @@ import { BackButton } from "@/components/navigation/BackButton";
 const FAQ: Array<{ q: string; a: string }> = [
   {
     q: "What is ILWIR?",
-    a: "ILWIR is a luxury operating system for Muslim athletes — sessions, clubs, deen, and community held together by Barakah." },
+    a: "ILWIR is a luxury operating system for Muslim athletes — sessions, clubs, deen, and community held together by Barakah.",
+  },
   {
     q: "How do I host a session?",
-    a: "Open Sessions, tap the host button, choose your sport, time, venue and capacity. Invitations and chat are created automatically." },
+    a: "Open Sessions, tap the host button, choose your sport, time, venue and capacity. Invitations and chat are created automatically.",
+  },
   {
     q: "How do invites and joining work?",
-    a: "You can share a session link, QR code, or invite friends directly. Hosts can approve requests when the session requires it." },
+    a: "You can share a session link, QR code, or invite friends directly. Hosts can approve requests when the session requires it.",
+  },
   {
     q: "What is Barakah mode?",
-    a: "Barakah mode calms the interface, honors prayer windows, and surfaces Islamic ambience like dhikr, Jumu'ah cues, and a Ramadan glow." },
+    a: "Barakah mode calms the interface, honors prayer windows, and surfaces Islamic ambience like dhikr, Jumu'ah cues, and a Ramadan glow.",
+  },
   {
     q: "How do I change notifications?",
-    a: "Settings → Notifications. You can test a real push, set quiet hours, and tune per-category alerts." },
+    a: "Settings → Notifications. You can test a real push, set quiet hours, and tune per-category alerts.",
+  },
   {
     q: "How do I export my data?",
-    a: "Settings → Data → Export my data. You'll download a full JSON archive of your profile, sessions, notifications, blocks, and reports." },
+    a: "Settings → Data → Export my data. You'll download a full JSON archive of your profile, sessions, notifications, blocks, and reports.",
+  },
   {
     q: "How do I delete my account?",
-    a: "Settings → Data → Delete account. Deletion happens after a 30-day grace period — you can cancel any time during that window." },
+    a: "Settings → Data → Delete account. Deletion happens after a 30-day grace period — you can cancel any time during that window.",
+  },
   {
     q: "I found a bug or have feedback. How do I reach you?",
-    a: "Email support@ilwirsports.app and we'll respond within two business days." },
+    a: "Email support@ilwirsports.app and we'll respond within two business days.",
+  },
 ];
 
 export const Route = createFileRoute("/settings/support/faq")({
@@ -45,10 +53,14 @@ export const Route = createFileRoute("/settings/support/faq")({
           mainEntity: FAQ.map((item) => ({
             "@type": "Question",
             name: item.q,
-            acceptedAnswer: { "@type": "Answer", text: item.a } })) }) },
-    ] }),
-  component: FaqPage });
-
+            acceptedAnswer: { "@type": "Answer", text: item.a },
+          })),
+        }),
+      },
+    ],
+  }),
+  component: FaqPage,
+});
 
 function FaqPage() {
   const [open, setOpen] = useState<number | null>(0);
@@ -57,12 +69,17 @@ function FaqPage() {
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
-        style={{ background: "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)" }}
+        style={{
+          background:
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
+        }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <BackButton fallbackTo="/chats" />
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Help</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+            Help
+          </p>
           <h1 className="font-display text-2xl font-bold text-pearl">FAQ</h1>
         </div>
       </header>

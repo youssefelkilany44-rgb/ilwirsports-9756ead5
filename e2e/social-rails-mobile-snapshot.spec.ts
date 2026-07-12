@@ -13,11 +13,7 @@
  */
 import { test, expect, type ConsoleMessage } from "@playwright/test";
 
-const RAIL_NAMES = [
-  "FriendActivityRail",
-  "FriendRequestsCard",
-  "PeopleYouMightKnowRail",
-];
+const RAIL_NAMES = ["FriendActivityRail", "FriendRequestsCard", "PeopleYouMightKnowRail"];
 
 const REACT_WARNING_PATTERNS = [
   /^Warning:/i,
@@ -44,9 +40,7 @@ for (const bp of BREAKPOINTS) {
     test.use({ viewport: { width: bp.width, height: bp.height } });
 
     for (const route of ROUTES) {
-      test(`${route.path} mounts cleanly (errors, warnings, rejections)`, async ({
-        page,
-      }) => {
+      test(`${route.path} mounts cleanly (errors, warnings, rejections)`, async ({ page }) => {
         const railErrors: string[] = [];
         const reactWarnings: string[] = [];
         const consoleErrors: string[] = [];
@@ -80,12 +74,8 @@ for (const bp of BREAKPOINTS) {
           pageErrors.map((e) => e.message),
           `uncaught error at ${route.path}`,
         ).toEqual([]);
-        expect(
-          unhandledRejections,
-          `unhandled promise rejection at ${route.path}`,
-        ).toEqual([]);
+        expect(unhandledRejections, `unhandled promise rejection at ${route.path}`).toEqual([]);
       });
     }
   });
 }
-

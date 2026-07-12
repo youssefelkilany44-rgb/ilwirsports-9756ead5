@@ -63,10 +63,7 @@ export const Route = createFileRoute("/api/public/seo-jsonld-check")({
           .slice(0, 20);
 
         if (list.length === 0) {
-          return Response.json(
-            { error: "Provide ?path=/route or ?paths=/a,/b" },
-            { status: 400 },
-          );
+          return Response.json({ error: "Provide ?path=/route or ?paths=/a,/b" }, { status: 400 });
         }
 
         const results = await Promise.all(list.map(checkOne));

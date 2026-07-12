@@ -7,10 +7,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const route = readFileSync(
-  join(process.cwd(), "src/routes/_tabs.clubs.tsx"),
-  "utf8",
-);
+const route = readFileSync(join(process.cwd(), "src/routes/_tabs.clubs.tsx"), "utf8");
 const skeleton = readFileSync(
   join(process.cwd(), "src/components/clubs/ClubCardSkeleton.tsx"),
   "utf8",

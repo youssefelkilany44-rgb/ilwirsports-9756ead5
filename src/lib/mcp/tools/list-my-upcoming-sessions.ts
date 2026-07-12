@@ -12,9 +12,16 @@ function supabaseForUser(ctx: ToolContext) {
 export default defineTool({
   name: "list_my_upcoming_sessions",
   title: "List my upcoming ILWIR sessions",
-  description: "List upcoming sessions the signed-in user is hosting or has joined. RLS scopes the result to that user.",
+  description:
+    "List upcoming sessions the signed-in user is hosting or has joined. RLS scopes the result to that user.",
   inputSchema: {
-    limit: z.number().int().min(1).max(50).optional().describe("Max sessions to return (default 10)."),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .optional()
+      .describe("Max sessions to return (default 10)."),
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ limit }, ctx) => {

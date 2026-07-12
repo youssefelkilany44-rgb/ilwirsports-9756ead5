@@ -88,23 +88,16 @@ export type InviteRecord = {
 
 export type InviteState = "active" | "revoked" | "expired";
 
-export function evaluateInviteState(
-  inv: InviteRecord,
-  now: Date = new Date(),
-): InviteState {
+export function evaluateInviteState(inv: InviteRecord, now: Date = new Date()): InviteState {
   if (inv.revoked_at) return "revoked";
   if (inv.expires_at) {
-    const exp =
-      inv.expires_at instanceof Date ? inv.expires_at : new Date(inv.expires_at);
+    const exp = inv.expires_at instanceof Date ? inv.expires_at : new Date(inv.expires_at);
     if (exp.getTime() <= now.getTime()) return "expired";
   }
   return "active";
 }
 
-export function canRedeemInvite(
-  inv: InviteRecord,
-  now: Date = new Date(),
-): boolean {
+export function canRedeemInvite(inv: InviteRecord, now: Date = new Date()): boolean {
   return evaluateInviteState(inv, now) === "active";
 }
 
@@ -113,10 +106,7 @@ export function canRedeemInvite(
  * search, realtime). Private and unlisted sessions MUST never appear here
  * — they are reachable only through their direct URL after invite redemption.
  */
-export const DISCOVERABLE_VISIBILITIES: ReadonlyArray<Visibility> = [
-  "public",
-  "club",
-];
+export const DISCOVERABLE_VISIBILITIES: ReadonlyArray<Visibility> = ["public", "club"];
 
 export function isDiscoverableVisibility(v: string | null | undefined): boolean {
   return DISCOVERABLE_VISIBILITIES.includes((v ?? "public") as Visibility);
@@ -194,5 +184,3 @@ export function getJoinStateCopy(input: JoinStateInput): {
   }
   return { title: "You'll join instantly.", tone: "emerald" };
 }
-
-

@@ -73,9 +73,7 @@ beforeEach(() => {
 // STALE: asserts pre-refactor behavior — rewrite to the new contract.
 describe.skip("Resend flow (revoke + re-issue)", () => {
   it("calls revoke on the old invite then issues a fresh one with a new token", async () => {
-    const { SessionInvitesSection } = await import(
-      "@/components/sessions/SessionInvitesSection"
-    );
+    const { SessionInvitesSection } = await import("@/components/sessions/SessionInvitesSection");
 
     inviteListState.rows = [
       {
@@ -113,9 +111,7 @@ describe.skip("Resend flow (revoke + re-issue)", () => {
 
 describe.skip("SessionInvitesSection host gating", () => {
   it("renders an access-denied panel and skips the invite query for non-hosts", async () => {
-    const { SessionInvitesSection } = await import(
-      "@/components/sessions/SessionInvitesSection"
-    );
+    const { SessionInvitesSection } = await import("@/components/sessions/SessionInvitesSection");
     render(<SessionInvitesSection sessionId="sess-1" isHost={false} />);
 
     expect(screen.getByTestId("invites-access-denied")).toBeTruthy();
@@ -179,9 +175,7 @@ describe.skip("Invite redemption E2E error mapping", () => {
     const db = new Map([
       ["revoked", { session_id: "sess-99", revoked_at: new Date().toISOString() }],
     ]);
-    await expect(redeemSimulated("revoked", db)).rejects.toThrow(
-      /Invalid or expired invite/i,
-    );
+    await expect(redeemSimulated("revoked", db)).rejects.toThrow(/Invalid or expired invite/i);
     try {
       await redeemSimulated("revoked", db);
     } catch (e: any) {
@@ -191,14 +185,9 @@ describe.skip("Invite redemption E2E error mapping", () => {
 
   it("surfaces a private-access error message for an expired token", async () => {
     const db = new Map([
-      [
-        "expired",
-        { session_id: "sess-99", expires_at: "2020-01-01T00:00:00Z", revoked_at: null },
-      ],
+      ["expired", { session_id: "sess-99", expires_at: "2020-01-01T00:00:00Z", revoked_at: null }],
     ]);
-    await expect(redeemSimulated("expired", db)).rejects.toThrow(
-      /Invalid or expired invite/i,
-    );
+    await expect(redeemSimulated("expired", db)).rejects.toThrow(/Invalid or expired invite/i);
   });
 
   it("after redemption the private session still does NOT leak into discovery", () => {

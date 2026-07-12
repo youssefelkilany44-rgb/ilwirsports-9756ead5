@@ -4,7 +4,8 @@ import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult 
 export default defineTool({
   name: "admin_store_overview",
   title: "Admin: store overview",
-  description: "Admin-only. High-level store KPIs: product counts, feed included/skipped, orders, active offers, active boosts.",
+  description:
+    "Admin-only. High-level store KPIs: product counts, feed included/skipped, orders, active offers, active boosts.",
   inputSchema: {},
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (_input, ctx) => {
@@ -24,20 +25,23 @@ export default defineTool({
       const products = (prod.data ?? []) as any[];
       const orders = (ord.data ?? []) as any[];
       const live = products.filter((p) => p.is_active && p.status === "published").length;
-      return jsonResult({
-        products: {
-          total: prod.count ?? products.length,
-          live,
-          draft: (prod.count ?? products.length) - live,
+      return jsonResult(
+        {
+          products: {
+            total: prod.count ?? products.length,
+            live,
+            draft: (prod.count ?? products.length) - live,
+          },
+          feed: { included: feed.items.length, skipped: (feed.skipped ?? []).length },
+          orders: {
+            total: ord.count ?? orders.length,
+            gross_cents: orders.reduce((s: number, r: any) => s + (r.total_cents ?? 0), 0),
+          },
+          offers_active: offers.count ?? 0,
+          boosts_active: boosts.count ?? 0,
         },
-        feed: { included: feed.items.length, skipped: (feed.skipped ?? []).length },
-        orders: {
-          total: ord.count ?? orders.length,
-          gross_cents: orders.reduce((s: number, r: any) => s + (r.total_cents ?? 0), 0),
-        },
-        offers_active: offers.count ?? 0,
-        boosts_active: boosts.count ?? 0,
-      }, "overview");
+        "overview",
+      );
     } catch {
       return errorResult("Could not compute overview", "overview_failed");
     }

@@ -54,17 +54,17 @@ function NewClubPage() {
     },
     staleTime: 30_000,
   });
-  const limit = hasPerk(tier, "clubs.unlimited")
-    ? Infinity
-    : hasPerk(tier, "clubs.three")
-      ? 3
-      : 1;
+  const limit = hasPerk(tier, "clubs.unlimited") ? Infinity : hasPerk(tier, "clubs.three") ? 3 : 1;
   const atLimit = typeof ownedCount === "number" && ownedCount >= limit;
 
   const { data: sports } = useQuery({
     queryKey: ["sports"],
     queryFn: async () => {
-      const { data } = await supabase.from("sports").select("id, name, slug").in("name", ALLOWED_SPORTS as unknown as string[]).order("name");
+      const { data } = await supabase
+        .from("sports")
+        .select("id, name, slug")
+        .in("name", ALLOWED_SPORTS as unknown as string[])
+        .order("name");
       return data ?? [];
     },
   });
@@ -111,7 +111,9 @@ function NewClubPage() {
         subtitle="Plant your flag. Recruit your players. Build the legacy."
         icon={Shield}
         autoCloseMs={1800}
-        onDone={() => completion && navigate({ to: "/clubs/$clubId", params: { clubId: completion.id } })}
+        onDone={() =>
+          completion && navigate({ to: "/clubs/$clubId", params: { clubId: completion.id } })
+        }
       />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur">
         <BackButton fallbackTo="/clubs" />
@@ -121,7 +123,6 @@ function NewClubPage() {
       {atLimit && <ClubLimitUpsell limit={limit} />}
 
       <div className={atLimit ? "hidden" : "space-y-5 p-5"}>
-
         <Field label="Club name">
           <input
             value={name}
@@ -190,11 +191,7 @@ function NewClubPage() {
           disabled={submitting}
           className="w-full rounded-full bg-gradient-emerald py-3.5 text-[12px] font-bold uppercase tracking-[0.24em] text-primary-foreground shadow-emerald-soft disabled:opacity-50"
         >
-          {submitting ? (
-            <Loader2 className="mx-auto h-4 w-4 animate-spin" />
-          ) : (
-            "Create club"
-          )}
+          {submitting ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : "Create club"}
         </button>
       </div>
     </div>
@@ -213,9 +210,7 @@ function Field({
   return (
     <label className="block">
       <div className="mb-2 flex items-baseline justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-          {label}
-        </span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">{label}</span>
         {hint && <span className="text-[9px] text-mist/70">{hint}</span>}
       </div>
       {children}
@@ -225,11 +220,23 @@ function Field({
 
 function ClubLimitUpsell({ limit }: { limit: number }) {
   useEffect(() => {
-    track("upgrade_banner_impression", { surface: "clubs_new_limit", perk: limit === 1 ? "clubs.three" : "clubs.unlimited", current_limit: limit });
+    track("upgrade_banner_impression", {
+      surface: "clubs_new_limit",
+      perk: limit === 1 ? "clubs.three" : "clubs.unlimited",
+      current_limit: limit,
+    });
   }, [limit]);
   const onTap = (target: "pro" | "elite") => {
-    track("club_limit_upsell_click", { surface: "clubs_new_limit", current_limit: limit, target_tier: target });
-    track("upgrade_banner_click", { surface: "clubs_new_limit", perk: target === "pro" ? "clubs.three" : "clubs.unlimited", target_tier: target });
+    track("club_limit_upsell_click", {
+      surface: "clubs_new_limit",
+      current_limit: limit,
+      target_tier: target,
+    });
+    track("upgrade_banner_click", {
+      surface: "clubs_new_limit",
+      perk: target === "pro" ? "clubs.three" : "clubs.unlimited",
+      target_tier: target,
+    });
   };
   return (
     <div className="space-y-5 p-5">

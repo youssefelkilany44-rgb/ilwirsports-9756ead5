@@ -27,14 +27,7 @@ const COMPETITIVE = new Set([
   "field-hockey",
 ]);
 
-const SOCIAL = new Set([
-  "padel",
-  "pickleball",
-  "tennis",
-  "badminton",
-  "table-tennis",
-  "squash",
-]);
+const SOCIAL = new Set(["padel", "pickleball", "tennis", "badminton", "table-tennis", "squash"]);
 
 const CALM = new Set([
   "running",
@@ -93,11 +86,7 @@ export function prayerReminderLine(
 }
 
 /** Title is short — body adds context. Replace {title} with session.title. */
-export function reminderCopy(
-  tone: SportTone,
-  window: ReminderWindow,
-  sessionTitle: string,
-): Copy {
+export function reminderCopy(tone: SportTone, window: ReminderWindow, sessionTitle: string): Copy {
   const t = sessionTitle.trim();
 
   if (window === "live") {
@@ -168,7 +157,10 @@ export function reminderCopy(
   if (window === "3h") {
     switch (tone) {
       case "competitive":
-        return { title: `🏟 3 hours · ${t}`, body: "Final prep. Confirm your kit, your crew, your fire." };
+        return {
+          title: `🏟 3 hours · ${t}`,
+          body: "Final prep. Confirm your kit, your crew, your fire.",
+        };
       case "social":
         return { title: `🤝 3 hours · ${t}`, body: "Rally check — see you on court." };
       case "calm":

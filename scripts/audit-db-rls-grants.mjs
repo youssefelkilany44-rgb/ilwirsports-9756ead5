@@ -15,9 +15,12 @@ import { spawnSync } from "node:child_process";
 const args = new Set(process.argv.slice(2));
 const failOnFindings = !args.has("--no-fail");
 const outDir = process.argv.find((arg) => arg.startsWith("--out="))?.slice(6) ?? "db-audit-results";
-const jsonName = process.argv.find((arg) => arg.startsWith("--json="))?.slice(7) ?? "db-rls-grants-audit.json";
-const csvName = process.argv.find((arg) => arg.startsWith("--csv="))?.slice(6) ?? "db-rls-grants-audit.csv";
-const htmlName = process.argv.find((arg) => arg.startsWith("--html="))?.slice(7) ?? "db-rls-grants-audit.html";
+const jsonName =
+  process.argv.find((arg) => arg.startsWith("--json="))?.slice(7) ?? "db-rls-grants-audit.json";
+const csvName =
+  process.argv.find((arg) => arg.startsWith("--csv="))?.slice(6) ?? "db-rls-grants-audit.csv";
+const htmlName =
+  process.argv.find((arg) => arg.startsWith("--html="))?.slice(7) ?? "db-rls-grants-audit.html";
 
 const requiredGrants = [
   ["authenticated", "SELECT"],
@@ -187,35 +190,60 @@ mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, jsonName), `${JSON.stringify(summary, null, 2)}\n`);
 
 const csvFields = [
-  "schema_name", "table_name", "owner", "rls_enabled", "policy_count", "findings",
-  "authenticated_select", "authenticated_insert", "authenticated_update", "authenticated_delete",
-  "service_role_select", "service_role_insert", "service_role_update", "service_role_delete",
+  "schema_name",
+  "table_name",
+  "owner",
+  "rls_enabled",
+  "policy_count",
+  "findings",
+  "authenticated_select",
+  "authenticated_insert",
+  "authenticated_update",
+  "authenticated_delete",
+  "service_role_select",
+  "service_role_insert",
+  "service_role_update",
+  "service_role_delete",
 ];
 writeFileSync(
   join(outDir, csvName),
   `${csvFields.join(",")}\n${tables.map((row) => csvFields.map((f) => csvEscape(row[f])).join(",")).join("\n")}\n`,
 );
 
-const rows = tables.map((t) => `<tr>
+const rows = tables
+  .map(
+    (t) => `<tr>
 <td><code>${htmlEscape(t.schema_name)}.${htmlEscape(t.table_name)}</code></td>
 <td>${htmlEscape(t.owner)}</td>
 <td>${htmlEscape(t.rls_enabled)}</td>
 <td>${htmlEscape(t.policy_count)}</td>
 <td><code>${htmlEscape((t.findings ?? []).join(", "))}</code></td>
-</tr>`).join("\n");
-const viewRows = views.map((v) => `<tr>
+</tr>`,
+  )
+  .join("\n");
+const viewRows = views
+  .map(
+    (v) => `<tr>
 <td><code>${htmlEscape(v.schema_name)}.${htmlEscape(v.object_name)}</code></td>
 <td>${htmlEscape(v.kind)}</td>
 <td>${htmlEscape(v.owner)}</td>
 <td><code>${htmlEscape((v.findings ?? []).join(", "))}</code></td>
-</tr>`).join("\n");
-const fnRows = functions.map((f) => `<tr>
+</tr>`,
+  )
+  .join("\n");
+const fnRows = functions
+  .map(
+    (f) => `<tr>
 <td><code>${htmlEscape(f.schema_name)}.${htmlEscape(f.function_name)}(${htmlEscape(f.args)})</code></td>
 <td>${htmlEscape(f.security_definer ? "DEFINER" : "INVOKER")}</td>
 <td>${htmlEscape(f.owner)}</td>
 <td><code>${htmlEscape((f.findings ?? []).join(", "))}</code></td>
-</tr>`).join("\n");
-writeFileSync(join(outDir, htmlName), `<!doctype html>
+</tr>`,
+  )
+  .join("\n");
+writeFileSync(
+  join(outDir, htmlName),
+  `<!doctype html>
 <html><head><meta charset="utf-8"><title>Database RLS & Grants Audit</title>
 <style>
 body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:32px;color:#172033;background:#f7f8fb}h1,h2{margin-bottom:0}.summary{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0}.card{background:white;border:1px solid #dfe3ea;border-radius:8px;padding:16px 20px;min-width:180px}.n{font-size:32px;font-weight:800}table{border-collapse:collapse;width:100%;background:white;border:1px solid #dfe3ea;margin-bottom:24px}th,td{text-align:left;border-bottom:1px solid #e8ebf0;padding:10px;vertical-align:top}th{background:#eef2f7}code{white-space:normal;color:#8a1f11}.ok{color:#176b39}.bad{color:#8a1f11}
@@ -235,22 +263,31 @@ ${tables.length ? `<table><thead><tr><th>Table</th><th>Owner</th><th>RLS</th><th
 ${views.length ? `<table><thead><tr><th>Object</th><th>Kind</th><th>Owner</th><th>Findings</th></tr></thead><tbody>${viewRows}</tbody></table>` : '<p class="ok">No findings.</p>'}
 <h2>Functions</h2>
 ${functions.length ? `<table><thead><tr><th>Function</th><th>Security</th><th>Owner</th><th>Findings</th></tr></thead><tbody>${fnRows}</tbody></table>` : '<p class="ok">No findings.</p>'}
-</body></html>\n`);
+</body></html>\n`,
+);
 
-console.log(`Database RLS/grants audit: ${tables.length} table(s), ${views.length} view(s)/matview(s), ${functions.length} function(s) with findings.`);
+console.log(
+  `Database RLS/grants audit: ${tables.length} table(s), ${views.length} view(s)/matview(s), ${functions.length} function(s) with findings.`,
+);
 console.log(`  - zero-policy tables: ${zeroPolicy.length}`);
 console.log(`  - tables missing grants: ${missingGrants.length}`);
 console.log(`Reports written to ${outDir}/`);
 
 if (process.env.GITHUB_ACTIONS === "true") {
   for (const t of tables) {
-    console.log(`::error file=${join(outDir, htmlName)},line=1::table ${t.schema_name}.${t.table_name}: ${(t.findings ?? []).join(", ")}`);
+    console.log(
+      `::error file=${join(outDir, htmlName)},line=1::table ${t.schema_name}.${t.table_name}: ${(t.findings ?? []).join(", ")}`,
+    );
   }
   for (const v of views) {
-    console.log(`::error file=${join(outDir, htmlName)},line=1::${v.kind} ${v.schema_name}.${v.object_name}: ${(v.findings ?? []).join(", ")}`);
+    console.log(
+      `::error file=${join(outDir, htmlName)},line=1::${v.kind} ${v.schema_name}.${v.object_name}: ${(v.findings ?? []).join(", ")}`,
+    );
   }
   for (const f of functions) {
-    console.log(`::error file=${join(outDir, htmlName)},line=1::function ${f.schema_name}.${f.function_name}(${f.args}): ${(f.findings ?? []).join(", ")}`);
+    console.log(
+      `::error file=${join(outDir, htmlName)},line=1::function ${f.schema_name}.${f.function_name}(${f.args}): ${(f.findings ?? []).join(", ")}`,
+    );
   }
 }
 

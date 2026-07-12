@@ -119,7 +119,6 @@ const NAME_CLS: Record<NonNullable<PlayerChipProps["size"]>, string> = {
   hero: "font-display text-2xl font-bold tracking-tight",
 };
 
-
 export function PlayerChip({
   userId,
   displayName,
@@ -172,9 +171,7 @@ export function PlayerChip({
         {avatarEl}
         <div className="min-w-0">
           {nameEl}
-          {sub ? (
-            <div className="truncate text-[11px] text-mist">{sub}</div>
-          ) : null}
+          {sub ? <div className="truncate text-[11px] text-mist">{sub}</div> : null}
         </div>
         {meta ? <div className="shrink-0">{meta}</div> : null}
       </div>
@@ -185,9 +182,7 @@ export function PlayerChip({
         {avatarEl}
         <div className="min-w-0 flex-1">
           {nameEl}
-          {sub ? (
-            <div className="truncate text-[11px] text-mist">{sub}</div>
-          ) : null}
+          {sub ? <div className="truncate text-[11px] text-mist">{sub}</div> : null}
         </div>
         {meta ? <div className="shrink-0 text-right">{meta}</div> : null}
       </div>
@@ -196,11 +191,13 @@ export function PlayerChip({
 
   if (href) {
     return (
-      <Link to={href} className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-emerald-core">
+      <Link
+        to={href}
+        className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-emerald-core"
+      >
         {body}
       </Link>
     );
   }
   return body;
 }
-

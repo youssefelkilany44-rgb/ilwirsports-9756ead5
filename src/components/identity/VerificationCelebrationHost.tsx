@@ -43,11 +43,5 @@ export function VerificationCelebrationHost() {
     };
   }, [fetchState, seal]);
 
-  return (
-    <VerificationCelebration
-      open={open}
-      trigger={trigger}
-      onDone={() => setOpen(false)}
-    />
-  );
+  return <VerificationCelebration open={open} trigger={trigger} onDone={() => setOpen(false)} />;
 }

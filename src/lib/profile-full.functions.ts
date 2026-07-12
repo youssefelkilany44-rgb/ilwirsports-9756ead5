@@ -54,9 +54,7 @@ export const getFullProfile = createServerFn({ method: "POST" })
     const [partsRes, hostedRes, achievementsRes, xpRes] = await Promise.all([
       supabase
         .from("session_participants")
-        .select(
-          "status, session:session_id(id, title, start_at, end_at, venue_name, sports(name))",
-        )
+        .select("status, session:session_id(id, title, start_at, end_at, venue_name, sports(name))")
         .eq("user_id", targetId)
         .order("joined_at", { ascending: false })
         .limit(200),

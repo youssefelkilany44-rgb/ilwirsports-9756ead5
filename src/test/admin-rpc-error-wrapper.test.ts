@@ -64,7 +64,9 @@ describe("withAdminErrorReporting", () => {
     await expect(
       withAdminErrorReporting(
         { action: "backfillMissionXp", args: { token: "t", userId: "u1" }, critical: true },
-        async () => { throw new Error("boom"); },
+        async () => {
+          throw new Error("boom");
+        },
       ),
     ).rejects.toThrow(/^\[CRITICAL\] backfillMissionXp: boom$/);
 
@@ -80,10 +82,9 @@ describe("withAdminErrorReporting", () => {
 
   it("non-critical: throws plain message, critical flag false in payload", async () => {
     await expect(
-      withAdminErrorReporting(
-        { action: "listX", args: { q: "hi" } },
-        async () => { throw new Error("nope"); },
-      ),
+      withAdminErrorReporting({ action: "listX", args: { q: "hi" } }, async () => {
+        throw new Error("nope");
+      }),
     ).rejects.toThrow(/^listX: nope$/);
     const payload = reportSpy.mock.calls[0][0];
     expect(payload.context.critical).toBe(false);

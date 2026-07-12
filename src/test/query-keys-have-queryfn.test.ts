@@ -92,9 +92,7 @@ describe("query-key registrations", () => {
   it("every queryKey registration declares a queryFn", () => {
     const offenders = findOffenders();
     if (offenders.length > 0) {
-      const msg = offenders
-        .map((h) => `  - ${h.file}:${h.line} → ${h.snippet}`)
-        .join("\n");
+      const msg = offenders.map((h) => `  - ${h.file}:${h.line} → ${h.snippet}`).join("\n");
       throw new Error(
         `Found ${offenders.length} queryKey registration(s) missing a queryFn:\n${msg}\n\n` +
           `Add a queryFn or use a cache-only helper (cancelQueries/getQueryData/...) instead.`,

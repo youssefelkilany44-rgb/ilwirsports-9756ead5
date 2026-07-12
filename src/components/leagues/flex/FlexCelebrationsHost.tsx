@@ -40,7 +40,9 @@ export function FlexCelebrationsHost() {
         .maybeSingle();
       if (alive && data) setTier(asDisplayTier(data.display_tier));
     })();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [user?.id]);
 
   if (!event) return null;

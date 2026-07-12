@@ -1,6 +1,31 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Upload, Search, Loader2, Image as ImageIcon, Play, Calendar, Users, Lock, Globe2, Camera, Video, Share2, Trash2, Copy, CheckCircle2, X, Download, Info, ImagePlus, Sparkles, RefreshCw, Sparkle, AlertTriangle } from "lucide-react";
+import {
+  ChevronLeft,
+  Upload,
+  Search,
+  Loader2,
+  Image as ImageIcon,
+  Play,
+  Calendar,
+  Users,
+  Lock,
+  Globe2,
+  Camera,
+  Video,
+  Share2,
+  Trash2,
+  Copy,
+  CheckCircle2,
+  X,
+  Download,
+  Info,
+  ImagePlus,
+  Sparkles,
+  RefreshCw,
+  Sparkle,
+  AlertTriangle,
+} from "lucide-react";
 
 import { validateMedia } from "@/lib/media-validation";
 import { focalPointToObjectPosition } from "@/lib/focal-point";
@@ -55,7 +80,11 @@ function AlbumPage() {
   const [quickActions, setQuickActions] = useState<GalleryItem | null>(null);
   const [changeCoverOpen, setChangeCoverOpen] = useState(false);
   const [coverSavingBusy, setCoverSavingBusy] = useState(false);
-  const [pendingCapture, setPendingCapture] = useState<{ file: File; url: string; kind: "photo" | "video" } | null>(null);
+  const [pendingCapture, setPendingCapture] = useState<{
+    file: File;
+    url: string;
+    kind: "photo" | "video";
+  } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const photoCaptureRef = useRef<HTMLInputElement>(null);
   const videoCaptureRef = useRef<HTMLInputElement>(null);
@@ -75,7 +104,9 @@ function AlbumPage() {
           item_count: i.length,
         });
         if (a.session_id || a.club_id) {
-          getAlbumLinkContext(a).then(setLinks).catch(() => {});
+          getAlbumLinkContext(a)
+            .then(setLinks)
+            .catch(() => {});
         }
       })
       .catch((e) => toast.error((e as Error).message));
@@ -84,7 +115,9 @@ function AlbumPage() {
   const allTags = useMemo(() => {
     const m = new Map<string, number>();
     items?.forEach((i) => i.tags.forEach((t) => m.set(t, (m.get(t) ?? 0) + 1)));
-    return Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, 24);
+    return Array.from(m.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 24);
   }, [items]);
 
   const filtered = useMemo(() => {
@@ -102,7 +135,10 @@ function AlbumPage() {
 
   const onPick = () => fileRef.current?.click();
 
-  const uploadFiles = async (rawFiles: File[], source: "picker" | "camera_photo" | "camera_video") => {
+  const uploadFiles = async (
+    rawFiles: File[],
+    source: "picker" | "camera_photo" | "camera_video",
+  ) => {
     if (!rawFiles.length) return;
 
     // Validate everything before uploading
@@ -156,15 +192,17 @@ function AlbumPage() {
       window.setTimeout(() => setPulse(false), 1400);
       // If we had no cover, uploadItems just auto-set one. Refresh + invite to change.
       if (!hadCover) {
-        getAlbum(albumId).then((a) => {
-          setAlbum(a);
-          if (a.cover_url) {
-            toast("We set this as your album cover", {
-              description: "Tap Change Cover anytime to pick another.",
-              icon: <Sparkles className="h-4 w-4 text-emerald-glow" />,
-            });
-          }
-        }).catch(() => {});
+        getAlbum(albumId)
+          .then((a) => {
+            setAlbum(a);
+            if (a.cover_url) {
+              toast("We set this as your album cover", {
+                description: "Tap Change Cover anytime to pick another.",
+                icon: <Sparkles className="h-4 w-4 text-emerald-glow" />,
+              });
+            }
+          })
+          .catch(() => {});
       }
       ok.forEach((f) => {
         track("gallery_upload_outcome", {
@@ -282,7 +320,9 @@ function AlbumPage() {
       <header className="sticky top-0 z-30 border-b border-border/50 bg-background/85 backdrop-blur-xl">
         <div className="flex items-center justify-between px-4 py-3">
           <BackButton fallbackTo="/gallery" />
-          <h1 className="line-clamp-1 max-w-[55%] font-display text-base font-bold text-pearl">{album?.title ?? "Album"}</h1>
+          <h1 className="line-clamp-1 max-w-[55%] font-display text-base font-bold text-pearl">
+            {album?.title ?? "Album"}
+          </h1>
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => photoCaptureRef.current?.click()}
@@ -311,7 +351,11 @@ function AlbumPage() {
               className="grid h-9 w-9 place-items-center rounded-full bg-gradient-emerald text-onyx shadow-emerald-soft disabled:opacity-50"
               aria-label="Upload"
             >
-              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+              {uploading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )}
             </button>
             {album && me && album.created_by === me && (
               <AlbumManageMenu
@@ -379,34 +423,57 @@ function AlbumPage() {
             </div>
           )}
         </div>
-        {uploading && (() => {
-          const isVideo = captureKind === "video";
-          const isPhoto = captureKind === "photo";
-          const isMixed = captureKind === "mixed";
-          const Icon = isVideo ? Video : isMixed ? Upload : Camera;
-          const label = isVideo ? "Capturing video" : isPhoto ? "Capturing photo" : isMixed ? "Uploading media" : "Uploading";
-          const tone = isVideo
-            ? { ring: "border-gold-core/40", bg: "bg-gold-core/10", text: "text-gold-core", bar: "bg-gradient-to-r from-gold-core to-amber-300" }
-            : { ring: "border-emerald-core/40", bg: "bg-emerald-core/10", text: "text-emerald-glow", bar: "bg-gradient-emerald" };
-          const pct = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
-          return (
-            <div className={`border-t ${tone.ring} ${tone.bg} px-4 py-2.5`} role="status" aria-live="polite">
-              <div className={`flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.18em] ${tone.text}`}>
-                <span className="inline-flex items-center gap-2">
-                  <Icon className="h-3.5 w-3.5" />
-                  {label} {progress.done}/{progress.total}
-                </span>
-                <span className="tabular-nums">{pct}%</span>
-              </div>
-              <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-black/30">
+        {uploading &&
+          (() => {
+            const isVideo = captureKind === "video";
+            const isPhoto = captureKind === "photo";
+            const isMixed = captureKind === "mixed";
+            const Icon = isVideo ? Video : isMixed ? Upload : Camera;
+            const label = isVideo
+              ? "Capturing video"
+              : isPhoto
+                ? "Capturing photo"
+                : isMixed
+                  ? "Uploading media"
+                  : "Uploading";
+            const tone = isVideo
+              ? {
+                  ring: "border-gold-core/40",
+                  bg: "bg-gold-core/10",
+                  text: "text-gold-core",
+                  bar: "bg-gradient-to-r from-gold-core to-amber-300",
+                }
+              : {
+                  ring: "border-emerald-core/40",
+                  bg: "bg-emerald-core/10",
+                  text: "text-emerald-glow",
+                  bar: "bg-gradient-emerald",
+                };
+            const pct = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+            return (
+              <div
+                className={`border-t ${tone.ring} ${tone.bg} px-4 py-2.5`}
+                role="status"
+                aria-live="polite"
+              >
                 <div
-                  className={`h-full ${tone.bar} transition-[width] duration-300 ease-out`}
-                  style={{ width: `${pct}%` }}
-                />
+                  className={`flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.18em] ${tone.text}`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Icon className="h-3.5 w-3.5" />
+                    {label} {progress.done}/{progress.total}
+                  </span>
+                  <span className="tabular-nums">{pct}%</span>
+                </div>
+                <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-black/30">
+                  <div
+                    className={`h-full ${tone.bar} transition-[width] duration-300 ease-out`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
               </div>
-            </div>
-          );
-        })()}
+            );
+          })()}
       </header>
 
       {/* Cinematic album cover hero */}
@@ -458,7 +525,8 @@ function AlbumPage() {
             {/* title overlay */}
             <div className="absolute inset-x-0 bottom-0 p-4">
               <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-glow">
-                {album.album_type}{album.sport ? ` · ${album.sport}` : ""}
+                {album.album_type}
+                {album.sport ? ` · ${album.sport}` : ""}
               </p>
               <h2 className="mt-1 line-clamp-2 font-display text-xl font-bold text-pearl drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
                 {album.title}
@@ -486,7 +554,11 @@ function AlbumPage() {
       {album && (
         <div className="flex flex-wrap items-center gap-1.5 px-5 pt-4">
           <span className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-card/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-mist">
-            {album.is_public ? <Globe2 className="h-3 w-3" /> : <Lock className="h-3 w-3 text-amber-300" />}
+            {album.is_public ? (
+              <Globe2 className="h-3 w-3" />
+            ) : (
+              <Lock className="h-3 w-3 text-amber-300" />
+            )}
             {album.is_public ? "Public" : "Private"}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-glow">
@@ -502,7 +574,10 @@ function AlbumPage() {
               to="/sessions/$sessionId"
               params={{ sessionId: links.session.id }}
               onClick={() =>
-                track("gallery_linked_session_tap", { album_id: album.id, session_id: links.session?.id })
+                track("gallery_linked_session_tap", {
+                  album_id: album.id,
+                  session_id: links.session?.id,
+                })
               }
               className="inline-flex max-w-[60%] items-center gap-1 rounded-full border border-border/50 bg-card/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-pearl"
             >
@@ -526,9 +601,7 @@ function AlbumPage() {
         </div>
       )}
 
-      {album?.description && (
-        <p className="px-5 pt-3 text-sm text-mist">{album.description}</p>
-      )}
+      {album?.description && <p className="px-5 pt-3 text-sm text-mist">{album.description}</p>}
 
       <div className="px-3 pt-5">
         {/* Section heading separates cover from actual memories */}
@@ -569,8 +642,8 @@ function AlbumPage() {
                   Now add photos & videos inside
                 </h2>
                 <p className="mx-auto mt-2 max-w-xs text-[12px] leading-relaxed text-mist">
-                  The cover sets the energy. The memories inside tell the story —
-                  capture the brotherhood, the grind, the victories.
+                  The cover sets the energy. The memories inside tell the story — capture the
+                  brotherhood, the grind, the victories.
                 </p>
                 <button
                   onClick={onPick}
@@ -579,10 +652,16 @@ function AlbumPage() {
                   <Upload className="h-4 w-4" /> Add first memory
                 </button>
                 <div className="mt-3 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.18em] text-mist">
-                  <button onClick={() => photoCaptureRef.current?.click()} className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-card/60 px-2.5 py-1 text-mist">
+                  <button
+                    onClick={() => photoCaptureRef.current?.click()}
+                    className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-card/60 px-2.5 py-1 text-mist"
+                  >
                     <Camera className="h-3 w-3 text-emerald-glow" /> Photo
                   </button>
-                  <button onClick={() => videoCaptureRef.current?.click()} className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-card/60 px-2.5 py-1 text-mist">
+                  <button
+                    onClick={() => videoCaptureRef.current?.click()}
+                    className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-card/60 px-2.5 py-1 text-mist"
+                  >
                     <Video className="h-3 w-3 text-gold-core" /> Video
                   </button>
                 </div>
@@ -590,7 +669,9 @@ function AlbumPage() {
             ) : (
               <>
                 <h2 className="mt-3 font-display text-lg font-bold text-pearl">No matches</h2>
-                <p className="mx-auto mt-1 max-w-xs text-sm text-mist">Try a different search or tag.</p>
+                <p className="mx-auto mt-1 max-w-xs text-sm text-mist">
+                  Try a different search or tag.
+                </p>
               </>
             )}
           </div>
@@ -606,14 +687,15 @@ function AlbumPage() {
                 onLongPress={() => {
                   haptic(16);
                   setQuickActions(it);
-                  track("gallery_quick_actions_open", { item_id: it.id, kind: it.is_video ? "video" : "photo" });
+                  track("gallery_quick_actions_open", {
+                    item_id: it.id,
+                    kind: it.is_video ? "video" : "photo",
+                  });
                 }}
               />
             ))}
           </div>
         )}
-
-
       </div>
 
       {lightbox !== null && (
@@ -632,8 +714,14 @@ function AlbumPage() {
       <QuickActionsSheet
         item={quickActions}
         canDelete={!!me && !!quickActions && me === quickActions.uploader_id}
-        canEdit={!!me && !!quickActions && (me === quickActions.uploader_id || (!!album && me === album.created_by))}
-        canSetCover={!!me && !!album && me === album.created_by && !!quickActions && !quickActions.is_video}
+        canEdit={
+          !!me &&
+          !!quickActions &&
+          (me === quickActions.uploader_id || (!!album && me === album.created_by))
+        }
+        canSetCover={
+          !!me && !!album && me === album.created_by && !!quickActions && !quickActions.is_video
+        }
         canReport={!!me && !!quickActions && me !== quickActions.uploader_id}
         onSetCover={async () => {
           if (!quickActions) return;
@@ -697,7 +785,6 @@ function AlbumPage() {
           }
         }}
       />
-
 
       {/* Success pulse — emerald flash after upload completes */}
       <AnimatePresence>
@@ -838,7 +925,9 @@ function GridItem({
           <video
             src={item.url}
             className="h-full w-full object-cover"
-            style={{ objectPosition: focalPointToObjectPosition({ x: item.focal_x, y: item.focal_y }) }}
+            style={{
+              objectPosition: focalPointToObjectPosition({ x: item.focal_x, y: item.focal_y }),
+            }}
             muted
             playsInline
             preload="metadata"
@@ -865,7 +954,9 @@ function GridItem({
             width={320}
             sizes="(max-width: 640px) 33vw, 240px"
             surface="gallery-grid"
-            style={{ objectPosition: focalPointToObjectPosition({ x: item.focal_x, y: item.focal_y }) }}
+            style={{
+              objectPosition: focalPointToObjectPosition({ x: item.focal_x, y: item.focal_y }),
+            }}
             className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
           />
           <div
@@ -1017,7 +1108,9 @@ function QuickActionsSheet({
       toast.success("Report submitted — our team will review it", {
         action: {
           label: "View",
-          onClick: () => { window.location.href = "/my-reports"; },
+          onClick: () => {
+            window.location.href = "/my-reports";
+          },
         },
       });
       setReporting(false);
@@ -1161,7 +1254,11 @@ function QuickActionsSheet({
               <>
                 <div className="flex flex-col gap-1.5">
                   {canSetCover && onSetCover && (
-                    <ActionRow icon={ImagePlus} label="Set as album cover" onClick={() => void onSetCover()} />
+                    <ActionRow
+                      icon={ImagePlus}
+                      label="Set as album cover"
+                      onClick={() => void onSetCover()}
+                    />
                   )}
                   {canEdit && (
                     <ActionRow
@@ -1228,7 +1325,6 @@ function QuickActionsSheet({
     </AnimatePresence>
   );
 }
-
 
 function DetailRow({ k, v }: { k: string; v: string }) {
   return (

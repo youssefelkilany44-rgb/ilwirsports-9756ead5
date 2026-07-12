@@ -114,7 +114,8 @@ const en: Dict = {
 
   "settings.row.notifSessions": "Sessions",
   "settings.row.notifSessionEmails": "Session emails from hosts",
-  "settings.hint.notifSessionEmails": "Operational emails (24h prep, 3h arrival, host briefings). Critical alerts are always delivered.",
+  "settings.hint.notifSessionEmails":
+    "Operational emails (24h prep, 3h arrival, host briefings). Critical alerts are always delivered.",
   "settings.row.notifClubs": "Clubs",
   "settings.row.notifMessages": "Messages",
   "settings.row.notifMentions": "Mentions",
@@ -159,7 +160,8 @@ const en: Dict = {
   "lang.helper": "Used for app text. Region and currency stay separate.",
   "lang.suggested": "Suggested for you",
 
-  "region.helper": "Used for currency, dates, and language suggestions. Never linked to GPS or session discovery.",
+  "region.helper":
+    "Used for currency, dates, and language suggestions. Never linked to GPS or session discovery.",
   "region.suggested": "Suggested for you",
   "region.applySuggested": "Use this",
   "region.refineFromIp": "Refine from connection",
@@ -169,7 +171,8 @@ const en: Dict = {
   "region.manual": "manual",
 
   "consent.title": "Consent vault",
-  "consent.subtitle": "Review the legal documents you've agreed to. Re-accept when an update is published.",
+  "consent.subtitle":
+    "Review the legal documents you've agreed to. Re-accept when an update is published.",
   "consent.current": "Current",
   "consent.accepted": "Accepted",
   "consent.upToDate": "Up to date",
@@ -237,7 +240,8 @@ const ms: Dict = {
 
   "settings.row.notifSessions": "Sesi",
   "settings.row.notifSessionEmails": "E-mel sesi dari hos",
-  "settings.hint.notifSessionEmails": "E-mel operasi (persiapan 24j, ketibaan 3j, taklimat hos). Amaran kritikal sentiasa dihantar.",
+  "settings.hint.notifSessionEmails":
+    "E-mel operasi (persiapan 24j, ketibaan 3j, taklimat hos). Amaran kritikal sentiasa dihantar.",
   "settings.row.notifClubs": "Kelab",
   "settings.row.notifMessages": "Mesej",
   "settings.row.notifMentions": "Sebutan",
@@ -282,7 +286,8 @@ const ms: Dict = {
   "lang.helper": "Untuk teks aplikasi. Wilayah dan mata wang berasingan.",
   "lang.suggested": "Disyorkan untuk anda",
 
-  "region.helper": "Untuk mata wang, tarikh, dan cadangan bahasa. Tidak dikaitkan dengan GPS atau penemuan sesi.",
+  "region.helper":
+    "Untuk mata wang, tarikh, dan cadangan bahasa. Tidak dikaitkan dengan GPS atau penemuan sesi.",
   "region.suggested": "Disyorkan untuk anda",
   "region.applySuggested": "Guna ini",
   "region.refineFromIp": "Halusi dari sambungan",
@@ -292,7 +297,8 @@ const ms: Dict = {
   "region.manual": "manual",
 
   "consent.title": "Bilik kebal persetujuan",
-  "consent.subtitle": "Semak dokumen undang-undang yang telah anda terima. Terima semula apabila kemas kini diterbitkan.",
+  "consent.subtitle":
+    "Semak dokumen undang-undang yang telah anda terima. Terima semula apabila kemas kini diterbitkan.",
   "consent.current": "Semasa",
   "consent.accepted": "Diterima",
   "consent.upToDate": "Terkini",
@@ -360,7 +366,8 @@ const ar: Dict = {
 
   "settings.row.notifSessions": "الجلسات",
   "settings.row.notifSessionEmails": "رسائل الجلسات من المضيفين",
-  "settings.hint.notifSessionEmails": "رسائل تشغيلية (تحضير 24س، وصول 3س، إحاطات المضيف). يتم تسليم التنبيهات الحرجة دائمًا.",
+  "settings.hint.notifSessionEmails":
+    "رسائل تشغيلية (تحضير 24س، وصول 3س، إحاطات المضيف). يتم تسليم التنبيهات الحرجة دائمًا.",
   "settings.row.notifClubs": "الأندية",
   "settings.row.notifMessages": "الرسائل",
   "settings.row.notifMentions": "الإشارات",
@@ -481,8 +488,7 @@ export function persistLocaleCookie(locale: Locale) {
  */
 export function inferLocale(opts?: { navigatorLanguage?: string }): Locale {
   const raw =
-    opts?.navigatorLanguage ??
-    (typeof navigator !== "undefined" ? navigator.language : undefined);
+    opts?.navigatorLanguage ?? (typeof navigator !== "undefined" ? navigator.language : undefined);
   if (!raw) return "en";
   const lang = raw.toLowerCase().split("-")[0];
   switch (lang) {

@@ -94,7 +94,17 @@ describe("seven-tabs preci workflow step (e2e)", () => {
         windowN: null,
         runsConsidered: 1,
         runsTotal: 1,
-        top: [{ step: "s", runs: 1, attempts: 1, timeouts: 0, avgTimeoutRate: 0, latestTimeoutRate: 0, regression: false }],
+        top: [
+          {
+            step: "s",
+            runs: 1,
+            attempts: 1,
+            timeouts: 0,
+            avgTimeoutRate: 0,
+            latestTimeoutRate: 0,
+            regression: false,
+          },
+        ],
         regressions: [],
       }),
     );

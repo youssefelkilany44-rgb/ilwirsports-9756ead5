@@ -25,9 +25,7 @@ export function JoinConfirmationScene({
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       navigator.vibrate?.([30, 40, 80]);
     }
-    const timers = [400, 750, 1100, 1450].map((t, i) =>
-      setTimeout(() => setShown(i + 1), t),
-    );
+    const timers = [400, 750, 1100, 1450].map((t, i) => setTimeout(() => setShown(i + 1), t));
     const auto = setTimeout(onDone, 2400);
     return () => {
       timers.forEach(clearTimeout);
@@ -55,7 +53,6 @@ export function JoinConfirmationScene({
           {/* Static-premium: particles removed — celebration relies on
               the scale-in trophy + checklist reveal instead of 16 looping
               particle spans. */}
-
 
           <motion.div
             initial={{ scale: 0.85, y: 24 }}
@@ -89,8 +86,7 @@ export function JoinConfirmationScene({
               <h3
                 className="mt-2 font-display text-4xl font-black tracking-tight"
                 style={{
-                  background:
-                    "linear-gradient(135deg, oklch(0.85 0.14 80), oklch(0.78 0.16 160))",
+                  background: "linear-gradient(135deg, oklch(0.85 0.14 80), oklch(0.78 0.16 160))",
                   WebkitBackgroundClip: "text",
                   WebkitTextFillColor: "transparent",
                 }}
@@ -120,9 +116,7 @@ export function JoinConfirmationScene({
                       <div className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-core/20 text-emerald-glow">
                         <r.icon className="h-4 w-4" />
                       </div>
-                      <p className="flex-1 text-[12px] font-semibold text-pearl">
-                        {r.label}
-                      </p>
+                      <p className="flex-1 text-[12px] font-semibold text-pearl">{r.label}</p>
                       {visible && (
                         <motion.span
                           initial={{ scale: 0 }}

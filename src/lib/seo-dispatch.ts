@@ -35,7 +35,11 @@ export function backoffMs(attempt: number, baseMs = 500): number {
 /** Retry an HTTP-returning function on transient failures. */
 export async function withRetry<T extends { res: Response }>(
   fn: () => Promise<T>,
-  { attempts = 4, baseMs = 500, sleep = (ms: number) => new Promise((r) => setTimeout(r, ms)) } = {},
+  {
+    attempts = 4,
+    baseMs = 500,
+    sleep = (ms: number) => new Promise((r) => setTimeout(r, ms)),
+  } = {},
 ): Promise<T & { attempt: number }> {
   let last!: T;
   for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -88,7 +92,8 @@ export function csrfCookie(token: string, maxAgeSec = 3600): string {
 export function verifyCsrf(request: Request): { ok: true } | { ok: false; reason: string } {
   const cookie = readCookie(request.headers.get("cookie"), "seo_csrf");
   const header = request.headers.get("x-csrf-token");
-  if (!cookie) return { ok: false, reason: "missing seo_csrf cookie — GET /api/public/seo-dispatch first" };
+  if (!cookie)
+    return { ok: false, reason: "missing seo_csrf cookie — GET /api/public/seo-dispatch first" };
   if (!header) return { ok: false, reason: "missing x-csrf-token header" };
   if (!timingSafeEqualStr(cookie, header)) return { ok: false, reason: "csrf token mismatch" };
   return { ok: true };

@@ -10,8 +10,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { withOgFallback } from "@/lib/og-fallback.server";
 
 function esc(s: string) {
-  return String(s).replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  return String(s).replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
   );
 }
 
@@ -42,16 +43,19 @@ export const Route = createFileRoute("/api/public/og/rank/$userId")({
 
         return withOgFallback(
           async () => {
-            const { supabaseAdmin } = await import(
-              "@/integrations/supabase/client.server"
-            );
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
             const [{ data: entry }, { data: profile }] = await Promise.all([
               supabaseAdmin
                 .from("leaderboard_entries")
                 .select("rank, score")
                 .eq("user_id", params.userId)
                 .eq("board_type", board)
-                .eq("period", period === "weekly" || period === "monthly" || period === "all_time" ? period : "all_time")
+                .eq(
+                  "period",
+                  period === "weekly" || period === "monthly" || period === "all_time"
+                    ? period
+                    : "all_time",
+                )
                 .eq("scope_type", scopeType)
                 .eq("scope_value", scopeValue)
                 .maybeSingle(),
@@ -64,7 +68,7 @@ export const Route = createFileRoute("/api/public/og/rank/$userId")({
 
             const visible = profile?.is_public ?? true;
             const player = visible
-              ? profile?.display_name ?? profile?.username ?? "ILWIR Athlete"
+              ? (profile?.display_name ?? profile?.username ?? "ILWIR Athlete")
               : "ILWIR Athlete";
             const rank = entry?.rank ?? null;
             const score = entry?.score ? Number(entry.score) : null;

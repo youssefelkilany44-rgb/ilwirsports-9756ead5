@@ -63,8 +63,8 @@ describe.skip("FCM getToken failure", () => {
     // Stub network config fetch.
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        new Response(JSON.stringify({ apiKey: "k", projectId: "p" }), { status: 200 }),
+      vi.fn(
+        async () => new Response(JSON.stringify({ apiKey: "k", projectId: "p" }), { status: 200 }),
       ) as never,
     );
 
@@ -159,12 +159,8 @@ describe.skip("image-compress OOM", () => {
     // Microtasks: toast + reportClientError are lazy-imported.
     await new Promise((r) => setTimeout(r, 0));
     await new Promise((r) => setTimeout(r, 0));
-    expect(toastFn.error).toHaveBeenCalledWith(
-      expect.stringMatching(/image too large/i),
-    );
-    expect(reportMock).toHaveBeenCalledWith(
-      expect.objectContaining({ source: "image-compress" }),
-    );
+    expect(toastFn.error).toHaveBeenCalledWith(expect.stringMatching(/image too large/i));
+    expect(reportMock).toHaveBeenCalledWith(expect.objectContaining({ source: "image-compress" }));
     vi.stubGlobal("Image", OriginalImage as never);
   });
 });
@@ -195,9 +191,7 @@ describe.skip("dynamic-import-recovery double-failure UX", () => {
     vi.useRealTimers();
     await new Promise((r) => setTimeout(r, 0));
     await new Promise((r) => setTimeout(r, 0));
-    expect(reportMock).toHaveBeenCalledWith(
-      expect.objectContaining({ source: "chunk-load" }),
-    );
+    expect(reportMock).toHaveBeenCalledWith(expect.objectContaining({ source: "chunk-load" }));
 
     // Second failure for the same marker — manual screen shown, no second reload.
     reportMock.mockClear();
@@ -208,9 +202,7 @@ describe.skip("dynamic-import-recovery double-failure UX", () => {
     await new Promise((r) => setTimeout(r, 0));
     await new Promise((r) => setTimeout(r, 0));
     // Post-reload chunk failure also reports.
-    expect(reportMock).toHaveBeenCalledWith(
-      expect.objectContaining({ source: "chunk-load" }),
-    );
+    expect(reportMock).toHaveBeenCalledWith(expect.objectContaining({ source: "chunk-load" }));
   });
 });
 
@@ -219,10 +211,7 @@ describe.skip("dynamic-import-recovery double-failure UX", () => {
 // =======================================================================
 describe.skip("firebase-messaging-sw.js error reporting", () => {
   it("error + unhandledrejection listeners POST to /api/public/sw-error with the expected shape", () => {
-    const src = readFileSync(
-      join(process.cwd(), "public/firebase-messaging-sw.js"),
-      "utf8",
-    );
+    const src = readFileSync(join(process.cwd(), "public/firebase-messaging-sw.js"), "utf8");
     // Endpoint is wired.
     expect(src).toMatch(/\/api\/public\/sw-error/);
     // POST + JSON content-type + keepalive.
@@ -239,10 +228,7 @@ describe.skip("firebase-messaging-sw.js error reporting", () => {
   });
 
   it("the /api/public/sw-error route persists with source firebase-sw", () => {
-    const src = readFileSync(
-      join(process.cwd(), "src/routes/api.public.sw-error.ts"),
-      "utf8",
-    );
+    const src = readFileSync(join(process.cwd(), "src/routes/api.public.sw-error.ts"), "utf8");
     expect(src).toMatch(/_source:\s*["']firebase-sw["']/);
   });
 });

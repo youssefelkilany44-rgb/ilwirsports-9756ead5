@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { LogIn, Loader2 } from "lucide-react";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { clearAuthLapse } from "@/lib/auth-lapse";
@@ -73,7 +79,9 @@ export function SessionExpiredSheet() {
     try {
       const callback = new URL("/auth/callback", window.location.origin);
       callback.searchParams.set("next", window.location.pathname + window.location.search);
-      const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: callback.toString() });
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: callback.toString(),
+      });
       if (result.error) setErrorMsg(result.error.message ?? "Google sign-in failed.");
     } finally {
       setBusy(false);
@@ -87,7 +95,12 @@ export function SessionExpiredSheet() {
   };
 
   return (
-    <Sheet open={open} onOpenChange={(v) => { if (!v) setOpen(false); }}>
+    <Sheet
+      open={open}
+      onOpenChange={(v) => {
+        if (!v) setOpen(false);
+      }}
+    >
       <SheetContent
         side="bottom"
         className="rounded-t-2xl border-t border-border bg-background pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
@@ -126,7 +139,9 @@ export function SessionExpiredSheet() {
             aria-label="Password"
           />
           {errorMsg && (
-            <p role="alert" className="text-xs text-red-400">{errorMsg}</p>
+            <p role="alert" className="text-xs text-red-400">
+              {errorMsg}
+            </p>
           )}
           <button
             type="submit"

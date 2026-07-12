@@ -38,7 +38,15 @@ type Props = {
   ocrSummary?: string | null;
 };
 
-export function ReceiptModal({ open, onClose, receiptUrl, uploadedAt, amount, badge, ocrSummary }: Props) {
+export function ReceiptModal({
+  open,
+  onClose,
+  receiptUrl,
+  uploadedAt,
+  amount,
+  badge,
+  ocrSummary,
+}: Props) {
   const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
@@ -66,7 +74,9 @@ export function ReceiptModal({ open, onClose, receiptUrl, uploadedAt, amount, ba
           >
             <div className="flex items-center gap-2 text-pearl">
               {badge && (
-                <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] ${aiBadgeTone(badge)}`}>
+                <span
+                  className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] ${aiBadgeTone(badge)}`}
+                >
                   <Sparkles className="mr-1 inline h-3 w-3" />
                   {badge}
                 </span>
@@ -144,7 +154,10 @@ export function ReceiptModal({ open, onClose, receiptUrl, uploadedAt, amount, ba
             >
               <div className="mx-auto flex max-w-3xl items-start gap-2">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
-                <p className="leading-relaxed">{ocrSummary ?? "AI scan complete. Review badges above for any flags before approving."}</p>
+                <p className="leading-relaxed">
+                  {ocrSummary ??
+                    "AI scan complete. Review badges above for any flags before approving."}
+                </p>
               </div>
             </div>
           )}

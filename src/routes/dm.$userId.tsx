@@ -1,8 +1,23 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, Send, Loader2, Paperclip, Mic, Smile, X, Play, Pause,
-  Check, CheckCheck, Search, MoreVertical, Reply, Volume2, VolumeX, Trash2,
+  ArrowLeft,
+  Send,
+  Loader2,
+  Paperclip,
+  Mic,
+  Smile,
+  X,
+  Play,
+  Pause,
+  Check,
+  CheckCheck,
+  Search,
+  MoreVertical,
+  Reply,
+  Volume2,
+  VolumeX,
+  Trash2,
 } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
@@ -57,13 +72,25 @@ export function DmChatErrorFallback({ error, reset }: { error: Error; reset: () 
       <div className="max-w-sm space-y-3">
         <p className="font-semibold">Chat didn’t load safely.</p>
         <p className="text-sm text-mist">{error.message}</p>
-        <button onClick={reset} className="rounded-full border border-gold/20 bg-card px-4 py-2 text-sm text-pearl">Retry</button>
+        <button
+          onClick={reset}
+          className="rounded-full border border-gold/20 bg-card px-4 py-2 text-sm text-pearl"
+        >
+          Retry
+        </button>
       </div>
     </div>
   );
 }
 
-type Profile = { id: string; display_name: string | null; avatar_url: string | null; username: string | null; display_tier?: string | null; is_verified?: boolean | null };
+type Profile = {
+  id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  username: string | null;
+  display_tier?: string | null;
+  is_verified?: boolean | null;
+};
 type Msg = {
   id: string;
   thread_id: string;
@@ -117,9 +144,13 @@ function DmPage() {
   const [tooltipMsgId, setTooltipMsgId] = useState<string | null>(null);
   const [soundMuted, setSoundMutedState] = useState<boolean>(() => isDmSoundMuted());
   // Reset pagination whenever the debounced query changes.
-  useEffect(() => { setSearchPage(1); }, [debouncedQuery]);
+  useEffect(() => {
+    setSearchPage(1);
+  }, [debouncedQuery]);
   // Re-read per-user mute pref once we know the signed-in user.
-  useEffect(() => { if (meId) setSoundMutedState(isDmSoundMuted(meId)); }, [meId]);
+  useEffect(() => {
+    if (meId) setSoundMutedState(isDmSoundMuted(meId));
+  }, [meId]);
   const lastSeenAtRef = useRef<string>("");
   const peerReadAt = useMessageReceipts(threadId, otherId);
   const { register: registerSeen } = useSeenObserver(threadId, meId, otherId);
@@ -152,7 +183,6 @@ function DmPage() {
     }
   }, [peerReadAt, messages, meId]);
 
-
   // -------- Initial load + realtime --------
   useEffect(() => {
     let active = true;
@@ -160,35 +190,59 @@ function DmPage() {
       if (!active) return;
       const uid = getClientUserId();
       setMeId(uid);
-      if (!uid) { setError("Please sign in"); setLoading(false); return; }
-      if (uid === otherId) { setError("You can't message yourself"); setLoading(false); return; }
+      if (!uid) {
+        setError("Please sign in");
+        setLoading(false);
+        return;
+      }
+      if (uid === otherId) {
+        setError("You can't message yourself");
+        setLoading(false);
+        return;
+      }
 
       const { data: prof } = await supabase
         .from("profiles")
         .select("id, display_name, avatar_url, username, display_tier, is_verified")
-        .eq("id", otherId).maybeSingle();
+        .eq("id", otherId)
+        .maybeSingle();
 
       if (!active) return;
-      if (!prof) { setError("Player not found"); setLoading(false); return; }
+      if (!prof) {
+        setError("Player not found");
+        setLoading(false);
+        return;
+      }
       setOther(prof as Profile);
 
-      const { data: tid, error: rpcErr } = await supabase.rpc("get_or_create_dm_thread", { other_user: otherId });
+      const { data: tid, error: rpcErr } = await supabase.rpc("get_or_create_dm_thread", {
+        other_user: otherId,
+      });
       if (!active) return;
-      if (rpcErr || !tid) { setError(rpcErr?.message ?? "Couldn't open conversation"); setLoading(false); return; }
+      if (rpcErr || !tid) {
+        setError(rpcErr?.message ?? "Couldn't open conversation");
+        setLoading(false);
+        return;
+      }
       const tIdStr = tid as unknown as string;
       setThreadId(tIdStr);
 
       const [msgsRes, reactRes] = await Promise.all([
-        supabase.from("dm_messages")
-          .select("id, thread_id, sender_id, body, media_url, media_mime, media_duration_ms, media_width, media_height, kind, created_at, deleted_at, reply_to_id")
-          .eq("thread_id", tIdStr).order("created_at", { ascending: true }).limit(200),
+        supabase
+          .from("dm_messages")
+          .select(
+            "id, thread_id, sender_id, body, media_url, media_mime, media_duration_ms, media_width, media_height, kind, created_at, deleted_at, reply_to_id",
+          )
+          .eq("thread_id", tIdStr)
+          .order("created_at", { ascending: true })
+          .limit(200),
         supabase.from("dm_message_reactions").select("id, message_id, user_id, emoji"),
       ]);
       if (!active) return;
       const loaded = (msgsRes.data ?? []) as Msg[];
       setMessages(loaded);
-      const msgIds = new Set(loaded.map(m => m.id));
-      setReactions(((reactRes.data ?? []) as Reaction[]).filter(r => msgIds.has(r.message_id)));
+      const msgIds = new Set(loaded.map((m) => m.id));
+      setReactions(((reactRes.data ?? []) as Reaction[]).filter((r) => msgIds.has(r.message_id)));
 
       void markMessageAsSeen(tIdStr, uid);
       setLoading(false);
@@ -201,15 +255,31 @@ function DmPage() {
         const topic = `dm-${tIdStr}-${Math.random().toString(36).slice(2, 10)}`;
         const ch = supabase.channel(topic, { config: { presence: { key: uid } } });
 
-        ch.on("postgres_changes",
-          { event: "INSERT", schema: "public", table: "dm_messages", filter: `thread_id=eq.${tIdStr}` },
+        ch.on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "dm_messages",
+            filter: `thread_id=eq.${tIdStr}`,
+          },
           (payload) => {
             const m = payload.new as Msg;
             setMessages((prev) => {
               if (prev.some((x) => x.id === m.id)) return prev;
               if (uid && m.sender_id === uid) {
-                const idx = prev.findIndex(x => x.pending && x.sender_id === uid && x.kind === m.kind && (x.body ?? "") === (m.body ?? ""));
-                if (idx >= 0) { const next = prev.slice(); next[idx] = { ...m, pending: false }; return next; }
+                const idx = prev.findIndex(
+                  (x) =>
+                    x.pending &&
+                    x.sender_id === uid &&
+                    x.kind === m.kind &&
+                    (x.body ?? "") === (m.body ?? ""),
+                );
+                if (idx >= 0) {
+                  const next = prev.slice();
+                  next[idx] = { ...m, pending: false };
+                  return next;
+                }
               }
               return [...prev, m];
             });
@@ -219,26 +289,34 @@ function DmPage() {
           },
         );
 
-        ch.on("postgres_changes",
-          { event: "UPDATE", schema: "public", table: "dm_messages", filter: `thread_id=eq.${tIdStr}` },
+        ch.on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "dm_messages",
+            filter: `thread_id=eq.${tIdStr}`,
+          },
           (payload) => {
             const m = payload.new as Msg;
-            setMessages((prev) => prev.map(x => x.id === m.id ? { ...x, ...m } : x));
+            setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, ...m } : x)));
           },
         );
 
-        ch.on("postgres_changes",
+        ch.on(
+          "postgres_changes",
           { event: "INSERT", schema: "public", table: "dm_message_reactions" },
           (payload) => {
             const r = payload.new as Reaction;
-            setReactions((prev) => prev.some(x => x.id === r.id) ? prev : [...prev, r]);
+            setReactions((prev) => (prev.some((x) => x.id === r.id) ? prev : [...prev, r]));
           },
         );
-        ch.on("postgres_changes",
+        ch.on(
+          "postgres_changes",
           { event: "DELETE", schema: "public", table: "dm_message_reactions" },
           (payload) => {
             const r = payload.old as Reaction;
-            setReactions((prev) => prev.filter(x => x.id !== r.id));
+            setReactions((prev) => prev.filter((x) => x.id !== r.id));
           },
         );
 
@@ -246,7 +324,9 @@ function DmPage() {
           try {
             const state = ch.presenceState() as Record<string, unknown[]>;
             setOtherOnline(Boolean(state[otherId]?.length));
-          } catch { /* swallow */ }
+          } catch {
+            /* swallow */
+          }
         });
 
         ch.on("broadcast", { event: "typing" }, (msg) => {
@@ -259,7 +339,9 @@ function DmPage() {
         ch.subscribe(async (status) => {
           try {
             if (status === "SUBSCRIBED") await ch.track({ online_at: new Date().toISOString() });
-          } catch { /* swallow */ }
+          } catch {
+            /* swallow */
+          }
         });
         channelRef.current = ch;
       } catch {
@@ -278,29 +360,47 @@ function DmPage() {
 
   // -------- Sign URLs for media messages --------
   useEffect(() => {
-    const missing = messages.filter(m => m.media_url && !signedUrls[m.id] && !mediaErrors[m.id] && !m.pending);
+    const missing = messages.filter(
+      (m) => m.media_url && !signedUrls[m.id] && !mediaErrors[m.id] && !m.pending,
+    );
     if (!missing.length) return;
     let cancelled = false;
     (async () => {
       const updates: Record<string, string> = {};
-      await Promise.all(missing.map(async (m) => {
-        try {
-          const data = await createSignedReadUrl({ data: { bucket: "dm-media", path: m.media_url!, expiresIn: 3600 } });
-          if (data?.signedUrl) updates[m.id] = data.signedUrl;
-        } catch (e) {
-          if (!cancelled) {
-            setMediaErrors(prev => ({ ...prev, [m.id]: e instanceof Error ? e.message : "Couldn’t load media" }));
+      await Promise.all(
+        missing.map(async (m) => {
+          try {
+            const data = await createSignedReadUrl({
+              data: { bucket: "dm-media", path: m.media_url!, expiresIn: 3600 },
+            });
+            if (data?.signedUrl) updates[m.id] = data.signedUrl;
+          } catch (e) {
+            if (!cancelled) {
+              setMediaErrors((prev) => ({
+                ...prev,
+                [m.id]: e instanceof Error ? e.message : "Couldn’t load media",
+              }));
+            }
+            await reportDmMediaFailure({
+              operation: "read",
+              path: m.media_url,
+              userId: meId,
+              threadId,
+              error: e,
+            });
           }
-          await reportDmMediaFailure({ operation: "read", path: m.media_url, userId: meId, threadId, error: e });
-        }
-      }));
-      if (!cancelled && Object.keys(updates).length) setSignedUrls(prev => ({ ...prev, ...updates }));
+        }),
+      );
+      if (!cancelled && Object.keys(updates).length)
+        setSignedUrls((prev) => ({ ...prev, ...updates }));
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [messages, signedUrls, mediaErrors, meId, threadId]);
 
   const retryMedia = useCallback((messageId: string) => {
-    setMediaErrors(prev => {
+    setMediaErrors((prev) => {
       const next = { ...prev };
       delete next[messageId];
       return next;
@@ -314,14 +414,21 @@ function DmPage() {
   }, [messages.length, otherTyping]);
 
   // -------- Typing broadcast --------
-  const sendTyping = useCallback((isTyping: boolean) => {
-    const ch = channelRef.current;
-    if (!ch || !meId) return;
-    const now = Date.now();
-    if (isTyping && now - typingSentAtRef.current < 1500) return;
-    typingSentAtRef.current = now;
-    void ch.send({ type: "broadcast", event: "typing", payload: { user_id: meId, typing: isTyping } });
-  }, [meId]);
+  const sendTyping = useCallback(
+    (isTyping: boolean) => {
+      const ch = channelRef.current;
+      if (!ch || !meId) return;
+      const now = Date.now();
+      if (isTyping && now - typingSentAtRef.current < 1500) return;
+      typingSentAtRef.current = now;
+      void ch.send({
+        type: "broadcast",
+        event: "typing",
+        payload: { user_id: meId, typing: isTyping },
+      });
+    },
+    [meId],
+  );
 
   function handleTextChange(v: string) {
     setText(v);
@@ -343,34 +450,51 @@ function DmPage() {
     const tempId = `temp-${crypto.randomUUID()}`;
     const replyId = replyTo?.id ?? null;
     const optimistic: Msg = {
-      id: tempId, thread_id: threadId, sender_id: meId, body,
-      media_url: null, media_mime: null, media_duration_ms: null, media_width: null, media_height: null,
-      kind: "text", created_at: new Date().toISOString(), deleted_at: null, reply_to_id: replyId, pending: true,
+      id: tempId,
+      thread_id: threadId,
+      sender_id: meId,
+      body,
+      media_url: null,
+      media_mime: null,
+      media_duration_ms: null,
+      media_width: null,
+      media_height: null,
+      kind: "text",
+      created_at: new Date().toISOString(),
+      deleted_at: null,
+      reply_to_id: replyId,
+      pending: true,
     };
-    setMessages(prev => [...prev, optimistic]);
+    setMessages((prev) => [...prev, optimistic]);
     setText("");
     setReplyTo(null);
-    const { data: inserted, error: insErr } = await supabase.from("dm_messages")
+    const { data: inserted, error: insErr } = await supabase
+      .from("dm_messages")
       .insert({ thread_id: threadId, sender_id: meId, body, kind: "text", reply_to_id: replyId })
       .select("id")
       .maybeSingle();
     setSending(false);
     if (insErr) {
-      setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, failed: true, pending: false } : m)),
+      );
       toast.error(insErr.message);
     } else {
       void markMessageAsSeen(threadId, meId, new Date().toISOString());
       // Fire-and-forget push to recipient if they're not actively online.
-      notifyDmRecipient({ data: { thread_id: threadId, preview: body, message_id: (inserted as any)?.id ?? null } }).catch(() => {});
+      notifyDmRecipient({
+        data: { thread_id: threadId, preview: body, message_id: (inserted as any)?.id ?? null },
+      }).catch(() => {});
     }
   }
 
   // -------- Clear chat (delete own messages, hide rest locally) --------
   async function clearChat() {
     if (!meId || !threadId) return;
-    if (!window.confirm("Clear this conversation? Your own messages will be permanently deleted.")) return;
+    if (!window.confirm("Clear this conversation? Your own messages will be permanently deleted."))
+      return;
     setMenuOpen(false);
-    const ownIds = messages.filter(m => m.sender_id === meId && !m.pending).map(m => m.id);
+    const ownIds = messages.filter((m) => m.sender_id === meId && !m.pending).map((m) => m.id);
     setMessages([]);
     if (ownIds.length) {
       const { error } = await supabase.from("dm_messages").delete().in("id", ownIds);
@@ -386,39 +510,74 @@ function DmPage() {
   }
 
   // -------- Upload + send media --------
-  async function uploadAndSend(file: File, kind: "image" | "audio", extra: { duration_ms?: number; width?: number; height?: number } = {}) {
+  async function uploadAndSend(
+    file: File,
+    kind: "image" | "audio",
+    extra: { duration_ms?: number; width?: number; height?: number } = {},
+  ) {
     if (!meId || !threadId) return;
     const ext = file.name.split(".").pop() || (kind === "image" ? "jpg" : "webm");
     const path = `${threadId}/${meId}/${crypto.randomUUID()}.${ext}`;
     const tempId = `temp-${crypto.randomUUID()}`;
     const previewUrl = URL.createObjectURL(file);
-    setSignedUrls(prev => ({ ...prev, [tempId]: previewUrl }));
-    setMessages(prev => [...prev, {
-      id: tempId, thread_id: threadId, sender_id: meId, body: null,
-      media_url: path, media_mime: file.type, media_duration_ms: extra.duration_ms ?? null,
-      media_width: extra.width ?? null, media_height: extra.height ?? null,
-      kind, created_at: new Date().toISOString(), deleted_at: null, pending: true,
-    }]);
+    setSignedUrls((prev) => ({ ...prev, [tempId]: previewUrl }));
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: tempId,
+        thread_id: threadId,
+        sender_id: meId,
+        body: null,
+        media_url: path,
+        media_mime: file.type,
+        media_duration_ms: extra.duration_ms ?? null,
+        media_width: extra.width ?? null,
+        media_height: extra.height ?? null,
+        kind,
+        created_at: new Date().toISOString(),
+        deleted_at: null,
+        pending: true,
+      },
+    ]);
 
     try {
       await mediaUpload.upload({ bucket: "dm-media", path, file, upsert: false });
     } catch (e) {
-      setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, failed: true, pending: false } : m)),
+      );
       await reportDmMediaFailure({ operation: "upload", path, userId: meId, threadId, error: e });
       toast.error(e instanceof Error ? e.message : "Upload failed");
       return;
     }
-    const { data: insertedMedia, error: insErr } = await supabase.from("dm_messages").insert({
-      thread_id: threadId, sender_id: meId, kind, media_url: path,
-      media_mime: file.type, media_duration_ms: extra.duration_ms ?? null,
-      media_width: extra.width ?? null, media_height: extra.height ?? null,
-    }).select("id").maybeSingle();
+    const { data: insertedMedia, error: insErr } = await supabase
+      .from("dm_messages")
+      .insert({
+        thread_id: threadId,
+        sender_id: meId,
+        kind,
+        media_url: path,
+        media_mime: file.type,
+        media_duration_ms: extra.duration_ms ?? null,
+        media_width: extra.width ?? null,
+        media_height: extra.height ?? null,
+      })
+      .select("id")
+      .maybeSingle();
     if (insErr) {
-      setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, failed: true, pending: false } : m)),
+      );
       toast.error(insErr.message);
     } else {
       void markMessageAsSeen(threadId, meId, new Date().toISOString());
-      notifyDmRecipient({ data: { thread_id: threadId, preview: kind === "image" ? "📷 Photo" : "🎙 Voice message", message_id: (insertedMedia as any)?.id ?? null } }).catch(() => {});
+      notifyDmRecipient({
+        data: {
+          thread_id: threadId,
+          preview: kind === "image" ? "📷 Photo" : "🎙 Voice message",
+          message_id: (insertedMedia as any)?.id ?? null,
+        },
+      }).catch(() => {});
     }
   }
 
@@ -426,7 +585,10 @@ function DmPage() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { toast.error("Image too large (max 10MB)"); return; }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Image too large (max 10MB)");
+      return;
+    }
     const dims = await new Promise<{ width: number; height: number }>((resolve) => {
       const img = new Image();
       img.onload = () => resolve({ width: img.width, height: img.height });
@@ -441,14 +603,20 @@ function DmPage() {
     if (recording) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus"
-        : MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm"
-        : MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "";
+      const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/webm")
+          ? "audio/webm"
+          : MediaRecorder.isTypeSupported("audio/mp4")
+            ? "audio/mp4"
+            : "";
       const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
       recordChunksRef.current = [];
-      rec.ondataavailable = (e) => { if (e.data.size) recordChunksRef.current.push(e.data); };
+      rec.ondataavailable = (e) => {
+        if (e.data.size) recordChunksRef.current.push(e.data);
+      };
       rec.onstop = async () => {
-        stream.getTracks().forEach(t => t.stop());
+        stream.getTracks().forEach((t) => t.stop());
         const duration = Date.now() - recordStartRef.current;
         const type = rec.mimeType || "audio/webm";
         const blob = new Blob(recordChunksRef.current, { type });
@@ -462,7 +630,10 @@ function DmPage() {
       recordStartRef.current = Date.now();
       setRecordMs(0);
       setRecording(true);
-      recordTimerRef.current = setInterval(() => setRecordMs(Date.now() - recordStartRef.current), 100);
+      recordTimerRef.current = setInterval(
+        () => setRecordMs(Date.now() - recordStartRef.current),
+        100,
+      );
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Mic blocked");
     }
@@ -471,10 +642,17 @@ function DmPage() {
     const rec = recorderRef.current;
     if (rec && rec.state !== "inactive") {
       if (cancel) rec.ondataavailable = null;
-      try { rec.stop(); } catch { /* noop */ }
+      try {
+        rec.stop();
+      } catch {
+        /* noop */
+      }
     }
     recorderRef.current = null;
-    if (recordTimerRef.current) { clearInterval(recordTimerRef.current); recordTimerRef.current = null; }
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
     setRecording(false);
     setRecordMs(0);
   }
@@ -492,32 +670,65 @@ function DmPage() {
 
   async function toggleReaction(messageId: string, emoji: string) {
     if (!meId) return;
-    const existing = reactions.find(r => r.message_id === messageId && r.user_id === meId && r.emoji === emoji);
+    const existing = reactions.find(
+      (r) => r.message_id === messageId && r.user_id === meId && r.emoji === emoji,
+    );
     if (existing) {
-      setReactions(prev => prev.filter(r => r.id !== existing.id));
-      const { error: e } = await supabase.from("dm_message_reactions").delete().eq("id", existing.id);
+      setReactions((prev) => prev.filter((r) => r.id !== existing.id));
+      const { error: e } = await supabase
+        .from("dm_message_reactions")
+        .delete()
+        .eq("id", existing.id);
       if (e) {
-        console.error("[dm-reactions] delete failed", { messageId, emoji, code: e.code, details: e.details, hint: e.hint, message: e.message });
+        console.error("[dm-reactions] delete failed", {
+          messageId,
+          emoji,
+          code: e.code,
+          details: e.details,
+          hint: e.hint,
+          message: e.message,
+        });
         const isRls = e.code === "42501" || /row-level security/i.test(e.message);
-        toast.error(isRls ? "You don't have permission to remove this reaction." : (e.message || "Couldn't remove reaction"));
-        setReactions(prev => prev.some(r => r.id === existing.id) ? prev : [...prev, existing]);
+        toast.error(
+          isRls
+            ? "You don't have permission to remove this reaction."
+            : e.message || "Couldn't remove reaction",
+        );
+        setReactions((prev) =>
+          prev.some((r) => r.id === existing.id) ? prev : [...prev, existing],
+        );
       }
     } else {
       const tempId = `temp-${crypto.randomUUID()}`;
-      setReactions(prev => [...prev, { id: tempId, message_id: messageId, user_id: meId, emoji }]);
+      setReactions((prev) => [
+        ...prev,
+        { id: tempId, message_id: messageId, user_id: meId, emoji },
+      ]);
       const payload = { message_id: messageId, user_id: meId, emoji };
-      const { data, error: e } = await supabase.from("dm_message_reactions")
+      const { data, error: e } = await supabase
+        .from("dm_message_reactions")
         .insert(payload)
-        .select("id, message_id, user_id, emoji").maybeSingle();
+        .select("id, message_id, user_id, emoji")
+        .maybeSingle();
       if (e || !data) {
-        setReactions(prev => prev.filter(r => r.id !== tempId));
+        setReactions((prev) => prev.filter((r) => r.id !== tempId));
         if (e) {
-          console.error("[dm-reactions] insert failed", { payload, code: e.code, details: e.details, hint: e.hint, message: e.message });
+          console.error("[dm-reactions] insert failed", {
+            payload,
+            code: e.code,
+            details: e.details,
+            hint: e.hint,
+            message: e.message,
+          });
           const isRls = e.code === "42501" || /row-level security/i.test(e.message);
-          toast.error(isRls ? "You don't have permission to react in this conversation." : (e.message || "Couldn't add reaction"));
+          toast.error(
+            isRls
+              ? "You don't have permission to react in this conversation."
+              : e.message || "Couldn't add reaction",
+          );
         }
       } else {
-        setReactions(prev => prev.map(r => r.id === tempId ? (data as Reaction) : r));
+        setReactions((prev) => prev.map((r) => (r.id === tempId ? (data as Reaction) : r)));
       }
     }
     setPickerForMsg(null);
@@ -546,23 +757,33 @@ function DmPage() {
                 noOpen
               />
               {otherOnline && (
-                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-onyx bg-emerald-core" aria-label="Online" />
+                <span
+                  className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-onyx bg-emerald-core"
+                  aria-label="Online"
+                />
               )}
             </div>
             <div className="min-w-0">
               <p className="truncate font-display text-sm">
-                <TierName name={otherName} tier={other.display_tier} fallbackColor="text-pearl" verified={!!other.is_verified} />
+                <TierName
+                  name={otherName}
+                  tier={other.display_tier}
+                  fallbackColor="text-pearl"
+                  verified={!!other.is_verified}
+                />
               </p>
               <p className="truncate text-[11px] text-mist">
                 {otherTyping ? "typing…" : otherOnline ? "Online now" : "Direct message"}
               </p>
             </div>
-
           </Link>
         )}
         <button
           type="button"
-          onClick={() => { setSearchOpen(v => !v); if (searchOpen) setSearchQuery(""); }}
+          onClick={() => {
+            setSearchOpen((v) => !v);
+            if (searchOpen) setSearchQuery("");
+          }}
           className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
           aria-label="Search messages"
         >
@@ -571,7 +792,7 @@ function DmPage() {
         <div className="relative">
           <button
             type="button"
-            onClick={() => setMenuOpen(v => !v)}
+            onClick={() => setMenuOpen((v) => !v)}
             className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
             aria-label="More options"
             aria-expanded={menuOpen}
@@ -641,7 +862,9 @@ function DmPage() {
           <Loader2 className="h-6 w-6 animate-spin text-mist" />
         </div>
       ) : error ? (
-        <div className="flex flex-1 items-center justify-center px-6 text-center text-sm text-mist">{error}</div>
+        <div className="flex flex-1 items-center justify-center px-6 text-center text-sm text-mist">
+          {error}
+        </div>
       ) : (
         <>
           <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto px-3 py-4">
@@ -656,12 +879,14 @@ function DmPage() {
               for (const mm of messages) {
                 if (mm.sender_id === meId && !mm.pending && !mm.failed) lastOwnId = mm.id;
               }
-              const messagesById = new Map(messages.map(mm => [mm.id, mm]));
+              const messagesById = new Map(messages.map((mm) => [mm.id, mm]));
               const q = debouncedQuery.trim();
               const allMatches = filterMessagesByQuery(messages, q);
               if (q && allMatches.length === 0) {
                 return (
-                  <p className="mt-8 text-center text-[12px] text-mist">No messages match "{searchQuery}".</p>
+                  <p className="mt-8 text-center text-[12px] text-mist">
+                    No messages match "{searchQuery}".
+                  </p>
                 );
               }
               const { visible, hasMore, remaining } = q
@@ -682,10 +907,17 @@ function DmPage() {
                   );
                 }
                 const mine = m.sender_id === meId;
-                const seen = mine && !m.pending && !m.failed && peerReadMs >= new Date(m.created_at).getTime();
-                const status: "sending" | "failed" | "sent" | "seen" = m.pending ? "sending" : m.failed ? "failed" : seen ? "seen" : "sent";
+                const seen =
+                  mine && !m.pending && !m.failed && peerReadMs >= new Date(m.created_at).getTime();
+                const status: "sending" | "failed" | "sent" | "seen" = m.pending
+                  ? "sending"
+                  : m.failed
+                    ? "failed"
+                    : seen
+                      ? "seen"
+                      : "sent";
                 const showReceipt = mine && m.id === lastOwnId;
-                const parent = m.reply_to_id ? messagesById.get(m.reply_to_id) ?? null : null;
+                const parent = m.reply_to_id ? (messagesById.get(m.reply_to_id) ?? null) : null;
 
                 const mReacts = reactionsByMsg.get(m.id) ?? [];
                 const grouped = new Map<string, { count: number; mine: boolean }>();
@@ -756,19 +988,37 @@ function DmPage() {
                       )}
                     </div>
                     {pickerForMsg === m.id && (
-                      <div className={cn("mt-1 flex gap-1 rounded-full border border-gold/20 bg-card px-2 py-1 shadow-lg", mine ? "self-end" : "self-start")}>
-                        {QUICK_EMOJIS.map(e => (
-                          <button key={e} onClick={() => toggleReaction(m.id, e)} className="text-base leading-none px-1.5 py-0.5 rounded-full hover:bg-onyx/60 active:scale-95 transition">
+                      <div
+                        className={cn(
+                          "mt-1 flex gap-1 rounded-full border border-gold/20 bg-card px-2 py-1 shadow-lg",
+                          mine ? "self-end" : "self-start",
+                        )}
+                      >
+                        {QUICK_EMOJIS.map((e) => (
+                          <button
+                            key={e}
+                            onClick={() => toggleReaction(m.id, e)}
+                            className="text-base leading-none px-1.5 py-0.5 rounded-full hover:bg-onyx/60 active:scale-95 transition"
+                          >
                             {e}
                           </button>
                         ))}
-                        <button onClick={() => setPickerForMsg(null)} className="text-mist px-1.5" aria-label="Close">
+                        <button
+                          onClick={() => setPickerForMsg(null)}
+                          className="text-mist px-1.5"
+                          aria-label="Close"
+                        >
                           <X className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     )}
                     {grouped.size > 0 && (
-                      <div className={cn("mt-1 flex flex-wrap gap-1", mine ? "self-end" : "self-start")}>
+                      <div
+                        className={cn(
+                          "mt-1 flex flex-wrap gap-1",
+                          mine ? "self-end" : "self-start",
+                        )}
+                      >
                         {Array.from(grouped.entries()).map(([emoji, info]) => (
                           <button
                             key={emoji}
@@ -797,7 +1047,7 @@ function DmPage() {
                   <div key="load-more-search" className="flex justify-center py-2">
                     <button
                       type="button"
-                      onClick={() => setSearchPage(p => p + 1)}
+                      onClick={() => setSearchPage((p) => p + 1)}
                       className="rounded-full border border-gold/20 bg-card px-3 py-1 text-[11px] text-mist hover:text-pearl"
                     >
                       Load earlier matches ({remaining} more)
@@ -810,9 +1060,18 @@ function DmPage() {
             {otherTyping && (
               <div className="flex items-center gap-1.5 pl-1 text-[11px] text-mist">
                 <span className="inline-flex gap-0.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-mist animate-bounce" style={{ animationDelay: "0ms" }} />
-                  <span className="h-1.5 w-1.5 rounded-full bg-mist animate-bounce" style={{ animationDelay: "120ms" }} />
-                  <span className="h-1.5 w-1.5 rounded-full bg-mist animate-bounce" style={{ animationDelay: "240ms" }} />
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-mist animate-bounce"
+                    style={{ animationDelay: "0ms" }}
+                  />
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-mist animate-bounce"
+                    style={{ animationDelay: "120ms" }}
+                  />
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-mist animate-bounce"
+                    style={{ animationDelay: "240ms" }}
+                  />
                 </span>
                 {otherName} is typing…
               </div>
@@ -821,7 +1080,10 @@ function DmPage() {
 
           {/* Composer */}
           <form
-            onSubmit={(e) => { e.preventDefault(); void sendText(); }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendText();
+            }}
             className="border-t border-gold/15 bg-onyx/95 px-3 py-2 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
           >
             {replyTo && (
@@ -832,7 +1094,12 @@ function DmPage() {
                     Replying to {replyTo.sender_id === meId ? "yourself" : otherName}
                   </p>
                   <p className="truncate text-[12px] text-mist">
-                    {replyTo.body ?? (replyTo.kind === "image" ? "Photo" : replyTo.kind === "audio" ? "Voice message" : "Message")}
+                    {replyTo.body ??
+                      (replyTo.kind === "image"
+                        ? "Photo"
+                        : replyTo.kind === "audio"
+                          ? "Voice message"
+                          : "Message")}
                   </p>
                 </div>
                 <button
@@ -851,17 +1118,33 @@ function DmPage() {
                   <span className="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75 animate-ping" />
                   <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
                 </span>
-                <span className="flex-1 text-sm text-pearl tabular-nums">Recording • {fmtDuration(recordMs)}</span>
-                <button type="button" onClick={() => stopRecord(true)} className="rounded-full px-3 py-1 text-xs text-mist hover:text-pearl">
+                <span className="flex-1 text-sm text-pearl tabular-nums">
+                  Recording • {fmtDuration(recordMs)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => stopRecord(true)}
+                  className="rounded-full px-3 py-1 text-xs text-mist hover:text-pearl"
+                >
                   Cancel
                 </button>
-                <button type="button" onClick={() => stopRecord(false)} className="rounded-full bg-gradient-to-br from-emerald-core to-emerald-glow px-3 py-1.5 text-xs font-semibold text-onyx active:scale-95">
+                <button
+                  type="button"
+                  onClick={() => stopRecord(false)}
+                  className="rounded-full bg-gradient-to-br from-emerald-core to-emerald-glow px-3 py-1.5 text-xs font-semibold text-onyx active:scale-95"
+                >
                   Send
                 </button>
               </div>
             ) : (
               <div className="flex items-end gap-2">
-                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onPickImage} />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={onPickImage}
+                />
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
@@ -875,7 +1158,10 @@ function DmPage() {
                   onChange={(e) => handleTextChange(e.target.value)}
                   onBlur={() => sendTyping(false)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendText(); }
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void sendText();
+                    }
                   }}
                   rows={1}
                   placeholder={`Message ${otherName}`}
@@ -888,7 +1174,11 @@ function DmPage() {
                     className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-emerald-core to-emerald-glow text-onyx transition active:scale-95 disabled:opacity-50"
                     aria-label="Send"
                   >
-                    {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                    {sending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
                   </button>
                 ) : (
                   <button
@@ -910,23 +1200,42 @@ function DmPage() {
 }
 
 function MessageBubble({
-  msg, mine, signedUrl, mediaError, onRetryMedia, parent, tooltipOpen, onLongPress,
+  msg,
+  mine,
+  signedUrl,
+  mediaError,
+  onRetryMedia,
+  parent,
+  tooltipOpen,
+  onLongPress,
 }: {
-  msg: Msg; mine: boolean; signedUrl?: string;
-  mediaError?: string; onRetryMedia?: () => void;
-  parent?: Msg | null; tooltipOpen?: boolean; onLongPress?: () => void;
+  msg: Msg;
+  mine: boolean;
+  signedUrl?: string;
+  mediaError?: string;
+  onRetryMedia?: () => void;
+  parent?: Msg | null;
+  tooltipOpen?: boolean;
+  onLongPress?: () => void;
 }) {
   const lp = useLongPress({ onLongPress: () => onLongPress?.() });
   if (msg.deleted_at) {
     return (
-      <div className={cn("max-w-[78%] rounded-2xl px-3.5 py-2 text-[13px] italic shadow-sm bg-card text-mist", mine ? "rounded-br-md" : "rounded-bl-md")}>
+      <div
+        className={cn(
+          "max-w-[78%] rounded-2xl px-3.5 py-2 text-[13px] italic shadow-sm bg-card text-mist",
+          mine ? "rounded-br-md" : "rounded-bl-md",
+        )}
+      >
         Message deleted
       </div>
     );
   }
   const base = cn(
     "max-w-[78%] shadow-sm overflow-hidden relative select-none",
-    mine ? "rounded-2xl rounded-br-md bg-emerald-core text-onyx" : "rounded-2xl rounded-bl-md bg-card text-pearl",
+    mine
+      ? "rounded-2xl rounded-br-md bg-emerald-core text-onyx"
+      : "rounded-2xl rounded-bl-md bg-card text-pearl",
     msg.pending && "opacity-70",
     msg.failed && "border border-red-500/60",
   );
@@ -948,12 +1257,17 @@ function MessageBubble({
   ) : null;
 
   const replyHeader = parent ? (
-    <div className={cn(
-      "mb-1 truncate border-l-2 px-2 py-1 text-[11px]",
-      mine ? "border-onyx/40 bg-onyx/10 text-onyx/80" : "border-emerald-core/60 bg-onyx/40 text-mist",
-    )}>
+    <div
+      className={cn(
+        "mb-1 truncate border-l-2 px-2 py-1 text-[11px]",
+        mine
+          ? "border-onyx/40 bg-onyx/10 text-onyx/80"
+          : "border-emerald-core/60 bg-onyx/40 text-mist",
+      )}
+    >
       <span className="font-semibold mr-1">↳</span>
-      {parent.body ?? (parent.kind === "image" ? "Photo" : parent.kind === "audio" ? "Voice message" : "Message")}
+      {parent.body ??
+        (parent.kind === "image" ? "Photo" : parent.kind === "audio" ? "Voice message" : "Message")}
     </div>
   ) : null;
 
@@ -1015,7 +1329,13 @@ function MessageBubble({
   }
 
   return (
-    <div className={cn(base, "px-3.5 py-2 text-[14px] leading-relaxed whitespace-pre-wrap break-words")} {...lp}>
+    <div
+      className={cn(
+        base,
+        "px-3.5 py-2 text-[14px] leading-relaxed whitespace-pre-wrap break-words",
+      )}
+      {...lp}
+    >
       {tooltip}
       {replyHeader}
       {msg.body}
@@ -1024,7 +1344,15 @@ function MessageBubble({
   );
 }
 
-function VoicePlayer({ src, durationMs, mine }: { src: string; durationMs: number; mine: boolean }) {
+function VoicePlayer({
+  src,
+  durationMs,
+  mine,
+}: {
+  src: string;
+  durationMs: number;
+  mine: boolean;
+}) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -1034,8 +1362,14 @@ function VoicePlayer({ src, durationMs, mine }: { src: string; durationMs: numbe
     const a = audioRef.current;
     if (!a) return;
     const onTime = () => setProgress(a.duration ? a.currentTime / a.duration : 0);
-    const onEnd = () => { setPlaying(false); setProgress(0); a.currentTime = 0; };
-    const onMeta = () => { if (a.duration && Number.isFinite(a.duration)) setActualMs(a.duration * 1000); };
+    const onEnd = () => {
+      setPlaying(false);
+      setProgress(0);
+      a.currentTime = 0;
+    };
+    const onMeta = () => {
+      if (a.duration && Number.isFinite(a.duration)) setActualMs(a.duration * 1000);
+    };
     a.addEventListener("timeupdate", onTime);
     a.addEventListener("ended", onEnd);
     a.addEventListener("loadedmetadata", onMeta);
@@ -1049,8 +1383,13 @@ function VoicePlayer({ src, durationMs, mine }: { src: string; durationMs: numbe
   function toggle() {
     const a = audioRef.current;
     if (!a) return;
-    if (playing) { a.pause(); setPlaying(false); }
-    else { void a.play(); setPlaying(true); }
+    if (playing) {
+      a.pause();
+      setPlaying(false);
+    } else {
+      void a.play();
+      setPlaying(true);
+    }
   }
 
   const bars = 22;
@@ -1060,10 +1399,17 @@ function VoicePlayer({ src, durationMs, mine }: { src: string; durationMs: numbe
       <button
         type="button"
         onClick={toggle}
-        className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", mine ? "bg-onyx/20 text-onyx" : "bg-emerald-core text-onyx")}
+        className={cn(
+          "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+          mine ? "bg-onyx/20 text-onyx" : "bg-emerald-core text-onyx",
+        )}
         aria-label={playing ? "Pause" : "Play"}
       >
-        {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 translate-x-[1px]" />}
+        {playing ? (
+          <Pause className="h-3.5 w-3.5" />
+        ) : (
+          <Play className="h-3.5 w-3.5 translate-x-[1px]" />
+        )}
       </button>
       <div className="flex flex-1 items-center gap-[2px]">
         {Array.from({ length: bars }).map((_, i) => {
@@ -1072,20 +1418,37 @@ function VoicePlayer({ src, durationMs, mine }: { src: string; durationMs: numbe
           return (
             <span
               key={i}
-              className={cn("w-[2px] rounded-full transition-colors", mine ? (active ? "bg-onyx" : "bg-onyx/30") : (active ? "bg-emerald-core" : "bg-mist/40"))}
+              className={cn(
+                "w-[2px] rounded-full transition-colors",
+                mine
+                  ? active
+                    ? "bg-onyx"
+                    : "bg-onyx/30"
+                  : active
+                    ? "bg-emerald-core"
+                    : "bg-mist/40",
+              )}
               style={{ height: h }}
             />
           );
         })}
       </div>
-      <span className={cn("text-[11px] tabular-nums shrink-0", mine ? "text-onyx/80" : "text-mist")}>
+      <span
+        className={cn("text-[11px] tabular-nums shrink-0", mine ? "text-onyx/80" : "text-mist")}
+      >
         {fmtDuration(actualMs)}
       </span>
     </div>
   );
 }
 
-function ReadReceipt({ status, reducedMotion }: { status: "sending" | "failed" | "sent" | "seen"; reducedMotion: boolean }) {
+function ReadReceipt({
+  status,
+  reducedMotion,
+}: {
+  status: "sending" | "failed" | "sent" | "seen";
+  reducedMotion: boolean;
+}) {
   if (status === "sending") {
     return (
       <span className="mt-0.5 inline-flex items-center gap-1 self-end px-1 text-[10px] text-mist">
@@ -1115,7 +1478,10 @@ function ReadReceipt({ status, reducedMotion }: { status: "sending" | "failed" |
     );
   }
   return (
-    <span className="mt-0.5 inline-flex items-center gap-0.5 self-end px-1 text-[10px] text-mist" aria-label="Sent">
+    <span
+      className="mt-0.5 inline-flex items-center gap-0.5 self-end px-1 text-[10px] text-mist"
+      aria-label="Sent"
+    >
       <Check className="h-3 w-3" aria-hidden="true" />
     </span>
   );

@@ -18,8 +18,8 @@ export type SponsorDTO = {
  * Public marketing data — no auth required, served via the admin client so
  * the home page renders for guests and during SSR without a 401.
  */
-export const listVisibleSponsors = createServerFn({ method: "GET" })
-  .handler(async (): Promise<SponsorDTO[]> => {
+export const listVisibleSponsors = createServerFn({ method: "GET" }).handler(
+  async (): Promise<SponsorDTO[]> => {
     const { data, error } = await supabaseAdmin
       .from("sponsors")
       .select("id,name,tagline,description,logo_url,website,tier,glow_color,sort_order")
@@ -33,4 +33,5 @@ export const listVisibleSponsors = createServerFn({ method: "GET" })
       return [];
     }
     return (data ?? []) as SponsorDTO[];
-  });
+  },
+);

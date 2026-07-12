@@ -48,7 +48,11 @@ export type PrayerTimesResult = {
 };
 
 const LABELS: Record<PrayerName, string> = {
-  fajr: "Fajr", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha",
+  fajr: "Fajr",
+  dhuhr: "Dhuhr",
+  asr: "Asr",
+  maghrib: "Maghrib",
+  isha: "Isha",
 };
 
 function toAladhanDate(iso: string): string {
@@ -67,12 +71,14 @@ const InputSchema = z
     lng: z.number().finite().min(-180).max(180).optional(),
     city: z.string().trim().min(1).max(80).optional(),
     country: z.string().trim().min(1).max(80).optional(),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
   })
-  .refine(
-    (v) => (typeof v.lat === "number" && typeof v.lng === "number") || !!v.city,
-    { message: "Provide lat+lng or city" },
-  );
+  .refine((v) => (typeof v.lat === "number" && typeof v.lng === "number") || !!v.city, {
+    message: "Provide lat+lng or city",
+  });
 
 export const getPrayerTimes = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => InputSchema.parse(d))

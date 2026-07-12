@@ -15,7 +15,10 @@ export default defineTool({
   handler: async ({ sport, city, limit }, ctx) => {
     if (!ctx.isAuthenticated()) return errorResult("Please sign in first.", "unauthenticated");
     const sb = supabaseForUser(ctx);
-    let q = sb.from("clubs").select("id, name, slug, city, primary_sport_id, member_count").limit(limit ?? 15);
+    let q = sb
+      .from("clubs")
+      .select("id, name, slug, city, primary_sport_id, member_count")
+      .limit(limit ?? 15);
     if (city) q = q.ilike("city", `%${city}%`);
     const { data, error } = await q;
     if (error) return errorResult("Could not load clubs.", "clubs_read_failed");

@@ -1,7 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Download, FileText, RefreshCcw, Loader2, ChevronRight, ChevronDown, Bug, Wand2 } from "lucide-react";
+import {
+  Download,
+  FileText,
+  RefreshCcw,
+  Loader2,
+  ChevronRight,
+  ChevronDown,
+  Bug,
+  Wand2,
+} from "lucide-react";
 
 export const Route = createFileRoute("/admin/import-audit")({
   head: () => ({ meta: [{ title: "Import Audit Report · ILWIR" }] }),
@@ -13,21 +22,56 @@ const DEFAULT_BATCH = "Initial CSV import (post auth-user remap)";
 const AUDIT_TABLES: { table: string; expected: number; conflict: string; notes: string }[] = [
   { table: "sports", expected: 11, conflict: "DO NOTHING", notes: "Reference data" },
   { table: "shipping_rates", expected: 2, conflict: "DO NOTHING", notes: "Reference data" },
-  { table: "sponsors", expected: 1, conflict: "DO NOTHING", notes: "Logo URL remapped to new bucket" },
+  {
+    table: "sponsors",
+    expected: 1,
+    conflict: "DO NOTHING",
+    notes: "Logo URL remapped to new bucket",
+  },
   { table: "duas", expected: 6, conflict: "DO NOTHING", notes: "Reference data" },
-  { table: "profiles", expected: 1, conflict: "DO UPDATE", notes: "Merged with handle_new_user row" },
-  { table: "user_roles", expected: 2, conflict: "DO NOTHING", notes: "user + admin (auto-user deduped)" },
+  {
+    table: "profiles",
+    expected: 1,
+    conflict: "DO UPDATE",
+    notes: "Merged with handle_new_user row",
+  },
+  {
+    table: "user_roles",
+    expected: 2,
+    conflict: "DO NOTHING",
+    notes: "user + admin (auto-user deduped)",
+  },
   { table: "user_sports", expected: 4, conflict: "DO NOTHING", notes: "User-scoped, remapped uid" },
   { table: "carts", expected: 1, conflict: "DO NOTHING", notes: "User-scoped, remapped uid" },
-  { table: "clubs", expected: 1, conflict: "DO NOTHING", notes: "Owner remapped; trigger created member" },
-  { table: "club_members", expected: 1, conflict: "DO NOTHING", notes: "Auto-created by clubs_after_insert" },
+  {
+    table: "clubs",
+    expected: 1,
+    conflict: "DO NOTHING",
+    notes: "Owner remapped; trigger created member",
+  },
+  {
+    table: "club_members",
+    expected: 1,
+    conflict: "DO NOTHING",
+    notes: "Auto-created by clubs_after_insert",
+  },
   { table: "gallery_albums", expected: 3, conflict: "DO NOTHING", notes: "created_by remapped" },
   { table: "prayer_logs", expected: 5, conflict: "DO NOTHING", notes: "User-scoped, remapped uid" },
   { table: "user_deen_settings", expected: 1, conflict: "DO UPDATE", notes: "Upserted by user_id" },
-  { table: "dua_bookmarks", expected: 1, conflict: "DO NOTHING", notes: "User-scoped, remapped uid" },
+  {
+    table: "dua_bookmarks",
+    expected: 1,
+    conflict: "DO NOTHING",
+    notes: "User-scoped, remapped uid",
+  },
   { table: "tournaments", expected: 1, conflict: "DO NOTHING", notes: "created_by remapped" },
   { table: "tournament_teams", expected: 1, conflict: "DO NOTHING", notes: "captain_id remapped" },
-  { table: "analytics_events", expected: 35, conflict: "DO NOTHING", notes: "Imported after initial pass" },
+  {
+    table: "analytics_events",
+    expected: 35,
+    conflict: "DO NOTHING",
+    notes: "Imported after initial pass",
+  },
 ];
 
 type Row = (typeof AUDIT_TABLES)[number] & {
@@ -111,7 +155,9 @@ function ImportAuditPage() {
 
   // Drilldown
   const [openTable, setOpenTable] = useState<string | null>(null);
-  const [drill, setDrill] = useState<Record<string, { loading: boolean; rows: any[]; error?: string }>>({});
+  const [drill, setDrill] = useState<
+    Record<string, { loading: boolean; rows: any[]; error?: string }>
+  >({});
   const [debugFor, setDebugFor] = useState<string | null>(null);
   const [autoDetecting, setAutoDetecting] = useState(false);
   const [detectedNote, setDetectedNote] = useState<string | null>(null);
@@ -178,7 +224,6 @@ function ImportAuditPage() {
   useEffect(() => {
     load();
     autoDetectBatch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function loadDrill(table: string) {
@@ -234,12 +279,18 @@ function ImportAuditPage() {
     if (totals.diffs.length || totals.errors.length) {
       lines.push("# Discrepancy summary");
       totals.diffs.forEach((d) =>
-        lines.push(`#   ${d.table}: expected ${d.expected}, actual ${d.actual}, delta ${(d.actual ?? 0) - d.expected}`),
+        lines.push(
+          `#   ${d.table}: expected ${d.expected}, actual ${d.actual}, delta ${(d.actual ?? 0) - d.expected}`,
+        ),
       );
       totals.errors.forEach((d) => lines.push(`#   ${d.table}: ERROR ${d.error}`));
       lines.push("");
     }
-    lines.push(["Table", "Expected", "Actual", "Delta", "Conflict handling", "Status", "Notes"].map(csvEscape).join(","));
+    lines.push(
+      ["Table", "Expected", "Actual", "Delta", "Conflict handling", "Status", "Notes"]
+        .map(csvEscape)
+        .join(","),
+    );
     for (const r of rows) {
       lines.push(
         [
@@ -372,7 +423,11 @@ function ImportAuditPage() {
             disabled={loading}
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
           >
-            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCcw className="h-3.5 w-3.5" />}
+            {loading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <RefreshCcw className="h-3.5 w-3.5" />
+            )}
             Re-run
           </button>
           <button
@@ -381,7 +436,11 @@ function ImportAuditPage() {
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
             title="Probe each imported table for its latest created_at and prefill the batch range"
           >
-            {autoDetecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+            {autoDetecting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Wand2 className="h-3.5 w-3.5" />
+            )}
             Auto-detect batch
           </button>
           <button
@@ -444,8 +503,16 @@ function ImportAuditPage() {
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Tables" value={rows.length} />
         <Stat label="Matches" value={totals.matches} tone="ok" />
-        <Stat label="Discrepancies" value={totals.diffs.length} tone={totals.diffs.length ? "warn" : "muted"} />
-        <Stat label="Errors" value={totals.errors.length} tone={totals.errors.length ? "err" : "muted"} />
+        <Stat
+          label="Discrepancies"
+          value={totals.diffs.length}
+          tone={totals.diffs.length ? "warn" : "muted"}
+        />
+        <Stat
+          label="Errors"
+          value={totals.errors.length}
+          tone={totals.errors.length ? "err" : "muted"}
+        />
       </section>
 
       {totals.diffs.length > 0 && (
@@ -460,7 +527,11 @@ function ImportAuditPage() {
                 onClick={() => toggleDrill(d.table)}
                 className="rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-100 hover:bg-amber-500/20"
               >
-                {d.table} <span className="text-amber-300/80">{(d.actual ?? 0) - d.expected > 0 ? "+" : ""}{(d.actual ?? 0) - d.expected}</span>
+                {d.table}{" "}
+                <span className="text-amber-300/80">
+                  {(d.actual ?? 0) - d.expected > 0 ? "+" : ""}
+                  {(d.actual ?? 0) - d.expected}
+                </span>
               </button>
             ))}
           </div>
@@ -559,8 +630,12 @@ function ImportAuditPage() {
             <tr className="border-t border-emerald-900/40 bg-emerald-950/30">
               <td></td>
               <td className="px-3 py-2 font-semibold text-emerald-100">TOTAL</td>
-              <td className="px-3 py-2 text-right font-semibold text-emerald-100">{totals.expected}</td>
-              <td className="px-3 py-2 text-right font-semibold text-emerald-100">{totals.actual}</td>
+              <td className="px-3 py-2 text-right font-semibold text-emerald-100">
+                {totals.expected}
+              </td>
+              <td className="px-3 py-2 text-right font-semibold text-emerald-100">
+                {totals.actual}
+              </td>
               <td className="px-3 py-2 text-right font-semibold text-emerald-100">
                 {totals.actual - totals.expected}
               </td>
@@ -652,7 +727,7 @@ function Drilldown({
               <div key={q.label} className="rounded border border-sky-400/10 bg-black/40 p-2">
                 <div className="text-[10px] font-semibold text-sky-100">{q.label}</div>
                 <pre className="mt-1 overflow-x-auto whitespace-pre-wrap text-[11px] text-emerald-100/85">
-{q.sql}
+                  {q.sql}
                 </pre>
                 <div className="mt-1 text-[10px] text-emerald-200/50">{q.rest}</div>
               </div>
@@ -677,9 +752,9 @@ function Drilldown({
         <SampleTable rows={state.rows} />
       )}
       <p className="text-[10px] text-emerald-200/40">
-        Showing up to 50 rows visible to the current admin session. Conflict-handled
-        inserts (DO NOTHING / DO UPDATE) typically explain {delta != null && delta < 0 ? "missing" : "extra"} rows
-        — auto-created rows from triggers (e.g. <code>handle_new_user</code>,
+        Showing up to 50 rows visible to the current admin session. Conflict-handled inserts (DO
+        NOTHING / DO UPDATE) typically explain {delta != null && delta < 0 ? "missing" : "extra"}{" "}
+        rows — auto-created rows from triggers (e.g. <code>handle_new_user</code>,
         <code> clubs_after_insert</code>) account for most positive deltas.
       </p>
     </div>
@@ -706,10 +781,7 @@ function BdStat({
           ? "text-rose-200"
           : "text-emerald-100/80";
   return (
-    <div
-      className="rounded-md border border-emerald-900/40 bg-black/30 px-2 py-1.5"
-      title={hint}
-    >
+    <div className="rounded-md border border-emerald-900/40 bg-black/30 px-2 py-1.5" title={hint}>
       <div className="text-[9px] uppercase tracking-[0.16em] text-emerald-200/60">{label}</div>
       <div className={`mt-0.5 font-display text-base ${cls}`}>{value}</div>
     </div>
@@ -744,12 +816,7 @@ function SampleTable({ rows }: { rows: any[] }) {
             <tr key={i} className="border-t border-emerald-900/30">
               {cols.map((c) => {
                 const v = r[c];
-                const s =
-                  v == null
-                    ? "—"
-                    : typeof v === "object"
-                      ? JSON.stringify(v)
-                      : String(v);
+                const s = v == null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
                 return (
                   <td
                     key={c}

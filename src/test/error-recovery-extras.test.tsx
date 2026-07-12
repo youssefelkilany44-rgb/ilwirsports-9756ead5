@@ -39,21 +39,12 @@ afterEach(() => {
 });
 
 // Mirror of router.tsx's DefaultErrorComponent — same branded UI + report path.
-function DefaultErrorComponentLike({
-  reset,
-}: {
-  error: Error;
-  reset: () => void;
-}) {
+function DefaultErrorComponentLike({ reset }: { error: Error; reset: () => void }) {
   return createElement(
     "div",
     { role: "alert" },
     createElement("h1", null, "Something went wrong"),
-    createElement(
-      "p",
-      null,
-      "We've logged the error and our team has been notified.",
-    ),
+    createElement("p", null, "We've logged the error and our team has been notified."),
     createElement("button", { onClick: reset }, "Try again"),
     createElement("button", { onClick: () => {} }, "Go home"),
   );
@@ -64,7 +55,9 @@ class LastResortBoundary extends Component<
   { error: Error | null }
 > {
   state = { error: null as Error | null };
-  static getDerivedStateFromError(error: Error) { return { error }; }
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
   // Report once per caught error — render() can run multiple times.
   componentDidCatch(error: Error) {
     this.props.reportSpy?.(error);
@@ -95,11 +88,7 @@ describe("defaultErrorComponent fallback", () => {
   it("renders branded UI and reports when root errorComponent throws", () => {
     const reportSpy = vi.fn();
     render(
-      createElement(
-        LastResortBoundary,
-        { reportSpy },
-        createElement(FailingRootErrorComponent),
-      ),
+      createElement(LastResortBoundary, { reportSpy }, createElement(FailingRootErrorComponent)),
     );
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(screen.getByText(/Something went wrong/i)).toBeTruthy();

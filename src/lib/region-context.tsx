@@ -36,11 +36,7 @@ import {
   DEFAULT_REGION,
   type Region,
 } from "@/lib/location";
-import {
-  getMyRegionFn,
-  resolveLocationFn,
-  setRegionFn,
-} from "@/lib/location.functions";
+import { getMyRegionFn, resolveLocationFn, setRegionFn } from "@/lib/location.functions";
 
 const DISMISS_KEY = "ilwir.region.confirm.dismissed.v1";
 const MANUAL_KEY = "ilwir.region.manual.v1";
@@ -52,25 +48,89 @@ const SUGGEST_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000; // 14 days per country
 // major mismatches surface a suggestion banner; minor ones stay silent.
 const CONTINENT: Record<string, string> = {
   // SE Asia / APAC
-  MY: "APAC", SG: "APAC", ID: "APAC", TH: "APAC", VN: "APAC", PH: "APAC",
-  BN: "APAC", KH: "APAC", LA: "APAC", MM: "APAC",
-  JP: "APAC", KR: "APAC", CN: "APAC", HK: "APAC", TW: "APAC", MO: "APAC",
-  AU: "APAC", NZ: "APAC", IN: "APAC", PK: "APAC", BD: "APAC", LK: "APAC",
+  MY: "APAC",
+  SG: "APAC",
+  ID: "APAC",
+  TH: "APAC",
+  VN: "APAC",
+  PH: "APAC",
+  BN: "APAC",
+  KH: "APAC",
+  LA: "APAC",
+  MM: "APAC",
+  JP: "APAC",
+  KR: "APAC",
+  CN: "APAC",
+  HK: "APAC",
+  TW: "APAC",
+  MO: "APAC",
+  AU: "APAC",
+  NZ: "APAC",
+  IN: "APAC",
+  PK: "APAC",
+  BD: "APAC",
+  LK: "APAC",
   // MENA
-  AE: "MENA", SA: "MENA", QA: "MENA", KW: "MENA", BH: "MENA", OM: "MENA",
-  EG: "MENA", JO: "MENA", LB: "MENA", IQ: "MENA", SY: "MENA", YE: "MENA",
-  MA: "MENA", DZ: "MENA", TN: "MENA", LY: "MENA", PS: "MENA", IR: "MENA",
+  AE: "MENA",
+  SA: "MENA",
+  QA: "MENA",
+  KW: "MENA",
+  BH: "MENA",
+  OM: "MENA",
+  EG: "MENA",
+  JO: "MENA",
+  LB: "MENA",
+  IQ: "MENA",
+  SY: "MENA",
+  YE: "MENA",
+  MA: "MENA",
+  DZ: "MENA",
+  TN: "MENA",
+  LY: "MENA",
+  PS: "MENA",
+  IR: "MENA",
   TR: "MENA",
   // Europe
-  GB: "EU", IE: "EU", FR: "EU", DE: "EU", ES: "EU", IT: "EU", PT: "EU",
-  NL: "EU", BE: "EU", CH: "EU", AT: "EU", SE: "EU", NO: "EU", DK: "EU",
-  FI: "EU", PL: "EU", CZ: "EU", GR: "EU", RO: "EU", HU: "EU", RU: "EU",
+  GB: "EU",
+  IE: "EU",
+  FR: "EU",
+  DE: "EU",
+  ES: "EU",
+  IT: "EU",
+  PT: "EU",
+  NL: "EU",
+  BE: "EU",
+  CH: "EU",
+  AT: "EU",
+  SE: "EU",
+  NO: "EU",
+  DK: "EU",
+  FI: "EU",
+  PL: "EU",
+  CZ: "EU",
+  GR: "EU",
+  RO: "EU",
+  HU: "EU",
+  RU: "EU",
   UA: "EU",
   // Americas
-  US: "AM", CA: "AM", MX: "AM", BR: "AM", AR: "AM", CL: "AM", CO: "AM",
-  PE: "AM", VE: "AM",
+  US: "AM",
+  CA: "AM",
+  MX: "AM",
+  BR: "AM",
+  AR: "AM",
+  CL: "AM",
+  CO: "AM",
+  PE: "AM",
+  VE: "AM",
   // Africa (sub-Saharan)
-  NG: "AF", KE: "AF", ZA: "AF", GH: "AF", ET: "AF", TZ: "AF", UG: "AF",
+  NG: "AF",
+  KE: "AF",
+  ZA: "AF",
+  GH: "AF",
+  ET: "AF",
+  TZ: "AF",
+  UG: "AF",
   SN: "AF",
 };
 
@@ -124,8 +184,7 @@ function autoDetectRegion(ipCountry: string | null): {
   signals: { locale: string | null; timezone: string | null; ip: string | null };
   agreement: number; // how many of {locale,timezone,ip} agree on `region.country`
 } {
-  const locale =
-    typeof navigator !== "undefined" ? navigator.language : null;
+  const locale = typeof navigator !== "undefined" ? navigator.language : null;
   const lc = detectFromLocale(locale);
   let tz: string | null = null;
   try {
@@ -145,9 +204,7 @@ function autoDetectRegion(ipCountry: string | null): {
   else region = DEFAULT_REGION;
 
   const signals = { locale: lc, timezone: tc, ip: ipCountry };
-  const agreement = [lc, tc, ipCountry].filter(
-    (c) => c && c === region.country,
-  ).length;
+  const agreement = [lc, tc, ipCountry].filter((c) => c && c === region.country).length;
 
   return { region, signals, agreement };
 }
@@ -191,9 +248,7 @@ export function RegionProvider({ children }: { children: ReactNode }) {
       ipCountry,
     });
     setRegionState((prev) =>
-      prev.country === next.country &&
-      prev.city === next.city &&
-      prev.source === next.source
+      prev.country === next.country && prev.city === next.city && prev.source === next.source
         ? prev
         : next,
     );
@@ -227,10 +282,7 @@ export function RegionProvider({ children }: { children: ReactNode }) {
       const next = buildRegion(country, "user", city ?? null);
       setRegionState(next);
       try {
-        localStorage.setItem(
-          "ilwir.region.v1",
-          JSON.stringify({ region: next, ts: Date.now() }),
-        );
+        localStorage.setItem("ilwir.region.v1", JSON.stringify({ region: next, ts: Date.now() }));
         localStorage.setItem(DISMISS_KEY, "1");
       } catch {
         /* quota */
@@ -280,15 +332,12 @@ export function RegionProvider({ children }: { children: ReactNode }) {
   // Compare current ecosystem with what device signals think. If they
   // disagree, offer a one-tap switch. Respect per-country cooldown so we
   // never nag. Never shown for the same country twice within the window.
-  const detection = useMemo(
-    () => autoDetectRegion(ipCountry),
-    [ipCountry],
-  );
+  const detection = useMemo(() => autoDetectRegion(ipCountry), [ipCountry]);
   const autoDetected = detection.region;
 
-  const [suggestDismissed, setSuggestDismissed] = useState<
-    Record<string, number>
-  >(() => readJson<Record<string, number>>(SUGGEST_DISMISS_KEY, {}));
+  const [suggestDismissed, setSuggestDismissed] = useState<Record<string, number>>(() =>
+    readJson<Record<string, number>>(SUGGEST_DISMISS_KEY, {}),
+  );
   // Session-level instant hide — clears the banner the moment the user
   // accepts or dismisses, without waiting for cross-state re-renders.
   const [sessionHidden, setSessionHidden] = useState(false);
@@ -321,8 +370,7 @@ export function RegionProvider({ children }: { children: ReactNode }) {
 
     const firstLaunch = !manualOverride;
     const majorMismatch = !sameContinent;
-    const majorTravel =
-      manualOverride && ipBacked && !sameContinent;
+    const majorTravel = manualOverride && ipBacked && !sameContinent;
 
     // First-launch nudge still requires high confidence (above gate),
     // but doesn't need a cross-continent jump — any clearly-detected

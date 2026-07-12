@@ -17,7 +17,10 @@ import { z } from "zod";
 import { localDateInTz } from "@/lib/prayer-reference";
 
 const Input = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
 });
 
 type OfficialResult =
@@ -52,7 +55,11 @@ function toHHmm(v: unknown): string | null {
  * multiple shapes over time; we look for known key spellings.
  */
 export function extractMuisRow(row: any): {
-  Fajr: string; Dhuhr: string; Asr: string; Maghrib: string; Isha: string
+  Fajr: string;
+  Dhuhr: string;
+  Asr: string;
+  Maghrib: string;
+  Isha: string;
 } | null {
   if (!row || typeof row !== "object") return null;
   const g = (k: string[]): unknown => {

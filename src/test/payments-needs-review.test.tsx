@@ -10,14 +10,7 @@
  * src/routes/sessions.$sessionId.payments.tsx.
  */
 import { describe, it, expect, beforeEach } from "vitest";
-import {
-  render,
-  screen,
-  fireEvent,
-  waitFor,
-  cleanup,
-  within,
-} from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import React from "react";
 
@@ -56,9 +49,7 @@ function NeedsReviewConsole({
   async function clearReview(id: string) {
     const prev = qc.getQueryData<Row[]>(queryKey);
     qc.setQueryData<Row[]>(queryKey, (rows) =>
-      (rows ?? []).map((r) =>
-        r.id === id ? { ...r, manual_review_status: "reviewed" } : r,
-      ),
+      (rows ?? []).map((r) => (r.id === id ? { ...r, manual_review_status: "reviewed" } : r)),
     );
     try {
       await markReviewed(id);
@@ -69,9 +60,7 @@ function NeedsReviewConsole({
   }
 
   // Mirror the production tab filter exactly.
-  const needsReview = (data ?? []).filter(
-    (r) => r.manual_review_status === "needs_review",
-  );
+  const needsReview = (data ?? []).filter((r) => r.manual_review_status === "needs_review");
 
   return (
     <section data-testid="tab-needs-review">
@@ -79,10 +68,7 @@ function NeedsReviewConsole({
       {needsReview.map((r) => (
         <div key={r.id} data-testid={`row-${r.id}`}>
           <span>{r.id}</span>
-          <button
-            data-testid={`mark-reviewed-${r.id}`}
-            onClick={() => clearReview(r.id)}
-          >
+          <button data-testid={`mark-reviewed-${r.id}`} onClick={() => clearReview(r.id)}>
             Mark reviewed
           </button>
         </div>
@@ -153,18 +139,14 @@ describe("payments console — Needs review tab + Mark reviewed", () => {
 
     // Optimistic — row leaves the tab BEFORE the network resolves.
     await waitFor(() =>
-      expect(
-        within(screen.getByTestId("tab-needs-review")).queryByText("p7"),
-      ).toBeNull(),
+      expect(within(screen.getByTestId("tab-needs-review")).queryByText("p7")).toBeNull(),
     );
     expect(screen.getByTestId("needs-review-count").textContent).toContain("0");
 
     // Resolve network — row stays out.
     resolve();
     await waitFor(() =>
-      expect(
-        within(screen.getByTestId("tab-needs-review")).queryByText("p7"),
-      ).toBeNull(),
+      expect(within(screen.getByTestId("tab-needs-review")).queryByText("p7")).toBeNull(),
     );
   });
 

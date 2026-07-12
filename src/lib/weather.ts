@@ -318,7 +318,6 @@ export async function fetchVenueAirQuality({
   };
 }
 
-
 /** Calm, athlete-tone advisory when AQI is unhealthy. Returns null when air is fine. */
 export function getAirQualityCopy(band: AqiBand): string | null {
   switch (band) {

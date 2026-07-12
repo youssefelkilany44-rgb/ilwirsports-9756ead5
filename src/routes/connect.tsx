@@ -44,8 +44,8 @@ function ConnectPage() {
             Connect an AI assistant to ILWIR
           </h1>
           <p className="mt-2 text-sm text-mist">
-            Add ILWIR as a custom connector in ChatGPT or Claude. Your assistant will sign in as
-            you and can help you find sessions, host, and more.
+            Add ILWIR as a custom connector in ChatGPT or Claude. Your assistant will sign in as you
+            and can help you find sessions, host, and more.
           </p>
         </div>
 
@@ -88,8 +88,13 @@ function ConnectPage() {
               and enable Developer mode (read the risk notice shown there).
             </li>
             <li>In the chat composer's "+" menu, turn on Developer mode.</li>
-            <li>Click <span className="text-pearl">Add sources</span>, then <span className="text-pearl">Connect more</span>.</li>
-            <li>Name the connector <span className="text-pearl">ILWIR</span> and paste the URL above.</li>
+            <li>
+              Click <span className="text-pearl">Add sources</span>, then{" "}
+              <span className="text-pearl">Connect more</span>.
+            </li>
+            <li>
+              Name the connector <span className="text-pearl">ILWIR</span> and paste the URL above.
+            </li>
             <li>Sign in to ILWIR when prompted, then ask ChatGPT to use ILWIR.</li>
           </ol>
         </section>
@@ -109,9 +114,13 @@ function ConnectPage() {
               </a>
               .
             </li>
-            <li>Name the connector <span className="text-pearl">ILWIR</span> and paste the URL above.</li>
+            <li>
+              Name the connector <span className="text-pearl">ILWIR</span> and paste the URL above.
+            </li>
             <li>Sign in to ILWIR when prompted.</li>
-            <li>Enable the ILWIR connector from the chat composer, then ask Claude to use ILWIR.</li>
+            <li>
+              Enable the ILWIR connector from the chat composer, then ask Claude to use ILWIR.
+            </li>
           </ol>
         </section>
 

@@ -39,7 +39,9 @@ function WishlistAdmin() {
         <Stat
           icon={<Bell className="h-4 w-4" />}
           label="Alerts sent (30d)"
-          value={d.alertsByType.back_in_stock + d.alertsByType.price_drop + d.alertsByType.low_stock}
+          value={
+            d.alertsByType.back_in_stock + d.alertsByType.price_drop + d.alertsByType.low_stock
+          }
         />
         <Stat
           icon={<AlertTriangle className="h-4 w-4" />}
@@ -52,7 +54,8 @@ function WishlistAdmin() {
       {d.stuckEvents > 0 && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
           <Clock className="h-4 w-4" />
-          {d.stuckEvents} event(s) unprocessed for &gt;5 min — the dispatcher may be retrying or stuck.
+          {d.stuckEvents} event(s) unprocessed for &gt;5 min — the dispatcher may be retrying or
+          stuck.
         </div>
       )}
 
@@ -60,9 +63,15 @@ function WishlistAdmin() {
         <div className="rounded-xl border border-border bg-card/60 p-4">
           <h2 className="mb-3 text-sm font-semibold text-mist">Alerts by type (30d)</h2>
           <ul className="space-y-2 text-sm">
-            <li>Back in stock: <b className="text-amber-300">{d.alertsByType.back_in_stock}</b></li>
-            <li>Price drop: <b className="text-amber-300">{d.alertsByType.price_drop}</b></li>
-            <li>Low stock: <b className="text-amber-300">{d.alertsByType.low_stock}</b></li>
+            <li>
+              Back in stock: <b className="text-amber-300">{d.alertsByType.back_in_stock}</b>
+            </li>
+            <li>
+              Price drop: <b className="text-amber-300">{d.alertsByType.price_drop}</b>
+            </li>
+            <li>
+              Low stock: <b className="text-amber-300">{d.alertsByType.low_stock}</b>
+            </li>
           </ul>
         </div>
         <div className="rounded-xl border border-border bg-card/60 p-4">
@@ -106,7 +115,9 @@ function WishlistAdmin() {
                     <td className="py-1 pr-3 text-mist">
                       {e.old_value ?? "—"} → {e.new_value ?? "—"}
                     </td>
-                    <td className="py-1 pr-3 font-mono text-mist truncate max-w-[220px]">{e.event_key}</td>
+                    <td className="py-1 pr-3 font-mono text-mist truncate max-w-[220px]">
+                      {e.event_key}
+                    </td>
                     <td className="py-1 pr-3">
                       {e.processed_at ? (
                         <span className="inline-flex items-center gap-1 text-emerald-300">
@@ -159,8 +170,12 @@ function WishlistAdmin() {
                     {l.sent_at ? new Date(l.sent_at).toLocaleString() : "—"}
                   </td>
                   <td className="py-1 pr-3 text-amber-300">{l.alert_type}</td>
-                  <td className="py-1 pr-3 text-mist truncate max-w-[180px]">{l.recipient_email ?? "—"}</td>
-                  <td className="py-1 pr-3 font-mono text-mist truncate max-w-[200px]">{l.event_key}</td>
+                  <td className="py-1 pr-3 text-mist truncate max-w-[180px]">
+                    {l.recipient_email ?? "—"}
+                  </td>
+                  <td className="py-1 pr-3 font-mono text-mist truncate max-w-[200px]">
+                    {l.event_key}
+                  </td>
                   <td className="py-1 pr-3">
                     {l.status === "sent" ? (
                       <span className="inline-flex items-center gap-1 text-emerald-300">
@@ -192,7 +207,8 @@ function WishlistAdmin() {
           </table>
         </div>
         <p className="mt-3 text-xs text-mist">
-          Failed rows are retried on the next dispatcher tick (idempotency via <code>event_key</code> prevents duplicates).
+          Failed rows are retried on the next dispatcher tick (idempotency via{" "}
+          <code>event_key</code> prevents duplicates).
         </p>
       </div>
     </div>

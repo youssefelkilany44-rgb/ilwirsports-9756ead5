@@ -99,11 +99,16 @@ function DeepLinkTester() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6 pb-24">
       <header className="flex items-center gap-3">
-        <Link to={"/admin/notifications" as never} className="text-emerald-200/60 hover:text-emerald-200">
+        <Link
+          to={"/admin/notifications" as never}
+          className="text-emerald-200/60 hover:text-emerald-200"
+        >
           <ChevronLeft className="h-5 w-5" />
         </Link>
         <div>
-          <h1 className="font-display text-2xl font-black text-emerald-50">Deep-Link Testing Center</h1>
+          <h1 className="font-display text-2xl font-black text-emerald-50">
+            Deep-Link Testing Center
+          </h1>
           <p className="text-sm text-emerald-100/60">
             Device:{" "}
             <span className="font-mono text-emerald-300">
@@ -133,9 +138,7 @@ function DeepLinkTester() {
             </select>
           </div>
           <div>
-            <p className="mb-1.5 text-xs uppercase tracking-wider text-emerald-200/60">
-              ID / slug
-            </p>
+            <p className="mb-1.5 text-xs uppercase tracking-wider text-emerald-200/60">ID / slug</p>
             {targets && targets.length > 0 ? (
               <select
                 value={id}
@@ -150,7 +153,11 @@ function DeepLinkTester() {
                 ))}
               </select>
             ) : (
-              <Input placeholder="id / slug (if applicable)" value={id} onChange={(e) => setId(e.target.value)} />
+              <Input
+                placeholder="id / slug (if applicable)"
+                value={id}
+                onChange={(e) => setId(e.target.value)}
+              />
             )}
           </div>
         </div>

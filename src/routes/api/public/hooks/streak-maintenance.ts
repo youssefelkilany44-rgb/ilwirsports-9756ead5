@@ -39,10 +39,10 @@ export const Route = createFileRoute("/api/public/hooks/streak-maintenance")({
   server: {
     handlers: {
       POST: async (ctx: { request: Request }) => {
-          const r = await requireCronAuth(ctx.request);
-          if (r) return r;
-          return handler();
-        },
+        const r = await requireCronAuth(ctx.request);
+        if (r) return r;
+        return handler();
+      },
     },
   },
 });
@@ -136,13 +136,12 @@ async function handler() {
   // 2) Pull timezones + existing streak rows in batch
   const userIds = Array.from(userEvents.keys());
   const [{ data: tzRows }, { data: streakRows }] = await Promise.all([
-    supabaseAdmin
-      .from("profiles_private")
-      .select("id, reminder_timezone")
-      .in("id", userIds),
+    supabaseAdmin.from("profiles_private").select("id, reminder_timezone").in("id", userIds),
     supabaseAdmin
       .from("user_streaks")
-      .select("user_id, current_days, longest_days, last_active_date, freezes_available, freezes_refilled_month")
+      .select(
+        "user_id, current_days, longest_days, last_active_date, freezes_available, freezes_refilled_month",
+      )
       .in("user_id", userIds),
   ]);
 
@@ -247,7 +246,11 @@ async function handler() {
         last_active_date: lastActive,
         freezes_available: freezesAvailable,
         freezes_refilled_month: refilledMonth,
-        last_freeze_used_at: usedFreeze ? now.toISOString() : prev ? (prev as any).last_freeze_used_at ?? null : null,
+        last_freeze_used_at: usedFreeze
+          ? now.toISOString()
+          : prev
+            ? ((prev as any).last_freeze_used_at ?? null)
+            : null,
         updated_at: now.toISOString(),
       },
       { onConflict: "user_id" },
@@ -282,10 +285,7 @@ async function handler() {
   let usersWithNewBadges = 0;
   for (const userId of userIds) {
     try {
-      const { newlyUnlocked } = await detectAndUnlockAchievementsFor(
-        supabaseAdmin,
-        userId,
-      );
+      const { newlyUnlocked } = await detectAndUnlockAchievementsFor(supabaseAdmin, userId);
       if (newlyUnlocked.length > 0) {
         achievementsUnlocked += newlyUnlocked.length;
         usersWithNewBadges++;
@@ -326,10 +326,7 @@ async function handler() {
       if (Math.abs(diff) < 1) continue;
       const up = diff > 0;
       const boardLabel = BOARD_NAME[c.board_type] ?? c.board_type;
-      const scopeNote =
-        c.scope_type === "global"
-          ? "global"
-          : `${c.scope_type} ${c.scope_value}`;
+      const scopeNote = c.scope_type === "global" ? "global" : `${c.scope_type} ${c.scope_value}`;
       const dateKey = String(c.computed_at).slice(0, 10);
       try {
         const res = await enqueueNotification({

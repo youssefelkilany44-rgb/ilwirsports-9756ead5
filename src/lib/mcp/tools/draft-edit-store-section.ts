@@ -6,14 +6,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
 
-const ALLOWED_FIELDS = [
-  "title",
-  "sort",
-  "kind",
-  "status",
-  "payload",
-  "publish_at",
-] as const;
+const ALLOWED_FIELDS = ["title", "sort", "kind", "status", "payload", "publish_at"] as const;
 
 export default defineTool({
   name: "draft_edit_store_section",
@@ -43,7 +36,13 @@ export default defineTool({
     if (!section) return errorResult("Store section not found", "not_found");
     if (dry_run) {
       return jsonResult(
-        { dry_run: true, section_id, would_patch: patch, current: section, trace_id: trace_id ?? null },
+        {
+          dry_run: true,
+          section_id,
+          would_patch: patch,
+          current: section,
+          trace_id: trace_id ?? null,
+        },
         "draft",
       );
     }
@@ -65,6 +64,9 @@ export default defineTool({
       .select("id, created_at")
       .single();
     if (error) return errorResult(error.message, "draft_write_failed");
-    return jsonResult({ draft_id: data.id, created_at: data.created_at, section_id, patch }, "draft");
+    return jsonResult(
+      { draft_id: data.id, created_at: data.created_at, section_id, patch },
+      "draft",
+    );
   },
 });

@@ -18,18 +18,67 @@ type LegendItem = {
 };
 
 const ITEMS: LegendItem[] = [
-  { label: "Hot",        meaning: "Filling fast or starting soon",            swatch: "bg-[color-mix(in_oklab,oklch(0.70_0.20_25)_22%,transparent)] text-[oklch(0.88_0.15_25)]" },
-  { label: "Buzzing",    meaning: "More than 60% of slots already taken",     swatch: "bg-[color-mix(in_oklab,var(--gold)_18%,transparent)] text-[var(--gold)]" },
-  { label: "Warm",       meaning: "Steady interest — about 30%+ joined",      swatch: "bg-[var(--card-soft)] text-[var(--card-glow)]" },
-  { label: "Chill",      meaning: "Plenty of room, just opened up",           swatch: "bg-[var(--surface-glass)] text-mist" },
-  { label: "Casual",     meaning: "Relaxed game format, no league rules",     swatch: "bg-[var(--surface-glass)] text-pearl" },
-  { label: "King Stay",  meaning: "Winner stays on, rotating challengers",    swatch: "bg-[var(--surface-glass)] text-pearl" },
-  { label: "League",     meaning: "Tracked standings across sessions",        swatch: "bg-[var(--surface-glass)] text-pearl" },
-  { label: "All Levels", meaning: "Open to every skill level",                swatch: "bg-[var(--surface-glass)] text-emerald-glow" },
-  { label: "Private",    meaning: "Invite-only, hidden from discovery",       swatch: "bg-[var(--surface-glass)] text-[oklch(0.82_0.16_18)]" },
-  { label: "Club",       meaning: "Only members of the host's club can join", swatch: "bg-[var(--surface-glass)] text-[oklch(0.80_0.13_295)]" },
-  { label: "Prayer Break", meaning: "Pauses for scheduled prayer time",       swatch: "bg-[var(--surface-glass)] text-emerald-glow" },
-  { label: "Slots Left", meaning: "How many spots remain in the session",     swatch: "bg-[var(--card-soft)] text-[var(--card-glow)]" },
+  {
+    label: "Hot",
+    meaning: "Filling fast or starting soon",
+    swatch:
+      "bg-[color-mix(in_oklab,oklch(0.70_0.20_25)_22%,transparent)] text-[oklch(0.88_0.15_25)]",
+  },
+  {
+    label: "Buzzing",
+    meaning: "More than 60% of slots already taken",
+    swatch: "bg-[color-mix(in_oklab,var(--gold)_18%,transparent)] text-[var(--gold)]",
+  },
+  {
+    label: "Warm",
+    meaning: "Steady interest — about 30%+ joined",
+    swatch: "bg-[var(--card-soft)] text-[var(--card-glow)]",
+  },
+  {
+    label: "Chill",
+    meaning: "Plenty of room, just opened up",
+    swatch: "bg-[var(--surface-glass)] text-mist",
+  },
+  {
+    label: "Casual",
+    meaning: "Relaxed game format, no league rules",
+    swatch: "bg-[var(--surface-glass)] text-pearl",
+  },
+  {
+    label: "King Stay",
+    meaning: "Winner stays on, rotating challengers",
+    swatch: "bg-[var(--surface-glass)] text-pearl",
+  },
+  {
+    label: "League",
+    meaning: "Tracked standings across sessions",
+    swatch: "bg-[var(--surface-glass)] text-pearl",
+  },
+  {
+    label: "All Levels",
+    meaning: "Open to every skill level",
+    swatch: "bg-[var(--surface-glass)] text-emerald-glow",
+  },
+  {
+    label: "Private",
+    meaning: "Invite-only, hidden from discovery",
+    swatch: "bg-[var(--surface-glass)] text-[oklch(0.82_0.16_18)]",
+  },
+  {
+    label: "Club",
+    meaning: "Only members of the host's club can join",
+    swatch: "bg-[var(--surface-glass)] text-[oklch(0.80_0.13_295)]",
+  },
+  {
+    label: "Prayer Break",
+    meaning: "Pauses for scheduled prayer time",
+    swatch: "bg-[var(--surface-glass)] text-emerald-glow",
+  },
+  {
+    label: "Slots Left",
+    meaning: "How many spots remain in the session",
+    swatch: "bg-[var(--card-soft)] text-[var(--card-glow)]",
+  },
 ];
 
 export function SessionBadgeLegend({

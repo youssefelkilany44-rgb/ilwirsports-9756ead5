@@ -60,7 +60,6 @@ function GlobalProofTilesImpl({
     });
   }, [inView, reduced, motionMode]);
 
-
   const t = useMemo<ProofMotionTokens>(
     () => ({ ...PROOF_MOTION_TOKENS[motionMode], ...motionTokens }),
     [motionMode, motionTokens],
@@ -68,9 +67,30 @@ function GlobalProofTilesImpl({
 
   const tiles = useMemo<TileConfig[]>(
     () => [
-      { label: "Sessions", raw: sessions, tone: "emerald", to: "/sessions", guide: "hosted worldwide", icon: "⚡" },
-      { label: "Clubs", raw: clubs, tone: "emerald", to: "/clubs", guide: "active brotherhoods", icon: "🛡️" },
-      { label: "MVPs", raw: mvps, tone: "gold", to: "/leaderboards", guide: "players honoured", icon: "👑" },
+      {
+        label: "Sessions",
+        raw: sessions,
+        tone: "emerald",
+        to: "/sessions",
+        guide: "hosted worldwide",
+        icon: "⚡",
+      },
+      {
+        label: "Clubs",
+        raw: clubs,
+        tone: "emerald",
+        to: "/clubs",
+        guide: "active brotherhoods",
+        icon: "🛡️",
+      },
+      {
+        label: "MVPs",
+        raw: mvps,
+        tone: "gold",
+        to: "/leaderboards",
+        guide: "players honoured",
+        icon: "👑",
+      },
     ],
     [sessions, clubs, mvps],
   );
@@ -191,11 +211,7 @@ function GlobalProofTilesImpl({
                 }}
               />
 
-              <motion.span
-                aria-hidden
-                variants={icon}
-                className="mb-1 text-[15px] leading-none"
-              >
+              <motion.span aria-hidden variants={icon} className="mb-1 text-[15px] leading-none">
                 {s.icon}
               </motion.span>
 

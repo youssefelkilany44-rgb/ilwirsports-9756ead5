@@ -3,7 +3,10 @@ import { imgProps, type ImgPropsOptions } from "@/lib/img";
 import { logImageLoad } from "@/lib/perf";
 import { isGalleryMediaUrl, useGalleryUrl } from "@/lib/gallery-url";
 
-type Props = Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src" | "srcSet" | "sizes" | "width" | "height" | "loading"> & {
+type Props = Omit<
+  React.ImgHTMLAttributes<HTMLImageElement>,
+  "src" | "srcSet" | "sizes" | "width" | "height" | "loading"
+> & {
   src: string | null | undefined;
   alt: string;
   /** Intrinsic CSS width — drives Supabase render width and srcSet. */
@@ -26,7 +29,20 @@ type Props = Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src" | "srcSet" | 
  *  - Logs decode time via `logImageLoad` (sampled)
  */
 const SmartImageInner = forwardRef<HTMLImageElement, Props>(function SmartImageInner(
-  { src, alt, width, height, quality, sizes, loading, fetchPriority, surface, onLoad, style, ...rest },
+  {
+    src,
+    alt,
+    width,
+    height,
+    quality,
+    sizes,
+    loading,
+    fetchPriority,
+    surface,
+    onLoad,
+    style,
+    ...rest
+  },
   ref,
 ) {
   const tRef = useRef<number>(typeof performance !== "undefined" ? performance.now() : 0);
@@ -57,7 +73,8 @@ const SmartImageInner = forwardRef<HTMLImageElement, Props>(function SmartImageI
           if (src && tRef.current) {
             const ms = performance.now() - tRef.current;
             const cached = ms < 8;
-            const renderedUrl = (e.currentTarget as HTMLImageElement).currentSrc || props.src || src;
+            const renderedUrl =
+              (e.currentTarget as HTMLImageElement).currentSrc || props.src || src;
             logImageLoad({ url: renderedUrl, ms, width, cached, surface });
           }
         } catch {
@@ -88,4 +105,3 @@ export const SmartImage = memo(SmartImageInner, (prev, next) => {
     prev.className === next.className
   );
 });
-

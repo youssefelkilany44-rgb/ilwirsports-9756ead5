@@ -40,16 +40,13 @@ export function TournamentOnboardingSheet() {
     >
       <div className="space-y-3">
         <Row icon={<Users className="size-4" />} title="Register your team">
-          Captain a team, lock your roster, and claim your seed before the
-          bracket is drawn.
+          Captain a team, lock your roster, and claim your seed before the bracket is drawn.
         </Row>
         <Row icon={<Swords className="size-4" />} title="Earn your matches">
-          Every round is a chance to climb. Friends, club mates and rivals
-          see your run live.
+          Every round is a chance to climb. Friends, club mates and rivals see your run live.
         </Row>
         <Row icon={<Medal className="size-4" />} title="Lift the trophy">
-          MVPs, finalists and champions are added to the Honours Board for
-          the season.
+          MVPs, finalists and champions are added to the Honours Board for the season.
         </Row>
         <button
           onClick={dismiss}

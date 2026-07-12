@@ -61,15 +61,11 @@ const EARN_GROUPS: EarnGroup[] = [
   },
   {
     title: "Bring the team",
-    rows: [
-      { label: "Invite a friend who joins", xp: "+50", note: "per friend, once" },
-    ],
+    rows: [{ label: "Invite a friend who joins", xp: "+50", note: "per friend, once" }],
   },
   {
     title: "Personal Barakah (private, never ranked)",
-    rows: [
-      { label: "Log a prayer", xp: "+15", note: "between you and Allah" },
-    ],
+    rows: [{ label: "Log a prayer", xp: "+15", note: "between you and Allah" }],
   },
 ];
 
@@ -81,8 +77,7 @@ type Props = {
 
 export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
   const key = STORAGE_PREFIX + storageId;
-  const initial =
-    typeof window !== "undefined" && window.localStorage.getItem(key) === "1";
+  const initial = typeof window !== "undefined" && window.localStorage.getItem(key) === "1";
   const [dismissed, setDismissed] = useState(initial);
   const [open, setOpen] = useState(false);
 
@@ -112,8 +107,8 @@ export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
             Play → XP → Level → Reward
           </p>
           <p className="mt-1 text-[12px] leading-snug text-mist">
-            Every session, prayer and host action earns XP. Hit a level and a real
-            discount code unlocks in the store.
+            Every session, prayer and host action earns XP. Hit a level and a real discount code
+            unlocks in the store.
           </p>
         </div>
         <button
@@ -157,9 +152,7 @@ export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
                     >
                       <span className="min-w-0">
                         {r.label}
-                        {r.note && (
-                          <span className="ml-1.5 text-[10px] text-mist">— {r.note}</span>
-                        )}
+                        {r.note && <span className="ml-1.5 text-[10px] text-mist">— {r.note}</span>}
                       </span>
                       <span className="shrink-0 font-semibold tabular-nums text-emerald-glow">
                         {r.xp}
@@ -170,7 +163,6 @@ export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
               </div>
             ))}
           </div>
-
 
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
@@ -210,8 +202,8 @@ export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
               <Sparkles className="h-3 w-3" /> Golden Session
             </p>
             <p className="mt-1 text-[12px] leading-snug text-pearl">
-              Each week one session per city glows ✨. Check in to earn a luxury
-              XP bonus — one shot, one city, one winner.
+              Each week one session per city glows ✨. Check in to earn a luxury XP bonus — one
+              shot, one city, one winner.
             </p>
           </div>
 
@@ -221,9 +213,8 @@ export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
               <Moon className="h-3 w-3" /> Personal Barakah
             </p>
             <p className="mt-1 text-[12px] leading-snug text-pearl">
-              Prayers and Deen grow your Personal Barakah — a private track
-              between you and Allah. Never ranked, never shared. Keep your
-              intention pure.
+              Prayers and Deen grow your Personal Barakah — a private track between you and Allah.
+              Never ranked, never shared. Keep your intention pure.
             </p>
           </div>
 

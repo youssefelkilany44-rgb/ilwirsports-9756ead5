@@ -59,7 +59,6 @@ export type MyRank = {
   next_score: number | null; // score of the rank above (rank-1), null if #1 or unknown
 };
 
-
 export type DeenCounter = {
   weekTotal: number;
   monthTotal: number;
@@ -71,18 +70,12 @@ const LIMIT = 100;
 export const getLeaderboard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (d: {
-      board: BoardType;
-      period: Period;
-      scopeType: ScopeType;
-      scopeValue: string;
-    }) => d,
+    (d: { board: BoardType; period: Period; scopeType: ScopeType; scopeValue: string }) => d,
   )
   .handler(async ({ data, context }): Promise<LeaderboardResult> => {
     const { supabase, userId } = context;
     const { board, period, scopeType, scopeValue } = data;
-    const effectivePeriod =
-      board === "streak" || board === "club" ? "all_time" : period;
+    const effectivePeriod = board === "streak" || board === "club" ? "all_time" : period;
 
     const { data: rows } = await supabase
       .from("leaderboard_entries")
@@ -116,7 +109,9 @@ export const getLeaderboard = createServerFn({ method: "POST" })
     const { data: profs } = userIds.length
       ? await supabase
           .from("profiles")
-          .select("id, display_name, username, avatar_url, is_public, display_tier, is_verified, can_organize")
+          .select(
+            "id, display_name, username, avatar_url, is_public, display_tier, is_verified, can_organize",
+          )
           .in("id", userIds)
       : { data: [] as any[] };
 
@@ -131,10 +126,10 @@ export const getLeaderboard = createServerFn({ method: "POST" })
         rank: r.rank,
         prev_rank: r.prev_rank,
         score: Number(r.score),
-        display_name: visible ? p?.display_name ?? "Player" : "Anonymous Player",
-        username: visible ? p?.username ?? null : null,
-        avatar_url: visible ? p?.avatar_url ?? null : null,
-        display_tier: visible ? p?.display_tier ?? null : null,
+        display_name: visible ? (p?.display_name ?? "Player") : "Anonymous Player",
+        username: visible ? (p?.username ?? null) : null,
+        avatar_url: visible ? (p?.avatar_url ?? null) : null,
+        display_tier: visible ? (p?.display_tier ?? null) : null,
         is_verified: visible ? !!p?.is_verified : false,
         can_organize: visible ? !!p?.can_organize : false,
         is_self: isSelf,
@@ -155,12 +150,7 @@ export const getLeaderboard = createServerFn({ method: "POST" })
 export const getFriendsLeaderboard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (d: {
-      board: BoardType;
-      period: Period;
-      scopeType?: ScopeType;
-      scopeValue?: string;
-    }) => d,
+    (d: { board: BoardType; period: Period; scopeType?: ScopeType; scopeValue?: string }) => d,
   )
   .handler(async ({ data, context }): Promise<LeaderboardResult> => {
     const { supabase, userId } = context;
@@ -209,7 +199,9 @@ export const getFriendsLeaderboard = createServerFn({ method: "POST" })
     const { data: profs } = ids.length
       ? await supabase
           .from("profiles")
-          .select("id, display_name, username, avatar_url, is_public, display_tier, is_verified, can_organize")
+          .select(
+            "id, display_name, username, avatar_url, is_public, display_tier, is_verified, can_organize",
+          )
           .in("id", ids)
       : { data: [] as any[] };
     const pmap = new Map((profs ?? []).map((p: any) => [p.id, p]));
@@ -223,10 +215,10 @@ export const getFriendsLeaderboard = createServerFn({ method: "POST" })
         rank: i + 1,
         prev_rank: null,
         score: Number(r.score),
-        display_name: visible ? p?.display_name ?? "Player" : "Anonymous Player",
-        username: visible ? p?.username ?? null : null,
-        avatar_url: visible ? p?.avatar_url ?? null : null,
-        display_tier: visible ? p?.display_tier ?? null : null,
+        display_name: visible ? (p?.display_name ?? "Player") : "Anonymous Player",
+        username: visible ? (p?.username ?? null) : null,
+        avatar_url: visible ? (p?.avatar_url ?? null) : null,
+        display_tier: visible ? (p?.display_tier ?? null) : null,
         is_verified: visible ? !!p?.is_verified : false,
         can_organize: visible ? !!p?.can_organize : false,
         is_self: isSelf,
@@ -246,24 +238,23 @@ export const getLeaderboardFilterOptions = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<FilterOptions> => {
     const { supabase, userId } = context;
 
-    const [{ data: cityRows }, { data: sportRows }, { data: myProfile }, { data: myPrefs }, { data: myMemberships }] =
-      await Promise.all([
-        supabase
-          .from("leaderboard_entries")
-          .select("scope_value")
-          .eq("scope_type", "city"),
-        supabase.from("sports").select("id, name").order("name"),
-        supabase.from("profiles").select("city").eq("id", userId).maybeSingle(),
-        supabase
-          .from("user_sport_prefs")
-          .select("favorite_sport_ids")
-          .eq("user_id", userId)
-          .maybeSingle(),
-        supabase
-          .from("club_members")
-          .select("club_id, clubs(id, name)")
-          .eq("user_id", userId),
-      ]);
+    const [
+      { data: cityRows },
+      { data: sportRows },
+      { data: myProfile },
+      { data: myPrefs },
+      { data: myMemberships },
+    ] = await Promise.all([
+      supabase.from("leaderboard_entries").select("scope_value").eq("scope_type", "city"),
+      supabase.from("sports").select("id, name").order("name"),
+      supabase.from("profiles").select("city").eq("id", userId).maybeSingle(),
+      supabase
+        .from("user_sport_prefs")
+        .select("favorite_sport_ids")
+        .eq("user_id", userId)
+        .maybeSingle(),
+      supabase.from("club_members").select("club_id, clubs(id, name)").eq("user_id", userId),
+    ]);
 
     const cities = Array.from(
       new Set((cityRows ?? []).map((r: any) => r.scope_value).filter(Boolean)),
@@ -279,8 +270,7 @@ export const getLeaderboardFilterOptions = createServerFn({ method: "GET" })
       sports: (sportRows ?? []).map((s: any) => ({ id: s.id, name: s.name })),
       clubs: myClubs,
       myCity: myProfile?.city ? String(myProfile.city).toLowerCase().trim() : null,
-      myPrimarySport:
-        (myPrefs?.favorite_sport_ids as string[] | null)?.[0] ?? null,
+      myPrimarySport: (myPrefs?.favorite_sport_ids as string[] | null)?.[0] ?? null,
       myClubs,
     };
   });
@@ -318,7 +308,6 @@ export const getMyLeaderboardRanks = createServerFn({ method: "GET" })
     );
     return enriched;
   });
-
 
 export const getDeenCommunityCounter = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -411,9 +400,9 @@ export const getTopMovers = createServerFn({ method: "GET" })
       const visible = p?.is_public ?? true;
       return {
         ...m,
-        display_name: visible ? p?.display_name ?? "Player" : "Anonymous",
-        avatar_url: visible ? p?.avatar_url ?? null : null,
-        display_tier: visible ? p?.display_tier ?? null : null,
+        display_name: visible ? (p?.display_name ?? "Player") : "Anonymous",
+        avatar_url: visible ? (p?.avatar_url ?? null) : null,
+        display_tier: visible ? (p?.display_tier ?? null) : null,
         is_verified: visible ? !!p?.is_verified : false,
       };
     });
@@ -466,9 +455,9 @@ export const getClubXpStandings = createServerFn({ method: "POST" })
           user_id: uid,
           total_xp: total,
           rank: i + 1,
-          display_name: visible ? p?.display_name ?? "Player" : "Anonymous",
-          avatar_url: visible ? p?.avatar_url ?? null : null,
-          display_tier: visible ? p?.display_tier ?? null : null,
+          display_name: visible ? (p?.display_name ?? "Player") : "Anonymous",
+          avatar_url: visible ? (p?.avatar_url ?? null) : null,
+          display_tier: visible ? (p?.display_tier ?? null) : null,
           is_self: isSelf,
         };
       });

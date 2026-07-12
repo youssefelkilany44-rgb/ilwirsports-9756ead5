@@ -9,7 +9,10 @@
  * localStorage key is the persistence contract read on every mount.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { logCompanion, type CompanionTelemetryDetail } from "@/components/ask-ilwir/FloatingAskPill";
+import {
+  logCompanion,
+  type CompanionTelemetryDetail,
+} from "@/components/ask-ilwir/FloatingAskPill";
 
 const PREFS_KEY = "ilwir:ask_pill_prefs_v1";
 

@@ -12,22 +12,23 @@ const OUTCOMES = ["success", "access_denied", "role_check_failed", "redirected"]
  */
 export const recordAdminLoginAttempt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: {
-    outcome: typeof OUTCOMES[number];
-    method: "password" | "google";
-    isStaff: boolean;
-    roles: string[];
-    redirectedTo?: string;
-  }) =>
-    z
-      .object({
-        outcome: z.enum(OUTCOMES),
-        method: z.enum(["password", "google"]),
-        isStaff: z.boolean(),
-        roles: z.array(z.string().max(64)).max(16),
-        redirectedTo: z.string().max(255).optional(),
-      })
-      .parse(d),
+  .inputValidator(
+    (d: {
+      outcome: (typeof OUTCOMES)[number];
+      method: "password" | "google";
+      isStaff: boolean;
+      roles: string[];
+      redirectedTo?: string;
+    }) =>
+      z
+        .object({
+          outcome: z.enum(OUTCOMES),
+          method: z.enum(["password", "google"]),
+          isStaff: z.boolean(),
+          roles: z.array(z.string().max(64)).max(16),
+          redirectedTo: z.string().max(255).optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ data, context }) =>
     withAdminErrorReporting(
@@ -68,30 +69,29 @@ export const listAdminAuditLog = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) =>
-    withAdminErrorReporting(
-      { action: "listAdminAuditLog", args: data },
-      async () => {
-        const { userId } = context as any;
-        const { data: rolesRow } = await supabaseAdmin
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", userId);
-        const roles = (rolesRow ?? []).map((r: any) => r.role);
-        if (!roles.includes("admin")) throw new Error("Admin access required");
+    withAdminErrorReporting({ action: "listAdminAuditLog", args: data }, async () => {
+      const { userId } = context as any;
+      const { data: rolesRow } = await supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId);
+      const roles = (rolesRow ?? []).map((r: any) => r.role);
+      if (!roles.includes("admin")) throw new Error("Admin access required");
 
-        let q = supabaseAdmin
-          .from("admin_audit_log")
-          .select("id, actor_id, actor_email, action, resource_type, resource_id, metadata, created_at")
-          .order("created_at", { ascending: false })
-          .limit(data.limit ?? 200);
-        if (data.action) q = q.eq("action", data.action);
-        if (data.from) q = q.gte("created_at", data.from);
-        if (data.to) q = q.lte("created_at", data.to);
-        const { data: rows, error } = await q;
-        if (error) throw new Error(error.message);
-        return { rows: rows ?? [] };
-      },
-    ),
+      let q = supabaseAdmin
+        .from("admin_audit_log")
+        .select(
+          "id, actor_id, actor_email, action, resource_type, resource_id, metadata, created_at",
+        )
+        .order("created_at", { ascending: false })
+        .limit(data.limit ?? 200);
+      if (data.action) q = q.eq("action", data.action);
+      if (data.from) q = q.gte("created_at", data.from);
+      if (data.to) q = q.lte("created_at", data.to);
+      const { data: rows, error } = await q;
+      if (error) throw new Error(error.message);
+      return { rows: rows ?? [] };
+    }),
   );
 
 /** Debug snapshot for the /admin/debug panel. */

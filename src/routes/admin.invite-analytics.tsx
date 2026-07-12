@@ -99,9 +99,19 @@ function InviteShareAnalyticsPage() {
     const iid = inviteId.trim().toLowerCase();
     return rows.filter((r) => {
       const p = (r.props ?? {}) as Record<string, unknown>;
-      if (sid && String(p.session_id ?? "").toLowerCase().indexOf(sid) === -1)
+      if (
+        sid &&
+        String(p.session_id ?? "")
+          .toLowerCase()
+          .indexOf(sid) === -1
+      )
         return false;
-      if (iid && String(p.invite_id ?? "").toLowerCase().indexOf(iid) === -1)
+      if (
+        iid &&
+        String(p.invite_id ?? "")
+          .toLowerCase()
+          .indexOf(iid) === -1
+      )
         return false;
       if (stage !== "all" && String(p.stage ?? "") !== stage) return false;
       if (method !== "all" && String(p.method ?? "") !== method) return false;
@@ -152,8 +162,7 @@ function InviteShareAnalyticsPage() {
           </p>
           <h1 className="text-2xl font-black">Invite Share Analytics</h1>
           <p className="text-[12px] text-mist">
-            Filter <code>invite_share</code> events by session, invite, stage,
-            and method.
+            Filter <code>invite_share</code> events by session, invite, stage, and method.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -175,13 +184,8 @@ function InviteShareAnalyticsPage() {
 
       <section className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {STAGES.map((s) => (
-          <div
-            key={s}
-            className="rounded-2xl border border-border/70 bg-card/50 p-3"
-          >
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-              {s}
-            </p>
+          <div key={s} className="rounded-2xl border border-border/70 bg-card/50 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{s}</p>
             <p className="text-xl font-black text-pearl">{stats[s]}</p>
           </div>
         ))}
@@ -267,20 +271,13 @@ function InviteShareAnalyticsPage() {
               {filtered.map((r) => {
                 const p = (r.props ?? {}) as Record<string, unknown>;
                 return (
-                  <tr
-                    key={r.id}
-                    className="border-t border-border/40 align-top hover:bg-card/30"
-                  >
+                  <tr key={r.id} className="border-t border-border/40 align-top hover:bg-card/30">
                     <td className="whitespace-nowrap px-3 py-2 text-mist">
                       {new Date(r.created_at).toLocaleString()}
                     </td>
-                    <td className="px-3 py-2 font-bold text-pearl">
-                      {String(p.stage ?? "—")}
-                    </td>
+                    <td className="px-3 py-2 font-bold text-pearl">{String(p.stage ?? "—")}</td>
                     <td className="px-3 py-2">{String(p.method ?? "—")}</td>
-                    <td className="px-3 py-2">
-                      {p.had_image ? "✓" : "—"}
-                    </td>
+                    <td className="px-3 py-2">{p.had_image ? "✓" : "—"}</td>
                     <td className="px-3 py-2 font-mono text-[10px] text-mist">
                       {String(p.session_id ?? "—").slice(0, 12)}
                     </td>
@@ -300,10 +297,7 @@ function InviteShareAnalyticsPage() {
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td
-                    colSpan={8}
-                    className="px-3 py-10 text-center text-[12px] text-mist"
-                  >
+                  <td colSpan={8} className="px-3 py-10 text-center text-[12px] text-mist">
                     No invite_share events match these filters.
                   </td>
                 </tr>

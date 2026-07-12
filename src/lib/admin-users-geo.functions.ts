@@ -33,7 +33,15 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     const d7 = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
     const d30 = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-    const [profilesRes, sportsRes, prefsRes, presenceRes, classRes, profilesCountRes, realCountRes] = await Promise.all([
+    const [
+      profilesRes,
+      sportsRes,
+      prefsRes,
+      presenceRes,
+      classRes,
+      profilesCountRes,
+      realCountRes,
+    ] = await Promise.all([
       supabaseAdmin.from("profiles").select("id, city, created_at").limit(50000),
       supabaseAdmin.from("sports").select("id, name"),
       supabaseAdmin.from("user_sport_prefs").select("user_id, favorite_sport_ids").limit(50000),
@@ -51,7 +59,6 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     ]);
     const totalProfilesCount = profilesCountRes.count ?? 0;
     const totalRealCount = realCountRes.count ?? 0;
-
 
     const rawProfiles = profilesRes.data ?? [];
     // Default metric scope: `real` only. Internal/test/needs_classification and
@@ -75,9 +82,7 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
       if (ids.length) userTopSport.set(p.user_id, sportsById.get(ids[0]) ?? "—");
     }
     // Kept "activeIds" name for local reuse below (7d bucket).
-    const activeIds = new Set<string>(
-      (presenceRes.data ?? []).map((r: any) => r.user_id),
-    );
+    const activeIds = new Set<string>((presenceRes.data ?? []).map((r: any) => r.user_id));
     const onlineNowIds = new Set<string>(
       (presenceRes.data ?? [])
         .filter((r: any) => r.last_seen_at && r.last_seen_at >= online)
@@ -138,8 +143,7 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     }
 
     const cities = Array.from(buckets.values()).map((b) => {
-      const topSport =
-        Object.entries(b.sportTally).sort((a, z) => z[1] - a[1])[0]?.[0] ?? "—";
+      const topSport = Object.entries(b.sportTally).sort((a, z) => z[1] - a[1])[0]?.[0] ?? "—";
       return {
         city: b.city,
         country: b.country,

@@ -2,7 +2,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), message: vi.fn(), success: vi.fn() } }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) } } }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+  },
+}));
 
 import { openWhatsAppShare, whatsappNativeUrl } from "@/lib/external-open";
 
@@ -30,12 +38,15 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
       return {} as Window;
     }) as unknown as typeof window.open;
 
-    const trapTop = new Proxy({ href: "" }, {
-      set(_t, prop) {
-        if (prop === "href") topHrefAssigned = true;
-        return true;
+    const trapTop = new Proxy(
+      { href: "" },
+      {
+        set(_t, prop) {
+          if (prop === "href") topHrefAssigned = true;
+          return true;
+        },
       },
-    });
+    );
     Object.defineProperty(window, "top", {
       configurable: true,
       get: () => ({ location: trapTop }) as unknown as Window,
@@ -45,7 +56,9 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
     Object.defineProperty(window.location, "href", {
       configurable: true,
       get: () => origHref,
-      set: () => { selfHrefAssigned = true; },
+      set: () => {
+        selfHrefAssigned = true;
+      },
     });
 
     const origCreate = document.createElement.bind(document);
@@ -53,7 +66,10 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
       const el = origCreate(tag) as HTMLAnchorElement;
       if (tag === "a") {
         const realClick = el.click.bind(el);
-        el.click = () => { anchorHrefs.push(el.href); realClick(); };
+        el.click = () => {
+          anchorHrefs.push(el.href);
+          realClick();
+        };
       }
       return el;
     });
@@ -67,7 +83,9 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
     Object.defineProperty(window, "top", { configurable: true, get: () => window });
 
     const result = openWhatsAppShare("hello brothers", {
-      platform: "desktop", context: "send_to_brotherhood", detectSchemeDenial: false,
+      platform: "desktop",
+      context: "send_to_brotherhood",
+      detectSchemeDenial: false,
     });
 
     expect(result.ok).toBe(true);
@@ -88,7 +106,9 @@ describe("Send to brotherhood — never embeds WhatsApp inside the app", () => {
       selfHrefAssigned = false;
 
       openWhatsAppShare("yo akhi", {
-        platform, context: "send_to_brotherhood", detectSchemeDenial: false,
+        platform,
+        context: "send_to_brotherhood",
+        detectSchemeDenial: false,
       });
 
       expect(anchorHrefs.length).toBeGreaterThan(0);

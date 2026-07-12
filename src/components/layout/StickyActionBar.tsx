@@ -51,9 +51,7 @@ export const StickyActionBar = React.forwardRef<HTMLDivElement, StickyActionBarP
               "linear-gradient(90deg, transparent, color-mix(in oklab, var(--emerald-glow) 55%, transparent), transparent)",
           }}
         />
-        <div className={cn("mx-auto flex max-w-2xl gap-2.5", innerClassName)}>
-          {children}
-        </div>
+        <div className={cn("mx-auto flex max-w-2xl gap-2.5", innerClassName)}>{children}</div>
       </div>
     );
   },

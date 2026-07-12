@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { requireCronAuth, getCronSecret } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-
 /**
  * pg_cron-callable hook. Promotes any campaign whose scheduled_at <= now()
  * from 'scheduled' to 'queued', then pings the dispatcher.

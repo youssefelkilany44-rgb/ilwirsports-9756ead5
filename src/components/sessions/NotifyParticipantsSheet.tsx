@@ -14,15 +14,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Send, ChevronRight, Loader2, CheckCircle2, XCircle, Clock } from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
-import {
-  HOST_TEMPLATES,
-  interpolateTemplate,
-  type HostTemplate,
-} from "@/lib/host-templates";
-import {
-  sendHostTemplate,
-  getSessionPushDelivery,
-} from "@/lib/host-templates.functions";
+import { HOST_TEMPLATES, interpolateTemplate, type HostTemplate } from "@/lib/host-templates";
+import { sendHostTemplate, getSessionPushDelivery } from "@/lib/host-templates.functions";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 
 const CATEGORY_LABEL: Record<HostTemplate["category"], string> = {
@@ -40,12 +33,7 @@ type Props = {
   sessionTitle: string;
 };
 
-export function NotifyParticipantsSheet({
-  open,
-  onClose,
-  sessionId,
-  sessionTitle,
-}: Props) {
+export function NotifyParticipantsSheet({ open, onClose, sessionId, sessionTitle }: Props) {
   const [picked, setPicked] = useState<HostTemplate | null>(null);
   const [vars, setVars] = useState<Record<string, string>>({});
   const [batch, setBatch] = useState<{ key: string; enqueued: number; label: string } | null>(null);
@@ -63,14 +51,11 @@ export function NotifyParticipantsSheet({
     return Array.from(out.entries());
   }, []);
 
-  const preview = picked
-    ? interpolateTemplate(picked, sessionTitle, vars)
-    : null;
+  const preview = picked ? interpolateTemplate(picked, sessionTitle, vars) : null;
 
   const delivery = useQuery({
     queryKey: ["session-push-delivery", sessionId, batch?.key],
-    queryFn: () =>
-      deliveryFn({ data: { session_id: sessionId, batch_key: batch!.key } }),
+    queryFn: () => deliveryFn({ data: { session_id: sessionId, batch_key: batch!.key } }),
     enabled: !!batch,
   });
 
@@ -78,24 +63,21 @@ export function NotifyParticipantsSheet({
   // for this session triggers a refetch of the active batch panel.
   useEffect(() => {
     if (!batch) return;
-    const cleanup = createSafeChannel(
-      `push-delivery:${batch.key}`,
-      (ch) => {
-        ch.on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "notification_deliveries",
-            filter: `dedup_key=eq.${batch.key}`,
-          },
-          () =>
-            qc.invalidateQueries({
-              queryKey: ["session-push-delivery", sessionId, batch.key],
-            }),
-        );
-      },
-    );
+    const cleanup = createSafeChannel(`push-delivery:${batch.key}`, (ch) => {
+      ch.on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "notification_deliveries",
+          filter: `dedup_key=eq.${batch.key}`,
+        },
+        () =>
+          qc.invalidateQueries({
+            queryKey: ["session-push-delivery", sessionId, batch.key],
+          }),
+      );
+    });
     return cleanup;
   }, [batch, sessionId, qc]);
 
@@ -151,7 +133,11 @@ export function NotifyParticipantsSheet({
     <PremiumSheet
       open={open}
       onClose={close}
-      eyebrow={<><Send className="h-3 w-3" /> Host pushes</>}
+      eyebrow={
+        <>
+          <Send className="h-3 w-3" /> Host pushes
+        </>
+      }
       title={batch ? "Delivery status" : picked ? "Preview & send" : "Notify participants"}
       tone="gold"
     >
@@ -178,7 +164,7 @@ export function NotifyParticipantsSheet({
               </div>
             </div>
             <p className="mt-3 text-[11px] text-mist">
-              {(delivery.data?.total ?? 0)} of {batch.enqueued} accounted for · live via Realtime
+              {delivery.data?.total ?? 0} of {batch.enqueued} accounted for · live via Realtime
             </p>
           </div>
           <PremiumButton variant="gold" className="w-full" onClick={close}>
@@ -209,9 +195,7 @@ export function NotifyParticipantsSheet({
                       <span className="block truncate text-sm font-semibold text-pearl">
                         {t.label}
                       </span>
-                      <span className="block truncate text-[11px] text-mist">
-                        {t.body}
-                      </span>
+                      <span className="block truncate text-[11px] text-mist">{t.body}</span>
                     </span>
                     <ChevronRight className="h-4 w-4 text-mist transition group-hover:text-gold" />
                   </button>
@@ -242,9 +226,7 @@ export function NotifyParticipantsSheet({
                   <input
                     autoFocus
                     value={vars[v] ?? ""}
-                    onChange={(e) =>
-                      setVars((prev) => ({ ...prev, [v]: e.target.value }))
-                    }
+                    onChange={(e) => setVars((prev) => ({ ...prev, [v]: e.target.value }))}
                     maxLength={120}
                     placeholder={`Enter ${v}…`}
                     className="w-full rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-pearl outline-none focus:border-[var(--border-active-gold)]"
@@ -255,9 +237,7 @@ export function NotifyParticipantsSheet({
           )}
 
           <div className="rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4">
-            <p className="font-display text-sm font-bold text-pearl">
-              {preview?.title}
-            </p>
+            <p className="font-display text-sm font-bold text-pearl">{preview?.title}</p>
             <p className="mt-1 text-xs text-mist">{preview?.body}</p>
           </div>
 

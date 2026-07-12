@@ -15,10 +15,7 @@ export const Route = createFileRoute("/admin/permission-denied-analytics")({
   }),
   beforeLoad: async ({ location }) => {
     try {
-      await requireAdminSession(
-        "admin.permission-denied-analytics",
-        location.pathname,
-      );
+      await requireAdminSession("admin.permission-denied-analytics", location.pathname);
     } catch (e) {
       throw e instanceof Response || (e as any)?.isRedirect
         ? e
@@ -64,16 +61,16 @@ function AdminPermissionDeniedAnalyticsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <label className="text-[11px] uppercase tracking-[0.18em] text-mist">
-            Window
-          </label>
+          <label className="text-[11px] uppercase tracking-[0.18em] text-mist">Window</label>
           <select
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
             className="h-9 rounded-md border border-border bg-card/60 px-3 text-sm text-pearl"
           >
             {[1, 7, 14, 30, 90].map((d) => (
-              <option key={d} value={d}>{d}d</option>
+              <option key={d} value={d}>
+                {d}d
+              </option>
             ))}
           </select>
           <button

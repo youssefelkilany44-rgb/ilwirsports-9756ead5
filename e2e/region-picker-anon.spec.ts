@@ -32,17 +32,24 @@ test.describe("Region picker — anon", () => {
     const sheet = await openRegionPicker(page);
 
     // Either popular ecosystems OR the full list must be visible.
-    const populated = sheet.getByRole("button", { name: /Malaysia|Singapore|Indonesia|United Kingdom|United States/i }).first();
+    const populated = sheet
+      .getByRole("button", { name: /Malaysia|Singapore|Indonesia|United Kingdom|United States/i })
+      .first();
     await expect(populated).toBeVisible({ timeout: 10_000 });
 
     // Must NOT show the empty state on first open.
     await expect(sheet.getByText(/no matches/i)).toHaveCount(0);
   });
 
-  test("selecting Malaysia updates currency + venue recommendations without typing", async ({ page }) => {
+  test("selecting Malaysia updates currency + venue recommendations without typing", async ({
+    page,
+  }) => {
     const sheet = await openRegionPicker(page);
 
-    await sheet.getByRole("button", { name: /Malaysia/i }).first().click();
+    await sheet
+      .getByRole("button", { name: /Malaysia/i })
+      .first()
+      .click();
 
     // Sheet closes and currency/sports defaults propagate. Look for MYR
     // somewhere in the UI (header chip, region badge, price hints).
@@ -54,15 +61,17 @@ test.describe("Region picker — anon", () => {
       // Anon users can still verify the picker renders MYR-aware copy elsewhere.
       return;
     }
-    const venueTrigger = page.getByRole("button", { name: /pick a .* venue|pick a venue/i }).first();
+    const venueTrigger = page
+      .getByRole("button", { name: /pick a .* venue|pick a venue/i })
+      .first();
     if (await venueTrigger.count()) {
       await venueTrigger.click();
       const v = page.locator('[role="dialog"]').last();
       await expect(v).toBeVisible();
       // Curated buckets render WITHOUT typing — proves geo-curated chain is wired.
-      await expect(
-        v.getByText(/nearby|featured|popular|host favourites/i).first(),
-      ).toBeVisible({ timeout: 15_000 });
+      await expect(v.getByText(/nearby|featured|popular|host favourites/i).first()).toBeVisible({
+        timeout: 15_000,
+      });
     }
   });
 });

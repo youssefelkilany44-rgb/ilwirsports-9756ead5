@@ -45,7 +45,6 @@ export function ProductSpinViewer({ frames, alt, className }: Props) {
   // Static-premium policy (ILWIR memory: no ambient/infinite animations).
   // Spin only on user drag/touch; idle = first frame.
 
-
   const onDown = (clientX: number) => {
     setInteracting(true);
     dragRef.current = { x: clientX, startIdx: idx };
@@ -103,7 +102,6 @@ export function ProductSpinViewer({ frames, alt, className }: Props) {
           Drag to spin · 360°
         </div>
       )}
-
     </div>
   );
 }

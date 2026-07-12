@@ -126,10 +126,7 @@ d("QR free-waitlist timing overlap (DB-backed)", () => {
   it("only joined/attended ticks ever unlock; every other status stays locked", () => {
     for (const s of snaps) {
       const allowed = s.status === "joined" || s.status === "attended";
-      expect(
-        s.unlocked,
-        `tick=${s.tick} status=${s.status} unlocked=${s.unlocked}`,
-      ).toBe(allowed);
+      expect(s.unlocked, `tick=${s.tick} status=${s.status} unlocked=${s.unlocked}`).toBe(allowed);
     }
   });
 });

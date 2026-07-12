@@ -7,7 +7,19 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, MessageCircle, CheckCircle2, AlertTriangle, Trophy, MapPin, Clock, ChevronLeft, Plus, Minus, ShieldCheck } from "lucide-react";
+import {
+  Loader2,
+  MessageCircle,
+  CheckCircle2,
+  AlertTriangle,
+  Trophy,
+  MapPin,
+  Clock,
+  ChevronLeft,
+  Plus,
+  Minus,
+  ShieldCheck,
+} from "lucide-react";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
@@ -24,7 +36,6 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { brandedUrl } from "@/lib/routes";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
 
-
 export const Route = createFileRoute("/flexmatch/$leagueId/$matchId")({
   head: () => ({ meta: [{ title: "Match — ILWIR" }] }),
   component: FlexMatchDetail,
@@ -36,7 +47,11 @@ type Participant = {
   side: Side;
   isPartner: boolean;
   rating: number;
-  profile: { display_name: string | null; avatar_url: string | null; display_tier: string | null } | null;
+  profile: {
+    display_name: string | null;
+    avatar_url: string | null;
+    display_tier: string | null;
+  } | null;
 };
 
 function FlexMatchDetail() {
@@ -61,7 +76,9 @@ function FlexMatchDetail() {
           .maybeSingle(),
         supabase
           .from("flex_match_results")
-          .select("id, status, winner_side, sets, reported_by, confirmed_by, dispute_note, counter_sets, counter_winner_side, reported_at, confirmed_at")
+          .select(
+            "id, status, winner_side, sets, reported_by, confirmed_by, dispute_note, counter_sets, counter_winner_side, reported_at, confirmed_at",
+          )
           .eq("match_id", matchId)
           .maybeSingle(),
         supabase
@@ -87,7 +104,9 @@ function FlexMatchDetail() {
             .in("id", ids)
         : { data: [] as any[] };
       const pm: Record<string, any> = {};
-      (profs ?? []).forEach((p: any) => { pm[p.id] = p; });
+      (profs ?? []).forEach((p: any) => {
+        pm[p.id] = p;
+      });
 
       const participants: Participant[] = sides.map((s) => ({
         user_id: s.rec.user_id,
@@ -117,15 +136,25 @@ function FlexMatchDetail() {
     if (!matchId) return;
     const ch = supabase
       .channel(`flex-match-detail:${matchId}`)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "flex_matches", filter: `id=eq.${matchId}` }, () => {
-        refetch();
-      })
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "flex_matches", filter: `id=eq.${matchId}` },
+        () => {
+          refetch();
+        },
+      )
       .subscribe();
-    return () => { supabase.removeChannel(ch); };
+    return () => {
+      supabase.removeChannel(ch);
+    };
   }, [matchId, refetch]);
 
   if (isLoading) {
-    return <div className="min-h-screen grid place-items-center"><Loader2 className="size-5 animate-spin" /></div>;
+    return (
+      <div className="min-h-screen grid place-items-center">
+        <Loader2 className="size-5 animate-spin" />
+      </div>
+    );
   }
   if (!data) {
     return <div className="p-8 text-center text-muted-foreground">Match not found.</div>;
@@ -137,10 +166,17 @@ function FlexMatchDetail() {
   const opponentSide: Side | null = mySide ? (mySide === "a" ? "b" : "a") : null;
   const opponents = participants.filter((p) => p.side !== mySide);
   const isParticipant = !!mySide;
-  const attended = match.status === "attended" || match.status === "reported" || match.status === "confirmed" || match.status === "auto_confirmed";
+  const attended =
+    match.status === "attended" ||
+    match.status === "reported" ||
+    match.status === "confirmed" ||
+    match.status === "auto_confirmed";
   const opponentMain = opponents.find((p) => !p.isPartner) ?? opponents[0];
 
-  const refresh = () => { refetch(); qc.invalidateQueries({ queryKey: ["flex-match-detail", matchId] }); };
+  const refresh = () => {
+    refetch();
+    qc.invalidateQueries({ queryKey: ["flex-match-detail", matchId] });
+  };
 
   return (
     <div className="min-h-screen bg-[#06090a] pb-[calc(var(--bottom-nav-h)+1.25rem)]">
@@ -152,8 +188,10 @@ function FlexMatchDetail() {
 
       {/* Opponent header */}
       <div className="px-4 mt-4">
-        <PremiumCard tone={opponentMain?.profile?.display_tier === "elite" ? "elite" : "default"} className="p-4 flex items-center gap-3">
-
+        <PremiumCard
+          tone={opponentMain?.profile?.display_tier === "elite" ? "elite" : "default"}
+          className="p-4 flex items-center gap-3"
+        >
           {opponentMain ? (
             <>
               <AvatarTier
@@ -164,7 +202,9 @@ function FlexMatchDetail() {
                 size={44}
               />
               <div className="flex-1 min-w-0">
-                <div className="font-semibold truncate">{opponentMain.profile?.display_name ?? "Opponent"}</div>
+                <div className="font-semibold truncate">
+                  {opponentMain.profile?.display_name ?? "Opponent"}
+                </div>
                 <div className="text-[11px] text-muted-foreground">
                   Rating {Math.round(opponentMain.rating)} · {match.deuce_format}
                 </div>
@@ -183,16 +223,29 @@ function FlexMatchDetail() {
         </PremiumCard>
       </div>
 
-
       {/* Meta */}
       <div className="px-4 mt-3 grid grid-cols-2 gap-2">
-        <Meta icon={Clock} label="Scheduled" value={match.scheduled_at ? new Date(match.scheduled_at).toLocaleString() : "Coordinate in chat"} />
+        <Meta
+          icon={Clock}
+          label="Scheduled"
+          value={
+            match.scheduled_at
+              ? new Date(match.scheduled_at).toLocaleString()
+              : "Coordinate in chat"
+          }
+        />
         <Meta
           icon={MapPin}
           label="Venue / Session"
           value={
             match.session_id ? (
-              <Link to="/sessions/$sessionId" params={{ sessionId: match.session_id }} className="text-primary">Open session</Link>
+              <Link
+                to="/sessions/$sessionId"
+                params={{ sessionId: match.session_id }}
+                className="text-primary"
+              >
+                Open session
+              </Link>
             ) : (
               "TBD"
             )
@@ -201,7 +254,10 @@ function FlexMatchDetail() {
       </div>
 
       {/* Attendance */}
-      <SectionCard title="Attendance" subtitle="Both sides must mark attended before scores can be reported.">
+      <SectionCard
+        title="Attendance"
+        subtitle="Both sides must mark attended before scores can be reported."
+      >
         <div className="space-y-1.5">
           {participants.map((p) => {
             const here = attendanceSet.has(p.user_id);
@@ -218,7 +274,11 @@ function FlexMatchDetail() {
                 />
                 <span className="text-sm flex-1 truncate">
                   {p.profile?.display_name ?? "Player"}
-                  {isMe && <span className="ml-1.5 text-[10px] uppercase tracking-wider text-emerald-glow">You</span>}
+                  {isMe && (
+                    <span className="ml-1.5 text-[10px] uppercase tracking-wider text-emerald-glow">
+                      You
+                    </span>
+                  )}
                 </span>
                 {here ? (
                   <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-emerald-glow font-semibold">
@@ -227,7 +287,9 @@ function FlexMatchDetail() {
                 ) : isMe ? (
                   <MarkAttendedButton matchId={matchId} userId={p.user_id} onDone={refresh} />
                 ) : (
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Waiting</span>
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Waiting
+                  </span>
                 )}
               </div>
             );
@@ -247,8 +309,14 @@ function FlexMatchDetail() {
           expiresAt={match.qr_token_expires_at ?? null}
           aScannedAt={match.side_a_scanned_at}
           bScannedAt={match.side_b_scanned_at}
-          aName={participants.find((p) => p.side === "a" && !p.isPartner)?.profile?.display_name ?? "Side A"}
-          bName={participants.find((p) => p.side === "b" && !p.isPartner)?.profile?.display_name ?? "Side B"}
+          aName={
+            participants.find((p) => p.side === "a" && !p.isPartner)?.profile?.display_name ??
+            "Side A"
+          }
+          bName={
+            participants.find((p) => p.side === "b" && !p.isPartner)?.profile?.display_name ??
+            "Side B"
+          }
         />
       )}
 
@@ -263,8 +331,6 @@ function FlexMatchDetail() {
           </Link>
         </div>
       )}
-
-
 
       {/* Score / Result */}
       {result ? (
@@ -304,7 +370,15 @@ function Meta({ icon: Icon, label, value }: { icon: any; label: string; value: R
   );
 }
 
-function SectionCard({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+function SectionCard({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="px-4 mt-4">
       <PremiumCard className="p-4">
@@ -316,8 +390,15 @@ function SectionCard({ title, subtitle, children }: { title: string; subtitle?: 
   );
 }
 
-
-function MarkAttendedButton({ matchId, userId, onDone }: { matchId: string; userId: string; onDone: () => void }) {
+function MarkAttendedButton({
+  matchId,
+  userId,
+  onDone,
+}: {
+  matchId: string;
+  userId: string;
+  onDone: () => void;
+}) {
   const fn = useServerFn(recordMatchAttendance);
   const [busy, setBusy] = useState(false);
   return (
@@ -330,12 +411,15 @@ function MarkAttendedButton({ matchId, userId, onDone }: { matchId: string; user
           onDone();
         } catch (e: any) {
           toast.error("Couldn't mark attendance", { description: e?.message });
-        } finally { setBusy(false); }
+        } finally {
+          setBusy(false);
+        }
       }}
       disabled={busy}
       className="inline-flex items-center gap-1 rounded-full bg-primary text-primary-foreground px-3 py-1 text-[11px] font-semibold disabled:opacity-50"
     >
-      {busy ? <Loader2 className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />} I'm here
+      {busy ? <Loader2 className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />} I'm
+      here
     </button>
   );
 }
@@ -346,8 +430,12 @@ function ReportScoreCard({ matchId, onDone }: { matchId: string; onDone: () => v
   const [busy, setBusy] = useState(false);
 
   const winnerSide = useMemo<Side | null>(() => {
-    let aSets = 0, bSets = 0;
-    sets.forEach((s) => { if (s.a > s.b) aSets++; else if (s.b > s.a) bSets++; });
+    let aSets = 0,
+      bSets = 0;
+    sets.forEach((s) => {
+      if (s.a > s.b) aSets++;
+      else if (s.b > s.a) bSets++;
+    });
     if (aSets === bSets) return null;
     return aSets > bSets ? "a" : "b";
   }, [sets]);
@@ -363,16 +451,23 @@ function ReportScoreCard({ matchId, onDone }: { matchId: string; onDone: () => v
     }
     setBusy(true);
     try {
-      await fn({ data: { match_id: matchId, winner_side: winnerSide, sets, match_format: "best_of_3_sets" } });
+      await fn({
+        data: { match_id: matchId, winner_side: winnerSide, sets, match_format: "best_of_3_sets" },
+      });
       toast.success("Score reported", { description: "Your opponent will confirm or dispute." });
       onDone();
     } catch (e: any) {
       toast.error("Couldn't submit", { description: e?.message });
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <SectionCard title="Submit result" subtitle="Enter the games won per set. Your opponent confirms after.">
+    <SectionCard
+      title="Submit result"
+      subtitle="Enter the games won per set. Your opponent confirms after."
+    >
       <div className="space-y-2">
         {sets.map((s, i) => (
           <div key={i} className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2">
@@ -384,14 +479,18 @@ function ReportScoreCard({ matchId, onDone }: { matchId: string; onDone: () => v
         ))}
         <div className="flex gap-2">
           {sets.length < 5 && (
-            <button onClick={() => setSets([...sets, { a: 0, b: 0 }])}
-              className="text-[11px] rounded-full border border-border px-3 py-1 text-muted-foreground">
+            <button
+              onClick={() => setSets([...sets, { a: 0, b: 0 }])}
+              className="text-[11px] rounded-full border border-border px-3 py-1 text-muted-foreground"
+            >
               + Set
             </button>
           )}
           {sets.length > 1 && (
-            <button onClick={() => setSets(sets.slice(0, -1))}
-              className="text-[11px] rounded-full border border-border px-3 py-1 text-muted-foreground">
+            <button
+              onClick={() => setSets(sets.slice(0, -1))}
+              className="text-[11px] rounded-full border border-border px-3 py-1 text-muted-foreground"
+            >
               − Set
             </button>
           )}
@@ -409,16 +508,30 @@ function ReportScoreCard({ matchId, onDone }: { matchId: string; onDone: () => v
   );
 }
 
-function SetStepper({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+function SetStepper({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+}) {
   return (
     <div className="inline-flex items-center gap-1">
-      <button onClick={() => onChange(value - 1)} aria-label={`Decrease ${label}`}
-        className="rounded-md border border-border w-7 h-7 grid place-items-center text-muted-foreground">
+      <button
+        onClick={() => onChange(value - 1)}
+        aria-label={`Decrease ${label}`}
+        className="rounded-md border border-border w-7 h-7 grid place-items-center text-muted-foreground"
+      >
         <Minus className="size-3" />
       </button>
       <div className="w-8 text-center text-sm font-semibold tabular-nums">{value}</div>
-      <button onClick={() => onChange(value + 1)} aria-label={`Increase ${label}`}
-        className="rounded-md border border-border w-7 h-7 grid place-items-center text-muted-foreground">
+      <button
+        onClick={() => onChange(value + 1)}
+        aria-label={`Increase ${label}`}
+        className="rounded-md border border-border w-7 h-7 grid place-items-center text-muted-foreground"
+      >
         <Plus className="size-3" />
       </button>
     </div>
@@ -426,9 +539,17 @@ function SetStepper({ label, value, onChange }: { label: string; value: number; 
 }
 
 function ResultCard({
-  result, participants, mySide, matchId, onDone,
+  result,
+  participants,
+  mySide,
+  matchId,
+  onDone,
 }: {
-  result: any; participants: Participant[]; mySide: Side | null; matchId: string; onDone: () => void;
+  result: any;
+  participants: Participant[];
+  mySide: Side | null;
+  matchId: string;
+  onDone: () => void;
 }) {
   const confirmFn = useServerFn(confirmFlexResult);
   const disputeFn = useServerFn(disputeFlexResult);
@@ -440,19 +561,43 @@ function ResultCard({
 
   const status = result.status as string;
   const statusLabel: Record<string, { label: string; tone: string }> = {
-    pending_confirm: { label: "Awaiting confirm", tone: "border-amber-400/40 text-amber-200 bg-amber-500/10" },
-    confirmed:       { label: "Confirmed",        tone: "border-emerald-glow/40 text-emerald-glow bg-emerald-glow/10" },
-    auto_confirmed:  { label: "Auto-confirmed",   tone: "border-emerald-glow/40 text-emerald-glow bg-emerald-glow/10" },
-    disputed:        { label: "Disputed — organizer",  tone: "border-red-400/40 text-red-300 bg-red-500/10" },
-    organizer_resolved: { label: "Organizer resolved", tone: "border-emerald-glow/40 text-emerald-glow bg-emerald-glow/10" },
+    pending_confirm: {
+      label: "Awaiting confirm",
+      tone: "border-amber-400/40 text-amber-200 bg-amber-500/10",
+    },
+    confirmed: {
+      label: "Confirmed",
+      tone: "border-emerald-glow/40 text-emerald-glow bg-emerald-glow/10",
+    },
+    auto_confirmed: {
+      label: "Auto-confirmed",
+      tone: "border-emerald-glow/40 text-emerald-glow bg-emerald-glow/10",
+    },
+    disputed: {
+      label: "Disputed — organizer",
+      tone: "border-red-400/40 text-red-300 bg-red-500/10",
+    },
+    organizer_resolved: {
+      label: "Organizer resolved",
+      tone: "border-emerald-glow/40 text-emerald-glow bg-emerald-glow/10",
+    },
   };
-  const meta = statusLabel[status] ?? { label: status, tone: "border-border text-muted-foreground" };
+  const meta = statusLabel[status] ?? {
+    label: status,
+    tone: "border-border text-muted-foreground",
+  };
 
   return (
     <SectionCard title="Result">
       <div className="flex items-center justify-between">
-        <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border ${meta.tone}`}>{meta.label}</span>
-        <span className="text-[11px] text-muted-foreground">Winner: side {String(result.winner_side ?? "").toUpperCase()}</span>
+        <span
+          className={`text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border ${meta.tone}`}
+        >
+          {meta.label}
+        </span>
+        <span className="text-[11px] text-muted-foreground">
+          Winner: side {String(result.winner_side ?? "").toUpperCase()}
+        </span>
       </div>
       <div className="mt-3 grid grid-cols-[auto_1fr] gap-y-1 gap-x-3 text-sm">
         {sets.map((s, i) => (
@@ -463,7 +608,8 @@ function ResultCard({
       {iAmReceiver && (
         <div className="mt-4 space-y-2 border-t border-border/60 pt-3">
           <div className="text-[11px] text-muted-foreground">
-            Your opponent reported this score. Confirm if correct, or dispute and add a note for the organizer.
+            Your opponent reported this score. Confirm if correct, or dispute and add a note for the
+            organizer.
           </div>
           <textarea
             placeholder="Optional dispute note (only used if you dispute)"
@@ -477,25 +623,47 @@ function ResultCard({
               disabled={!!busy}
               onClick={async () => {
                 setBusy("confirm");
-                try { await confirmFn({ data: { match_id: matchId } }); toast.success("Confirmed"); onDone(); }
-                catch (e: any) { toast.error(e?.message ?? "Failed"); }
-                finally { setBusy(null); }
+                try {
+                  await confirmFn({ data: { match_id: matchId } });
+                  toast.success("Confirmed");
+                  onDone();
+                } catch (e: any) {
+                  toast.error(e?.message ?? "Failed");
+                } finally {
+                  setBusy(null);
+                }
               }}
               className="rounded-full bg-primary text-primary-foreground py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
-              {busy === "confirm" ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />} Confirm
+              {busy === "confirm" ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <CheckCircle2 className="size-3.5" />
+              )}{" "}
+              Confirm
             </button>
             <button
               disabled={!!busy || note.trim().length < 2}
               onClick={async () => {
                 setBusy("dispute");
-                try { await disputeFn({ data: { match_id: matchId, note: note.trim() } }); toast.success("Dispute filed"); onDone(); }
-                catch (e: any) { toast.error(e?.message ?? "Failed"); }
-                finally { setBusy(null); }
+                try {
+                  await disputeFn({ data: { match_id: matchId, note: note.trim() } });
+                  toast.success("Dispute filed");
+                  onDone();
+                } catch (e: any) {
+                  toast.error(e?.message ?? "Failed");
+                } finally {
+                  setBusy(null);
+                }
               }}
               className="rounded-full border border-red-400/40 text-red-300 py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
-              {busy === "dispute" ? <Loader2 className="size-3.5 animate-spin" /> : <AlertTriangle className="size-3.5" />} Dispute
+              {busy === "dispute" ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <AlertTriangle className="size-3.5" />
+              )}{" "}
+              Dispute
             </button>
           </div>
         </div>
@@ -515,16 +683,29 @@ function RowSet({ label, a, b }: { label: string; a: number; b: number }) {
   return (
     <>
       <span className="text-[11px] text-muted-foreground self-center">{label}</span>
-      <span className="tabular-nums font-semibold">{a} <span className="text-muted-foreground mx-1">—</span> {b}</span>
+      <span className="tabular-nums font-semibold">
+        {a} <span className="text-muted-foreground mx-1">—</span> {b}
+      </span>
     </>
   );
 }
 
-function QrTrustGate({ matchId, qrToken, expiresAt, aScannedAt, bScannedAt, aName, bName }: {
-  matchId: string; qrToken: string;
+function QrTrustGate({
+  matchId,
+  qrToken,
+  expiresAt,
+  aScannedAt,
+  bScannedAt,
+  aName,
+  bName,
+}: {
+  matchId: string;
+  qrToken: string;
   expiresAt: string | null;
-  aScannedAt: string | null; bScannedAt: string | null;
-  aName: string; bName: string;
+  aScannedAt: string | null;
+  bScannedAt: string | null;
+  aName: string;
+  bName: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const url = brandedUrl(`/match/${matchId}/verify?token=${qrToken}`);
@@ -534,7 +715,11 @@ function QrTrustGate({ matchId, qrToken, expiresAt, aScannedAt, bScannedAt, aNam
   const hoursLeft = expMs ? Math.max(0, Math.round((expMs - Date.now()) / 3_600_000)) : null;
   useEffect(() => {
     if (canvasRef.current && !expired) {
-      QRCode.toCanvas(canvasRef.current, url, { width: 176, margin: 1, color: { dark: "#0a0a0a", light: "#ffffff" } }).catch(() => {});
+      QRCode.toCanvas(canvasRef.current, url, {
+        width: 176,
+        margin: 1,
+        color: { dark: "#0a0a0a", light: "#ffffff" },
+      }).catch(() => {});
     }
   }, [url, expired]);
   return (
@@ -547,7 +732,9 @@ function QrTrustGate({ matchId, qrToken, expiresAt, aScannedAt, bScannedAt, aNam
           <ShieldCheck className="h-5 w-5 text-emerald-glow" aria-hidden="true" />
         </div>
         <div className="flex-1">
-          <p id="qr-trust-gate-title" className="font-display text-sm font-bold text-pearl">QR Trust Gate</p>
+          <p id="qr-trust-gate-title" className="font-display text-sm font-bold text-pearl">
+            QR Trust Gate
+          </p>
           <p className="text-[11px] text-mist/70">
             {expired
               ? "QR expired — re-accept the match to issue a new one"
@@ -563,12 +750,24 @@ function QrTrustGate({ matchId, qrToken, expiresAt, aScannedAt, bScannedAt, aNam
         )}
       </div>
       <div className="mb-4 grid grid-cols-2 gap-2">
-        <div className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold transition-colors ${aScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50 motion-safe:animate-pulse motion-reduce:animate-none"}`}>
-          {aScannedAt ? <CheckCircle2 className="h-3.5 w-3.5" /> : <div className="h-2 w-2 rounded-full border border-mist/40" />}
+        <div
+          className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold transition-colors ${aScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50 motion-safe:animate-pulse motion-reduce:animate-none"}`}
+        >
+          {aScannedAt ? (
+            <CheckCircle2 className="h-3.5 w-3.5" />
+          ) : (
+            <div className="h-2 w-2 rounded-full border border-mist/40" />
+          )}
           <span className="truncate max-w-[8rem]">{aName}</span>
         </div>
-        <div className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold transition-colors ${bScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50 motion-safe:animate-pulse motion-reduce:animate-none"}`}>
-          {bScannedAt ? <CheckCircle2 className="h-3.5 w-3.5" /> : <div className="h-2 w-2 rounded-full border border-mist/40" />}
+        <div
+          className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold transition-colors ${bScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50 motion-safe:animate-pulse motion-reduce:animate-none"}`}
+        >
+          {bScannedAt ? (
+            <CheckCircle2 className="h-3.5 w-3.5" />
+          ) : (
+            <div className="h-2 w-2 rounded-full border border-mist/40" />
+          )}
           <span className="truncate max-w-[8rem]">{bName}</span>
         </div>
       </div>
@@ -579,13 +778,20 @@ function QrTrustGate({ matchId, qrToken, expiresAt, aScannedAt, bScannedAt, aNam
             <div className="absolute inset-0 grid place-items-center rounded-2xl bg-emerald-core/85 text-onyx">
               <div className="text-center">
                 <CheckCircle2 className="mx-auto h-10 w-10" />
-                <p className="mt-1 font-display text-xs font-black uppercase tracking-wider">Verified</p>
+                <p className="mt-1 font-display text-xs font-black uppercase tracking-wider">
+                  Verified
+                </p>
               </div>
             </div>
           )}
         </div>
-        <p className="text-center text-[11px] text-mist/70 leading-relaxed">Show this to your opponent. They scan. Then they show you theirs. Both verified = score unlocked.</p>
-        <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow/70">No scan · No score · No exceptions</p>
+        <p className="text-center text-[11px] text-mist/70 leading-relaxed">
+          Show this to your opponent. They scan. Then they show you theirs. Both verified = score
+          unlocked.
+        </p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow/70">
+          No scan · No score · No exceptions
+        </p>
       </div>
     </section>
   );

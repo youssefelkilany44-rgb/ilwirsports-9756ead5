@@ -94,8 +94,8 @@ export function SessionFullMoment({
             Active roster · {roster.data}/{maxPlayers}
           </p>
           <p className="mt-1 text-[11px] leading-relaxed text-mist">
-            Every confirmed slot is taken. Additional interest goes to the waitlist,
-            which does not consume capacity.
+            Every confirmed slot is taken. Additional interest goes to the waitlist, which does not
+            consume capacity.
           </p>
         </div>
       </div>

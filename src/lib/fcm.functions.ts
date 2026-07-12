@@ -3,7 +3,11 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const PlatformSchema = z.enum(["android-apk", "android-pwa", "ios-pwa", "desktop", "web"]);
-const TopicSchema = z.string().min(1).max(64).regex(/^[a-zA-Z0-9\-_.~%]+$/);
+const TopicSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[a-zA-Z0-9\-_.~%]+$/);
 
 export const registerFcmToken = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -18,18 +22,16 @@ export const registerFcmToken = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { error } = await supabase
-      .from("fcm_tokens")
-      .upsert(
-        {
-          user_id: userId,
-          token: data.token,
-          platform: data.platform,
-          user_agent: data.userAgent ?? null,
-          last_seen_at: new Date().toISOString(),
-        } as never,
-        { onConflict: "token" },
-      );
+    const { error } = await supabase.from("fcm_tokens").upsert(
+      {
+        user_id: userId,
+        token: data.token,
+        platform: data.platform,
+        user_agent: data.userAgent ?? null,
+        last_seen_at: new Date().toISOString(),
+      } as never,
+      { onConflict: "token" },
+    );
     if (error) throw new Error(error.message);
     return { ok: true as const };
   });
@@ -72,10 +74,9 @@ export const subscribeFcmTopic = createServerFn({ method: "POST" })
     }
     await supabase
       .from("fcm_topic_subscriptions")
-      .upsert(
-        { user_id: userId, token: data.token, topic: data.topic } as never,
-        { onConflict: "token,topic" },
-      );
+      .upsert({ user_id: userId, token: data.token, topic: data.topic } as never, {
+        onConflict: "token,topic",
+      });
     return { ok: true as const };
   });
 

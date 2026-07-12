@@ -32,7 +32,12 @@ export const getWishlistAlertStats = createServerFn({ method: "GET" })
       const key = r.product_id;
       const cur = savesCount.get(key);
       if (cur) cur.count += 1;
-      else savesCount.set(key, { title: r.products?.title ?? "—", slug: r.products?.slug ?? "", count: 1 });
+      else
+        savesCount.set(key, {
+          title: r.products?.title ?? "—",
+          slug: r.products?.slug ?? "",
+          count: 1,
+        });
     }
     const topProducts = [...savesCount.values()].sort((a, b) => b.count - a.count).slice(0, 10);
 
@@ -41,7 +46,10 @@ export const getWishlistAlertStats = createServerFn({ method: "GET" })
       .from("wishlist_alert_log")
       .select("alert_type, status, sent_at")
       .gte("sent_at", since);
-    const alertsByType = { back_in_stock: 0, price_drop: 0, low_stock: 0 } as Record<string, number>;
+    const alertsByType = { back_in_stock: 0, price_drop: 0, low_stock: 0 } as Record<
+      string,
+      number
+    >;
     let failed = 0;
     for (const l of (logs ?? []) as any[]) {
       if (l.status === "sent") alertsByType[l.alert_type] = (alertsByType[l.alert_type] ?? 0) + 1;
@@ -57,14 +65,18 @@ export const getWishlistAlertStats = createServerFn({ method: "GET" })
     // Recent alert events queue (last 25)
     const { data: recentEvents } = await supabaseAdmin
       .from("wishlist_alert_events")
-      .select("id, kind, product_id, variant_id, old_value, new_value, event_key, created_at, processed_at")
+      .select(
+        "id, kind, product_id, variant_id, old_value, new_value, event_key, created_at, processed_at",
+      )
       .order("created_at", { ascending: false })
       .limit(25);
 
     // Recent alert log rows (last 25) — includes failure reasons + retry status
     const { data: recentLogs } = await supabaseAdmin
       .from("wishlist_alert_log")
-      .select("id, wishlist_id, product_id, alert_type, event_key, recipient_email, status, error, sent_at")
+      .select(
+        "id, wishlist_id, product_id, alert_type, event_key, recipient_email, status, error, sent_at",
+      )
       .order("sent_at", { ascending: false })
       .limit(25);
 

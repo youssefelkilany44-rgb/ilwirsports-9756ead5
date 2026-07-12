@@ -147,8 +147,7 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
       prevPaid += 1;
       prevRevenue += (ev.amount_cents as number) ?? 0;
     }
-    const revenueDeltaPct =
-      prevRevenue > 0 ? (revenueCents - prevRevenue) / prevRevenue : null;
+    const revenueDeltaPct = prevRevenue > 0 ? (revenueCents - prevRevenue) / prevRevenue : null;
 
     // --- Top / low products from order_items ------------------------------
     const { data: paidOrderRows } = await supabaseAdmin
@@ -173,8 +172,7 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
           revenueCents: 0,
         };
         cur.units += (it.quantity as number) ?? 0;
-        cur.revenueCents +=
-          ((it.quantity as number) ?? 0) * ((it.unit_price_cents as number) ?? 0);
+        cur.revenueCents += ((it.quantity as number) ?? 0) * ((it.unit_price_cents as number) ?? 0);
         productAgg.set(pid, cur);
       }
     }
@@ -234,9 +232,7 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
       cur.saves += 1;
       wlAgg.set(w.product_id, cur);
     }
-    const wishlistDemand = [...wlAgg.values()]
-      .sort((a, b) => b.saves - a.saves)
-      .slice(0, 5);
+    const wishlistDemand = [...wlAgg.values()].sort((a, b) => b.saves - a.saves).slice(0, 5);
 
     // --- Feed / catalog issues --------------------------------------------
     let feedSkipped: Array<{ slug: string | null; title: string | null; reason: string }> = [];
@@ -254,8 +250,7 @@ export const getStoreBrainInsights = createServerFn({ method: "GET" })
     }
 
     // --- Sparsity heuristic -----------------------------------------------
-    const dataIsLimited =
-      views < 50 && checkoutStarts < 5 && paidOrders < 3 && addToCart < 10;
+    const dataIsLimited = views < 50 && checkoutStarts < 5 && paidOrders < 3 && addToCart < 10;
 
     // --- Suggested experiments (draft-only) -------------------------------
     const experiments: Experiment[] = [];

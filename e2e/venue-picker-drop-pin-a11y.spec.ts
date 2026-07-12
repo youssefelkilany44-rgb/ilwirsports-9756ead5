@@ -9,19 +9,14 @@
  *  - drop_pin_opened / drop_pin_closed analytics fire with timestamps
  */
 import { test, expect } from "@playwright/test";
-import {
-  installAnalyticsCollector,
-  readEvents,
-} from "./_helpers/venue-picker-analytics";
+import { installAnalyticsCollector, readEvents } from "./_helpers/venue-picker-analytics";
 
 test.describe("@a11y Drop Pin inline toggle", () => {
   test.beforeEach(async ({ page }) => {
     await installAnalyticsCollector(page);
   });
 
-  test("aria attributes, focus management, Esc-to-close, live region", async ({
-    page,
-  }) => {
+  test("aria attributes, focus management, Esc-to-close, live region", async ({ page }) => {
     await page.goto("/sessions/new");
 
     const trigger = page.getByTestId("venue-picker-drop-pin");

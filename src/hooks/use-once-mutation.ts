@@ -19,7 +19,11 @@
  * The lock is module-global, so the same `key` is shared across components —
  * a create-session FAB + a duplicate primary CTA on the form can't both fire.
  */
-import { useMutation, type UseMutationOptions, type UseMutationResult } from "@tanstack/react-query";
+import {
+  useMutation,
+  type UseMutationOptions,
+  type UseMutationResult,
+} from "@tanstack/react-query";
 import * as React from "react";
 
 const inflight = new Set<string>();
@@ -42,7 +46,16 @@ export function useOnceMutation<TData, TError, TVariables, TContext>(
     mutationFn: wrappedFn,
     onSettled: (data, err, vars, ctx) => {
       inflight.delete(key);
-      (onSettled as ((d: TData | undefined, e: TError | null, v: TVariables, c: TContext | undefined) => unknown) | undefined)?.(data, err, vars, ctx);
+      (
+        onSettled as
+          | ((
+              d: TData | undefined,
+              e: TError | null,
+              v: TVariables,
+              c: TContext | undefined,
+            ) => unknown)
+          | undefined
+      )?.(data, err, vars, ctx);
     },
   });
 

@@ -20,7 +20,6 @@ import {
   AlertCircle,
   Film,
   RotateCw,
-
 } from "lucide-react";
 import {
   listAlbums,
@@ -44,7 +43,6 @@ import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { haptic } from "@/lib/haptics";
 import { validateMedia, formatDuration, type MediaMeta } from "@/lib/media-validation";
 
-
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
 import { supabase } from "@/integrations/supabase/client";
@@ -56,11 +54,8 @@ import { DeletedAlbumCard } from "@/components/gallery/DeletedAlbumCard";
 import { AlbumGridInfinite } from "@/components/gallery/AlbumGridInfinite";
 import { BackButton } from "@/components/navigation/BackButton";
 
-
 export const Route = createFileRoute("/gallery")({
-  validateSearch: (
-    s: Record<string, unknown>,
-  ): { sessionId?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { sessionId?: string } => ({
     sessionId: typeof s.sessionId === "string" ? s.sessionId : undefined,
   }),
   beforeLoad: async () => requireAuthClient({ from: "/gallery" }),
@@ -69,8 +64,7 @@ export const Route = createFileRoute("/gallery")({
       { title: "Memories & Moments — ILWIR" },
       {
         name: "description",
-        content:
-          "Your private athlete memory space on ILWIR — sign in to view.",
+        content: "Your private athlete memory space on ILWIR — sign in to view.",
       },
       // Members-only surface: keep it out of search engines.
       { name: "robots", content: "noindex, nofollow" },
@@ -78,7 +72,6 @@ export const Route = createFileRoute("/gallery")({
   }),
   component: GalleryIndex,
 });
-
 
 type Category = {
   key: AlbumType | "all";
@@ -210,7 +203,6 @@ function GalleryIndex() {
       {/* Lifecycle scope tabs */}
       <AlbumLifecycleTabs scope={scope} onChange={setScope} />
 
-
       {/* Category rail (only for active) */}
       {scope === "active" && (
         <nav
@@ -247,13 +239,22 @@ function GalleryIndex() {
       {scope !== "active" && (
         <div className="mx-4 mb-2 mt-2 rounded-2xl border border-border/50 bg-card/40 px-4 py-3 text-[11px] leading-snug text-mist">
           {scope === "archived" && (
-            <p><span className="font-bold text-pearl">Archived</span> — hidden from feeds but kept safe. Restore anytime from the album menu.</p>
+            <p>
+              <span className="font-bold text-pearl">Archived</span> — hidden from feeds but kept
+              safe. Restore anytime from the album menu.
+            </p>
           )}
           {scope === "hidden" && (
-            <p><span className="font-bold text-pearl">Hidden</span> — invisible in search and your profile. Only you can see these.</p>
+            <p>
+              <span className="font-bold text-pearl">Hidden</span> — invisible in search and your
+              profile. Only you can see these.
+            </p>
           )}
           {scope === "deleted" && (
-            <p><span className="font-bold text-rose-200">Recently Deleted</span> — albums sit here for 30 days. Restore them, delete forever, or tap Select for bulk actions.</p>
+            <p>
+              <span className="font-bold text-rose-200">Recently Deleted</span> — albums sit here
+              for 30 days. Restore them, delete forever, or tap Select for bulk actions.
+            </p>
           )}
         </div>
       )}
@@ -312,8 +313,6 @@ function GalleryIndex() {
         />
       </div>
 
-
-
       {open && (
         <CreateAlbumSheet
           suggestion={suggestion}
@@ -324,7 +323,6 @@ function GalleryIndex() {
           onCreated={(a) => nav({ to: "/gallery/$albumId", params: { albumId: a.id } })}
         />
       )}
-
     </div>
   );
 }
@@ -343,7 +341,9 @@ function AlbumCard({
   delay: number;
 }) {
   const [me, setMe] = useState<string | null>(null);
-  useEffect(() => { setMe(getClientUserId()); }, []);
+  useEffect(() => {
+    setMe(getClientUserId());
+  }, []);
   const isOwner = !!me && me === album.created_by;
   const cat = CATEGORIES.find((c) => c.key === album.album_type);
   const Icon = cat?.icon ?? Sparkles;
@@ -429,7 +429,11 @@ function AlbumCard({
         </span>
         <div className="flex items-center gap-1.5">
           <span className="grid h-6 w-6 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-md">
-            {album.is_public ? <Globe2 className="h-3 w-3" /> : <Lock className="h-3 w-3 text-amber-300" />}
+            {album.is_public ? (
+              <Globe2 className="h-3 w-3" />
+            ) : (
+              <Lock className="h-3 w-3 text-amber-300" />
+            )}
           </span>
           {isOwner && (
             <span onClick={(e) => e.stopPropagation()}>
@@ -443,7 +447,6 @@ function AlbumCard({
             </span>
           )}
         </div>
-
       </div>
 
       {album.cover_url && (
@@ -486,7 +489,6 @@ function AlbumCard({
   );
 }
 
-
 function PremiumEmptyState({ onCreate }: { onCreate: () => void }) {
   return (
     <motion.div
@@ -511,8 +513,8 @@ function PremiumEmptyState({ onCreate }: { onCreate: () => void }) {
           Your journey starts with one session.
         </h2>
         <p className="mx-auto mt-1.5 max-w-[30ch] text-[13px] leading-snug text-mist">
-          Build memories through discipline and brotherhood. MVP nights, deen mornings, cup-day
-          wins — they all live here.
+          Build memories through discipline and brotherhood. MVP nights, deen mornings, cup-day wins
+          — they all live here.
         </p>
 
         <div className="mt-5 grid grid-cols-3 gap-2 text-left">
@@ -561,15 +563,38 @@ const TYPE_TAGLINE: Record<AlbumType, string> = {
 
 const VIS_COPY: Record<Visibility, { label: string; help: string; icon: React.ElementType }> = {
   private: { label: "Private vault", help: "Stored privately in your personal vault.", icon: Lock },
-  session_only: { label: "Session only", help: "Only players from this session can relive this memory.", icon: Calendar },
-  club_only: { label: "Club only", help: "Visible only inside your club brotherhood.", icon: Users },
+  session_only: {
+    label: "Session only",
+    help: "Only players from this session can relive this memory.",
+    icon: Calendar,
+  },
+  club_only: {
+    label: "Club only",
+    help: "Visible only inside your club brotherhood.",
+    icon: Users,
+  },
   public: { label: "Public", help: "Shared with the whole ILWIR community.", icon: Globe2 },
-  followers_only: { label: "Followers only", help: "Visible to people who follow you.", icon: Users },
-  invite_only: { label: "Invite only", help: "Only people you invite by link can view.", icon: Lock },
-  link_access: { label: "Anyone with the link", help: "Unlisted — only accessible via direct link.", icon: Globe2 },
-  premium_only: { label: "Premium members", help: "Reserved for ILWIR premium members.", icon: Sparkles },
+  followers_only: {
+    label: "Followers only",
+    help: "Visible to people who follow you.",
+    icon: Users,
+  },
+  invite_only: {
+    label: "Invite only",
+    help: "Only people you invite by link can view.",
+    icon: Lock,
+  },
+  link_access: {
+    label: "Anyone with the link",
+    help: "Unlisted — only accessible via direct link.",
+    icon: Globe2,
+  },
+  premium_only: {
+    label: "Premium members",
+    help: "Reserved for ILWIR premium members.",
+    icon: Sparkles,
+  },
 };
-
 
 function CreateAlbumSheet({
   suggestion,
@@ -610,10 +635,13 @@ function CreateAlbumSheet({
   const creating = phase === "creating" || phase === "uploading" || phase === "processing";
   const success = phase === "success";
 
-
   useEffect(() => {
-    listMyRecentSessions().then(setSessions).catch(() => {});
-    listMyClubs().then(setClubs).catch(() => {});
+    listMyRecentSessions()
+      .then(setSessions)
+      .catch(() => {});
+    listMyClubs()
+      .then(setClubs)
+      .catch(() => {});
   }, []);
 
   // Build dynamic visibility options based on linking (auto-removes invalid combos).
@@ -629,7 +657,6 @@ function CreateAlbumSheet({
   useEffect(() => {
     if (!visOptions.includes(visibility)) setVisibility(visOptions[0] ?? "public");
   }, [visOptions, visibility]);
-
 
   const addFiles = async (
     incoming: FileList | File[] | null,
@@ -709,7 +736,6 @@ function CreateAlbumSheet({
     setPreviews(reorder);
     setMetas(reorder);
   };
-
 
   // Cleanup object URLs on unmount
   useEffect(() => {
@@ -809,7 +835,6 @@ function CreateAlbumSheet({
         .join(" • ")
     : null;
 
-
   return (
     <div
       className="fixed inset-0 z-[80] grid place-items-end bg-black/75 backdrop-blur-md sm:place-items-center"
@@ -866,237 +891,236 @@ function CreateAlbumSheet({
         {/* ── Scrollable body ─────────────────────────── */}
         <div
           className="flex-1 overflow-y-auto px-5 pt-4"
-          style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + var(--kb-inset, 0px) + 5.75rem)" }}
+          style={{
+            paddingBottom: "calc(env(safe-area-inset-bottom) + var(--kb-inset, 0px) + 5.75rem)",
+          }}
         >
-        {suggestion?.session && (
-          <div className="mb-4 flex items-center gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core/10 px-3 py-2 text-[11px] text-emerald-glow">
-            <Sparkles className="h-3.5 w-3.5 shrink-0" />
-            <span className="line-clamp-2">
-              Session just wrapped — we&apos;ve prefilled a memory from{" "}
-              <span className="font-semibold text-pearl">{suggestion.session.title}</span>.
-            </span>
-          </div>
-        )}
+          {suggestion?.session && (
+            <div className="mb-4 flex items-center gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core/10 px-3 py-2 text-[11px] text-emerald-glow">
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <span className="line-clamp-2">
+                Session just wrapped — we&apos;ve prefilled a memory from{" "}
+                <span className="font-semibold text-pearl">{suggestion.session.title}</span>.
+              </span>
+            </div>
+          )}
 
-        {/* ── Inside-album upload hint ─────────────────────────── */}
-        <div className="relative overflow-hidden rounded-[24px] border border-emerald-core/30 bg-gradient-to-br from-emerald-deep/30 via-onyx to-onyx p-4">
+          {/* ── Inside-album upload hint ─────────────────────────── */}
+          <div className="relative overflow-hidden rounded-[24px] border border-emerald-core/30 bg-gradient-to-br from-emerald-deep/30 via-onyx to-onyx p-4">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-emerald-glow/20 blur-2xl"
+            />
+            <div className="relative flex items-start gap-3">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-emerald-core/40 bg-emerald-core/15 text-emerald-glow">
+                <Sparkles className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-sm font-bold text-pearl">Set up the album first</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-mist">
+                  Pick a cover, name your memory, then add photos &amp; videos inside the album once
+                  it&apos;s created.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Divider ── */}
           <div
             aria-hidden
-            className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-emerald-glow/20 blur-2xl"
-          />
-          <div className="relative flex items-start gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-emerald-core/40 bg-emerald-core/15 text-emerald-glow">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="font-display text-sm font-bold text-pearl">
-                Set up the album first
-              </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-mist">
-                Pick a cover, name your memory, then add photos &amp; videos
-                inside the album once it&apos;s created.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* ── Divider ── */}
-        <div
-          aria-hidden
-          className="my-6 h-px w-full"
-          style={{
-            background:
-              "linear-gradient(90deg, transparent, rgba(52,211,153,0.35), transparent)",
-          }}
-        />
-
-        {/* ── Memory type ─────────────────────────── */}
-        <Section label="Memory type" hint="What kind of moment is this?">
-          <div className="grid grid-cols-3 gap-2">
-            {typeOptions.map((t) => {
-              const Icon = t.icon;
-              const active = type === t.key;
-              return (
-                <button
-                  type="button"
-                  key={t.key}
-                  onClick={() => setType(t.key as AlbumType)}
-                  className={`flex flex-col items-center gap-1 rounded-2xl border p-3 text-[10px] font-bold uppercase tracking-[0.12em] transition ${
-                    active
-                      ? "border-emerald-core/70 bg-emerald-core/15 text-emerald-glow shadow-[0_0_0_1px_rgba(52,211,153,0.25)]"
-                      : "border-border/60 bg-card/50 text-mist"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
-        </Section>
-
-        <Section label="Title">
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={80}
-            required
-            placeholder="Sunday cup final — brotherhood"
-            className="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
-          />
-        </Section>
-
-        <Section label="Sport">
-          <input
-            value={sport}
-            onChange={(e) => setSport(e.target.value)}
-            placeholder="football"
-            maxLength={32}
-            className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-pearl outline-none focus:border-emerald-core"
-          />
-        </Section>
-
-        <Section label="Album cover" hint="The face of this memory">
-          <div className="flex items-center gap-3 rounded-2xl border border-emerald-core/30 bg-card/60 p-3">
-            <button
-              type="button"
-              onClick={() => coverInputRef.current?.click()}
-              className="relative grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-emerald-core/40 bg-gradient-to-br from-emerald-deep/40 via-onyx to-onyx text-emerald-glow transition active:scale-[0.97]"
-              aria-label="Choose cover image"
-            >
-              {coverPreview ? (
-                <>
-                  <img src={coverPreview} alt="" className="h-full w-full object-cover" />
-                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1 py-0.5 text-[8px] font-bold uppercase tracking-[0.18em] text-pearl">
-                    Cover
-                  </span>
-                </>
-              ) : (
-                <div className="flex flex-col items-center gap-0.5">
-                  <Camera className="h-5 w-5" />
-                  <span className="text-[8px] font-bold uppercase tracking-[0.14em]">Add</span>
-                </div>
-              )}
-            </button>
-            <div className="min-w-0 flex-1">
-              <p className="font-display text-[13px] font-bold text-pearl">
-                {coverPreview ? "Cover chosen" : "Choose the face of this memory"}
-              </p>
-              <p className="mt-0.5 text-[11px] leading-snug text-mist">
-                {coverPreview
-                  ? "Represents the whole album. You can change it anytime."
-                  : "Skip to auto-generate a cinematic cover — change later anytime."}
-              </p>
-              {coverPreview && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (coverPreview) URL.revokeObjectURL(coverPreview);
-                    setCoverPreview(null);
-                    setCoverFile(null);
-                  }}
-                  className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-border/60 bg-card px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-mist"
-                >
-                  <X className="h-3 w-3" /> Remove
-                </button>
-              )}
-            </div>
-          </div>
-          <input
-            ref={coverInputRef}
-            type="file"
-            accept="image/*"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (!f) return;
-              if (coverPreview) URL.revokeObjectURL(coverPreview);
-              setCoverFile(f);
-              setCoverPreview(URL.createObjectURL(f));
+            className="my-6 h-px w-full"
+            style={{
+              background: "linear-gradient(90deg, transparent, rgba(52,211,153,0.35), transparent)",
             }}
-            className="hidden"
           />
-        </Section>
 
-
-
-        {(sessions.length > 0 || clubs.length > 0) && (
-          <Section label="Link this memory" hint="Connect it to where it happened">
-            {sessions.length > 0 && (
-              <select
-                value={sessionId}
-                onChange={(e) => setSessionId(e.target.value)}
-                className="w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
-              >
-                <option value="">— No linked session —</option>
-                {sessions.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            )}
-            {clubs.length > 0 && (
-              <select
-                value={clubId}
-                onChange={(e) => setClubId(e.target.value)}
-                className="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
-              >
-                <option value="">— No linked club —</option>
-                {clubs.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            )}
+          {/* ── Memory type ─────────────────────────── */}
+          <Section label="Memory type" hint="What kind of moment is this?">
+            <div className="grid grid-cols-3 gap-2">
+              {typeOptions.map((t) => {
+                const Icon = t.icon;
+                const active = type === t.key;
+                return (
+                  <button
+                    type="button"
+                    key={t.key}
+                    onClick={() => setType(t.key as AlbumType)}
+                    className={`flex flex-col items-center gap-1 rounded-2xl border p-3 text-[10px] font-bold uppercase tracking-[0.12em] transition ${
+                      active
+                        ? "border-emerald-core/70 bg-emerald-core/15 text-emerald-glow shadow-[0_0_0_1px_rgba(52,211,153,0.25)]"
+                        : "border-border/60 bg-card/50 text-mist"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
           </Section>
-        )}
 
-        <Section label="Who can see this memory?">
-          <div className="grid grid-cols-2 gap-2">
-            {visOptions.map((v) => {
-              const { label, icon: Icon } = VIS_COPY[v];
-              const active = visibility === v;
-              return (
-                <button
-                  type="button"
-                  key={v}
-                  onClick={() => setVisibility(v)}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-[11px] font-semibold transition ${
-                    active
-                      ? "border-emerald-core/70 bg-emerald-core/15 text-emerald-glow"
-                      : "border-border/60 bg-card/50 text-mist"
-                  }`}
+          <Section label="Title">
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={80}
+              required
+              placeholder="Sunday cup final — brotherhood"
+              className="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
+            />
+          </Section>
+
+          <Section label="Sport">
+            <input
+              value={sport}
+              onChange={(e) => setSport(e.target.value)}
+              placeholder="football"
+              maxLength={32}
+              className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-pearl outline-none focus:border-emerald-core"
+            />
+          </Section>
+
+          <Section label="Album cover" hint="The face of this memory">
+            <div className="flex items-center gap-3 rounded-2xl border border-emerald-core/30 bg-card/60 p-3">
+              <button
+                type="button"
+                onClick={() => coverInputRef.current?.click()}
+                className="relative grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-emerald-core/40 bg-gradient-to-br from-emerald-deep/40 via-onyx to-onyx text-emerald-glow transition active:scale-[0.97]"
+                aria-label="Choose cover image"
+              >
+                {coverPreview ? (
+                  <>
+                    <img src={coverPreview} alt="" className="h-full w-full object-cover" />
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-1 py-0.5 text-[8px] font-bold uppercase tracking-[0.18em] text-pearl">
+                      Cover
+                    </span>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center gap-0.5">
+                    <Camera className="h-5 w-5" />
+                    <span className="text-[8px] font-bold uppercase tracking-[0.14em]">Add</span>
+                  </div>
+                )}
+              </button>
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-[13px] font-bold text-pearl">
+                  {coverPreview ? "Cover chosen" : "Choose the face of this memory"}
+                </p>
+                <p className="mt-0.5 text-[11px] leading-snug text-mist">
+                  {coverPreview
+                    ? "Represents the whole album. You can change it anytime."
+                    : "Skip to auto-generate a cinematic cover — change later anytime."}
+                </p>
+                {coverPreview && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (coverPreview) URL.revokeObjectURL(coverPreview);
+                      setCoverPreview(null);
+                      setCoverFile(null);
+                    }}
+                    className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-border/60 bg-card px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-mist"
+                  >
+                    <X className="h-3 w-3" /> Remove
+                  </button>
+                )}
+              </div>
+            </div>
+            <input
+              ref={coverInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (!f) return;
+                if (coverPreview) URL.revokeObjectURL(coverPreview);
+                setCoverFile(f);
+                setCoverPreview(URL.createObjectURL(f));
+              }}
+              className="hidden"
+            />
+          </Section>
+
+          {(sessions.length > 0 || clubs.length > 0) && (
+            <Section label="Link this memory" hint="Connect it to where it happened">
+              {sessions.length > 0 && (
+                <select
+                  value={sessionId}
+                  onChange={(e) => setSessionId(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="line-clamp-1">{label}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-mist">
-            <VisIcon className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
-            {VIS_COPY[visibility].help}
-          </p>
-        </Section>
+                  <option value="">— No linked session —</option>
+                  {sessions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {clubs.length > 0 && (
+                <select
+                  value={clubId}
+                  onChange={(e) => setClubId(e.target.value)}
+                  className="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
+                >
+                  <option value="">— No linked club —</option>
+                  {clubs.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Section>
+          )}
 
-        <Section label="Description" hint="Optional — what made this moment matter?">
-          <textarea
-            value={desc}
-            onChange={(e) => setDesc(e.target.value)}
-            rows={2}
-            maxLength={500}
-            placeholder="What made this moment matter?"
-            className="w-full resize-none rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
-          />
-        </Section>
+          <Section label="Who can see this memory?">
+            <div className="grid grid-cols-2 gap-2">
+              {visOptions.map((v) => {
+                const { label, icon: Icon } = VIS_COPY[v];
+                const active = visibility === v;
+                return (
+                  <button
+                    type="button"
+                    key={v}
+                    onClick={() => setVisibility(v)}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-[11px] font-semibold transition ${
+                      active
+                        ? "border-emerald-core/70 bg-emerald-core/15 text-emerald-glow"
+                        : "border-border/60 bg-card/50 text-mist"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="line-clamp-1">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-mist">
+              <VisIcon className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
+              {VIS_COPY[visibility].help}
+            </p>
+          </Section>
+
+          <Section label="Description" hint="Optional — what made this moment matter?">
+            <textarea
+              value={desc}
+              onChange={(e) => setDesc(e.target.value)}
+              rows={2}
+              maxLength={500}
+              placeholder="What made this moment matter?"
+              className="w-full resize-none rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-pearl outline-none focus:border-emerald-core"
+            />
+          </Section>
         </div>
 
         {/* ── Sticky footer ─────────────────────────── */}
         <div
           className="shrink-0 border-t border-border/50 bg-onyx/95 px-5 pb-3 pt-3 backdrop-blur"
-          style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + var(--kb-inset, 0px) + 0.75rem)" }}
+          style={{
+            paddingBottom: "calc(env(safe-area-inset-bottom) + var(--kb-inset, 0px) + 0.75rem)",
+          }}
         >
           <div className="flex gap-2">
             <button
@@ -1115,14 +1139,14 @@ function CreateAlbumSheet({
               {phase === "creating"
                 ? "Creating…"
                 : phase === "uploading"
-                ? `Securing ${uploadPct}%`
-                : phase === "processing"
-                ? "Processing…"
-                : phase === "success"
-                ? "Secured ✨"
-                : files.length
-                ? "Secure memory"
-                : "Create memory"}
+                  ? `Securing ${uploadPct}%`
+                  : phase === "processing"
+                    ? "Processing…"
+                    : phase === "success"
+                      ? "Secured ✨"
+                      : files.length
+                        ? "Secure memory"
+                        : "Create memory"}
             </button>
           </div>
         </div>
@@ -1152,5 +1176,3 @@ function Section({
     </div>
   );
 }
-
-

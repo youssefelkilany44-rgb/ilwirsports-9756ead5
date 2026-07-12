@@ -2,10 +2,8 @@ import { Sparkles } from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 
 const DUA = {
-  arabic:
-    "بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
-  transliteration:
-    "Bismillāhi tawakkaltu ʿala-llāh, wa lā ḥawla wa lā quwwata illā billāh.",
+  arabic: "بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+  transliteration: "Bismillāhi tawakkaltu ʿala-llāh, wa lā ḥawla wa lā quwwata illā billāh.",
   meaning:
     "In the name of Allah, I place my trust in Allah; there is no might nor power except with Allah.",
 };
@@ -23,14 +21,18 @@ export function DuaBeforeLeavingModal({
   loading?: boolean;
   mode?: "leave" | "join";
 }) {
-  const eyebrowLabel =
-    mode === "join" ? "Begin with intention" : "Dua before leaving home";
+  const eyebrowLabel = mode === "join" ? "Begin with intention" : "Dua before leaving home";
   return (
     <PremiumSheet
       open={open}
       onClose={onClose}
       tone="emerald"
-      eyebrow={<><Sparkles className="h-3.5 w-3.5" />{eyebrowLabel}</>}
+      eyebrow={
+        <>
+          <Sparkles className="h-3.5 w-3.5" />
+          {eyebrowLabel}
+        </>
+      }
     >
       <p
         dir="rtl"

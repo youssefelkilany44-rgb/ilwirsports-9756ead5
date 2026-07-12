@@ -10,10 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PREMIUM_PATHS, shareUrl } from "@/lib/routes";
 
-const discoverSrc = fs.readFileSync(
-  path.join(process.cwd(), "src/routes/discover.tsx"),
-  "utf8",
-);
+const discoverSrc = fs.readFileSync(path.join(process.cwd(), "src/routes/discover.tsx"), "utf8");
 
 describe("/discover canonical wiring", () => {
   it("PREMIUM_PATHS.discover points to /discover", () => {

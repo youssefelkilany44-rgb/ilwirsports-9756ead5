@@ -159,13 +159,15 @@ test.describe("/admin/qr — Jersey QR section", () => {
     });
     expect(centerWhite).toEqual([255, 255, 255]);
 
-    const quietBg = await page.locator('[data-testid="qr-quiet-zone"]').evaluate(
-      (el) => getComputedStyle(el as HTMLElement).backgroundColor,
-    );
+    const quietBg = await page
+      .locator('[data-testid="qr-quiet-zone"]')
+      .evaluate((el) => getComputedStyle(el as HTMLElement).backgroundColor);
     expect(quietBg.replace(/\s/g, "")).toMatch(/rgba?\(255,255,255/);
 
     for (const size of [256, 512, 1024] as const) {
-      await page.getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") }).check();
+      await page
+        .getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") })
+        .check();
       const [png] = await Promise.all([
         page.waitForEvent("download"),
         page.locator("#download-png-btn").click(),
@@ -202,7 +204,9 @@ test.describe("/admin/qr — Jersey QR section", () => {
    * SVG and PNG exports must produce equivalent payloads + dimensions, the quiet zone
    * must remain pure white, and the visual look of every variant/mode is snapshotted.
    */
-  test("decode parity, quiet-zone integrity, mode scan-safety, visual regression", async ({ browser }, testInfo) => {
+  test("decode parity, quiet-zone integrity, mode scan-safety, visual regression", async ({
+    browser,
+  }, testInfo) => {
     const ctx = await browser.newContext({ storageState: STORAGE });
     const page = await ctx.newPage();
     const consoleErrors: string[] = [];
@@ -241,15 +245,25 @@ test.describe("/admin/qr — Jersey QR section", () => {
         cx.drawImage(img, 0, 0, c.width, c.height);
         const id = cx.getImageData(0, 0, c.width, c.height);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const out = (window as any).jsQR(id.data, c.width, c.height, { inversionAttempts: "dontInvert" });
+        const out = (window as any).jsQR(id.data, c.width, c.height, {
+          inversionAttempts: "dontInvert",
+        });
         return { ok: !!out, data: out?.data ?? null, w: c.width, h: c.height };
       }, dataUrl);
     };
 
     const downloadAt = async (size: 256 | 512 | 1024) => {
-      await page.getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") }).check();
-      const [png] = await Promise.all([page.waitForEvent("download"), page.locator("#download-png-btn").click()]);
-      const [svg] = await Promise.all([page.waitForEvent("download"), page.locator("#download-svg-btn").click()]);
+      await page
+        .getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") })
+        .check();
+      const [png] = await Promise.all([
+        page.waitForEvent("download"),
+        page.locator("#download-png-btn").click(),
+      ]);
+      const [svg] = await Promise.all([
+        page.waitForEvent("download"),
+        page.locator("#download-svg-btn").click(),
+      ]);
       return { png: (await png.path())!, svg: (await svg.path())! };
     };
 
@@ -308,7 +322,8 @@ test.describe("/admin/qr — Jersey QR section", () => {
       const bad: string[] = [];
       for (const [x, y] of probes) {
         const p = cx.getImageData(Math.round(x), Math.round(y), 1, 1).data;
-        if (!(p[0] > 240 && p[1] > 240 && p[2] > 240)) bad.push(`${x},${y}=>${p[0]},${p[1]},${p[2]}`);
+        if (!(p[0] > 240 && p[1] > 240 && p[2] > 240))
+          bad.push(`${x},${y}=>${p[0]},${p[1]},${p[2]}`);
       }
       return bad;
     });
@@ -333,7 +348,8 @@ test.describe("/admin/qr — Jersey QR section", () => {
         c.height = img.naturalHeight;
         c.getContext("2d")!.drawImage(img, 0, 0);
         const cx = c.getContext("2d")!;
-        const pick = (x: number, y: number) => Array.from(cx.getImageData(x, y, 1, 1).data).slice(0, 3);
+        const pick = (x: number, y: number) =>
+          Array.from(cx.getImageData(x, y, 1, 1).data).slice(0, 3);
         // Outer finder-eye center sits ~3.5 modules into the corner inset (margin=4, +3.5).
         const s = c.width;
         return {
@@ -359,7 +375,9 @@ test.describe("/admin/qr — Jersey QR section", () => {
     }
     // Finder eye must be saturated emerald in both — green channel dominates, not grayscale.
     for (const [r, g, b] of [pPng.finderEye, pSvg.finderEye]) {
-      expect(g, `finder eye must skew emerald (got ${r},${g},${b})`).toBeGreaterThan(Math.max(r, b));
+      expect(g, `finder eye must skew emerald (got ${r},${g},${b})`).toBeGreaterThan(
+        Math.max(r, b),
+      );
     }
 
     // 6. Visual regression — snapshot the premium panel for every variant in every mode.
@@ -370,13 +388,19 @@ test.describe("/admin/qr — Jersey QR section", () => {
       await page.getByRole("tab", { name: v }).click();
       for (const m of modes) {
         await page.getByLabel(`Premium mode ${m}`).check();
-        await expect(panel).toHaveScreenshot(`qr-${v.replace(/\s+/g, "-").toLowerCase()}-${m}.png`, {
-          maxDiffPixelRatio: 0.02,
-          animations: "disabled",
-        });
+        await expect(panel).toHaveScreenshot(
+          `qr-${v.replace(/\s+/g, "-").toLowerCase()}-${m}.png`,
+          {
+            maxDiffPixelRatio: 0.02,
+            animations: "disabled",
+          },
+        );
       }
     }
-    testInfo.annotations.push({ type: "qr", description: "decode + quiet-zone + parity + visual regression complete" });
+    testInfo.annotations.push({
+      type: "qr",
+      description: "decode + quiet-zone + parity + visual regression complete",
+    });
 
     const meaningful = consoleErrors.filter(
       (e) => !/favicon|manifest|net::ERR_BLOCKED_BY_CLIENT|jersey-qr/i.test(e),
@@ -466,9 +490,17 @@ test.describe("/admin/qr — Jersey QR section", () => {
     };
 
     const downloadAt = async (size: 256 | 512 | 1024) => {
-      await page.getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") }).check();
-      const [png] = await Promise.all([page.waitForEvent("download"), page.locator("#download-png-btn").click()]);
-      const [svg] = await Promise.all([page.waitForEvent("download"), page.locator("#download-svg-btn").click()]);
+      await page
+        .getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") })
+        .check();
+      const [png] = await Promise.all([
+        page.waitForEvent("download"),
+        page.locator("#download-png-btn").click(),
+      ]);
+      const [svg] = await Promise.all([
+        page.waitForEvent("download"),
+        page.locator("#download-svg-btn").click(),
+      ]);
       return { png: (await png.path())!, svg: (await svg.path())! };
     };
 
@@ -650,7 +682,9 @@ test.describe("/admin/qr — Jersey QR section", () => {
     1024: { none: 520, lowlight: 760, motion: 1100 },
   };
 
-  test("CI thresholds + diff/heatmap artifacts + expanded print matrix", async ({ browser }, testInfo) => {
+  test("CI thresholds + diff/heatmap artifacts + expanded print matrix", async ({
+    browser,
+  }, testInfo) => {
     const ctx = await browser.newContext({ storageState: STORAGE });
     const page = await ctx.newPage();
     await page.goto("/admin/qr", { waitUntil: "domcontentloaded" });
@@ -665,9 +699,17 @@ test.describe("/admin/qr — Jersey QR section", () => {
     const readB64 = async (p: string) => (await fs.readFile(p)).toString("base64");
 
     const downloadAt = async (size: 256 | 512 | 1024) => {
-      await page.getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") }).check();
-      const [png] = await Promise.all([page.waitForEvent("download"), page.locator("#download-png-btn").click()]);
-      const [svg] = await Promise.all([page.waitForEvent("download"), page.locator("#download-svg-btn").click()]);
+      await page
+        .getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") })
+        .check();
+      const [png] = await Promise.all([
+        page.waitForEvent("download"),
+        page.locator("#download-png-btn").click(),
+      ]);
+      const [svg] = await Promise.all([
+        page.waitForEvent("download"),
+        page.locator("#download-svg-btn").click(),
+      ]);
       return { png: (await png.path())!, svg: (await svg.path())! };
     };
 
@@ -730,7 +772,14 @@ test.describe("/admin/qr — Jersey QR section", () => {
       );
     };
 
-    type PxSample = { ok: boolean; ms: number; w: number; h: number; pixels: number[]; dataUrl: string };
+    type PxSample = {
+      ok: boolean;
+      ms: number;
+      w: number;
+      h: number;
+      pixels: number[];
+      dataUrl: string;
+    };
 
     const attachDataUrlPng = async (name: string, dataUrl: string) => {
       const b64 = dataUrl.replace(/^data:image\/png;base64,/, "");
@@ -808,7 +857,14 @@ test.describe("/admin/qr — Jersey QR section", () => {
     };
 
     // 5a. Enforce decode budgets at 256/512/1024 × {none, lowlight, motion}.
-    type Bench = { size: number; fmt: string; filter: string; ok: boolean; ms: number; budget: number };
+    type Bench = {
+      size: number;
+      fmt: string;
+      filter: string;
+      ok: boolean;
+      ms: number;
+      budget: number;
+    };
     const bench: Bench[] = [];
     const failures: string[] = [];
 
@@ -819,8 +875,12 @@ test.describe("/admin/qr — Jersey QR section", () => {
 
       for (const filter of ["none", "lowlight", "motion"] as const) {
         const budget = DECODE_BUDGET_MS[size][filter];
-        const pngR = (await decodeWithPixels(pngB64, "image/png", filter)) as PxSample & { data: string };
-        const svgR = (await decodeWithPixels(svgB64, "image/svg+xml", filter)) as PxSample & { data: string };
+        const pngR = (await decodeWithPixels(pngB64, "image/png", filter)) as PxSample & {
+          data: string;
+        };
+        const svgR = (await decodeWithPixels(svgB64, "image/svg+xml", filter)) as PxSample & {
+          data: string;
+        };
         bench.push({ size, fmt: "png", filter, ok: pngR.ok, ms: Math.round(pngR.ms), budget });
         bench.push({ size, fmt: "svg", filter, ok: svgR.ok, ms: Math.round(svgR.ms), budget });
 
@@ -862,7 +922,10 @@ test.describe("/admin/qr — Jersey QR section", () => {
       );
       const TRIALS = Number(process.env.ILWIR_REAL_DEVICE_TRIALS ?? 6);
       const MIN_SUCCESS = Number(process.env.ILWIR_REAL_DEVICE_MIN_SUCCESS ?? 0.66);
-      const grant = await ctx.grantPermissions(["camera"]).then(() => true).catch(() => false);
+      const grant = await ctx
+        .grantPermissions(["camera"])
+        .then(() => true)
+        .catch(() => false);
       expect(grant, "device farm must grant camera permission").toBe(true);
 
       const result = await page.evaluate(
@@ -908,7 +971,10 @@ test.describe("/admin/qr — Jersey QR section", () => {
         body: Buffer.from(JSON.stringify({ ...result, rate, minSuccess: MIN_SUCCESS })),
         contentType: "application/json",
       });
-      expect(rate, `real-device decode success ${result.ok}/${result.trials}`).toBeGreaterThanOrEqual(MIN_SUCCESS);
+      expect(
+        rate,
+        `real-device decode success ${result.ok}/${result.trials}`,
+      ).toBeGreaterThanOrEqual(MIN_SUCCESS);
     });
 
     // 5d. Print-sheet decode matrix expanded across crest × colorway × quiet-zone.
@@ -936,9 +1002,17 @@ test.describe("/admin/qr — Jersey QR section", () => {
       else await crestToggle.uncheck().catch(() => undefined);
 
       for (const cw of colorMatrix) {
-        if (cw) await page.getByTestId(`qr-colorway-${cw}`).click().catch(() => undefined);
+        if (cw)
+          await page
+            .getByTestId(`qr-colorway-${cw}`)
+            .click()
+            .catch(() => undefined);
         for (const qz of quietMatrix) {
-          if (qz) await page.getByTestId(`qr-quiet-${qz}`).check().catch(() => undefined);
+          if (qz)
+            await page
+              .getByTestId(`qr-quiet-${qz}`)
+              .check()
+              .catch(() => undefined);
           const combo = `crest=${crestOn}/cw=${cw ?? "default"}/qz=${qz ?? "default"}`;
 
           const [popup] = await Promise.all([
@@ -990,7 +1064,10 @@ test.describe("/admin/qr — Jersey QR section", () => {
                 combo,
                 reason: `tile#${idx} jersey=${t.jersey} @${raster}px decode=${r.ok} data=${r.data}`,
               });
-              await attachDataUrlPng(`printfail-${combo.replace(/[^a-z0-9]+/gi, "_")}-${idx}.png`, r.dataUrl);
+              await attachDataUrlPng(
+                `printfail-${combo.replace(/[^a-z0-9]+/gi, "_")}-${idx}.png`,
+                r.dataUrl,
+              );
             }
           }
           await popup.close();
@@ -1000,7 +1077,10 @@ test.describe("/admin/qr — Jersey QR section", () => {
 
     expect(
       tileFails,
-      `print-sheet matrix failures (${tileFails.length}):\n${tileFails.slice(0, 8).map((f) => `${f.combo} → ${f.reason}`).join("\n")}`,
+      `print-sheet matrix failures (${tileFails.length}):\n${tileFails
+        .slice(0, 8)
+        .map((f) => `${f.combo} → ${f.reason}`)
+        .join("\n")}`,
     ).toEqual([]);
 
     await decoder.close();
@@ -1011,7 +1091,9 @@ test.describe("/admin/qr — Jersey QR section", () => {
   // 6. Retry-aware decode bench + JSON/HTML report + payload encoding
   //    stability + guided real-device harness + print-PDF rasterization.
   // ------------------------------------------------------------------
-  test("retry bench, reports, payload version, PDF rasterization", async ({ browser }, testInfo) => {
+  test("retry bench, reports, payload version, PDF rasterization", async ({
+    browser,
+  }, testInfo) => {
     const BENCH_RETRIES = Number(process.env.ILWIR_BENCH_RETRIES ?? 5);
     const BENCH_MIN_PASS_RATE = Number(process.env.ILWIR_BENCH_MIN_PASS_RATE ?? 0.6);
     const BUDGETS: Record<number, Record<"none" | "lowlight" | "motion", number>> = {
@@ -1034,9 +1116,17 @@ test.describe("/admin/qr — Jersey QR section", () => {
     const readB64 = async (p: string) => (await fs.readFile(p)).toString("base64");
 
     const downloadAt = async (size: 256 | 512 | 1024) => {
-      await page.getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") }).check();
-      const [png] = await Promise.all([page.waitForEvent("download"), page.locator("#download-png-btn").click()]);
-      const [svg] = await Promise.all([page.waitForEvent("download"), page.locator("#download-svg-btn").click()]);
+      await page
+        .getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") })
+        .check();
+      const [png] = await Promise.all([
+        page.waitForEvent("download"),
+        page.locator("#download-png-btn").click(),
+      ]);
+      const [svg] = await Promise.all([
+        page.waitForEvent("download"),
+        page.locator("#download-svg-btn").click(),
+      ]);
       return { png: (await png.path())!, svg: (await svg.path())! };
     };
 
@@ -1074,7 +1164,9 @@ test.describe("/admin/qr — Jersey QR section", () => {
           const id = cx.getImageData(0, 0, c.width, c.height);
           const t0 = performance.now();
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const out = (window as any).jsQR(id.data, c.width, c.height, { inversionAttempts: "dontInvert" });
+          const out = (window as any).jsQR(id.data, c.width, c.height, {
+            inversionAttempts: "dontInvert",
+          });
           const ms = performance.now() - t0;
           // jsQR exposes module location refs; derive a coarse version
           // estimate from the number of modules (4N + 17). Stable across
@@ -1087,10 +1179,11 @@ test.describe("/admin/qr — Jersey QR section", () => {
             const span = Math.hypot(dxTop, dyTop);
             // estimate per-module px from finder pattern (7 modules wide)
             const finderSpan = Math.hypot(
-              loc.topLeftFinderPattern && (loc.topRightFinderPattern.x - loc.topLeftFinderPattern.x),
-              loc.topLeftFinderPattern && (loc.topRightFinderPattern.y - loc.topLeftFinderPattern.y),
+              loc.topLeftFinderPattern && loc.topRightFinderPattern.x - loc.topLeftFinderPattern.x,
+              loc.topLeftFinderPattern && loc.topRightFinderPattern.y - loc.topLeftFinderPattern.y,
             );
-            const modulePx = finderSpan / ((Math.round((finderSpan / span) * 100) || 1) / 100) / 100;
+            const modulePx =
+              finderSpan / ((Math.round((finderSpan / span) * 100) || 1) / 100) / 100;
             if (modulePx > 0) {
               const modules = Math.round(span / modulePx);
               version = Math.max(1, Math.round((modules - 17) / 4));
@@ -1138,9 +1231,7 @@ test.describe("/admin/qr — Jersey QR section", () => {
             runs.push(await decodeOnce(fmt.b64, fmt.mime, filter));
           }
           const required = !(size === 256 && filter === "motion");
-          const passing = runs.filter(
-            (r) => (required ? r.ok : true) && r.ms <= budget,
-          ).length;
+          const passing = runs.filter((r) => (required ? r.ok : true) && r.ms <= budget).length;
           const rate = passing / runs.length;
           cases.push({
             size,
@@ -1149,8 +1240,14 @@ test.describe("/admin/qr — Jersey QR section", () => {
             budget,
             runs,
             passRate: rate,
-            p50: percentile(runs.map((r) => r.ms), 0.5),
-            p95: percentile(runs.map((r) => r.ms), 0.95),
+            p50: percentile(
+              runs.map((r) => r.ms),
+              0.5,
+            ),
+            p95: percentile(
+              runs.map((r) => r.ms),
+              0.95,
+            ),
             passed: rate >= BENCH_MIN_PASS_RATE,
           });
         }
@@ -1163,7 +1260,10 @@ test.describe("/admin/qr — Jersey QR section", () => {
       retries: BENCH_RETRIES,
       minPassRate: BENCH_MIN_PASS_RATE,
       budgets: BUDGETS,
-      cases: cases.map((c) => ({ ...c, runs: c.runs.map((r) => ({ ok: r.ok, ms: Math.round(r.ms), version: r.version })) })),
+      cases: cases.map((c) => ({
+        ...c,
+        runs: c.runs.map((r) => ({ ok: r.ok, ms: Math.round(r.ms), version: r.version })),
+      })),
     };
     await testInfo.attach("bench-report.json", {
       body: Buffer.from(JSON.stringify(reportJson, null, 2)),
@@ -1204,7 +1304,10 @@ ${cases
       expect(svg?.data, `svg@${size} payload missing`).toBeTruthy();
       expect(svg?.data, `svg@${size} payload mismatch vs png`).toBe(png?.data);
       if (png?.version != null && svg?.version != null) {
-        expect(Math.abs(png.version - svg.version), `QR version drift @${size}`).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(png.version - svg.version),
+          `QR version drift @${size}`,
+        ).toBeLessThanOrEqual(1);
       }
     }
     // Canonical payload contract — fail loudly if export URL ever changes.
@@ -1223,7 +1326,9 @@ ${cases
         async ({ trials }: { trials: number }) => {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const w = window as any;
-          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+          });
           const track = stream.getVideoTracks()[0];
           const v = document.createElement("video");
           v.srcObject = stream;
@@ -1281,14 +1386,23 @@ ${cases
       await testInfo.attach("device-telemetry.json", {
         body: Buffer.from(
           JSON.stringify(
-            harness.map((s) => ({ trial: s.trial, ok: s.ok, data: s.data, settings: s.settings, motion: s.motion })),
+            harness.map((s) => ({
+              trial: s.trial,
+              ok: s.ok,
+              data: s.data,
+              settings: s.settings,
+              motion: s.motion,
+            })),
             null,
             2,
           ),
         ),
         contentType: "application/json",
       });
-      expect(okCount / harness.length, `device decode rate ${okCount}/${harness.length}`).toBeGreaterThanOrEqual(0.5);
+      expect(
+        okCount / harness.length,
+        `device decode rate ${okCount}/${harness.length}`,
+      ).toBeGreaterThanOrEqual(0.5);
     });
 
     // 6e. Print-PDF rasterization. We synthesize a PDF from the print popup
@@ -1308,7 +1422,10 @@ ${cases
       await testInfo.attach("print-sheet.pdf", { body: pdfBuf, contentType: "application/pdf" });
       await popup.close();
 
-      await decoder.addScriptTag({ path: "node_modules/pdfjs-dist/build/pdf.min.mjs", type: "module" });
+      await decoder.addScriptTag({
+        path: "node_modules/pdfjs-dist/build/pdf.min.mjs",
+        type: "module",
+      });
       // Rasterise + decode every page.
       const pdfB64 = pdfBuf.toString("base64");
       const results = await decoder.evaluate(async (b64: string) => {
@@ -1345,7 +1462,9 @@ ${cases
         return;
       }
       expect(results.pages.length, "PDF must have ≥1 page").toBeGreaterThan(0);
-      const decoded = results.pages.filter((p) => p.ok && /^https:\/\/ilwirsports\.app\//.test(p.data ?? ""));
+      const decoded = results.pages.filter(
+        (p) => p.ok && /^https:\/\/ilwirsports\.app\//.test(p.data ?? ""),
+      );
       expect(
         decoded.length,
         `every PDF page must contain a decodable ILWIR QR (got ${decoded.length}/${results.pages.length})`,

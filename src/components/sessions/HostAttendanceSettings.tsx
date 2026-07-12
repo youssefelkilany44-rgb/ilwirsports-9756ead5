@@ -38,8 +38,12 @@ export function HostAttendanceSettings({
 
   function impactText(parsed: number | null, release: boolean): string {
     const lines: string[] = [];
-    if (parsed == null) lines.push("• No playable minimum set — we won't send a low-roster heads-up.");
-    else lines.push(`• You'll get one calm heads-up about 3 hours before kickoff if fewer than ${parsed} players have confirmed.`);
+    if (parsed == null)
+      lines.push("• No playable minimum set — we won't send a low-roster heads-up.");
+    else
+      lines.push(
+        `• You'll get one calm heads-up about 3 hours before kickoff if fewer than ${parsed} players have confirmed.`,
+      );
     lines.push(
       release
         ? "• At kickoff, seats from players who never replied free up so your waitlist can step in."
@@ -107,9 +111,7 @@ export function HostAttendanceSettings({
     >
       <div className="flex items-center gap-2">
         <ShieldCheck className="h-4 w-4 text-emerald-glow" aria-hidden />
-        <h3 className="font-display text-sm font-bold text-pearl">
-          Attendance settings
-        </h3>
+        <h3 className="font-display text-sm font-bold text-pearl">Attendance settings</h3>
       </div>
       <p className="mt-1 text-[11px] leading-relaxed text-mist">
         Two calm knobs — everything else runs itself. You'll only hear from us if the roster really
@@ -132,16 +134,18 @@ export function HostAttendanceSettings({
             className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist/60 focus:border-emerald-glow focus:outline-none"
             aria-describedby="min-confirmed-help"
           />
-          <span id="min-confirmed-help" className="mt-1 block text-[10px] leading-relaxed text-mist">
-            We only ping you if confirmed players drop below this — one calm summary about 3 hours before kickoff, never spam.
+          <span
+            id="min-confirmed-help"
+            className="mt-1 block text-[10px] leading-relaxed text-mist"
+          >
+            We only ping you if confirmed players drop below this — one calm summary about 3 hours
+            before kickoff, never spam.
           </span>
         </label>
 
         <div className="flex items-start justify-between gap-3 rounded-2xl border border-border bg-background/40 p-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold text-pearl">
-              Auto-release unconfirmed seats
-            </p>
+            <p className="text-[11px] font-bold text-pearl">Auto-release unconfirmed seats</p>
             <p className="mt-0.5 text-[10px] leading-relaxed text-mist">
               At kickoff we quietly free seats from players who never replied, so your waitlist can
               step in. Only runs when there is a waitlist — otherwise seats stay put.
@@ -165,11 +169,9 @@ export function HostAttendanceSettings({
             aria-live="polite"
             className="whitespace-pre-wrap rounded-2xl border border-emerald-core/30 bg-emerald-core/5 p-3 font-sans text-[11px] leading-relaxed text-emerald-100"
           >
-{impactText(minStr.trim() === "" ? null : Number(minStr), autoRelease)}
+            {impactText(minStr.trim() === "" ? null : Number(minStr), autoRelease)}
           </pre>
         )}
-
-
 
         <button
           type="button"

@@ -8,10 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Sparkles, UserPlus2, Check } from "lucide-react";
 import { toast } from "sonner";
-import {
-  suggestPeopleYouMightKnow,
-  type SuggestedPerson,
-} from "@/lib/social-extras.functions";
+import { suggestPeopleYouMightKnow, type SuggestedPerson } from "@/lib/social-extras.functions";
 import { requestFriend } from "@/lib/social.functions";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { TierName } from "@/components/identity/TierName";
@@ -46,10 +43,7 @@ export function PeopleYouMightKnowRail() {
   if (!visible.length) return null;
 
   return (
-    <section
-      aria-label="People you might know"
-      className="mb-3 mt-1"
-    >
+    <section aria-label="People you might know" className="mb-3 mt-1">
       <header className="flex items-center justify-between px-4 pb-2">
         <div className="flex items-center gap-2">
           <Sparkles className="h-3.5 w-3.5 text-[var(--gold)]" />
@@ -69,18 +63,12 @@ export function PeopleYouMightKnowRail() {
               <button
                 type="button"
                 aria-label="Dismiss suggestion"
-                onClick={() =>
-                  setDismissed((prev) => new Set(prev).add(p.user_id))
-                }
+                onClick={() => setDismissed((prev) => new Set(prev).add(p.user_id))}
                 className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-black/40 text-[10px] text-mist hover:text-pearl"
               >
                 ×
               </button>
-              <button
-                type="button"
-                onClick={() => openPlayer(p.user_id)}
-                className="mx-auto block"
-              >
+              <button type="button" onClick={() => openPlayer(p.user_id)} className="mx-auto block">
                 <PlayerAvatar
                   userId={p.user_id}
                   avatarUrl={p.avatar_url}
@@ -91,7 +79,11 @@ export function PeopleYouMightKnowRail() {
                 />
               </button>
               <p className="mt-2 truncate text-[12.5px]">
-                <TierName name={p.display_name ?? p.username ?? "Player"} tier={p.display_tier} fallbackColor="text-pearl" />
+                <TierName
+                  name={p.display_name ?? p.username ?? "Player"}
+                  tier={p.display_tier}
+                  fallbackColor="text-pearl"
+                />
               </p>
               <p className="mt-0.5 line-clamp-2 min-h-[28px] text-[10.5px] leading-tight text-mist">
                 {p.reason}

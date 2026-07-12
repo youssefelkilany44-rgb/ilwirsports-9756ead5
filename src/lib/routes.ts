@@ -101,10 +101,7 @@ export interface ValidateResult {
   reason?: string;
 }
 
-export async function validateBrandedUrl(
-  url: string,
-  timeoutMs = 4000,
-): Promise<ValidateResult> {
+export async function validateBrandedUrl(url: string, timeoutMs = 4000): Promise<ValidateResult> {
   if (typeof fetch === "undefined") {
     return {
       ok: false,
@@ -277,7 +274,6 @@ export function buildSessionInviteShareUrl(token: string): string {
   return buildInviteUrl(token);
 }
 
-
 /**
  * Internal path builders for `<Link to>` etc. Identical to shareUrl but
  * relative — keeps app navigation domain-agnostic (works on preview,
@@ -300,9 +296,7 @@ export function looksLikeUuid(v: string): boolean {
   return UUID_RE.test(v);
 }
 /** Shared UUID guard — use before dispatching any PostgREST request keyed by an id. */
-export const isUUID = (v: unknown): v is string =>
-  typeof v === "string" && UUID_RE.test(v);
-
+export const isUUID = (v: unknown): v is string => typeof v === "string" && UUID_RE.test(v);
 
 /**
  * Generate a short signed-looking invite code (6 chars, alphanumeric).

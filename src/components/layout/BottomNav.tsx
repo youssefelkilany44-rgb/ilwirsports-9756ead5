@@ -46,11 +46,12 @@ export function BottomNav() {
             const fk = FEATURE_FOR_TAB[accent];
             const flag = hydrated && fk ? flags[fk] : null;
             const disabled = !!flag && !flag.enabled;
-            const status: "live" | "coming_soon" | "maintenance" = !flag || flag.enabled
-              ? "live"
-              : flag.status === "maintenance"
-                ? "maintenance"
-                : "coming_soon";
+            const status: "live" | "coming_soon" | "maintenance" =
+              !flag || flag.enabled
+                ? "live"
+                : flag.status === "maintenance"
+                  ? "maintenance"
+                  : "coming_soon";
 
             return (
               <li key={to} className="flex-1" data-tab-accent={accent}>
@@ -65,7 +66,7 @@ export function BottomNav() {
                   aria-label={
                     disabled
                       ? `${label} — ${status === "maintenance" ? "under maintenance" : "coming soon"}`
-                      : ariaLabel ?? label
+                      : (ariaLabel ?? label)
                   }
                   className={cn(
                     "group relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors",

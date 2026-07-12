@@ -13,7 +13,13 @@ import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SITEMAP_BASE_URL } from "@/lib/sitemap-shared";
 
-interface GscRow { keys: string[]; clicks: number; impressions: number; ctr: number; position: number; }
+interface GscRow {
+  keys: string[];
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+}
 
 async function queryGsc(start: string, end: string): Promise<{ rows: GscRow[] } | null> {
   const lk = process.env.LOVABLE_API_KEY;
@@ -39,19 +45,27 @@ function bucketize(rows: GscRow[]) {
   const city = new Map<string, Agg>();
   for (const row of rows) {
     let path = "";
-    try { path = new URL(row.keys[0]).pathname; } catch { continue; }
+    try {
+      path = new URL(row.keys[0]).pathname;
+    } catch {
+      continue;
+    }
     const newHub = path.match(/^\/sports\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/);
     const legacy = path.match(/^\/([a-z]+)-([a-z-]+)$/);
     const s = newHub?.[1] ?? legacy?.[1];
     const c = newHub?.[2] ?? legacy?.[2];
     if (s) {
       const a = sport.get(s) ?? { impressions: 0, clicks: 0, pages: 0 };
-      a.impressions += row.impressions; a.clicks += row.clicks; a.pages++;
+      a.impressions += row.impressions;
+      a.clicks += row.clicks;
+      a.pages++;
       sport.set(s, a);
     }
     if (c) {
       const a = city.get(c) ?? { impressions: 0, clicks: 0, pages: 0 };
-      a.impressions += row.impressions; a.clicks += row.clicks; a.pages++;
+      a.impressions += row.impressions;
+      a.clicks += row.clicks;
+      a.pages++;
       city.set(c, a);
     }
   }
@@ -88,26 +102,35 @@ export const Route = createFileRoute("/api/public/hooks/gsc-snapshot")({
         const topPages = [...rows]
           .sort((a, b) => b.impressions - a.impressions)
           .slice(0, 25)
-          .map((r) => ({ url: r.keys[0], impressions: r.impressions, clicks: r.clicks, ctr: r.ctr, position: r.position }));
+          .map((r) => ({
+            url: r.keys[0],
+            impressions: r.impressions,
+            clicks: r.clicks,
+            ctr: r.ctr,
+            position: r.position,
+          }));
         const buckets = bucketize(rows);
-        const { error } = await supabaseAdmin
-          .from("gsc_snapshots" as never)
-          .upsert(
-            {
-              captured_for: end,
-              impressions: totals.impressions,
-              clicks: totals.clicks,
-              ctr,
-              position,
-              top_pages: topPages,
-              by_sport: buckets.by_sport,
-              by_city: buckets.by_city,
-              source: "cron",
-            } as never,
-            { onConflict: "captured_for" } as never,
-          );
+        const { error } = await supabaseAdmin.from("gsc_snapshots" as never).upsert(
+          {
+            captured_for: end,
+            impressions: totals.impressions,
+            clicks: totals.clicks,
+            ctr,
+            position,
+            top_pages: topPages,
+            by_sport: buckets.by_sport,
+            by_city: buckets.by_city,
+            source: "cron",
+          } as never,
+          { onConflict: "captured_for" } as never,
+        );
         if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
-        return Response.json({ ok: true, captured_for: end, impressions: totals.impressions, clicks: totals.clicks });
+        return Response.json({
+          ok: true,
+          captured_for: end,
+          impressions: totals.impressions,
+          clicks: totals.clicks,
+        });
       },
     },
   },

@@ -43,10 +43,7 @@ const DEFAULTS = {
   setEnabled: () => {},
 };
 
-export function setStaffLens(
-  hook: unknown,
-  overrides: StaffLensTestState = {},
-) {
+export function setStaffLens(hook: unknown, overrides: StaffLensTestState = {}) {
   (hook as Mock).mockReturnValue({ ...DEFAULTS, ...overrides });
 }
 

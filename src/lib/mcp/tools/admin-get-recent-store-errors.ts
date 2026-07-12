@@ -5,7 +5,8 @@ import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult 
 export default defineTool({
   name: "admin_get_recent_store_errors",
   title: "Admin: recent store errors",
-  description: "Admin-only. Recent store-related client errors (sanitized: no stack traces, no PII).",
+  description:
+    "Admin-only. Recent store-related client errors (sanitized: no stack traces, no PII).",
   inputSchema: { limit: z.number().int().min(1).max(100).optional() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ limit }, ctx) => {

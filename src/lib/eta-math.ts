@@ -78,11 +78,7 @@ export const DEFAULT_TOAST_PREFS: ToastPrefs = {
 export const MIN_SHIFT_DAYS = 2;
 export const MAJOR_SHIFT_DAYS = 5;
 
-export function isInQuietHours(
-  hour: number,
-  start: number,
-  end: number,
-): boolean {
+export function isInQuietHours(hour: number, start: number, end: number): boolean {
   if (start === end) return false;
   // Wraps midnight (e.g. 22 → 7)
   if (start > end) return hour >= start || hour < end;

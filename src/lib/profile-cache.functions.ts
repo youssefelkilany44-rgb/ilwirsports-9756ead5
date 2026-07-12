@@ -9,23 +9,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import {
-  invalidateProfileCache,
-  invalidateAllProfiles,
-} from "@/lib/profile-cache.server";
+import { invalidateProfileCache, invalidateAllProfiles } from "@/lib/profile-cache.server";
 
 /** Drop the current user's profile from the server-side cache. */
 export const notifyProfileUpdated = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d?: { user_ids?: string[] }) =>
-    z
-      .object({ user_ids: z.array(z.string().uuid()).max(50).optional() })
-      .parse(d ?? {}),
+    z.object({ user_ids: z.array(z.string().uuid()).max(50).optional() }).parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
-    const ids =
-      data.user_ids && data.user_ids.length ? data.user_ids : [userId];
+    const ids = data.user_ids && data.user_ids.length ? data.user_ids : [userId];
     const removed = invalidateProfileCache(ids);
     return { removed };
   });

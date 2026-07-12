@@ -14,7 +14,8 @@ import {
   Loader2,
   Check,
   Radar,
-  type LucideIcon } from "lucide-react";
+  type LucideIcon,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
@@ -24,7 +25,8 @@ import { BackButton } from "@/components/navigation/BackButton";
 export const Route = createFileRoute("/settings/privacy")({
   beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Privacy & Safety · Settings — ILWIR" }] }),
-  component: PrivacySettingsPage });
+  component: PrivacySettingsPage,
+});
 
 type Snapshot = {
   blockedCount: number;
@@ -38,16 +40,19 @@ type Snapshot = {
 const VISIBILITY_LABELS: Record<string, string> = {
   public: "Public",
   friends: "Friends only",
-  private: "Private" };
+  private: "Private",
+};
 const ONLINE_LABELS: Record<string, string> = {
   everyone: "Everyone",
   friends: "Friends only",
-  nobody: "Hidden" };
+  nobody: "Hidden",
+};
 const INVITE_LABELS: Record<string, string> = {
   open: "Anyone",
   friends: "Friends",
   clubs: "Clubs",
-  none: "Nobody" };
+  none: "Nobody",
+};
 
 function PrivacySettingsPage() {
   const { t, dir } = useI18n();
@@ -88,26 +93,19 @@ function PrivacySettingsPage() {
         online: (p.online_status_visibility as string) ?? "everyone",
         invites: (p.invite_permission as string) ?? "open",
         reportsCount: reportsRes.count ?? 0,
-        reportsOpen: openReportsRes.count ?? 0 });
+        reportsOpen: openReportsRes.count ?? 0,
+      });
     })();
 
     // Realtime: refresh on block/report change
     const channel = supabase
       .channel("settings-privacy-snap")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "user_blocks" },
-        () => {
-          if (!cancelled) void reload();
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "profiles_private" },
-        () => {
-          if (!cancelled) void reload();
-        },
-      );
+      .on("postgres_changes", { event: "*", schema: "public", table: "user_blocks" }, () => {
+        if (!cancelled) void reload();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles_private" }, () => {
+        if (!cancelled) void reload();
+      });
     safeSubscribe(channel);
 
     async function reload() {
@@ -133,7 +131,8 @@ function PrivacySettingsPage() {
               visibility: (p.session_visibility as string) ?? prev.visibility,
               online: (p.online_status_visibility as string) ?? prev.online,
               invites: (p.invite_permission as string) ?? prev.invites,
-              blockedCount: blockedRes.count ?? prev.blockedCount }
+              blockedCount: blockedRes.count ?? prev.blockedCount,
+            }
           : prev,
       );
     }
@@ -154,7 +153,8 @@ function PrivacySettingsPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.78 0.14 85 / 0.14), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.78 0.14 85 / 0.14), transparent 70%)",
+        }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <BackButton fallbackTo="/profile" />
@@ -189,11 +189,7 @@ function PrivacySettingsPage() {
             hint="Block/unblock instantly — removes chats, invites, and mentions."
             to="/settings/privacy/blocked"
             badge={
-              loading
-                ? undefined
-                : snap.blockedCount > 0
-                  ? `${snap.blockedCount} blocked`
-                  : "None"
+              loading ? undefined : snap.blockedCount > 0 ? `${snap.blockedCount} blocked` : "None"
             }
             tone={snap && snap.blockedCount > 0 ? "amber" : "emerald"}
             loading={loading}
@@ -203,7 +199,7 @@ function PrivacySettingsPage() {
             label="Invite permissions"
             hint="Who can invite you to sessions and chats."
             to="/settings/privacy/invites"
-            badge={loading ? undefined : INVITE_LABELS[snap.invites] ?? snap.invites}
+            badge={loading ? undefined : (INVITE_LABELS[snap.invites] ?? snap.invites)}
             loading={loading}
           />
         </SettingsGroup>
@@ -214,7 +210,7 @@ function PrivacySettingsPage() {
             label="Session visibility"
             hint="Default audience for sessions you create — synced to discovery instantly."
             to="/settings/privacy/visibility"
-            badge={loading ? undefined : VISIBILITY_LABELS[snap.visibility] ?? snap.visibility}
+            badge={loading ? undefined : (VISIBILITY_LABELS[snap.visibility] ?? snap.visibility)}
             loading={loading}
           />
           <PrivacyRow
@@ -222,7 +218,7 @@ function PrivacySettingsPage() {
             label="Online status"
             hint="Show or hide your activity across chats and profile."
             to="/settings/privacy/online"
-            badge={loading ? undefined : ONLINE_LABELS[snap.online] ?? snap.online}
+            badge={loading ? undefined : (ONLINE_LABELS[snap.online] ?? snap.online)}
             tone={snap?.online === "nobody" ? "amber" : "emerald"}
             loading={loading}
           />
@@ -274,7 +270,8 @@ function PrivacyRow({
   to,
   badge,
   tone = "emerald",
-  loading }: {
+  loading,
+}: {
   icon: LucideIcon;
   label: string;
   hint?: string;
@@ -289,11 +286,7 @@ function PrivacyRow({
       : "border-emerald-glow/30 bg-emerald-glow/10 text-emerald-glow";
 
   return (
-    <Link
-      to={to}
-      className="group relative block focus:outline-none"
-      aria-label={label}
-    >
+    <Link to={to} className="group relative block focus:outline-none" aria-label={label}>
       <motion.div
         whileHover={{ x: 2 }}
         whileTap={{ scale: 0.995 }}

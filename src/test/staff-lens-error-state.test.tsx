@@ -13,11 +13,7 @@ vi.mock("@/hooks/use-staff-lens", () => ({
 
 import { useStaffLens } from "@/hooks/use-staff-lens";
 import { StaffOnly } from "@/components/staff/StaffOnly";
-import {
-  setStaffLens,
-  asAuthorizedStaff,
-  tripKillSwitch,
-} from "@/test/helpers/staff-lens";
+import { setStaffLens, asAuthorizedStaff, tripKillSwitch } from "@/test/helpers/staff-lens";
 
 afterEach(() => {
   cleanup();

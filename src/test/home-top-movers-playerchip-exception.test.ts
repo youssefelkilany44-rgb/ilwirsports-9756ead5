@@ -7,10 +7,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const src = readFileSync(
-  resolve(__dirname, "../components/home/HomeTopMoversRail.tsx"),
-  "utf8",
-);
+const src = readFileSync(resolve(__dirname, "../components/home/HomeTopMoversRail.tsx"), "utf8");
 
 function sliceMoverCard(): string {
   const start = src.indexOf("function MoverCard");

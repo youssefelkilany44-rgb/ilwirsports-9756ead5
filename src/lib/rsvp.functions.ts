@@ -57,9 +57,7 @@ export const setRsvp = createServerFn({ method: "POST" })
 
     try {
       const newLabel =
-        data.status === "late" && data.eta_min
-          ? `late · ~${data.eta_min}m`
-          : data.status;
+        data.status === "late" && data.eta_min ? `late · ~${data.eta_min}m` : data.status;
       await admin.from("session_change_log").insert({
         session_id: data.session_id,
         actor_id: userId,
@@ -247,9 +245,7 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
 
     const { data: parts } = await admin
       .from("session_participants")
-      .select(
-        "user_id, status, moderation_status, rsvp_status, rsvp_eta_min, reconfirmed_at",
-      )
+      .select("user_id, status, moderation_status, rsvp_status, rsvp_eta_min, reconfirmed_at")
       .eq("session_id", data.session_id);
 
     const joined = (parts ?? []).filter(
@@ -286,11 +282,7 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
         rsvp_eta_min: p.rsvp_eta_min ?? null,
         reconfirmed_at: p.reconfirmed_at ?? null,
       };
-      const key = (p.rsvp_status ?? "pending") as
-        | "in"
-        | "late"
-        | "out"
-        | "pending";
+      const key = (p.rsvp_status ?? "pending") as "in" | "late" | "out" | "pending";
       if (key === "in" || key === "late" || key === "out" || key === "pending") {
         buckets[key].push(face);
       }
@@ -353,10 +345,7 @@ export interface VenuePrayerContext {
 // outage clears quickly while good data stays warm.
 const PRAYER_HIT_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const PRAYER_MISS_TTL_MS = 60 * 1000; // 60 seconds
-const prayerCache = new Map<
-  string,
-  { at: number; ttl: number; value: VenuePrayerContext }
->();
+const prayerCache = new Map<string, { at: number; ttl: number; value: VenuePrayerContext }>();
 
 export const getVenuePrayerContext = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -442,16 +431,12 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
     // another server-fn RPC stub — that leaves the callee out of the
     // per-request manifest and fails in production.
     type ComposerResult = Awaited<
-      ReturnType<
-        typeof import("@/lib/prayer-canonical.server")["composeCanonicalTimings"]
-      >
+      ReturnType<(typeof import("@/lib/prayer-canonical.server"))["composeCanonicalTimings"]>
     >;
     let resultDay: ComposerResult;
     let resultPrev: ComposerResult | null = null;
     try {
-      const { composeCanonicalTimings } = await import(
-        "@/lib/prayer-canonical.server"
-      );
+      const { composeCanonicalTimings } = await import("@/lib/prayer-canonical.server");
       resultDay = await composeCanonicalTimings({ lat, lng, at: start });
       // Fetch the previous venue-local day too so early-morning kickoffs
       // (e.g. 1:15 AM) can match the PREVIOUS day's Isha, not the SAME
@@ -479,16 +464,15 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
     // Convert a venue-local (YYYY-MM-DD, HH:mm) into an absolute UTC ms
     // using the venue's IANA timezone. Falls back to interpreting the
     // wall-clock in UTC when no tz was returned (calculated fallback).
-    const zonedToUtcMs = (
-      dateYmd: string,
-      hhmm: string,
-      tz: string | null,
-    ): number | null => {
+    const zonedToUtcMs = (dateYmd: string, hhmm: string, tz: string | null): number | null => {
       const dm = dateYmd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       const tm = hhmm.match(/^(\d{1,2}):(\d{2})/);
       if (!dm || !tm) return null;
-      const y = +dm[1], mo = +dm[2], d = +dm[3];
-      const hh = +tm[1], mm = +tm[2];
+      const y = +dm[1],
+        mo = +dm[2],
+        d = +dm[3];
+      const hh = +tm[1],
+        mm = +tm[2];
       const utcGuess = Date.UTC(y, mo - 1, d, hh, mm, 0);
       if (!tz) return utcGuess;
       try {
@@ -504,8 +488,12 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
         }).formatToParts(new Date(utcGuess));
         const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
         const asIfLocal = Date.UTC(
-          get("year"), get("month") - 1, get("day"),
-          get("hour") === 24 ? 0 : get("hour"), get("minute"), get("second"),
+          get("year"),
+          get("month") - 1,
+          get("day"),
+          get("hour") === 24 ? 0 : get("hour"),
+          get("minute"),
+          get("second"),
         );
         const offset = asIfLocal - utcGuess;
         return utcGuess - offset;
@@ -517,7 +505,11 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
     const kickoff = start.getTime();
     const sixHoursMs = 6 * 60 * 60_000;
     const LABELS_R: Record<PrayerName, string> = {
-      fajr: "Fajr", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha",
+      fajr: "Fajr",
+      dhuhr: "Dhuhr",
+      asr: "Asr",
+      maghrib: "Maghrib",
+      isha: "Isha",
     };
     type Cand = { key: PrayerName; label: string; time: string; dt: number };
     const candidates: Cand[] = [];
@@ -541,9 +533,7 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
 
     // Prefer Maghrib/Isha inside the 6h window; otherwise the fard closest
     // BEFORE kickoff within 6h.
-    const inWindow = candidates.filter(
-      (c) => c.dt <= kickoff && kickoff - c.dt <= sixHoursMs,
-    );
+    const inWindow = candidates.filter((c) => c.dt <= kickoff && kickoff - c.dt <= sixHoursMs);
     const preferred =
       inWindow
         .filter((c) => c.key === "maghrib" || c.key === "isha")
@@ -586,4 +576,3 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       tz: resultDay?.timezone ?? null,
     });
   });
-

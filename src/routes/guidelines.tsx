@@ -26,9 +26,9 @@ function GuidelinesPage() {
       title: "The ILWIR Spirit",
       body: (
         <p>
-          ILWIR exists to bring Muslim athletes together with brotherhood,
-          discipline, and excellence. Every session, message, and post should
-          reflect the tagline we live by: <em>{COMPANY.tagline}</em>
+          ILWIR exists to bring Muslim athletes together with brotherhood, discipline, and
+          excellence. Every session, message, and post should reflect the tagline we live by:{" "}
+          <em>{COMPANY.tagline}</em>
         </p>
       ),
     },
@@ -37,9 +37,8 @@ function GuidelinesPage() {
       title: "Respect & Adab",
       body: (
         <p>
-          Treat every player with respect regardless of skill, age, or
-          background. No insults, mocking, profanity, or aggression — on-court
-          or in chats.
+          Treat every player with respect regardless of skill, age, or background. No insults,
+          mocking, profanity, or aggression — on-court or in chats.
         </p>
       ),
     },
@@ -48,8 +47,8 @@ function GuidelinesPage() {
       title: "Honesty in Play",
       body: (
         <p>
-          Show up when you book. Pay your share. No cheating, no fake accounts,
-          no impersonation. Reputation scores reflect real behavior.
+          Show up when you book. Pay your share. No cheating, no fake accounts, no impersonation.
+          Reputation scores reflect real behavior.
         </p>
       ),
     },
@@ -58,9 +57,8 @@ function GuidelinesPage() {
       title: "Safety First",
       body: (
         <p>
-          Report unsafe venues, harassment, or rule violations through the
-          in-app report tools. Emergencies should be reported to local
-          authorities first.
+          Report unsafe venues, harassment, or rule violations through the in-app report tools.
+          Emergencies should be reported to local authorities first.
         </p>
       ),
     },
@@ -69,9 +67,8 @@ function GuidelinesPage() {
       title: "Content Standards",
       body: (
         <p>
-          No hate speech, sexual content, gambling promotion, weapons, or
-          material that violates Islamic values or local law. Photos must
-          respect the privacy and dignity of others.
+          No hate speech, sexual content, gambling promotion, weapons, or material that violates
+          Islamic values or local law. Photos must respect the privacy and dignity of others.
         </p>
       ),
     },
@@ -80,9 +77,8 @@ function GuidelinesPage() {
       title: "Commerce & Sponsorship",
       body: (
         <p>
-          Selling, sponsorships, and promotions on ILWIR must go through the
-          official Store or Sponsor channels. Unsolicited commercial messages
-          are not allowed in club chats.
+          Selling, sponsorships, and promotions on ILWIR must go through the official Store or
+          Sponsor channels. Unsolicited commercial messages are not allowed in club chats.
         </p>
       ),
     },
@@ -91,9 +87,8 @@ function GuidelinesPage() {
       title: "Moderation & Appeals",
       body: (
         <p>
-          We combine AI-assisted moderation with human review. If your account
-          is restricted you can appeal through Settings → Privacy & Safety →
-          Appeal centre.
+          We combine AI-assisted moderation with human review. If your account is restricted you can
+          appeal through Settings → Privacy & Safety → Appeal centre.
         </p>
       ),
     },
@@ -102,9 +97,8 @@ function GuidelinesPage() {
       title: "Consequences",
       body: (
         <p>
-          Violations may result in warnings, feature limits, suspensions, or
-          permanent bans. Severe violations are reported to authorities where
-          required by law.
+          Violations may result in warnings, feature limits, suspensions, or permanent bans. Severe
+          violations are reported to authorities where required by law.
         </p>
       ),
     },
@@ -135,9 +129,8 @@ function GuidelinesPage() {
       docKey="guidelines"
       intro={
         <p>
-          These guidelines are the shared standard for everyone on ILWIR SPORTS.
-          They apply across every session, club, chat, store interaction, and
-          tournament — globally.
+          These guidelines are the shared standard for everyone on ILWIR SPORTS. They apply across
+          every session, club, chat, store interaction, and tournament — globally.
         </p>
       }
       sections={sections}

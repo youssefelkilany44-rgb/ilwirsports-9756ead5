@@ -35,8 +35,7 @@ export const ALLOWED_IMAGE_TYPES = [
 export const ALLOWED_IMAGE_LABEL = "PNG · JPG · JPEG · HEIC";
 
 /** Comma-separated accept attribute for <input type="file"> pickers. */
-export const ALLOWED_IMAGE_ACCEPT =
-  "image/png,image/jpeg,image/jpg,image/heic,image/heif";
+export const ALLOWED_IMAGE_ACCEPT = "image/png,image/jpeg,image/jpg,image/heic,image/heif";
 
 /** Max upload size for receipt screenshots, in bytes. */
 export const MAX_RECEIPT_BYTES = 8 * 1024 * 1024;

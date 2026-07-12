@@ -87,18 +87,37 @@ export function VenueBadgeChip({
   if (!label) return null;
 
   const styles: Record<Exclude<VenueBadgeKind, null>, { icon: ReactNode; cls: string }> = {
-    trending: { icon: <Flame className="h-2.5 w-2.5" />, cls: "bg-orange-500/15 text-orange-300 ring-orange-400/30" },
-    popular: { icon: <TrendingUp className="h-2.5 w-2.5" />, cls: "bg-emerald-core/15 text-emerald-core ring-emerald-core/30" },
-    featured: { icon: <Star className="h-2.5 w-2.5" />, cls: "bg-amber-400/15 text-amber-300 ring-amber-300/30" },
-    community: { icon: <Heart className="h-2.5 w-2.5" />, cls: "bg-rose-500/15 text-rose-300 ring-rose-400/30" },
-    host: { icon: <Pin className="h-2.5 w-2.5" />, cls: "bg-amber-300/10 text-amber-200 ring-amber-300/25" },
-    verified: { icon: <Star className="h-2.5 w-2.5" />, cls: "bg-sky-500/15 text-sky-300 ring-sky-400/30" },
+    trending: {
+      icon: <Flame className="h-2.5 w-2.5" />,
+      cls: "bg-orange-500/15 text-orange-300 ring-orange-400/30",
+    },
+    popular: {
+      icon: <TrendingUp className="h-2.5 w-2.5" />,
+      cls: "bg-emerald-core/15 text-emerald-core ring-emerald-core/30",
+    },
+    featured: {
+      icon: <Star className="h-2.5 w-2.5" />,
+      cls: "bg-amber-400/15 text-amber-300 ring-amber-300/30",
+    },
+    community: {
+      icon: <Heart className="h-2.5 w-2.5" />,
+      cls: "bg-rose-500/15 text-rose-300 ring-rose-400/30",
+    },
+    host: {
+      icon: <Pin className="h-2.5 w-2.5" />,
+      cls: "bg-amber-300/10 text-amber-200 ring-amber-300/25",
+    },
+    verified: {
+      icon: <Star className="h-2.5 w-2.5" />,
+      cls: "bg-sky-500/15 text-sky-300 ring-sky-400/30",
+    },
   };
   const s = styles[kind];
 
-  const debugTitle = debug && signals
-    ? `badge=${kind}\nrecent=${signals.recent_session_count ?? 0}\nsessions=${signals.session_count ?? 0}\nfavs=${signals.favorite_count ?? 0}\nrepeatHost=${signals.repeat_host_count ?? 0}\npop=${signals.popularity_score ?? 0}\nfeatured=${signals.featured ?? false}\nsource=${signals.source ?? "host"}`
-    : undefined;
+  const debugTitle =
+    debug && signals
+      ? `badge=${kind}\nrecent=${signals.recent_session_count ?? 0}\nsessions=${signals.session_count ?? 0}\nfavs=${signals.favorite_count ?? 0}\nrepeatHost=${signals.repeat_host_count ?? 0}\npop=${signals.popularity_score ?? 0}\nfeatured=${signals.featured ?? false}\nsource=${signals.source ?? "host"}`
+      : undefined;
 
   return (
     <span

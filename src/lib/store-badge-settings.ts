@@ -12,13 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import type { ProductBadge } from "@/lib/store-badges";
 
-export const BADGE_TYPES: ProductBadge[] = [
-  "best_seller",
-  "sale",
-  "new",
-  "low_stock",
-  "limited",
-];
+export const BADGE_TYPES: ProductBadge[] = ["best_seller", "sale", "new", "low_stock", "limited"];
 
 export const BADGE_FLAG_KEY = (b: ProductBadge) => `badge.${b}`;
 
@@ -34,10 +28,7 @@ const DEFAULTS: BadgeEnabledMap = {
 
 export async function fetchBadgeSettings(): Promise<BadgeEnabledMap> {
   const keys = BADGE_TYPES.map(BADGE_FLAG_KEY);
-  const { data } = await supabase
-    .from("feature_flags")
-    .select("key, enabled")
-    .in("key", keys);
+  const { data } = await supabase.from("feature_flags").select("key, enabled").in("key", keys);
   const out = { ...DEFAULTS };
   for (const row of data ?? []) {
     const b = BADGE_TYPES.find((t) => BADGE_FLAG_KEY(t) === row.key);
@@ -57,10 +48,8 @@ export function useBadgeSettings() {
 
   useEffect(() => {
     const cleanup = createSafeChannel("badge-settings", (ch) =>
-      ch.on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "feature_flags" },
-        () => qc.invalidateQueries({ queryKey: ["badge-settings"] }),
+      ch.on("postgres_changes", { event: "*", schema: "public", table: "feature_flags" }, () =>
+        qc.invalidateQueries({ queryKey: ["badge-settings"] }),
       ),
     );
     return cleanup;

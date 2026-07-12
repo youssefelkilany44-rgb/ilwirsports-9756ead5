@@ -1,18 +1,8 @@
-import {
-  AlertTriangle,
-  Banknote,
-  Hash,
-  User2,
-  CheckCircle2,
-  RefreshCw,
-} from "lucide-react";
+import { AlertTriangle, Banknote, Hash, User2, CheckCircle2, RefreshCw } from "lucide-react";
 
 export type ReuploadField = "amount" | "receiver" | "txn_id";
 
-const FIELD_META: Record<
-  ReuploadField,
-  { icon: any; label: string; tip: string }
-> = {
+const FIELD_META: Record<ReuploadField, { icon: any; label: string; tip: string }> = {
   amount: {
     icon: Banknote,
     label: "Amount paid",
@@ -82,9 +72,7 @@ export function ReuploadChecklist({
             <li
               key={key}
               className={`flex items-start gap-2 rounded-xl px-2 py-1.5 text-[11px] leading-snug ${
-                failed
-                  ? "bg-amber-500/10 ring-1 ring-amber-400/30"
-                  : "opacity-70"
+                failed ? "bg-amber-500/10 ring-1 ring-amber-400/30" : "opacity-70"
               }`}
             >
               <Icon
@@ -112,17 +100,14 @@ export function ReuploadChecklist({
 }
 
 /** Derive which critical fields failed from receipt_flags / receipt_ocr. */
-export function deriveMissingFields(
-  flags: any,
-  ocr: any,
-): ReuploadField[] {
+export function deriveMissingFields(flags: any, ocr: any): ReuploadField[] {
   // Prefer the explicit list from the OCR pipeline.
   const fromFlags = Array.isArray(flags?.missing_fields)
     ? (flags.missing_fields as ReuploadField[])
     : null;
   if (fromFlags && fromFlags.length) {
-    return fromFlags.filter((f): f is ReuploadField =>
-      f === "amount" || f === "receiver" || f === "txn_id",
+    return fromFlags.filter(
+      (f): f is ReuploadField => f === "amount" || f === "receiver" || f === "txn_id",
     );
   }
   // Fallback: infer from the OCR snapshot.

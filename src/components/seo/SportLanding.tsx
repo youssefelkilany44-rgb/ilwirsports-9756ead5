@@ -8,10 +8,18 @@
  */
 
 import { APP_BRAND } from "@/lib/routes";
-import { InternalLinkGraph, buildGraphHubs, type GraphItem } from "@/components/seo/InternalLinkGraph";
+import {
+  InternalLinkGraph,
+  buildGraphHubs,
+  type GraphItem,
+} from "@/components/seo/InternalLinkGraph";
 
 const slugify = (s: string) =>
-  s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+  s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
 
 export interface SportLandingProps {
   sport: string;
@@ -52,15 +60,11 @@ export function SportLanding(props: SportLandingProps) {
         }}
       />
       <main className="relative z-10 mx-auto max-w-2xl px-6 pb-24 pt-16">
-        <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">
-          {hero.eyebrow}
-        </p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">{hero.eyebrow}</p>
         <h1 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl">
           {hero.title}
         </h1>
-        <p className="mt-4 max-w-xl text-sm text-mist md:text-base">
-          {hero.subtitle}
-        </p>
+        <p className="mt-4 max-w-xl text-sm text-mist md:text-base">{hero.subtitle}</p>
 
         <div className="mt-8 flex flex-wrap gap-3">
           <a
@@ -88,9 +92,7 @@ export function SportLanding(props: SportLandingProps) {
                 className="rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md"
               >
                 <h3 className="text-sm font-semibold text-pearl">{h.title}</h3>
-                <p className="mt-2 text-[13px] leading-relaxed text-mist">
-                  {h.body}
-                </p>
+                <p className="mt-2 text-[13px] leading-relaxed text-mist">{h.body}</p>
               </div>
             ))}
           </div>
@@ -123,12 +125,8 @@ export function SportLanding(props: SportLandingProps) {
                 key={f.q}
                 className="rounded-2xl border border-gold/20 bg-card/40 p-5 backdrop-blur-md"
               >
-                <summary className="cursor-pointer text-sm font-semibold text-pearl">
-                  {f.q}
-                </summary>
-                <p className="mt-2 text-[13px] leading-relaxed text-mist">
-                  {f.a}
-                </p>
+                <summary className="cursor-pointer text-sm font-semibold text-pearl">{f.q}</summary>
+                <p className="mt-2 text-[13px] leading-relaxed text-mist">{f.a}</p>
               </details>
             ))}
           </div>
@@ -136,17 +134,24 @@ export function SportLanding(props: SportLandingProps) {
 
         <InternalLinkGraph
           title={`Explore ${sport.toLowerCase()} across the network`}
-          sessions={cities.slice(0, 5).map((c): GraphItem => ({
-            href: `/discover?city=${slugify(c)}&sport=${slugify(sport)}`,
-            label: `${sport} sessions in ${c}`,
-          }))}
-          clubs={cities.slice(0, 5).map((c): GraphItem => ({
-            href: `/${slugify(sport)}-${slugify(c)}`,
-            label: `${sport} clubs in ${c}`,
-          }))}
+          sessions={cities.slice(0, 5).map(
+            (c): GraphItem => ({
+              href: `/discover?city=${slugify(c)}&sport=${slugify(sport)}`,
+              label: `${sport} sessions in ${c}`,
+            }),
+          )}
+          clubs={cities.slice(0, 5).map(
+            (c): GraphItem => ({
+              href: `/${slugify(sport)}-${slugify(c)}`,
+              label: `${sport} clubs in ${c}`,
+            }),
+          )}
           tournaments={[
             { href: "/tournaments", label: `All ${sport.toLowerCase()} tournaments` },
-            { href: `/discover?sport=${slugify(sport)}`, label: `Open ${sport.toLowerCase()} brackets` },
+            {
+              href: `/discover?sport=${slugify(sport)}`,
+              label: `Open ${sport.toLowerCase()} brackets`,
+            },
           ]}
           athletes={[
             { href: "/discover", label: `Hosts playing ${sport.toLowerCase()}` },

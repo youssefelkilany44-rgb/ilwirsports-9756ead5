@@ -75,9 +75,7 @@ export function RegionSettings() {
     <section className="mt-4 rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl">
       <header className="flex items-center gap-2">
         <MapPin className="h-4 w-4 text-emerald-glow" />
-        <h2 className="font-display text-sm font-bold text-pearl">
-          {t("settings.row.region")}
-        </h2>
+        <h2 className="font-display text-sm font-bold text-pearl">{t("settings.row.region")}</h2>
       </header>
       <p className="mt-2 text-[11px] text-mist">{t("region.helper")}</p>
 
@@ -85,8 +83,7 @@ export function RegionSettings() {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold/30 bg-gold/5 px-3 py-2 text-[11px] text-gold">
           <span className="flex items-center gap-2">
             <Sparkles className="h-3.5 w-3.5" />
-            {t("region.suggested")}: {REGION_META[suggested].flag}{" "}
-            {REGION_META[suggested].native}
+            {t("region.suggested")}: {REGION_META[suggested].flag} {REGION_META[suggested].native}
           </span>
           <button
             type="button"
@@ -110,8 +107,7 @@ export function RegionSettings() {
 
       {region && (
         <p className="mt-3 text-[10px] uppercase tracking-[0.25em] text-mist">
-          {t("region.current")}: {REGION_META[region].flag}{" "}
-          {REGION_META[region].native} ·{" "}
+          {t("region.current")}: {REGION_META[region].flag} {REGION_META[region].native} ·{" "}
           {source === "auto" ? t("region.auto") : t("region.manual")}
         </p>
       )}
@@ -135,9 +131,7 @@ export function RegionSettings() {
                 <span className="flex items-center gap-3">
                   <span className="text-lg leading-none">{meta.flag}</span>
                   <span>
-                    <span className="block text-sm font-medium text-pearl">
-                      {meta.native}
-                    </span>
+                    <span className="block text-sm font-medium text-pearl">{meta.native}</span>
                     <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">
                       {meta.name} · {meta.currency}
                     </span>

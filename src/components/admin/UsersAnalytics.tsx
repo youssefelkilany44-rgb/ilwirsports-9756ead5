@@ -74,7 +74,15 @@ export function UsersAnalytics() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={topSports}>
                 <CartesianGrid stroke="#064e3b" strokeDasharray="3 3" />
-                <XAxis dataKey="name" stroke="#6ee7b7" fontSize={10} interval={0} angle={-25} textAnchor="end" height={60} />
+                <XAxis
+                  dataKey="name"
+                  stroke="#6ee7b7"
+                  fontSize={10}
+                  interval={0}
+                  angle={-25}
+                  textAnchor="end"
+                  height={60}
+                />
                 <YAxis stroke="#6ee7b7" fontSize={11} />
                 <Tooltip
                   contentStyle={{
@@ -96,7 +104,9 @@ export function UsersAnalytics() {
               <li key={c.city} className="flex items-center justify-between py-2 text-xs">
                 <div>
                   <div className="text-sm font-medium text-emerald-100">{c.city}</div>
-                  <div className="text-emerald-200/50">{c.country} · top: {c.topSport}</div>
+                  <div className="text-emerald-200/50">
+                    {c.country} · top: {c.topSport}
+                  </div>
                 </div>
                 <div className="text-right">
                   <div className="font-semibold text-emerald-100">{c.count}</div>

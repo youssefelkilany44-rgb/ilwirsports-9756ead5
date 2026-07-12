@@ -110,9 +110,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
         url,
         priceCurrency: seo.currency,
         price,
-        availability: inStock
-          ? "https://schema.org/InStock"
-          : "https://schema.org/OutOfStock",
+        availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       },
     };
 
@@ -149,7 +147,12 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
         "@id": `${url}#crumbs`,
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "Home", item: "https://ilwirsports.app/" },
-          { "@type": "ListItem", position: 2, name: "Store", item: "https://ilwirsports.app/store" },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "Store",
+            item: "https://ilwirsports.app/store",
+          },
           { "@type": "ListItem", position: 3, name: seo.title, item: url },
         ],
       },

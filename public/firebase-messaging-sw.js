@@ -1,5 +1,5 @@
 /* ILWIR Sports — Firebase Cloud Messaging service worker */
-/* eslint-disable no-undef */
+
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js");
 
@@ -21,8 +21,7 @@ function reportSwError(payload) {
       body: JSON.stringify({
         swVersion: SW_VERSION,
         url: (self.location && self.location.href) || null,
-        userAgent:
-          (self.navigator && self.navigator.userAgent) || "service-worker",
+        userAgent: (self.navigator && self.navigator.userAgent) || "service-worker",
         ...payload,
       }),
       keepalive: true,
@@ -45,9 +44,7 @@ self.addEventListener("unhandledrejection", (event) => {
   const reason = event && event.reason;
   reportSwError({
     kind: "unhandledrejection",
-    message:
-      (reason && (reason.message || String(reason))) ||
-      "Unhandled SW promise rejection",
+    message: (reason && (reason.message || String(reason))) || "Unhandled SW promise rejection",
     stack: reason && reason.stack,
   });
 });
@@ -59,7 +56,13 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (!req || req.method !== "GET") return;
   // Only monitor pushes' icon/image/sound fetches and our own /api endpoints.
-  const u = (() => { try { return new URL(req.url); } catch { return null; } })();
+  const u = (() => {
+    try {
+      return new URL(req.url);
+    } catch {
+      return null;
+    }
+  })();
   if (!u) return;
   const sameOrigin = u.origin === self.location.origin;
   const isPushAsset =
@@ -125,8 +128,7 @@ async function track(payload) {
 // the #1 reason "push isn't working" reports come in.
 function checkNotificationPermission(context) {
   try {
-    const perm =
-      (self.Notification && self.Notification.permission) || "unknown";
+    const perm = (self.Notification && self.Notification.permission) || "unknown";
     if (perm !== "granted") {
       reportSwError({
         kind: "backgroundmessage",
@@ -198,7 +200,11 @@ self.addEventListener("push", (event) => {
   try {
     if (!checkNotificationPermission("push")) return;
     if (event.data) {
-      try { event.data.json(); } catch { event.data.text(); }
+      try {
+        event.data.json();
+      } catch {
+        event.data.text();
+      }
     }
   } catch (e) {
     reportSwError({

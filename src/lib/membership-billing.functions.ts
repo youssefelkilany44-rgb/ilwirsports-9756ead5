@@ -105,7 +105,8 @@ function hitpayMode(): "sandbox" | "live" {
 
 function isAllowedHitPayCheckoutHost(host: string): boolean {
   const normalizedHost = host.toLowerCase();
-  const isHitPayDomain = normalizedHost === "hit-pay.com" || normalizedHost.endsWith(".hit-pay.com");
+  const isHitPayDomain =
+    normalizedHost === "hit-pay.com" || normalizedHost.endsWith(".hit-pay.com");
   if (isHitPayDomain) return true;
   return hitpayMode() === "sandbox" && normalizedHost === "hitpay-billing-sandbox.fly.dev";
 }
@@ -277,15 +278,14 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
 
 export const submitMembershipDuitnowReceipt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (d: { tier: "plus" | "pro" | "elite"; cycle: "yearly"; receipt_ref?: string }) =>
-      z
-        .object({
-          tier: PAID_TIER,
-          cycle: z.literal("yearly"),
-          receipt_ref: z.string().max(200).optional(),
-        })
-        .parse(d),
+  .inputValidator((d: { tier: "plus" | "pro" | "elite"; cycle: "yearly"; receipt_ref?: string }) =>
+    z
+      .object({
+        tier: PAID_TIER,
+        cycle: z.literal("yearly"),
+        receipt_ref: z.string().max(200).optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
@@ -336,9 +336,7 @@ export const submitMembershipDuitnowReceipt = createServerFn({ method: "POST" })
 
 export const approveMembershipIntent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { intent_id: string }) =>
-    z.object({ intent_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { intent_id: string }) => z.object({ intent_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const { data: isAdmin } = await supabase.rpc("has_role", {

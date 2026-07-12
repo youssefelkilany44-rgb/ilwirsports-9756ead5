@@ -35,10 +35,18 @@ export function useRevealDiagnostics() {
 
 export function isReducedMotionForced(): boolean {
   if (typeof window === "undefined") return false;
-  try { return window.localStorage.getItem(REDUCE_KEY) === "1"; } catch { return false; }
+  try {
+    return window.localStorage.getItem(REDUCE_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
 export function setReducedMotionForced(on: boolean) {
-  try { window.localStorage.setItem(REDUCE_KEY, on ? "1" : "0"); } catch { /* ignore */ }
+  try {
+    window.localStorage.setItem(REDUCE_KEY, on ? "1" : "0");
+  } catch {
+    /* ignore */
+  }
   window.dispatchEvent(new Event("ilwir:reduce-motion-changed"));
 }
 export function prefersReducedMotion(): boolean {
@@ -69,6 +77,8 @@ export function isDebugHudEnabled(): boolean {
   if (typeof window === "undefined") return false;
   try {
     if (window.localStorage.getItem(DEBUG_KEY) === "1") return true;
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return /[?&]ilwir-debug=1\b/.test(window.location.search);
 }

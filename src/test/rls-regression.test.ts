@@ -21,7 +21,10 @@ let allSql = "";
 
 beforeAll(() => {
   const dir = path.join(process.cwd(), "supabase", "migrations");
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
   allSql = files.map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n\n");
 });
 
@@ -30,7 +33,8 @@ describe("RLS regression: profiles_private", () => {
     expect(allSql).toMatch(/profiles_private\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/i);
   });
   it("policies are scoped to auth.uid() = id (or id = auth.uid())", () => {
-    const re = /ON\s+public\.profiles_private[\s\S]*?(auth\.uid\(\)\s*=\s*id|id\s*=\s*auth\.uid\(\))/i;
+    const re =
+      /ON\s+public\.profiles_private[\s\S]*?(auth\.uid\(\)\s*=\s*id|id\s*=\s*auth\.uid\(\))/i;
     expect(allSql).toMatch(re);
   });
 });
@@ -39,7 +43,9 @@ describe("RLS regression: reward_unlocks", () => {
   it("does NOT expose a permissive client INSERT policy", () => {
     // Any INSERT policy on reward_unlocks must NOT use WITH CHECK (true).
     const insertPolicies = [
-      ...allSql.matchAll(/CREATE\s+POLICY[^;]*ON\s+public\.reward_unlocks[^;]*FOR\s+INSERT[^;]*;/gi),
+      ...allSql.matchAll(
+        /CREATE\s+POLICY[^;]*ON\s+public\.reward_unlocks[^;]*FOR\s+INSERT[^;]*;/gi,
+      ),
     ].map((m) => m[0]);
     for (const p of insertPolicies) {
       expect(p).not.toMatch(/WITH\s+CHECK\s*\(\s*true\s*\)/i);
@@ -52,8 +58,12 @@ describe("RLS regression: reward_unlocks", () => {
 describe("RLS regression: gallery_albums", () => {
   it("SELECT is filtered by public flag or membership", () => {
     const sel = [
-      ...allSql.matchAll(/CREATE\s+POLICY[^;]*ON\s+public\.gallery_albums[^;]*FOR\s+SELECT[^;]*;/gi),
-    ].map((m) => m[0]).join("\n");
+      ...allSql.matchAll(
+        /CREATE\s+POLICY[^;]*ON\s+public\.gallery_albums[^;]*FOR\s+SELECT[^;]*;/gi,
+      ),
+    ]
+      .map((m) => m[0])
+      .join("\n");
     expect(sel).toMatch(/is_public|club_id|owner_id|created_by|is_club_member/i);
   });
 });
@@ -61,15 +71,21 @@ describe("RLS regression: gallery_albums", () => {
 describe("RLS regression: session_chat_reads", () => {
   it("SELECT is restricted to self or participants", () => {
     const sel = [
-      ...allSql.matchAll(/CREATE\s+POLICY[^;]*ON\s+public\.session_chat_reads[^;]*FOR\s+SELECT[^;]*;/gi),
-    ].map((m) => m[0]).join("\n");
+      ...allSql.matchAll(
+        /CREATE\s+POLICY[^;]*ON\s+public\.session_chat_reads[^;]*FOR\s+SELECT[^;]*;/gi,
+      ),
+    ]
+      .map((m) => m[0])
+      .join("\n");
     expect(sel).toMatch(/auth\.uid\(\)\s*=\s*user_id|is_session_participant|is_session_host/i);
   });
 });
 
 describe("RLS regression: chat-media storage bucket", () => {
   it("creates a participant/host-scoped SELECT policy and drops the old public-read one", () => {
-    expect(allSql).toMatch(/CREATE\s+POLICY[^;]*"chat-media participant read"[\s\S]*?(is_session_participant|host_id)/i);
+    expect(allSql).toMatch(
+      /CREATE\s+POLICY[^;]*"chat-media participant read"[\s\S]*?(is_session_participant|host_id)/i,
+    );
     expect(allSql).toMatch(/DROP\s+POLICY[^;]*"chat-media public read"/i);
   });
 });
@@ -100,7 +116,9 @@ describe("RLS regression: SECURITY DEFINER execute grants", () => {
       "xp_on_prayer",
     ];
     for (const fn of fns) {
-      expect(revokeBlocks, `expected REVOKE EXECUTE block to mention ${fn}`).toMatch(new RegExp(fn));
+      expect(revokeBlocks, `expected REVOKE EXECUTE block to mention ${fn}`).toMatch(
+        new RegExp(fn),
+      );
     }
   });
 });

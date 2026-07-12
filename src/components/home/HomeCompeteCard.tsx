@@ -25,8 +25,6 @@ export function HomeCompeteCard() {
     queryFn: () => fn(),
   });
 
-
-
   const total = data?.total ?? 0;
 
   return (

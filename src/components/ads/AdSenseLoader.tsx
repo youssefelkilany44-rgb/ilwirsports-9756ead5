@@ -133,9 +133,7 @@ function injectOnce() {
     track("adsense.load_success", { src: SRC });
   };
   s.onerror = (ev) => {
-    const reason =
-      (ev as ErrorEvent)?.message ||
-      "script load error (blocked, network, or CSP)";
+    const reason = (ev as ErrorEvent)?.message || "script load error (blocked, network, or CSP)";
     lastFailure = { ts: Date.now(), reason, src: SRC };
     (window as unknown as { __ilwirAdsBlocked?: boolean }).__ilwirAdsBlocked = true;
     setStatus("failed", { reason });
@@ -152,7 +150,7 @@ function injectOnce() {
       },
     });
     track("adsense.load_failed", { src: SRC, reason });
-    // eslint-disable-next-line no-console
+
     console.warn("[adsense] failed to load:", reason);
   };
   document.head.appendChild(s);

@@ -54,8 +54,7 @@ function PaymentsHealthPage() {
         refetch();
       }
     },
-    onError: (e: any) =>
-      toast.error("Alert evaluation failed", { description: e?.message }),
+    onError: (e: any) => toast.error("Alert evaluation failed", { description: e?.message }),
   });
 
   const buckets = (data?.stats ?? []) as Array<{
@@ -87,9 +86,7 @@ function PaymentsHealthPage() {
     <main className="mx-auto max-w-5xl px-4 py-10">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
-            Admin
-          </p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">Admin</p>
           <h1 className="text-2xl font-bold text-pearl">Payments health</h1>
           <p className="text-sm text-mist">
             Verification events, OCR/flag rates, and alert posture.
@@ -103,29 +100,18 @@ function PaymentsHealthPage() {
                 onClick={() => setHours(w.hours)}
                 data-testid={`window-${w.label}`}
                 className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider transition ${
-                  hours === w.hours
-                    ? "bg-gradient-emerald text-onyx"
-                    : "text-mist hover:text-pearl"
+                  hours === w.hours ? "bg-gradient-emerald text-onyx" : "text-mist hover:text-pearl"
                 }`}
               >
                 {w.label}
               </button>
             ))}
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-          >
+          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
             <RefreshCw className={`mr-1 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
             Refresh
           </Button>
-          <Button
-            size="sm"
-            onClick={() => evalMut.mutate(true)}
-            disabled={evalMut.isPending}
-          >
+          <Button size="sm" onClick={() => evalMut.mutate(true)} disabled={evalMut.isPending}>
             <Bell className="mr-1 h-3.5 w-3.5" /> Dry-run alerts
           </Button>
           <Button
@@ -142,9 +128,7 @@ function PaymentsHealthPage() {
       {isLoading ? (
         <p className="text-mist">Loading…</p>
       ) : error ? (
-        <p className="text-destructive">
-          {(error as Error).message ?? "Failed to load stats"}
-        </p>
+        <p className="text-destructive">{(error as Error).message ?? "Failed to load stats"}</p>
       ) : (
         <>
           <section className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -161,11 +145,7 @@ function PaymentsHealthPage() {
               sub="ai + tamper"
               tone={fraudFlags >= 5 ? "warn" : "ok"}
             />
-            <Metric
-              label="Duplicate hashes"
-              value={dupes}
-              tone={dupes > 0 ? "warn" : "ok"}
-            />
+            <Metric label="Duplicate hashes" value={dupes} tone={dupes > 0 ? "warn" : "ok"} />
           </section>
 
           <section className="mb-8 rounded-2xl border border-border bg-card">
@@ -207,7 +187,9 @@ function PaymentsHealthPage() {
               <h2 className="text-sm font-bold uppercase tracking-wider text-pearl">
                 Recent events
               </h2>
-              <span className="text-xs text-mist">last {Math.min(50, recent.length)} of window</span>
+              <span className="text-xs text-mist">
+                last {Math.min(50, recent.length)} of window
+              </span>
             </header>
             {recent.length === 0 ? (
               <p className="px-4 py-6 text-center text-mist">No recent events.</p>

@@ -18,14 +18,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { MapPin, Moon, RefreshCw } from "lucide-react";
-import {
-  getVenuePrayerContext,
-  type VenuePrayerContext,
-} from "@/lib/rsvp.functions";
-import {
-  getNearestMosque,
-  type NearestMosqueResult,
-} from "@/lib/nearest-mosque.functions";
+import { getVenuePrayerContext, type VenuePrayerContext } from "@/lib/rsvp.functions";
+import { getNearestMosque, type NearestMosqueResult } from "@/lib/nearest-mosque.functions";
 import { to12h, tzShortName } from "@/lib/prayer-next";
 import { track } from "@/lib/analytics";
 
@@ -212,8 +206,7 @@ export function PlayerPrayerCard({
     });
   }, [sessionId, mosqueLoading]);
 
-  const hasPrayerLine =
-    !!prayer?.before_kickoff && !!prayer?.label && !!prayer?.time;
+  const hasPrayerLine = !!prayer?.before_kickoff && !!prayer?.label && !!prayer?.time;
   const tzLabel = tzShortName(prayer?.tz ?? null);
   const timeLabel = prayer?.time ? to12h(prayer.time) : null;
 
@@ -224,9 +217,7 @@ export function PlayerPrayerCard({
     >
       <header className="flex items-center gap-2">
         <Moon className="h-4 w-4 text-indigo-200" aria-hidden />
-        <h2 className="font-display text-sm font-bold text-pearl">
-          Prayer &amp; nearest mosque
-        </h2>
+        <h2 className="font-display text-sm font-bold text-pearl">Prayer &amp; nearest mosque</h2>
       </header>
 
       {/* Prayer near kickoff */}
@@ -273,9 +264,7 @@ export function PlayerPrayerCard({
           ) : hasPrayerLine ? (
             <p
               className="text-indigo-50"
-              aria-label={`${prayer!.label} at ${timeLabel}${
-                tzLabel ? ` ${tzLabel}` : ""
-              }${
+              aria-label={`${prayer!.label} at ${timeLabel}${tzLabel ? ` ${tzLabel}` : ""}${
                 typeof prayer!.minutes_before_kickoff === "number" &&
                 prayer!.minutes_before_kickoff > 0
                   ? `, about ${prayer!.minutes_before_kickoff} minutes before kickoff`
@@ -285,9 +274,7 @@ export function PlayerPrayerCard({
               <span className="font-semibold">{prayer!.label}</span> at{" "}
               <span className="tabular-nums">{timeLabel}</span>
               {tzLabel ? (
-                <span className="ml-1 text-[10px] text-indigo-100/70">
-                  {tzLabel}
-                </span>
+                <span className="ml-1 text-[10px] text-indigo-100/70">{tzLabel}</span>
               ) : null}
               {typeof prayer!.minutes_before_kickoff === "number" &&
               prayer!.minutes_before_kickoff > 0
@@ -302,9 +289,7 @@ export function PlayerPrayerCard({
       </section>
 
       {venueHasPrayerSpace && (
-        <p className="mt-2 text-[11px] text-indigo-100/90">
-          Prayer space available at this venue.
-        </p>
+        <p className="mt-2 text-[11px] text-indigo-100/90">Prayer space available at this venue.</p>
       )}
 
       {/* Nearest mosque */}
@@ -313,10 +298,7 @@ export function PlayerPrayerCard({
           aria-labelledby="nearest-mosque-heading"
           className="mt-3 flex items-start gap-2 text-xs text-indigo-100/90"
         >
-          <MapPin
-            className="mt-[2px] h-3.5 w-3.5 shrink-0 text-indigo-200"
-            aria-hidden
-          />
+          <MapPin className="mt-[2px] h-3.5 w-3.5 shrink-0 text-indigo-200" aria-hidden />
           <div className="min-w-0 flex-1">
             <h3
               id="nearest-mosque-heading"
@@ -369,9 +351,7 @@ export function PlayerPrayerCard({
                   · {formatDistance(mosque.distance_m)}
                 </span>
                 {mosque.address ? (
-                  <div className="text-[11px] text-indigo-100/70 break-words">
-                    {mosque.address}
-                  </div>
+                  <div className="text-[11px] text-indigo-100/70 break-words">{mosque.address}</div>
                 ) : null}
               </a>
             ) : (

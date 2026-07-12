@@ -13,7 +13,12 @@ type Props = {
   className?: string;
 };
 
-export function ViewBreakdownCTA({ onClick, label = "View breakdown", hint = "Tap to see how your reputation is scored", className }: Props) {
+export function ViewBreakdownCTA({
+  onClick,
+  label = "View breakdown",
+  hint = "Tap to see how your reputation is scored",
+  className,
+}: Props) {
   const rm = useReducedMotion();
   return (
     <motion.button
@@ -25,7 +30,6 @@ export function ViewBreakdownCTA({ onClick, label = "View breakdown", hint = "Ta
         className,
       )}
       aria-label={hint ? `${label} — ${hint}` : label}
-
     >
       {/* breathing glow — static when reduced motion */}
       <motion.span
@@ -40,7 +44,9 @@ export function ViewBreakdownCTA({ onClick, label = "View breakdown", hint = "Ta
           <Sparkles className="h-4 w-4" />
         </span>
         <span className="min-w-0">
-          <span className="block font-display text-sm font-bold uppercase tracking-[0.16em] text-pearl">{label}</span>
+          <span className="block font-display text-sm font-bold uppercase tracking-[0.16em] text-pearl">
+            {label}
+          </span>
           {hint && <span className="mt-0.5 block text-[11px] text-mist">{hint}</span>}
         </span>
       </span>

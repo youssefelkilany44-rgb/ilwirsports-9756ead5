@@ -18,10 +18,7 @@ import { test, expect, type Page } from "@playwright/test";
 const ADMIN_EMAIL = process.env.ADMIN_E2E_EMAIL;
 const ADMIN_PASSWORD = process.env.ADMIN_E2E_PASSWORD;
 
-test.skip(
-  !ADMIN_EMAIL || !ADMIN_PASSWORD,
-  "ADMIN_E2E_EMAIL / ADMIN_E2E_PASSWORD env vars not set",
-);
+test.skip(!ADMIN_EMAIL || !ADMIN_PASSWORD, "ADMIN_E2E_EMAIL / ADMIN_E2E_PASSWORD env vars not set");
 
 // Keep in sync with src/routes/admin.tsx NAV_SECTIONS.
 const NAV_ROUTES: Record<string, string[]> = {
@@ -102,13 +99,9 @@ test.describe("admin /admin/users + nav regrouping", () => {
     await signInAsAdmin(page);
   });
 
-  test("Featured nav item is gone and every NAV_SECTIONS link renders", async ({
-    page,
-  }) => {
+  test("Featured nav item is gone and every NAV_SECTIONS link renders", async ({ page }) => {
     await page.goto("/admin", { waitUntil: "domcontentloaded" });
-    await expect(
-      page.getByRole("link", { name: /^Featured$/i }).first(),
-    ).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /^Featured$/i }).first()).toHaveCount(0);
 
     for (const [, paths] of Object.entries(NAV_ROUTES)) {
       for (const path of paths) {
@@ -117,16 +110,12 @@ test.describe("admin /admin/users + nav regrouping", () => {
         await expect(page).toHaveURL(new RegExp(path.replace(/\//g, "\\/") + "(\\?|$|#)"));
         // No router not-found shell — we expect either a heading or visible
         // content in the admin shell.
-        await expect(page.locator("body")).not.toContainText(
-          /this page could not be found|404/i,
-        );
+        await expect(page.locator("body")).not.toContainText(/this page could not be found|404/i);
       }
     }
   });
 
-  test("/admin/users paginates, searches, filters, and opens drawer", async ({
-    page,
-  }) => {
+  test("/admin/users paginates, searches, filters, and opens drawer", async ({ page }) => {
     await page.goto("/admin/users", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: /Users/i })).toBeVisible();
 
@@ -136,9 +125,9 @@ test.describe("admin /admin/users + nav regrouping", () => {
 
     // Trigger a search; either rows or empty-state must render — never a crash.
     await page.getByPlaceholder(/username or display name/i).fill("zzz_no_match_zzz");
-    await expect(
-      page.getByText(/No users match these filters\.|Loading…/i),
-    ).toBeVisible({ timeout: 8000 });
+    await expect(page.getByText(/No users match these filters\.|Loading…/i)).toBeVisible({
+      timeout: 8000,
+    });
 
     // Clear and open the first row's drawer.
     await page.getByPlaceholder(/username or display name/i).fill("");

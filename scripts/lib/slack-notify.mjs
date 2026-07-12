@@ -44,8 +44,12 @@ export async function notifyStart(phase, extra = {}) {
     text: `:arrow_forward: *DB migration started:* ${phase}`,
     blocks: [
       { type: "section", text: { type: "mrkdwn", text: `:arrow_forward: *${phase}* started` } },
-      ...(url ? [{ type: "context", elements: [{ type: "mrkdwn", text: `<${url}|workflow run>` }] }] : []),
-      ...(extra.note ? [{ type: "context", elements: [{ type: "mrkdwn", text: extra.note }] }] : []),
+      ...(url
+        ? [{ type: "context", elements: [{ type: "mrkdwn", text: `<${url}|workflow run>` }] }]
+        : []),
+      ...(extra.note
+        ? [{ type: "context", elements: [{ type: "mrkdwn", text: extra.note }] }]
+        : []),
     ],
   });
   return { phase, startedAt };
@@ -61,13 +65,28 @@ export async function notifyEnd(ctx, { ok, summary, findings = [] } = {}) {
     blocks: [
       {
         type: "section",
-        text: { type: "mrkdwn", text: `${emoji} *${ctx?.phase ?? "DB phase"}* ${ok ? "succeeded" : "FAILED"} — ${duration}` },
+        text: {
+          type: "mrkdwn",
+          text: `${emoji} *${ctx?.phase ?? "DB phase"}* ${ok ? "succeeded" : "FAILED"} — ${duration}`,
+        },
       },
-      ...(summary ? [{ type: "section", text: { type: "mrkdwn", text: `*Summary:* ${summary}` } }] : []),
-      ...(top.length
-        ? [{ type: "section", text: { type: "mrkdwn", text: "*Top findings:*\n```" + top.map((f) => `• ${f}`).join("\n") + "```" } }]
+      ...(summary
+        ? [{ type: "section", text: { type: "mrkdwn", text: `*Summary:* ${summary}` } }]
         : []),
-      ...(url ? [{ type: "context", elements: [{ type: "mrkdwn", text: `<${url}|workflow run>` }] }] : []),
+      ...(top.length
+        ? [
+            {
+              type: "section",
+              text: {
+                type: "mrkdwn",
+                text: "*Top findings:*\n```" + top.map((f) => `• ${f}`).join("\n") + "```",
+              },
+            },
+          ]
+        : []),
+      ...(url
+        ? [{ type: "context", elements: [{ type: "mrkdwn", text: `<${url}|workflow run>` }] }]
+        : []),
     ],
   });
 }

@@ -9,10 +9,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/invite/$token")({
   head: () => ({
-    meta: [
-      { title: "Admin invite · ILWIR" },
-      { name: "robots", content: "noindex,nofollow" },
-    ],
+    meta: [{ title: "Admin invite · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   component: AcceptInvitePage,
 });
@@ -21,7 +18,9 @@ function AcceptInvitePage() {
   const { token } = Route.useParams();
   const navigate = useNavigate();
   const acceptFn = useServerFn(acceptAdminInvite);
-  const [status, setStatus] = useState<"checking" | "need-auth" | "ready" | "accepting" | "done" | "error">("checking");
+  const [status, setStatus] = useState<
+    "checking" | "need-auth" | "ready" | "accepting" | "done" | "error"
+  >("checking");
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
@@ -85,10 +84,7 @@ function AcceptInvitePage() {
               <p className="text-sm text-emerald-200/70">
                 Sign in with the email this invite was sent to, then return here to accept.
               </p>
-              <Link
-                to={"/admin/login" as any}
-                search={{ return: `/admin/invite/${token}` } as any}
-              >
+              <Link to={"/admin/login" as any} search={{ return: `/admin/invite/${token}` } as any}>
                 <Button className="w-full bg-emerald-500 text-black hover:bg-emerald-400 font-semibold">
                   Sign in to accept
                 </Button>
@@ -111,9 +107,7 @@ function AcceptInvitePage() {
             </>
           )}
 
-          {status === "accepting" && (
-            <p className="text-sm text-emerald-200/60">Accepting…</p>
-          )}
+          {status === "accepting" && <p className="text-sm text-emerald-200/60">Accepting…</p>}
 
           {status === "done" && (
             <p className="text-sm text-emerald-300">
@@ -131,20 +125,24 @@ function AcceptInvitePage() {
                   {errorCode.replace(/_/g, " ")}
                 </p>
               )}
-              <p className="text-sm text-rose-300" data-testid="invite-error-message">{error}</p>
-              {errorCode !== "INVITE_USED" && errorCode !== "INVITE_EXPIRED" && errorCode !== "INVITE_NOT_FOUND" && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setError(null);
-                    setErrorCode(null);
-                    setStatus("ready");
-                  }}
-                  className="w-full border-emerald-900/40 bg-black/30 text-emerald-50 hover:bg-emerald-500/10"
-                >
-                  Try again
-                </Button>
-              )}
+              <p className="text-sm text-rose-300" data-testid="invite-error-message">
+                {error}
+              </p>
+              {errorCode !== "INVITE_USED" &&
+                errorCode !== "INVITE_EXPIRED" &&
+                errorCode !== "INVITE_NOT_FOUND" && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setError(null);
+                      setErrorCode(null);
+                      setStatus("ready");
+                    }}
+                    className="w-full border-emerald-900/40 bg-black/30 text-emerald-50 hover:bg-emerald-500/10"
+                  >
+                    Try again
+                  </Button>
+                )}
             </>
           )}
         </div>

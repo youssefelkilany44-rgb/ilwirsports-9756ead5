@@ -64,8 +64,6 @@ async function cachedGlobalStat(
   return { count: null, error: lastErr, data: null, stale: false };
 }
 
-
-
 /**
  * Home feed loader.
  *
@@ -108,188 +106,180 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
   void 0;
   const noopMaybe = Promise.resolve({ data: null, error: null });
 
-    // Helper: unwrap an allSettled result, returning `fallback` on rejection
-    // or on Supabase's "data:null,error:non-null" shape. Logs to server for
-    // observability without breaking the request.
-    const safe = <T,>(
-      label: string,
-      r: PromiseSettledResult<{ data: T | null; error: unknown } | any>,
-      fallback: T,
-    ): T => {
-      if (r.status === "rejected") {
-        console.error(`[home-feed] ${label} rejected`, r.reason);
-        return fallback;
-      }
-      const v = r.value as any;
-      if (v && v.error) {
-        console.error(`[home-feed] ${label} error`, v.error?.message ?? v.error);
-        return (v.data as T) ?? fallback;
-      }
-      return ((v?.data as T) ?? fallback);
-    };
-
-    const results = await Promise.allSettled([
-      supabase
-        .from("sessions")
-        .select(
-          "id,title,venue_name,venue_address,city,lat,lng,start_at,capacity,fee_cents,currency,status,sport_id,host_id,joins_locked,visibility,access,venue_type,sports(name,slug)"
-        )
-        .gte("start_at", nowIso)
-        .neq("status", "cancelled")
-        .order("start_at", { ascending: true })
-        .limit(8),
-
-      supabase
-        .from("clubs")
-        .select("id,name,logo_url,banner_url,region,member_count,sports(name)")
-        .order("featured", { ascending: false })
-        .order("member_count", { ascending: false })
-        .limit(8),
-      supabase
-        .from("products")
-        .select("id,slug,title,price_cents,currency,product_images(url,position)")
-        .eq("is_active", true)
-        .order("created_at", { ascending: false })
-        .limit(4),
-      supabase
-        .from("sponsors")
-        .select("id,name,logo_url,website,tier")
-        .eq("active", true)
-        .eq("homepage_visible", true)
-        .order("sort_order", { ascending: true })
-        .limit(8),
-      supabase
-        .from("whatsapp_groups")
-        .select("id,name,region,members_estimate,verified,invite_url")
-        .order("verified", { ascending: false })
-        .order("members_estimate", { ascending: false })
-        .limit(5),
-      userId ? supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle() : noopMaybe,
-      // Part 1 — Home global stats: counts are app-wide, not personal.
-      // Cached for 60s to avoid full scans on every home load.
-      cachedGlobalStat("sessions_total", () =>
-        supabase
-          .from("sessions")
-          .select("id", { count: "exact", head: true }),
-      ),
-      cachedGlobalStat("mvps_total", () =>
-        supabase
-          .from("tournament_matches")
-          .select("id", { count: "exact", head: true })
-          .not("mvp_user_id", "is", null),
-      ),
-      supabase
-        .from("tournaments")
-        .select("id,name,starts_at,banner_url")
-        .gte("starts_at", nowIso)
-        .lte("starts_at", weekIso)
-        .order("starts_at", { ascending: true })
-        .limit(1)
-        .maybeSingle(),
-      cachedGlobalStat("clubs_joinable", () =>
-        supabase
-          .from("clubs")
-          .select("id", { count: "exact", head: true })
-          .eq("is_public", true),
-      ),
-    ]);
-
-
-    const sessions = safe<any[]>("sessions", results[0], []);
-    const clubs = safe<any[]>("clubs", results[1], []);
-    const products = safe<any[]>("products", results[2], []);
-    const sponsors = safe<any[]>("sponsors", results[3], []);
-    const whatsapp = safe<any[]>("whatsapp", results[4], []);
-    const profile = safe<any>("profile", results[5], null);
-    // For head:true count queries, the count lives on the value, not on data.
-    const myJoinsCount =
-      results[6].status === "fulfilled" ? Number((results[6].value as any)?.count ?? 0) : 0;
-    const mvpCount =
-      results[7].status === "fulfilled" ? Number((results[7].value as any)?.count ?? 0) : 0;
-    const featuredTournament = safe<any>("tournament", results[8], null);
-    const myClubsCount =
-      results[9].status === "fulfilled" ? Number((results[9].value as any)?.count ?? 0) : 0;
-
-    // live sessions = starting within next 90 minutes
-    const cutoff = Date.now() + 90 * 60 * 1000;
-    const live = sessions.filter(
-      (s: any) => s?.start_at && new Date(s.start_at).getTime() <= cutoff,
-    );
-
-    // Compute joinedCounts for these sessions. Wrapped too — a failure here
-    // just means capacity chips render without "almost full" hints.
-    const sessionIds = sessions.map((s: any) => s?.id).filter(Boolean);
-    const joinedCounts: Record<string, number> = {};
-    if (sessionIds.length > 0) {
-      try {
-        const { data: parts } = await supabase
-          .from("session_participants")
-          .select("session_id")
-          .in("session_id", sessionIds)
-          .in("status", ["joined", "attended"]);
-        for (const p of parts ?? []) {
-          const sid = (p as any).session_id as string;
-          if (sid) joinedCounts[sid] = (joinedCounts[sid] ?? 0) + 1;
-        }
-      } catch (err) {
-        console.error("[home-feed] joinedCounts error", err);
-      }
+  // Helper: unwrap an allSettled result, returning `fallback` on rejection
+  // or on Supabase's "data:null,error:non-null" shape. Logs to server for
+  // observability without breaking the request.
+  const safe = <T>(
+    label: string,
+    r: PromiseSettledResult<{ data: T | null; error: unknown } | any>,
+    fallback: T,
+  ): T => {
+    if (r.status === "rejected") {
+      console.error(`[home-feed] ${label} rejected`, r.reason);
+      return fallback;
     }
-
-    // Enrich sessions with host display info so home cards show the same
-    // host row + AvatarTier + verified tick as the sessions list. Presentation
-    // only — no ranking/filter changes.
-    const hostIds = Array.from(
-      new Set(sessions.map((s: any) => s?.host_id).filter(Boolean)),
-    ) as string[];
-    const hostMap: Record<
-      string,
-      { name: string | null; avatar: string | null; tier: string | null; verified: boolean }
-    > = {};
-    if (hostIds.length > 0) {
-      try {
-        const { data: hostRows } = await supabase
-          .from("profiles")
-          .select("id,display_name,username,avatar_url,display_tier,is_verified")
-          .in("id", hostIds);
-        for (const p of hostRows ?? []) {
-          hostMap[(p as any).id] = {
-            name: (p as any).display_name ?? (p as any).username ?? null,
-            avatar: (p as any).avatar_url ?? null,
-            tier: (p as any).display_tier ?? null,
-            verified: !!(p as any).is_verified,
-          };
-        }
-      } catch (err) {
-        console.error("[home-feed] host profiles error", err);
-      }
+    const v = r.value as any;
+    if (v && v.error) {
+      console.error(`[home-feed] ${label} error`, v.error?.message ?? v.error);
+      return (v.data as T) ?? fallback;
     }
+    return (v?.data as T) ?? fallback;
+  };
 
-    const enrichedSessions = sessions.map((s: any) => {
-      const h = s?.host_id ? hostMap[s.host_id] : null;
-      return {
-        ...s,
-        host_name: h?.name ?? null,
-        host_avatar_url: h?.avatar ?? null,
-        host_tier: h?.tier ?? null,
-        host_is_verified: h?.verified ?? false,
-      };
-    });
+  const results = await Promise.allSettled([
+    supabase
+      .from("sessions")
+      .select(
+        "id,title,venue_name,venue_address,city,lat,lng,start_at,capacity,fee_cents,currency,status,sport_id,host_id,joins_locked,visibility,access,venue_type,sports(name,slug)",
+      )
+      .gte("start_at", nowIso)
+      .neq("status", "cancelled")
+      .order("start_at", { ascending: true })
+      .limit(8),
 
+    supabase
+      .from("clubs")
+      .select("id,name,logo_url,banner_url,region,member_count,sports(name)")
+      .order("featured", { ascending: false })
+      .order("member_count", { ascending: false })
+      .limit(8),
+    supabase
+      .from("products")
+      .select("id,slug,title,price_cents,currency,product_images(url,position)")
+      .eq("is_active", true)
+      .order("created_at", { ascending: false })
+      .limit(4),
+    supabase
+      .from("sponsors")
+      .select("id,name,logo_url,website,tier")
+      .eq("active", true)
+      .eq("homepage_visible", true)
+      .order("sort_order", { ascending: true })
+      .limit(8),
+    supabase
+      .from("whatsapp_groups")
+      .select("id,name,region,members_estimate,verified,invite_url")
+      .order("verified", { ascending: false })
+      .order("members_estimate", { ascending: false })
+      .limit(5),
+    userId
+      ? supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle()
+      : noopMaybe,
+    // Part 1 — Home global stats: counts are app-wide, not personal.
+    // Cached for 60s to avoid full scans on every home load.
+    cachedGlobalStat("sessions_total", () =>
+      supabase.from("sessions").select("id", { count: "exact", head: true }),
+    ),
+    cachedGlobalStat("mvps_total", () =>
+      supabase
+        .from("tournament_matches")
+        .select("id", { count: "exact", head: true })
+        .not("mvp_user_id", "is", null),
+    ),
+    supabase
+      .from("tournaments")
+      .select("id,name,starts_at,banner_url")
+      .gte("starts_at", nowIso)
+      .lte("starts_at", weekIso)
+      .order("starts_at", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+    cachedGlobalStat("clubs_joinable", () =>
+      supabase.from("clubs").select("id", { count: "exact", head: true }).eq("is_public", true),
+    ),
+  ]);
+
+  const sessions = safe<any[]>("sessions", results[0], []);
+  const clubs = safe<any[]>("clubs", results[1], []);
+  const products = safe<any[]>("products", results[2], []);
+  const sponsors = safe<any[]>("sponsors", results[3], []);
+  const whatsapp = safe<any[]>("whatsapp", results[4], []);
+  const profile = safe<any>("profile", results[5], null);
+  // For head:true count queries, the count lives on the value, not on data.
+  const myJoinsCount =
+    results[6].status === "fulfilled" ? Number((results[6].value as any)?.count ?? 0) : 0;
+  const mvpCount =
+    results[7].status === "fulfilled" ? Number((results[7].value as any)?.count ?? 0) : 0;
+  const featuredTournament = safe<any>("tournament", results[8], null);
+  const myClubsCount =
+    results[9].status === "fulfilled" ? Number((results[9].value as any)?.count ?? 0) : 0;
+
+  // live sessions = starting within next 90 minutes
+  const cutoff = Date.now() + 90 * 60 * 1000;
+  const live = sessions.filter((s: any) => s?.start_at && new Date(s.start_at).getTime() <= cutoff);
+
+  // Compute joinedCounts for these sessions. Wrapped too — a failure here
+  // just means capacity chips render without "almost full" hints.
+  const sessionIds = sessions.map((s: any) => s?.id).filter(Boolean);
+  const joinedCounts: Record<string, number> = {};
+  if (sessionIds.length > 0) {
+    try {
+      const { data: parts } = await supabase
+        .from("session_participants")
+        .select("session_id")
+        .in("session_id", sessionIds)
+        .in("status", ["joined", "attended"]);
+      for (const p of parts ?? []) {
+        const sid = (p as any).session_id as string;
+        if (sid) joinedCounts[sid] = (joinedCounts[sid] ?? 0) + 1;
+      }
+    } catch (err) {
+      console.error("[home-feed] joinedCounts error", err);
+    }
+  }
+
+  // Enrich sessions with host display info so home cards show the same
+  // host row + AvatarTier + verified tick as the sessions list. Presentation
+  // only — no ranking/filter changes.
+  const hostIds = Array.from(
+    new Set(sessions.map((s: any) => s?.host_id).filter(Boolean)),
+  ) as string[];
+  const hostMap: Record<
+    string,
+    { name: string | null; avatar: string | null; tier: string | null; verified: boolean }
+  > = {};
+  if (hostIds.length > 0) {
+    try {
+      const { data: hostRows } = await supabase
+        .from("profiles")
+        .select("id,display_name,username,avatar_url,display_tier,is_verified")
+        .in("id", hostIds);
+      for (const p of hostRows ?? []) {
+        hostMap[(p as any).id] = {
+          name: (p as any).display_name ?? (p as any).username ?? null,
+          avatar: (p as any).avatar_url ?? null,
+          tier: (p as any).display_tier ?? null,
+          verified: !!(p as any).is_verified,
+        };
+      }
+    } catch (err) {
+      console.error("[home-feed] host profiles error", err);
+    }
+  }
+
+  const enrichedSessions = sessions.map((s: any) => {
+    const h = s?.host_id ? hostMap[s.host_id] : null;
     return {
-      sessions: enrichedSessions,
-      joinedCounts,
-      preferredDistanceKm: null as number | null,
-      liveCount: live.length,
-      liveSessionId: live[0]?.id ?? null,
-      clubs,
-      products,
-      sponsors,
-      whatsapp,
-      profile,
-      stats: { sessions: myJoinsCount, mvps: mvpCount, clubs: myClubsCount },
-      featuredTournament,
+      ...s,
+      host_name: h?.name ?? null,
+      host_avatar_url: h?.avatar ?? null,
+      host_tier: h?.tier ?? null,
+      host_is_verified: h?.verified ?? false,
     };
-
   });
 
+  return {
+    sessions: enrichedSessions,
+    joinedCounts,
+    preferredDistanceKm: null as number | null,
+    liveCount: live.length,
+    liveSessionId: live[0]?.id ?? null,
+    clubs,
+    products,
+    sponsors,
+    whatsapp,
+    profile,
+    stats: { sessions: myJoinsCount, mvps: mvpCount, clubs: myClubsCount },
+    featuredTournament,
+  };
+});

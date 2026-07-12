@@ -1,11 +1,17 @@
 import { describe, it, expect } from "vitest";
-import { buildArticleJsonLd, buildSportsEventJsonLd, buildBreadcrumbJsonLd } from "@/lib/seo-jsonld";
+import {
+  buildArticleJsonLd,
+  buildSportsEventJsonLd,
+  buildBreadcrumbJsonLd,
+} from "@/lib/seo-jsonld";
 
 describe("Article JSON-LD", () => {
   it("includes required fields", () => {
     const a = buildArticleJsonLd({
       url: "https://ilwirsports.app/blog/x",
-      title: "Hello", description: "Desc", datePublished: "2026-01-01",
+      title: "Hello",
+      description: "Desc",
+      datePublished: "2026-01-01",
     });
     expect(a["@type"]).toBe("Article");
     expect(a.headline).toBe("Hello");
@@ -20,8 +26,11 @@ describe("Article JSON-LD", () => {
 describe("SportsEvent JSON-LD", () => {
   it("includes required fields", () => {
     const e = buildSportsEventJsonLd({
-      url: "https://ilwirsports.app/session/x", name: "Friday Futsal",
-      sport: "Futsal", startDate: "2026-06-10T19:00:00Z", city: "Kuala Lumpur",
+      url: "https://ilwirsports.app/session/x",
+      name: "Friday Futsal",
+      sport: "Futsal",
+      startDate: "2026-06-10T19:00:00Z",
+      city: "Kuala Lumpur",
     });
     expect(e["@type"]).toBe("SportsEvent");
     expect(e.name).toBe("Friday Futsal");

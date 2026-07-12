@@ -26,37 +26,140 @@ export const Route = createFileRoute("/membership/overview")({
 type Guidance = { label: string; how: string; to?: string };
 
 const GUIDE: Partial<Record<PerkKey, Guidance>> = {
-  "host.unlimited": { label: "Unlimited hosting", how: "Create as many sessions as you want — no cap.", to: "/sessions" },
-  "host.featured": { label: "Featured sessions", how: "Your sessions show the Featured badge automatically." },
-  "host.spotlight7d": { label: "7-day spotlight", how: "Each new session you publish gets a 7-day boost on Discover." },
-  "host.proTools": { label: "Pro host tools", how: "Roster, attendance, and templates — built in to Host." },
-  "host.topOfSessions": { label: "Top of Sessions", how: "Your sessions ride the top of the list." },
-  "host.topOfHome": { label: "Top of Home", how: "Your sessions sit on top of Home — first thing players see." },
-  "history.full": { label: "Full history", how: "Keep every session, forever — no 30-day cutoff.", to: "/profile" },
-  "weather.advanced": { label: "Advanced weather & ETA", how: "Smarter forecast + travel time on every match." },
-  "missions.membersOnly": { label: "Members-only missions", how: "Extra missions that only members can complete." },
-  "streak.freezes2": { label: "Streak freezes ×2", how: "Miss a day, keep your streak — twice per cycle." },
-  "voices.all": { label: "All coach voices", how: "Pick any voice for session cues and reminders." },
-  "store.earlyAccess48h": { label: "Drops 48h early", how: "Shop the next drop two days before everyone.", to: "/store" },
-  "store.earlyAccess72h": { label: "Drops 72h early", how: "First in line — three full days early.", to: "/store" },
-  "store.discount5": { label: "5% off the Locker", how: "Auto-applied at checkout — no codes.", to: "/store" },
-  "store.discount10": { label: "10% off the Locker", how: "Auto-applied at checkout — no codes.", to: "/store" },
-  "store.freeShipping": { label: "Free shipping", how: "Shipping's on us, every order.", to: "/store" },
-  "badge.gold": { label: "Gold Player Card", how: "Gold finish on your card across the app.", to: "/profile" },
-  "badge.eliteRing": { label: "Elite ring", how: "Animated ring around your name — Elite only.", to: "/profile" },
-  "ai.advancedInsights": { label: "Advanced AI insights", how: "Deeper post-session analysis on your game." },
-  "clubs.three": { label: "Run up to 3 communities", how: "Lead three groups instead of one.", to: "/clubs" },
-  "clubs.unlimited": { label: "Unlimited communities", how: "Run as many groups as you want.", to: "/clubs" },
-  "clubs.featured": { label: "Featured communities", how: "Your communities surface higher in Discover." },
+  "host.unlimited": {
+    label: "Unlimited hosting",
+    how: "Create as many sessions as you want — no cap.",
+    to: "/sessions",
+  },
+  "host.featured": {
+    label: "Featured sessions",
+    how: "Your sessions show the Featured badge automatically.",
+  },
+  "host.spotlight7d": {
+    label: "7-day spotlight",
+    how: "Each new session you publish gets a 7-day boost on Discover.",
+  },
+  "host.proTools": {
+    label: "Pro host tools",
+    how: "Roster, attendance, and templates — built in to Host.",
+  },
+  "host.topOfSessions": {
+    label: "Top of Sessions",
+    how: "Your sessions ride the top of the list.",
+  },
+  "host.topOfHome": {
+    label: "Top of Home",
+    how: "Your sessions sit on top of Home — first thing players see.",
+  },
+  "history.full": {
+    label: "Full history",
+    how: "Keep every session, forever — no 30-day cutoff.",
+    to: "/profile",
+  },
+  "weather.advanced": {
+    label: "Advanced weather & ETA",
+    how: "Smarter forecast + travel time on every match.",
+  },
+  "missions.membersOnly": {
+    label: "Members-only missions",
+    how: "Extra missions that only members can complete.",
+  },
+  "streak.freezes2": {
+    label: "Streak freezes ×2",
+    how: "Miss a day, keep your streak — twice per cycle.",
+  },
+  "voices.all": {
+    label: "All coach voices",
+    how: "Pick any voice for session cues and reminders.",
+  },
+  "store.earlyAccess48h": {
+    label: "Drops 48h early",
+    how: "Shop the next drop two days before everyone.",
+    to: "/store",
+  },
+  "store.earlyAccess72h": {
+    label: "Drops 72h early",
+    how: "First in line — three full days early.",
+    to: "/store",
+  },
+  "store.discount5": {
+    label: "5% off the Locker",
+    how: "Auto-applied at checkout — no codes.",
+    to: "/store",
+  },
+  "store.discount10": {
+    label: "10% off the Locker",
+    how: "Auto-applied at checkout — no codes.",
+    to: "/store",
+  },
+  "store.freeShipping": {
+    label: "Free shipping",
+    how: "Shipping's on us, every order.",
+    to: "/store",
+  },
+  "badge.gold": {
+    label: "Gold Player Card",
+    how: "Gold finish on your card across the app.",
+    to: "/profile",
+  },
+  "badge.eliteRing": {
+    label: "Elite ring",
+    how: "Animated ring around your name — Elite only.",
+    to: "/profile",
+  },
+  "ai.advancedInsights": {
+    label: "Advanced AI insights",
+    how: "Deeper post-session analysis on your game.",
+  },
+  "clubs.three": {
+    label: "Run up to 3 communities",
+    how: "Lead three groups instead of one.",
+    to: "/clubs",
+  },
+  "clubs.unlimited": {
+    label: "Unlimited communities",
+    how: "Run as many groups as you want.",
+    to: "/clubs",
+  },
+  "clubs.featured": {
+    label: "Featured communities",
+    how: "Your communities surface higher in Discover.",
+  },
   "fees.discount10": { label: "10% off platform fees", how: "Auto-applied on host payouts." },
   "fees.discount25": { label: "25% off platform fees", how: "Top-tier rate, auto-applied." },
-  "fees.prioritySlot": { label: "Priority match slot", how: "Reserved capacity when sessions fill fast." },
-  "support.priority": { label: "Priority support", how: "Your tickets jump the queue.", to: "/settings/support/contact" },
-  "themes.custom": { label: "Custom themes", how: "Personalize your card and profile look.", to: "/settings" },
-  "boost.24hMonthly": { label: "Free 24h XP Boost", how: "Earn double XP for 24 hours — one free boost every month.", to: "/profile" },
-  "boost.7dMonthly": { label: "Free 7-day XP Boost", how: "Earn double XP for a full week — one free boost every month.", to: "/profile" },
-  barakahFund: { label: "Barakah Fund — I lead & give", how: "10% of your fees fund free sessions for others. See the live giving counter." },
-  vip: { label: "Concierge VIP support", how: "Direct line for anything you need.", to: "/settings/support/contact" },
+  "fees.prioritySlot": {
+    label: "Priority match slot",
+    how: "Reserved capacity when sessions fill fast.",
+  },
+  "support.priority": {
+    label: "Priority support",
+    how: "Your tickets jump the queue.",
+    to: "/settings/support/contact",
+  },
+  "themes.custom": {
+    label: "Custom themes",
+    how: "Personalize your card and profile look.",
+    to: "/settings",
+  },
+  "boost.24hMonthly": {
+    label: "Free 24h XP Boost",
+    how: "Earn double XP for 24 hours — one free boost every month.",
+    to: "/profile",
+  },
+  "boost.7dMonthly": {
+    label: "Free 7-day XP Boost",
+    how: "Earn double XP for a full week — one free boost every month.",
+    to: "/profile",
+  },
+  barakahFund: {
+    label: "Barakah Fund — I lead & give",
+    how: "10% of your fees fund free sessions for others. See the live giving counter.",
+  },
+  vip: {
+    label: "Concierge VIP support",
+    how: "Direct line for anything you need.",
+    to: "/settings/support/contact",
+  },
 };
 
 const ALL_PERKS: PerkKey[] = Object.keys(GUIDE) as PerkKey[];
@@ -72,7 +175,10 @@ function OverviewPage() {
       <main className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
         <h1 className="font-display text-2xl font-black text-pearl">No active membership</h1>
         <p className="mt-2 text-sm text-mist">Pick a plan to unlock your overview.</p>
-        <Link to="/membership" className="mt-6 rounded-full border border-gold/50 px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-gold">
+        <Link
+          to="/membership"
+          className="mt-6 rounded-full border border-gold/50 px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-gold"
+        >
           See plans
         </Link>
       </main>
@@ -80,7 +186,10 @@ function OverviewPage() {
   }
 
   const Icon = TIER_ICON[t as "plus" | "pro" | "elite"] ?? Sparkles;
-  const unlocked = ALL_PERKS.filter((k) => hasPerk(t, k)).map((k) => ({ key: k, ...(GUIDE[k] as Guidance) }));
+  const unlocked = ALL_PERKS.filter((k) => hasPerk(t, k)).map((k) => ({
+    key: k,
+    ...(GUIDE[k] as Guidance),
+  }));
 
   return (
     <main className="mx-auto max-w-xl px-5 pb-24 pt-8">
@@ -109,14 +218,11 @@ function OverviewPage() {
             10% of your fees fund free sessions for others.
           </h2>
           <p className="mt-1 text-[12px] text-mist">
-            Every month, a share of what you pay powers free sessions for
-            players who can't afford one. The live giving counter shows the
-            real impact — you're part of it.
+            Every month, a share of what you pay powers free sessions for players who can't afford
+            one. The live giving counter shows the real impact — you're part of it.
           </p>
         </section>
       ) : null}
-
-
 
       <ul className="flex flex-col gap-2.5">
         {unlocked.map((g) => (
@@ -143,7 +249,13 @@ function OverviewPage() {
       </ul>
 
       <div className="mt-8">
-        <PremiumButton variant="gold" className="w-full" onClick={() => { window.location.href = "/sessions"; }}>
+        <PremiumButton
+          variant="gold"
+          className="w-full"
+          onClick={() => {
+            window.location.href = "/sessions";
+          }}
+        >
           Host or join a session
         </PremiumButton>
         <p className="mt-3 text-center text-[10px] uppercase tracking-[0.24em] text-mist/70">

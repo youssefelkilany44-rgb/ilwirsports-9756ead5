@@ -55,10 +55,13 @@ for (const { path, expectRelated } of ROUTES) {
     }
 
     // Internal links resolve
-    const hrefs = await page.locator('a[href^="/"]').evaluateAll((els) =>
-      Array.from(new Set(els.map((e) => (e as HTMLAnchorElement).getAttribute("href") ?? "")))
-        .filter((h) => h && !h.startsWith("#") && !h.startsWith("/api/")),
-    );
+    const hrefs = await page
+      .locator('a[href^="/"]')
+      .evaluateAll((els) =>
+        Array.from(
+          new Set(els.map((e) => (e as HTMLAnchorElement).getAttribute("href") ?? "")),
+        ).filter((h) => h && !h.startsWith("#") && !h.startsWith("/api/")),
+      );
     const ctx = await pwRequest.newContext();
     for (const href of hrefs.slice(0, 25)) {
       const r = await ctx.head(`${BASE}${href}`).catch(() => null);

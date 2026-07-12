@@ -55,7 +55,12 @@ export type ReputationVerifyResult = {
     tier: string;
     stats: Array<{ key: CanonicalReputationStat["key"]; value: number; label?: string }>;
   } | null;
-  diff: Array<{ key: string; selfValue: number | null; publicValue: number | null; equal: boolean }>;
+  diff: Array<{
+    key: string;
+    selfValue: number | null;
+    publicValue: number | null;
+    equal: boolean;
+  }>;
   mismatches: ReputationVerifyMismatch[];
   ok: boolean;
 };
@@ -63,11 +68,7 @@ export type ReputationVerifyResult = {
 // Strict UUID validator — trims input, lowercases, then enforces uuid shape
 // so callers can't probe for non-uuid edge cases or whitespace bypasses.
 const VerifyInput = z.object({
-  userId: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .uuid({ message: "userId must be a valid uuid" }),
+  userId: z.string().trim().toLowerCase().uuid({ message: "userId must be a valid uuid" }),
 });
 
 export const verifyReputationParity = createServerFn({ method: "POST" })

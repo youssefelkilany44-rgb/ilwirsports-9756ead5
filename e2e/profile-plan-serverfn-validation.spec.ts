@@ -60,10 +60,10 @@ for (const c of CASES) {
     const ctx = await request.newContext({ baseURL });
     const fnId = encodeFnId(c.file, c.export);
     // Garbage payload — server-fn validators or the dispatcher must reject cleanly.
-    const res = await ctx.get(
-      `/_serverFn/${fnId}?payload=${encodeURIComponent("not-json")}`,
-      { maxRedirects: 0, failOnStatusCode: false },
-    );
+    const res = await ctx.get(`/_serverFn/${fnId}?payload=${encodeURIComponent("not-json")}`, {
+      maxRedirects: 0,
+      failOnStatusCode: false,
+    });
     expect(res.status(), `${c.name} bad-payload status`).not.toBe(500);
   });
 

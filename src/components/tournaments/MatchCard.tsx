@@ -34,17 +34,13 @@ export function MatchCard({
         <span className={homeWin ? "font-semibold text-primary" : "text-foreground/90"}>
           {homeName ?? "TBD"}
         </span>
-        <span className="tabular-nums text-foreground">
-          {match.home_score ?? "-"}
-        </span>
+        <span className="tabular-nums text-foreground">{match.home_score ?? "-"}</span>
       </div>
       <div className="flex items-center justify-between text-sm mt-1">
         <span className={awayWin ? "font-semibold text-primary" : "text-foreground/90"}>
           {awayName ?? "TBD"}
         </span>
-        <span className="tabular-nums text-foreground">
-          {match.away_score ?? "-"}
-        </span>
+        <span className="tabular-nums text-foreground">{match.away_score ?? "-"}</span>
       </div>
       <div className="mt-2 text-[10px] uppercase tracking-wider text-muted-foreground">
         {done ? "Final" : "Scheduled"}

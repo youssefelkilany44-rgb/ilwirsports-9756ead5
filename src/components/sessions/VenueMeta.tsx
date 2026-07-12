@@ -59,15 +59,10 @@ export function VenueMeta({
           className={badgeClassName}
         />
       ) : null}
-      {showSocial && social ? (
-        <VenueSocialProof social={social} size={size} />
-      ) : null}
+      {showSocial && social ? <VenueSocialProof social={social} size={size} /> : null}
       {!hasAny && fallback === "placeholder" ? (
         <span
-          className={cn(
-            "inline-flex items-center gap-1 text-muted-foreground/80",
-            textCls,
-          )}
+          className={cn("inline-flex items-center gap-1 text-muted-foreground/80", textCls)}
           aria-label="Venue has no activity yet"
           data-testid="venue-meta-empty"
         >

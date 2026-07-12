@@ -160,15 +160,13 @@ function BlogIndex() {
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
       <main className="relative z-10 mx-auto max-w-2xl px-6 pb-24 pt-16">
-        <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">
-          ILWIR · BLOG
-        </p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">ILWIR · BLOG</p>
         <h1 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl">
           Sports in Malaysia, played better.
         </h1>
         <p className="mt-4 text-base text-mist">
-          Court reviews, host playbooks, and how-to guides for futsal, badminton,
-          padel and pickleball.
+          Court reviews, host playbooks, and how-to guides for futsal, badminton, padel and
+          pickleball.
         </p>
 
         <ul className="mt-12 space-y-4">
@@ -189,9 +187,7 @@ function BlogIndex() {
                     day: "numeric",
                   })}
                 </time>
-                <h2 className="mt-2 font-display text-xl font-bold text-pearl">
-                  {p.title}
-                </h2>
+                <h2 className="mt-2 font-display text-xl font-bold text-pearl">{p.title}</h2>
                 <p className="mt-2 text-sm text-mist">{p.excerpt}</p>
               </Link>
             </li>

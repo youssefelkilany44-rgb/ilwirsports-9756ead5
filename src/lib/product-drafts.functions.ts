@@ -55,16 +55,17 @@ export const saveProductAiDraft = createServerFn({ method: "POST" })
       await supabaseAdmin
         .from("product_ai_drafts")
         .delete()
-        .in("id", extra.map((r: any) => r.id));
+        .in(
+          "id",
+          extra.map((r: any) => r.id),
+        );
     }
     return row;
   });
 
 export const listProductAiDrafts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) =>
-    z.object({ product_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: any) => z.object({ product_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
@@ -81,17 +82,12 @@ export const listProductAiDrafts = createServerFn({ method: "GET" })
 
 export const deleteProductAiDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) =>
-    z.object({ id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: any) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("product_ai_drafts")
-      .delete()
-      .eq("id", data.id);
+    const { error } = await supabaseAdmin.from("product_ai_drafts").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -99,11 +95,13 @@ export const deleteProductAiDraft = createServerFn({ method: "POST" })
 export const logProductDraftEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
-    z.object({
-      product_id: z.string().uuid(),
-      action: z.enum(["draft_restored", "product_published"]),
-      details: z.record(z.any()).optional().nullable(),
-    }).parse(d),
+    z
+      .object({
+        product_id: z.string().uuid(),
+        action: z.enum(["draft_restored", "product_published"]),
+        details: z.record(z.any()).optional().nullable(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;

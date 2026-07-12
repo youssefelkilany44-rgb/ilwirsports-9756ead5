@@ -8,7 +8,10 @@ import { productLinkProps } from "@/lib/product-urls";
 
 export const Route = createFileRoute("/_authenticated/wishlist")({
   head: () => ({
-    meta: [{ title: "Your wishlist · ILWIR" }, { name: "description", content: "Items you saved on ILWIR." }],
+    meta: [
+      { title: "Your wishlist · ILWIR" },
+      { name: "description", content: "Items you saved on ILWIR." },
+    ],
   }),
   component: WishlistView,
   errorComponent: ({ error }) => (
@@ -56,12 +59,11 @@ function WishlistView() {
             (n: number, v: any) => n + (v?.stock ?? 0),
             0,
           );
-          const img = (p.product_images ?? []).sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url;
+          const img = (p.product_images ?? []).sort(
+            (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0),
+          )[0]?.url;
           return (
-            <li
-              key={row.id}
-              className="flex gap-3 rounded-xl border border-border bg-card/60 p-3"
-            >
+            <li key={row.id} className="flex gap-3 rounded-xl border border-border bg-card/60 p-3">
               {img && (
                 <img src={img} alt="" className="h-24 w-20 flex-none rounded-lg object-cover" />
               )}
@@ -73,7 +75,9 @@ function WishlistView() {
                   {p.title}
                 </Link>
                 <p className="text-sm text-mist">{fmt(p.price_cents, p.currency)}</p>
-                <p className={`mt-1 text-xs ${totalStock > 0 ? "text-emerald-300" : "text-red-300"}`}>
+                <p
+                  className={`mt-1 text-xs ${totalStock > 0 ? "text-emerald-300" : "text-red-300"}`}
+                >
                   {totalStock > 0 ? `${totalStock} in stock` : "Out of stock"}
                 </p>
                 <div className="mt-auto flex items-center gap-2 pt-2">

@@ -62,9 +62,7 @@ describe("redirect handling has no loops", () => {
     // auth.callback) is responsible for passing onboardingComplete. This test
     // documents the contract callers depend on.
     const safeRedirect = "/sessions/abc";
-    expect(resolveNextStep({ redirect: null, onboardingComplete: false })).toBe(
-      "/onboarding",
-    );
+    expect(resolveNextStep({ redirect: null, onboardingComplete: false })).toBe("/onboarding");
     // With the redirect present the caller intentionally honors it; verify
     // the result is still safe and not an auth surface.
     const dest = resolveNextStep({ redirect: safeRedirect, onboardingComplete: true });

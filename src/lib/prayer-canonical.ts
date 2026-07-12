@@ -33,7 +33,11 @@ export type PrayerAuthority =
   | { kind: "calculated"; method: PrayerMethod };
 
 export type CanonicalPrayerTimings = {
-  Fajr: string; Dhuhr: string; Asr: string; Maghrib: string; Isha: string;
+  Fajr: string;
+  Dhuhr: string;
+  Asr: string;
+  Maghrib: string;
+  Isha: string;
 };
 
 export type CanonicalPrayerResult = {
@@ -47,7 +51,6 @@ export type CanonicalPrayerResult = {
    * → the result is a calculated fallback and UIs should show "Estimated". */
   estimated?: boolean;
 };
-
 
 export type PrayerAuthorityPlan = {
   attempts: Array<
@@ -95,7 +98,10 @@ export function buildCanonicalPrayerCacheKey(input: {
   let localDate: string;
   try {
     localDate = new Intl.DateTimeFormat("en-CA", {
-      timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
     }).format(valid);
   } catch {
     localDate = valid.toISOString().slice(0, 10);
@@ -136,4 +142,3 @@ export async function getCanonicalPrayerTimes(input: {
     ...((result as any).estimated ? { estimated: true } : {}),
   };
 }
-

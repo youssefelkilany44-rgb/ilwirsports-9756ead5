@@ -19,7 +19,9 @@ if (!url || !svc) {
 }
 
 const TABLES = (process.env.ONBOARDING_TABLES ?? "profiles,user_roles")
-  .split(",").map((s) => s.trim()).filter(Boolean);
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 // Required (grantee, privilege) pairs per table category.
 // profiles is public-readable; user_roles is auth-only.
@@ -42,10 +44,13 @@ const REQUIRED = {
 
 const admin = createClient(url, svc, { auth: { persistSession: false } });
 
-const { data, error } = await admin.rpc("exec_sql_select", {}).then(
-  () => ({ data: null, error: { message: "rpc-unavailable" } }),
-  () => ({ data: null, error: { message: "rpc-unavailable" } }),
-).catch(() => ({ data: null, error: { message: "rpc-unavailable" } }));
+const { data, error } = await admin
+  .rpc("exec_sql_select", {})
+  .then(
+    () => ({ data: null, error: { message: "rpc-unavailable" } }),
+    () => ({ data: null, error: { message: "rpc-unavailable" } }),
+  )
+  .catch(() => ({ data: null, error: { message: "rpc-unavailable" } }));
 
 // Fallback: query information_schema via PostgREST view if exposed, else
 // rely on the Supabase REST `?select=` on a system view we own. We use a
@@ -55,7 +60,10 @@ const { data, error } = await admin.rpc("exec_sql_select", {}).then(
 // dependency-light, probe each table from each role and infer.
 
 async function probe(role, table) {
-  const key = role === "service_role" ? svc : process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  const key =
+    role === "service_role"
+      ? svc
+      : process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if (!key) return { ok: false, detail: `no ${role} key` };
   const client = createClient(url, key, { auth: { persistSession: false } });
   const { error } = await client.from(table).select("*", { head: true, count: "exact" }).limit(1);

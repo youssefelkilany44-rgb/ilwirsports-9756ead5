@@ -67,9 +67,7 @@ for (const rel of files) {
     const closeIdx = matchingCloseIndex(src, m.index, baseTag);
     if (closeIdx === -1) continue;
     const inner = src.slice(m.index + m[0].length, closeIdx);
-    const hits = CHILD_PATTERNS.filter((re) => re.test(inner)).map(
-      (re) => re.source,
-    );
+    const hits = CHILD_PATTERNS.filter((re) => re.test(inner)).map((re) => re.source);
     if (hits.length === 0) continue;
     const line = src.slice(0, m.index).split("\n").length;
     findings.push({ file: rel, line, ancestor: tag, children: hits });
@@ -79,9 +77,7 @@ for (const rel of files) {
 findings.sort((a, b) => b.children.length - a.children.length);
 console.error(`[audit-nested-buttons] suspicious ancestors: ${findings.length}`);
 for (const f of findings.slice(0, 30)) {
-  console.error(
-    `  ${f.file}:${f.line}  <${f.ancestor}>  contains: ${f.children.join(", ")}`,
-  );
+  console.error(`  ${f.file}:${f.line}  <${f.ancestor}>  contains: ${f.children.join(", ")}`);
 }
 if (findings.length > 30) {
   console.error(`  …and ${findings.length - 30} more`);

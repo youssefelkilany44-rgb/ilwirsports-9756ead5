@@ -14,10 +14,7 @@ describe("Payments Console route source", () => {
   );
 
   function countDeclarations(name: string): number {
-    const re = new RegExp(
-      `(?:^|\\n)\\s*(?:export\\s+)?(?:function|const)\\s+${name}\\b`,
-      "g",
-    );
+    const re = new RegExp(`(?:^|\\n)\\s*(?:export\\s+)?(?:function|const)\\s+${name}\\b`, "g");
     return (source.match(re) ?? []).length;
   }
 
@@ -41,10 +38,7 @@ describe("Payments Console route source", () => {
       "PaymentThreadSheet",
     ];
     for (const name of helpers) {
-      expect(
-        countDeclarations(name),
-        `${name} should be declared exactly once`,
-      ).toBe(1);
+      expect(countDeclarations(name), `${name} should be declared exactly once`).toBe(1);
     }
   });
 });

@@ -51,7 +51,10 @@ function fallback(ctx: {
 }): Output {
   const identity = fallbackIdentity(ctx);
   const insights: Insight[] = [
-    { icon: "calendar", text: `Plays best in the ${ctx.bands[0]?.replace("_", " ") ?? "evening"}.` },
+    {
+      icon: "calendar",
+      text: `Plays best in the ${ctx.bands[0]?.replace("_", " ") ?? "evening"}.`,
+    },
     { icon: "bolt", text: `Prefers ${ctx.energy} ${ctx.topSport ?? "sessions"}.` },
     { icon: "trophy", text: `${ctx.attended} attended · ${ctx.hosted} hosted so far.` },
   ];
@@ -122,7 +125,9 @@ export const getPlayerInsights = createServerFn({ method: "POST" })
       if (e.reason === "session_hosted") hosted++;
     }
     const topSport = [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-    const bands: string[] = Array.isArray(prefs.preferred_time_bands) ? prefs.preferred_time_bands : [];
+    const bands: string[] = Array.isArray(prefs.preferred_time_bands)
+      ? prefs.preferred_time_bands
+      : [];
     const energy: string = ENERGY.has(prefs.session_energy) ? prefs.session_energy : "balanced";
     const level = Math.max(1, Math.floor(Math.sqrt(xp / 100)) + 1);
 
@@ -166,7 +171,6 @@ Athlete:
 Archetype examples: "Tempo Setter", "Silent Finisher", "Iron Defender", "Court Commander", "Midnight Runner".
 Each insight must reference a real strength or one specific next step.`;
 
-
     try {
       const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
@@ -174,7 +178,10 @@ Each insight must reference a real strength or one specific next step.`;
         body: JSON.stringify({
           model: "google/gemini-3-flash-preview",
           messages: [
-            { role: "system", content: "Reply with ONLY valid minified JSON. No prose, no markdown." },
+            {
+              role: "system",
+              content: "Reply with ONLY valid minified JSON. No prose, no markdown.",
+            },
             { role: "user", content: prompt },
           ],
         }),
@@ -190,10 +197,14 @@ Each insight must reference a real strength or one specific next step.`;
       const insights: Insight[] = Array.isArray(parsed.insights)
         ? parsed.insights
             .slice(0, 3)
-            .map((x: any): Insight => ({
-              icon: ["calendar", "map", "bolt", "trophy", "shield"].includes(x?.icon) ? x.icon : "bolt",
-              text: String(x?.text ?? "").slice(0, 120),
-            }))
+            .map(
+              (x: any): Insight => ({
+                icon: ["calendar", "map", "bolt", "trophy", "shield"].includes(x?.icon)
+                  ? x.icon
+                  : "bolt",
+                text: String(x?.text ?? "").slice(0, 120),
+              }),
+            )
             .filter((x: Insight) => x.text)
         : [];
       if (!insights.length) return fallback(baseCtx);

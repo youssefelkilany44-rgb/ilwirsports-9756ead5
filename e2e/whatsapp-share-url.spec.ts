@@ -45,14 +45,20 @@ async function loadHarness(page: import("@playwright/test").Page, ua: string) {
       if (tag.toLowerCase() === "a") {
         const a = el as HTMLAnchorElement;
         const realClick = a.click.bind(a);
-        a.click = () => { push(a.href); realClick(); };
+        a.click = () => {
+          push(a.href);
+          realClick();
+        };
       }
       return el;
     }) as typeof document.createElement;
   });
 }
 
-async function runShare(page: import("@playwright/test").Page, platform: "ios" | "android" | "desktop") {
+async function runShare(
+  page: import("@playwright/test").Page,
+  platform: "ios" | "android" | "desktop",
+) {
   return page.evaluate(async (p) => {
     const mod = await import("/src/lib/external-open.ts");
     const r = mod.openWhatsAppShare("playwright share test", {
@@ -69,7 +75,9 @@ test.describe("WhatsApp share — opened URL contract", () => {
     await loadHarness(page, "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/120.0");
     const result = await runShare(page, "desktop");
     expect(result.ok).toBe(true);
-    const calls = await page.evaluate(() => (window as unknown as { __waCalls: string[] }).__waCalls);
+    const calls = await page.evaluate(
+      () => (window as unknown as { __waCalls: string[] }).__waCalls,
+    );
     expect(calls.length).toBeGreaterThan(0);
     for (const url of calls) {
       expect(url).toMatch(/^whatsapp:\/\/send\?text=/);
@@ -83,7 +91,9 @@ test.describe("WhatsApp share — opened URL contract", () => {
       await loadHarness(page, devices["iPhone 13"].userAgent ?? "iPhone");
       const result = await runShare(page, "ios");
       expect(result.ok).toBe(true);
-      const calls = await page.evaluate(() => (window as unknown as { __waCalls: string[] }).__waCalls);
+      const calls = await page.evaluate(
+        () => (window as unknown as { __waCalls: string[] }).__waCalls,
+      );
       expect(calls.length).toBeGreaterThan(0);
       for (const url of calls) {
         expect(url).toMatch(/^whatsapp:\/\/send\?text=/);
@@ -98,7 +108,9 @@ test.describe("WhatsApp share — opened URL contract", () => {
       await loadHarness(page, devices["Pixel 5"].userAgent ?? "Pixel");
       const result = await runShare(page, "android");
       expect(result.ok).toBe(true);
-      const calls = await page.evaluate(() => (window as unknown as { __waCalls: string[] }).__waCalls);
+      const calls = await page.evaluate(
+        () => (window as unknown as { __waCalls: string[] }).__waCalls,
+      );
       expect(calls.length).toBeGreaterThan(0);
       for (const url of calls) {
         expect(url).toMatch(/^whatsapp:\/\/send\?text=/);
@@ -107,14 +119,18 @@ test.describe("WhatsApp share — opened URL contract", () => {
     });
   });
 
-  test("Instagram in-app webview UA still routes through whatsapp:// scheme only", async ({ page }) => {
+  test("Instagram in-app webview UA still routes through whatsapp:// scheme only", async ({
+    page,
+  }) => {
     await loadHarness(
       page,
       "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Instagram 300.0.0.0",
     );
     const result = await runShare(page, "ios");
     expect(result.ok).toBe(true);
-    const calls = await page.evaluate(() => (window as unknown as { __waCalls: string[] }).__waCalls);
+    const calls = await page.evaluate(
+      () => (window as unknown as { __waCalls: string[] }).__waCalls,
+    );
     expect(calls.length).toBeGreaterThan(0);
     for (const url of calls) {
       expect(url).toMatch(/^whatsapp:\/\/send\?text=/);

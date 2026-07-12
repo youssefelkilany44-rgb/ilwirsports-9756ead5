@@ -12,7 +12,10 @@ export const Route = createFileRoute("/admin/mosque-metrics")({
   head: () => ({
     meta: [
       { title: "Mosque & Prayer Metrics — Admin" },
-      { name: "description", content: "Latency and cache hit-rate for prayer and nearest mosque lookups." },
+      {
+        name: "description",
+        content: "Latency and cache hit-rate for prayer and nearest mosque lookups.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -53,7 +56,11 @@ function MosqueMetricsPage() {
             <option value={720}>Last 30d</option>
           </select>
           <Button variant="outline" size="sm" onClick={() => q.refetch()} disabled={q.isFetching}>
-            {q.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            {q.isFetching ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
           </Button>
         </div>
       </header>
@@ -77,24 +84,48 @@ function MosqueMetricsPage() {
                   <span className="text-xs text-muted-foreground">{b.count} events</span>
                 </div>
                 <dl className="grid grid-cols-2 gap-2 text-sm">
-                  <div><dt className="text-muted-foreground">Render p50</dt><dd>{fmt(b.p50_render_ms)}</dd></div>
-                  <div><dt className="text-muted-foreground">Render p95</dt><dd>{fmt(b.p95_render_ms)}</dd></div>
-                  <div><dt className="text-muted-foreground">Overpass p50</dt><dd>{fmt(b.p50_overpass_ms)}</dd></div>
-                  <div><dt className="text-muted-foreground">Overpass p95</dt><dd>{fmt(b.p95_overpass_ms)}</dd></div>
-                  <div><dt className="text-muted-foreground">Errors</dt><dd>{b.errors}</dd></div>
+                  <div>
+                    <dt className="text-muted-foreground">Render p50</dt>
+                    <dd>{fmt(b.p50_render_ms)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Render p95</dt>
+                    <dd>{fmt(b.p95_render_ms)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Overpass p50</dt>
+                    <dd>{fmt(b.p50_overpass_ms)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Overpass p95</dt>
+                    <dd>{fmt(b.p95_overpass_ms)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Errors</dt>
+                    <dd>{b.errors}</dd>
+                  </div>
                 </dl>
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground mb-1">Cache source / status</p>
+                  <p className="text-xs font-medium text-muted-foreground mb-1">
+                    Cache source / status
+                  </p>
                   <div className="space-y-1">
-                    {Object.entries(b.cache_sources).sort((a, c) => c[1] - a[1]).map(([k, v]) => (
-                      <div key={k} className="flex items-center gap-2 text-xs">
-                        <span className="w-24 truncate">{k}</span>
-                        <div className="flex-1 h-2 rounded bg-muted overflow-hidden">
-                          <div className="h-full bg-primary" style={{ width: `${(v / total) * 100}%` }} />
+                    {Object.entries(b.cache_sources)
+                      .sort((a, c) => c[1] - a[1])
+                      .map(([k, v]) => (
+                        <div key={k} className="flex items-center gap-2 text-xs">
+                          <span className="w-24 truncate">{k}</span>
+                          <div className="flex-1 h-2 rounded bg-muted overflow-hidden">
+                            <div
+                              className="h-full bg-primary"
+                              style={{ width: `${(v / total) * 100}%` }}
+                            />
+                          </div>
+                          <span className="w-16 text-right tabular-nums">
+                            {v} ({Math.round((v / total) * 100)}%)
+                          </span>
                         </div>
-                        <span className="w-16 text-right tabular-nums">{v} ({Math.round((v / total) * 100)}%)</span>
-                      </div>
-                    ))}
+                      ))}
                   </div>
                 </div>
               </Card>

@@ -10,10 +10,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const route = readFileSync(
-  join(process.cwd(), "src/routes/_tabs.index.tsx"),
-  "utf8",
-);
+const route = readFileSync(join(process.cwd(), "src/routes/_tabs.index.tsx"), "utf8");
 
 describe("home feed — stalled query never blocks the UI", () => {
   it("races the server fn against a hard 7s timeout", () => {

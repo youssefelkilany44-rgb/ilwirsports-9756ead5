@@ -46,7 +46,13 @@ export function AthleteRadar({ stats, size = 220 }: Props) {
         </linearGradient>
       </defs>
       {[0.25, 0.5, 0.75, 1].map((f) => (
-        <path key={f} d={ringPath(f)} fill="none" stroke="oklch(0.78 0.12 82 / 0.18)" strokeWidth={1} />
+        <path
+          key={f}
+          d={ringPath(f)}
+          fill="none"
+          stroke="oklch(0.78 0.12 82 / 0.18)"
+          strokeWidth={1}
+        />
       ))}
       {stats.map((_, i) => {
         const a = (Math.PI * 2 * i) / n - Math.PI / 2;

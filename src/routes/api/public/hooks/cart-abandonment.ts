@@ -23,8 +23,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { enqueueNotification } from "@/lib/notify.server";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
 
-const PUSH_AFTER_MIN = 60;         // 1h
-const EMAIL_AFTER_MIN = 60 * 24;   // 24h
+const PUSH_AFTER_MIN = 60; // 1h
+const EMAIL_AFTER_MIN = 60 * 24; // 24h
 const CODE_VALID_HOURS = 48;
 const CODE_PCT = 5;
 
@@ -33,7 +33,9 @@ function generateCode(): string {
   const alpha = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const bytes = new Uint8Array(6);
   crypto.getRandomValues(bytes);
-  const suffix = Array.from(bytes).map((b) => alpha[b % alpha.length]).join("");
+  const suffix = Array.from(bytes)
+    .map((b) => alpha[b % alpha.length])
+    .join("");
   return `COMEBACK-${suffix}`;
 }
 
@@ -75,13 +77,16 @@ async function handler({ request }: { request: Request }) {
   let emails = 0;
   let skipped = 0;
 
-  for (const cart of ((rawCarts ?? []) as CartRow[])) {
+  for (const cart of (rawCarts ?? []) as CartRow[]) {
     // Confirm the cart actually has items.
     const { count } = await supabaseAdmin
       .from("cart_items")
       .select("id", { count: "exact", head: true })
       .eq("cart_id", cart.id);
-    if ((count ?? 0) === 0) { skipped++; continue; }
+    if ((count ?? 0) === 0) {
+      skipped++;
+      continue;
+    }
 
     // === Touch 1: push (idle > 1h, never sent) ===
     if (!cart.recovery_push_sent_at) {
@@ -102,14 +107,20 @@ async function handler({ request }: { request: Request }) {
         .update({ recovery_push_sent_at: new Date().toISOString() })
         .eq("id", cart.id)
         .is("recovery_push_sent_at", null);
-      await supabaseAdmin.from("notification_history").insert({
-        user_id: cart.user_id,
-        category: "system",
-        title: "Cart recovery push",
-        body: res.sent ? "queued" : `skipped:${(res as any).reason ?? "unknown"}`,
-        url: `/cart`,
-        metadata: { cart_id: cart.id },
-      } as any).then(() => {}, () => {});
+      await supabaseAdmin
+        .from("notification_history")
+        .insert({
+          user_id: cart.user_id,
+          category: "system",
+          title: "Cart recovery push",
+          body: res.sent ? "queued" : `skipped:${(res as any).reason ?? "unknown"}`,
+          url: `/cart`,
+          metadata: { cart_id: cart.id },
+        } as any)
+        .then(
+          () => {},
+          () => {},
+        );
       if (res.sent) pushes++;
       continue; // never both touches in the same run
     }
@@ -121,24 +132,30 @@ async function handler({ request }: { request: Request }) {
     // Resolve email.
     const { data: user } = await supabaseAdmin.auth.admin.getUserById(cart.user_id);
     const email = user.user?.email;
-    if (!email) { skipped++; continue; }
+    if (!email) {
+      skipped++;
+      continue;
+    }
 
     // Mint a single-use cart-scoped code.
     const code = generateCode();
     const expiresAt = new Date(now + CODE_VALID_HOURS * 60 * 60 * 1000).toISOString();
-    await supabaseAdmin.from("discount_codes").insert({
-      code,
-      kind: "percent",
-      value: CODE_PCT,
-      max_uses: 1,
-      ends_at: expiresAt,
-      status: "active",
-      notes: `cart_recovery:${cart.id}`,
-    } as any).then(() => {}, () => {});
     await supabaseAdmin
-      .from("carts")
-      .update({ recovery_code: code })
-      .eq("id", cart.id);
+      .from("discount_codes")
+      .insert({
+        code,
+        kind: "percent",
+        value: CODE_PCT,
+        max_uses: 1,
+        ends_at: expiresAt,
+        status: "active",
+        notes: `cart_recovery:${cart.id}`,
+      } as any)
+      .then(
+        () => {},
+        () => {},
+      );
+    await supabaseAdmin.from("carts").update({ recovery_code: code }).eq("id", cart.id);
 
     const productLabel = await pickFeatureProduct(cart.id);
     const send = await sendTransactionalEmailServer({
@@ -158,14 +175,22 @@ async function handler({ request }: { request: Request }) {
       .update({ recovery_email_sent_at: new Date().toISOString() })
       .eq("id", cart.id)
       .is("recovery_email_sent_at", null);
-    await supabaseAdmin.from("notification_history").insert({
-      user_id: cart.user_id,
-      category: "system",
-      title: "Cart recovery email",
-      body: send.sent ? `sent:${(send as any).messageId ?? ""}` : `skipped:${(send as any).reason ?? "unknown"}`,
-      url: `/cart`,
-      metadata: { cart_id: cart.id, code },
-    } as any).then(() => {}, () => {});
+    await supabaseAdmin
+      .from("notification_history")
+      .insert({
+        user_id: cart.user_id,
+        category: "system",
+        title: "Cart recovery email",
+        body: send.sent
+          ? `sent:${(send as any).messageId ?? ""}`
+          : `skipped:${(send as any).reason ?? "unknown"}`,
+        url: `/cart`,
+        metadata: { cart_id: cart.id, code },
+      } as any)
+      .then(
+        () => {},
+        () => {},
+      );
     if (send.sent) emails++;
   }
 

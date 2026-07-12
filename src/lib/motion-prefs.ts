@@ -34,10 +34,7 @@ export const useMotionPrefsStore = create<State>()(
  * Pure resolver — combines the manual override with the OS preference.
  * Kept dependency-free so unit tests can exercise it without React.
  */
-export function resolveReducedMotion(
-  mode: MotionMode,
-  osPrefersReduced: boolean,
-): boolean {
+export function resolveReducedMotion(mode: MotionMode, osPrefersReduced: boolean): boolean {
   if (mode === "reduce") return true;
   if (mode === "full") return false;
   return !!osPrefersReduced;

@@ -29,7 +29,12 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, channel: () => {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+    channel: () => {
       channelsCreated++;
       const ch: any = {
         on: (_evt: string, _cfg: any, cb: () => void) => {
@@ -45,7 +50,9 @@ vi.mock("@/integrations/supabase/client", () => ({
       };
       return ch;
     },
-    removeChannel: (_ch: any) => { removedChannels++; },
+    removeChannel: (_ch: any) => {
+      removedChannels++;
+    },
     from: () => ({
       select: () => ({
         eq: () => ({
@@ -58,8 +65,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("framer-motion", () => {
   const passthrough = (tag: string) =>
     React.forwardRef<HTMLElement, any>(
-      ({ children, whileHover, whileTap, animate, initial, exit, transition, variants, ...rest }, ref) =>
-        React.createElement(tag, { ref, ...rest }, children),
+      (
+        { children, whileHover, whileTap, animate, initial, exit, transition, variants, ...rest },
+        ref,
+      ) => React.createElement(tag, { ref, ...rest }, children),
     );
   const motion = new Proxy({}, { get: (_t, k: string) => passthrough(k) });
   return {
@@ -131,7 +140,9 @@ describe("PremiumSessionCard › realtime capacity", () => {
       await Promise.resolve();
     });
     expectCount(8, 8);
-    expect(within(screen.getByTestId("premium-session-card")).getByText(/Waitlist open/i)).toBeTruthy();
+    expect(
+      within(screen.getByTestId("premium-session-card")).getByText(/Waitlist open/i),
+    ).toBeTruthy();
   });
 
   it("recovers from CHANNEL_ERROR → SUBSCRIBED without getting stuck", async () => {

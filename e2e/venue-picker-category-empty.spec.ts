@@ -32,14 +32,14 @@ async function installAnalyticsCollector(page: Page) {
 }
 
 async function readEvents(page: Page) {
-  return page.evaluate(
-    () => (window as any).__events as Array<{ name: string; props: any }>,
-  );
+  return page.evaluate(() => (window as any).__events as Array<{ name: string; props: any }>);
 }
 
 async function openPicker(page: Page) {
   const sportChip = page
-    .getByRole("button", { name: /football|badminton|basketball|tennis|futsal|cricket|pickleball/i })
+    .getByRole("button", {
+      name: /football|badminton|basketball|tennis|futsal|cricket|pickleball/i,
+    })
     .first();
   if (await sportChip.count()) await sportChip.click().catch(() => {});
   const trigger = page
@@ -99,15 +99,14 @@ test.describe("Venue picker — per-category empty fallbacks", () => {
       await expect(showAll).toBeVisible();
       await expect(showAll).toHaveAttribute("aria-label", "Show all venues");
       await showAll.click();
-      await expect(
-        sheet.locator('[data-testid="venue-picker-cat-all"]'),
-      ).toHaveAttribute("aria-pressed", "true");
+      await expect(sheet.locator('[data-testid="venue-picker-cat-all"]')).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
 
       // Analytics: Show-all-from-empty event fires with from=<cat>.
       const afterAll = await readEvents(page);
-      const showAllEvt = afterAll.find(
-        (e) => e.name === "venue_picker_show_all_from_empty",
-      );
+      const showAllEvt = afterAll.find((e) => e.name === "venue_picker_show_all_from_empty");
       expect(showAllEvt, "expected venue_picker_show_all_from_empty").toBeTruthy();
       expect(showAllEvt!.props).toMatchObject({ from: cat });
       expect(showAllEvt!.props).toHaveProperty("sport_id");
@@ -119,10 +118,7 @@ test.describe("Venue picker — per-category empty fallbacks", () => {
           e.props?.source === "empty_fallback" &&
           e.props?.to === "all",
       );
-      expect(
-        fallbackChange,
-        "expected category_change with source=empty_fallback",
-      ).toBeTruthy();
+      expect(fallbackChange, "expected category_change with source=empty_fallback").toBeTruthy();
     });
   }
 
@@ -138,9 +134,10 @@ test.describe("Venue picker — per-category empty fallbacks", () => {
     if (page.url().includes("/login")) test.skip(true, "Auth required after reload");
 
     const sheet2 = await openPicker(page);
-    await expect(
-      sheet2.locator('[data-testid="venue-picker-cat-trending"]'),
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(sheet2.locator('[data-testid="venue-picker-cat-trending"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   test("keyboard focus order: Trending chip → Show all venues", async ({ page }) => {
@@ -166,8 +163,9 @@ test.describe("Venue picker — per-category empty fallbacks", () => {
     await showAll.focus();
     await expect(showAll).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(
-      sheet.locator('[data-testid="venue-picker-cat-all"]'),
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(sheet.locator('[data-testid="venue-picker-cat-all"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 });

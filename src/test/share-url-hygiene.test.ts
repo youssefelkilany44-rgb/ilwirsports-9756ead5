@@ -77,7 +77,6 @@ describe("shareUrl hygiene", () => {
     expect(url).not.toMatch(/\?invite=/);
     expect(url).not.toMatch(/\?/);
   });
-
 });
 
 describe("share surfaces never embed forbidden patterns", () => {
@@ -99,18 +98,11 @@ describe("share surfaces never embed forbidden patterns", () => {
         .split("\n")
         .filter((l) => !/^\s*\*/.test(l) && !/^\s*\/\//.test(l))
         .join("\n");
-      expect(code, "must not read window.location.origin").not.toMatch(
-        /window\.location\.origin/,
-      );
-      expect(code, "must not build URLs with ?invite= query tokens").not.toMatch(
-        /[?&]invite=/,
-      );
+      expect(code, "must not read window.location.origin").not.toMatch(/window\.location\.origin/);
+      expect(code, "must not build URLs with ?invite= query tokens").not.toMatch(/[?&]invite=/);
       // UUIDs in URL template literals are forbidden — share helpers
       // build paths from slugs (or shareUrl.sessionById as a fallback).
-      expect(
-        code,
-        "must not hardcode raw UUIDs in URL literals",
-      ).not.toMatch(
+      expect(code, "must not hardcode raw UUIDs in URL literals").not.toMatch(
         /[`"][^`"]*\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
       );
     });

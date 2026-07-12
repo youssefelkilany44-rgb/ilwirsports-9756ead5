@@ -22,11 +22,26 @@ import {
   putWithProgress,
   savePendingFile,
 } from "@/lib/pending-uploads";
-import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter, CheckCircle, ExternalLink, RotateCcw } from "lucide-react";
+import {
+  Building2,
+  Trash2,
+  Plus,
+  Upload,
+  X,
+  ImageIcon,
+  RotateCw,
+  Search,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  Filter,
+  CheckCircle,
+  ExternalLink,
+  RotateCcw,
+} from "lucide-react";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { parseAdsterraSnippet } from "@/lib/play-page-helpers";
-
 
 type UploadKind = "logo" | "banner";
 type UploadStatus = "queued" | "uploading" | "cancelled" | "failed" | "succeeded";
@@ -90,7 +105,10 @@ function SponsorsPage() {
     banner: 0,
   });
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [pending, setPending] = useState<{ logo: PendingUpload | null; banner: PendingUpload | null }>({
+  const [pending, setPending] = useState<{
+    logo: PendingUpload | null;
+    banner: PendingUpload | null;
+  }>({
     logo: null,
     banner: null,
   });
@@ -266,10 +284,7 @@ function SponsorsPage() {
 
           // Honor Retry-After when the server provides it (429/503), capped to keep UX snappy.
           const serverHint = typeof e?.retryAfter === "number" ? e.retryAfter : 0;
-          const delay = Math.min(
-            Math.max(backoffMs[attempt - 1], serverHint),
-            15_000,
-          );
+          const delay = Math.min(Math.max(backoffMs[attempt - 1], serverHint), 15_000);
           const reasonShort = isRateLimit
             ? "rate limited"
             : isServer
@@ -294,15 +309,12 @@ function SponsorsPage() {
       clearPendingFile(pendingKey(kind)).catch(() => {});
       setSucceeded((s) => ({ ...s, [kind]: true }));
       setLiveMessage(`${kind} uploaded successfully.`);
-      window.setTimeout(
-        () => setSucceeded((s) => ({ ...s, [kind]: false })),
-        2500,
-      );
+      window.setTimeout(() => setSucceeded((s) => ({ ...s, [kind]: false })), 2500);
     } catch (err: any) {
       const aborted = err?.name === "AbortError";
       const msg = aborted
         ? "Upload cancelled — tap retry to try again."
-        : err?.message ?? "Upload failed";
+        : (err?.message ?? "Upload failed");
       if (!aborted) setUploadError(msg);
       setPending((p) =>
         p[kind]
@@ -316,9 +328,7 @@ function SponsorsPage() {
             }
           : p,
       );
-      setLiveMessage(
-        aborted ? `${kind} upload cancelled.` : `${kind} upload failed: ${msg}`,
-      );
+      setLiveMessage(aborted ? `${kind} upload cancelled.` : `${kind} upload failed: ${msg}`);
     } finally {
       abortRef.current[kind] = null;
       setUploading((u) => ({ ...u, [kind]: false }));
@@ -345,21 +355,26 @@ function SponsorsPage() {
 
   // Search / filter / sort state for the management table.
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive" | "featured" | "hidden">("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "active" | "inactive" | "featured" | "hidden"
+  >("all");
   const [tierFilter, setTierFilter] = useState<string>("all");
   const [sortKey, setSortKey] = useState<"name" | "tier" | "sort_order" | "status">("sort_order");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
   const tiers = useMemo(() => {
     const set = new Set<string>();
-    (data ?? []).forEach((s: any) => { if (s.tier) set.add(s.tier); });
+    (data ?? []).forEach((s: any) => {
+      if (s.tier) set.add(s.tier);
+    });
     return ["all", ...Array.from(set)];
   }, [data]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     let r = (data ?? []).filter((s: any) => {
-      if (q && !(`${s.name} ${s.tier ?? ""} ${s.website ?? ""}`.toLowerCase().includes(q))) return false;
+      if (q && !`${s.name} ${s.tier ?? ""} ${s.website ?? ""}`.toLowerCase().includes(q))
+        return false;
       if (statusFilter === "active" && !s.active) return false;
       if (statusFilter === "inactive" && s.active) return false;
       if (statusFilter === "featured" && !s.featured) return false;
@@ -379,12 +394,20 @@ function SponsorsPage() {
 
   function toggleSort(key: typeof sortKey) {
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    else { setSortKey(key); setSortDir("asc"); }
+    else {
+      setSortKey(key);
+      setSortDir("asc");
+    }
   }
 
   const SortIcon = ({ k }: { k: typeof sortKey }) =>
-    sortKey !== k ? <ArrowUpDown className="h-3 w-3 opacity-40" /> :
-    sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
+    sortKey !== k ? (
+      <ArrowUpDown className="h-3 w-3 opacity-40" />
+    ) : sortDir === "asc" ? (
+      <ArrowUp className="h-3 w-3" />
+    ) : (
+      <ArrowDown className="h-3 w-3" />
+    );
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 md:py-8 lg:px-8">
@@ -400,8 +423,12 @@ function SponsorsPage() {
             <Building2 className="h-5 w-5 text-emerald-300" />
           </div>
           <div>
-            <h1 className="font-display text-2xl font-bold text-emerald-50 sm:text-3xl">Sponsors</h1>
-            <p className="text-xs text-emerald-200/50">Manage partners, tiers, and homepage visibility.</p>
+            <h1 className="font-display text-2xl font-bold text-emerald-50 sm:text-3xl">
+              Sponsors
+            </h1>
+            <p className="text-xs text-emerald-200/50">
+              Manage partners, tiers, and homepage visibility.
+            </p>
           </div>
         </div>
         <button
@@ -427,172 +454,207 @@ function SponsorsPage() {
         ))}
       </div>
 
-      {activeTab === "all" && (<>
-      {/* Toolbar */}
-      <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-emerald-900/40 bg-black/40 p-3 backdrop-blur-sm sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-200/40" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search sponsors by name, tier, website…"
-            className="h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 pl-9 pr-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none focus:ring-1 focus:ring-emerald-400/30"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="hidden items-center gap-1 text-[11px] uppercase tracking-wider text-emerald-200/40 sm:flex">
-            <Filter className="h-3.5 w-3.5" /> Filter
-          </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as any)}
-            className="h-9 rounded-lg border border-emerald-900/40 bg-black/40 px-2 text-xs text-emerald-100 focus:border-emerald-400/40 focus:outline-none"
-          >
-            <option value="all">All status</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            <option value="featured">Featured</option>
-            <option value="hidden">Hidden from home</option>
-          </select>
-          <select
-            value={tierFilter}
-            onChange={(e) => setTierFilter(e.target.value)}
-            className="h-9 rounded-lg border border-emerald-900/40 bg-black/40 px-2 text-xs text-emerald-100 focus:border-emerald-400/40 focus:outline-none"
-          >
-            {tiers.map((t) => (
-              <option key={t} value={t}>{t === "all" ? "All tiers" : t}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Table */}
-      <div className="mt-4 overflow-hidden rounded-2xl border border-emerald-900/40 bg-black/30 backdrop-blur-sm animate-fade-in">
-        {isLoading ? (
-          <div className="divide-y divide-emerald-900/30">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-4 p-4">
-                <div className="h-10 w-10 animate-pulse rounded-lg bg-emerald-900/30" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-3 w-1/3 animate-pulse rounded bg-emerald-900/30" />
-                  <div className="h-2 w-1/4 animate-pulse rounded bg-emerald-900/20" />
-                </div>
-                <div className="h-7 w-20 animate-pulse rounded-full bg-emerald-900/30" />
+      {activeTab === "all" && (
+        <>
+          {/* Toolbar */}
+          <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-emerald-900/40 bg-black/40 p-3 backdrop-blur-sm sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-200/40" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search sponsors by name, tier, website…"
+                className="h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 pl-9 pr-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none focus:ring-1 focus:ring-emerald-400/30"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="hidden items-center gap-1 text-[11px] uppercase tracking-wider text-emerald-200/40 sm:flex">
+                <Filter className="h-3.5 w-3.5" /> Filter
               </div>
-            ))}
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="grid place-items-center gap-2 p-12 text-center">
-            <Building2 className="h-8 w-8 text-emerald-300/50" />
-            <p className="text-sm text-emerald-100">No sponsors match your filters</p>
-            <p className="text-xs text-emerald-200/40">Try clearing search or filters, or create a new sponsor.</p>
-          </div>
-        ) : (
-          <div className="w-full overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-emerald-900/40 bg-black/40 text-[10px] uppercase tracking-[0.18em] text-emerald-200/50">
-                <tr>
-                  <th className="p-3 text-left font-semibold">
-                    <button onClick={() => toggleSort("name")} className="inline-flex items-center gap-1.5 hover:text-emerald-100">
-                      Sponsor <SortIcon k="name" />
-                    </button>
-                  </th>
-                  <th className="hidden p-3 text-left font-semibold sm:table-cell">
-                    <button onClick={() => toggleSort("tier")} className="inline-flex items-center gap-1.5 hover:text-emerald-100">
-                      Tier <SortIcon k="tier" />
-                    </button>
-                  </th>
-                  <th className="hidden p-3 text-left font-semibold md:table-cell">
-                    <button onClick={() => toggleSort("status")} className="inline-flex items-center gap-1.5 hover:text-emerald-100">
-                      Status <SortIcon k="status" />
-                    </button>
-                  </th>
-                  <th className="hidden p-3 text-left font-semibold md:table-cell">
-                    <button onClick={() => toggleSort("sort_order")} className="inline-flex items-center gap-1.5 hover:text-emerald-100">
-                      Order <SortIcon k="sort_order" />
-                    </button>
-                  </th>
-                  <th className="p-3 text-right font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-emerald-900/30">
-                {rows.map((s: any) => (
-                  <tr key={s.id} className="group transition hover:bg-emerald-500/[0.03]">
-                    <td className="p-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-emerald-950/40 ring-1 ring-emerald-900/40">
-                          {s.logo_url && <img src={s.logo_url} alt="" className="h-full w-full object-cover" />}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-emerald-50">{s.name}</p>
-                          {s.website && (
-                            <p className="truncate text-[11px] text-emerald-200/40">{s.website.replace(/^https?:\/\//, "")}</p>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="hidden p-3 sm:table-cell">
-                      {s.tier ? (
-                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-200">
-                          {s.tier}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-emerald-200/30">—</span>
-                      )}
-                    </td>
-                    <td className="hidden p-3 md:table-cell">
-                      <div className="flex flex-wrap gap-1 text-[10px] uppercase tracking-wider">
-                        <span className={`rounded-full px-2 py-0.5 ring-1 ${s.active ? "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30" : "bg-rose-500/15 text-rose-200 ring-rose-400/30"}`}>
-                          {s.active ? "active" : "inactive"}
-                        </span>
-                        {s.featured && (
-                          <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-200 ring-1 ring-emerald-400/30">featured</span>
-                        )}
-                        {!s.homepage_visible && (
-                          <span className="rounded-full bg-stone-500/15 px-2 py-0.5 text-stone-200 ring-1 ring-stone-400/20">hidden</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="hidden p-3 text-emerald-200/60 md:table-cell">{s.sort_order ?? 0}</td>
-                    <td className="p-3">
-                      <div className="flex justify-end gap-2">
-                        <button
-                          onClick={() => setEditing({ ...blank, ...s })}
-                          className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 ring-1 ring-emerald-400/20 transition hover:bg-emerald-500/20"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => confirm(`Delete ${s.name}?`) && remove.mutate(s.id)}
-                          aria-label={`Delete ${s.name}`}
-                          className="rounded-lg bg-rose-500/10 p-1.5 text-rose-200 ring-1 ring-rose-400/20 transition hover:bg-rose-500/20"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as any)}
+                className="h-9 rounded-lg border border-emerald-900/40 bg-black/40 px-2 text-xs text-emerald-100 focus:border-emerald-400/40 focus:outline-none"
+              >
+                <option value="all">All status</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="featured">Featured</option>
+                <option value="hidden">Hidden from home</option>
+              </select>
+              <select
+                value={tierFilter}
+                onChange={(e) => setTierFilter(e.target.value)}
+                className="h-9 rounded-lg border border-emerald-900/40 bg-black/40 px-2 text-xs text-emerald-100 focus:border-emerald-400/40 focus:outline-none"
+              >
+                {tiers.map((t) => (
+                  <option key={t} value={t}>
+                    {t === "all" ? "All tiers" : t}
+                  </option>
                 ))}
-              </tbody>
-            </table>
+              </select>
+            </div>
           </div>
-        )}
-      </div>
 
-      {!isLoading && (data ?? []).length > 0 && (
-        <p className="mt-3 text-[11px] text-emerald-200/40">
-          Showing {rows.length} of {(data ?? []).length} sponsors
-        </p>
-      )}
-      </>)}
+          {/* Table */}
+          <div className="mt-4 overflow-hidden rounded-2xl border border-emerald-900/40 bg-black/30 backdrop-blur-sm animate-fade-in">
+            {isLoading ? (
+              <div className="divide-y divide-emerald-900/30">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-4 p-4">
+                    <div className="h-10 w-10 animate-pulse rounded-lg bg-emerald-900/30" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-3 w-1/3 animate-pulse rounded bg-emerald-900/30" />
+                      <div className="h-2 w-1/4 animate-pulse rounded bg-emerald-900/20" />
+                    </div>
+                    <div className="h-7 w-20 animate-pulse rounded-full bg-emerald-900/30" />
+                  </div>
+                ))}
+              </div>
+            ) : rows.length === 0 ? (
+              <div className="grid place-items-center gap-2 p-12 text-center">
+                <Building2 className="h-8 w-8 text-emerald-300/50" />
+                <p className="text-sm text-emerald-100">No sponsors match your filters</p>
+                <p className="text-xs text-emerald-200/40">
+                  Try clearing search or filters, or create a new sponsor.
+                </p>
+              </div>
+            ) : (
+              <div className="w-full overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="border-b border-emerald-900/40 bg-black/40 text-[10px] uppercase tracking-[0.18em] text-emerald-200/50">
+                    <tr>
+                      <th className="p-3 text-left font-semibold">
+                        <button
+                          onClick={() => toggleSort("name")}
+                          className="inline-flex items-center gap-1.5 hover:text-emerald-100"
+                        >
+                          Sponsor <SortIcon k="name" />
+                        </button>
+                      </th>
+                      <th className="hidden p-3 text-left font-semibold sm:table-cell">
+                        <button
+                          onClick={() => toggleSort("tier")}
+                          className="inline-flex items-center gap-1.5 hover:text-emerald-100"
+                        >
+                          Tier <SortIcon k="tier" />
+                        </button>
+                      </th>
+                      <th className="hidden p-3 text-left font-semibold md:table-cell">
+                        <button
+                          onClick={() => toggleSort("status")}
+                          className="inline-flex items-center gap-1.5 hover:text-emerald-100"
+                        >
+                          Status <SortIcon k="status" />
+                        </button>
+                      </th>
+                      <th className="hidden p-3 text-left font-semibold md:table-cell">
+                        <button
+                          onClick={() => toggleSort("sort_order")}
+                          className="inline-flex items-center gap-1.5 hover:text-emerald-100"
+                        >
+                          Order <SortIcon k="sort_order" />
+                        </button>
+                      </th>
+                      <th className="p-3 text-right font-semibold">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-900/30">
+                    {rows.map((s: any) => (
+                      <tr key={s.id} className="group transition hover:bg-emerald-500/[0.03]">
+                        <td className="p-3">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-emerald-950/40 ring-1 ring-emerald-900/40">
+                              {s.logo_url && (
+                                <img
+                                  src={s.logo_url}
+                                  alt=""
+                                  className="h-full w-full object-cover"
+                                />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate font-medium text-emerald-50">{s.name}</p>
+                              {s.website && (
+                                <p className="truncate text-[11px] text-emerald-200/40">
+                                  {s.website.replace(/^https?:\/\//, "")}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="hidden p-3 sm:table-cell">
+                          {s.tier ? (
+                            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-200">
+                              {s.tier}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-emerald-200/30">—</span>
+                          )}
+                        </td>
+                        <td className="hidden p-3 md:table-cell">
+                          <div className="flex flex-wrap gap-1 text-[10px] uppercase tracking-wider">
+                            <span
+                              className={`rounded-full px-2 py-0.5 ring-1 ${s.active ? "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30" : "bg-rose-500/15 text-rose-200 ring-rose-400/30"}`}
+                            >
+                              {s.active ? "active" : "inactive"}
+                            </span>
+                            {s.featured && (
+                              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-200 ring-1 ring-emerald-400/30">
+                                featured
+                              </span>
+                            )}
+                            {!s.homepage_visible && (
+                              <span className="rounded-full bg-stone-500/15 px-2 py-0.5 text-stone-200 ring-1 ring-stone-400/20">
+                                hidden
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="hidden p-3 text-emerald-200/60 md:table-cell">
+                          {s.sort_order ?? 0}
+                        </td>
+                        <td className="p-3">
+                          <div className="flex justify-end gap-2">
+                            <button
+                              onClick={() => setEditing({ ...blank, ...s })}
+                              className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 ring-1 ring-emerald-400/20 transition hover:bg-emerald-500/20"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => confirm(`Delete ${s.name}?`) && remove.mutate(s.id)}
+                              aria-label={`Delete ${s.name}`}
+                              className="rounded-lg bg-rose-500/10 p-1.5 text-rose-200 ring-1 ring-rose-400/20 transition hover:bg-rose-500/20"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
 
-      {activeTab === "play" && (
-        <PlayPageTab sponsors={(data ?? []) as any[]} />
+          {!isLoading && (data ?? []).length > 0 && (
+            <p className="mt-3 text-[11px] text-emerald-200/40">
+              Showing {rows.length} of {(data ?? []).length} sponsors
+            </p>
+          )}
+        </>
       )}
+
+      {activeTab === "play" && <PlayPageTab sponsors={(data ?? []) as any[]} />}
 
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div ref={modalScrollRef} className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6 shadow-2xl">
+          <div
+            ref={modalScrollRef}
+            className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6 shadow-2xl"
+          >
             <h2 className="font-display text-xl font-bold text-emerald-50">
               {editing.id ? "Edit sponsor" : "New sponsor"}
             </h2>
@@ -622,15 +684,15 @@ function SponsorsPage() {
                   className={inputCls}
                   aria-invalid={!!websiteError}
                 />
-                {websiteError && (
-                  <p className="mt-1 text-[11px] text-rose-400">{websiteError}</p>
-                )}
+                {websiteError && <p className="mt-1 text-[11px] text-rose-400">{websiteError}</p>}
               </Field>
               <Field label="Sort order">
                 <input
                   type="number"
                   value={editing.sort_order}
-                  onChange={(e) => setEditing({ ...editing, sort_order: Number(e.target.value) || 0 })}
+                  onChange={(e) =>
+                    setEditing({ ...editing, sort_order: Number(e.target.value) || 0 })
+                  }
                   className={inputCls}
                 />
               </Field>
@@ -647,7 +709,11 @@ function SponsorsPage() {
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
-                    value={editing.glow_color && /^#[0-9a-fA-F]{6}$/.test(editing.glow_color) ? editing.glow_color : "#10b981"}
+                    value={
+                      editing.glow_color && /^#[0-9a-fA-F]{6}$/.test(editing.glow_color)
+                        ? editing.glow_color
+                        : "#10b981"
+                    }
                     onChange={(e) => setEditing({ ...editing, glow_color: e.target.value })}
                     className="h-9 w-12 cursor-pointer rounded border border-emerald-900/40 bg-black/40"
                   />
@@ -707,8 +773,16 @@ function SponsorsPage() {
                   }}
                 />
               </Field>
-              <Toggle label="Active" value={editing.active} onChange={(v) => setEditing({ ...editing, active: v })} />
-              <Toggle label="Featured" value={editing.featured} onChange={(v) => setEditing({ ...editing, featured: v })} />
+              <Toggle
+                label="Active"
+                value={editing.active}
+                onChange={(v) => setEditing({ ...editing, active: v })}
+              />
+              <Toggle
+                label="Featured"
+                value={editing.featured}
+                onChange={(v) => setEditing({ ...editing, featured: v })}
+              />
               <Toggle
                 label="Homepage visible"
                 value={editing.homepage_visible}
@@ -716,7 +790,10 @@ function SponsorsPage() {
               />
             </div>
             <div className="mt-6 flex justify-end gap-2">
-              <button onClick={() => setEditing(null)} className="rounded-full px-4 py-2 text-sm text-emerald-200/60">
+              <button
+                onClick={() => setEditing(null)}
+                className="rounded-full px-4 py-2 text-sm text-emerald-200/60"
+              >
                 Cancel
               </button>
               <button
@@ -727,9 +804,7 @@ function SponsorsPage() {
                 {save.isPending ? "Saving…" : "Save"}
               </button>
             </div>
-            {uploadError && (
-              <p className="mt-2 text-xs text-rose-400">{uploadError}</p>
-            )}
+            {uploadError && <p className="mt-2 text-xs text-rose-400">{uploadError}</p>}
             {save.error && (
               <pre className="mt-2 whitespace-pre-wrap text-xs text-rose-400">
                 {(save.error as any).message}
@@ -745,20 +820,43 @@ function SponsorsPage() {
 const inputCls =
   "w-full rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-500/50";
 
-function Field({ label, children, full }: { label: string; children: React.ReactNode; full?: boolean }) {
+function Field({
+  label,
+  children,
+  full,
+}: {
+  label: string;
+  children: React.ReactNode;
+  full?: boolean;
+}) {
   return (
     <label className={`block ${full ? "sm:col-span-2" : ""}`}>
-      <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">{label}</span>
+      <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+        {label}
+      </span>
       {children}
     </label>
   );
 }
 
-function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+function Toggle({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
     <label className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2">
       <span className="text-sm text-emerald-100">{label}</span>
-      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="accent-emerald-500" />
+      <input
+        type="checkbox"
+        checked={value}
+        onChange={(e) => onChange(e.target.checked)}
+        className="accent-emerald-500"
+      />
     </label>
   );
 }
@@ -837,163 +935,170 @@ function ImageUploader({
     failed: "bg-rose-500/20 text-rose-100 ring-rose-400/30",
     succeeded: "bg-emerald-500/30 text-emerald-50 ring-emerald-400/40",
   };
-  const showStatusPill =
-    uploading || !!pending || succeeded || !!serverError || !!url;
-
+  const showStatusPill = uploading || !!pending || succeeded || !!serverError || !!url;
 
   return (
     <div className="space-y-2">
-    <div
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDrag(true);
-      }}
-      onDragLeave={() => setDrag(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setDrag(false);
-        if (uploading) return;
-        const f = e.dataTransfer.files?.[0];
-        if (f) onPick(f);
-      }}
-      className={`group relative ${aspectCls} w-full overflow-hidden rounded-xl border border-dashed transition ${
-        drag
-          ? "border-emerald-400 bg-emerald-500/10"
-          : serverError
-            ? "border-rose-500/70 bg-rose-500/10"
-            : showRetry
-              ? "border-rose-500/60 bg-rose-500/5"
-              : "border-emerald-900/50 bg-black/30 hover:border-emerald-700/60"
-      }`}
-    >
-      {showStatusPill && (
-        <div
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          className={`absolute left-2 top-2 z-10 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${statusCls[status]}`}
-        >
-          <span aria-hidden="true">{statusLabel[status]}</span>
-          <span className="sr-only">{`${kind} upload status: ${statusLabel[status]}`}</span>
-        </div>
-      )}
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp,image/svg+xml"
-        className="hidden"
-        onChange={(e) => e.target.files?.[0] && onPick(e.target.files[0])}
-      />
-
-      {displayUrl ? (
-        <>
-          <img
-            src={displayUrl}
-            alt=""
-            className={`h-full w-full object-cover ${showRetry || uploading ? "opacity-60" : ""}`}
-            onError={(e) => ((e.currentTarget.style.opacity = "0.2"))}
-          />
-          <div className="absolute inset-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/70 via-transparent to-transparent p-2 opacity-0 transition group-hover:opacity-100">
-            {showRetry && onRetry ? (
-              <button
-                type="button"
-                onClick={onRetry}
-                className="flex items-center gap-1 rounded-full bg-amber-500/90 px-3 py-1 text-[11px] font-semibold text-amber-950 hover:bg-amber-400"
-              >
-                <RotateCw className="h-3 w-3" /> Retry
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => inputRef.current?.click()}
-                disabled={uploading}
-                className="flex items-center gap-1 rounded-full bg-emerald-500/90 px-3 py-1 text-[11px] font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
-              >
-                <Upload className="h-3 w-3" /> Replace
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={showRetry ? onCancelPending : onClear}
-              disabled={uploading}
-              className="flex items-center gap-1 rounded-full bg-rose-500/90 px-2 py-1 text-[11px] font-semibold text-rose-50 hover:bg-rose-400 disabled:opacity-60"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </div>
-          {showRetry && pending?.error && (
-            <div className="absolute inset-x-0 bottom-0 bg-rose-950/80 px-2 py-1 text-[10px] text-rose-100">
-              {pending.error} · tap retry
-            </div>
-          )}
-        </>
-      ) : (
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={uploading}
-          className="flex h-full w-full flex-col items-center justify-center gap-1 text-emerald-200/60 hover:text-emerald-200"
-        >
-          <ImageIcon className="h-5 w-5" />
-          <span className="text-[11px] uppercase tracking-widest">
-            {uploading ? "Uploading…" : "Click or drop image"}
-          </span>
-          <span className="text-[10px] text-emerald-200/40">PNG · JPG · WEBP · SVG · auto-compressed</span>
-        </button>
-      )}
-
-      {uploading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 px-4 text-xs text-emerald-100">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
-          <div className="w-full max-w-[180px]">
-            <div
-              role="progressbar"
-              aria-label={`${kind} upload progress`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={pct}
-              aria-valuetext={`${pct} percent`}
-              className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-950/60 ring-1 ring-emerald-900/60"
-            >
-              <div
-                className="h-full bg-emerald-400 transition-[width] duration-150"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-            <div className="mt-1 flex justify-between text-[10px] text-emerald-200/70">
-              <span aria-hidden="true">{pct}%</span>
-              <button
-                type="button"
-                onClick={onCancelUpload}
-                aria-label={`Cancel ${kind} upload`}
-                className="text-rose-300 hover:text-rose-200"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-    {(serverError || (pending?.error && !uploading)) && (
       <div
-        role="alert"
-        className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-[11px] text-rose-100"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDrag(true);
+        }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDrag(false);
+          if (uploading) return;
+          const f = e.dataTransfer.files?.[0];
+          if (f) onPick(f);
+        }}
+        className={`group relative ${aspectCls} w-full overflow-hidden rounded-xl border border-dashed transition ${
+          drag
+            ? "border-emerald-400 bg-emerald-500/10"
+            : serverError
+              ? "border-rose-500/70 bg-rose-500/10"
+              : showRetry
+                ? "border-rose-500/60 bg-rose-500/5"
+                : "border-emerald-900/50 bg-black/30 hover:border-emerald-700/60"
+        }`}
       >
-        <span className="font-semibold uppercase tracking-wider text-rose-200">
-          {kind} {serverError ? "rejected by server" : pending?.status === "cancelled" ? "cancelled" : "upload failed"}:
-        </span>{" "}
-        {serverError || pending?.error}
-        {pending?.file && (
-          <span className="mt-0.5 block text-rose-200/70">
-            File: {pending.file.name} · {(pending.file.size / 1024).toFixed(0)} KB · {pending.file.type || "unknown type"}
-          </span>
+        {showStatusPill && (
+          <div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className={`absolute left-2 top-2 z-10 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${statusCls[status]}`}
+          >
+            <span aria-hidden="true">{statusLabel[status]}</span>
+            <span className="sr-only">{`${kind} upload status: ${statusLabel[status]}`}</span>
+          </div>
         )}
-        <span className="mt-1 block text-rose-200/60">
-          Allowed: PNG, JPG, WEBP, SVG · Max {kind === "logo" ? "2MB" : "4MB"} (after compression)
-        </span>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+          className="hidden"
+          onChange={(e) => e.target.files?.[0] && onPick(e.target.files[0])}
+        />
+
+        {displayUrl ? (
+          <>
+            <img
+              src={displayUrl}
+              alt=""
+              className={`h-full w-full object-cover ${showRetry || uploading ? "opacity-60" : ""}`}
+              onError={(e) => (e.currentTarget.style.opacity = "0.2")}
+            />
+            <div className="absolute inset-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/70 via-transparent to-transparent p-2 opacity-0 transition group-hover:opacity-100">
+              {showRetry && onRetry ? (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="flex items-center gap-1 rounded-full bg-amber-500/90 px-3 py-1 text-[11px] font-semibold text-amber-950 hover:bg-amber-400"
+                >
+                  <RotateCw className="h-3 w-3" /> Retry
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => inputRef.current?.click()}
+                  disabled={uploading}
+                  className="flex items-center gap-1 rounded-full bg-emerald-500/90 px-3 py-1 text-[11px] font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-60"
+                >
+                  <Upload className="h-3 w-3" /> Replace
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={showRetry ? onCancelPending : onClear}
+                disabled={uploading}
+                className="flex items-center gap-1 rounded-full bg-rose-500/90 px-2 py-1 text-[11px] font-semibold text-rose-50 hover:bg-rose-400 disabled:opacity-60"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+            {showRetry && pending?.error && (
+              <div className="absolute inset-x-0 bottom-0 bg-rose-950/80 px-2 py-1 text-[10px] text-rose-100">
+                {pending.error} · tap retry
+              </div>
+            )}
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            disabled={uploading}
+            className="flex h-full w-full flex-col items-center justify-center gap-1 text-emerald-200/60 hover:text-emerald-200"
+          >
+            <ImageIcon className="h-5 w-5" />
+            <span className="text-[11px] uppercase tracking-widest">
+              {uploading ? "Uploading…" : "Click or drop image"}
+            </span>
+            <span className="text-[10px] text-emerald-200/40">
+              PNG · JPG · WEBP · SVG · auto-compressed
+            </span>
+          </button>
+        )}
+
+        {uploading && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 px-4 text-xs text-emerald-100">
+            <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
+            <div className="w-full max-w-[180px]">
+              <div
+                role="progressbar"
+                aria-label={`${kind} upload progress`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={pct}
+                aria-valuetext={`${pct} percent`}
+                className="h-1.5 w-full overflow-hidden rounded-full bg-emerald-950/60 ring-1 ring-emerald-900/60"
+              >
+                <div
+                  className="h-full bg-emerald-400 transition-[width] duration-150"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <div className="mt-1 flex justify-between text-[10px] text-emerald-200/70">
+                <span aria-hidden="true">{pct}%</span>
+                <button
+                  type="button"
+                  onClick={onCancelUpload}
+                  aria-label={`Cancel ${kind} upload`}
+                  className="text-rose-300 hover:text-rose-200"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
-    )}
+      {(serverError || (pending?.error && !uploading)) && (
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-[11px] text-rose-100"
+        >
+          <span className="font-semibold uppercase tracking-wider text-rose-200">
+            {kind}{" "}
+            {serverError
+              ? "rejected by server"
+              : pending?.status === "cancelled"
+                ? "cancelled"
+                : "upload failed"}
+            :
+          </span>{" "}
+          {serverError || pending?.error}
+          {pending?.file && (
+            <span className="mt-0.5 block text-rose-200/70">
+              File: {pending.file.name} · {(pending.file.size / 1024).toFixed(0)} KB ·{" "}
+              {pending.file.type || "unknown type"}
+            </span>
+          )}
+          <span className="mt-1 block text-rose-200/60">
+            Allowed: PNG, JPG, WEBP, SVG · Max {kind === "logo" ? "2MB" : "4MB"} (after compression)
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -1032,13 +1137,83 @@ const PLAY_ICON_KEYS = [
 ];
 
 const DEFAULT_PLAY_LINKS_ADMIN: PlayLinkAdmin[] = [
-  { id: "card-shop", label: "SHOP THE KIT", subtitle: "Members only", href: "/store", external: false, enabled: true, icon_key: "shopping-bag", stripe_color: "var(--accent)", order: 1 },
-  { id: "card-sessions", label: "FIND A SESSION", subtitle: "Near you in KL", href: "/sessions", external: false, enabled: true, icon_key: "calendar", stripe_color: "var(--primary)", order: 2 },
-  { id: "card-whatsapp", label: "WHATSAPP", subtitle: "Join the group", href: "https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3", external: true, enabled: true, icon_key: "message-circle", stripe_color: "#25D366", order: 3 },
-  { id: "card-instagram", label: "INSTAGRAM", subtitle: "@ilwirsports", href: "https://www.instagram.com/ilwirsports?igsh=YTY0MDE3am1xdWZo", external: true, enabled: true, icon_key: "camera", stripe_color: "linear-gradient(90deg, #833ab4, #fd1d1d, #fcb045)", order: 4 },
-  { id: "card-youtube", label: "YOUTUBE", subtitle: "Watch & subscribe", href: "https://youtube.com/@ilwirsports", external: true, enabled: true, icon_key: "youtube", stripe_color: "#FF0000", order: 5 },
-  { id: "card-facebook", label: "FACEBOOK", subtitle: "Follow our page", href: "https://facebook.com/ilwirsports", external: true, enabled: true, icon_key: "facebook", stripe_color: "#1877F2", order: 6 },
-  { id: "card-tiktok", label: "TIKTOK", subtitle: "@ilwirsports", href: "https://tiktok.com/@ilwirsports", external: true, enabled: true, icon_key: "tiktok", stripe_color: "linear-gradient(90deg, #010101 0%, #69C9D0 50%, #EE1D52 100%)", order: 7 },
+  {
+    id: "card-shop",
+    label: "SHOP THE KIT",
+    subtitle: "Members only",
+    href: "/store",
+    external: false,
+    enabled: true,
+    icon_key: "shopping-bag",
+    stripe_color: "var(--accent)",
+    order: 1,
+  },
+  {
+    id: "card-sessions",
+    label: "FIND A SESSION",
+    subtitle: "Near you in KL",
+    href: "/sessions",
+    external: false,
+    enabled: true,
+    icon_key: "calendar",
+    stripe_color: "var(--primary)",
+    order: 2,
+  },
+  {
+    id: "card-whatsapp",
+    label: "WHATSAPP",
+    subtitle: "Join the group",
+    href: "https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3",
+    external: true,
+    enabled: true,
+    icon_key: "message-circle",
+    stripe_color: "#25D366",
+    order: 3,
+  },
+  {
+    id: "card-instagram",
+    label: "INSTAGRAM",
+    subtitle: "@ilwirsports",
+    href: "https://www.instagram.com/ilwirsports?igsh=YTY0MDE3am1xdWZo",
+    external: true,
+    enabled: true,
+    icon_key: "camera",
+    stripe_color: "linear-gradient(90deg, #833ab4, #fd1d1d, #fcb045)",
+    order: 4,
+  },
+  {
+    id: "card-youtube",
+    label: "YOUTUBE",
+    subtitle: "Watch & subscribe",
+    href: "https://youtube.com/@ilwirsports",
+    external: true,
+    enabled: true,
+    icon_key: "youtube",
+    stripe_color: "#FF0000",
+    order: 5,
+  },
+  {
+    id: "card-facebook",
+    label: "FACEBOOK",
+    subtitle: "Follow our page",
+    href: "https://facebook.com/ilwirsports",
+    external: true,
+    enabled: true,
+    icon_key: "facebook",
+    stripe_color: "#1877F2",
+    order: 6,
+  },
+  {
+    id: "card-tiktok",
+    label: "TIKTOK",
+    subtitle: "@ilwirsports",
+    href: "https://tiktok.com/@ilwirsports",
+    external: true,
+    enabled: true,
+    icon_key: "tiktok",
+    stripe_color: "linear-gradient(90deg, #010101 0%, #69C9D0 50%, #EE1D52 100%)",
+    order: 7,
+  },
 ];
 
 function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
@@ -1067,8 +1242,12 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           s.id === vars.id
             ? {
                 ...s,
-                ...(vars.show_on_play_page !== undefined ? { show_on_play_page: vars.show_on_play_page } : {}),
-                ...(vars.play_page_order !== undefined ? { play_page_order: vars.play_page_order } : {}),
+                ...(vars.show_on_play_page !== undefined
+                  ? { show_on_play_page: vars.show_on_play_page }
+                  : {}),
+                ...(vars.play_page_order !== undefined
+                  ? { play_page_order: vars.play_page_order }
+                  : {}),
               }
             : s,
         ),
@@ -1088,7 +1267,8 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   const sortedSponsors = useMemo(
     () =>
       [...sponsors].sort(
-        (a, b) => (a.play_page_order ?? 99) - (b.play_page_order ?? 99) || a.name.localeCompare(b.name),
+        (a, b) =>
+          (a.play_page_order ?? 99) - (b.play_page_order ?? 99) || a.name.localeCompare(b.name),
       ),
     [sponsors],
   );
@@ -1104,17 +1284,24 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   const adsterraScriptUrl =
     typeof config.adsterra_script_url === "string" ? (config.adsterra_script_url as string) : "";
   const adsterraContainerId =
-    typeof config.adsterra_container_id === "string" ? (config.adsterra_container_id as string) : "";
+    typeof config.adsterra_container_id === "string"
+      ? (config.adsterra_container_id as string)
+      : "";
   const legacyAdScriptId =
     typeof config.ad_script_id === "string" ? (config.ad_script_id as string) : "";
 
   // Google AdSense (rendered above Adsterra on /play)
   const gAdEnabled = config.google_ad_enabled === true;
-  const gAdSlotId = typeof config.google_ad_slot_id === "string" ? (config.google_ad_slot_id as string) : "";
+  const gAdSlotId =
+    typeof config.google_ad_slot_id === "string" ? (config.google_ad_slot_id as string) : "";
   const [gAdSlotDraft, setGAdSlotDraft] = useState<string>("");
   const [gAdServerError, setGAdServerError] = useState<string>("");
-  useEffect(() => { setGAdSlotDraft(gAdSlotId); }, [gAdSlotId]);
-  useEffect(() => { setGAdServerError(""); }, [gAdSlotDraft]);
+  useEffect(() => {
+    setGAdSlotDraft(gAdSlotId);
+  }, [gAdSlotId]);
+  useEffect(() => {
+    setGAdServerError("");
+  }, [gAdSlotDraft]);
 
   // /play action-grid links (admin-editable)
   const playLinks: PlayLinkAdmin[] = useMemo(() => {
@@ -1125,10 +1312,19 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
     for (const d of DEFAULT_PLAY_LINKS_ADMIN) byId.set(d.id, { ...d });
     for (const s of stored) {
       if (!s || typeof s !== "object" || typeof s.id !== "string") continue;
-      const base = byId.get(s.id) ?? {
-        id: s.id, label: "", subtitle: "", href: "", external: true,
-        enabled: true, icon_key: "calendar", stripe_color: "var(--primary)", order: 99,
-      } as PlayLinkAdmin;
+      const base =
+        byId.get(s.id) ??
+        ({
+          id: s.id,
+          label: "",
+          subtitle: "",
+          href: "",
+          external: true,
+          enabled: true,
+          icon_key: "calendar",
+          stripe_color: "var(--primary)",
+          order: 99,
+        } as PlayLinkAdmin);
       byId.set(s.id, {
         ...base,
         ...Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined && v !== null)),
@@ -1157,7 +1353,6 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
       toast.error(msg);
     },
   });
-
 
   const configMutation = useMutation({
     mutationFn: (vars: { key: string; value: unknown }) => saveConfig({ data: vars }),
@@ -1289,7 +1484,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           "Sign in to your Google AdSense dashboard (adsense.google.com).",
           "Go to Ads → By ad unit → Create new ad unit → choose 'Display ads'.",
           "Pick 'Responsive' size, name the unit, then click 'Create'.",
-          "In the generated code, copy the numeric value inside data-ad-slot=\"…\" — that is the slot ID.",
+          'In the generated code, copy the numeric value inside data-ad-slot="…" — that is the slot ID.',
           "Paste it into the Google AdSense Slot ID field below and save.",
           "Nothing will render until your AdSense account itself is approved by Google — this is normal.",
         ]}
@@ -1301,7 +1496,8 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
         <div>
           <h2 className="font-display text-lg font-bold text-emerald-50">Google AdSense</h2>
           <p className="mt-1 text-xs text-emerald-200/50">
-            Renders directly above the Adsterra sponsor block on /play. If left disabled or without a slot ID, a premium placeholder card is shown instead.
+            Renders directly above the Adsterra sponsor block on /play. If left disabled or without
+            a slot ID, a premium placeholder card is shown instead.
           </p>
         </div>
 
@@ -1321,11 +1517,13 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
 
         {(() => {
           const trimmed = gAdSlotDraft.trim();
-          const isPlaceholder = !trimmed || trimmed.startsWith("REPLACE_") || /^(your|slot|xxx+)/i.test(trimmed);
+          const isPlaceholder =
+            !trimmed || trimmed.startsWith("REPLACE_") || /^(your|slot|xxx+)/i.test(trimmed);
           const isFormatOk = /^\d{9,11}$/.test(trimmed);
           const valid = !isPlaceholder && isFormatOk;
           const dirty = trimmed !== gAdSlotId.trim();
-          const savedValid = !!gAdSlotId && /^\d{9,11}$/.test(gAdSlotId) && !gAdSlotId.startsWith("REPLACE_");
+          const savedValid =
+            !!gAdSlotId && /^\d{9,11}$/.test(gAdSlotId) && !gAdSlotId.startsWith("REPLACE_");
           // Live status reflects the *current* toggle + draft (not just saved value)
           const liveReal = gAdEnabled && valid;
           const errMsg = gAdServerError
@@ -1345,13 +1543,18 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                 aria-live="polite"
                 className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${liveReal ? "border-emerald-400/50 bg-emerald-500/10 text-emerald-200" : "border-amber-400/50 bg-amber-500/10 text-amber-100"}`}
               >
-                <span className={`h-2 w-2 rounded-full ${liveReal ? "bg-emerald-400" : "bg-amber-400"}`} />
+                <span
+                  className={`h-2 w-2 rounded-full ${liveReal ? "bg-emerald-400" : "bg-amber-400"}`}
+                />
                 AdSlot status: {liveReal ? "Real" : "Placeholder"}
               </div>
 
               {gAdEnabled && (
                 <div>
-                  <label htmlFor="gad-slot-id-input" className="block text-[11px] uppercase tracking-wider text-emerald-200/60">
+                  <label
+                    htmlFor="gad-slot-id-input"
+                    className="block text-[11px] uppercase tracking-wider text-emerald-200/60"
+                  >
                     Google AdSense Slot ID
                   </label>
                   <div className="mt-1 flex gap-2">
@@ -1376,8 +1579,15 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                     </button>
                   </div>
                   {showErr && (
-                    <p id="gad-slot-id-error" role="alert" className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
-                      ⚠️ {errMsg} {gAdServerError ? "Server rejected the value — fix and save again." : "The premium fallback card renders until a valid ID is saved."}
+                    <p
+                      id="gad-slot-id-error"
+                      role="alert"
+                      className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100"
+                    >
+                      ⚠️ {errMsg}{" "}
+                      {gAdServerError
+                        ? "Server rejected the value — fix and save again."
+                        : "The premium fallback card renders until a valid ID is saved."}
                     </p>
                   )}
                 </div>
@@ -1385,11 +1595,25 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
 
               {/* Current AdSense configuration summary */}
               <div className="rounded-xl border border-emerald-900/40 bg-black/60 p-3 text-[11px] text-emerald-100">
-                <div className="mb-1 text-[10px] uppercase tracking-wider text-emerald-200/60">Current AdSense configuration</div>
+                <div className="mb-1 text-[10px] uppercase tracking-wider text-emerald-200/60">
+                  Current AdSense configuration
+                </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <span>Enabled: <b className={gAdEnabled ? "text-emerald-300" : "text-amber-300"}>{gAdEnabled ? "ON" : "OFF"}</b></span>
-                  <span>Saved slot ID: <b className="font-mono text-emerald-50">{gAdSlotId || "—"}</b></span>
-                  <span>Status: <b className={savedValid ? "text-emerald-300" : "text-amber-300"}>{savedValid ? "real slot" : "placeholder / missing"}</b></span>
+                  <span>
+                    Enabled:{" "}
+                    <b className={gAdEnabled ? "text-emerald-300" : "text-amber-300"}>
+                      {gAdEnabled ? "ON" : "OFF"}
+                    </b>
+                  </span>
+                  <span>
+                    Saved slot ID: <b className="font-mono text-emerald-50">{gAdSlotId || "—"}</b>
+                  </span>
+                  <span>
+                    Status:{" "}
+                    <b className={savedValid ? "text-emerald-300" : "text-amber-300"}>
+                      {savedValid ? "real slot" : "placeholder / missing"}
+                    </b>
+                  </span>
                 </div>
                 <div className="mt-1 text-emerald-200/50">
                   {gAdEnabled && savedValid
@@ -1427,8 +1651,6 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           );
         })()}
       </div>
-
-
 
       {/* GUIDE — Adsterra */}
       <AdminTabGuide
@@ -1480,7 +1702,9 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
             <textarea
               id="ad-snippet-input"
               value={snippetDraft}
-              placeholder={'<script type="text/javascript">atOptions = {…};</script>\n<script async data-cfasync="false" src="//pl…effectivecpmnetwork.com/…/invoke.js"></script>\n<div id="container-…"></div>'}
+              placeholder={
+                '<script type="text/javascript">atOptions = {…};</script>\n<script async data-cfasync="false" src="//pl…effectivecpmnetwork.com/…/invoke.js"></script>\n<div id="container-…"></div>'
+              }
               rows={6}
               aria-invalid={snippetDraft.trim().length > 0 && !snippetParsed}
               onChange={(e) => setSnippetDraft(e.target.value)}
@@ -1502,8 +1726,8 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                   We found a legacy numeric script id (<code>{legacyAdScriptId}</code>) but no full
                   snippet on file. The new /play renderer needs both a script URL AND a matching
                   container id. Paste the FULL Adsterra Native Banner snippet below (both the
-                  <code>&lt;script src="…"&gt;</code> tag and the <code>&lt;div id="container-…"&gt;</code>)
-                  to migrate.
+                  <code>&lt;script src="…"&gt;</code> tag and the{" "}
+                  <code>&lt;div id="container-…"&gt;</code>) to migrate.
                 </div>
               </div>
             )}
@@ -1552,7 +1776,11 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                 onClick={() => snippetMutation.mutate(snippetDraft)}
                 disabled={!snippetParsed || snippetMutation.isPending}
                 aria-disabled={!snippetParsed || snippetMutation.isPending}
-                title={!snippetParsed ? "Paste a valid Adsterra snippet — parsed pair must match" : "Save snippet"}
+                title={
+                  !snippetParsed
+                    ? "Paste a valid Adsterra snippet — parsed pair must match"
+                    : "Save snippet"
+                }
                 className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {snippetMutation.isPending ? "Saving…" : "Save snippet"}
@@ -1568,9 +1796,17 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               </p>
             )}
             <div className="rounded-md border border-emerald-900/30 bg-black/40 px-3 py-2 text-[11px] text-emerald-100/80">
-              <div className="mb-1 uppercase tracking-wider text-emerald-200/50 text-[10px]">Currently saved</div>
-              <div className="break-all"><span className="text-emerald-200/50">script_url:</span> {adsterraScriptUrl || <em className="opacity-60">— none —</em>}</div>
-              <div className="break-all"><span className="text-emerald-200/50">container_id:</span> {adsterraContainerId || <em className="opacity-60">— none —</em>}</div>
+              <div className="mb-1 uppercase tracking-wider text-emerald-200/50 text-[10px]">
+                Currently saved
+              </div>
+              <div className="break-all">
+                <span className="text-emerald-200/50">script_url:</span>{" "}
+                {adsterraScriptUrl || <em className="opacity-60">— none —</em>}
+              </div>
+              <div className="break-all">
+                <span className="text-emerald-200/50">container_id:</span>{" "}
+                {adsterraContainerId || <em className="opacity-60">— none —</em>}
+              </div>
               {legacyAdScriptId && (
                 <div className="mt-1 break-all text-amber-200/70">
                   legacy ad_script_id (ignored by new renderer): {legacyAdScriptId}
@@ -1593,18 +1829,22 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               <AdSlot paddingX={12} />
             </div>
             <div className="rounded-md bg-black/40 px-3 py-2 font-mono text-[10px] leading-relaxed text-emerald-100/70">
-              <div>state: {adEnabled && adsterraScriptUrl && adsterraContainerId ? "configured" : "not-configured"}</div>
+              <div>
+                state:{" "}
+                {adEnabled && adsterraScriptUrl && adsterraContainerId
+                  ? "configured"
+                  : "not-configured"}
+              </div>
               <div className="break-all">script_url: {adsterraScriptUrl || "—"}</div>
               <div className="break-all">container_id: {adsterraContainerId || "—"}</div>
             </div>
             <p className="text-[10px] text-amber-200/70">
-              ⚠️ Verify the real ad on the published site (https://ilwirsports.app/play),
-              in an Incognito window with ad blockers OFF — not the Lovable editor,
-              not localhost, and not this admin panel.
+              ⚠️ Verify the real ad on the published site (https://ilwirsports.app/play), in an
+              Incognito window with ad blockers OFF — not the Lovable editor, not localhost, and not
+              this admin panel.
             </p>
           </div>
         </details>
-
 
         <button
           type="button"
@@ -1614,7 +1854,6 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           <ExternalLink className="h-3.5 w-3.5" /> Preview /play page
         </button>
       </div>
-
 
       {/* SECTION — /play Links (admin-editable action grid) */}
       <PlayLinksAdminSection
@@ -1637,18 +1876,33 @@ function PlayLinksAdminSection({
   onSave: (next: PlayLinkAdmin[]) => void;
 }) {
   const [rows, setRows] = useState<PlayLinkAdmin[]>(links);
-  useEffect(() => { setRows(links); }, [links]);
+  useEffect(() => {
+    setRows(links);
+  }, [links]);
 
   const patch = (idx: number, partial: Partial<PlayLinkAdmin>) => {
     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...partial } : r)));
   };
-  const commit = (next: PlayLinkAdmin[]) => { setRows(next); onSave(next); };
+  const commit = (next: PlayLinkAdmin[]) => {
+    setRows(next);
+    onSave(next);
+  };
   const addRow = () => {
     const id = `link-${Date.now().toString(36)}`;
     const nextOrder = rows.reduce((m, r) => Math.max(m, r.order), 0) + 1;
     commit([
       ...rows,
-      { id, label: "NEW LINK", subtitle: "", href: "https://", external: true, enabled: true, icon_key: "calendar", stripe_color: "var(--primary)", order: nextOrder },
+      {
+        id,
+        label: "NEW LINK",
+        subtitle: "",
+        href: "https://",
+        external: true,
+        enabled: true,
+        icon_key: "calendar",
+        stripe_color: "var(--primary)",
+        order: nextOrder,
+      },
     ]);
   };
   const deleteRow = (idx: number) => commit(rows.filter((_, i) => i !== idx));
@@ -1659,14 +1913,21 @@ function PlayLinksAdminSection({
         <div>
           <h2 className="font-display text-lg font-bold text-emerald-50">/play Links</h2>
           <p className="mt-1 text-xs text-emerald-200/50">
-            Manage the action-grid cards on /play. Reorder with the numeric field, toggle enabled, or delete.
+            Manage the action-grid cards on /play. Reorder with the numeric field, toggle enabled,
+            or delete.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => {
-              if (typeof window !== "undefined" && !window.confirm("Reset /play links to the 7 defaults? Custom links will be removed.")) return;
+              if (
+                typeof window !== "undefined" &&
+                !window.confirm(
+                  "Reset /play links to the 7 defaults? Custom links will be removed.",
+                )
+              )
+                return;
               commit(DEFAULT_PLAY_LINKS_ADMIN.map((l) => ({ ...l })));
               toast.success("Play links reset to defaults.");
             }}
@@ -1705,11 +1966,22 @@ function PlayLinksAdminSection({
             {rows.map((r, idx) => (
               <tr key={r.id} className="border-b border-emerald-900/20 align-top">
                 <td className="py-2 pr-2">
-                  <input type="checkbox" checked={r.enabled} onChange={(e) => commit(rows.map((x, i) => i === idx ? { ...x, enabled: e.target.checked } : x))} className="h-4 w-4 accent-emerald-500" />
+                  <input
+                    type="checkbox"
+                    checked={r.enabled}
+                    onChange={(e) =>
+                      commit(
+                        rows.map((x, i) => (i === idx ? { ...x, enabled: e.target.checked } : x)),
+                      )
+                    }
+                    className="h-4 w-4 accent-emerald-500"
+                  />
                 </td>
                 <td className="py-2 pr-2">
                   <input
-                    type="number" min={1} max={999}
+                    type="number"
+                    min={1}
+                    max={999}
                     value={r.order}
                     onChange={(e) => patch(idx, { order: Number(e.target.value) || 0 })}
                     onBlur={() => commit(rows)}
@@ -1717,32 +1989,83 @@ function PlayLinksAdminSection({
                   />
                 </td>
                 <td className="py-2 pr-2">
-                  <input value={r.label} onChange={(e) => patch(idx, { label: e.target.value })} onBlur={() => commit(rows)} className="h-8 w-32 rounded border border-emerald-900/40 bg-black/40 px-2" />
+                  <input
+                    value={r.label}
+                    onChange={(e) => patch(idx, { label: e.target.value })}
+                    onBlur={() => commit(rows)}
+                    className="h-8 w-32 rounded border border-emerald-900/40 bg-black/40 px-2"
+                  />
                 </td>
                 <td className="py-2 pr-2">
-                  <input value={r.subtitle} onChange={(e) => patch(idx, { subtitle: e.target.value })} onBlur={() => commit(rows)} className="h-8 w-40 rounded border border-emerald-900/40 bg-black/40 px-2" />
+                  <input
+                    value={r.subtitle}
+                    onChange={(e) => patch(idx, { subtitle: e.target.value })}
+                    onBlur={() => commit(rows)}
+                    className="h-8 w-40 rounded border border-emerald-900/40 bg-black/40 px-2"
+                  />
                 </td>
                 <td className="py-2 pr-2">
-                  <input value={r.href} onChange={(e) => patch(idx, { href: e.target.value })} onBlur={() => commit(rows)} className="h-8 w-56 rounded border border-emerald-900/40 bg-black/40 px-2" />
+                  <input
+                    value={r.href}
+                    onChange={(e) => patch(idx, { href: e.target.value })}
+                    onBlur={() => commit(rows)}
+                    className="h-8 w-56 rounded border border-emerald-900/40 bg-black/40 px-2"
+                  />
                 </td>
                 <td className="py-2 pr-2">
-                  <input type="checkbox" checked={r.external} onChange={(e) => commit(rows.map((x, i) => i === idx ? { ...x, external: e.target.checked } : x))} className="h-4 w-4 accent-emerald-500" />
+                  <input
+                    type="checkbox"
+                    checked={r.external}
+                    onChange={(e) =>
+                      commit(
+                        rows.map((x, i) => (i === idx ? { ...x, external: e.target.checked } : x)),
+                      )
+                    }
+                    className="h-4 w-4 accent-emerald-500"
+                  />
                 </td>
                 <td className="py-2 pr-2">
-                  <select value={r.icon_key} onChange={(e) => commit(rows.map((x, i) => i === idx ? { ...x, icon_key: e.target.value } : x))} className="h-8 rounded border border-emerald-900/40 bg-black/40 px-2">
-                    {PLAY_ICON_KEYS.map((k) => <option key={k} value={k}>{k}</option>)}
+                  <select
+                    value={r.icon_key}
+                    onChange={(e) =>
+                      commit(
+                        rows.map((x, i) => (i === idx ? { ...x, icon_key: e.target.value } : x)),
+                      )
+                    }
+                    className="h-8 rounded border border-emerald-900/40 bg-black/40 px-2"
+                  >
+                    {PLAY_ICON_KEYS.map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
                   </select>
                 </td>
                 <td className="py-2 pr-2">
-                  <input value={r.stripe_color} onChange={(e) => patch(idx, { stripe_color: e.target.value })} onBlur={() => commit(rows)} className="h-8 w-40 rounded border border-emerald-900/40 bg-black/40 px-2" />
+                  <input
+                    value={r.stripe_color}
+                    onChange={(e) => patch(idx, { stripe_color: e.target.value })}
+                    onBlur={() => commit(rows)}
+                    className="h-8 w-40 rounded border border-emerald-900/40 bg-black/40 px-2"
+                  />
                 </td>
                 <td className="py-2 pr-2">
-                  <button type="button" onClick={() => deleteRow(idx)} className="rounded border border-red-400/40 bg-red-500/10 px-2 py-1 text-[10px] uppercase tracking-wider text-red-200 hover:bg-red-500/20">Delete</button>
+                  <button
+                    type="button"
+                    onClick={() => deleteRow(idx)}
+                    className="rounded border border-red-400/40 bg-red-500/10 px-2 py-1 text-[10px] uppercase tracking-wider text-red-200 hover:bg-red-500/20"
+                  >
+                    Delete
+                  </button>
                 </td>
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={9} className="py-6 text-center text-emerald-200/40">No links yet. Click “Add link”.</td></tr>
+              <tr>
+                <td colSpan={9} className="py-6 text-center text-emerald-200/40">
+                  No links yet. Click “Add link”.
+                </td>
+              </tr>
             )}
           </tbody>
         </table>
@@ -1751,25 +2074,38 @@ function PlayLinksAdminSection({
       {/* Live preview — reflects reorder / enable / label edits immediately */}
       <div className="rounded-xl border border-emerald-900/40 bg-black/60 p-4">
         <div className="mb-3 flex items-center justify-between">
-          <div className="text-[11px] uppercase tracking-wider text-emerald-200/60">Live preview — /play action grid</div>
+          <div className="text-[11px] uppercase tracking-wider text-emerald-200/60">
+            Live preview — /play action grid
+          </div>
           <div className="text-[10px] text-emerald-200/40">reflects current edits</div>
         </div>
         {(() => {
-          const visible = [...rows].filter((r) => r.enabled).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+          const visible = [...rows]
+            .filter((r) => r.enabled)
+            .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
           if (visible.length === 0) {
-            return <div className="py-6 text-center text-xs text-emerald-200/40">No enabled links — /play grid would be empty.</div>;
+            return (
+              <div className="py-6 text-center text-xs text-emerald-200/40">
+                No enabled links — /play grid would be empty.
+              </div>
+            );
           }
           return (
             <div className="grid grid-cols-2 gap-2">
               {visible.map((l) => (
-                <div key={l.id} className="relative overflow-hidden rounded-lg border border-white/10 bg-white/[0.03] p-3">
+                <div
+                  key={l.id}
+                  className="relative overflow-hidden rounded-lg border border-white/10 bg-white/[0.03] p-3"
+                >
                   <div
                     aria-hidden
                     className="absolute left-0 top-0 h-full w-1"
                     style={{ background: l.stripe_color }}
                   />
                   <div className="pl-2">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-50">{l.label || "(no label)"}</div>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-50">
+                      {l.label || "(no label)"}
+                    </div>
                     <div className="text-[10px] text-emerald-200/50">{l.subtitle || "\u00A0"}</div>
                     <div className="mt-1 truncate text-[9px] text-emerald-200/30">{l.href}</div>
                   </div>
@@ -1782,4 +2118,3 @@ function PlayLinksAdminSection({
     </div>
   );
 }
-

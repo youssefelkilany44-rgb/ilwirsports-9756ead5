@@ -19,17 +19,24 @@ const LEGACY_ONBOARDED_LABEL = "Completion time unavailable for legacy profile";
 function freshness(generatedAt?: string, paused?: boolean): { label: string; tone: string } {
   if (!generatedAt) return { label: "Awaiting first fetch", tone: "bg-slate-800 text-slate-200" };
   const ageMs = Date.now() - Date.parse(generatedAt);
-  if (paused) return { label: `Paused · ${Math.round(ageMs / 1000)}s old`, tone: "bg-amber-900/60 text-amber-100" };
+  if (paused)
+    return {
+      label: `Paused · ${Math.round(ageMs / 1000)}s old`,
+      tone: "bg-amber-900/60 text-amber-100",
+    };
   if (ageMs < POLL_MS + 5_000) return { label: "Fresh", tone: "bg-emerald-700/60 text-emerald-50" };
-  if (ageMs < POLL_MS * 3) return { label: "Slightly stale", tone: "bg-amber-900/60 text-amber-100" };
+  if (ageMs < POLL_MS * 3)
+    return { label: "Slightly stale", tone: "bg-amber-900/60 text-amber-100" };
   return { label: "Stale — refresh", tone: "bg-red-900/60 text-red-100" };
 }
 
-
-export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onOpenPlayer }: Props) {
+export function LivePlayerPulse({
+  includeInternalTest,
+  onToggleInternalTest,
+  onOpenPlayer,
+}: Props) {
   const pulseFn = useServerFn(getLivePlayerPulse);
   const [paused, setPaused] = useState(false);
-
 
   const q = useQuery({
     queryKey: ["admin-live-pulse", includeInternalTest],
@@ -40,7 +47,8 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
 
   const events = q.data?.events ?? [];
   const summary = q.data?.summary;
-  const scopeLabel = summary?.scope === "all_accounts" ? "Including internal & test" : "Real players only";
+  const scopeLabel =
+    summary?.scope === "all_accounts" ? "Including internal & test" : "Real players only";
 
   // Tick every 5s so the freshness banner re-computes even between polls.
   const [, setTick] = useState(0);
@@ -48,8 +56,10 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
     const t = window.setInterval(() => setTick((n) => n + 1), 5_000);
     return () => window.clearInterval(t);
   }, []);
-  const fresh = useMemo(() => freshness(summary?.generatedAt, paused), [summary?.generatedAt, paused, q.dataUpdatedAt]);
-
+  const fresh = useMemo(
+    () => freshness(summary?.generatedAt, paused),
+    [summary?.generatedAt, paused, q.dataUpdatedAt],
+  );
 
   // Track newly-arrived event id for a finite one-shot pulse animation.
   const lastSeenTopRef = useRef<string | null>(null);
@@ -82,18 +92,17 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
               Last updated {new Date(summary.generatedAt).toLocaleTimeString()}
             </span>
           )}
-          <span className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-medium ${fresh.tone}`}>
+          <span
+            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-medium ${fresh.tone}`}
+          >
             {fresh.label}
           </span>
-          {q.isFetching && !q.isLoading && (
-            <span className="text-emerald-200/50">Refreshing…</span>
-          )}
+          {q.isFetching && !q.isLoading && <span className="text-emerald-200/50">Refreshing…</span>}
           {q.isError && (
             <span className="inline-flex items-center gap-1 rounded bg-red-900/50 px-2 py-0.5 text-red-100">
               <AlertTriangle className="h-3 w-3" /> Refresh failed
             </span>
           )}
-
         </div>
         <div className="flex items-center gap-2">
           <label className="flex items-center gap-1 text-[11px] text-emerald-200/70">
@@ -117,7 +126,13 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
 
       <div className="rounded-xl border border-emerald-900/40 bg-emerald-950/20">
         <div className="border-b border-emerald-900/40 px-4 py-2 text-xs uppercase tracking-wider text-emerald-200/60">
-          Live Player Pulse · last {summary ? Math.round((Date.parse(summary.windowEnd) - Date.parse(summary.windowStart)) / 3600000) : 24}h
+          Live Player Pulse · last{" "}
+          {summary
+            ? Math.round(
+                (Date.parse(summary.windowEnd) - Date.parse(summary.windowStart)) / 3600000,
+              )
+            : 24}
+          h
         </div>
         {q.isLoading && (
           <div className="px-4 py-6 text-sm text-emerald-200/50">Loading real events…</div>
@@ -126,8 +141,8 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
           <div className="px-4 py-8 text-center text-sm text-emerald-200/60">
             No eligible real-player movement has been recorded in this period.
             <div className="mt-1 text-[11px] text-emerald-200/40">
-              Eligible = active auth identity + account_classification = real.
-              Internal, Test, Needs classification and orphaned accounts are excluded by default.
+              Eligible = active auth identity + account_classification = real. Internal, Test, Needs
+              classification and orphaned accounts are excluded by default.
             </div>
           </div>
         )}
@@ -148,15 +163,22 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
           <p className="rounded-md border border-amber-900/40 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-200/80">
             {q.data.summary.legacyOnboardedUnknownAt} onboarded profile
             {q.data.summary.legacyOnboardedUnknownAt === 1 ? "" : "s"} predate the
-            <code className="mx-1">profiles.onboarded_at</code> timestamp trigger.
-            They are labelled <em>Completion time unavailable for legacy profile</em>
+            <code className="mx-1">profiles.onboarded_at</code> timestamp trigger. They are labelled{" "}
+            <em>Completion time unavailable for legacy profile</em>
             and never fire a live onboarding-completed event.
           </p>
         )}
 
       <p className="text-[11px] text-emerald-200/40">
-        Source: <code>profiles.onboarded_at / session_participants (first-ever + ongoing) / support_messages (player-authored) / payment_audit_logs / user_suspensions{q.data?.capabilities?.canSeeReports ? " / reports" : ""}</code>.
-        Event ids are derived from stable server row ids and timestamps (<code>joined_at</code>, <code>attended_at</code>, <code>onboarded_at</code>, <code>support_messages.id</code>, <code>payment_audit_logs.id</code>) so 30s polling cannot re-emit an unchanged event.
+        Source:{" "}
+        <code>
+          profiles.onboarded_at / session_participants (first-ever + ongoing) / support_messages
+          (player-authored) / payment_audit_logs / user_suspensions
+          {q.data?.capabilities?.canSeeReports ? " / reports" : ""}
+        </code>
+        . Event ids are derived from stable server row ids and timestamps (<code>joined_at</code>,{" "}
+        <code>attended_at</code>, <code>onboarded_at</code>, <code>support_messages.id</code>,{" "}
+        <code>payment_audit_logs.id</code>) so 30s polling cannot re-emit an unchanged event.
         Freshness: polling every 30 seconds. Realtime disabled — no fake green connection state.
       </p>
     </div>
@@ -164,7 +186,8 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
 }
 
 function SummaryStrip({ summary, loading }: { summary?: any; loading: boolean }) {
-  const legacyCount = typeof summary?.legacyOnboardedUnknownAt === "number" ? summary.legacyOnboardedUnknownAt : 0;
+  const legacyCount =
+    typeof summary?.legacyOnboardedUnknownAt === "number" ? summary.legacyOnboardedUnknownAt : 0;
   const onbToday = summary?.onboardingCompletedToday;
   const onbHint =
     legacyCount > 0
@@ -177,14 +200,45 @@ function SummaryStrip({ summary, loading }: { summary?: any; loading: boolean })
 
   const cells = [
     { key: "onlineNow", label: "Online now", value: summary?.onlineNow, hint: "seen within 5 min" },
-    { key: "active7d", label: "Active 7d", value: summary?.active7d, hint: "presence in last 7 days" },
+    {
+      key: "active7d",
+      label: "Active 7d",
+      value: summary?.active7d,
+      hint: "presence in last 7 days",
+    },
     { key: "newToday", label: "New today", value: summary?.newToday, hint: "accounts created" },
     { key: "new7d", label: "New 7d", value: summary?.new7d, hint: "accounts created" },
-    { key: "onbToday", label: "Onboarded today", value: onbToday, hint: onbHint, emptyLabel: onbEmptyLabel },
-    { key: "firstAtt", label: "First attendance today", value: summary?.firstAttendanceToday, hint: "earliest ever per player" },
-    { key: "support", label: "Open support", value: summary?.openSupport, hint: "player-initiated threads" },
-    { key: "payments", label: "Pending payments", value: summary?.pendingPaymentsAggregate, hint: "aggregate, not a live event" },
-    { key: "safety", label: "Safety attention", value: summary?.urgentSafety, hint: "active suspensions + open reports" },
+    {
+      key: "onbToday",
+      label: "Onboarded today",
+      value: onbToday,
+      hint: onbHint,
+      emptyLabel: onbEmptyLabel,
+    },
+    {
+      key: "firstAtt",
+      label: "First attendance today",
+      value: summary?.firstAttendanceToday,
+      hint: "earliest ever per player",
+    },
+    {
+      key: "support",
+      label: "Open support",
+      value: summary?.openSupport,
+      hint: "player-initiated threads",
+    },
+    {
+      key: "payments",
+      label: "Pending payments",
+      value: summary?.pendingPaymentsAggregate,
+      hint: "aggregate, not a live event",
+    },
+    {
+      key: "safety",
+      label: "Safety attention",
+      value: summary?.urgentSafety,
+      hint: "active suspensions + open reports",
+    },
   ];
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
@@ -196,7 +250,7 @@ function SummaryStrip({ summary, loading }: { summary?: any; loading: boolean })
         >
           <div className="text-[10px] uppercase tracking-wider text-emerald-200/50">{c.label}</div>
           <div className="mt-0.5 text-lg font-semibold tabular-nums text-emerald-50">
-            {loading ? "—" : c.value ?? 0}
+            {loading ? "—" : (c.value ?? 0)}
           </div>
           <div className="text-[10px] text-emerald-200/40">{c.hint}</div>
           {(c as any).emptyLabel && (
@@ -208,18 +262,21 @@ function SummaryStrip({ summary, loading }: { summary?: any; loading: boolean })
   );
 }
 
-
-
-
-
-
-function PulseRow({ ev, highlight, onOpenPlayer }: { ev: PulseEvent; highlight: boolean; onOpenPlayer: (id: string) => void }) {
+function PulseRow({
+  ev,
+  highlight,
+  onOpenPlayer,
+}: {
+  ev: PulseEvent;
+  highlight: boolean;
+  onOpenPlayer: (id: string) => void;
+}) {
   const sev =
     ev.severity === "urgent"
       ? "text-red-300"
       : ev.severity === "warn"
-      ? "text-amber-300"
-      : "text-emerald-300";
+        ? "text-amber-300"
+        : "text-emerald-300";
   return (
     <li
       className={`flex items-start gap-3 px-4 py-2.5 transition-colors ${
@@ -246,7 +303,10 @@ function PulseRow({ ev, highlight, onOpenPlayer }: { ev: PulseEvent; highlight: 
           {ev.entity_href && (
             <>
               <span>·</span>
-              <Link to={ev.entity_href as any} className="underline underline-offset-2 hover:text-emerald-200">
+              <Link
+                to={ev.entity_href as any}
+                className="underline underline-offset-2 hover:text-emerald-200"
+              >
                 {ev.entity_label || "open"}
               </Link>
             </>

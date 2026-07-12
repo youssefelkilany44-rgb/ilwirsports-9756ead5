@@ -2,7 +2,19 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Loader2, Check, X, Trash2, Trophy, ListOrdered, Crown, Users, Shield, Sparkles } from "lucide-react";
+import {
+  Plus,
+  Loader2,
+  Check,
+  X,
+  Trash2,
+  Trophy,
+  ListOrdered,
+  Crown,
+  Users,
+  Shield,
+  Sparkles,
+} from "lucide-react";
 import { toast } from "sonner";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { getClubDetail } from "@/lib/clubs.functions";
@@ -20,10 +32,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
 import { useMembership } from "@/hooks/use-membership";
 import { track } from "@/lib/analytics";
-import {
-  clubConsoleReturnTo,
-  upgradeCtaAnalyticsPayload,
-} from "@/lib/club-console-helpers";
+import { clubConsoleReturnTo, upgradeCtaAnalyticsPayload } from "@/lib/club-console-helpers";
 import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/clubs_/$clubId/manage")({
@@ -32,9 +41,11 @@ export const Route = createFileRoute("/clubs_/$clubId/manage")({
 });
 
 function fmt(c: number, cur: string) {
-  return new Intl.NumberFormat("en-SG", { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(
-    c / 100,
-  );
+  return new Intl.NumberFormat("en-SG", {
+    style: "currency",
+    currency: cur,
+    maximumFractionDigits: 0,
+  }).format(c / 100);
 }
 
 type PlanDraft = {
@@ -112,7 +123,9 @@ function ManageClubPage() {
 
   const club: any = detail.data?.club ?? {};
   const memberCount = (detail.data?.members ?? []).length;
-  const pendingCount = (memsQ.data?.memberships ?? []).filter((m: any) => m.status === "pending_payment").length;
+  const pendingCount = (memsQ.data?.memberships ?? []).filter(
+    (m: any) => m.status === "pending_payment",
+  ).length;
   const { tier } = useMembership();
   const isFreeTier = tier === "free";
 
@@ -185,9 +198,15 @@ function ManageClubPage() {
             aria-hidden
           />
         ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-emerald-core/20 via-background to-background" aria-hidden />
+          <div
+            className="absolute inset-0 bg-gradient-to-br from-emerald-core/20 via-background to-background"
+            aria-hidden
+          />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-transparent" aria-hidden />
+        <div
+          className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-transparent"
+          aria-hidden
+        />
         <div className="relative px-5 pb-6 pt-4">
           <div className="mb-4 flex items-center justify-between">
             <BackButton fallbackTo={`/clubs/${clubId}`} label="Back to club" />
@@ -208,7 +227,9 @@ function ManageClubPage() {
               </div>
             )}
             <div className="min-w-0 flex-1">
-              <h1 className="truncate font-display text-2xl font-bold text-pearl">{club.name ?? "Club"}</h1>
+              <h1 className="truncate font-display text-2xl font-bold text-pearl">
+                {club.name ?? "Club"}
+              </h1>
               <p className="truncate text-[12px] text-mist">
                 {club.sport?.name ? `${club.sport.name} · ` : ""}
                 {club.city ?? club.region ?? "—"}
@@ -243,10 +264,16 @@ function ManageClubPage() {
                 <Sparkles className="h-5 w-5" />
               </div>
               <div className="flex-1">
-                <p className="text-[13px] font-bold text-pearl">Upgrade to Pro — keep more of every entry</p>
-                <p className="text-[11px] text-mist">Lower platform fee · priority placement · advanced earnings</p>
+                <p className="text-[13px] font-bold text-pearl">
+                  Upgrade to Pro — keep more of every entry
+                </p>
+                <p className="text-[11px] text-mist">
+                  Lower platform fee · priority placement · advanced earnings
+                </p>
               </div>
-              <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-gold">Upgrade →</span>
+              <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-gold">
+                Upgrade →
+              </span>
             </Link>
           )}
         </div>
@@ -361,15 +388,9 @@ function ManageClubPage() {
             ) : (
               <ul className="space-y-2">
                 {memsQ.data!.memberships.map((m: any) => (
-                  <MembershipRow
-                    key={m.id}
-                    m={m}
-                    onApprove={doApprove}
-                    onReject={doReject}
-                  />
+                  <MembershipRow key={m.id} m={m} onApprove={doApprove} onReject={doReject} />
                 ))}
               </ul>
-
             )}
           </section>
         </TabsContent>
@@ -382,8 +403,8 @@ function ManageClubPage() {
         {/* CREATE COMPETITION TAB */}
         <TabsContent value="compete" className="mt-5 space-y-3">
           <p className="text-[12px] text-mist">
-            Spin up a tournament or league for <span className="text-pearl">{club.name}</span>. Members
-            will see it on the club page.
+            Spin up a tournament or league for <span className="text-pearl">{club.name}</span>.
+            Members will see it on the club page.
           </p>
           <Link
             to="/tournaments/new"
@@ -395,7 +416,9 @@ function ManageClubPage() {
             </div>
             <div className="flex-1">
               <p className="font-display text-base font-bold text-pearl">New tournament</p>
-              <p className="text-[12px] text-mist">Knockout, group-stage or round-robin — one-off events.</p>
+              <p className="text-[12px] text-mist">
+                Knockout, group-stage or round-robin — one-off events.
+              </p>
             </div>
             <span className="text-mist group-hover:text-pearl">→</span>
           </Link>
@@ -409,7 +432,9 @@ function ManageClubPage() {
             </div>
             <div className="flex-1">
               <p className="font-display text-base font-bold text-pearl">New league</p>
-              <p className="text-[12px] text-mist">Ongoing season with divisions, standings & honours board.</p>
+              <p className="text-[12px] text-mist">
+                Ongoing season with divisions, standings & honours board.
+              </p>
             </div>
             <span className="text-mist group-hover:text-pearl">→</span>
           </Link>
@@ -438,10 +463,12 @@ function ManageClubPage() {
           </div>
 
           <div className="rounded-2xl border border-border bg-card p-4">
-            <div className="mb-2 text-[11px] uppercase tracking-[0.22em] text-mist">Notifications</div>
+            <div className="mb-2 text-[11px] uppercase tracking-[0.22em] text-mist">
+              Notifications
+            </div>
             <p className="text-[12px] text-mist">
-              Join requests, payment due reminders, and approval decisions are sent automatically. Manage your
-              personal preferences in{" "}
+              Join requests, payment due reminders, and approval decisions are sent automatically.
+              Manage your personal preferences in{" "}
               <Link to="/settings" className="text-emerald-glow underline">
                 account settings
               </Link>
@@ -483,20 +510,27 @@ function ManageClubPage() {
                 <div className="flex-1">
                   <label className="text-[10px] uppercase tracking-[0.22em] text-mist">Fee</label>
                   <div className="mt-1 flex overflow-hidden rounded-xl border border-border bg-background">
-                    <span className="grid w-14 place-items-center text-[11px] text-mist">{draft.currency}</span>
+                    <span className="grid w-14 place-items-center text-[11px] text-mist">
+                      {draft.currency}
+                    </span>
                     <input
                       type="number"
                       min={0}
                       value={(draft.feeCents / 100).toString()}
                       onChange={(e) =>
-                        setDraft({ ...draft, feeCents: Math.round((Number(e.target.value) || 0) * 100) })
+                        setDraft({
+                          ...draft,
+                          feeCents: Math.round((Number(e.target.value) || 0) * 100),
+                        })
                       }
                       className="flex-1 bg-transparent px-3 py-2 text-sm text-pearl focus:outline-none"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="text-[10px] uppercase tracking-[0.22em] text-mist">Period</label>
+                  <label className="text-[10px] uppercase tracking-[0.22em] text-mist">
+                    Period
+                  </label>
                   <select
                     value={draft.period}
                     onChange={(e) => setDraft({ ...draft, period: e.target.value as any })}

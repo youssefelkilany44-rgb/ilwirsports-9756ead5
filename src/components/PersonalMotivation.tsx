@@ -151,7 +151,7 @@ export function PersonalMotivation({
         href="/rewards"
         onClick={handleOpen}
         aria-label={aria}
-        aria-busy={(showSkeleton || routing) || undefined}
+        aria-busy={showSkeleton || routing || undefined}
         className="absolute inset-0 z-10 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
       >
         <span className="sr-only">{aria}</span>
@@ -166,8 +166,14 @@ export function PersonalMotivation({
             <>
               <span className="sr-only">Loading your personalized motivation</span>
               <div aria-hidden className="h-2 w-24 animate-pulse rounded-full bg-pearl/10" />
-              <div aria-hidden className="mt-2 h-3 w-[88%] animate-pulse rounded-full bg-pearl/15" />
-              <div aria-hidden className="mt-1.5 h-2 w-[55%] animate-pulse rounded-full bg-pearl/10" />
+              <div
+                aria-hidden
+                className="mt-2 h-3 w-[88%] animate-pulse rounded-full bg-pearl/15"
+              />
+              <div
+                aria-hidden
+                className="mt-1.5 h-2 w-[55%] animate-pulse rounded-full bg-pearl/10"
+              />
             </>
           ) : isDegraded ? (
             <div role="alert" aria-live="polite" data-testid="personal-motivation-fallback">
@@ -177,9 +183,7 @@ export function PersonalMotivation({
               <p className="mt-0.5 truncate text-[12.5px] leading-snug text-pearl">
                 {message ?? "Your motivation line is reconnecting."}
               </p>
-              <p className="mt-0.5 truncate text-[10px] text-mist">
-                {motivationError.message}
-              </p>
+              <p className="mt-0.5 truncate text-[10px] text-mist">{motivationError.message}</p>
             </div>
           ) : (
             <>
@@ -223,7 +227,10 @@ export function PersonalMotivation({
             "disabled:cursor-not-allowed disabled:opacity-60",
           )}
         >
-          <RefreshCw aria-hidden className={cn("h-3 w-3", mounted && isFetching && !reduced && "animate-spin")} />
+          <RefreshCw
+            aria-hidden
+            className={cn("h-3 w-3", mounted && isFetching && !reduced && "animate-spin")}
+          />
         </button>
       </div>
 

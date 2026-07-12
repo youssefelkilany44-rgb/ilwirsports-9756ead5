@@ -12,8 +12,7 @@
  */
 
 export const userTimeZone: string =
-  (typeof Intl !== "undefined" && Intl.DateTimeFormat().resolvedOptions().timeZone) ||
-  "UTC";
+  (typeof Intl !== "undefined" && Intl.DateTimeFormat().resolvedOptions().timeZone) || "UTC";
 
 const dateFmt = new Intl.DateTimeFormat(undefined, {
   weekday: "short",
@@ -32,7 +31,6 @@ const timeFmt = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
   hour12: true,
 });
-
 
 const tzShortFmt = new Intl.DateTimeFormat(undefined, {
   timeZoneName: "short",

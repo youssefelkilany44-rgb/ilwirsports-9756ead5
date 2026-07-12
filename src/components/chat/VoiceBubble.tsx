@@ -77,8 +77,7 @@ export function VoiceBubble({
         })}
       </div>
       <span className="text-[10px] font-bold tabular-nums opacity-80">
-        {String(Math.floor(sec / 60)).padStart(1, "0")}:
-        {String(sec % 60).padStart(2, "0")}
+        {String(Math.floor(sec / 60)).padStart(1, "0")}:{String(sec % 60).padStart(2, "0")}
       </span>
     </div>
   );

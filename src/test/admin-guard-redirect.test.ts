@@ -43,4 +43,3 @@ describe("admin guard preview redirect", () => {
     expect(r?.search?.redirect).toBeUndefined();
   });
 });
-

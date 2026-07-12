@@ -46,23 +46,108 @@ type Row = {
  *                or explicit hour12: false — MUST be fixed
  */
 const ROWS: Row[] = [
-  { surface: "Session list · start range", file: "src/components/cards/PremiumSessionCard.tsx", formatter: "formatSessionRange()", verdict: "shared" },
-  { surface: "Session detail · long range", file: "src/routes/sessions_.$sessionId.info.tsx", formatter: "formatSessionRangeLong() + inline 12h", verdict: "inline-12h" },
-  { surface: "Session detail · start pill", file: "src/routes/sessions_.$sessionId.info.tsx", formatter: "toLocaleTimeString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "Arena · buzzer opens-at", file: "src/routes/sessions_.$sessionId.arena.tsx", formatter: "toLocaleTimeString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "Sessions map · card time", file: "src/routes/sessions.map.tsx", formatter: "toLocaleTimeString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "Host tools · joined/at-events", file: "src/routes/sessions_.$sessionId.host.tsx", formatter: "toLocaleTimeString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "Payments · thread stamps", file: "src/routes/sessions_.$sessionId.payments.tsx", formatter: "toLocaleTimeString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "DM · bubble time", file: "src/components/chat/ChatBubble.tsx", formatter: "toLocaleTimeString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "Chat · system row stamp", file: "src/components/chat/SystemRow.tsx", formatter: "toLocaleTimeString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "Support · message time", file: "src/components/support/SupportChat.tsx", formatter: "toLocaleTimeString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "Share sheet / poster", file: "src/components/sessions/ShareSheet.tsx", formatter: "toLocaleTimeString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "Player share sheet", file: "src/components/sessions/PlayerShareSheet.tsx", formatter: "toLocaleTimeString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "Manage session sheet", file: "src/components/sessions/ManageSessionSheet.tsx", formatter: "toLocaleTimeString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "QR pass stamp", file: "src/components/sessions/LuxuryQrPass.tsx", formatter: "toLocaleTimeString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "Prayer reminder timeline", file: "src/components/profile/ReminderCompanionCard.tsx", formatter: "toLocaleString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "Profile · schedule preview", file: "src/routes/_tabs.profile.tsx", formatter: "toLocaleString({ hour12: true })", verdict: "inline-12h" },
-  { surface: "Prayer context panel", file: "src/components/sessions/PrayerContextPanel.tsx", formatter: "custom h:mm AM/PM parser", verdict: "inline-12h" },
+  {
+    surface: "Session list · start range",
+    file: "src/components/cards/PremiumSessionCard.tsx",
+    formatter: "formatSessionRange()",
+    verdict: "shared",
+  },
+  {
+    surface: "Session detail · long range",
+    file: "src/routes/sessions_.$sessionId.info.tsx",
+    formatter: "formatSessionRangeLong() + inline 12h",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "Session detail · start pill",
+    file: "src/routes/sessions_.$sessionId.info.tsx",
+    formatter: "toLocaleTimeString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "Arena · buzzer opens-at",
+    file: "src/routes/sessions_.$sessionId.arena.tsx",
+    formatter: "toLocaleTimeString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "Sessions map · card time",
+    file: "src/routes/sessions.map.tsx",
+    formatter: "toLocaleTimeString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "Host tools · joined/at-events",
+    file: "src/routes/sessions_.$sessionId.host.tsx",
+    formatter: "toLocaleTimeString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "Payments · thread stamps",
+    file: "src/routes/sessions_.$sessionId.payments.tsx",
+    formatter: "toLocaleTimeString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "DM · bubble time",
+    file: "src/components/chat/ChatBubble.tsx",
+    formatter: "toLocaleTimeString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "Chat · system row stamp",
+    file: "src/components/chat/SystemRow.tsx",
+    formatter: "toLocaleTimeString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "Support · message time",
+    file: "src/components/support/SupportChat.tsx",
+    formatter: "toLocaleTimeString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "Share sheet / poster",
+    file: "src/components/sessions/ShareSheet.tsx",
+    formatter: "toLocaleTimeString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "Player share sheet",
+    file: "src/components/sessions/PlayerShareSheet.tsx",
+    formatter: "toLocaleTimeString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "Manage session sheet",
+    file: "src/components/sessions/ManageSessionSheet.tsx",
+    formatter: "toLocaleTimeString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "QR pass stamp",
+    file: "src/components/sessions/LuxuryQrPass.tsx",
+    formatter: "toLocaleTimeString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "Prayer reminder timeline",
+    file: "src/components/profile/ReminderCompanionCard.tsx",
+    formatter: "toLocaleString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "Profile · schedule preview",
+    file: "src/routes/_tabs.profile.tsx",
+    formatter: "toLocaleString({ hour12: true })",
+    verdict: "inline-12h",
+  },
+  {
+    surface: "Prayer context panel",
+    file: "src/components/sessions/PrayerContextPanel.tsx",
+    formatter: "custom h:mm AM/PM parser",
+    verdict: "inline-12h",
+  },
 ];
 
 const VERDICT_META: Record<Verdict, { label: string; className: string }> = {
@@ -116,8 +201,8 @@ function TimeFormatAudit() {
         </p>
         <h1 className="mt-1 font-display text-2xl font-bold">Time-Format Audit</h1>
         <p className="mt-1 text-sm text-mist">
-          Every visible time field, its formatter, and whether it renders 12-hour AM/PM
-          consistently with <code className="text-emerald-glow">formatTime</code> /
+          Every visible time field, its formatter, and whether it renders 12-hour AM/PM consistently
+          with <code className="text-emerald-glow">formatTime</code> /
           <code className="ml-1 text-emerald-glow">formatSessionRange</code>.
         </p>
       </header>

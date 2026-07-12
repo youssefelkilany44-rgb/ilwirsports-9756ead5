@@ -60,8 +60,7 @@ export type TierInputs = {
 export function classifyTier(t: TierInputs): Tier {
   const now = t.now ?? Date.now();
   const isNew = now - new Date(t.createdAt).getTime() < 14 * 86_400_000;
-  const dormant =
-    !t.lastActive || now - new Date(t.lastActive).getTime() > 30 * 86_400_000;
+  const dormant = !t.lastActive || now - new Date(t.lastActive).getTime() > 30 * 86_400_000;
   if (t.score >= 80) return "VIP";
   if (dormant) return "Dormant";
   if (isNew) return "New";

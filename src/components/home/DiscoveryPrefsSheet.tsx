@@ -140,7 +140,6 @@ export function DiscoveryPrefsSheet({
     return () => window.cancelAnimationFrame(id);
   }, [open, focusField, isLoading]);
 
-
   const sports = catalog?.sports?.length ? catalog.sports : (data?.sports ?? []);
   const favSet = useMemo(() => new Set(favorites), [favorites]);
 
@@ -319,7 +318,6 @@ export function DiscoveryPrefsSheet({
     });
   }, [saveError]);
 
-
   // Build a snapshot of the current form to detect "user edited after error".
   const formSig = JSON.stringify({ favorites, skill, distance, bands, barakah });
   const errorFormSigRef = useRef<string | null>(null);
@@ -353,7 +351,8 @@ export function DiscoveryPrefsSheet({
             Tune your feed
           </SheetTitle>
           <SheetDescription className="text-mist">
-            We use this to surface sessions that actually fit you — sport, skill, distance, time of day.
+            We use this to surface sessions that actually fit you — sport, skill, distance, time of
+            day.
           </SheetDescription>
         </SheetHeader>
 
@@ -439,7 +438,8 @@ export function DiscoveryPrefsSheet({
                 onValueChange={(v) => setDistance(v[0] ?? 15)}
               />
               <p className="mt-1 text-[11px] text-mist">
-                We prioritize sessions inside this range first — broader discovery still expands when needed.
+                We prioritize sessions inside this range first — broader discovery still expands
+                when needed.
               </p>
             </section>
 
@@ -484,7 +484,10 @@ export function DiscoveryPrefsSheet({
             </section>
 
             {/* Barakah mode */}
-            <section id="prefs-field-barakah" className="flex items-center justify-between rounded-2xl border border-gold/30 bg-gold/5 p-4">
+            <section
+              id="prefs-field-barakah"
+              className="flex items-center justify-between rounded-2xl border border-gold/30 bg-gold/5 p-4"
+            >
               <div className="min-w-0 pr-3">
                 <p className="font-display text-sm font-bold text-pearl">Barakah mode</p>
                 <p className="mt-0.5 text-[11px] text-mist">
@@ -518,7 +521,9 @@ export function DiscoveryPrefsSheet({
                   <Undo2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-pearl">You just reset your tuned filters</p>
-                    <p className="mt-0.5 text-mist">Restore your previous setup before the window expires.</p>
+                    <p className="mt-0.5 text-mist">
+                      Restore your previous setup before the window expires.
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -622,8 +627,8 @@ export function DiscoveryPrefsSheet({
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-amber-50">Clear all your tuned filters?</p>
                       <p className="mt-0.5 text-[11px] text-amber-100/80">
-                        Your feed will go back to the default mix. You'll get an Undo toast for
-                        a few seconds afterwards.
+                        Your feed will go back to the default mix. You'll get an Undo toast for a
+                        few seconds afterwards.
                       </p>
                       <div className="mt-2 flex gap-2">
                         <button

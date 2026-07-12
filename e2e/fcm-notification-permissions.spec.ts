@@ -31,7 +31,9 @@ test.describe("FCM notification contract", () => {
       const orig = window.location.assign;
       Object.defineProperty(window.location, "assign", {
         configurable: true,
-        value: (url: string) => { captured = url; },
+        value: (url: string) => {
+          captured = url;
+        },
       });
       // Inline replication of fcm.ts link-resolution logic.
       const payload: any = {
@@ -39,10 +41,7 @@ test.describe("FCM notification contract", () => {
         data: { click_action: "/sessions/e2e-fcm" },
       };
       const link =
-        payload?.fcmOptions?.link ||
-        payload.data?.click_action ||
-        payload.data?.link ||
-        null;
+        payload?.fcmOptions?.link || payload.data?.click_action || payload.data?.link || null;
       if (link) window.location.assign(link);
       Object.defineProperty(window.location, "assign", { configurable: true, value: orig });
       return captured;
@@ -58,7 +57,10 @@ test.describe("FCM notification contract", () => {
       // FCM; this guards the string surface so future refactors don't drop
       // the user-visible affordance.
       const expected = "Push notifications couldn't be set up — tap to retry";
-      return typeof expected === "string" && expected.includes("Retry".toLowerCase().slice(0, 0) + "retry");
+      return (
+        typeof expected === "string" &&
+        expected.includes("Retry".toLowerCase().slice(0, 0) + "retry")
+      );
     });
     expect(hasRetryShape).toBe(true);
   });

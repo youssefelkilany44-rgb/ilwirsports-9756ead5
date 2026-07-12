@@ -37,10 +37,7 @@ import {
   sha256OfFile,
 } from "@/lib/payment-image-utils";
 import { UploadGuidanceCard } from "@/components/sessions/UploadGuidanceCard";
-import {
-  ReuploadChecklist,
-  deriveMissingFields,
-} from "@/components/sessions/ReuploadChecklist";
+import { ReuploadChecklist, deriveMissingFields } from "@/components/sessions/ReuploadChecklist";
 import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
 import { PaymentAttemptAudit } from "@/components/sessions/PaymentAttemptAudit";
 import { reportScanAnalytics, inferImageSource } from "@/lib/scan-analytics";
@@ -87,8 +84,7 @@ export function CinematicPaymentStage({
   const [preview, setPreview] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [drag, setDrag] = useState(false);
-  const [uploadStep, setUploadStep] =
-    useState<"hashing" | "uploading" | "analyzing" | null>(null);
+  const [uploadStep, setUploadStep] = useState<"hashing" | "uploading" | "analyzing" | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const venueFn = useServerFn(choosePayAtVenue);
@@ -107,10 +103,8 @@ export function CinematicPaymentStage({
     refetchInterval: 12_000,
   });
   const status: string | null = (myPay.data as any)?.status ?? null;
-  const paymentRowId: string | undefined =
-    paymentId ?? (myPay.data as any)?.id;
-  const rejectionReason: string | null =
-    (myPay.data as any)?.rejection_reason ?? null;
+  const paymentRowId: string | undefined = paymentId ?? (myPay.data as any)?.id;
+  const rejectionReason: string | null = (myPay.data as any)?.rejection_reason ?? null;
   const flags: any = (myPay.data as any)?.receipt_flags ?? null;
   const ocr: any = (myPay.data as any)?.receipt_ocr ?? null;
   const ocrStatus: string | null = (myPay.data as any)?.receipt_ocr_status ?? null;
@@ -120,12 +114,8 @@ export function CinematicPaymentStage({
   // actually failed (rejected, host asked for re-upload, or OCR came back
   // low-confidence). Otherwise we keep the generic upload tips.
   const priorAttemptFailed =
-    status === "rejected" ||
-    status === "reupload_requested" ||
-    flags?.low_confidence === true;
-  const missingFields = priorAttemptFailed
-    ? deriveMissingFields(flags, ocr)
-    : [];
+    status === "rejected" || status === "reupload_requested" || flags?.low_confidence === true;
+  const missingFields = priorAttemptFailed ? deriveMissingFields(flags, ocr) : [];
 
   // Privacy-safe analytics: report OCR outcome once per payment attempt
   // when the async server-side scan finishes (low_confidence, rejected,
@@ -142,9 +132,7 @@ export function CinematicPaymentStage({
       outcome = "rejected";
       error_code = "host_rejected";
     } else if (flags?.low_confidence === true) {
-      const missing: string[] = Array.isArray(flags?.missing_fields)
-        ? flags.missing_fields
-        : [];
+      const missing: string[] = Array.isArray(flags?.missing_fields) ? flags.missing_fields : [];
       outcome = missing.length > 0 ? "unreadable" : "low_confidence";
       error_code = missing.length > 0 ? "missing_fields" : "low_confidence";
     }
@@ -156,11 +144,8 @@ export function CinematicPaymentStage({
       scan_kind: "receipt_ocr",
       outcome,
       error_code,
-      confidence:
-        typeof flags?.confidence === "number" ? flags.confidence : null,
-      missing_fields: Array.isArray(flags?.missing_fields)
-        ? flags.missing_fields
-        : null,
+      confidence: typeof flags?.confidence === "number" ? flags.confidence : null,
+      missing_fields: Array.isArray(flags?.missing_fields) ? flags.missing_fields : null,
     });
   }, [paymentRowId, ocrStatus, status, flags, sessionId]);
 
@@ -281,9 +266,7 @@ export function CinematicPaymentStage({
           onReupload={() => setStage("upload")}
         />
       )}
-      {paymentRowId && (
-        <PaymentAttemptAudit paymentId={paymentRowId} />
-      )}
+      {paymentRowId && <PaymentAttemptAudit paymentId={paymentRowId} />}
       {hostMode && paymentRowId && (
         <button
           onClick={() => setHostRejectOpen(true)}
@@ -382,9 +365,7 @@ export function CinematicPaymentStage({
               }}
               onClick={() => inputRef.current?.click()}
               className={`relative cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed transition-colors ${
-                drag
-                  ? "border-emerald-glow bg-emerald-core/10"
-                  : "border-border bg-black/30"
+                drag ? "border-emerald-glow bg-emerald-core/10" : "border-border bg-black/30"
               } px-5 py-8 text-center`}
             >
               {preview ? (
@@ -399,11 +380,10 @@ export function CinematicPaymentStage({
                   <div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-core/15 text-emerald-glow">
                     <ImageIcon className="h-5 w-5" />
                   </div>
-                  <p className="font-display text-sm font-bold text-pearl">
-                    Drop receipt here
-                  </p>
+                  <p className="font-display text-sm font-bold text-pearl">Drop receipt here</p>
                   <p className="text-[11px] text-mist">
-                    Screenshot · {ALLOWED_IMAGE_LABEL} · up to 8 MB · keep amount and reference visible
+                    Screenshot · {ALLOWED_IMAGE_LABEL} · up to 8 MB · keep amount and reference
+                    visible
                   </p>
                 </div>
               )}
@@ -490,12 +470,9 @@ export function CinematicPaymentStage({
             <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
               Pay at venue
             </p>
-            <h3 className="mt-1 font-display text-lg font-bold text-pearl">
-              Settle on arrival
-            </h3>
+            <h3 className="mt-1 font-display text-lg font-bold text-pearl">Settle on arrival</h3>
             <p className="mt-1 text-[12px] text-mist">
-              The host will be notified. Show this confirmation when you check
-              in.
+              The host will be notified. Show this confirmation when you check in.
             </p>
             <div className="mt-4 flex gap-2">
               <button
@@ -538,12 +515,8 @@ export function CinematicPaymentStage({
           >
             <div className="grid place-items-center rounded-3xl border border-emerald-core/40 bg-gradient-onyx py-10">
               <CheckCircle2 className="h-10 w-10 text-emerald-glow" />
-              <p className="mt-3 font-display text-lg font-bold text-pearl">
-                Locked in
-              </p>
-              <p className="mt-1 text-[12px] text-mist">
-                Host has been notified.
-              </p>
+              <p className="mt-3 font-display text-lg font-bold text-pearl">Locked in</p>
+              <p className="mt-1 text-[12px] text-mist">Host has been notified.</p>
             </div>
           </motion.div>
         )}
@@ -601,7 +574,11 @@ function StatusTimeline({
   const lowConfidence =
     (status === "pending" || isReupload) &&
     (flags?.low_confidence === true ||
-      (ocrStatus === "done" && flags && flags.suspicious !== true && flags.confidence != null && flags.confidence < 0.5));
+      (ocrStatus === "done" &&
+        flags &&
+        flags.suspicious !== true &&
+        flags.confidence != null &&
+        flags.confidence < 0.5));
   return (
     <div className="rounded-3xl border border-border bg-gradient-onyx p-4">
       <div className="flex items-center justify-between">
@@ -635,10 +612,7 @@ function StatusTimeline({
           const Icon = t.icon;
           const reached = i <= step && !isRejected;
           return (
-            <div
-              key={t.key}
-              className="relative z-10 flex flex-col items-center gap-1"
-            >
+            <div key={t.key} className="relative z-10 flex flex-col items-center gap-1">
               <div
                 className={`grid h-8 w-8 place-items-center rounded-full border-2 ${
                   reached
@@ -648,9 +622,7 @@ function StatusTimeline({
               >
                 <Icon className="h-3.5 w-3.5" />
               </div>
-              <p className="text-[9px] uppercase tracking-[0.2em] text-mist">
-                {t.label}
-              </p>
+              <p className="text-[9px] uppercase tracking-[0.2em] text-mist">{t.label}</p>
             </div>
           );
         })}
@@ -661,9 +633,7 @@ function StatusTimeline({
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
           <div className="text-[12px] text-pearl">
             <p className="font-bold">Payment rejected</p>
-            {rejectionReason && (
-              <p className="mt-1 text-mist">"{rejectionReason}"</p>
-            )}
+            {rejectionReason && <p className="mt-1 text-mist">"{rejectionReason}"</p>}
             <p className="mt-1 text-[11px] text-mist">
               Refresh and resubmit a clearer receipt below.
             </p>
@@ -676,9 +646,7 @@ function StatusTimeline({
           <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
           <div className="flex-1 text-[12px] text-pearl">
             <p className="font-bold">Host requested a clearer screenshot</p>
-            {rejectionReason && (
-              <p className="mt-1 text-mist">"{rejectionReason}"</p>
-            )}
+            {rejectionReason && <p className="mt-1 text-mist">"{rejectionReason}"</p>}
             <button
               onClick={onReupload}
               className="mt-2 rounded-full bg-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx"
@@ -695,9 +663,8 @@ function StatusTimeline({
           <div className="flex-1 text-[12px] text-pearl">
             <p className="font-bold">We couldn't read your receipt clearly</p>
             <p className="mt-1 text-mist">
-              The amount or recipient wasn't readable with confidence. The host
-              has been asked to review — or you can re-upload a sharper
-              screenshot now to speed things up.
+              The amount or recipient wasn't readable with confidence. The host has been asked to
+              review — or you can re-upload a sharper screenshot now to speed things up.
             </p>
             <button
               onClick={onReupload}
@@ -868,9 +835,7 @@ function SheetShell({
         className={`w-full max-w-md rounded-t-3xl border-t bg-card p-5 sm:rounded-3xl sm:border ${accentCls}`}
       >
         <div className="mb-3 flex items-center justify-between">
-          <p className="text-[10px] font-bold uppercase tracking-[0.28em]">
-            {title}
-          </p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em]">{title}</p>
           <button
             onClick={onClose}
             className="grid h-7 w-7 place-items-center rounded-full bg-background text-mist"
@@ -910,9 +875,7 @@ function PaymentOption({
     >
       <div className="pointer-events-none absolute inset-0 shimmer-bar opacity-30 transition-opacity group-hover:opacity-60" />
       <div className="relative flex items-start gap-3">
-        <div className="grid h-11 w-11 place-items-center rounded-2xl bg-black/40">
-          {icon}
-        </div>
+        <div className="grid h-11 w-11 place-items-center rounded-2xl bg-black/40">{icon}</div>
         <div className="flex-1">
           <p className="font-display text-sm font-bold text-pearl">{title}</p>
           <p className="mt-1 text-[11px] leading-snug text-mist">{caption}</p>

@@ -135,7 +135,8 @@ export const getCitySeoData = createServerFn({ method: "GET" })
         .in("user_id", profileIds)
         .eq("status", "active");
       for (const r of (memRows as any[]) ?? []) {
-        const t = r.tier === "elite" ? "elite" : r.tier === "pro" || r.tier === "plus" ? "pro" : null;
+        const t =
+          r.tier === "elite" ? "elite" : r.tier === "pro" || r.tier === "plus" ? "pro" : null;
         if (t && tierByUser[r.user_id] !== "elite") tierByUser[r.user_id] = t;
       }
     }
@@ -148,47 +149,56 @@ export const getCitySeoData = createServerFn({ method: "GET" })
       .ilike("city", cityHuman)
       .not("sport_id", "is", null)
       .limit(50);
-    const trending = await buildTrendingSports(otherSports?.map((r) => r.sport_id as string) ?? [], sportId);
+    const trending = await buildTrendingSports(
+      otherSports?.map((r) => r.sport_id as string) ?? [],
+      sportId,
+    );
 
     return {
       sport: sportHuman,
       city: cityHuman,
       sportSlug: data.sportSlug,
       citySlug: data.citySlug,
-      clubs: (clubsRaw ?? []).map((c): PublicClubLite => ({
-        slug: c.slug,
-        name: c.name,
-        logo_url: c.logo_url,
-        banner_url: c.banner_url,
-        city: c.city,
-        region: c.region,
-        sport: sportHuman,
-        member_count: c.member_count ?? 0,
-        tags: c.tags ?? [],
-      })),
-      sessions: (sessionsRaw ?? []).map((s): PublicSessionLite => ({
-        id: s.id,
-        slug: s.slug,
-        title: s.title,
-        venue_name: s.venue_name,
-        city: s.city,
-        start_at: s.start_at,
-        fee_cents: s.fee_cents ?? 0,
-        currency: s.currency ?? "MYR",
-        capacity: s.capacity ?? 0,
-        sport: sportHuman,
-        lat: (s as { lat: number | null }).lat ?? null,
-        lng: (s as { lng: number | null }).lng ?? null,
-      })),
+      clubs: (clubsRaw ?? []).map(
+        (c): PublicClubLite => ({
+          slug: c.slug,
+          name: c.name,
+          logo_url: c.logo_url,
+          banner_url: c.banner_url,
+          city: c.city,
+          region: c.region,
+          sport: sportHuman,
+          member_count: c.member_count ?? 0,
+          tags: c.tags ?? [],
+        }),
+      ),
+      sessions: (sessionsRaw ?? []).map(
+        (s): PublicSessionLite => ({
+          id: s.id,
+          slug: s.slug,
+          title: s.title,
+          venue_name: s.venue_name,
+          city: s.city,
+          start_at: s.start_at,
+          fee_cents: s.fee_cents ?? 0,
+          currency: s.currency ?? "MYR",
+          capacity: s.capacity ?? 0,
+          sport: sportHuman,
+          lat: (s as { lat: number | null }).lat ?? null,
+          lng: (s as { lng: number | null }).lng ?? null,
+        }),
+      ),
       tournaments: (tournamentsRaw ?? []) as PublicTournamentLite[],
-      profiles: (profilesRaw ?? []).map((p: any): PublicProfileLite => ({
-        username: p.username,
-        display_name: p.display_name,
-        avatar_url: p.avatar_url,
-        city: p.city,
-        bio_public: p.bio_public,
-        tier: tierByUser[p.id] ?? null,
-      })),
+      profiles: (profilesRaw ?? []).map(
+        (p: any): PublicProfileLite => ({
+          username: p.username,
+          display_name: p.display_name,
+          avatar_url: p.avatar_url,
+          city: p.city,
+          bio_public: p.bio_public,
+          tier: tierByUser[p.id] ?? null,
+        }),
+      ),
       trendingSports: trending,
     };
   });
@@ -203,7 +213,10 @@ async function buildTrendingSports(sportIds: string[], excludeId: string | null)
   const { data } = await supabaseAdmin
     .from("sports")
     .select("id,name")
-    .in("id", top.map(([id]) => id));
+    .in(
+      "id",
+      top.map(([id]) => id),
+    );
   return (data ?? []).map((s) => ({
     name: s.name,
     slug: sportNameToSlug(s.name),
@@ -215,12 +228,22 @@ async function buildTrendingSports(sportIds: string[], excludeId: string | null)
 
 export const getPublicClub = createServerFn({ method: "GET" })
   .inputValidator((d: { slug: string }) =>
-    z.object({ slug: z.string().min(1).max(80).regex(/^[a-z0-9-]+$/i) }).parse(d),
+    z
+      .object({
+        slug: z
+          .string()
+          .min(1)
+          .max(80)
+          .regex(/^[a-z0-9-]+$/i),
+      })
+      .parse(d),
   )
   .handler(async ({ data }) => {
     const { data: club } = await supabaseAdmin
       .from("clubs")
-      .select("id,slug,name,description,logo_url,banner_url,city,region,member_count,tags,sport_id,is_recruiting,created_at")
+      .select(
+        "id,slug,name,description,logo_url,banner_url,city,region,member_count,tags,sport_id,is_recruiting,created_at",
+      )
       .eq("slug", data.slug)
       .eq("is_public", true)
       .maybeSingle();
@@ -253,20 +276,22 @@ export const getPublicClub = createServerFn({ method: "GET" })
         ...club,
         sport: sport?.name ?? null,
       },
-      sessions: (upcoming ?? []).map((s): PublicSessionLite => ({
-        id: s.id,
-        slug: s.slug,
-        title: s.title,
-        venue_name: s.venue_name,
-        city: s.city,
-        start_at: s.start_at,
-        fee_cents: s.fee_cents ?? 0,
-        currency: s.currency ?? "MYR",
-        capacity: s.capacity ?? 0,
-        sport: sport?.name ?? null,
-        lat: (s as { lat: number | null }).lat ?? null,
-        lng: (s as { lng: number | null }).lng ?? null,
-      })),
+      sessions: (upcoming ?? []).map(
+        (s): PublicSessionLite => ({
+          id: s.id,
+          slug: s.slug,
+          title: s.title,
+          venue_name: s.venue_name,
+          city: s.city,
+          start_at: s.start_at,
+          fee_cents: s.fee_cents ?? 0,
+          currency: s.currency ?? "MYR",
+          capacity: s.capacity ?? 0,
+          sport: sport?.name ?? null,
+          lat: (s as { lat: number | null }).lat ?? null,
+          lng: (s as { lng: number | null }).lng ?? null,
+        }),
+      ),
       tournaments: (tournaments ?? []) as PublicTournamentLite[],
     };
   });
@@ -274,13 +299,13 @@ export const getPublicClub = createServerFn({ method: "GET" })
 // ---------- tournament page ----------
 
 export const getPublicTournament = createServerFn({ method: "GET" })
-  .inputValidator((d: { id: string }) =>
-    z.object({ id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
     const { data: t } = await supabaseAdmin
       .from("tournaments")
-      .select("id,name,description,banner_url,starts_at,ends_at,registration_closes_at,fee_cents,format,status,max_teams,city,club_id")
+      .select(
+        "id,name,description,banner_url,starts_at,ends_at,registration_closes_at,fee_cents,format,status,max_teams,city,club_id",
+      )
       .eq("id", data.id)
       .eq("is_public", true)
       .maybeSingle();
@@ -362,11 +387,13 @@ const CITY_NAME_MAP: Record<string, string> = {
 };
 
 function slugToCityName(slug: string): string {
-  return CITY_NAME_MAP[slug.toLowerCase()] ??
+  return (
+    CITY_NAME_MAP[slug.toLowerCase()] ??
     slug
       .split("-")
       .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
-      .join(" ");
+      .join(" ")
+  );
 }
 
 function slugToSportName(slug: string): string {
@@ -388,13 +415,26 @@ function slugToSportName(slug: string): string {
 }
 
 function sportNameToSlug(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
 // Exported for sitemap + landing route validation
 export const SUPPORTED_SPORT_SLUGS = [
-  "futsal", "badminton", "padel", "pickleball", "football", "basketball",
-  "tennis", "squash", "volleyball", "running", "cycling", "golf",
+  "futsal",
+  "badminton",
+  "padel",
+  "pickleball",
+  "football",
+  "basketball",
+  "tennis",
+  "squash",
+  "volleyball",
+  "running",
+  "cycling",
+  "golf",
 ] as const;
 
 export const SUPPORTED_CITY_SLUGS = Object.keys(CITY_NAME_MAP);

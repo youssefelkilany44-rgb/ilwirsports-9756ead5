@@ -85,12 +85,7 @@ describe("Members tab render-level pill transition", () => {
     };
     const utils = render(
       <QueryClientProvider client={qc}>
-        <MembersList
-          supa={supa}
-          clubId="club-1"
-          onApprove={onApprove}
-          onReject={onReject}
-        />
+        <MembersList supa={supa} clubId="club-1" onApprove={onApprove} onReject={onReject} />
       </QueryClientProvider>,
     );
     return { ...utils, qc };
@@ -101,7 +96,6 @@ describe("Members tab render-level pill transition", () => {
       if (screen.queryByText("loading")) throw new Error("still loading");
     });
   }
-
 
   it("pending_payment renders inline Approve/Reject; approving flips to 'active' pill", async () => {
     harness("pending_payment");

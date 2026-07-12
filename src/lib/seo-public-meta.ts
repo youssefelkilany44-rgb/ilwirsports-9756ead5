@@ -80,9 +80,21 @@ export function buildCitySeoHead(input: {
   const { url, meta } = basicMeta({ path: input.path, title, description, image });
   // UK city slugs get en-GB hreflang; everything else stays en-MY / ms-MY.
   const UK_CITIES = new Set([
-    "london","manchester","birmingham","liverpool","leeds","glasgow","edinburgh",
-    "bristol","nottingham","sheffield","cardiff","newcastle","southampton",
-    "coventry","leicester",
+    "london",
+    "manchester",
+    "birmingham",
+    "liverpool",
+    "leeds",
+    "glasgow",
+    "edinburgh",
+    "bristol",
+    "nottingham",
+    "sheffield",
+    "cardiff",
+    "newcastle",
+    "southampton",
+    "coventry",
+    "leicester",
   ]);
   const isUk = UK_CITIES.has(citySlugForUrl);
   const altLinks: { rel: "alternate"; hreflang: string; href: string }[] = isUk
@@ -91,8 +103,16 @@ export function buildCitySeoHead(input: {
         { rel: "alternate", hreflang: "en", href: url },
       ]
     : [
-        { rel: "alternate", hreflang: "en-MY", href: `${APP_ORIGIN}/en-my/${sportSlugForUrl}-${citySlugForUrl}` },
-        { rel: "alternate", hreflang: "ms-MY", href: `${APP_ORIGIN}/ms-my/${sportSlugForUrl}-${citySlugForUrl}` },
+        {
+          rel: "alternate",
+          hreflang: "en-MY",
+          href: `${APP_ORIGIN}/en-my/${sportSlugForUrl}-${citySlugForUrl}`,
+        },
+        {
+          rel: "alternate",
+          hreflang: "ms-MY",
+          href: `${APP_ORIGIN}/ms-my/${sportSlugForUrl}-${citySlugForUrl}`,
+        },
       ];
   altLinks.push({ rel: "alternate", hreflang: "x-default", href: url });
   return {
@@ -156,9 +176,18 @@ export function buildClubSeoHead(input: {
   const { meta } = basicMeta({ path, title, description, image });
 
   const faqs = [
-    { q: `How do I join ${input.name}?`, a: `Open the club page on ${APP_BRAND}, tap apply. Most chapters are quiet-apply or invitation-only — founders review every request.` },
-    { q: `Is ${input.name} active?`, a: `Yes. ${input.name} has ${input.memberCount} listed members${input.city ? ` and runs sessions across ${input.city}` : ""}.` },
-    { q: `What does it cost?`, a: `Joining is free. Session fees are set per game by the host, usually RM10–RM30.` },
+    {
+      q: `How do I join ${input.name}?`,
+      a: `Open the club page on ${APP_BRAND}, tap apply. Most chapters are quiet-apply or invitation-only — founders review every request.`,
+    },
+    {
+      q: `Is ${input.name} active?`,
+      a: `Yes. ${input.name} has ${input.memberCount} listed members${input.city ? ` and runs sessions across ${input.city}` : ""}.`,
+    },
+    {
+      q: `What does it cost?`,
+      a: `Joining is free. Session fees are set per game by the host, usually RM10–RM30.`,
+    },
   ];
 
   return {
@@ -179,7 +208,13 @@ export function buildClubSeoHead(input: {
               ...(input.description ? { description: input.description } : {}),
               ...(input.sport ? { sport: input.sport } : {}),
               ...(input.city
-                ? { address: { "@type": "PostalAddress", addressLocality: input.city, addressCountry: "MY" } }
+                ? {
+                    address: {
+                      "@type": "PostalAddress",
+                      addressLocality: input.city,
+                      addressCountry: "MY",
+                    },
+                  }
                 : {}),
             },
             breadcrumbLd([
@@ -218,9 +253,23 @@ export function buildTournamentSeoHead(input: {
   const { meta } = basicMeta({ path, title, description, image: input.banner, ogType: "event" });
 
   const faqs = [
-    { q: `When is ${input.name}?`, a: input.startsAt ? `${input.name} starts ${new Date(input.startsAt).toLocaleDateString("en-MY", { dateStyle: "long" })}${input.endsAt ? ` and runs through ${new Date(input.endsAt).toLocaleDateString("en-MY", { dateStyle: "long" })}` : ""}.` : "Dates will be published soon — check the tournament page." },
-    { q: "How do I register?", a: `Open the tournament page on ${APP_BRAND} and tap register. Team captains submit roster and pay the entry fee in one flow.` },
-    { q: "What's the entry fee?", a: input.feeCents > 0 ? `${(input.feeCents / 100).toFixed(2)} ${"MYR"} per team.` : "Free to enter." },
+    {
+      q: `When is ${input.name}?`,
+      a: input.startsAt
+        ? `${input.name} starts ${new Date(input.startsAt).toLocaleDateString("en-MY", { dateStyle: "long" })}${input.endsAt ? ` and runs through ${new Date(input.endsAt).toLocaleDateString("en-MY", { dateStyle: "long" })}` : ""}.`
+        : "Dates will be published soon — check the tournament page.",
+    },
+    {
+      q: "How do I register?",
+      a: `Open the tournament page on ${APP_BRAND} and tap register. Team captains submit roster and pay the entry fee in one flow.`,
+    },
+    {
+      q: "What's the entry fee?",
+      a:
+        input.feeCents > 0
+          ? `${(input.feeCents / 100).toFixed(2)} ${"MYR"} per team.`
+          : "Free to enter.",
+    },
   ];
 
   return {

@@ -39,23 +39,20 @@ export function AccessChip({
         glow: "oklch(0.75 0.18 20)",
       }
     : isPrivate
-    ? {
-        ring: "border-amber-300/40",
-        bg: "bg-amber-300/10",
-        text: "text-amber-200",
-        glow: "oklch(0.92 0.16 85)",
-      }
-    : {
-        ring: "border-emerald-core/40",
-        bg: "bg-emerald-core/10",
-        text: "text-emerald-glow",
-        glow: "oklch(0.88 0.18 165)",
-      };
+      ? {
+          ring: "border-amber-300/40",
+          bg: "bg-amber-300/10",
+          text: "text-amber-200",
+          glow: "oklch(0.92 0.16 85)",
+        }
+      : {
+          ring: "border-emerald-core/40",
+          bg: "bg-emerald-core/10",
+          text: "text-emerald-glow",
+          glow: "oklch(0.88 0.18 165)",
+        };
 
-  const sizing =
-    size === "xs"
-      ? "px-2 py-0.5 text-[10px]"
-      : "px-2.5 py-1 text-[11px]";
+  const sizing = size === "xs" ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]";
 
   return (
     <span

@@ -27,11 +27,17 @@ function fail(code, msg) {
 
 // --- Validation -----------------------------------------------------------
 if (!next) {
-  fail(10, "E2E_VISUAL_TOLERANCE is not set. Export it to the value you want recorded, e.g. `E2E_VISUAL_TOLERANCE=0.03`.");
+  fail(
+    10,
+    "E2E_VISUAL_TOLERANCE is not set. Export it to the value you want recorded, e.g. `E2E_VISUAL_TOLERANCE=0.03`.",
+  );
 }
 // Accept "0", "0.02", ".02", "1" — reject "abc", "1.5", "-0.1", "0.02foo".
 if (!/^(?:0(?:\.\d+)?|\.\d+|1(?:\.0+)?)$/.test(next)) {
-  fail(11, `E2E_VISUAL_TOLERANCE=${JSON.stringify(raw)} is not a valid pixel-diff ratio. Must be a number in (0, 1], e.g. 0.02.`);
+  fail(
+    11,
+    `E2E_VISUAL_TOLERANCE=${JSON.stringify(raw)} is not a valid pixel-diff ratio. Must be a number in (0, 1], e.g. 0.02.`,
+  );
 }
 const num = Number(next);
 if (!(num > 0 && num <= 1)) {
@@ -68,6 +74,6 @@ if (!confirm) {
 try {
   writeFileSync(LOCK, `${next}\n`);
 } catch (e) {
-  fail(13, `Failed to write ${LOCK}: ${(e instanceof Error ? e.message : String(e))}`);
+  fail(13, `Failed to write ${LOCK}: ${e instanceof Error ? e.message : String(e)}`);
 }
 console.log(`✓ Wrote ${LOCK}: ${current} -> ${next}`);

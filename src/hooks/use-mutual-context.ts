@@ -5,10 +5,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  getMutualContextBatch,
-  type MutualContextMap,
-} from "@/lib/mutual-context.functions";
+import { getMutualContextBatch, type MutualContextMap } from "@/lib/mutual-context.functions";
 
 export function useMutualContext(userIds: Array<string | null | undefined>) {
   const fetchBatch = useServerFn(getMutualContextBatch);

@@ -11,7 +11,8 @@ import { BackButton } from "@/components/navigation/BackButton";
 export const Route = createFileRoute("/settings/account/change-password")({
   beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Change password · Settings — ILWIR" }] }),
-  component: ChangePasswordPage });
+  component: ChangePasswordPage,
+});
 
 function strengthScore(pw: string): { score: 0 | 1 | 2 | 3 | 4; label: string; tone: string } {
   let s = 0;
@@ -85,7 +86,8 @@ function ChangePasswordPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
+        }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <BackButton fallbackTo="/profile" />
@@ -149,7 +151,11 @@ function ChangePasswordPage() {
             disabled={busy}
             className="flex w-full items-center justify-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-emerald-100 transition active:scale-[0.98] disabled:opacity-50"
           >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+            {busy ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ShieldCheck className="h-4 w-4" />
+            )}
             {busy ? "Updating…" : "Update password"}
           </button>
           <p className="flex items-center gap-2 text-[11px] text-mist">
@@ -169,7 +175,8 @@ function Field({
   show,
   onToggle,
   autoComplete,
-  error }: {
+  error,
+}: {
   label: string;
   value: string;
   onChange: (v: string) => void;

@@ -2,7 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, CheckCircle2, MailOpen, MousePointerClick, AlertTriangle, Send } from "lucide-react";
+import {
+  ArrowLeft,
+  Loader2,
+  CheckCircle2,
+  MailOpen,
+  MousePointerClick,
+  AlertTriangle,
+  Send,
+} from "lucide-react";
 import { listCampaignDeliveries } from "@/lib/campaigns.functions";
 
 export const Route = createFileRoute("/admin/notifications/campaigns/$campaignId")({
@@ -70,11 +78,36 @@ function CampaignTracking() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <Stat icon={<Send className="h-3.5 w-3.5" />} label="Total" value={totals.total} tone="mist" />
-        <Stat icon={<CheckCircle2 className="h-3.5 w-3.5" />} label="Delivered" value={totals.delivered} tone="emerald" />
-        <Stat icon={<MailOpen className="h-3.5 w-3.5" />} label={`Opened · ${openRate}%`} value={totals.opened} tone="gold" />
-        <Stat icon={<MousePointerClick className="h-3.5 w-3.5" />} label={`Clicked · ${clickRate}%`} value={totals.clicked} tone="emerald" />
-        <Stat icon={<AlertTriangle className="h-3.5 w-3.5" />} label="Failed" value={totals.failed} tone="rose" />
+        <Stat
+          icon={<Send className="h-3.5 w-3.5" />}
+          label="Total"
+          value={totals.total}
+          tone="mist"
+        />
+        <Stat
+          icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+          label="Delivered"
+          value={totals.delivered}
+          tone="emerald"
+        />
+        <Stat
+          icon={<MailOpen className="h-3.5 w-3.5" />}
+          label={`Opened · ${openRate}%`}
+          value={totals.opened}
+          tone="gold"
+        />
+        <Stat
+          icon={<MousePointerClick className="h-3.5 w-3.5" />}
+          label={`Clicked · ${clickRate}%`}
+          value={totals.clicked}
+          tone="emerald"
+        />
+        <Stat
+          icon={<AlertTriangle className="h-3.5 w-3.5" />}
+          label="Failed"
+          value={totals.failed}
+          tone="rose"
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -161,7 +194,17 @@ function CampaignTracking() {
   );
 }
 
-function Stat({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: number; tone: "emerald" | "gold" | "rose" | "mist" }) {
+function Stat({
+  icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+  tone: "emerald" | "gold" | "rose" | "mist";
+}) {
   const toneClass =
     tone === "emerald"
       ? "text-emerald-glow"
@@ -172,7 +215,9 @@ function Stat({ icon, label, value, tone }: { icon: React.ReactNode; label: stri
           : "text-mist";
   return (
     <div className="rounded-2xl border border-border bg-card/40 p-3">
-      <div className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] ${toneClass}`}>
+      <div
+        className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] ${toneClass}`}
+      >
         {icon}
         {label}
       </div>

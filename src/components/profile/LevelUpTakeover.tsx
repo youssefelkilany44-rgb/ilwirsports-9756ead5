@@ -156,8 +156,7 @@ export function LevelUpTakeover() {
               <span
                 className="font-display text-6xl font-black tracking-tight"
                 style={{
-                  background:
-                    "linear-gradient(135deg, oklch(0.85 0.14 80), oklch(0.78 0.16 160))",
+                  background: "linear-gradient(135deg, oklch(0.85 0.14 80), oklch(0.78 0.16 160))",
                   WebkitBackgroundClip: "text",
                   WebkitTextFillColor: "transparent",
                 }}

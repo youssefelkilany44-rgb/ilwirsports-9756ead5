@@ -33,7 +33,10 @@ export function ProfileCardExport({ handle, displayName, userId }: Props) {
     <>
       <button
         type="button"
-        onClick={() => { markPlay("card.share"); setOpen(true); }}
+        onClick={() => {
+          markPlay("card.share");
+          setOpen(true);
+        }}
         className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-gold/40 bg-gradient-to-r from-gold/15 to-gold/5 px-3 py-2.5 font-display text-[11px] font-bold uppercase tracking-[0.2em] text-gold transition active:scale-[0.98]"
       >
         <Share2 className="h-3.5 w-3.5" />

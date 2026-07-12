@@ -30,10 +30,7 @@ export function clubConsoleReturnTo(clubId: string): string {
 }
 
 /** Analytics payload shape for the upgrade CTA click. */
-export function upgradeCtaAnalyticsPayload(args: {
-  clubId: string;
-  tier: string;
-}) {
+export function upgradeCtaAnalyticsPayload(args: { clubId: string; tier: string }) {
   return {
     clubId: args.clubId,
     current_tier: args.tier,

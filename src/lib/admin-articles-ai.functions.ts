@@ -17,10 +17,11 @@ import { SPORTS, COUNTRIES } from "@/lib/seo-taxonomy";
 
 async function assertAdmin(userId: string) {
   const { data, error } = await supabaseAdmin
-    .from("user_roles").select("role").eq("user_id", userId);
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId);
   if (error) throw new Error(error.message);
-  if (!(data ?? []).some((r: any) => r.role === "admin"))
-    throw new Error("Admin access required");
+  if (!(data ?? []).some((r: any) => r.role === "admin")) throw new Error("Admin access required");
 }
 
 const Input = z.object({
@@ -32,17 +33,29 @@ const Input = z.object({
 
 const Output = z.object({
   title: z.string().min(1).max(120),
-  slug: z.string().min(1).max(120).regex(/^[a-z0-9-]+$/),
+  slug: z
+    .string()
+    .min(1)
+    .max(120)
+    .regex(/^[a-z0-9-]+$/),
   excerpt: z.string().max(280),
   seo_title: z.string().max(60),
   meta_description: z.string().max(160),
   body_md: z.string().min(200),
-  faq: z.array(z.object({ q: z.string().min(1).max(200), a: z.string().min(1).max(800) })).min(3).max(6),
+  faq: z
+    .array(z.object({ q: z.string().min(1).max(200), a: z.string().min(1).max(800) }))
+    .min(3)
+    .max(6),
 });
 
 function slugify(s: string) {
-  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
 }
 
 export const generateArticleDraft = createServerFn({ method: "POST" })
@@ -60,19 +73,24 @@ export const generateArticleDraft = createServerFn({ method: "POST" })
 
     // Grounding context from DB
     const [clubs, sessions] = await Promise.all([
-      supabaseAdmin.from("clubs")
+      supabaseAdmin
+        .from("clubs")
         .select("name, slug, city")
         .ilike("city", `%${data.city}%`)
         .limit(5),
-      supabaseAdmin.from("sessions")
+      supabaseAdmin
+        .from("sessions")
         .select("title, city")
         .ilike("city", `%${data.city}%`)
         .order("created_at", { ascending: false })
         .limit(5),
     ]);
 
-    const clubList = (clubs.data ?? []).map((c: any) => `- ${c.name} (/clubs/${c.slug})`).join("\n") || "(no clubs yet)";
-    const sessionList = (sessions.data ?? []).map((s: any) => `- ${s.title}`).join("\n") || "(no recent sessions)";
+    const clubList =
+      (clubs.data ?? []).map((c: any) => `- ${c.name} (/clubs/${c.slug})`).join("\n") ||
+      "(no clubs yet)";
+    const sessionList =
+      (sessions.data ?? []).map((s: any) => `- ${s.title}`).join("\n") || "(no recent sessions)";
 
     const system =
       `You are ILWIR Editorial — a sports lifestyle publisher covering brotherhood, community, and faith-aligned athletes. ` +
@@ -103,7 +121,9 @@ export const generateArticleDraft = createServerFn({ method: "POST" })
       `  body_md: string;           // 600-1200 words, markdown, ≥3 ## sections, link to /${sport.slug}-${slugify(data.city)} and /country/${country.code}`,
       `  faq: { q: string; a: string }[]; // 4-6 entries, real questions a player would ask`,
       `}`,
-    ].filter(Boolean).join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
 
     const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -133,15 +153,21 @@ export const generateArticleDraft = createServerFn({ method: "POST" })
     if (!raw) throw new Error("AI returned empty response");
 
     let parsed: unknown;
-    try { parsed = JSON.parse(raw); }
-    catch { throw new Error("AI returned non-JSON content"); }
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new Error("AI returned non-JSON content");
+    }
 
     const draft = Output.parse(parsed);
 
     // Defense: ensure slug uniqueness suffix
     let slug = draft.slug || slugify(draft.title);
     const { data: existing } = await supabaseAdmin
-      .from("articles").select("slug").eq("slug", slug).maybeSingle();
+      .from("articles")
+      .select("slug")
+      .eq("slug", slug)
+      .maybeSingle();
     if (existing) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
 
     return {

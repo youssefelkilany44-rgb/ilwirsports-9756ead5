@@ -18,10 +18,22 @@ export function sanitizeArgs(args: unknown): unknown {
   if (Array.isArray(args)) return args.slice(0, 20).map(sanitizeArgs);
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(args as Record<string, unknown>)) {
-    if (SENSITIVE_KEYS.test(k)) { out[k] = "[redacted]"; continue; }
-    if (typeof v === "string") { out[k] = v.length > 500 ? v.slice(0, 500) + "…" : v; continue; }
-    if (v instanceof Date) { out[k] = v.toISOString(); continue; }
-    if (v && typeof v === "object") { out[k] = sanitizeArgs(v); continue; }
+    if (SENSITIVE_KEYS.test(k)) {
+      out[k] = "[redacted]";
+      continue;
+    }
+    if (typeof v === "string") {
+      out[k] = v.length > 500 ? v.slice(0, 500) + "…" : v;
+      continue;
+    }
+    if (v instanceof Date) {
+      out[k] = v.toISOString();
+      continue;
+    }
+    if (v && typeof v === "object") {
+      out[k] = sanitizeArgs(v);
+      continue;
+    }
     out[k] = v;
   }
   return out;

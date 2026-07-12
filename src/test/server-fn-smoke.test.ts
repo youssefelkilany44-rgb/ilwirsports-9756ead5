@@ -54,6 +54,5 @@ describe("serverFn smoke", () => {
       const callable = exportNames.filter((name) => typeof mod[name] === "function");
       expect(callable.length, `no callable server-fn exports in ${rel}`).toBeGreaterThan(0);
     });
-
   }
 });

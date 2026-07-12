@@ -19,7 +19,12 @@ const SlugInput = z.object({
 });
 
 const HandleInput = z.object({
-  handle: z.string().trim().toLowerCase().min(2).max(32)
+  handle: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(2)
+    .max(32)
     .regex(/^[a-z0-9_]+$/, "Letters, numbers, underscores only"),
 });
 

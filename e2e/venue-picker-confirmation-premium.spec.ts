@@ -27,7 +27,9 @@ async function gotoOrSkip(page: Page, path: string) {
 async function openPickerAndSelectWebVenue(page: Page) {
   await gotoOrSkip(page, "/sessions/new");
   const sportChip = page
-    .getByRole("button", { name: /football|badminton|basketball|tennis|futsal|cricket|pickleball/i })
+    .getByRole("button", {
+      name: /football|badminton|basketball|tennis|futsal|cricket|pickleball/i,
+    })
     .first();
   if (await sportChip.count()) await sportChip.click().catch(() => {});
 
@@ -82,7 +84,9 @@ test.describe("Premium venue confirmation", () => {
     await expect(cta).toBeVisible();
     const inView = await cta.evaluate((el) => {
       const r = el.getBoundingClientRect();
-      return r.top >= 0 && r.bottom <= (window.innerHeight || document.documentElement.clientHeight);
+      return (
+        r.top >= 0 && r.bottom <= (window.innerHeight || document.documentElement.clientHeight)
+      );
     });
     expect(inView).toBe(true);
 
@@ -111,8 +115,12 @@ test.describe("Premium venue confirmation", () => {
 
     await expect(rail.or(empty)).toBeVisible();
     if (await empty.count()) {
-      await expect(empty).toContainText(/No close alternatives nearby|Limited alternatives nearby/i);
-      await expect(sheet.locator('[data-testid="venue-picker-similar-empty-search"]')).toBeVisible();
+      await expect(empty).toContainText(
+        /No close alternatives nearby|Limited alternatives nearby/i,
+      );
+      await expect(
+        sheet.locator('[data-testid="venue-picker-similar-empty-search"]'),
+      ).toBeVisible();
     }
   });
 
@@ -125,7 +133,7 @@ test.describe("Premium venue confirmation", () => {
 
     // Pre-confirm: no inline error, no toast.
     await expect(sheet.locator('[data-testid="venue-picker-confirm-error"]')).toHaveCount(0);
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 
     const cta = sheet.locator('[data-testid="venue-picker-confirm-cta"]');
     await cta.click();
@@ -138,7 +146,7 @@ test.describe("Premium venue confirmation", () => {
     await expect(retry).toBeVisible();
 
     // No toast — error stays anchored in-card.
-    expect(await page.locator('[data-sonner-toast]').count()).toBe(0);
+    expect(await page.locator("[data-sonner-toast]").count()).toBe(0);
 
     // Retry re-fires the mutation (still aborted) and keeps the error visible.
     await retry.click();
@@ -146,7 +154,9 @@ test.describe("Premium venue confirmation", () => {
     await expect(err).toBeVisible();
 
     const events = await readEvents(page);
-    expect(events.some((e) => e.name === "venues.web_save_failed" && typeof e.props.reason === "string")).toBe(true);
+    expect(
+      events.some((e) => e.name === "venues.web_save_failed" && typeof e.props.reason === "string"),
+    ).toBe(true);
     expect(events.some((e) => e.name === "venues.web_save_retry_clicked")).toBe(true);
   });
 

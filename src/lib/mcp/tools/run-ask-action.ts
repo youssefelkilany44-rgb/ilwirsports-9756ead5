@@ -20,14 +20,15 @@ export default defineTool({
     "Run a shared Ask ILWIR action (join_session, leave_session, update_profile_contact, start_walkthrough). Mutating actions require confirm=true; unconfirmed calls return a structured preview. Every result includes a deep_link when the app can resume the flow.",
   inputSchema: {
     action: z.enum(actionIds).describe(`One of: ${actionIds.join(", ")}`),
-    input: z.record(z.string(), z.any()).default({}).describe("Action-specific arguments; see list_ask_actions."),
+    input: z
+      .record(z.string(), z.any())
+      .default({})
+      .describe("Action-specific arguments; see list_ask_actions."),
   },
   annotations: { readOnlyHint: false, openWorldHint: false },
   handler: async ({ action, input }, ctx) => {
     const origin =
-      process.env.PUBLIC_APP_ORIGIN ??
-      process.env.APP_ORIGIN ??
-      "https://ilwirsports.app";
+      process.env.PUBLIC_APP_ORIGIN ?? process.env.APP_ORIGIN ?? "https://ilwirsports.app";
     const sb = supabaseForUser(ctx);
     const result = await runAskAction(action, input, {
       supabase: sb,

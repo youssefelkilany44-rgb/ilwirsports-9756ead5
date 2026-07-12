@@ -36,7 +36,6 @@ import {
   listFixturesAudit,
 } from "@/lib/session-fixtures.functions";
 
-
 const SOLO_SLUGS = new Set(["running", "cycling", "hiking", "gym", "fitness"]);
 
 type Props = {
@@ -69,10 +68,7 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
     staleTime: 30_000,
   });
 
-
-  const [resolvedSportSlug, setResolvedSportSlug] = useState<string | null>(
-    sportSlug ?? null,
-  );
+  const [resolvedSportSlug, setResolvedSportSlug] = useState<string | null>(sportSlug ?? null);
   useEffect(() => {
     if (sportSlug || resolvedSportSlug) return;
     let cancelled = false;
@@ -94,28 +90,23 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
     };
   }, [sessionId, sportSlug, resolvedSportSlug]);
 
-
   useEffect(() => {
-    const invalidate = () =>
-      qc.invalidateQueries({ queryKey: ["session-fixtures", sessionId] });
+    const invalidate = () => qc.invalidateQueries({ queryKey: ["session-fixtures", sessionId] });
     const tables = [
       "session_fixtures",
       "session_teams",
       "session_team_members",
       "session_team_switch_requests",
     ];
-    const cleanup = createSafeChannel(
-      `session-fixtures:${sessionId}`,
-      (ch) => {
-        for (const table of tables) {
-          ch.on(
-            "postgres_changes" as any,
-            { event: "*", schema: "public", table, filter: `session_id=eq.${sessionId}` },
-            invalidate,
-          );
-        }
-      },
-    );
+    const cleanup = createSafeChannel(`session-fixtures:${sessionId}`, (ch) => {
+      for (const table of tables) {
+        ch.on(
+          "postgres_changes" as any,
+          { event: "*", schema: "public", table, filter: `session_id=eq.${sessionId}` },
+          invalidate,
+        );
+      }
+    });
     return cleanup;
   }, [sessionId, qc]);
 
@@ -170,7 +161,6 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
     }
   }
 
-
   const effectiveSportSlug = sportSlug ?? resolvedSportSlug;
   if (effectiveSportSlug && SOLO_SLUGS.has(effectiveSportSlug.toLowerCase())) {
     return (
@@ -222,7 +212,10 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
   if (!fixture) {
     const list = (joined ?? []) as { id: string; first: string }[];
     const count = list.length;
-    const sample = list.slice(0, 6).map((p) => p.first).join(", ");
+    const sample = list
+      .slice(0, 6)
+      .map((p) => p.first)
+      .join(", ");
     const canGenerate = count >= 2;
     return (
       <PremiumCard className="space-y-4 p-5">
@@ -235,11 +228,12 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
           {/* Joined roster preview — host sees exactly who will be split. */}
           <div className="mt-3 rounded-2xl border border-white/10 bg-black/20 p-3 text-sm text-pearl">
             <p className="font-semibold">
-              {count} joined{count > 0 ? `: ${sample}${count > 6 ? `, +${count - 6} more` : ""}` : ""}
+              {count} joined
+              {count > 0 ? `: ${sample}${count > 6 ? `, +${count - 6} more` : ""}` : ""}
             </p>
             <p className="mt-1 text-xs text-mist">
-              Need at least 2 players to split teams. For 5v5 we recommend 10+,
-              but you can generate with fewer to test.
+              Need at least 2 players to split teams. For 5v5 we recommend 10+, but you can generate
+              with fewer to test.
             </p>
           </div>
         </div>
@@ -278,8 +272,7 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
         </div>
         {!canGenerate && (
           <p className="text-xs text-mist">
-            Waiting for players to join — once 2+ players are in, the generate
-            buttons will unlock.
+            Waiting for players to join — once 2+ players are in, the generate buttons will unlock.
           </p>
         )}
       </PremiumCard>
@@ -324,10 +317,7 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
     }
   }
 
-  async function handleDecide(
-    requestId: string,
-    decision: "approved" | "rejected",
-  ) {
+  async function handleDecide(requestId: string, decision: "approved" | "rejected") {
     setBusy(`decide:${requestId}`);
     try {
       await decideFn({ data: { request_id: requestId, decision } });
@@ -347,7 +337,6 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
       setBusy(null);
     }
   }
-
 
   async function renameTeam(teamId: string, current: string) {
     const next = window.prompt("Rename team", current);
@@ -389,7 +378,6 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
         </div>
       )}
 
-
       {pending.length > 0 && (
         <PremiumCard
           className="space-y-2 border-amber-400/40 p-4"
@@ -412,9 +400,7 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
                   {r.requester_profile?.display_name ?? "Player"}
                 </span>{" "}
                 <span className="text-mist">→ {r.to_team?.name ?? "team"}</span>
-                {r.reason && (
-                  <div className="truncate text-[11px] text-mist">"{r.reason}"</div>
-                )}
+                {r.reason && <div className="truncate text-[11px] text-mist">"{r.reason}"</div>}
               </div>
               <div className="flex gap-1.5">
                 <button
@@ -441,11 +427,7 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
 
       <div className="grid gap-3 sm:grid-cols-2">
         {teams.map((t: any) => (
-          <PremiumCard
-            key={t.id}
-            className="space-y-3 p-4"
-            style={{ borderColor: t.color + "55" }}
-          >
+          <PremiumCard key={t.id} className="space-y-3 p-4" style={{ borderColor: t.color + "55" }}>
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <span
@@ -480,10 +462,7 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 text-sm text-pearl">
-                      <Crown
-                        className="h-3.5 w-3.5 text-gold"
-                        aria-label="Captain"
-                      />
+                      <Crown className="h-3.5 w-3.5 text-gold" aria-label="Captain" />
                       <span className="truncate font-semibold">
                         {t.captain_profile.display_name}
                       </span>
@@ -552,9 +531,7 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
 
       {bench.length > 0 && (
         <PremiumCard className="space-y-2 p-4 opacity-90">
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.22em] text-mist">
-            Bench
-          </h3>
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.22em] text-mist">Bench</h3>
           <ul className="grid gap-1.5 sm:grid-cols-2">
             {bench.map((m: any) => (
               <li
@@ -621,10 +598,7 @@ function AuditPanel({ entries }: { entries: any[] }) {
       </div>
       <ol className="space-y-1.5" aria-label="Fixtures activity log">
         {entries.slice(0, 20).map((r) => (
-          <li
-            key={r.id}
-            className="flex items-start gap-2 rounded-lg bg-onyx/40 px-2.5 py-1.5"
-          >
+          <li key={r.id} className="flex items-start gap-2 rounded-lg bg-onyx/40 px-2.5 py-1.5">
             <span className="mt-0.5 inline-block rounded-full bg-emerald-glow/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
               {r.field.replace(/^fixtures\./, "")}
             </span>
@@ -711,7 +685,6 @@ function ConfirmPublishDialog({
   );
 }
 
-
 function GenButton({
   label,
   sub,
@@ -756,9 +729,7 @@ function GenButton({
           />
         )}
       </div>
-      <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-        {sub}
-      </span>
+      <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{sub}</span>
     </button>
   );
 }

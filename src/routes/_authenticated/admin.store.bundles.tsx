@@ -63,23 +63,23 @@ function BundlesAdmin() {
       <header>
         <h1 className="font-display text-2xl font-bold">Product bundles</h1>
         <p className="mt-1 text-sm text-mist">
-          "Complete the Kit" server-side discounts. Discount applies at checkout when a cart contains every product in a bundle.
+          "Complete the Kit" server-side discounts. Discount applies at checkout when a cart
+          contains every product in a bundle.
         </p>
       </header>
 
       <section className="rounded-2xl border border-border bg-card p-4">
         <h2 className="mb-3 font-semibold">New bundle</h2>
-        <BundleEditor
-          value={draft}
-          products={products.data ?? []}
-          onChange={setDraft}
-        />
+        <BundleEditor value={draft} products={products.data ?? []} onChange={setDraft} />
         <Button
           className="mt-3"
           disabled={save.isPending || !(draft.name && (draft.product_ids?.length ?? 0) >= 2)}
-          onClick={() => save.mutate(draft, {
-            onSuccess: () => setDraft({ name: "", product_ids: [], discount_pct: 10, active: true }),
-          })}
+          onClick={() =>
+            save.mutate(draft, {
+              onSuccess: () =>
+                setDraft({ name: "", product_ids: [], discount_pct: 10, active: true }),
+            })
+          }
         >
           <Plus className="mr-2 h-4 w-4" /> Create bundle
         </Button>
@@ -123,7 +123,9 @@ function BundleEditor({
       <div className="flex items-center gap-3">
         <label className="text-xs uppercase tracking-widest text-mist">Discount %</label>
         <input
-          type="number" min={0} max={90}
+          type="number"
+          min={0}
+          max={90}
           className="w-20 rounded-xl border border-border bg-onyx p-2 text-sm"
           value={value.discount_pct ?? 10}
           onChange={(e) => onChange({ ...value, discount_pct: Number(e.target.value) })}
@@ -147,7 +149,8 @@ function BundleEditor({
                 checked={on}
                 onChange={(e) => {
                   const next = new Set(selected);
-                  if (e.target.checked) next.add(p.id); else next.delete(p.id);
+                  if (e.target.checked) next.add(p.id);
+                  else next.delete(p.id);
                   onChange({ ...value, product_ids: Array.from(next) });
                 }}
               />

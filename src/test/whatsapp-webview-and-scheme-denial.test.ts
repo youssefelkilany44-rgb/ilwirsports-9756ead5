@@ -2,7 +2,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), message: vi.fn(), success: vi.fn() } }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) } } }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+  },
+}));
 
 import {
   detectInAppWebView,
@@ -12,12 +20,16 @@ import {
 } from "@/lib/external-open";
 import { track } from "@/lib/analytics";
 
-const IG = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Instagram 300.0.0.0";
-const FB = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 [FBAN/FBIOS;FBAV/450]";
+const IG =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Instagram 300.0.0.0";
+const FB =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 [FBAN/FBIOS;FBAV/450]";
 const TIKTOK = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 musical_ly_2023";
 const ANDROID_WV = "Mozilla/5.0 (Linux; Android 13; Pixel 7; wv) AppleWebKit/537.36";
-const IOS_SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1";
-const IOS_WK = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
+const IOS_SAFARI =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1";
+const IOS_WK =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
 const DESKTOP_CHROME = "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/120.0";
 
 describe("detectInAppWebView", () => {
@@ -73,7 +85,10 @@ describe("openWhatsAppShare scheme-denial telemetry", () => {
     openWhatsAppShare("hi", { platform: "desktop", schemeDenialTimeoutMs: 1000 });
     vi.advanceTimersByTime(1200);
     const calls = (track as ReturnType<typeof vi.fn>).mock.calls;
-    const failed = calls.find(([n, p]) => n === "whatsapp_share_failed" && (p as { reason: string }).reason === "scheme_denied");
+    const failed = calls.find(
+      ([n, p]) =>
+        n === "whatsapp_share_failed" && (p as { reason: string }).reason === "scheme_denied",
+    );
     expect(failed).toBeTruthy();
   });
 
@@ -84,7 +99,10 @@ describe("openWhatsAppShare scheme-denial telemetry", () => {
     openWhatsAppShare("hi", { platform: "ios", schemeDenialTimeoutMs: 800 });
     vi.advanceTimersByTime(1000);
     const calls = (track as ReturnType<typeof vi.fn>).mock.calls;
-    const failed = calls.find(([n, p]) => n === "whatsapp_share_failed" && (p as { reason: string }).reason === "webview_no_handoff");
+    const failed = calls.find(
+      ([n, p]) =>
+        n === "whatsapp_share_failed" && (p as { reason: string }).reason === "webview_no_handoff",
+    );
     expect(failed).toBeTruthy();
   });
 
@@ -95,7 +113,10 @@ describe("openWhatsAppShare scheme-denial telemetry", () => {
     vi.advanceTimersByTime(2000);
     const calls = (track as ReturnType<typeof vi.fn>).mock.calls;
     expect(calls.find(([n]) => n === "whatsapp_share_failed")).toBeFalsy();
-    const handoff = calls.find(([n, p]) => n === "whatsapp_share_flow" && (p as { stage: string }).stage === "handoff_confirmed");
+    const handoff = calls.find(
+      ([n, p]) =>
+        n === "whatsapp_share_flow" && (p as { stage: string }).stage === "handoff_confirmed",
+    );
     expect(handoff).toBeTruthy();
   });
 
@@ -107,7 +128,10 @@ describe("openWhatsAppShare scheme-denial telemetry", () => {
       const el = origCreate(tag) as HTMLAnchorElement;
       if (tag === "a") {
         const realClick = el.click.bind(el);
-        el.click = () => { seen.push(el.href); realClick(); };
+        el.click = () => {
+          seen.push(el.href);
+          realClick();
+        };
       }
       return el;
     });

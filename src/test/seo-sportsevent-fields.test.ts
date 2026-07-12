@@ -6,8 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { buildSportsEventJsonLd } from "@/lib/seo-jsonld";
 
-const ISO_8601 =
-  /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+const ISO_8601 = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
 function assertSportsEvent(o: any) {
   expect(o["@type"]).toBe("SportsEvent");

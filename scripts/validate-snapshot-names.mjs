@@ -22,7 +22,10 @@ const find = spawnSync(
   ["-c", `find ${ROOT} -type f -path '*-snapshots/*.png' 2>/dev/null | sort`],
   { encoding: "utf8" },
 );
-const files = (find.stdout ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
+const files = (find.stdout ?? "")
+  .split("\n")
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 if (!files.length) {
   console.error("✗ no snapshot files found under e2e/**/-snapshots/ — nothing to validate.");

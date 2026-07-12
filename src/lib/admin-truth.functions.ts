@@ -52,17 +52,21 @@ async function assertAdmin(userId: string, surface: string) {
 export const logAdminUnauthorizedAttempt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { surface: string; action: string; metadata?: Record<string, unknown> }) =>
-    z.object({
-      surface: z.string().min(1).max(200),
-      action: z.string().min(1).max(80),
-      metadata: z.record(z.any()).optional(),
-    }).parse(d),
+    z
+      .object({
+        surface: z.string().min(1).max(200),
+        action: z.string().min(1).max(80),
+        metadata: z.record(z.any()).optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: roleRows } = await supabaseAdmin
-      .from("user_roles").select("role").eq("user_id", userId);
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId);
     const roles = (roleRows ?? []).map((r: any) => r.role);
     if (roles.includes("admin")) return { logged: false, reason: "is_admin" };
     try {
@@ -73,7 +77,9 @@ export const logAdminUnauthorizedAttempt = createServerFn({ method: "POST" })
         resource_id: data.surface,
         metadata: { ...(data.metadata ?? {}), roles, at: new Date().toISOString() },
       } as any);
-    } catch { /* swallow */ }
+    } catch {
+      /* swallow */
+    }
     return { logged: true };
   });
 
@@ -95,8 +101,9 @@ function rangeMs(from?: string | null, to?: string | null) {
  * ────────────────────────────────────────────────────────────────── */
 export const getAdminAccountsTruth = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { from?: string | null; to?: string | null; includeInternalTest?: boolean }) =>
-    RangeInput.extend({ includeInternalTest: z.boolean().optional() }).parse(d ?? {}),
+  .inputValidator(
+    (d: { from?: string | null; to?: string | null; includeInternalTest?: boolean }) =>
+      RangeInput.extend({ includeInternalTest: z.boolean().optional() }).parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
@@ -105,9 +112,7 @@ export const getAdminAccountsTruth = createServerFn({ method: "GET" })
 
     const includeInternalTest = !!data.includeInternalTest;
     const fromIso = data.from ? new Date(data.from).toISOString() : null;
-    const toIso = data.to
-      ? new Date(new Date(data.to).getTime() + 86_399_000).toISOString()
-      : null;
+    const toIso = data.to ? new Date(new Date(data.to).getTime() + 86_399_000).toISOString() : null;
 
     let q = supabaseAdmin
       .from("profiles")
@@ -130,7 +135,6 @@ export const getAdminAccountsTruth = createServerFn({ method: "GET" })
       ? allRows
       : allRows.filter((r) => kindByUser.get(r.id) === "real");
     const excludedByClassification = allRows.length - rows.length;
-
 
     const ids = rows.map((r) => r.id);
     // Observed onboarding_completed events for this same user set + window.
@@ -212,9 +216,7 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const fromIso = data.from ? new Date(data.from).toISOString() : null;
-    const toIso = data.to
-      ? new Date(new Date(data.to).getTime() + 86_399_000).toISOString()
-      : null;
+    const toIso = data.to ? new Date(new Date(data.to).getTime() + 86_399_000).toISOString() : null;
 
     let pq = supabaseAdmin
       .from("session_participants")
@@ -341,8 +343,7 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
       supporting: {
         browser_join_taps: browserJoinTaps,
         attendance_audit_checkins: attendanceAuditCheckins,
-        note:
-          "Browser taps are advisory telemetry only. Participant records are the real join journey. Canonical attendance = session_participants.attended_at; attendance_audit_log corroborates.",
+        note: "Browser taps are advisory telemetry only. Participant records are the real join journey. Canonical attendance = session_participants.attended_at; attendance_audit_log corroborates.",
       },
     };
   });
@@ -352,24 +353,27 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
  * ────────────────────────────────────────────────────────────────── */
 export const getErrorOccurrences = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: {
-    dedupe_key: string;
-    limit?: number;
-    route?: string;
-    source?: string;
-    from?: string;
-    to?: string;
-    sort?: "occurred_desc" | "occurred_asc";
-  }) =>
-    z.object({
-      dedupe_key: z.string().min(1).max(400),
-      limit: z.number().int().min(1).max(200).optional(),
-      route: z.string().max(300).optional(),
-      source: z.string().max(120).optional(),
-      from: z.string().optional(),
-      to: z.string().optional(),
-      sort: z.enum(["occurred_desc", "occurred_asc"]).optional(),
-    }).parse(d),
+  .inputValidator(
+    (d: {
+      dedupe_key: string;
+      limit?: number;
+      route?: string;
+      source?: string;
+      from?: string;
+      to?: string;
+      sort?: "occurred_desc" | "occurred_asc";
+    }) =>
+      z
+        .object({
+          dedupe_key: z.string().min(1).max(400),
+          limit: z.number().int().min(1).max(200).optional(),
+          route: z.string().max(300).optional(),
+          source: z.string().max(120).optional(),
+          from: z.string().optional(),
+          to: z.string().optional(),
+          sort: z.enum(["occurred_desc", "occurred_asc"]).optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
@@ -378,13 +382,17 @@ export const getErrorOccurrences = createServerFn({ method: "GET" })
 
     let q = supabaseAdmin
       .from("client_error_occurrences")
-      .select("id, user_id, browser_instance_hash, route, source, message, user_agent_summary, context, occurred_at")
+      .select(
+        "id, user_id, browser_instance_hash, route, source, message, user_agent_summary, context, occurred_at",
+      )
       .eq("dedupe_key", data.dedupe_key);
     if (data.route) q = q.ilike("route", `%${data.route}%`);
     if (data.source) q = q.eq("source", data.source);
     if (data.from) q = q.gte("occurred_at", data.from);
     if (data.to) q = q.lte("occurred_at", data.to);
-    q = q.order("occurred_at", { ascending: data.sort === "occurred_asc" }).limit(data.limit ?? 100);
+    q = q
+      .order("occurred_at", { ascending: data.sort === "occurred_asc" })
+      .limit(data.limit ?? 100);
 
     const { data: occ, error } = await q;
     if (error) throw new Error(error.message);
@@ -416,7 +424,10 @@ export const getErrorOccurrences = createServerFn({ method: "GET" })
         id: r.id,
         who: r.user_id
           ? { kind: "user", label: nameMap.get(r.user_id) ?? r.user_id.slice(0, 8) }
-          : { kind: "anon", label: `browser-${(r.browser_instance_hash ?? "unknown").slice(0, 8)}` },
+          : {
+              kind: "anon",
+              label: `browser-${(r.browser_instance_hash ?? "unknown").slice(0, 8)}`,
+            },
         route: r.route,
         source: r.source,
         message: r.message,
@@ -444,9 +455,7 @@ export const getErrorPipelineHealth = createServerFn({ method: "GET" })
         .select("id, ran_at, deleted_count, triggered_by")
         .order("ran_at", { ascending: false })
         .limit(10),
-      supabaseAdmin
-        .from("client_error_ingest_drops")
-        .select("reason, drop_count"),
+      supabaseAdmin.from("client_error_ingest_drops").select("reason, drop_count"),
       supabaseAdmin
         .from("client_error_ingest_drops")
         .select("reason, dedupe_key, drop_count, first_dropped_at, last_dropped_at")
@@ -464,13 +473,19 @@ export const getErrorPipelineHealth = createServerFn({ method: "GET" })
     return {
       generated_at: new Date().toISOString(),
       last_prune_runs: (runs.data ?? []) as Array<{
-        id: string; ran_at: string; deleted_count: number; triggered_by: string;
+        id: string;
+        ran_at: string;
+        deleted_count: number;
+        triggered_by: string;
       }>,
       drop_totals: totals,
       drop_total_count: grand,
       recent_drops: (dropsTop.data ?? []) as Array<{
-        reason: string; dedupe_key: string; drop_count: number;
-        first_dropped_at: string; last_dropped_at: string;
+        reason: string;
+        dedupe_key: string;
+        drop_count: number;
+        first_dropped_at: string;
+        last_dropped_at: string;
       }>,
     };
   });
@@ -478,15 +493,25 @@ export const getErrorPipelineHealth = createServerFn({ method: "GET" })
 export const runErrorPipelineVerification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { label?: string }) =>
-    z.object({ label: z.string().min(3).max(40).regex(/^[a-zA-Z0-9-]+$/).optional() }).parse(d ?? {}),
+    z
+      .object({
+        label: z
+          .string()
+          .min(3)
+          .max(40)
+          .regex(/^[a-zA-Z0-9-]+$/)
+          .optional(),
+      })
+      .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
     await assertAdmin(userId, "error_pipeline_verify");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const label = data.label ?? `verify-${Date.now().toString(36)}`;
-    const { data: res, error } = await supabaseAdmin.rpc("verify_error_pipeline", { _label: label } as never);
+    const { data: res, error } = await supabaseAdmin.rpc("verify_error_pipeline", {
+      _label: label,
+    } as never);
     if (error) throw new Error(error.message);
     return res as { label: string; inserted: number; deleted: number; verified_at: string };
   });
-

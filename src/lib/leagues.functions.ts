@@ -14,12 +14,20 @@ import { notifyClubCompetitionPublished } from "./tournaments.functions";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 function slugify(s: string) {
-  return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+  return s
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60);
 }
 
 async function assertOrganizer(supabase: any, userId: string, leagueId: string) {
   const { data, error } = await supabase
-    .from("leagues").select("organizer_id").eq("id", leagueId).single();
+    .from("leagues")
+    .select("organizer_id")
+    .eq("id", leagueId)
+    .single();
   if (error || !data) throw new Error("League not found");
   if (data.organizer_id !== userId) throw new Error("Forbidden");
 }
@@ -40,14 +48,16 @@ async function organizerOfSeason(supabase: any, seasonId: string) {
 export const createLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({
-      name: z.string().min(2).max(80),
-      sport: z.string().min(2),
-      city: z.string().optional().nullable(),
-      region: z.string().optional().nullable(),
-      description: z.string().optional().nullable(),
-      club_id: z.string().uuid().optional().nullable(),
-    }).parse(d),
+    z
+      .object({
+        name: z.string().min(2).max(80),
+        sport: z.string().min(2),
+        city: z.string().optional().nullable(),
+        region: z.string().optional().nullable(),
+        description: z.string().optional().nullable(),
+        club_id: z.string().uuid().optional().nullable(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -61,15 +71,19 @@ export const createLeague = createServerFn({ method: "POST" })
     const { data: row, error } = await supabase
       .from("leagues")
       .insert({
-        name: data.name, slug, sport: data.sport,
-        city: data.city ?? null, region: data.region ?? null,
+        name: data.name,
+        slug,
+        sport: data.sport,
+        city: data.city ?? null,
+        region: data.region ?? null,
         description: data.description ?? null,
         club_id: data.club_id ?? null,
         organizer_id: userId,
         sport_config: cfg,
         status: "draft",
       })
-      .select("id, slug").single();
+      .select("id, slug")
+      .single();
     if (error) throw new Error(error.message);
     if (data.club_id && row?.id) {
       await notifyClubCompetitionPublished(supabase, {
@@ -87,17 +101,19 @@ export const createLeague = createServerFn({ method: "POST" })
 export const createSeason = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({
-      league_id: z.string().uuid(),
-      name: z.string().min(2).max(80),
-      starts_at: z.string().optional().nullable(),
-      ends_at: z.string().optional().nullable(),
-      entry_fee_cents: z.number().int().min(0).default(0),
-      currency: z.string().default("MYR"),
-      max_teams: z.number().int().min(2).max(64).default(8),
-      code_of_conduct_md: z.string().optional().nullable(),
-      status: z.enum(["draft", "open", "active", "completed"]).default("open"),
-    }).parse(d),
+    z
+      .object({
+        league_id: z.string().uuid(),
+        name: z.string().min(2).max(80),
+        starts_at: z.string().optional().nullable(),
+        ends_at: z.string().optional().nullable(),
+        entry_fee_cents: z.number().int().min(0).default(0),
+        currency: z.string().default("MYR"),
+        max_teams: z.number().int().min(2).max(64).default(8),
+        code_of_conduct_md: z.string().optional().nullable(),
+        status: z.enum(["draft", "open", "active", "completed"]).default("open"),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -105,14 +121,18 @@ export const createSeason = createServerFn({ method: "POST" })
     const { data: row, error } = await supabase
       .from("league_seasons")
       .insert({
-        league_id: data.league_id, name: data.name,
-        starts_at: data.starts_at ?? null, ends_at: data.ends_at ?? null,
-        entry_fee_cents: data.entry_fee_cents, currency: data.currency,
+        league_id: data.league_id,
+        name: data.name,
+        starts_at: data.starts_at ?? null,
+        ends_at: data.ends_at ?? null,
+        entry_fee_cents: data.entry_fee_cents,
+        currency: data.currency,
         max_teams: data.max_teams,
         code_of_conduct_md: data.code_of_conduct_md ?? null,
         status: data.status,
       })
-      .select("id").single();
+      .select("id")
+      .single();
     if (error) throw new Error(error.message);
     return row;
   });
@@ -121,20 +141,23 @@ export const createSeason = createServerFn({ method: "POST" })
 export const registerForLeagueSeason = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({
-      season_id: z.string().uuid(),
-      team_name: z.string().min(2).max(60),
-      club_id: z.string().uuid().nullable().optional(),
-      payment_method: z.enum(["free", "hitpay", "duitnow_receipt"]).optional(),
-      payment_ref: z.string().max(200).optional().nullable(),
-    }).parse(d),
+    z
+      .object({
+        season_id: z.string().uuid(),
+        team_name: z.string().min(2).max(60),
+        club_id: z.string().uuid().nullable().optional(),
+        payment_method: z.enum(["free", "hitpay", "duitnow_receipt"]).optional(),
+        payment_ref: z.string().max(200).optional().nullable(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: season, error: sErr } = await supabase
       .from("league_seasons")
       .select("id, league_id, status, entry_fee_cents, max_teams")
-      .eq("id", data.season_id).single();
+      .eq("id", data.season_id)
+      .single();
     if (sErr || !season) throw new Error("Season not found");
     if (season.status !== "open") throw new Error("Registration closed");
 
@@ -143,14 +166,23 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     let amount = season.entry_fee_cents ?? 0;
     let tier: MembershipTier = "free";
     try {
-      const { data: tierRaw } = await supabase.rpc("get_active_membership_tier", { _user_id: userId });
-      tier = ((tierRaw as MembershipTier | null) ?? "free");
-      if (hasPerk(tier, "fees.leagueDiscount25")) { discount_pct = 25; discount_source_tier = "elite"; }
-      else if (hasPerk(tier, "fees.leagueDiscount10")) { discount_pct = 10; discount_source_tier = "pro"; }
+      const { data: tierRaw } = await supabase.rpc("get_active_membership_tier", {
+        _user_id: userId,
+      });
+      tier = (tierRaw as MembershipTier | null) ?? "free";
+      if (hasPerk(tier, "fees.leagueDiscount25")) {
+        discount_pct = 25;
+        discount_source_tier = "elite";
+      } else if (hasPerk(tier, "fees.leagueDiscount10")) {
+        discount_pct = 10;
+        discount_source_tier = "pro";
+      }
       if (amount > 0 && discount_pct > 0) {
         amount = Math.max(0, Math.round(amount * (1 - discount_pct / 100)));
       }
-    } catch { /* fail-open on discount lookup; priority-slot gate below is fail-closed */ }
+    } catch {
+      /* fail-open on discount lookup; priority-slot gate below is fail-closed */
+    }
 
     // SERVER-SIDE PERK GATE — entry.prioritySlot / fees.prioritySlot (Elite).
     // Fail-closed: only holders auto-confirm and skip the organizer approval queue.
@@ -162,7 +194,7 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
 
     const payment_method = isFree ? "free" : (data.payment_method ?? "duitnow_receipt");
     const payment_ref =
-      payment_method === "duitnow_receipt" ? (data.payment_ref?.trim() || null) : null;
+      payment_method === "duitnow_receipt" ? data.payment_ref?.trim() || null : null;
 
     // SERVER-SIDE PERK GATE — team.featuredBadge (Elite). Fail-closed: only
     // captains who hold the perk at registration time get the Featured flag.
@@ -171,20 +203,31 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     const { data: team, error: tErr } = await supabase
       .from("league_teams")
       .insert({
-        season_id: data.season_id, name: data.team_name,
-        club_id: data.club_id ?? null, captain_user_id: userId,
-        discount_pct, discount_source_tier, amount_cents: amount, status,
-        payment_method, payment_ref, featured,
+        season_id: data.season_id,
+        name: data.team_name,
+        club_id: data.club_id ?? null,
+        captain_user_id: userId,
+        discount_pct,
+        discount_source_tier,
+        amount_cents: amount,
+        status,
+        payment_method,
+        payment_ref,
+        featured,
         ...(stamped ? { approved_by: userId, approved_at: new Date().toISOString() } : {}),
       })
-      .select("id, status, featured").single();
+      .select("id, status, featured")
+      .single();
     if (tErr || !team) throw new Error(tErr?.message ?? "Registration failed");
     return {
-      team_id: team.id, status: team.status, amount_cents: amount, discount_pct,
-      priority_slot: priority, featured: team.featured ?? featured,
+      team_id: team.id,
+      status: team.status,
+      amount_cents: amount,
+      discount_pct,
+      priority_slot: priority,
+      featured: team.featured ?? featured,
     };
   });
-
 
 // ─── listRegistrations (organizer) ──────────────────────────────────────────
 export const listRegistrations = createServerFn({ method: "POST" })
@@ -196,7 +239,9 @@ export const listRegistrations = createServerFn({ method: "POST" })
     if (organizerId !== userId) throw new Error("Forbidden");
     const { data: rows, error } = await supabase
       .from("league_teams")
-      .select("id, name, status, amount_cents, discount_pct, discount_source_tier, captain_user_id, created_at")
+      .select(
+        "id, name, status, amount_cents, discount_pct, discount_source_tier, captain_user_id, created_at",
+      )
       .eq("season_id", data.season_id)
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
@@ -210,7 +255,10 @@ export const approveRegistration = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: team } = await supabase
-      .from("league_teams").select("id, season_id, captain_user_id").eq("id", data.team_id).single();
+      .from("league_teams")
+      .select("id, season_id, captain_user_id")
+      .eq("id", data.team_id)
+      .single();
     if (!team) throw new Error("Team not found");
     const { leagueId, organizerId } = await organizerOfSeason(supabase, team.season_id);
     if (organizerId !== userId) throw new Error("Forbidden");
@@ -230,7 +278,9 @@ export const approveRegistration = createServerFn({ method: "POST" })
         body: "Your league registration has been approved.",
         link: `/leagues/${leagueId}`,
       });
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return { ok: true };
   });
 
@@ -244,8 +294,10 @@ export const generateFixtures = createServerFn({ method: "POST" })
     if (organizerId !== userId) throw new Error("Forbidden");
 
     const { data: teams } = await supabase
-      .from("league_teams").select("id")
-      .eq("season_id", data.season_id).eq("status", "confirmed");
+      .from("league_teams")
+      .select("id")
+      .eq("season_id", data.season_id)
+      .eq("status", "confirmed");
     const ids = (teams ?? []).map((t: any) => t.id);
     if (ids.length < 2) throw new Error("Need at least 2 confirmed teams");
 
@@ -260,9 +312,16 @@ export const generateFixtures = createServerFn({ method: "POST" })
     let order = [...arr];
     for (let r = 0; r < rounds; r++) {
       for (let i = 0; i < n / 2; i++) {
-        const a = order[i], b = order[n - 1 - i];
+        const a = order[i],
+          b = order[n - 1 - i];
         if (a !== "__BYE__" && b !== "__BYE__") {
-          rows.push({ season_id: data.season_id, round: r + 1, home_team_id: a, away_team_id: b, status: "scheduled" });
+          rows.push({
+            season_id: data.season_id,
+            round: r + 1,
+            home_team_id: a,
+            away_team_id: b,
+            status: "scheduled",
+          });
         }
       }
       // rotate (keep first fixed)
@@ -272,8 +331,11 @@ export const generateFixtures = createServerFn({ method: "POST" })
     const first = [...rows];
     for (const f of first) {
       rows.push({
-        season_id: data.season_id, round: f.round + rounds,
-        home_team_id: f.away_team_id, away_team_id: f.home_team_id, status: "scheduled",
+        season_id: data.season_id,
+        round: f.round + rounds,
+        home_team_id: f.away_team_id,
+        away_team_id: f.home_team_id,
+        status: "scheduled",
       });
     }
 
@@ -288,16 +350,21 @@ export const generateFixtures = createServerFn({ method: "POST" })
 export const enterResult = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({
-      fixture_id: z.string().uuid(),
-      home_score: z.number().int().min(0),
-      away_score: z.number().int().min(0),
-    }).parse(d),
+    z
+      .object({
+        fixture_id: z.string().uuid(),
+        home_score: z.number().int().min(0),
+        away_score: z.number().int().min(0),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: f } = await supabase
-      .from("league_fixtures").select("id, season_id").eq("id", data.fixture_id).single();
+      .from("league_fixtures")
+      .select("id, season_id")
+      .eq("id", data.fixture_id)
+      .single();
     if (!f) throw new Error("Fixture not found");
     const { organizerId } = await organizerOfSeason(supabase, f.season_id);
     if (organizerId !== userId) throw new Error("Forbidden");
@@ -314,26 +381,34 @@ export const enterResult = createServerFn({ method: "POST" })
 export const scheduleFixtureAsSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({
-      fixture_id: z.string().uuid(),
-      starts_at: z.string(),
-      venue_id: z.string().uuid().optional().nullable(),
-      duration_min: z.number().int().min(15).max(360).default(60),
-    }).parse(d),
+    z
+      .object({
+        fixture_id: z.string().uuid(),
+        starts_at: z.string(),
+        venue_id: z.string().uuid().optional().nullable(),
+        duration_min: z.number().int().min(15).max(360).default(60),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: f } = await supabase
       .from("league_fixtures")
-      .select("id, season_id, home_team_id, away_team_id, league_seasons(league_id, leagues(sport, organizer_id, name))")
-      .eq("id", data.fixture_id).single();
+      .select(
+        "id, season_id, home_team_id, away_team_id, league_seasons(league_id, leagues(sport, organizer_id, name))",
+      )
+      .eq("id", data.fixture_id)
+      .single();
     if (!f) throw new Error("Fixture not found");
     const league = (f.league_seasons as any)?.leagues;
     if (league?.organizer_id !== userId) throw new Error("Forbidden");
 
     // Resolve sport_id by name (sessions.sport_id is a uuid FK).
     const { data: sportRow } = await supabase
-      .from("sports").select("id").ilike("name", league.sport).maybeSingle();
+      .from("sports")
+      .select("id")
+      .ilike("name", league.sport)
+      .maybeSingle();
 
     const { data: session, error: sErr } = await supabase
       .from("sessions")
@@ -342,7 +417,9 @@ export const scheduleFixtureAsSession = createServerFn({ method: "POST" })
         sport_id: sportRow?.id ?? null,
         title: `${league.name} — Fixture`,
         start_at: data.starts_at,
-        end_at: new Date(new Date(data.starts_at).getTime() + data.duration_min * 60_000).toISOString(),
+        end_at: new Date(
+          new Date(data.starts_at).getTime() + data.duration_min * 60_000,
+        ).toISOString(),
         venue_id: data.venue_id ?? null,
         venue_type: data.venue_id ? "saved" : "manual",
         capacity: 32,
@@ -352,7 +429,8 @@ export const scheduleFixtureAsSession = createServerFn({ method: "POST" })
         access: "open",
         status: "scheduled",
       })
-      .select("id").single();
+      .select("id")
+      .single();
     if (sErr || !session) throw new Error(sErr?.message ?? "Session create failed");
 
     const { error: uErr } = await supabase

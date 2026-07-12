@@ -43,13 +43,9 @@ test.describe("Premium location picker — UX contracts", () => {
     await page.setViewportSize({ width: 390, height: 740 });
   });
 
-  test("search shows suggestions instantly and never an empty/broken state", async ({
-    page,
-  }) => {
+  test("search shows suggestions instantly and never an empty/broken state", async ({ page }) => {
     await gotoOrSkip(page, "/sessions/new/pin");
-    const search = page
-      .getByPlaceholder(/search|venue|address/i)
-      .first();
+    const search = page.getByPlaceholder(/search|venue|address/i).first();
     if (!(await search.isVisible().catch(() => false))) {
       test.skip(true, "Search input not rendered on this build");
     }
@@ -58,9 +54,7 @@ test.describe("Premium location picker — UX contracts", () => {
     // Either a suggestion list appears OR an explicit fallback message —
     // never a silent empty panel.
     const suggestions = page.getByTestId("venue-search-suggestion");
-    const fallback = page.getByText(
-      /no results|try another|search the map|external/i,
-    );
+    const fallback = page.getByText(/no results|try another|search the map|external/i);
     await Promise.race([
       suggestions.first().waitFor({ state: "visible", timeout: 5_000 }),
       fallback.first().waitFor({ state: "visible", timeout: 5_000 }),
@@ -79,9 +73,7 @@ test.describe("Premium location picker — UX contracts", () => {
     await expect(map).toBeVisible({ timeout: 10_000 });
 
     // Establish an initial selection (Drop-pin here, if available).
-    const dropHere = page
-      .getByRole("button", { name: /drop pin here|move pin here/i })
-      .first();
+    const dropHere = page.getByRole("button", { name: /drop pin here|move pin here/i }).first();
     if (await dropHere.isVisible().catch(() => false)) {
       await dropHere.click();
     }
@@ -136,9 +128,7 @@ test.describe("Premium location picker — UX contracts", () => {
     await expect(cta).toBeInViewport();
   });
 
-  test("only Locate Me + Map Layers float controls; zoom controls visible", async ({
-    page,
-  }) => {
+  test("only Locate Me + Map Layers float controls; zoom controls visible", async ({ page }) => {
     await gotoOrSkip(page, "/sessions/new/pin");
     await expect(page.locator(".leaflet-container")).toBeVisible({ timeout: 10_000 });
 
@@ -168,17 +158,13 @@ test.describe("Premium location picker — UX contracts", () => {
     }
   });
 
-  test("Step 1–4 guidance present and Continue reuses selected coords", async ({
-    page,
-  }) => {
+  test("Step 1–4 guidance present and Continue reuses selected coords", async ({ page }) => {
     await gotoOrSkip(page, "/sessions/new/pin");
     // Step copy may live in card or helper text — assert at least search + pin guidance.
     const guidance = page.getByText(/search|drop pin|long.?press|continue/i);
     await expect(guidance.first()).toBeVisible({ timeout: 10_000 });
 
-    const dropHere = page
-      .getByRole("button", { name: /drop pin here|move pin here/i })
-      .first();
+    const dropHere = page.getByRole("button", { name: /drop pin here|move pin here/i }).first();
     if (!(await dropHere.isVisible().catch(() => false))) {
       test.skip(true, "Drop-pin CTA not rendered on this build");
     }
@@ -191,9 +177,7 @@ test.describe("Premium location picker — UX contracts", () => {
     await cta.click();
 
     // After confirming, the pending venue handoff should carry the same coords.
-    const pending = await page.evaluate(() =>
-      sessionStorage.getItem("ilwir.pendingPinVenue"),
-    );
+    const pending = await page.evaluate(() => sessionStorage.getItem("ilwir.pendingPinVenue"));
     if (pending) {
       const parsed = JSON.parse(pending);
       const [lat, lng] = coords.split(",").map((s) => parseFloat(s.trim()));

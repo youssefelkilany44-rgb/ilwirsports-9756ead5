@@ -89,13 +89,12 @@ describe("isAuthError — every error shape", () => {
       expect(isAuthError(new Error(msg))).toBe(true);
     });
 
-    it.each([
-      "Loaded 401 items",
-      "Cached 403 records last sync",
-      "Something went wrong",
-    ])("does NOT false-positive on %o", (msg) => {
-      expect(isAuthError(new Error(msg))).toBe(false);
-    });
+    it.each(["Loaded 401 items", "Cached 403 records last sync", "Something went wrong"])(
+      "does NOT false-positive on %o",
+      (msg) => {
+        expect(isAuthError(new Error(msg))).toBe(false);
+      },
+    );
   });
 
   describe("extractStatus message parsing extension", () => {

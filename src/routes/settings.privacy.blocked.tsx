@@ -12,14 +12,19 @@ import { resolveMembershipTiers, type DisplayTier } from "@/lib/membership-tiers
 export const Route = createFileRoute("/settings/privacy/blocked")({
   beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Blocked users · Settings — ILWIR" }] }),
-  component: BlockedPage });
+  component: BlockedPage,
+});
 
 type Block = {
   id: string;
   blocked_id: string;
   reason: string | null;
   created_at: string;
-  profile?: { display_name: string | null; username: string | null; avatar_url: string | null } | null;
+  profile?: {
+    display_name: string | null;
+    username: string | null;
+    avatar_url: string | null;
+  } | null;
 };
 
 function BlockedPage() {
@@ -70,7 +75,8 @@ function BlockedPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
+        }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <BackButton fallbackTo="/profile" />

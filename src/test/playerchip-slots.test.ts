@@ -8,10 +8,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const src = readFileSync(
-  resolve(__dirname, "../components/identity/PlayerChip.tsx"),
-  "utf8",
-);
+const src = readFileSync(resolve(__dirname, "../components/identity/PlayerChip.tsx"), "utf8");
 
 describe("PlayerChip slot + layout contract", () => {
   it("exposes the avatar / name / full slot union", () => {

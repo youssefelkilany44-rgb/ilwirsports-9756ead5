@@ -15,7 +15,8 @@ import {
   Check,
   Loader2,
   AlertTriangle,
-  type LucideIcon } from "lucide-react";
+  type LucideIcon,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { Switch } from "@/components/ui/switch";
@@ -29,7 +30,8 @@ import { BackButton } from "@/components/navigation/BackButton";
 export const Route = createFileRoute("/settings/barakah")({
   beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Barakah · Settings — ILWIR" }] }),
-  component: BarakahSettingsPage });
+  component: BarakahSettingsPage,
+});
 
 type Key =
   | "barakah_mode"
@@ -78,7 +80,8 @@ function BarakahSettingsPage() {
     notif_minimal_mode: "idle",
     ramadan_auto_detect: "idle",
     friday_reminder: "idle",
-    glow_mode: "idle" });
+    glow_mode: "idle",
+  });
   const [tz, setTz] = useState<string>("UTC");
 
   useEffect(() => {
@@ -108,7 +111,8 @@ function BarakahSettingsPage() {
         notif_minimal_mode: (d.notif_minimal_mode as boolean) ?? false,
         ramadan_auto_detect: (d.ramadan_auto_detect as boolean) ?? true,
         friday_reminder: (d.friday_reminder as boolean) ?? true,
-        glow_mode: (d.glow_mode as boolean) ?? false };
+        glow_mode: (d.glow_mode as boolean) ?? false,
+      };
       setPrefs(p);
       // Push initial global ambience
       applyAttr("data-barakah", p.barakah_mode);
@@ -187,7 +191,8 @@ function BarakahSettingsPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.25), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.78 0.14 85 / 0.18), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.25), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.78 0.14 85 / 0.18), transparent 70%)",
+        }}
       />
 
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
@@ -300,7 +305,8 @@ function ToggleRow({
   state,
   onChange,
   badge,
-  accent = "emerald" }: {
+  accent = "emerald",
+}: {
   icon: LucideIcon;
   label: string;
   hint?: string;
@@ -311,8 +317,7 @@ function ToggleRow({
   badge?: string;
   accent?: "emerald" | "gold";
 }) {
-  const accentColor =
-    accent === "gold" ? "text-gold" : "text-emerald-glow";
+  const accentColor = accent === "gold" ? "text-gold" : "text-emerald-glow";
   const glow =
     accent === "gold"
       ? "0 0 28px -10px oklch(0.78 0.14 85 / 0.7)"
@@ -337,7 +342,8 @@ function ToggleRow({
     <motion.div
       initial={false}
       animate={{
-        boxShadow: checked ? glow : "0 0 0 0 transparent" }}
+        boxShadow: checked ? glow : "0 0 0 0 transparent",
+      }}
       transition={{ type: "spring", stiffness: 220, damping: 24 }}
       className="relative flex items-center justify-between gap-3 px-5 py-3.5"
     >

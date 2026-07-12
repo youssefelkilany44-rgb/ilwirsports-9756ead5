@@ -39,8 +39,7 @@ export const ArenaPlayMark = memo(function ArenaPlayMark({
           aria-hidden
           className="block h-1.5 w-1.5 rounded-full"
           style={{
-            background:
-              "radial-gradient(circle at 30% 30%, #fef3c7, #facc15 45%, #b45309 100%)",
+            background: "radial-gradient(circle at 30% 30%, #fef3c7, #facc15 45%, #b45309 100%)",
             boxShadow: "0 0 8px rgba(250,204,21,0.6)",
           }}
         />
@@ -63,8 +62,7 @@ export const ArenaPlayMark = memo(function ArenaPlayMark({
           ilwirsports.app
           <span
             style={{
-              background:
-                "linear-gradient(180deg, #d1fae5 0%, #34d399 50%, #065f46 100%)",
+              background: "linear-gradient(180deg, #d1fae5 0%, #34d399 50%, #065f46 100%)",
               WebkitBackgroundClip: "text",
               WebkitTextFillColor: "transparent",
               backgroundClip: "text",

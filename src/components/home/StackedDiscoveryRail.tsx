@@ -3,7 +3,10 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import type { Rail, RailTone } from "@/lib/discovery";
 import { SmartSessionCard } from "@/components/home/SmartSessionCard";
 
-const TONE: Record<RailTone, { eyebrow: string; chip: string; bar: string; initial: number; collapsed?: boolean }> = {
+const TONE: Record<
+  RailTone,
+  { eyebrow: string; chip: string; bar: string; initial: number; collapsed?: boolean }
+> = {
   urgent: {
     eyebrow: "text-rose-300",
     chip: "bg-rose-500/15 text-rose-200 border-rose-400/30",

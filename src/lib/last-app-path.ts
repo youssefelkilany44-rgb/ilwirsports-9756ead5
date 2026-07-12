@@ -11,13 +11,7 @@
 const KEY = "ilwir.lastAppPath";
 const FALLBACK = "/";
 
-const BLOCKED_PREFIXES = [
-  "/admin",
-  "/login",
-  "/auth",
-  "/oauth",
-  "/__",
-];
+const BLOCKED_PREFIXES = ["/admin", "/login", "/auth", "/oauth", "/__"];
 
 function isMeaningfulAppPath(pathWithSearch: string): boolean {
   if (!pathWithSearch) return false;
@@ -35,20 +29,36 @@ function isMeaningfulAppPath(pathWithSearch: string): boolean {
 
 function read(storage: Storage | null, key: string): string | null {
   if (!storage) return null;
-  try { return storage.getItem(key); } catch { return null; }
+  try {
+    return storage.getItem(key);
+  } catch {
+    return null;
+  }
 }
 
 function write(storage: Storage | null, key: string, value: string) {
   if (!storage) return;
-  try { storage.setItem(key, value); } catch { /* ignore */ }
+  try {
+    storage.setItem(key, value);
+  } catch {
+    /* ignore */
+  }
 }
 
 function getStores(): { session: Storage | null; local: Storage | null } {
   if (typeof window === "undefined") return { session: null, local: null };
   let session: Storage | null = null;
   let local: Storage | null = null;
-  try { session = window.sessionStorage; } catch { session = null; }
-  try { local = window.localStorage; } catch { local = null; }
+  try {
+    session = window.sessionStorage;
+  } catch {
+    session = null;
+  }
+  try {
+    local = window.localStorage;
+  } catch {
+    local = null;
+  }
   return { session, local };
 }
 

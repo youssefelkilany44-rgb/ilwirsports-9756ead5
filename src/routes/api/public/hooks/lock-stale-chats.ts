@@ -12,10 +12,10 @@ export const Route = createFileRoute("/api/public/hooks/lock-stale-chats")({
   server: {
     handlers: {
       POST: async (ctx: { request: Request }) => {
-          const r = await requireCronAuth(ctx.request);
-          if (r) return r;
-          return handler();
-        },
+        const r = await requireCronAuth(ctx.request);
+        if (r) return r;
+        return handler();
+      },
     },
   },
 });
@@ -38,16 +38,10 @@ async function handler() {
 
   const targets = (stale ?? []).filter((s) => {
     const start = s.start_at ? new Date(s.start_at).getTime() : null;
-    const end = s.end_at
-      ? new Date(s.end_at).getTime()
-      : start
-        ? start + TWO_HOURS
-        : null;
+    const end = s.end_at ? new Date(s.end_at).getTime() : start ? start + TWO_HOURS : null;
     if (!end) return false;
     if (end + GRACE_MS >= now) return false;
-    const heldOpenUntil = s.chat_unlocked_until
-      ? new Date(s.chat_unlocked_until).getTime()
-      : null;
+    const heldOpenUntil = s.chat_unlocked_until ? new Date(s.chat_unlocked_until).getTime() : null;
     if (heldOpenUntil && heldOpenUntil >= now) return false;
     return true;
   });

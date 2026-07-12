@@ -14,11 +14,7 @@
  * and copied link stay in sync.
  */
 import { describe, it, expect } from "vitest";
-import {
-  brandedLinkLabel,
-  validateForPoster,
-  type SessionLite,
-} from "@/lib/share-poster";
+import { brandedLinkLabel, validateForPoster, type SessionLite } from "@/lib/share-poster";
 
 const baseSession: SessionLite = {
   id: "3ce53d69-d6e3-42b7-a299-a966aa9b8b98",
@@ -37,11 +33,9 @@ describe("brandedLinkLabel — exact host+path, no protocol/slash noise", () => 
   });
 
   it("strips https://, www., trailing slash, query, and hash", () => {
-    expect(
-      brandedLinkLabel(
-        "https://www.ilwirsports.app/join/padel-doubles/?r=yusuf#top",
-      ),
-    ).toBe("ilwirsports.app/join/padel-doubles");
+    expect(brandedLinkLabel("https://www.ilwirsports.app/join/padel-doubles/?r=yusuf#top")).toBe(
+      "ilwirsports.app/join/padel-doubles",
+    );
   });
 
   it("never duplicates slashes between host and path", () => {

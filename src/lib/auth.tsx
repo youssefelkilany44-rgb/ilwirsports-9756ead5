@@ -18,7 +18,12 @@ import { navLog } from "@/lib/nav-log";
  * overlays stuck). On `/auth/*` there is no in-flight app state to
  * preserve, so a hard nav to the deep link is safe and desirable.
  */
-export function replayDeferredDeepLink(): "skipped-ssr" | "skipped-non-auth-page" | "skipped-no-intent" | "skipped-same-href" | "replayed" {
+export function replayDeferredDeepLink():
+  | "skipped-ssr"
+  | "skipped-non-auth-page"
+  | "skipped-no-intent"
+  | "skipped-same-href"
+  | "replayed" {
   if (typeof window === "undefined") return "skipped-ssr";
   const path = window.location.pathname;
   if (!path.startsWith("/auth")) {
@@ -71,7 +76,6 @@ export function useAuth() {
   // `supabase.auth.onAuthStateChange` listener here — the regression test
   // `src/test/auth-listener-count.test.ts` enforces exactly one subscriber.
 
-
   const user: User | null = snapshot.user;
   const session: Session | null = snapshot.session;
   // While the real session is still hydrating, treat the optimistic snapshot
@@ -87,4 +91,3 @@ export function useAuth() {
     signOut: () => supabase.auth.signOut(),
   };
 }
-

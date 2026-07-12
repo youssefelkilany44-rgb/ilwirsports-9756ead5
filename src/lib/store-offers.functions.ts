@@ -8,16 +8,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type {
-  GwpOffer,
-  PromoBanner,
-  VolumeTier,
-} from "@/lib/store-offers";
-import {
-  computeGwpState,
-  computeVolumeDiscount,
-  isBannerLive,
-} from "@/lib/store-offers";
+import type { GwpOffer, PromoBanner, VolumeTier } from "@/lib/store-offers";
+import { computeGwpState, computeVolumeDiscount, isBannerLive } from "@/lib/store-offers";
 
 function serverPublicClient() {
   return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
@@ -44,9 +36,10 @@ async function fetchActiveGwp(sb: any): Promise<GwpOffer | null> {
       .eq("id", data.gift_product_id)
       .maybeSingle();
     if (p) {
-      const img = (p.product_images ?? [])
-        .slice()
-        .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null;
+      const img =
+        (p.product_images ?? [])
+          .slice()
+          .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null;
       gift_product = { slug: p.slug, title: p.title, image_url: img };
     }
   }
@@ -115,7 +108,12 @@ export const getVolumeTiersForProduct = createServerFn({ method: "GET" })
 export const evaluateCartOffers = createServerFn({ method: "POST" })
   .inputValidator(
     (d: {
-      lines: Array<{ product_id: string | null; product_title?: string | null; quantity: number; line_cents: number }>;
+      lines: Array<{
+        product_id: string | null;
+        product_title?: string | null;
+        quantity: number;
+        line_cents: number;
+      }>;
       subtotal_cents: number;
       cart_id?: string | null;
     }) =>
@@ -188,10 +186,7 @@ export const getStoreOffersAdmin = createServerFn({ method: "GET" })
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [gwpRes, tiersRes, bannersRes, aovRes, thresholdRes] = await Promise.all([
-      supabaseAdmin
-        .from("store_gwp_offers")
-        .select("*")
-        .order("updated_at", { ascending: false }),
+      supabaseAdmin.from("store_gwp_offers").select("*").order("updated_at", { ascending: false }),
       supabaseAdmin
         .from("store_volume_tiers")
         .select("*, products:product_id(slug, title)")
@@ -251,7 +246,10 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
             v.reward_type === "barakah"
               ? typeof v.barakah_amount_cents === "number" && v.barakah_amount_cents > 0
               : !!v.gift_product_id,
-          { message: "Product gift needs a gift_product_id; Barakah gift needs barakah_amount_cents." },
+          {
+            message:
+              "Product gift needs a gift_product_id; Barakah gift needs barakah_amount_cents.",
+          },
         )
         .parse(d),
   )
@@ -259,7 +257,10 @@ export const upsertGwpOffer = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (data.active) {
-      await supabaseAdmin.from("store_gwp_offers").update({ active: false }).neq("id", data.id ?? "00000000-0000-0000-0000-000000000000");
+      await supabaseAdmin
+        .from("store_gwp_offers")
+        .update({ active: false })
+        .neq("id", data.id ?? "00000000-0000-0000-0000-000000000000");
     }
     const row = {
       ...(data.id ? { id: data.id } : {}),
@@ -302,14 +303,15 @@ export const listGiftProductVariants = createServerFn({ method: "POST" })
   });
 
 export const logPromoBannerEvent = createServerFn({ method: "POST" })
-  .inputValidator((d: { banner_id: string; event: "impression" | "click"; session_key?: string | null }) =>
-    z
-      .object({
-        banner_id: z.string().uuid(),
-        event: z.enum(["impression", "click"]),
-        session_key: z.string().max(80).nullable().optional(),
-      })
-      .parse(d),
+  .inputValidator(
+    (d: { banner_id: string; event: "impression" | "click"; session_key?: string | null }) =>
+      z
+        .object({
+          banner_id: z.string().uuid(),
+          event: z.enum(["impression", "click"]),
+          session_key: z.string().max(80).nullable().optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ data }) => {
     try {
@@ -541,7 +543,9 @@ export const getOffersPerformance = createServerFn({ method: "GET" })
     // Recent evaluation audit (last 25).
     const { data: evals } = await supabaseAdmin
       .from("store_offer_evaluations")
-      .select("id, created_at, source, subtotal_cents, gwp_offer_id, gwp_reached, gwp_gift_variant_id, barakah_cents, volume_discount_cents, applied_tiers, order_id, cart_id")
+      .select(
+        "id, created_at, source, subtotal_cents, gwp_offer_id, gwp_reached, gwp_gift_variant_id, barakah_cents, volume_discount_cents, applied_tiers, order_id, cart_id",
+      )
       .order("created_at", { ascending: false })
       .limit(25);
 
@@ -634,9 +638,7 @@ export const listOfferEvaluations = createServerFn({ method: "POST" })
       const cid = data.cursor.id;
       const cmp = asc ? "gt" : "lt";
       // (sortKey, id) > (cv, cid) ⇔ sortKey > cv OR (sortKey = cv AND id > cid)
-      q = q.or(
-        `${sortKey}.${cmp}.${cv},and(${sortKey}.eq.${cv},id.${cmp}.${cid})`,
-      );
+      q = q.or(`${sortKey}.${cmp}.${cv},and(${sortKey}.eq.${cv},id.${cmp}.${cid})`);
     }
 
     const { data: rows, error } = await q;
@@ -647,7 +649,10 @@ export const listOfferEvaluations = createServerFn({ method: "POST" })
     const last = items[items.length - 1];
     const nextCursor =
       hasMore && last
-        ? { v: sortKey === "created_at" ? last.created_at : Number(last[sortKey] ?? 0), id: last.id }
+        ? {
+            v: sortKey === "created_at" ? last.created_at : Number(last[sortKey] ?? 0),
+            id: last.id,
+          }
         : null;
 
     return { items, next_cursor: nextCursor, sort_key: sortKey, sort_dir: sortDir, limit };

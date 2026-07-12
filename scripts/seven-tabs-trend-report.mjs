@@ -31,7 +31,9 @@ const lines = [];
 lines.push(`# Seven-tabs retry trend`);
 lines.push("");
 lines.push(`- Generated: \`${t.generatedAt}\``);
-lines.push(`- Window: last \`${t.windowN ?? "all"}\` runs (considered ${t.runsConsidered}/${t.runsTotal})`);
+lines.push(
+  `- Window: last \`${t.windowN ?? "all"}\` runs (considered ${t.runsConsidered}/${t.runsTotal})`,
+);
 lines.push(`- Regressions: **${t.regressions?.length ?? 0}**`);
 lines.push("");
 lines.push("## Top steps by avg timeout rate");

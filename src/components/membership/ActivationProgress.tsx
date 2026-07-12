@@ -9,11 +9,7 @@ import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 type Tier = "plus" | "pro" | "elite";
 
-const STEPS = [
-  "Confirming payment",
-  "Activating your membership",
-  "Building your card",
-] as const;
+const STEPS = ["Confirming payment", "Activating your membership", "Building your card"] as const;
 
 import { TIER_THEME } from "@/lib/tier-theme";
 
@@ -43,7 +39,7 @@ export function ActivationProgress({ tier }: { tier?: Tier | null }) {
       setStep((s) => (s + 1) % STEPS.length);
     }, 1600);
     let raf = 0;
-    let start = performance.now();
+    const start = performance.now();
     const tick = (now: number) => {
       const elapsed = (now - start) / 1000;
       // Asymptotic curve to ~92% so it never visually completes before the
@@ -68,9 +64,7 @@ export function ActivationProgress({ tier }: { tier?: Tier | null }) {
         <h1 className="font-display text-3xl font-black leading-tight text-pearl sm:text-4xl">
           Setting up your membership
         </h1>
-        <p className="max-w-xs text-sm text-mist">
-          Hang tight — locking everything in for you.
-        </p>
+        <p className="max-w-xs text-sm text-mist">Hang tight — locking everything in for you.</p>
       </div>
 
       <div className="mt-8 w-full">
@@ -99,9 +93,7 @@ export function ActivationProgress({ tier }: { tier?: Tier | null }) {
           />
         </div>
         <div className="mt-4 flex items-center justify-center gap-2 text-[12px] font-semibold text-pearl">
-          {!reduced ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-gold" />
-          ) : null}
+          {!reduced ? <Loader2 className="h-3.5 w-3.5 animate-spin text-gold" /> : null}
           <span key={step} className="animate-fade-in">
             {STEPS[step]}…
           </span>

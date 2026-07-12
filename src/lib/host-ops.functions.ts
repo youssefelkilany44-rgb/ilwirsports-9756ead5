@@ -5,10 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import {
-  fetchProfilesByIds,
-  sortByProfileCompleteness,
-} from "@/lib/profile-cache.server";
+import { fetchProfilesByIds, sortByProfileCompleteness } from "@/lib/profile-cache.server";
 
 async function assertHost(_supabase: any, userId: string, sessionId: string) {
   // Authorization must not depend on RLS row visibility. Use the service-role
@@ -37,56 +34,55 @@ export const getHostDashboard = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const session = await assertHost(supabase, userId, data.session_id);
 
-    const [participantsRes, paymentsRes, xpRes, pollsRes, scansRes, hostProfRes, noShowAuditRes] = await Promise.all([
-      supabase
-        .from("session_participants")
-        .select("id, user_id, status, joined_at")
-        .eq("session_id", data.session_id)
-        .order("joined_at", { ascending: true }),
-      supabase
-        .from("participant_payments")
-        .select("id, user_id, status, method, amount_cents, created_at")
-        .eq("session_id", data.session_id),
-      supabase
-        .from("xp_events")
-        .select("id, user_id, amount, reason, created_at, metadata")
-        .eq("ref_type", "session")
-        .eq("ref_id", data.session_id)
-        .order("created_at", { ascending: false })
-        .limit(40),
-      supabase
-        .from("session_polls")
-        .select(
-          "id, question, options, closes_at, created_at, session_poll_votes(option_index, user_id)",
-        )
-        .eq("session_id", data.session_id)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("xp_events")
-        .select("id, user_id, created_at")
-        .eq("ref_type", "session")
-        .eq("ref_id", data.session_id)
-        .eq("reason", "session_attended")
-        .order("created_at", { ascending: false })
-        .limit(8),
-      supabase
-        .from("profiles")
-        .select("id, display_name, username, avatar_url, display_tier, is_verified")
-        .eq("id", session.host_id)
-        .maybeSingle(),
-      supabase
-        .from("attendance_audit_log")
-        .select("participant_id, note, created_at")
-        .eq("session_id", data.session_id)
-        .eq("action", "no_show")
-        .order("created_at", { ascending: false }),
-    ]);
+    const [participantsRes, paymentsRes, xpRes, pollsRes, scansRes, hostProfRes, noShowAuditRes] =
+      await Promise.all([
+        supabase
+          .from("session_participants")
+          .select("id, user_id, status, joined_at")
+          .eq("session_id", data.session_id)
+          .order("joined_at", { ascending: true }),
+        supabase
+          .from("participant_payments")
+          .select("id, user_id, status, method, amount_cents, created_at")
+          .eq("session_id", data.session_id),
+        supabase
+          .from("xp_events")
+          .select("id, user_id, amount, reason, created_at, metadata")
+          .eq("ref_type", "session")
+          .eq("ref_id", data.session_id)
+          .order("created_at", { ascending: false })
+          .limit(40),
+        supabase
+          .from("session_polls")
+          .select(
+            "id, question, options, closes_at, created_at, session_poll_votes(option_index, user_id)",
+          )
+          .eq("session_id", data.session_id)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("xp_events")
+          .select("id, user_id, created_at")
+          .eq("ref_type", "session")
+          .eq("ref_id", data.session_id)
+          .eq("reason", "session_attended")
+          .order("created_at", { ascending: false })
+          .limit(8),
+        supabase
+          .from("profiles")
+          .select("id, display_name, username, avatar_url, display_tier, is_verified")
+          .eq("id", session.host_id)
+          .maybeSingle(),
+        supabase
+          .from("attendance_audit_log")
+          .select("participant_id, note, created_at")
+          .eq("session_id", data.session_id)
+          .eq("action", "no_show")
+          .order("created_at", { ascending: false }),
+      ]);
 
     const rawParticipants = participantsRes.data ?? [];
     // CHANGE 1: exclude the host from participant roster & counts.
-    const nonHostParticipants = rawParticipants.filter(
-      (p: any) => p.user_id !== session.host_id,
-    );
+    const nonHostParticipants = rawParticipants.filter((p: any) => p.user_id !== session.host_id);
     const rawScans = scansRes.data ?? [];
     // Hydrate profiles via cached helper instead of PostgREST FK embeds.
     const profileIds = Array.from(
@@ -116,11 +112,19 @@ export const getHostDashboard = createServerFn({ method: "POST" })
     const payments = paymentsRes.data ?? [];
     // Sort each group so participants with complete profile data appear first.
     const grouped = {
-      joined: sortByProfileCompleteness(participants.filter((p: any) => p.status === "joined" && !p.no_show)),
+      joined: sortByProfileCompleteness(
+        participants.filter((p: any) => p.status === "joined" && !p.no_show),
+      ),
       attended: sortByProfileCompleteness(participants.filter((p: any) => p.status === "attended")),
       waitlist: sortByProfileCompleteness(participants.filter((p: any) => p.status === "waitlist")),
-      cancelled: sortByProfileCompleteness(participants.filter((p: any) => p.status === "cancelled" || p.status === "left" || p.status === "kicked")),
-      noShow: sortByProfileCompleteness(participants.filter((p: any) => p.no_show && p.status !== "attended")),
+      cancelled: sortByProfileCompleteness(
+        participants.filter(
+          (p: any) => p.status === "cancelled" || p.status === "left" || p.status === "kicked",
+        ),
+      ),
+      noShow: sortByProfileCompleteness(
+        participants.filter((p: any) => p.no_show && p.status !== "attended"),
+      ),
     };
     const paymentSummary = {
       pending: payments.filter((p: any) => p.status === "pending").length,
@@ -132,11 +136,8 @@ export const getHostDashboard = createServerFn({ method: "POST" })
     };
 
     const attendedCount = grouped.attended.length;
-    const expectedCount =
-      grouped.joined.length + grouped.attended.length + grouped.noShow.length;
-    const attendanceRate = expectedCount
-      ? Math.round((attendedCount / expectedCount) * 100)
-      : 0;
+    const expectedCount = grouped.joined.length + grouped.attended.length + grouped.noShow.length;
+    const attendanceRate = expectedCount ? Math.round((attendedCount / expectedCount) * 100) : 0;
     const noShowCount = grouped.noShow.length;
 
     const hostProfile = (hostProfRes as any).data ?? null;
@@ -152,7 +153,7 @@ export const getHostDashboard = createServerFn({ method: "POST" })
         id: r.id,
         user_id: r.user_id,
         created_at: r.created_at,
-        profile: r.user_id ? profById.get(r.user_id) ?? null : null,
+        profile: r.user_id ? (profById.get(r.user_id) ?? null) : null,
       })),
       xpFeed: xpRes.data ?? [],
       polls: (pollsRes.data ?? []).map((p: any) => {
@@ -177,12 +178,7 @@ export const getHostDashboard = createServerFn({ method: "POST" })
 export const createSessionPoll = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (d: {
-      session_id: string;
-      question: string;
-      options: string[];
-      closes_in_min?: number;
-    }) =>
+    (d: { session_id: string; question: string; options: string[]; closes_in_min?: number }) =>
       z
         .object({
           session_id: z.string().uuid(),
@@ -216,9 +212,7 @@ export const createSessionPoll = createServerFn({ method: "POST" })
 /** Detailed results for a single poll (host-or-participant view). */
 export const getPollResults = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { poll_id: string }) =>
-    z.object({ poll_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { poll_id: string }) => z.object({ poll_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
     const { data: row, error } = await supabase
@@ -231,8 +225,7 @@ export const getPollResults = createServerFn({ method: "POST" })
     const counts: { option_index: number; votes: number }[] = row.counts ?? [];
     const total: number = row.total_votes ?? 0;
     const breakdown = opts.map((label, i) => {
-      const votes =
-        counts.find((c) => c.option_index === i)?.votes ?? 0;
+      const votes = counts.find((c) => c.option_index === i)?.votes ?? 0;
       return {
         index: i,
         label,
@@ -258,9 +251,7 @@ export const getPollResults = createServerFn({ method: "POST" })
 /** Host closes a poll (no further votes accepted). */
 export const closePoll = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { poll_id: string }) =>
-    z.object({ poll_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { poll_id: string }) => z.object({ poll_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
     const { error } = await supabase.rpc("close_session_poll", {
@@ -273,9 +264,7 @@ export const closePoll = createServerFn({ method: "POST" })
 /** Host export — CSV string of poll vote breakdown. */
 export const exportPollSummary = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { poll_id: string }) =>
-    z.object({ poll_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { poll_id: string }) => z.object({ poll_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const { data: row, error } = await supabase
@@ -297,11 +286,7 @@ export const exportPollSummary = createServerFn({ method: "POST" })
       ...opts.map((label, i) => {
         const votes = counts.find((c) => c.option_index === i)?.votes ?? 0;
         const pct = total ? ((votes / total) * 100).toFixed(1) : "0.0";
-        return [
-          `"${label.replace(/"/g, '""')}"`,
-          String(votes),
-          `${pct}%`,
-        ].join(",");
+        return [`"${label.replace(/"/g, '""')}"`, String(votes), `${pct}%`].join(",");
       }),
     ];
     return { csv: lines.join("\n"), filename: `poll-${data.poll_id}.csv` };
@@ -320,16 +305,14 @@ export const voteSessionPoll = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { error } = await supabase
-      .from("session_poll_votes")
-      .upsert(
-        {
-          poll_id: data.poll_id,
-          user_id: userId,
-          option_index: data.option_index,
-        },
-        { onConflict: "poll_id,user_id" },
-      );
+    const { error } = await supabase.from("session_poll_votes").upsert(
+      {
+        poll_id: data.poll_id,
+        user_id: userId,
+        option_index: data.option_index,
+      },
+      { onConflict: "poll_id,user_id" },
+    );
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -407,18 +390,14 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
     for (const s of scansRes.data ?? []) {
       const prof = (exportProfById.get((s as any).user_id) ?? {}) as any;
       lines.push(
-        [
-          escape(prof.display_name ?? ""),
-          escape(prof.username ?? ""),
-          escape(s.created_at),
-        ].join(","),
+        [escape(prof.display_name ?? ""), escape(prof.username ?? ""), escape(s.created_at)].join(
+          ",",
+        ),
       );
     }
     lines.push("");
     lines.push(sectionTitle("Manual reconciliation audit"));
-    lines.push(
-      ["When", "Action", "Previous", "New", "Note", "Actor"].join(","),
-    );
+    lines.push(["When", "Action", "Previous", "New", "Note", "Actor"].join(","));
     for (const a of auditRes.data ?? []) {
       lines.push(
         [
@@ -464,25 +443,20 @@ export const getAttendanceAuditLog = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
 
     const actorIds = Array.from(new Set((rows ?? []).map((r: any) => r.actor_id).filter(Boolean)));
-    const partIds = Array.from(new Set((rows ?? []).map((r: any) => r.participant_id).filter(Boolean)));
+    const partIds = Array.from(
+      new Set((rows ?? []).map((r: any) => r.participant_id).filter(Boolean)),
+    );
 
     const partsRes = partIds.length
-      ? await supabase
-          .from("session_participants")
-          .select("id, user_id")
-          .in("id", partIds)
+      ? await supabase.from("session_participants").select("id, user_id").in("id", partIds)
       : { data: [] as any[] };
 
-    const partMap = new Map(
-      (partsRes.data ?? []).map((p: any) => [p.id, p]),
-    );
+    const partMap = new Map((partsRes.data ?? []).map((p: any) => [p.id, p]));
     const partUserIds = (partsRes.data ?? [])
       .map((p: any) => p.user_id)
       .filter((x: any): x is string => !!x);
 
-    const profileIds = Array.from(
-      new Set([...actorIds, ...partUserIds] as string[]),
-    );
+    const profileIds = Array.from(new Set([...actorIds, ...partUserIds] as string[]));
     const profById = profileIds.length
       ? await fetchProfilesByIds(supabase, profileIds)
       : new Map<string, any>();
@@ -500,8 +474,7 @@ export const getAttendanceAuditLog = createServerFn({ method: "POST" })
         note: r.note,
         source: r.source,
         actor_name: actor?.display_name ?? actor?.username ?? "Host",
-        participant_name:
-          partProf?.display_name ?? partProf?.username ?? "Participant",
+        participant_name: partProf?.display_name ?? partProf?.username ?? "Participant",
       };
     });
 
@@ -511,15 +484,14 @@ export const getAttendanceAuditLog = createServerFn({ method: "POST" })
 /** Host reconcile — bulk mark participants as attended (with audit). */
 export const reconcileAttendance = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (d: { session_id: string; participant_ids: string[]; note?: string }) =>
-      z
-        .object({
-          session_id: z.string().uuid(),
-          participant_ids: z.array(z.string().uuid()).min(1).max(100),
-          note: z.string().trim().max(280).optional(),
-        })
-        .parse(d),
+  .inputValidator((d: { session_id: string; participant_ids: string[]; note?: string }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        participant_ids: z.array(z.string().uuid()).min(1).max(100),
+        note: z.string().trim().max(280).optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -577,15 +549,14 @@ export const reconcileAttendance = createServerFn({ method: "POST" })
  *  keeps counting the row — no parallel signal. */
 export const markNoShow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (d: { session_id: string; participant_id: string; note?: string }) =>
-      z
-        .object({
-          session_id: z.string().uuid(),
-          participant_id: z.string().uuid(),
-          note: z.string().trim().max(280).optional(),
-        })
-        .parse(d),
+  .inputValidator((d: { session_id: string; participant_id: string; note?: string }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        participant_id: z.string().uuid(),
+        note: z.string().trim().max(280).optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -620,15 +591,14 @@ export const markNoShow = createServerFn({ method: "POST" })
  *  and auto-promotes the oldest waitlist entry to 'joined' (also audited). */
 export const removeParticipant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (d: { session_id: string; participant_id: string; note?: string }) =>
-      z
-        .object({
-          session_id: z.string().uuid(),
-          participant_id: z.string().uuid(),
-          note: z.string().trim().max(280).optional(),
-        })
-        .parse(d),
+  .inputValidator((d: { session_id: string; participant_id: string; note?: string }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        participant_id: z.string().uuid(),
+        note: z.string().trim().max(280).optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -695,7 +665,9 @@ export const removeParticipant = createServerFn({ method: "POST" })
               body: "A spot opened up — you've been promoted from the waitlist.",
               data: { session_id: data.session_id },
             } as any);
-          } catch { /* best-effort */ }
+          } catch {
+            /* best-effort */
+          }
         }
       }
     }

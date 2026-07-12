@@ -18,13 +18,8 @@ type Suggestion = {
  * Premium gold-ringed venue marker. Hoisted above the component so
  * `placeMarker` always resolves it regardless of bundler scope handling.
  */
-function buildLuxuryVenueIcon(
-  L: typeof LeafletNS,
-  imageUrl: string | null,
-): LeafletNS.DivIcon {
-  const safeUrl = imageUrl
-    ? imageUrl.replace(/"/g, "&quot;").replace(/</g, "&lt;")
-    : null;
+function buildLuxuryVenueIcon(L: typeof LeafletNS, imageUrl: string | null): LeafletNS.DivIcon {
+  const safeUrl = imageUrl ? imageUrl.replace(/"/g, "&quot;").replace(/</g, "&lt;") : null;
   const inner = safeUrl
     ? `<div class="ilwir-venue-pin-img" style="background-image:url('${safeUrl}')"></div>`
     : `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`;
@@ -126,7 +121,11 @@ export function VenueMapPicker({
       timers.push(id);
     };
     const cleanupMap = () => {
-      try { mapRef.current?.remove(); } catch { /* already gone */ }
+      try {
+        mapRef.current?.remove();
+      } catch {
+        /* already gone */
+      }
       mapRef.current = null;
       markerRef.current = null;
     };
@@ -140,7 +139,8 @@ export function VenueMapPicker({
       const rect = el.getBoundingClientRect();
       if (rect.width < 16 || rect.height < 16) {
         if (attempt < 14) schedule(() => void init(attempt + 1), 60 + attempt * 40);
-        else onInitErrorRef.current?.(new Error("Leaflet map container never received a usable size"));
+        else
+          onInitErrorRef.current?.(new Error("Leaflet map container never received a usable size"));
         return;
       }
       try {
@@ -156,10 +156,16 @@ export function VenueMapPicker({
         if (cancelled || !ref.current) return;
         LRef.current = L;
         cleanupMap();
-        try { delete (el as unknown as { _leaflet_id?: number })._leaflet_id; } catch { /* stale Leaflet id */ }
+        try {
+          delete (el as unknown as { _leaflet_id?: number })._leaflet_id;
+        } catch {
+          /* stale Leaflet id */
+        }
         const current = valueRef.current;
         const start: [number, number] =
-          current.lat != null && current.lng != null ? [current.lat, current.lng] : [3.139, 101.6869];
+          current.lat != null && current.lng != null
+            ? [current.lat, current.lng]
+            : [3.139, 101.6869];
         const map = L.map(el, { preferCanvas: true }).setView(start, 12);
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
           attribution: "© OSM",
@@ -179,8 +185,16 @@ export function VenueMapPicker({
           });
         });
         map.whenReady(() => {
-          schedule(() => { try { map.invalidateSize(false); } catch {} }, 0);
-          schedule(() => { try { map.invalidateSize(false); } catch {} }, 120);
+          schedule(() => {
+            try {
+              map.invalidateSize(false);
+            } catch {}
+          }, 0);
+          schedule(() => {
+            try {
+              map.invalidateSize(false);
+            } catch {}
+          }, 120);
           schedule(() => onReadyRef.current?.(map), 180);
         });
       } catch (error) {
@@ -195,7 +209,6 @@ export function VenueMapPicker({
       timers.forEach((id) => window.clearTimeout(id));
       cleanupMap();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retryKey]);
 
   // rAF-batched resize + body.modal-open driven Leaflet input lock so the
@@ -205,7 +218,10 @@ export function VenueMapPicker({
     const invalidate = createInvalidator(() => mapRef.current);
     const detachResize = attachResizeListeners(ref.current, invalidate);
     const detachLock = installModalLock(() => mapRef.current);
-    return () => { detachResize(); detachLock(); };
+    return () => {
+      detachResize();
+      detachLock();
+    };
   }, []);
 
   // Sync external value → marker (used when parent triggers locate-me, or
@@ -217,7 +233,9 @@ export function VenueMapPicker({
     const cur = markerRef.current?.getLatLng();
     if (cur && Math.abs(cur.lat - value.lat) < 1e-6 && Math.abs(cur.lng - value.lng) < 1e-6) return;
     placeMarker(value.lat, value.lng);
-    try { m.setView([value.lat, value.lng], Math.max(m.getZoom(), 14)); } catch {}
+    try {
+      m.setView([value.lat, value.lng], Math.max(m.getZoom(), 14));
+    } catch {}
   }, [value.lat, value.lng]);
 
   // Try to capture user location once for distance hints (silently fails)
@@ -385,182 +403,179 @@ export function VenueMapPicker({
   return (
     <div className={className} data-testid="venue-map">
       {!chromeless && (
-      <div ref={wrapRef} className="relative z-[600]">
-        <div
-          className={
-            "flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 transition " +
-            (open ? "border-emerald-core/60 shadow-emerald-soft" : "")
-          }
-        >
-          <Search className="h-4 w-4 shrink-0 text-mist" aria-hidden="true" />
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setOpen(true);
-            }}
-            onFocus={() => setOpen(true)}
-            onKeyDown={onKeyDown}
-            placeholder="Search venue or address…"
-            autoComplete="off"
-            role="combobox"
-            aria-expanded={showDropdown}
-            aria-controls={listboxId}
-            aria-autocomplete="list"
-            aria-activedescendant={activeOptionId}
-            aria-label="Search venue or address"
-            className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
-          />
-          {loading ? (
-            <Loader2
-              className="h-4 w-4 shrink-0 animate-spin text-emerald-glow"
-              aria-hidden="true"
+        <div ref={wrapRef} className="relative z-[600]">
+          <div
+            className={
+              "flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 transition " +
+              (open ? "border-emerald-core/60 shadow-emerald-soft" : "")
+            }
+          >
+            <Search className="h-4 w-4 shrink-0 text-mist" aria-hidden="true" />
+            <input
+              ref={inputRef}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setOpen(true);
+              }}
+              onFocus={() => setOpen(true)}
+              onKeyDown={onKeyDown}
+              placeholder="Search venue or address…"
+              autoComplete="off"
+              role="combobox"
+              aria-expanded={showDropdown}
+              aria-controls={listboxId}
+              aria-autocomplete="list"
+              aria-activedescendant={activeOptionId}
+              aria-label="Search venue or address"
+              className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
             />
-          ) : null}
-        </div>
+            {loading ? (
+              <Loader2
+                className="h-4 w-4 shrink-0 animate-spin text-emerald-glow"
+                aria-hidden="true"
+              />
+            ) : null}
+          </div>
 
-        <div aria-live="polite" className="sr-only">
-          {loading
-            ? "Searching venues"
-            : showEmpty
-              ? "No venues found"
-              : suggestions.length > 0
-                ? `${suggestions.length} venue suggestion${suggestions.length === 1 ? "" : "s"} available`
-                : ""}
-        </div>
+          <div aria-live="polite" className="sr-only">
+            {loading
+              ? "Searching venues"
+              : showEmpty
+                ? "No venues found"
+                : suggestions.length > 0
+                  ? `${suggestions.length} venue suggestion${suggestions.length === 1 ? "" : "s"} available`
+                  : ""}
+          </div>
 
-        <AnimatePresence>
-          {showDropdown && (
-            <motion.div
-              initial={{ opacity: 0, y: -6, scale: 0.985 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -4, scale: 0.99 }}
-              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              className="absolute inset-x-0 top-[calc(100%+6px)] z-[600] overflow-hidden rounded-2xl border border-emerald-core/20 bg-card/95 shadow-emerald-soft backdrop-blur-xl"
-            >
-              {loading && suggestions.length === 0 ? (
-                <div className="flex items-center gap-2 px-4 py-3 text-[12px] text-mist">
-                  <Loader2
-                    className="h-3.5 w-3.5 animate-spin text-emerald-glow"
-                    aria-hidden="true"
-                  />
-                  Searching nearby venues…
-                </div>
-              ) : showEmpty ? (
-                <div className="px-4 py-5 text-center">
-                  <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-2xl border border-emerald-core/20 bg-emerald-core/10 text-emerald-glow">
-                    <SearchX className="h-4 w-4" aria-hidden="true" />
+          <AnimatePresence>
+            {showDropdown && (
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.99 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute inset-x-0 top-[calc(100%+6px)] z-[600] overflow-hidden rounded-2xl border border-emerald-core/20 bg-card/95 shadow-emerald-soft backdrop-blur-xl"
+              >
+                {loading && suggestions.length === 0 ? (
+                  <div className="flex items-center gap-2 px-4 py-3 text-[12px] text-mist">
+                    <Loader2
+                      className="h-3.5 w-3.5 animate-spin text-emerald-glow"
+                      aria-hidden="true"
+                    />
+                    Searching nearby venues…
                   </div>
-                  <p className="text-[13px] font-semibold text-pearl">No venues found</p>
-                  <p className="mt-1 text-[11px] text-mist">
-                    Try a different name, broaden your search, or drop a pin manually.
-                  </p>
-                  <div className="mt-3 flex flex-wrap justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        track("venue_empty_state_action", {
-                          action: "use_my_location",
-                          query: debounced,
-                        });
-                        useMyLocation();
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
-                    >
-                      <Compass className="h-3 w-3" aria-hidden="true" />
-                      Use my location
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        track("venue_empty_state_action", {
-                          action: "clear_search",
-                          query: debounced,
-                        });
-                        setQuery("");
-                        inputRef.current?.focus();
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist"
-                    >
-                      Clear search
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <ul
-                  id={listboxId}
-                  role="listbox"
-                  aria-label="Venue suggestions"
-                  className="max-h-72 divide-y divide-border/60 overflow-y-auto overscroll-contain"
-                >
-                  {suggestions.map((s, i) => {
-                    const active = i === highlight;
-                    return (
-                      <motion.li
-                        key={s.id}
-                        id={`venue-opt-${s.id}`}
-                        role="option"
-                        aria-selected={active}
-                        initial={{ opacity: 0, x: -4 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: i * 0.025, duration: 0.18 }}
+                ) : showEmpty ? (
+                  <div className="px-4 py-5 text-center">
+                    <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-2xl border border-emerald-core/20 bg-emerald-core/10 text-emerald-glow">
+                      <SearchX className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <p className="text-[13px] font-semibold text-pearl">No venues found</p>
+                    <p className="mt-1 text-[11px] text-mist">
+                      Try a different name, broaden your search, or drop a pin manually.
+                    </p>
+                    <div className="mt-3 flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          track("venue_empty_state_action", {
+                            action: "use_my_location",
+                            query: debounced,
+                          });
+                          useMyLocation();
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
                       >
-                        <button
-                          type="button"
-                          onMouseEnter={() => setHighlight(i)}
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => pick(s)}
-                          aria-label={`${s.name}, ${s.address}${s.distanceKm != null ? `, ${formatDistance(s.distanceKm)} away` : ""}`}
-                          className={
-                            "group flex w-full items-center gap-3 px-4 py-3 text-left transition " +
-                            (active
-                              ? "bg-gradient-to-r from-emerald-core/15 via-emerald-core/5 to-transparent"
-                              : "hover:bg-white/[0.03]")
-                          }
+                        <Compass className="h-3 w-3" aria-hidden="true" />
+                        Use my location
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          track("venue_empty_state_action", {
+                            action: "clear_search",
+                            query: debounced,
+                          });
+                          setQuery("");
+                          inputRef.current?.focus();
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist"
+                      >
+                        Clear search
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <ul
+                    id={listboxId}
+                    role="listbox"
+                    aria-label="Venue suggestions"
+                    className="max-h-72 divide-y divide-border/60 overflow-y-auto overscroll-contain"
+                  >
+                    {suggestions.map((s, i) => {
+                      const active = i === highlight;
+                      return (
+                        <motion.li
+                          key={s.id}
+                          id={`venue-opt-${s.id}`}
+                          role="option"
+                          aria-selected={active}
+                          initial={{ opacity: 0, x: -4 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: i * 0.025, duration: 0.18 }}
                         >
-                          <span
-                            aria-hidden="true"
+                          <button
+                            type="button"
+                            onMouseEnter={() => setHighlight(i)}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => pick(s)}
+                            aria-label={`${s.name}, ${s.address}${s.distanceKm != null ? `, ${formatDistance(s.distanceKm)} away` : ""}`}
                             className={
-                              "grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition " +
+                              "group flex w-full items-center gap-3 px-4 py-3 text-left transition " +
                               (active
-                                ? "border-emerald-core/60 bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
-                                : "border-border bg-background/60 text-mist")
+                                ? "bg-gradient-to-r from-emerald-core/15 via-emerald-core/5 to-transparent"
+                                : "hover:bg-white/[0.03]")
                             }
                           >
-                            <MapPin className="h-4 w-4" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-[13px] font-semibold text-pearl">
-                              {s.name}
-                            </p>
-                            <p className="truncate text-[11px] text-mist">{s.address}</p>
-                          </div>
-                          {s.distanceKm != null && (
                             <span
                               aria-hidden="true"
-                              className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-glow"
+                              className={
+                                "grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition " +
+                                (active
+                                  ? "border-emerald-core/60 bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
+                                  : "border-border bg-background/60 text-mist")
+                              }
                             >
-                              <Navigation className="h-3 w-3" />
-                              {formatDistance(s.distanceKm)}
+                              <MapPin className="h-4 w-4" />
                             </span>
-                          )}
-                        </button>
-                      </motion.li>
-                    );
-                  })}
-                </ul>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[13px] font-semibold text-pearl">
+                                {s.name}
+                              </p>
+                              <p className="truncate text-[11px] text-mist">{s.address}</p>
+                            </div>
+                            {s.distanceKm != null && (
+                              <span
+                                aria-hidden="true"
+                                className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-glow"
+                              >
+                                <Navigation className="h-3 w-3" />
+                                {formatDistance(s.distanceKm)}
+                              </span>
+                            )}
+                          </button>
+                        </motion.li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       )}
 
-      <div
-        ref={ref}
-        className={mapClassName}
-      />
+      <div ref={ref} className={mapClassName} />
       {!chromeless && <p className={hintClassName}>Tap on the map to drop a pin.</p>}
     </div>
   );

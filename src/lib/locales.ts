@@ -9,14 +9,34 @@
  * ISO-639-1 lowercase, `country` is ISO-3166-1 alpha-2 uppercase.
  */
 
-export type Lang =
-  | "en" | "ms" | "id" | "ar" | "tr" | "ja" | "zh" | "ta"
-  | "fr" | "de" | "es";
+export type Lang = "en" | "ms" | "id" | "ar" | "tr" | "ja" | "zh" | "ta" | "fr" | "de" | "es";
 
 export type Country =
-  | "MY" | "SG" | "ID" | "BN" | "TH" | "PH" | "VN"
-  | "SA" | "AE" | "EG" | "QA" | "KW" | "BH" | "OM" | "JO" | "MA" | "TR" | "PK"
-  | "GB" | "US" | "FR" | "DE" | "AU" | "CA" | "JP";
+  | "MY"
+  | "SG"
+  | "ID"
+  | "BN"
+  | "TH"
+  | "PH"
+  | "VN"
+  | "SA"
+  | "AE"
+  | "EG"
+  | "QA"
+  | "KW"
+  | "BH"
+  | "OM"
+  | "JO"
+  | "MA"
+  | "TR"
+  | "PK"
+  | "GB"
+  | "US"
+  | "FR"
+  | "DE"
+  | "AU"
+  | "CA"
+  | "JP";
 
 export interface Locale {
   /** BCP-47, e.g. `en-MY`. Used in URL prefix and hreflang. */
@@ -57,102 +77,176 @@ export interface CountryProfile {
 
 export const COUNTRIES: CountryProfile[] = [
   {
-    country: "MY", name: "Malaysia", defaultLang: "en", supportedLangs: ["en", "ms"],
-    currency: "MYR", flag: "🇲🇾",
+    country: "MY",
+    name: "Malaysia",
+    defaultLang: "en",
+    supportedLangs: ["en", "ms"],
+    currency: "MYR",
+    flag: "🇲🇾",
     cities: [
-      "kuala-lumpur", "petaling-jaya", "subang", "shah-alam", "mont-kiara",
-      "cyberjaya", "putrajaya", "johor-bahru", "penang", "ipoh", "kuching",
-      "kota-kinabalu", "malacca",
+      "kuala-lumpur",
+      "petaling-jaya",
+      "subang",
+      "shah-alam",
+      "mont-kiara",
+      "cyberjaya",
+      "putrajaya",
+      "johor-bahru",
+      "penang",
+      "ipoh",
+      "kuching",
+      "kota-kinabalu",
+      "malacca",
     ],
     sports: ["futsal", "badminton", "padel", "pickleball", "football", "basketball", "tennis"],
   },
   {
-    country: "SG", name: "Singapore", defaultLang: "en", supportedLangs: ["en", "zh", "ms", "ta"],
-    currency: "SGD", flag: "🇸🇬",
+    country: "SG",
+    name: "Singapore",
+    defaultLang: "en",
+    supportedLangs: ["en", "zh", "ms", "ta"],
+    currency: "SGD",
+    flag: "🇸🇬",
     cities: ["singapore", "jurong", "tampines", "woodlands", "orchard"],
     sports: ["football", "futsal", "badminton", "padel", "pickleball", "basketball", "tennis"],
   },
   {
-    country: "ID", name: "Indonesia", defaultLang: "id", supportedLangs: ["id", "en"],
-    currency: "IDR", flag: "🇮🇩",
+    country: "ID",
+    name: "Indonesia",
+    defaultLang: "id",
+    supportedLangs: ["id", "en"],
+    currency: "IDR",
+    flag: "🇮🇩",
     cities: ["jakarta", "bandung", "surabaya", "bali", "yogyakarta", "medan"],
     sports: ["futsal", "badminton", "football", "padel", "basketball", "tennis", "pickleball"],
   },
   {
-    country: "AE", name: "United Arab Emirates", defaultLang: "en", supportedLangs: ["en", "ar"],
-    currency: "AED", flag: "🇦🇪",
+    country: "AE",
+    name: "United Arab Emirates",
+    defaultLang: "en",
+    supportedLangs: ["en", "ar"],
+    currency: "AED",
+    flag: "🇦🇪",
     cities: ["dubai", "abu-dhabi", "sharjah", "al-ain"],
     sports: ["padel", "football", "tennis", "basketball", "cricket", "running"],
   },
   {
-    country: "SA", name: "Saudi Arabia", defaultLang: "ar", supportedLangs: ["ar", "en"],
-    currency: "SAR", flag: "🇸🇦",
+    country: "SA",
+    name: "Saudi Arabia",
+    defaultLang: "ar",
+    supportedLangs: ["ar", "en"],
+    currency: "SAR",
+    flag: "🇸🇦",
     cities: ["riyadh", "jeddah", "mecca", "medina", "dammam"],
     sports: ["football", "padel", "basketball", "running", "tennis"],
   },
   {
-    country: "TR", name: "Türkiye", defaultLang: "tr", supportedLangs: ["tr", "en"],
-    currency: "TRY", flag: "🇹🇷",
+    country: "TR",
+    name: "Türkiye",
+    defaultLang: "tr",
+    supportedLangs: ["tr", "en"],
+    currency: "TRY",
+    flag: "🇹🇷",
     cities: ["istanbul", "ankara", "izmir", "antalya", "bursa"],
     sports: ["futbol", "basketbol", "padel", "tenis", "voleybol"],
   },
   {
-    country: "EG", name: "Egypt", defaultLang: "ar", supportedLangs: ["ar", "en"],
-    currency: "EGP", flag: "🇪🇬",
+    country: "EG",
+    name: "Egypt",
+    defaultLang: "ar",
+    supportedLangs: ["ar", "en"],
+    currency: "EGP",
+    flag: "🇪🇬",
     cities: ["cairo", "alexandria", "giza", "sharm-el-sheikh"],
     sports: ["football", "padel", "squash", "tennis", "basketball"],
   },
   {
-    country: "QA", name: "Qatar", defaultLang: "ar", supportedLangs: ["ar", "en"],
-    currency: "QAR", flag: "🇶🇦",
+    country: "QA",
+    name: "Qatar",
+    defaultLang: "ar",
+    supportedLangs: ["ar", "en"],
+    currency: "QAR",
+    flag: "🇶🇦",
     cities: ["doha", "al-rayyan", "al-wakrah"],
     sports: ["football", "padel", "tennis", "running"],
   },
   {
-    country: "KW", name: "Kuwait", defaultLang: "ar", supportedLangs: ["ar", "en"],
-    currency: "KWD", flag: "🇰🇼",
+    country: "KW",
+    name: "Kuwait",
+    defaultLang: "ar",
+    supportedLangs: ["ar", "en"],
+    currency: "KWD",
+    flag: "🇰🇼",
     cities: ["kuwait-city", "hawalli", "salmiya"],
     sports: ["football", "padel", "basketball", "tennis"],
   },
   {
-    country: "GB", name: "United Kingdom", defaultLang: "en", supportedLangs: ["en"],
-    currency: "GBP", flag: "🇬🇧",
+    country: "GB",
+    name: "United Kingdom",
+    defaultLang: "en",
+    supportedLangs: ["en"],
+    currency: "GBP",
+    flag: "🇬🇧",
     cities: ["london", "manchester", "birmingham", "liverpool", "leeds", "glasgow"],
     sports: ["football", "padel", "tennis", "cricket", "rugby", "basketball", "running"],
   },
   {
-    country: "US", name: "United States", defaultLang: "en", supportedLangs: ["en", "es"],
-    currency: "USD", flag: "🇺🇸",
+    country: "US",
+    name: "United States",
+    defaultLang: "en",
+    supportedLangs: ["en", "es"],
+    currency: "USD",
+    flag: "🇺🇸",
     cities: ["new-york", "los-angeles", "chicago", "houston", "miami", "san-francisco", "dallas"],
     sports: ["basketball", "soccer", "padel", "pickleball", "tennis", "running", "football"],
   },
   {
-    country: "JP", name: "Japan", defaultLang: "ja", supportedLangs: ["ja", "en"],
-    currency: "JPY", flag: "🇯🇵",
+    country: "JP",
+    name: "Japan",
+    defaultLang: "ja",
+    supportedLangs: ["ja", "en"],
+    currency: "JPY",
+    flag: "🇯🇵",
     cities: ["tokyo", "osaka", "kyoto", "yokohama", "fukuoka"],
     sports: ["football", "tennis", "basketball", "running", "futsal", "padel"],
   },
   {
-    country: "FR", name: "France", defaultLang: "fr", supportedLangs: ["fr", "en"],
-    currency: "EUR", flag: "🇫🇷",
+    country: "FR",
+    name: "France",
+    defaultLang: "fr",
+    supportedLangs: ["fr", "en"],
+    currency: "EUR",
+    flag: "🇫🇷",
     cities: ["paris", "lyon", "marseille", "toulouse", "bordeaux"],
     sports: ["football", "padel", "tennis", "basketball", "rugby", "running"],
   },
   {
-    country: "DE", name: "Germany", defaultLang: "de", supportedLangs: ["de", "en"],
-    currency: "EUR", flag: "🇩🇪",
+    country: "DE",
+    name: "Germany",
+    defaultLang: "de",
+    supportedLangs: ["de", "en"],
+    currency: "EUR",
+    flag: "🇩🇪",
     cities: ["berlin", "munich", "hamburg", "frankfurt", "cologne"],
     sports: ["football", "padel", "tennis", "basketball", "running"],
   },
   {
-    country: "AU", name: "Australia", defaultLang: "en", supportedLangs: ["en"],
-    currency: "AUD", flag: "🇦🇺",
+    country: "AU",
+    name: "Australia",
+    defaultLang: "en",
+    supportedLangs: ["en"],
+    currency: "AUD",
+    flag: "🇦🇺",
     cities: ["sydney", "melbourne", "brisbane", "perth", "adelaide"],
     sports: ["football", "basketball", "tennis", "padel", "running", "rugby", "cricket"],
   },
   {
-    country: "CA", name: "Canada", defaultLang: "en", supportedLangs: ["en", "fr"],
-    currency: "CAD", flag: "🇨🇦",
+    country: "CA",
+    name: "Canada",
+    defaultLang: "en",
+    supportedLangs: ["en", "fr"],
+    currency: "CAD",
+    flag: "🇨🇦",
     cities: ["toronto", "montreal", "vancouver", "calgary", "ottawa"],
     sports: ["basketball", "soccer", "tennis", "padel", "pickleball", "running"],
   },
@@ -223,9 +317,7 @@ export function negotiateLocale(opts: {
   countryHint?: Country | null;
 }): Locale {
   const langs = opts.navLangs ?? [];
-  const country = opts.countryHint && COUNTRY_BY_CODE[opts.countryHint]
-    ? opts.countryHint
-    : null;
+  const country = opts.countryHint && COUNTRY_BY_CODE[opts.countryHint] ? opts.countryHint : null;
 
   // 1. Try exact navigator match like "en-MY"
   for (const tag of langs) {

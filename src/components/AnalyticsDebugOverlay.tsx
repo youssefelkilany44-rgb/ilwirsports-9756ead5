@@ -34,8 +34,7 @@ export function AnalyticsDebugOverlay() {
 
   useEffect(() => {
     setEnabled(isAnalyticsDebugEnabled());
-    const onToggle = (e: Event) =>
-      setEnabled(Boolean((e as CustomEvent<boolean>).detail));
+    const onToggle = (e: Event) => setEnabled(Boolean((e as CustomEvent<boolean>).detail));
     const onEvent = (e: Event) => {
       const evt = (e as CustomEvent<AnalyticsEvent>).detail;
       // Defer state update so we don't setState during another component's render

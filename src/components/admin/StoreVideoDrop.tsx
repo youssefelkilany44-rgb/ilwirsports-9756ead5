@@ -44,7 +44,10 @@ export function StoreVideoDrop({
   onUploaded,
   label = "Drop MP4/WEBM (≤50MB) or click to upload",
 }: {
-  getSignedUrl: (ext: string, opts?: { contentType?: string; size?: number }) => Promise<SignedUpload>;
+  getSignedUrl: (
+    ext: string,
+    opts?: { contentType?: string; size?: number },
+  ) => Promise<SignedUpload>;
   onUploaded: (asset: { publicUrl: string; name: string; file: File }) => void | Promise<void>;
   label?: string;
 }) {
@@ -79,7 +82,7 @@ export function StoreVideoDrop({
       abortRef.current = ac;
       try {
         const ext =
-          ((file.name.split(".").pop() || "mp4").toLowerCase().match(/^[a-z0-9]{2,5}$/)?.[0]) ||
+          (file.name.split(".").pop() || "mp4").toLowerCase().match(/^[a-z0-9]{2,5}$/)?.[0] ||
           "mp4";
         const { signedUrl, publicUrl } = await getSignedUrl(ext, {
           contentType: file.type || "video/mp4",
@@ -136,16 +139,17 @@ export function StoreVideoDrop({
             <Loader2 className="h-5 w-5 animate-spin text-emerald-300" />
             <span className="mt-1 text-[10px]">{pct}%</span>
             <div className="mt-1 h-1 w-32 overflow-hidden rounded-full bg-emerald-950">
-              <div className="h-full bg-emerald-400 transition-[width]" style={{ width: `${pct}%` }} />
+              <div
+                className="h-full bg-emerald-400 transition-[width]"
+                style={{ width: `${pct}%` }}
+              />
             </div>
           </>
         ) : (
           <>
             <VideoIcon className="h-5 w-5" />
             <span className="mt-2 text-center">{label}</span>
-            {error && (
-              <span className="mt-1 text-center text-[11px] text-rose-200">{error}</span>
-            )}
+            {error && <span className="mt-1 text-center text-[11px] text-rose-200">{error}</span>}
           </>
         )}
         <input

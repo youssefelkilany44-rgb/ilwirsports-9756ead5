@@ -9,7 +9,9 @@ export default defineTool({
     "Insert a new timestamped AI draft snapshot for a product. Older snapshots beyond 20 per product are pruned. Admin only.",
   inputSchema: {
     product_id: z.string().uuid(),
-    snapshot: z.record(z.any()).describe("Draft JSON payload (title, description, faq, pillars, etc.)."),
+    snapshot: z
+      .record(z.any())
+      .describe("Draft JSON payload (title, description, faq, pillars, etc.)."),
     note: z.string().max(200).optional(),
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
@@ -38,7 +40,10 @@ export default defineTool({
       await supabaseAdmin
         .from("product_ai_drafts")
         .delete()
-        .in("id", extra.map((r: any) => r.id));
+        .in(
+          "id",
+          extra.map((r: any) => r.id),
+        );
     }
     return jsonResult(data, "draft");
   },

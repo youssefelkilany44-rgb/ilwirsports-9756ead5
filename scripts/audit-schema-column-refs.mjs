@@ -44,7 +44,11 @@ function parseTypes() {
   for (const line of lines) {
     if (!inPublic && /^\s*public:\s*\{/.test(line)) inPublic = true;
     if (!inPublic) continue;
-    if (!inTables && /^\s*Tables:\s*\{/.test(line)) { inTables = true; depth = 0; continue; }
+    if (!inTables && /^\s*Tables:\s*\{/.test(line)) {
+      inTables = true;
+      depth = 0;
+      continue;
+    }
     if (!inTables) continue;
 
     // Table name declaration:  "  tablename: {"
@@ -55,7 +59,11 @@ function parseTypes() {
       continue;
     }
 
-    if (currentTable && /^ {8}Row:\s*\{\s*$/.test(line)) { inRow = true; rowDepth = 1; continue; }
+    if (currentTable && /^ {8}Row:\s*\{\s*$/.test(line)) {
+      inRow = true;
+      rowDepth = 1;
+      continue;
+    }
     if (inRow) {
       if (/\{\s*$/.test(line)) rowDepth++;
       const closes = (line.match(/\}/g) || []).length;
@@ -86,7 +94,8 @@ function walk(dir, acc = []) {
 
 // ---------- 3. Scan a file for from("tbl") chains ----------
 const FROM_RE = /\.from\(\s*["'`]([a-z_][a-z0-9_]*)["'`]\s*\)/g;
-const FILTER_RE = /\.(eq|neq|gt|gte|lt|lte|like|ilike|is|in|contains|containedBy|match|filter|order|not)\(\s*["'`]([a-z_][a-z0-9_]*)["'`]/g;
+const FILTER_RE =
+  /\.(eq|neq|gt|gte|lt|lte|like|ilike|is|in|contains|containedBy|match|filter|order|not)\(\s*["'`]([a-z_][a-z0-9_]*)["'`]/g;
 const SELECT_RE = /\.select\(\s*["'`]([^"'`]*?)["'`]/g;
 
 function parseSelectCols(s) {
@@ -95,11 +104,19 @@ function parseSelectCols(s) {
   let depth = 0;
   let buf = "";
   for (const ch of s) {
-    if (ch === "(") { depth++; continue; }
-    if (ch === ")") { depth--; continue; }
+    if (ch === "(") {
+      depth++;
+      continue;
+    }
+    if (ch === ")") {
+      depth--;
+      continue;
+    }
     if (depth > 0) continue;
-    if (ch === ",") { if (buf.trim()) cols.push(buf.trim()); buf = ""; }
-    else buf += ch;
+    if (ch === ",") {
+      if (buf.trim()) cols.push(buf.trim());
+      buf = "";
+    } else buf += ch;
   }
   if (buf.trim()) cols.push(buf.trim());
   return cols
@@ -155,7 +172,8 @@ function scanMigrationsForGrants() {
     for (const f of readdirSync(dir)) {
       if (!f.endsWith(".sql")) continue;
       const sql = readFileSync(join(dir, f), "utf8");
-      const re = /GRANT\s+[^;]*?SELECT[^;]*?ON\s+(?:TABLE\s+)?public\.([a-z_][a-z0-9_]*)[^;]*?TO\s+([^;]+);/gi;
+      const re =
+        /GRANT\s+[^;]*?SELECT[^;]*?ON\s+(?:TABLE\s+)?public\.([a-z_][a-z0-9_]*)[^;]*?TO\s+([^;]+);/gi;
       for (const m of sql.matchAll(re)) {
         const tbl = m[1].toLowerCase();
         const roles = m[2].toLowerCase();
@@ -198,11 +216,17 @@ if (allFindings.length === 0) {
 
 // Grant coverage
 const grants = scanMigrationsForGrants();
-const missingAuth = [...allReferenced].filter((t) => tables.has(t) && !grants.authenticated.has(t)).sort();
-console.log(`\n=== TABLES REFERENCED IN CODE WITHOUT 'GRANT ... TO authenticated' IN MIGRATIONS (${missingAuth.length}) ===`);
+const missingAuth = [...allReferenced]
+  .filter((t) => tables.has(t) && !grants.authenticated.has(t))
+  .sort();
+console.log(
+  `\n=== TABLES REFERENCED IN CODE WITHOUT 'GRANT ... TO authenticated' IN MIGRATIONS (${missingAuth.length}) ===`,
+);
 console.log("  (informational only — run 'npm run audit:db-access' for DB-side truth)");
 for (const t of missingAuth) console.log(`    ${t}`);
 
-console.log(`\nSummary: ${allFindings.length} phantom col ref(s), ${allReferenced.size} tables referenced, ${missingAuth.length} without migration-declared authenticated grant.`);
+console.log(
+  `\nSummary: ${allFindings.length} phantom col ref(s), ${allReferenced.size} tables referenced, ${missingAuth.length} without migration-declared authenticated grant.`,
+);
 
 if (failOnFindings && allFindings.length > 0) process.exit(1);

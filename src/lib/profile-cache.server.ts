@@ -65,7 +65,6 @@ function logStatsThrottled() {
   // doesn't flood server logs. ~every 500 lookups.
   const total = stats.hits + stats.misses;
   if (total > 0 && total % 500 === 0) {
-    // eslint-disable-next-line no-console
     console.log("[profile-cache]", { size: cache.size, ...stats });
   }
 }
@@ -74,9 +73,7 @@ export async function fetchProfilesByIds(
   supabase: any,
   userIds: Array<string | null | undefined>,
 ): Promise<Map<string, Profile | null>> {
-  const ids = Array.from(
-    new Set(userIds.filter((x): x is string => typeof x === "string" && !!x)),
-  );
+  const ids = Array.from(new Set(userIds.filter((x): x is string => typeof x === "string" && !!x)));
   const out = new Map<string, Profile | null>();
   const missing: string[] = [];
 
@@ -102,9 +99,7 @@ export async function fetchProfilesByIds(
       .select("id, display_name, username, avatar_url, display_tier, is_verified")
       .in("id", missing);
     if (error) throw error;
-    const byId = new Map<string, Profile>(
-      (data ?? []).map((p: Profile) => [p.id, p]),
-    );
+    const byId = new Map<string, Profile>((data ?? []).map((p: Profile) => [p.id, p]));
     for (const id of missing) {
       const p = byId.get(id) ?? null;
       setWithCap(id, p);
@@ -119,19 +114,16 @@ export async function fetchProfilesByIds(
 /** Score 2 = name + avatar, 1 = name only, 0 = empty/missing. */
 export function profileCompletenessScore(p: Profile | null | undefined): number {
   if (!p) return 0;
-  const hasName = !!(p.display_name && p.display_name.trim()) ||
-                  !!(p.username && p.username.trim());
+  const hasName =
+    !!(p.display_name && p.display_name.trim()) || !!(p.username && p.username.trim());
   const hasAvatar = !!(p.avatar_url && p.avatar_url.trim());
   return (hasName ? 1 : 0) + (hasAvatar ? 1 : 0);
 }
 
 /** Sort copy of `rows` so entries with complete profiles come first. */
-export function sortByProfileCompleteness<T extends { profiles?: Profile | null }>(
-  rows: T[],
-): T[] {
+export function sortByProfileCompleteness<T extends { profiles?: Profile | null }>(rows: T[]): T[] {
   return [...rows].sort(
-    (a, b) =>
-      profileCompletenessScore(b.profiles) - profileCompletenessScore(a.profiles),
+    (a, b) => profileCompletenessScore(b.profiles) - profileCompletenessScore(a.profiles),
   );
 }
 
@@ -141,9 +133,7 @@ export function sortByProfileCompleteness<T extends { profiles?: Profile | null 
  * whenever a user mutates their profile (display_name / avatar_url / username)
  * so payments and participant lists never show stale names or avatars.
  */
-export function invalidateProfileCache(
-  userIds: Array<string | null | undefined>,
-): number {
+export function invalidateProfileCache(userIds: Array<string | null | undefined>): number {
   let removed = 0;
   for (const id of userIds) {
     if (typeof id === "string" && id && cache.delete(id)) removed++;

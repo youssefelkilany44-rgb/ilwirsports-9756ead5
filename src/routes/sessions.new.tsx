@@ -1,4 +1,11 @@
-import { createFileRoute, redirect, useNavigate, useRouter, Link, Outlet } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  redirect,
+  useNavigate,
+  useRouter,
+  Link,
+  Outlet,
+} from "@tanstack/react-router";
 import { ALLOWED_SPORTS, SPORT_META, getSportMeta } from "@/lib/allowed-sports";
 import { useApp } from "@/lib/store";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -213,7 +220,6 @@ function NewSessionPage() {
     if (form.sport_id) prefetch(form.sport_id);
   }, [qc, searchVenues, form.sport_id, geoLat, geoLng, region.country, region.city]);
 
-
   // Restore draft on mount
   useEffect(() => {
     if (typeof window === "undefined" || hydratedRef.current) return;
@@ -240,10 +246,7 @@ function NewSessionPage() {
         const meaningful =
           form.title || form.sport_id || form.start_at || form.lat || form.venue_address;
         if (!meaningful) return;
-        window.localStorage.setItem(
-          DRAFT_KEY,
-          JSON.stringify({ form, step, savedAt: Date.now() }),
-        );
+        window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, step, savedAt: Date.now() }));
       } catch {}
     }, 350);
     return () => window.clearTimeout(t);
@@ -262,7 +265,6 @@ function NewSessionPage() {
     setStep(0);
     toast.success("Draft cleared");
   };
-
 
   const { data: sports } = useQuery({
     queryKey: ["sports"],
@@ -314,9 +316,7 @@ function NewSessionPage() {
       const current = f.sport_settings ?? {};
       const sanitized = sanitizeSportSettings(sportMeta.name, current);
       next.sport_settings =
-        Object.keys(sanitized).length === 0
-          ? getDefaultSportSettings(sportMeta.name)
-          : sanitized;
+        Object.keys(sanitized).length === 0 ? getDefaultSportSettings(sportMeta.name) : sanitized;
       return next;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -364,16 +364,9 @@ function NewSessionPage() {
   function canAdvance(s: number) {
     // 0 Basics: title + sport + start + venue picked
     if (s === 0)
-      return (
-        !!form.title &&
-        !!form.sport_id &&
-        !!form.start_at &&
-        !!form.lat &&
-        !!form.lng
-      );
+      return !!form.title && !!form.sport_id && !!form.start_at && !!form.lat && !!form.lng;
     // 1 Format: capacity valid, play format (if required), min games valid
-    if (s === 1)
-      return form.capacity >= 2 && minGamesValid() && playFormatValid();
+    if (s === 1) return form.capacity >= 2 && minGamesValid() && playFormatValid();
     // 2 Sport settings: schema-level validation
     if (s === 2) return isSportSettingsValid(form.sport_name, form.sport_settings);
     // 3 Community & Access: all optional / have defaults
@@ -386,9 +379,7 @@ function NewSessionPage() {
     if (!canAdvance(1)) return toast.error("Set capacity and play format");
     if (!minGamesValid()) return toast.error("Min games per team must be between 1 and 50");
     if (!playFormatValid())
-      return toast.error(
-        `Pick a play format for your ${form.sport_name} session`,
-      );
+      return toast.error(`Pick a play format for your ${form.sport_name} session`);
     const settingsErrors = validateSportSettings(form.sport_name, form.sport_settings);
     if (Object.keys(settingsErrors).length) {
       return toast.error(Object.values(settingsErrors)[0]!);
@@ -497,7 +488,9 @@ function NewSessionPage() {
           if (cur?.items) {
             qc.setQueryData(q.queryKey, {
               ...cur,
-              items: cur.items.map((x: any) => (x.id === tempId ? { ...row, sports: optimisticRow.sports } : x)),
+              items: cur.items.map((x: any) =>
+                x.id === tempId ? { ...row, sports: optimisticRow.sports } : x,
+              ),
             });
           } else if (cur?.pages) {
             qc.setQueryData(q.queryKey, {
@@ -567,9 +560,12 @@ function NewSessionPage() {
     // Move keyboard focus to the new step's heading so screen readers
     // announce the change and tab order restarts at the top of the step.
     // `preventScroll` keeps the sticky header in place.
-    const id = window.setTimeout(() => {
-      stepHeadingRef.current?.focus({ preventScroll: true });
-    }, reduced ? 0 : 220);
+    const id = window.setTimeout(
+      () => {
+        stepHeadingRef.current?.focus({ preventScroll: true });
+      },
+      reduced ? 0 : 220,
+    );
     return () => window.clearTimeout(id);
   }, [step, reduced]);
 
@@ -579,7 +575,6 @@ function NewSessionPage() {
       router.preloadRoute({ to: "/sessions" }).catch(() => {});
     }
   }, [step, router]);
-
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-background pb-[calc(env(safe-area-inset-bottom)+var(--bottom-nav-h)+7.5rem)]">
@@ -602,7 +597,8 @@ function NewSessionPage() {
         icon={Flame}
         autoCloseMs={1700}
         onDone={() =>
-          completion && navigate({ to: "/sessions/$sessionId", params: { sessionId: completion.id } })
+          completion &&
+          navigate({ to: "/sessions/$sessionId", params: { sessionId: completion.id } })
         }
       />
 
@@ -634,10 +630,7 @@ function NewSessionPage() {
         )}
       </header>
 
-      <nav
-        aria-label="Session creation progress"
-        className="mx-5 mt-4"
-      >
+      <nav aria-label="Session creation progress" className="mx-5 mt-4">
         <ol className="relative flex items-start justify-between gap-1">
           {STEPS.map((label, i) => {
             const Icon = STEP_ICONS[i];
@@ -673,12 +666,10 @@ function NewSessionPage() {
                     "relative z-10 grid h-8 w-8 place-items-center rounded-full border text-[11px] font-bold transition-all duration-300",
                     isComplete &&
                       "border-emerald-core/60 bg-emerald-core/20 text-emerald-glow shadow-[0_0_14px_-4px_rgba(16,185,129,0.55)]",
-                    isInvalidPast &&
-                      "border-amber-400/60 bg-amber-400/15 text-amber-300",
+                    isInvalidPast && "border-amber-400/60 bg-amber-400/15 text-amber-300",
                     isCurrent &&
                       "border-emerald-glow bg-background text-emerald-glow shadow-[0_0_0_3px_rgba(16,185,129,0.18),0_0_18px_-4px_rgba(16,185,129,0.65)] scale-110",
-                    isUpcoming &&
-                      "border-border/70 bg-card/60 text-mist/70",
+                    isUpcoming && "border-border/70 bg-card/60 text-mist/70",
                   )}
                   aria-label={`${label} — ${
                     isComplete
@@ -764,7 +755,12 @@ function NewSessionPage() {
             />
             <div className="relative space-y-5">
               {step === 0 && (
-                <BasicsStep form={form} update={update} sports={sports ?? []} sportMeta={sportMeta} />
+                <BasicsStep
+                  form={form}
+                  update={update}
+                  sports={sports ?? []}
+                  sportMeta={sportMeta}
+                />
               )}
               {step === 1 && <FormatStep form={form} update={update} sportMeta={sportMeta} />}
               {step === 2 && <SportStep form={form} update={update} />}
@@ -839,7 +835,9 @@ function BasicsStep({
         <input
           value={form.title}
           onChange={(e) => update({ title: e.target.value })}
-          placeholder={sportMeta ? `e.g. ${sportMeta.titleSeeds[0]}` : "Sunday Futsal — Brotherhood"}
+          placeholder={
+            sportMeta ? `e.g. ${sportMeta.titleSeeds[0]}` : "Sunday Futsal — Brotherhood"
+          }
           className="premium-input"
           aria-label="Session title"
         />
@@ -900,7 +898,6 @@ function BasicsStep({
       </Field>
 
       <Field label="Sport" hint="Pick the vibe — settings auto-tune">
-
         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
           {sports.map((s) => {
             const meta = SPORT_META[s.name];
@@ -1001,9 +998,7 @@ function BasicsStep({
 
       {/* Venue picker lives inside Basics so a session is anchored to a place from step 1 */}
       <div className="pt-1">
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-          Venue
-        </p>
+        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">Venue</p>
         <VenueStep form={form} update={update} sports={sports} />
       </div>
     </div>
@@ -1021,7 +1016,8 @@ function VenueStep({
   sports: { id: string; name: string; slug?: string | null }[];
 }) {
   const sportRow = sports.find((s) => s.id === form.sport_id) ?? null;
-  const sportSlug = (sportRow?.slug ?? sportRow?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "-")) ?? null;
+  const sportSlug =
+    sportRow?.slug ?? sportRow?.name?.toLowerCase().replace(/[^a-z0-9]+/g, "-") ?? null;
   const sportLabel = sportRow?.name ?? form.sport_name ?? null;
   const sportEmoji = getSportMeta(sportLabel)?.emoji ?? null;
   const barakah = useApp((s) => s.barakah);
@@ -1112,7 +1108,10 @@ function FormatStep({
 
   return (
     <div className="space-y-5">
-      <Field label="Capacity" hint={sportMeta ? `Recommended: ${sportMeta.recommendedCapacity}` : undefined}>
+      <Field
+        label="Capacity"
+        hint={sportMeta ? `Recommended: ${sportMeta.recommendedCapacity}` : undefined}
+      >
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
           <button
             type="button"
@@ -1144,7 +1143,10 @@ function FormatStep({
         </div>
         {(tooFew || tooMany) && (
           <p className="mt-1.5 text-[11px] text-amber-300/80">
-            ⚠ {tooFew ? `Most ${sportMeta!.name} sessions need ${min}+ players.` : `That's a lot for ${sportMeta!.name} — capped recommendations are ${max}.`}
+            ⚠{" "}
+            {tooFew
+              ? `Most ${sportMeta!.name} sessions need ${min}+ players.`
+              : `That's a lot for ${sportMeta!.name} — capped recommendations are ${max}.`}
           </p>
         )}
       </Field>
@@ -1191,9 +1193,7 @@ function FormatStep({
             <Pill
               key={t.v}
               active={form.game_template === t.v}
-              onClick={() =>
-                update({ game_template: form.game_template === t.v ? null : t.v })
-              }
+              onClick={() => update({ game_template: form.game_template === t.v ? null : t.v })}
             >
               {t.l}
             </Pill>
@@ -1201,59 +1201,61 @@ function FormatStep({
         </div>
       </Field>
 
-      {form.game_template && (() => {
-        const n = Number(form.min_games_per_team);
-        const invalid =
-          form.min_games_per_team == null ||
-          !Number.isInteger(n) ||
-          n < 1 ||
-          n > 50;
-        return (
-          <Field
-            label="Min games per team"
-            hint="Each team is scheduled toward this minimum game target. Allowed: 1–50."
-            error={invalid ? "Min games per team must be a whole number between 1 and 50." : null}
-          >
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
-              <button
-                type="button"
-                onClick={() =>
-                  update({ min_games_per_team: Math.max(1, (Number(form.min_games_per_team) || 2) - 1) })
-                }
-                className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
-              >
-                <Minus className="h-4 w-4" />
-              </button>
-              <input
-                type="number"
-                min={1}
-                max={50}
-                step={1}
-                inputMode="numeric"
-                value={form.min_games_per_team ?? ""}
-                placeholder="2"
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (v === "") return update({ min_games_per_team: null });
-                  const parsed = parseInt(v, 10);
-                  if (Number.isNaN(parsed)) return;
-                  update({ min_games_per_team: Math.max(1, Math.min(50, parsed)) });
-                }}
-                className="w-20 bg-transparent text-center font-display text-2xl font-bold text-pearl outline-none"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  update({ min_games_per_team: Math.min(50, (Number(form.min_games_per_team) || 1) + 1) })
-                }
-                className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
-          </Field>
-        );
-      })()}
+      {form.game_template &&
+        (() => {
+          const n = Number(form.min_games_per_team);
+          const invalid =
+            form.min_games_per_team == null || !Number.isInteger(n) || n < 1 || n > 50;
+          return (
+            <Field
+              label="Min games per team"
+              hint="Each team is scheduled toward this minimum game target. Allowed: 1–50."
+              error={invalid ? "Min games per team must be a whole number between 1 and 50." : null}
+            >
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    update({
+                      min_games_per_team: Math.max(1, (Number(form.min_games_per_team) || 2) - 1),
+                    })
+                  }
+                  className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  step={1}
+                  inputMode="numeric"
+                  value={form.min_games_per_team ?? ""}
+                  placeholder="2"
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === "") return update({ min_games_per_team: null });
+                    const parsed = parseInt(v, 10);
+                    if (Number.isNaN(parsed)) return;
+                    update({ min_games_per_team: Math.max(1, Math.min(50, parsed)) });
+                  }}
+                  className="w-20 bg-transparent text-center font-display text-2xl font-bold text-pearl outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    update({
+                      min_games_per_team: Math.min(50, (Number(form.min_games_per_team) || 1) + 1),
+                    })
+                  }
+                  className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-background text-pearl transition active:scale-90"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+            </Field>
+          );
+        })()}
 
       <Field
         label="Player setup"
@@ -1277,13 +1279,7 @@ function FormatStep({
 }
 
 /* ───────────────────────── Step 3 — Sport-specific settings ─────────── */
-function SportStep({
-  form,
-  update,
-}: {
-  form: any;
-  update: (p: any) => void;
-}) {
+function SportStep({ form, update }: { form: any; update: (p: any) => void }) {
   if (!form.sport_name) {
     return (
       <div className="rounded-2xl border border-dashed border-border bg-card/40 p-6 text-center text-[12px] text-mist">
@@ -1299,21 +1295,15 @@ function SportStep({
         onChange={(next) => update({ sport_settings: next })}
       />
       <p className="px-1 text-[11px] leading-relaxed text-mist">
-        These choices shape your session's character — surface, intensity, extras and
-        sport-specific touches. Universal access &amp; payment settings live in the next step.
+        These choices shape your session's character — surface, intensity, extras and sport-specific
+        touches. Universal access &amp; payment settings live in the next step.
       </p>
     </div>
   );
 }
 
 /* ───────────────────────── Step 4 — Community &amp; Access ──────────── */
-function CommunityStep({
-  form,
-  update,
-}: {
-  form: any;
-  update: (p: any) => void;
-}) {
+function CommunityStep({ form, update }: { form: any; update: (p: any) => void }) {
   return (
     <div className="space-y-5">
       <Field
@@ -1377,7 +1367,9 @@ function CommunityStep({
                 className="premium-input min-w-[5rem]"
               >
                 {CURRENCIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
                 ))}
               </select>
             </div>
@@ -1408,9 +1400,7 @@ function CommunityStep({
             );
           })}
         </div>
-        <p className="mt-1.5 text-[11px] text-mist">
-          Controls who can discover this session.
-        </p>
+        <p className="mt-1.5 text-[11px] text-mist">Controls who can discover this session.</p>
       </Field>
 
       <Field label="Access">
@@ -1455,7 +1445,6 @@ function CommunityStep({
           })()}
         </p>
       </Field>
-
 
       <Field label="Skill level">
         <div className="flex flex-wrap gap-1.5">
@@ -1563,9 +1552,8 @@ function ReviewStep({
       }
     };
     refresh();
-    const cleanup = createSafeChannel(
-      `wizard-slots:${liveSessionId}`,
-      (ch) => ch.on(
+    const cleanup = createSafeChannel(`wizard-slots:${liveSessionId}`, (ch) =>
+      ch.on(
         "postgres_changes",
         {
           event: "*",
@@ -1627,7 +1615,10 @@ function ReviewStep({
           <Stat k="Visibility" v={form.visibility} />
           <Stat k="Gender" v={form.gender} />
           <Stat k="Skill" v={form.min_skill ?? "Any"} />
-          <Stat k="Recurrence" v={RECURRENCE.find((r) => r.v === form.recurrence_rule)?.l ?? "One-off"} />
+          <Stat
+            k="Recurrence"
+            v={RECURRENCE.find((r) => r.v === form.recurrence_rule)?.l ?? "One-off"}
+          />
         </div>
       </PremiumCard>
 
@@ -1666,8 +1657,8 @@ function ReviewStep({
           {countUnavailable
             ? "Live slots temporarily unavailable. Your session is still published."
             : liveSessionId
-            ? `${joinedCount} player${joinedCount === 1 ? "" : "s"} in. Updates instantly as players tap join.`
-            : `You're in as host — ${remaining} spots will open the moment you publish.`}
+              ? `${joinedCount} player${joinedCount === 1 ? "" : "s"} in. Updates instantly as players tap join.`
+              : `You're in as host — ${remaining} spots will open the moment you publish.`}
         </p>
       </PremiumCard>
 
@@ -1929,81 +1920,79 @@ function PaymentQrUploader({
 }
 
 /* ─── Rich QR rejection explainer ─── */
-const ERROR_META: Record<
-  QrErrorCode,
-  { icon: React.ElementType; title: string; tips: string[] }
-> = {
-  image_too_small: {
-    icon: ImageOff,
-    title: "Image too small",
-    tips: [
-      "Upload the original screenshot straight from your banking app.",
-      "Don't crop or compress the image before uploading.",
-    ],
-  },
-  image_flat: {
-    icon: ImageOff,
-    title: "Image looks blank",
-    tips: [
-      "Make sure you're uploading the actual QR screenshot, not a blank or solid-color image.",
-      "Check that the QR is fully visible with sharp black-and-white contrast.",
-    ],
-  },
-  no_qr_detected: {
-    icon: ScanLine,
-    title: "No QR detected",
-    tips: [
-      "Ensure the QR fills most of the frame — don't crop out the corner squares.",
-      "Take the photo in good light with no glare or blur.",
-      "Use the original screenshot from your banking app's receive screen.",
-    ],
-  },
-  unstable_decode: {
-    icon: AlertTriangle,
-    title: "Unstable QR decode",
-    tips: [
-      "The QR didn't read consistently — the image may be edited or composited.",
-      "Upload the original unedited screenshot from your banking app.",
-      "Avoid photos of screens; use a direct screenshot instead.",
-    ],
-  },
-  payload_too_short: {
-    icon: Type,
-    title: "QR data too short",
-    tips: [
-      "The QR decoded but contained too little data to be a real payment QR.",
-      "Make sure the entire QR is visible — partial crops won't work.",
-      "Use the full-size QR from your banking app's receive-money screen.",
-    ],
-  },
-  payload_suspicious: {
-    icon: AlertTriangle,
-    title: "Suspicious QR content",
-    tips: [
-      "This QR looks like a test, fake, or non-payment QR.",
-      "Only upload the real payment QR from your banking app or e-wallet.",
-      "Don't use QR generators or screenshots from the web.",
-    ],
-  },
-  non_payment_payload: {
-    icon: AlertTriangle,
-    title: "Not a payment QR",
-    tips: [
-      "This QR doesn't point to a recognised payment destination.",
-      "Use the QR from your banking app's 'Receive' or 'DuitNow' screen.",
-      "Maybank, CIMB, TnG, Boost, and other Malaysian apps are all accepted.",
-    ],
-  },
-  decode_failed: {
-    icon: ImageOff,
-    title: "Could not read image",
-    tips: [
-      "HEIC files aren't supported — re-save the QR as PNG or JPG.",
-      "Try uploading the original screenshot again.",
-      "If it keeps failing, take a fresh screenshot from your banking app.",
-    ],
-  },
-};
+const ERROR_META: Record<QrErrorCode, { icon: React.ElementType; title: string; tips: string[] }> =
+  {
+    image_too_small: {
+      icon: ImageOff,
+      title: "Image too small",
+      tips: [
+        "Upload the original screenshot straight from your banking app.",
+        "Don't crop or compress the image before uploading.",
+      ],
+    },
+    image_flat: {
+      icon: ImageOff,
+      title: "Image looks blank",
+      tips: [
+        "Make sure you're uploading the actual QR screenshot, not a blank or solid-color image.",
+        "Check that the QR is fully visible with sharp black-and-white contrast.",
+      ],
+    },
+    no_qr_detected: {
+      icon: ScanLine,
+      title: "No QR detected",
+      tips: [
+        "Ensure the QR fills most of the frame — don't crop out the corner squares.",
+        "Take the photo in good light with no glare or blur.",
+        "Use the original screenshot from your banking app's receive screen.",
+      ],
+    },
+    unstable_decode: {
+      icon: AlertTriangle,
+      title: "Unstable QR decode",
+      tips: [
+        "The QR didn't read consistently — the image may be edited or composited.",
+        "Upload the original unedited screenshot from your banking app.",
+        "Avoid photos of screens; use a direct screenshot instead.",
+      ],
+    },
+    payload_too_short: {
+      icon: Type,
+      title: "QR data too short",
+      tips: [
+        "The QR decoded but contained too little data to be a real payment QR.",
+        "Make sure the entire QR is visible — partial crops won't work.",
+        "Use the full-size QR from your banking app's receive-money screen.",
+      ],
+    },
+    payload_suspicious: {
+      icon: AlertTriangle,
+      title: "Suspicious QR content",
+      tips: [
+        "This QR looks like a test, fake, or non-payment QR.",
+        "Only upload the real payment QR from your banking app or e-wallet.",
+        "Don't use QR generators or screenshots from the web.",
+      ],
+    },
+    non_payment_payload: {
+      icon: AlertTriangle,
+      title: "Not a payment QR",
+      tips: [
+        "This QR doesn't point to a recognised payment destination.",
+        "Use the QR from your banking app's 'Receive' or 'DuitNow' screen.",
+        "Maybank, CIMB, TnG, Boost, and other Malaysian apps are all accepted.",
+      ],
+    },
+    decode_failed: {
+      icon: ImageOff,
+      title: "Could not read image",
+      tips: [
+        "HEIC files aren't supported — re-save the QR as PNG or JPG.",
+        "Try uploading the original screenshot again.",
+        "If it keeps failing, take a fresh screenshot from your banking app.",
+      ],
+    },
+  };
 
 function QrRejectionCard({
   error,
@@ -2052,4 +2041,3 @@ function QrRejectionCard({
     </motion.div>
   );
 }
-

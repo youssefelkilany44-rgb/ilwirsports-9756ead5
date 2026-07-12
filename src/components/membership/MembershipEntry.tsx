@@ -252,9 +252,7 @@ export function MembershipInlineBanner({
           <Crown className="h-4 w-4 text-onyx" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.3em] text-gold">
-            {eyebrow}
-          </p>
+          <p className="text-[9px] font-semibold uppercase tracking-[0.3em] text-gold">{eyebrow}</p>
           <p className="truncate font-display text-sm font-bold text-pearl">{title}</p>
           <p className="truncate text-[11px] text-mist">{subtitle}</p>
         </div>

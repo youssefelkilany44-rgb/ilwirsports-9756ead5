@@ -45,8 +45,6 @@ function replayDeferredDeepLinkOnAuth(): void {
   window.location.assign(intent.href);
 }
 
-
-
 const SNAPSHOT_KEY = "ilwir.auth.snapshot.v1";
 const BOOT_TIMEOUT_MS = 900;
 
@@ -103,8 +101,7 @@ function writeSnapshot(user: User | null) {
       userId: user.id,
       email: user.email ?? null,
       emailConfirmedAt: user.email_confirmed_at ?? null,
-      displayName:
-        (user.user_metadata?.display_name as string | undefined) ?? null,
+      displayName: (user.user_metadata?.display_name as string | undefined) ?? null,
       savedAt: Date.now(),
     };
     s.setItem(SNAPSHOT_KEY, JSON.stringify(snap));
@@ -182,7 +179,7 @@ function startBoot(): Promise<void> {
             reportClientError({
               source: "auth-boot",
               message: err instanceof Error ? err.message : String(err),
-              stack: err instanceof Error ? err.stack ?? null : null,
+              stack: err instanceof Error ? (err.stack ?? null) : null,
             }),
           )
           .catch(() => {});
@@ -246,7 +243,6 @@ function startBoot(): Promise<void> {
       // Any auth event also implies "we know the answer now".
       if (!state.ready) finish();
     });
-
   });
 
   return readyPromise;

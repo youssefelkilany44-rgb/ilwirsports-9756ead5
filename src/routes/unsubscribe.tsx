@@ -11,10 +11,7 @@ import { Loader2, MailMinus, CheckCircle2, AlertTriangle } from "lucide-react";
 
 export const Route = createFileRoute("/unsubscribe")({
   head: () => ({
-    meta: [
-      { title: "Unsubscribe — ILWIR" },
-      { name: "robots", content: "noindex,nofollow" },
-    ],
+    meta: [{ title: "Unsubscribe — ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   component: UnsubscribePage,
 });
@@ -31,9 +28,7 @@ type Phase =
 function UnsubscribePage() {
   const [phase, setPhase] = useState<Phase>({ state: "loading" });
   const token =
-    typeof window !== "undefined"
-      ? new URLSearchParams(window.location.search).get("token")
-      : null;
+    typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("token") : null;
 
   useEffect(() => {
     if (!token) {
@@ -107,9 +102,7 @@ function UnsubscribePage() {
           <h1 className="text-center font-serif text-[26px] leading-tight tracking-tight text-white">
             {title(phase)}
           </h1>
-          <p className="mt-3 text-center text-sm leading-relaxed text-[#94b3a8]">
-            {body(phase)}
-          </p>
+          <p className="mt-3 text-center text-sm leading-relaxed text-[#94b3a8]">{body(phase)}</p>
 
           {phase.state === "ready" && (
             <button

@@ -5,7 +5,8 @@ import { supabaseForUser, errorResult, jsonResult } from "./_admin";
 export default defineTool({
   name: "get_my_qr_check_in_status",
   title: "Ask ILWIR: my QR check-in status",
-  description: "Show my QR check-in status for a session and the next step if I haven't checked in yet.",
+  description:
+    "Show my QR check-in status for a session and the next step if I haven't checked in yet.",
   inputSchema: { session_id: z.string().uuid() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ session_id }, ctx) => {
@@ -13,8 +14,17 @@ export default defineTool({
     const sb = supabaseForUser(ctx);
     const userId = ctx.getUserId() ?? "";
     const [{ data: s }, { data: p }] = await Promise.all([
-      sb.from("sessions").select("id, title, start_at, venue_name, city, lat, lng").eq("id", session_id).maybeSingle(),
-      sb.from("session_participants").select("status, attended_at, joined_at").eq("session_id", session_id).eq("user_id", userId).maybeSingle(),
+      sb
+        .from("sessions")
+        .select("id, title, start_at, venue_name, city, lat, lng")
+        .eq("id", session_id)
+        .maybeSingle(),
+      sb
+        .from("session_participants")
+        .select("status, attended_at, joined_at")
+        .eq("session_id", session_id)
+        .eq("user_id", userId)
+        .maybeSingle(),
     ]);
     if (!s) return errorResult("Session not found or not visible to you.", "not_found");
 
@@ -49,7 +59,8 @@ export default defineTool({
       status: "pending",
       arrive_by: arriveBy,
       next_step: `Open ILWIR → your session → Show QR at the venue. Aim to arrive by ${arriveBy}.`,
-      where: `${(s as any).venue_name ?? ""}${(s as any).city ? `, ${(s as any).city}` : ""}`.trim(),
+      where:
+        `${(s as any).venue_name ?? ""}${(s as any).city ? `, ${(s as any).city}` : ""}`.trim(),
     });
   },
 });

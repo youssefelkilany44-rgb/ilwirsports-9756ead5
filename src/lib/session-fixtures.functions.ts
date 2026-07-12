@@ -13,13 +13,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 
-const SOLO_SPORT_SLUGS = new Set([
-  "running",
-  "cycling",
-  "hiking",
-  "gym",
-  "fitness",
-]);
+const SOLO_SPORT_SLUGS = new Set(["running", "cycling", "hiking", "gym", "fitness"]);
 
 type Sb = any;
 
@@ -92,10 +86,7 @@ function shuffle<T>(arr: T[], seed: number): T[] {
   return out;
 }
 
-async function getDisplayName(
-  supabase: Sb,
-  userId: string,
-): Promise<string> {
+async function getDisplayName(supabase: Sb, userId: string): Promise<string> {
   try {
     const { data } = await supabase
       .from("profiles")
@@ -145,7 +136,6 @@ async function logAudit(args: {
   }
 }
 
-
 /* ───────────────────── 1. Generate fixtures ───────────────────── */
 
 export const generateSessionFixtures = createServerFn({ method: "POST" })
@@ -166,16 +156,10 @@ export const generateSessionFixtures = createServerFn({ method: "POST" })
       throw new Error("FIXTURES_NOT_APPLICABLE");
     }
     // Tier gate — fail CLOSED.
-    if (
-      data.method === "balanced_shuffle" &&
-      !hasPerk(meta.host_tier, "fixtures.balanced")
-    ) {
+    if (data.method === "balanced_shuffle" && !hasPerk(meta.host_tier, "fixtures.balanced")) {
       throw new Error("MEMBERSHIP_REQUIRED:fixtures.balanced");
     }
-    if (
-      data.method === "ai_smart_balance" &&
-      !hasPerk(meta.host_tier, "fixtures.ai_balance")
-    ) {
+    if (data.method === "ai_smart_balance" && !hasPerk(meta.host_tier, "fixtures.ai_balance")) {
       throw new Error("MEMBERSHIP_REQUIRED:fixtures.ai_balance");
     }
 
@@ -186,9 +170,7 @@ export const generateSessionFixtures = createServerFn({ method: "POST" })
       .eq("session_id", data.session_id)
       .in("status", ["joined", "attended"]);
     if (partsErr) throw partsErr;
-    const players = ((parts as any[]) ?? [])
-      .map((p) => p.user_id)
-      .filter(Boolean);
+    const players = ((parts as any[]) ?? []).map((p) => p.user_id).filter(Boolean);
     if (players.length === 0) throw new Error("NO_PLAYERS");
 
     // Determine next version number.
@@ -218,8 +200,7 @@ export const generateSessionFixtures = createServerFn({ method: "POST" })
 
     const numTeams = parseNumTeams(meta.play_format);
     const useEliteNames =
-      data.method !== "manual" &&
-      hasPerk(meta.host_tier, "fixtures.elite_team_names");
+      data.method !== "manual" && hasPerk(meta.host_tier, "fixtures.elite_team_names");
     const colors = ["#10b981", "#f5c542", "#3b82f6", "#ef4444"];
     const eliteNames = ["Team Iman", "Team Workrate", "Team Sabr", "Team Niyyah"];
     const plainNames = ["Team A", "Team B", "Team C", "Team D"];
@@ -248,10 +229,8 @@ export const generateSessionFixtures = createServerFn({ method: "POST" })
       }));
     } else {
       const seed =
-        Array.from(data.session_id).reduce(
-          (acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0,
-          0,
-        ) ^ Date.now();
+        Array.from(data.session_id).reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 0) ^
+        Date.now();
       // TODO Phase C+ — wire ai_smart_balance to per-sport ratings.
       const ordered = shuffle(players, seed);
       memberRows = ordered.map((uid, i) => {
@@ -265,9 +244,7 @@ export const generateSessionFixtures = createServerFn({ method: "POST" })
         };
       });
     }
-    const { error: memErr } = await supabase
-      .from("session_team_members")
-      .insert(memberRows);
+    const { error: memErr } = await supabase.from("session_team_members").insert(memberRows);
     if (memErr) throw memErr;
 
     // Notify participants.
@@ -292,7 +269,6 @@ export const generateSessionFixtures = createServerFn({ method: "POST" })
           ? `Published fixtures v${nextVersion} via ${data.method} (${players.length} players)`
           : `Regenerated fixtures v${nextVersion} via ${data.method} (${players.length} players)`,
     });
-
 
     return {
       fixture_id,
@@ -366,7 +342,6 @@ export const reassignPlayerToTeam = createServerFn({ method: "POST" })
     });
 
     return { ok: true };
-
   });
 
 /* ───────────────────── 3. Appoint captain ───────────────────── */
@@ -414,9 +389,7 @@ export const appointTeamCaptain = createServerFn({ method: "POST" })
     if (error) throw error;
 
     const captainName = await getDisplayName(supabase, data.user_id);
-    const others = ((mem as any[]) ?? [])
-      .map((m) => m.user_id)
-      .filter((u) => u !== data.user_id);
+    const others = ((mem as any[]) ?? []).map((m) => m.user_id).filter((u) => u !== data.user_id);
 
     await safeNotify({
       userIds: [data.user_id],
@@ -451,7 +424,6 @@ export const appointTeamCaptain = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
-
 
 /* ───────────────────── 4. Request switch ───────────────────── */
 
@@ -510,8 +482,7 @@ export const requestTeamSwitch = createServerFn({ method: "POST" })
     const requesterName = await getDisplayName(supabase, userId);
     // Notify captain if present, else host.
     const meta = await loadSessionMeta(supabase, data.session_id);
-    const recipient =
-      (target as any).captain_user_id ?? meta.host_id ?? null;
+    const recipient = (target as any).captain_user_id ?? meta.host_id ?? null;
     if (recipient) {
       await safeNotify({
         userIds: [recipient],
@@ -546,9 +517,7 @@ export const decideTeamSwitch = createServerFn({ method: "POST" })
 
     const { data: req } = await supabase
       .from("session_team_switch_requests")
-      .select(
-        "id,session_id,fixture_id,requester_user_id,from_team_id,to_team_id,status",
-      )
+      .select("id,session_id,fixture_id,requester_user_id,from_team_id,to_team_id,status")
       .eq("id", data.request_id)
       .maybeSingle();
     if (!req) throw new Error("REQUEST_NOT_FOUND");
@@ -622,7 +591,6 @@ export const decideTeamSwitch = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-
 /* ───────────────────── 6. Withdraw switch ───────────────────── */
 
 export const withdrawTeamSwitchRequest = createServerFn({ method: "POST" })
@@ -650,9 +618,7 @@ export const getSessionFixturesSnapshot = createServerFn({ method: "GET" })
 
     const { data: fx } = await supabase
       .from("session_fixtures")
-      .select(
-        "id,session_id,generation_method,generated_at,published_at,version",
-      )
+      .select("id,session_id,generation_method,generated_at,published_at,version")
       .eq("session_id", data.session_id)
       .not("published_at", "is", null)
       .order("version", { ascending: false })
@@ -700,7 +666,7 @@ export const getSessionFixturesSnapshot = createServerFn({ method: "GET" })
         ...switches.map((s) => s.requester_user_id),
       ]),
     );
-    let profileMap: Record<string, any> = {};
+    const profileMap: Record<string, any> = {};
     if (allUserIds.length) {
       const { data: profs } = await supabase
         .from("profiles")
@@ -724,9 +690,7 @@ export const getSessionFixturesSnapshot = createServerFn({ method: "GET" })
         color: t.team_color,
         team_index: t.team_index,
         captain_user_id: t.captain_user_id ?? null,
-        captain_profile: t.captain_user_id
-          ? profileMap[t.captain_user_id] ?? null
-          : null,
+        captain_profile: t.captain_user_id ? (profileMap[t.captain_user_id] ?? null) : null,
         members: teamMembers,
       };
     });
@@ -742,12 +706,9 @@ export const getSessionFixturesSnapshot = createServerFn({ method: "GET" })
 
     const myMember = members.find((m) => m.user_id === userId);
     const myTeam = myMember?.team_id ?? null;
-    const myPendingSwitch =
-      switches.find((s) => s.requester_user_id === userId) ?? null;
+    const myPendingSwitch = switches.find((s) => s.requester_user_id === userId) ?? null;
 
-    const isCaptainOf = teams
-      .filter((t) => t.captain_user_id === userId)
-      .map((t) => t.id);
+    const isCaptainOf = teams.filter((t) => t.captain_user_id === userId).map((t) => t.id);
 
     // Pending switches scoped to teams the caller captains (for inbox).
     const captainPendingForMe = switches
@@ -812,7 +773,7 @@ export const listFixturesAudit = createServerFn({ method: "GET" })
     const actorIds = Array.from(
       new Set(((rows as any[]) ?? []).map((r) => r.actor_id).filter(Boolean)),
     );
-    let profiles: Record<string, any> = {};
+    const profiles: Record<string, any> = {};
     if (actorIds.length) {
       const { data: profs } = await supabase
         .from("profiles")

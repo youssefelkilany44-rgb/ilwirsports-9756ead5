@@ -18,16 +18,9 @@ import {
 
 describe("seo diagnostics — allowlist validation", () => {
   it("accepts the documented default patterns", () => {
-    const { valid, invalid } = validateAllowlist(
-      "/sports-malaysia,/blog,/tournament/*,/u/*",
-    );
+    const { valid, invalid } = validateAllowlist("/sports-malaysia,/blog,/tournament/*,/u/*");
     expect(invalid).toEqual([]);
-    expect(valid).toEqual([
-      "/sports-malaysia",
-      "/blog",
-      "/tournament/*",
-      "/u/*",
-    ]);
+    expect(valid).toEqual(["/sports-malaysia", "/blog", "/tournament/*", "/u/*"]);
   });
 
   it("rejects malformed patterns with clear separation", () => {
@@ -35,11 +28,7 @@ describe("seo diagnostics — allowlist validation", () => {
       "sports-malaysia, /blog, /tournament/**, /u/*?x=1, /ok",
     );
     expect(valid).toEqual(["/blog", "/ok"]);
-    expect(invalid).toEqual([
-      "sports-malaysia",
-      "/tournament/**",
-      "/u/*?x=1",
-    ]);
+    expect(invalid).toEqual(["sports-malaysia", "/tournament/**", "/u/*?x=1"]);
   });
 
   it("ALLOWLIST_PATTERN matches the grammar", () => {
@@ -92,9 +81,7 @@ describe("seo coverage API — allowlist honored", () => {
     // Pure unit check of the matcher contract used by the route handler.
     const allow = ["/sports-malaysia", "/tournament/*", "/u/*"];
     const matches = (path: string) =>
-      allow.some((p) =>
-        p.endsWith("/*") ? path.startsWith(p.slice(0, -1)) : path === p,
-      );
+      allow.some((p) => (p.endsWith("/*") ? path.startsWith(p.slice(0, -1)) : path === p));
     expect(matches("/sports-malaysia")).toBe(true);
     expect(matches("/blog")).toBe(false);
     expect(matches("/tournament/abc-123")).toBe(true);

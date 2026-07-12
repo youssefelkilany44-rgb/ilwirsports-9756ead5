@@ -57,7 +57,6 @@ type SessionLite = {
   host?: { display_name?: string | null; username?: string | null } | null;
 };
 
-
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -96,17 +95,11 @@ const MOOD_META: Record<
 
 const PILLARS = ["Iman", "Leadership", "Workrate", "Ikhlas", "Respect"];
 
-function deriveMood(
-  session: SessionLite,
-  joinedCount: number,
-  isMvp?: boolean,
-): PlayerShareMood {
+function deriveMood(session: SessionLite, joinedCount: number, isMvp?: boolean): PlayerShareMood {
   if (isMvp) return "mvp_completed";
   const now = Date.now();
   const start = new Date(session.start_at).getTime();
-  const end = session.end_at
-    ? new Date(session.end_at).getTime()
-    : start + 2 * 60 * 60 * 1000;
+  const end = session.end_at ? new Date(session.end_at).getTime() : start + 2 * 60 * 60 * 1000;
   if (now >= start && now <= end) return "live";
   if (now > end || session.status === "completed") return "mvp_completed";
   const cap = session.capacity ?? 0;
@@ -139,7 +132,6 @@ function buildDeepLink(session: SessionLite, token: string) {
   return `${base}?r=${encodeURIComponent(token)}`;
 }
 
-
 function sportEmoji(sport: string | null | undefined) {
   const s = (sport ?? "").toLowerCase();
   if (s.includes("basket")) return "🏀";
@@ -150,14 +142,7 @@ function sportEmoji(sport: string | null | undefined) {
   return "🏟️";
 }
 
-export function PlayerShareSheet({
-  open,
-  onClose,
-  session,
-  joinedCount,
-  player,
-  isMvp,
-}: Props) {
+export function PlayerShareSheet({ open, onClose, session, joinedCount, player, isMvp }: Props) {
   const autoMood = useMemo(
     () => deriveMood(session, joinedCount, isMvp),
     [session, joinedCount, isMvp],
@@ -197,16 +182,14 @@ export function PlayerShareSheet({
   // Gated sessions (private / club / unlisted) require an invite TOKEN
   // in the canonical `/invite/<TOKEN>` URL. Fetch (or, for the host,
   // mint) it server-side so we never fall back to `/sessions/<uuid>`.
-  const isGated =
-    session.visibility != null && session.visibility !== "public";
+  const isGated = session.visibility != null && session.visibility !== "public";
   const inviteQ = useQuery({
     enabled: open && isGated,
     queryKey: ["share-invite-token", session.id],
     queryFn: () => ensureInviteFn({ data: { session_id: session.id } }),
     staleTime: 60 * 60 * 1000,
   });
-  const resolvedInviteCode =
-    session.inviteCode ?? inviteQ.data?.token ?? null;
+  const resolvedInviteCode = session.inviteCode ?? inviteQ.data?.token ?? null;
 
   // AI caption (re-fetch on mood change)
   const captionQ = useQuery({
@@ -306,7 +289,6 @@ export function PlayerShareSheet({
         deepLink: tokenRef.current
           ? buildDeepLink(sessionWithInvite, tokenRef.current)
           : fallbackLink,
-
       });
       if (cancelled) return;
       setPosterBlob(blob);
@@ -375,7 +357,8 @@ export function PlayerShareSheet({
   function handleWhatsApp() {
     openWhatsAppShare(whatsappText, { context: "player_share_sheet", title: session.title });
 
-    void shareMut.mutateAsync("whatsapp")
+    void shareMut
+      .mutateAsync("whatsapp")
       .then((res) => {
         const trackedLink = buildDeepLink(sessionWithInvite, res.token);
         if (posterBlob) return posterBlob;
@@ -391,7 +374,9 @@ export function PlayerShareSheet({
           deepLink: trackedLink,
         });
       })
-      .then((blob) => { if (!posterBlob) setPosterBlob(blob); })
+      .then((blob) => {
+        if (!posterBlob) setPosterBlob(blob);
+      })
       .catch((e) => console.error("[player.whatsapp.background]", e));
   }
 
@@ -676,7 +661,14 @@ async function renderPoster(args: RenderArgs): Promise<Blob> {
   const avY = pad + 380;
   const avR = 80;
   // Halo
-  const halo = g.createRadialGradient(avX + avR, avY + avR, avR * 0.6, avX + avR, avY + avR, avR * 1.6);
+  const halo = g.createRadialGradient(
+    avX + avR,
+    avY + avR,
+    avR * 0.6,
+    avX + avR,
+    avY + avR,
+    avR * 1.6,
+  );
   halo.addColorStop(0, "rgba(16,185,129,0.55)");
   halo.addColorStop(1, "rgba(16,185,129,0)");
   g.fillStyle = halo;
@@ -713,7 +705,11 @@ async function renderPoster(args: RenderArgs): Promise<Blob> {
   g.fillText("PLAYER", nameX, avY + 38);
   g.fillStyle = "#FFFFFF";
   g.font = "900 56px 'Space Grotesk', sans-serif";
-  g.fillText(fitText(g, args.playerName, W - pad - nameX - 44, 56, "900 56px 'Space Grotesk', sans-serif"), nameX, avY + 100);
+  g.fillText(
+    fitText(g, args.playerName, W - pad - nameX - 44, 56, "900 56px 'Space Grotesk', sans-serif"),
+    nameX,
+    avY + 100,
+  );
   g.fillStyle = "rgba(255,255,255,0.55)";
   g.font = "600 22px 'Space Grotesk', sans-serif";
   g.fillText(meta.tone, nameX, avY + 138);
@@ -735,15 +731,7 @@ async function renderPoster(args: RenderArgs): Promise<Blob> {
   // 7. Session title + sport
   g.fillStyle = "rgba(255,255,255,0.85)";
   g.font = "700 36px 'Space Grotesk', sans-serif";
-  wrapText(
-    g,
-    args.session.title,
-    pad + 44,
-    headlineY + 70,
-    W - pad * 2 - 88,
-    44,
-    2,
-  );
+  wrapText(g, args.session.title, pad + 44, headlineY + 70, W - pad * 2 - 88, 44, 2);
 
   // 8. Compressed when + venue strip
   const stripY = headlineY + 210;
@@ -756,7 +744,13 @@ async function renderPoster(args: RenderArgs): Promise<Blob> {
     g.fillStyle = "rgba(255,255,255,0.62)";
     g.font = "500 26px 'Space Grotesk', sans-serif";
     g.fillText(
-      fitText(g, args.session.venue_name, W - pad * 2 - 88, 26, "500 26px 'Space Grotesk', sans-serif"),
+      fitText(
+        g,
+        args.session.venue_name,
+        W - pad * 2 - 88,
+        26,
+        "500 26px 'Space Grotesk', sans-serif",
+      ),
       pad + 44,
       stripY + 84,
     );
@@ -862,9 +856,7 @@ async function renderPoster(args: RenderArgs): Promise<Blob> {
   g.fillText(pillarText, W / 2, pillarsY);
   g.textAlign = "left";
 
-  return new Promise<Blob>((resolve) =>
-    c.toBlob((b) => resolve(b!), "image/png", 0.95),
-  );
+  return new Promise<Blob>((resolve) => c.toBlob((b) => resolve(b!), "image/png", 0.95));
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -934,11 +926,7 @@ function wrapText(
       line = words[i];
       if (lines >= maxLines - 1) {
         const remaining = words.slice(i).join(" ");
-        g.fillText(
-          fitText(g, remaining, maxW, lineH * 0.9, g.font),
-          x,
-          cy,
-        );
+        g.fillText(fitText(g, remaining, maxW, lineH * 0.9, g.font), x, cy);
         return;
       }
     } else {

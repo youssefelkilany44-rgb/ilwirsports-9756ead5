@@ -58,19 +58,14 @@ export const getSocialEdge = createServerFn({ method: "POST" })
         .select("follower_id", { head: true, count: "exact" })
         .eq("follower_id", targetId)
         .eq("followee_id", viewerId),
-      supabase
-        .from("user_presence")
-        .select("last_seen_at")
-        .eq("user_id", targetId)
-        .maybeSingle(),
+      supabase.from("user_presence").select("last_seen_at").eq("user_id", targetId).maybeSingle(),
     ]);
 
     let friend_status: FriendshipStatus | null = null;
     let friend_direction: "out" | "in" | null = null;
     if (friendshipRes.data) {
       friend_status = friendshipRes.data.status as FriendshipStatus;
-      friend_direction =
-        friendshipRes.data.requester_id === viewerId ? "out" : "in";
+      friend_direction = friendshipRes.data.requester_id === viewerId ? "out" : "in";
     }
 
     return {
@@ -100,10 +95,7 @@ export const requestFriend = createServerFn({ method: "POST" })
 
     if (existing) {
       if (existing.status === "blocked") throw new Error("Cannot send request");
-      if (
-        existing.status === "pending" &&
-        existing.addressee_id === viewerId
-      ) {
+      if (existing.status === "pending" && existing.addressee_id === viewerId) {
         const { error } = await supabase
           .from("friendships")
           .update({ status: "accepted" })
@@ -128,8 +120,7 @@ export const requestFriend = createServerFn({ method: "POST" })
         .select("display_name, username")
         .eq("id", viewerId)
         .maybeSingle();
-      const requesterName =
-        (me as any)?.display_name || (me as any)?.username || "Someone";
+      const requesterName = (me as any)?.display_name || (me as any)?.username || "Someone";
       const title = "New friend request";
       const body = `${requesterName} wants to connect on ILWIR`;
       await supabaseAdmin.from("notifications").insert({
@@ -262,9 +253,7 @@ export type FriendListEntry = {
 export const listFriends = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { filter?: "accepted" | "pending_in" | "pending_out" } = {}) =>
-    z
-      .object({ filter: z.enum(["accepted", "pending_in", "pending_out"]).optional() })
-      .parse(d),
+    z.object({ filter: z.enum(["accepted", "pending_in", "pending_out"]).optional() }).parse(d),
   )
   .handler(async ({ data, context }): Promise<FriendListEntry[]> => {
     const { supabase, userId: viewerId } = context as any;
@@ -294,14 +283,9 @@ export const listFriends = createServerFn({ method: "POST" })
         .from("profiles")
         .select("id, display_name, username, avatar_url, is_verified, display_tier")
         .in("id", otherIds),
-      supabase
-        .from("user_presence")
-        .select("user_id, last_seen_at")
-        .in("user_id", otherIds),
+      supabase.from("user_presence").select("user_id, last_seen_at").in("user_id", otherIds),
     ]);
-    const profiles = new Map<string, any>(
-      (profilesRes.data ?? []).map((p: any) => [p.id, p]),
-    );
+    const profiles = new Map<string, any>((profilesRes.data ?? []).map((p: any) => [p.id, p]));
     const presence = new Map<string, string>(
       (presenceRes.data ?? []).map((p: any) => [p.user_id, p.last_seen_at]),
     );
@@ -320,11 +304,7 @@ export const listFriends = createServerFn({ method: "POST" })
           display_tier: p.display_tier ?? null,
           status: r.status,
           direction:
-            r.status === "accepted"
-              ? "mutual"
-              : r.requester_id === viewerId
-                ? "out"
-                : "in",
+            r.status === "accepted" ? "mutual" : r.requester_id === viewerId ? "out" : "in",
           last_seen_at: presence.get(otherId) ?? null,
         };
       })

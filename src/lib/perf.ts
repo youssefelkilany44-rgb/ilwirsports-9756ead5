@@ -76,8 +76,7 @@ export function logImageLoad(args: {
   const timing = getResourceTiming(args.url);
   // transferSize === 0 with a non-zero decodedBodySize is the canonical
   // browser signal for a cache (memory or disk) hit per Resource Timing L3.
-  const cacheHit =
-    timing && timing.transferSize === 0 && (timing.decodedBodySize ?? 0) > 0;
+  const cacheHit = timing && timing.transferSize === 0 && (timing.decodedBodySize ?? 0) > 0;
   track("perf.image_load", {
     surface: args.surface ?? "unknown",
     // Truncate URL to keep payload bounded; full URL not needed for stats.
@@ -163,8 +162,7 @@ export function useScrollFps(
           frames: st.frames,
           virt_rendered: v?.rendered,
           virt_total: v?.total,
-          virt_ratio:
-            v && v.total > 0 ? Number((v.rendered / v.total).toFixed(3)) : undefined,
+          virt_ratio: v && v.total > 0 ? Number((v.rendered / v.total).toFixed(3)) : undefined,
         });
       }
     };

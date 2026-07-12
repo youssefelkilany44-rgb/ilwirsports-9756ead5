@@ -9,7 +9,6 @@ import "./lib/tanstack-version-check";
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuthHeader } from "./integrations/supabase/server-fn-headers";
 
-
 const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   // Email/cron/webhook routes self-authenticate and must bypass the error
   // wrapper, login redirects, locale rewrites, and CSRF guards.

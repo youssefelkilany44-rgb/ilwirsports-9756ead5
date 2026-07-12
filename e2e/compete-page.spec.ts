@@ -13,7 +13,9 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("/compete public hub (signed-out)", () => {
-  test("renders hero, bento hub, and correct tile copy without auth redirect", async ({ browser }) => {
+  test("renders hero, bento hub, and correct tile copy without auth redirect", async ({
+    browser,
+  }) => {
     const context = await browser.newContext({ storageState: undefined });
     const page = await context.newPage();
 
@@ -23,7 +25,9 @@ test.describe("/compete public hub (signed-out)", () => {
     expect(page.url()).not.toMatch(/\/(auth|login|onboarding)/);
 
     // Hero copy
-    await expect(page.getByRole("heading", { name: /Leagues · Tournaments · Ladder/i })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Leagues · Tournaments · Ladder/i }),
+    ).toBeVisible();
 
     // Bento tiles
     await expect(page.getByText("Flex Ladder", { exact: true })).toBeVisible();
@@ -56,7 +60,9 @@ test.describe("/compete signed-in scenarios", () => {
     "Requires managed Supabase test session (LOVABLE_BROWSER_AUTH_STATUS=injected).",
   );
 
-  test("rapid Refresh clicks: shows Updating…, disables button, keeps previous data on failure", async ({ page }) => {
+  test("rapid Refresh clicks: shows Updating…, disables button, keeps previous data on failure", async ({
+    page,
+  }) => {
     // First call to the snapshot server fn returns ok; subsequent ones fail to
     // prove "keep previous data". The route uses a TanStack RPC under
     // /_serverFn or POST to a tsr endpoint — match broadly on the fn name.

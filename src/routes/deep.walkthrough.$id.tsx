@@ -11,10 +11,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Loader2, Sparkles, AlertTriangle } from "lucide-react";
 import { getGuide, isWalkthroughId } from "@/lib/ask-ilwir/walkthrough-guides";
-import {
-  LOADING_TIMEOUT_MS,
-  reportWalkthroughEvent,
-} from "@/lib/ask-ilwir/walkthrough-telemetry";
+import { LOADING_TIMEOUT_MS, reportWalkthroughEvent } from "@/lib/ask-ilwir/walkthrough-telemetry";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/deep/walkthrough/$id")({
@@ -104,9 +101,12 @@ export function WalkthroughView({
     }
   }, [id, target, from, valid, locale]);
 
-  useEffect(() => () => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    },
+    [],
+  );
 
   const goBack = () => {
     if (from) {
@@ -177,7 +177,10 @@ export function WalkthroughView({
   }
 
   return (
-    <main className="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center p-6" data-testid="walkthrough-landing">
+    <main
+      className="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center p-6"
+      data-testid="walkthrough-landing"
+    >
       <button
         type="button"
         onClick={goBack}

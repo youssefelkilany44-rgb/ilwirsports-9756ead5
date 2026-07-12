@@ -103,10 +103,17 @@ export function DevPdpDebugPanel() {
   const [open, setOpen] = useState<boolean>(true);
   const [offsetHours, setOffsetHours] = useState<number>(0);
 
-  const hero = events.find((e) => e.kind === "hero") as Extract<PdpPerfEvent, { kind: "hero" }> | undefined;
-  const lazy = events.filter((e) => e.kind === "lazy") as Array<Extract<PdpPerfEvent, { kind: "lazy" }>>;
-  const decodes = events.filter((e) => e.kind === "decode") as Array<Extract<PdpPerfEvent, { kind: "decode" }>>;
-  const avg = (arr: number[]) => (arr.length ? Math.round(arr.reduce((s, v) => s + v, 0) / arr.length) : 0);
+  const hero = events.find((e) => e.kind === "hero") as
+    | Extract<PdpPerfEvent, { kind: "hero" }>
+    | undefined;
+  const lazy = events.filter((e) => e.kind === "lazy") as Array<
+    Extract<PdpPerfEvent, { kind: "lazy" }>
+  >;
+  const decodes = events.filter((e) => e.kind === "decode") as Array<
+    Extract<PdpPerfEvent, { kind: "decode" }>
+  >;
+  const avg = (arr: number[]) =>
+    arr.length ? Math.round(arr.reduce((s, v) => s + v, 0) / arr.length) : 0;
 
   const now = new Date(Date.now() + getDevOffsetMs());
   const tzLabel = (() => {
@@ -157,8 +164,12 @@ export function DevPdpDebugPanel() {
           <div>
             <div style={{ opacity: 0.7 }}>Perf</div>
             <div>hero: {hero ? `${hero.ms}ms (${hero.naturalWidth}px)` : "—"}</div>
-            <div>lazy gallery: {lazy.length} imgs · avg {avg(lazy.map((e) => e.ms))}ms</div>
-            <div>decode: {decodes.length} samples · avg {avg(decodes.map((e) => e.ms))}ms</div>
+            <div>
+              lazy gallery: {lazy.length} imgs · avg {avg(lazy.map((e) => e.ms))}ms
+            </div>
+            <div>
+              decode: {decodes.length} samples · avg {avg(decodes.map((e) => e.ms))}ms
+            </div>
           </div>
           <div>
             <div style={{ opacity: 0.7 }}>Time warp (offset hours)</div>
@@ -184,7 +195,13 @@ export function DevPdpDebugPanel() {
             <select
               defaultValue={timeState.tz}
               onChange={(e) => setDevTz(e.target.value)}
-              style={{ width: "100%", background: "#111", color: "#e6e6e6", border: "1px solid #333", padding: 4 }}
+              style={{
+                width: "100%",
+                background: "#111",
+                color: "#e6e6e6",
+                border: "1px solid #333",
+                padding: 4,
+              }}
             >
               {[
                 "UTC",

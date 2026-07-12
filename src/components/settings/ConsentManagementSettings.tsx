@@ -42,9 +42,27 @@ const DOCS: Array<{
   icon: React.ComponentType<{ className?: string }>;
   titleKey: string;
 }> = [
-  { key: "terms", to: "/terms", current: CURRENT_TERMS_VERSION, icon: FileText, titleKey: "settings.row.terms" },
-  { key: "privacy", to: "/privacy", current: CURRENT_PRIVACY_VERSION, icon: ShieldCheck, titleKey: "settings.row.privacyPolicy" },
-  { key: "guidelines", to: "/guidelines", current: CURRENT_GUIDELINES_VERSION, icon: Users, titleKey: "settings.row.guidelines" },
+  {
+    key: "terms",
+    to: "/terms",
+    current: CURRENT_TERMS_VERSION,
+    icon: FileText,
+    titleKey: "settings.row.terms",
+  },
+  {
+    key: "privacy",
+    to: "/privacy",
+    current: CURRENT_PRIVACY_VERSION,
+    icon: ShieldCheck,
+    titleKey: "settings.row.privacyPolicy",
+  },
+  {
+    key: "guidelines",
+    to: "/guidelines",
+    current: CURRENT_GUIDELINES_VERSION,
+    icon: Users,
+    titleKey: "settings.row.guidelines",
+  },
 ];
 
 async function collectAuditContext() {
@@ -55,12 +73,16 @@ async function collectAuditContext() {
     const res = await fetch("https://api.ipify.org?format=json", { signal: ctrl.signal });
     clearTimeout(tm);
     if (res.ok) ip = ((await res.json()) as { ip?: string }).ip ?? null;
-  } catch { /* opportunistic */ }
-  const region = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : null;
+  } catch {
+    /* opportunistic */
+  }
+  const region =
+    typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : null;
   const language = typeof navigator !== "undefined" ? navigator.language : null;
-  const device = typeof navigator !== "undefined"
-    ? `${navigator.platform ?? ""} · ${navigator.userAgent ?? ""}`.slice(0, 240)
-    : null;
+  const device =
+    typeof navigator !== "undefined"
+      ? `${navigator.platform ?? ""} · ${navigator.userAgent ?? ""}`.slice(0, 240)
+      : null;
   return { ip, region, language, device };
 }
 
@@ -70,7 +92,6 @@ export function ConsentManagementSettings() {
   const userId = uidMaybe ?? null;
   const [row, setRow] = useState<Row | null>(null);
   const [busy, setBusy] = useState<DocKey | "all" | null>(null);
-
 
   const refresh = useCallback(async () => {
     if (!userId) return;
@@ -84,7 +105,9 @@ export function ConsentManagementSettings() {
     if (data) setRow(data as Row);
   }, [userId]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   async function accept(keys: DocKey[]) {
     if (!userId || keys.length === 0) return;
@@ -131,28 +154,30 @@ export function ConsentManagementSettings() {
 
   function acceptedFor(key: DocKey): string | null {
     if (!row) return null;
-    return key === "terms" ? row.terms_version_accepted
-      : key === "privacy" ? row.privacy_version_accepted
-      : row.guidelines_version_accepted;
+    return key === "terms"
+      ? row.terms_version_accepted
+      : key === "privacy"
+        ? row.privacy_version_accepted
+        : row.guidelines_version_accepted;
   }
   function acceptedAtFor(key: DocKey): string | null {
     if (!row) return null;
-    return key === "terms" ? row.terms_accepted_at
-      : key === "privacy" ? row.privacy_accepted_at
-      : row.guidelines_accepted_at;
+    return key === "terms"
+      ? row.terms_accepted_at
+      : key === "privacy"
+        ? row.privacy_accepted_at
+        : row.guidelines_accepted_at;
   }
 
-  const pendingKeys: DocKey[] = DOCS
-    .filter((d) => acceptedFor(d.key) !== d.current)
-    .map((d) => d.key);
+  const pendingKeys: DocKey[] = DOCS.filter((d) => acceptedFor(d.key) !== d.current).map(
+    (d) => d.key,
+  );
 
   return (
     <section className="mt-4 rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl">
       <header className="flex items-center gap-2">
         <ScrollText className="h-4 w-4 text-gold" />
-        <h2 className="font-display text-sm font-bold text-pearl">
-          {t("consent.title")}
-        </h2>
+        <h2 className="font-display text-sm font-bold text-pearl">{t("consent.title")}</h2>
       </header>
       <p className="mt-2 text-[11px] text-mist">{t("consent.subtitle")}</p>
 
@@ -168,9 +193,7 @@ export function ConsentManagementSettings() {
               key={d.key}
               className={[
                 "rounded-2xl border px-4 py-3",
-                upToDate
-                  ? "border-border bg-card/40"
-                  : "border-gold/30 bg-gold/5",
+                upToDate ? "border-border bg-card/40" : "border-gold/30 bg-gold/5",
               ].join(" ")}
             >
               <div className="flex items-start justify-between gap-3">
@@ -183,9 +206,7 @@ export function ConsentManagementSettings() {
                     </p>
                     <p className="text-[11px] text-mist">
                       {t("consent.accepted")}:{" "}
-                      <span className="text-pearl">
-                        {accepted ? `v${accepted}` : "—"}
-                      </span>
+                      <span className="text-pearl">{accepted ? `v${accepted}` : "—"}</span>
                       {acceptedAt && (
                         <span className="ml-1 text-mist/70">
                           · {new Date(acceptedAt).toLocaleDateString(locale)}

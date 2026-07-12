@@ -46,14 +46,11 @@ import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types
 import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 
-
 // Free-shipping threshold in cents (mirrors the fallback in Cart.tsx).
 // Server-side shipping_rates still govern the actual cart math; this is
 // only used to render the reassurance line near the PDP buy CTA.
 const FREE_SHIP_THRESHOLD_CENTS = 25000;
 const LOW_STOCK_THRESHOLD = 10;
-
-
 
 export interface ProductDetailProps {
   slug: string;
@@ -113,12 +110,24 @@ const DEFAULT_FAQS: ReadonlyArray<{ q: string; a: string }> = [
 ];
 
 // The canonical 5 ILWIR pillars — Brotherhood/Excellence are OFF-BRAND and must not appear.
-const DEFAULT_PILLARS: ReadonlyArray<{ key: "iman" | "leadership" | "workrate" | "ikhlas" | "respect"; label: string; description: string }> = [
-  { key: "iman",       label: "Iman",       description: "Worn with intention. Sport is worship in motion." },
-  { key: "leadership", label: "Leadership", description: "Engineered for the player others follow." },
-  { key: "workrate",   label: "Workrate",   description: "Built for the effort that never quits." },
-  { key: "ikhlas",     label: "Ikhlas",     description: "Sincerity in every rep — no ego, just work." },
-  { key: "respect",    label: "Respect",    description: "Respect the game, the team, the venue, the opponent." },
+const DEFAULT_PILLARS: ReadonlyArray<{
+  key: "iman" | "leadership" | "workrate" | "ikhlas" | "respect";
+  label: string;
+  description: string;
+}> = [
+  { key: "iman", label: "Iman", description: "Worn with intention. Sport is worship in motion." },
+  {
+    key: "leadership",
+    label: "Leadership",
+    description: "Engineered for the player others follow.",
+  },
+  { key: "workrate", label: "Workrate", description: "Built for the effort that never quits." },
+  { key: "ikhlas", label: "Ikhlas", description: "Sincerity in every rep — no ego, just work." },
+  {
+    key: "respect",
+    label: "Respect",
+    description: "Respect the game, the team, the venue, the opponent.",
+  },
 ];
 
 export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
@@ -145,7 +154,14 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [autoApplied, setAutoApplied] = useState(false);
-  const [upsell, setUpsell] = useState<{ id: string; title: string; slug: string; image_url: string | null; price_cents: number; currency: string } | null>(null);
+  const [upsell, setUpsell] = useState<{
+    id: string;
+    title: string;
+    slug: string;
+    image_url: string | null;
+    price_cents: number;
+    currency: string;
+  } | null>(null);
 
   // Sideload XP, reward, size pre-fill, verified reviewer ids.
   const reviewerIds = useMemo(
@@ -156,8 +172,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     queryKey: ["product-extras", source, product?.id, reviewerIds.join(",")],
     enabled: !!product?.id && source === "live",
     staleTime: 60_000,
-    queryFn: () =>
-      extrasFn({ data: { product_id: product!.id, reviewer_ids: reviewerIds } }),
+    queryFn: () => extrasFn({ data: { product_id: product!.id, reviewer_ids: reviewerIds } }),
   });
 
   // Bundles that include this product (Complete-the-Kit slot).
@@ -205,18 +220,26 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               .eq("is_active", true)
               .maybeSingle();
             if (seo) {
-              const img = ((seo as any).product_images ?? [])
-                .slice()
-                .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null;
+              const img =
+                ((seo as any).product_images ?? [])
+                  .slice()
+                  .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null;
               setUpsell({
-                id: seo.id, slug: seo.slug, title: seo.title,
-                image_url: img, price_cents: seo.price_cents,
+                id: seo.id,
+                slug: seo.slug,
+                title: seo.title,
+                image_url: img,
+                price_cents: seo.price_cents,
                 currency: (seo.currency ?? "MYR").toUpperCase(),
               });
             }
-          } catch { /* silent */ }
+          } catch {
+            /* silent */
+          }
         });
-      } catch { /* silent */ }
+      } catch {
+        /* silent */
+      }
     },
   });
   const addBundleMut = useMutation({
@@ -339,12 +362,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product?.id]);
 
-
   if (isLoading) {
     return (
-      <div className="min-h-[60vh] bg-onyx px-6 py-16 text-center text-mist">
-        Loading the drop…
-      </div>
+      <div className="min-h-[60vh] bg-onyx px-6 py-16 text-center text-mist">Loading the drop…</div>
     );
   }
   if (isError || !product) {
@@ -368,7 +388,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     String((product as any).updated_at ?? (product as any).id ?? ""),
   );
   const withVer = (u?: string | null) =>
-    u ? `${u}${u.includes("?") ? "&" : "?"}v=${mediaVer}` : u ?? null;
+    u ? `${u}${u.includes("?") ? "&" : "?"}v=${mediaVer}` : (u ?? null);
   const videoUrl = withVer((product as any).video_url as string | null | undefined);
   const videoPoster = withVer((product as any).video_poster_url as string | null | undefined);
   const hasVideo = typeof videoUrl === "string" && videoUrl.length > 0;
@@ -406,7 +426,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       <section className="relative grid gap-10 px-4 pb-12 pt-8 md:grid-cols-[1.1fr_1fr] md:px-10 md:pt-12">
         <div>
           {showVideoHero ? (
-            <ProductVideo src={videoUrl!} poster={videoPoster ?? images[0]?.url ?? null} title={product.title} aspectRatio={(product as any).video_aspect ?? null} />
+            <ProductVideo
+              src={videoUrl!}
+              poster={videoPoster ?? images[0]?.url ?? null}
+              title={product.title}
+              aspectRatio={(product as any).video_aspect ?? null}
+            />
           ) : hasSpin ? (
             <ProductSpinViewer frames={product.spin_frames!} alt={product.title} />
           ) : (
@@ -422,18 +447,29 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   onLoad={(e) => {
                     if (import.meta.env.DEV && typeof performance !== "undefined") {
                       const img = e.currentTarget as HTMLImageElement;
-                      const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-                      const since = nav ? Math.round(performance.now() - nav.startTime) : Math.round(performance.now());
+                      const nav = performance.getEntriesByType("navigation")[0] as
+                        | PerformanceNavigationTiming
+                        | undefined;
+                      const since = nav
+                        ? Math.round(performance.now() - nav.startTime)
+                        : Math.round(performance.now());
                       reportPdpPerf({ kind: "hero", ms: since, naturalWidth: img.naturalWidth });
                       const t0 = performance.now();
-                      img.decode?.().then(() => {
-                        reportPdpPerf({ kind: "decode", ms: Math.round(performance.now() - t0), url: img.currentSrc });
-                      }).catch(() => { /* ignore */ });
+                      img
+                        .decode?.()
+                        .then(() => {
+                          reportPdpPerf({
+                            kind: "decode",
+                            ms: Math.round(performance.now() - t0),
+                            url: img.currentSrc,
+                          });
+                        })
+                        .catch(() => {
+                          /* ignore */
+                        });
                     }
                   }}
                 />
-
-
               ) : (
                 <div className="grid h-full place-items-center">
                   <Sparkles className="h-10 w-10 text-mist" />
@@ -453,7 +489,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   }`}
                 >
                   {videoPoster ? (
-                    <img src={videoPoster} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                    <img
+                      src={videoPoster}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
                   )}
@@ -488,8 +530,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                     onLoad={(e) => {
                       if (import.meta.env.DEV && typeof performance !== "undefined") {
                         const el = e.currentTarget as HTMLImageElement;
-                        const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-                        const since = nav ? Math.round(performance.now() - nav.startTime) : Math.round(performance.now());
+                        const nav = performance.getEntriesByType("navigation")[0] as
+                          | PerformanceNavigationTiming
+                          | undefined;
+                        const since = nav
+                          ? Math.round(performance.now() - nav.startTime)
+                          : Math.round(performance.now());
                         reportPdpPerf({ kind: "lazy", ms: since, url: el.currentSrc });
                       }
                     }}
@@ -499,7 +545,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             </div>
           )}
         </div>
-
 
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -533,7 +578,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               );
             })()}
           </div>
-          <h1 className={`mt-3 font-display font-black leading-tight text-pearl ${mode === "sandbox" ? "text-2xl md:text-4xl" : "text-3xl md:text-5xl"}`}>
+          <h1
+            className={`mt-3 font-display font-black leading-tight text-pearl ${mode === "sandbox" ? "text-2xl md:text-4xl" : "text-3xl md:text-5xl"}`}
+          >
             {product.title}
           </h1>
 
@@ -551,16 +598,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               )}
           </div>
 
-
           {/* === CH2: real early-access countdown === */}
           <EarlyAccessCountdown untilIso={(product as any).early_access_until ?? null} />
 
           {/* CH2: volume tier ladder — server-computed at checkout */}
           <VolumeTierLadder productId={product.id} currency={product.currency ?? "MYR"} />
-
-
-
-
 
           {variants.length > 0 && (
             <div className="mt-7">
@@ -626,65 +668,69 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   for this variant), we fall back to the last known value
                   from lastKnownStockRef, and only show a skeleton when we
                   truly have no reading yet. === */}
-              {selected && (() => {
-                const liveStock = typeof selected.stock === "number" ? selected.stock : undefined;
-                if (liveStock !== undefined) {
-                  lastKnownStockRef.current.set(selected.id, liveStock);
-                }
-                const known = lastKnownStockRef.current.get(selected.id);
-                const displayStock = liveStock ?? known;
-                const isRefetching = liveStock === undefined && known !== undefined;
-                const sizeLabel = [selected.size, selected.color].filter(Boolean).join(" / ") || "this size";
+              {selected &&
+                (() => {
+                  const liveStock = typeof selected.stock === "number" ? selected.stock : undefined;
+                  if (liveStock !== undefined) {
+                    lastKnownStockRef.current.set(selected.id, liveStock);
+                  }
+                  const known = lastKnownStockRef.current.get(selected.id);
+                  const displayStock = liveStock ?? known;
+                  const isRefetching = liveStock === undefined && known !== undefined;
+                  const sizeLabel =
+                    [selected.size, selected.color].filter(Boolean).join(" / ") || "this size";
 
-                if (displayStock === undefined) {
-                  // First-ever read for this variant — show a static skeleton
-                  // so the CTA area doesn't jump when stock finally lands.
+                  if (displayStock === undefined) {
+                    // First-ever read for this variant — show a static skeleton
+                    // so the CTA area doesn't jump when stock finally lands.
+                    return (
+                      <p
+                        key={`${selected.id}-skeleton`}
+                        aria-hidden="true"
+                        className="mt-3 inline-flex h-6 w-40 animate-pulse items-center rounded-full bg-amber-400/10"
+                      />
+                    );
+                  }
+                  if (displayStock <= 0 || displayStock >= LOW_STOCK_THRESHOLD) return null;
                   return (
                     <p
-                      key={`${selected.id}-skeleton`}
-                      aria-hidden="true"
-                      className="mt-3 inline-flex h-6 w-40 animate-pulse items-center rounded-full bg-amber-400/10"
-                    />
+                      key={selected.id}
+                      aria-live="polite"
+                      className={`mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200 ${isRefetching ? "opacity-70" : ""}`}
+                    >
+                      <Flame className="h-3 w-3" /> Only {displayStock} left in {sizeLabel}
+                    </p>
                   );
-                }
-                if (displayStock <= 0 || displayStock >= LOW_STOCK_THRESHOLD) return null;
-                return (
-                  <p
-                    key={selected.id}
-                    aria-live="polite"
-                    className={`mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200 ${isRefetching ? "opacity-70" : ""}`}
-                  >
-                    <Flame className="h-3 w-3" /> Only {displayStock} left in {sizeLabel}
-                  </p>
-                );
-              })()}
+                })()}
             </div>
           )}
-
-
 
           {/* XP + reward strip — read-only */}
-          {source === "live" && extras.data && (extras.data.xp_points > 0 || extras.data.reward) && (
-            <div className="mt-5 space-y-2">
-              {extras.data.xp_points > 0 && (
-                <div className="flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-100">
-                  <Sparkle className="h-4 w-4 text-amber-300" />
-                  Earn <b className="font-display text-amber-200">{extras.data.xp_points} XP</b> with this purchase
-                </div>
-              )}
-              {extras.data.reward && (
-                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-100">
-                  <BadgeCheck className="h-4 w-4 text-emerald-300" />
-                  Level {extras.data.reward.level}: your {extras.data.reward.percent}% code{" "}
-                  <code className="rounded bg-onyx/60 px-1.5 py-0.5 font-mono text-xs text-emerald-200">
-                    {extras.data.reward.code}
-                  </code>{" "}
-                  works at checkout.
-                </div>
-              )}
-            </div>
-          )}
-
+          {source === "live" &&
+            extras.data &&
+            (extras.data.xp_points > 0 || extras.data.reward) && (
+              <div className="mt-5 space-y-2">
+                {extras.data.xp_points > 0 && (
+                  <div className="flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-100">
+                    <Sparkle className="h-4 w-4 text-amber-300" />
+                    Earn <b className="font-display text-amber-200">
+                      {extras.data.xp_points} XP
+                    </b>{" "}
+                    with this purchase
+                  </div>
+                )}
+                {extras.data.reward && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-100">
+                    <BadgeCheck className="h-4 w-4 text-emerald-300" />
+                    Level {extras.data.reward.level}: your {extras.data.reward.percent}% code{" "}
+                    <code className="rounded bg-onyx/60 px-1.5 py-0.5 font-mono text-xs text-emerald-200">
+                      {extras.data.reward.code}
+                    </code>{" "}
+                    works at checkout.
+                  </div>
+                )}
+              </div>
+            )}
 
           {/* CTA — desktop inline */}
           <div className="mt-8 hidden md:block">
@@ -707,7 +753,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   View cart
                 </button>
                 <div className="shrink-0">
-                  <WishlistButton productId={(product as any).id} variant="inline" stopBubble={false} />
+                  <WishlistButton
+                    productId={(product as any).id}
+                    variant="inline"
+                    stopBubble={false}
+                  />
                 </div>
               </div>
 
@@ -727,21 +777,15 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             </EarlyAccessGate>
 
             {/* === CH1: trust cluster near the buy CTA (desktop) === */}
-            <TrustCluster
-              priceCents={price}
-              currency={product.currency}
-            />
+            <TrustCluster priceCents={price} currency={product.currency} />
           </div>
 
-          {add.error && (
-            <p className="mt-2 text-xs text-rose-400">{(add.error as any).message}</p>
-          )}
+          {add.error && <p className="mt-2 text-xs text-rose-400">{(add.error as any).message}</p>}
 
           {/* === CH3: photo review preview near the buy box === */}
           <TopPhotoReview reviews={reviews} />
         </div>
       </section>
-
 
       {/* === Benefits strip === */}
       {effectiveBenefits.length > 0 && (
@@ -772,7 +816,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         </motion.section>
       )}
 
-
       {/* === Complete the Kit === */}
       {bundle.data && bundle.data.products.length > 1 && (
         <motion.section
@@ -792,10 +835,18 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           </p>
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
             {bundle.data.products.map((p) => (
-              <div key={p.id} className="overflow-hidden rounded-2xl border border-border bg-card/50">
+              <div
+                key={p.id}
+                className="overflow-hidden rounded-2xl border border-border bg-card/50"
+              >
                 <div className="aspect-square w-full overflow-hidden bg-graphite">
                   {p.image_url ? (
-                    <img src={p.image_url} alt={p.title} loading="lazy" className="h-full w-full object-cover" />
+                    <img
+                      src={p.image_url}
+                      alt={p.title}
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     <div className="grid h-full place-items-center">
                       <Sparkles className="h-6 w-6 text-mist" />
@@ -823,13 +874,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           )}
           {addBundleMut.data && (
             <p className="mt-2 text-xs text-emerald-300">
-              Added {addBundleMut.data.added} item{addBundleMut.data.added === 1 ? "" : "s"} — discount applies at checkout.
+              Added {addBundleMut.data.added} item{addBundleMut.data.added === 1 ? "" : "s"} —
+              discount applies at checkout.
             </p>
           )}
         </motion.section>
       )}
-
-
 
       {/* === Story / pillars === */}
       <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
@@ -849,7 +899,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 <p className="break-words font-display text-xs font-bold uppercase tracking-[0.16em] text-amber-300 md:text-sm md:tracking-[0.2em]">
                   {p.label}
                 </p>
-                <p className="mt-2 break-words text-sm leading-relaxed text-pearl/75">{description}</p>
+                <p className="mt-2 break-words text-sm leading-relaxed text-pearl/75">
+                  {description}
+                </p>
               </div>
             );
           })}
@@ -859,9 +911,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       {/* === Reviews (read-only list) === */}
       <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
         <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
-            Player reviews
-          </h2>
+          <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">Player reviews</h2>
           <span className="text-xs text-mist">{reviews.length} total</span>
         </div>
         {reviews.length === 0 ? (
@@ -872,13 +922,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           <ul className="mt-4 space-y-3">
             {reviews.slice(0, 6).map((r) => {
               const verified =
-                source === "live" &&
-                extras.data?.verified_reviewer_ids?.includes(r.user_id);
+                source === "live" && extras.data?.verified_reviewer_ids?.includes(r.user_id);
               return (
-                <li
-                  key={r.id}
-                  className="rounded-2xl border border-border bg-card/50 p-4"
-                >
+                <li key={r.id} className="rounded-2xl border border-border bg-card/50 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                     <span className="flex min-w-0 flex-wrap items-center gap-2 font-display text-sm font-semibold text-pearl">
                       <span className="truncate">{r.profiles?.display_name ?? "ILWIR player"}</span>
@@ -903,7 +949,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 </li>
               );
             })}
-
           </ul>
         )}
       </motion.section>
@@ -913,7 +958,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">FAQ</h2>
         <div className="mt-4 divide-y divide-border rounded-2xl border border-border bg-card/40">
           {(() => {
-            const productFaq = Array.isArray((product as any)?.faq) ? ((product as any).faq as Array<{ q: string; a: string }>) : [];
+            const productFaq = Array.isArray((product as any)?.faq)
+              ? ((product as any).faq as Array<{ q: string; a: string }>)
+              : [];
             const faqs = productFaq.length > 0 ? productFaq : DEFAULT_FAQS;
             return faqs.map((f, i) => {
               const open = openFaq === i;
@@ -925,7 +972,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   aria-expanded={open}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <span className="min-w-0 break-words text-sm font-medium text-pearl">{f.q}</span>
+                    <span className="min-w-0 break-words text-sm font-medium text-pearl">
+                      {f.q}
+                    </span>
                     <ChevronDown
                       className={`mt-0.5 h-4 w-4 shrink-0 text-amber-300 transition-transform ${open ? "rotate-180" : ""}`}
                     />
@@ -948,7 +997,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           { icon: Undo2, t: "14-day returns", d: "Unworn, with tags — full refund." },
           { icon: Shield, t: "ILWIR guarantee", d: "Built to last a season of matches." },
         ].map(({ icon: Icon, t, d }) => (
-          <div key={t} className="flex items-start gap-3 rounded-2xl border border-border bg-card/50 p-4">
+          <div
+            key={t}
+            className="flex items-start gap-3 rounded-2xl border border-border bg-card/50 p-4"
+          >
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/30">
               <Icon className="h-4 w-4" />
             </span>
@@ -1004,8 +1056,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         </motion.section>
       )}
 
-
-
       {/* === Sticky mobile CTA + CH1 mini trust rail === */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-onyx/95 px-4 pt-2 pb-3 backdrop-blur-md md:hidden">
         <MobileTrustRail priceCents={price} currency={product.currency} />
@@ -1023,8 +1073,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         </button>
       </div>
 
-
-
       {/* === Post-add upsell (one per browsing session) === */}
       {upsell && (
         <div
@@ -1037,8 +1085,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           >
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-300">One-time offer</p>
-                <h3 className="mt-1 font-display text-lg font-bold text-pearl">Complete your kit</h3>
+                <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-300">
+                  One-time offer
+                </p>
+                <h3 className="mt-1 font-display text-lg font-bold text-pearl">
+                  Complete your kit
+                </h3>
               </div>
               <button onClick={() => setUpsell(null)} className="text-mist">
                 <X className="h-4 w-4" />
@@ -1046,7 +1098,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             </div>
             <div className="mt-4 flex items-center gap-3">
               {upsell.image_url ? (
-                <img src={upsell.image_url} alt={upsell.title} className="h-16 w-16 rounded-xl object-cover ring-1 ring-border" />
+                <img
+                  src={upsell.image_url}
+                  alt={upsell.title}
+                  className="h-16 w-16 rounded-xl object-cover ring-1 ring-border"
+                />
               ) : (
                 <div className="grid h-16 w-16 place-items-center rounded-xl bg-graphite ring-1 ring-border">
                   <Sparkles className="h-5 w-5 text-mist" />
@@ -1126,7 +1182,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               </tbody>
             </table>
             <p className="mt-3 text-[11px] text-mist">
-              Measurements are body measurements, not garment. Athletic fit; size up for relaxed drape.
+              Measurements are body measurements, not garment. Athletic fit; size up for relaxed
+              drape.
             </p>
           </div>
         </div>
@@ -1167,8 +1224,7 @@ function SizeCalculator({
   const [w, setW] = useState("");
   const [fit, setFit] = useState<FitPref>(initialFit);
   const [saving, setSaving] = useState(false);
-  const base =
-    Number(h) > 0 && Number(w) > 0 ? recommendSize(Number(h), Number(w)) : null;
+  const base = Number(h) > 0 && Number(w) > 0 ? recommendSize(Number(h), Number(w)) : null;
   const suggestion = base ? applyFit(base, fit) : null;
   return (
     <div className="mt-4 rounded-2xl border border-border bg-card/40 p-4">
@@ -1197,9 +1253,7 @@ function SizeCalculator({
               type="button"
               onClick={() => setFit(f)}
               className={`px-3 py-1.5 text-xs capitalize transition ${
-                fit === f
-                  ? "bg-amber-400/20 text-amber-200"
-                  : "text-mist hover:text-pearl"
+                fit === f ? "bg-amber-400/20 text-amber-200" : "text-mist hover:text-pearl"
               }`}
             >
               {f}
@@ -1233,7 +1287,6 @@ function SizeCalculator({
     </div>
   );
 }
-
 
 /* ------------------------------------------------------------------------- */
 /* CH1/CH2/CH3 helper components — conversion & trust cluster                */
@@ -1290,7 +1343,9 @@ function RatingSummary({
       </span>
       <span className="text-[11px]">
         {count} verified review{count === 1 ? "" : "s"}
-        {canLink && <span className="ml-1 text-amber-300 underline-offset-2 hover:underline">· read all</span>}
+        {canLink && (
+          <span className="ml-1 text-amber-300 underline-offset-2 hover:underline">· read all</span>
+        )}
       </span>
     </>
   );
@@ -1337,9 +1392,7 @@ function TopPhotoReview({ reviews }: { reviews: StorefrontReview[] }) {
             <BadgeCheck className="h-2.5 w-2.5" /> Verified
           </span>
         </div>
-        {r.body && (
-          <p className="mt-1 line-clamp-2 text-xs text-pearl/75">{r.body}</p>
-        )}
+        {r.body && <p className="mt-1 line-clamp-2 text-xs text-pearl/75">{r.body}</p>}
       </div>
     </div>
   );
@@ -1350,13 +1403,7 @@ function TopPhotoReview({ reviews }: { reviews: StorefrontReview[] }) {
  * primary buy CTA. Free-ship progress mirrors the Cart threshold. Presentation
  * only — the actual shipping math still runs server-side at checkout.
  */
-function TrustCluster({
-  priceCents,
-  currency,
-}: {
-  priceCents: number;
-  currency: string;
-}) {
+function TrustCluster({ priceCents, currency }: { priceCents: number; currency: string }) {
   const remaining = Math.max(0, FREE_SHIP_THRESHOLD_CENTS - priceCents);
   const reachedFreeShip = priceCents >= FREE_SHIP_THRESHOLD_CENTS;
   return (
@@ -1370,9 +1417,7 @@ function TrustCluster({
             : "Free shipping over " + fmtMYR(FREE_SHIP_THRESHOLD_CENTS, currency)}
         </span>
         {!reachedFreeShip && (
-          <span className="text-mist">
-            · add {fmtMYR(remaining, currency)} more
-          </span>
+          <span className="text-mist">· add {fmtMYR(remaining, currency)} more</span>
         )}
       </div>
       {/* Delivery + returns */}
@@ -1398,8 +1443,8 @@ function TrustCluster({
       <p className="mt-2.5 flex items-start gap-2 rounded-xl bg-emerald-400/8 px-2.5 py-2 text-[11px] leading-relaxed text-emerald-100">
         <HeartHandshake className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />
         <span>
-          <b className="font-semibold text-emerald-200">Barakah:</b> part of every
-          purchase funds a newcomer's first free session.
+          <b className="font-semibold text-emerald-200">Barakah:</b> part of every purchase funds a
+          newcomer's first free session.
         </span>
       </p>
     </div>
@@ -1407,13 +1452,7 @@ function TrustCluster({
 }
 
 /** Compact one-line trust rail above the sticky mobile CTA. */
-function MobileTrustRail({
-  priceCents,
-  currency,
-}: {
-  priceCents: number;
-  currency: string;
-}) {
+function MobileTrustRail({ priceCents, currency }: { priceCents: number; currency: string }) {
   const remaining = Math.max(0, FREE_SHIP_THRESHOLD_CENTS - priceCents);
   const reached = priceCents >= FREE_SHIP_THRESHOLD_CENTS;
   return (
@@ -1472,7 +1511,8 @@ function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
       aria-atomic="true"
       aria-label={`Members shop now, public access in ${label}`}
     >
-      <Sparkles className="h-3 w-3" aria-hidden="true" /> Members shop now · public in <span>{label}</span>
+      <Sparkles className="h-3 w-3" aria-hidden="true" /> Members shop now · public in{" "}
+      <span>{label}</span>
     </p>
   );
 }
@@ -1487,7 +1527,9 @@ function VolumeTierLadder({ productId, currency }: { productId: string; currency
     queryFn: () => fetchTiers({ data: { product_id: productId } }),
     staleTime: 60_000,
   });
-  const tiers = (data?.tiers ?? []).filter((t: any) => t.active).sort((a: any, b: any) => a.min_qty - b.min_qty);
+  const tiers = (data?.tiers ?? [])
+    .filter((t: any) => t.active)
+    .sort((a: any, b: any) => a.min_qty - b.min_qty);
   if (!tiers.length) return null;
   void currency; // reserved for future per-tier savings preview
   return (
@@ -1512,5 +1554,3 @@ function VolumeTierLadder({ productId, currency }: { productId: string; currency
     </div>
   );
 }
-
-

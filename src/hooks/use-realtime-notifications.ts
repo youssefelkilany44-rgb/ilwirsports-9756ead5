@@ -64,7 +64,9 @@ export function useRealtimeNotifications() {
         reconnectingRef.current = false;
         // Tear down any half-open channel before retrying.
         if (cleanupChannel) {
-          try { cleanupChannel(); } catch {}
+          try {
+            cleanupChannel();
+          } catch {}
           cleanupChannel = null;
         }
         userIdRef.current = null;
@@ -84,10 +86,7 @@ export function useRealtimeNotifications() {
           userId: uid,
         },
       });
-      if (
-        failureCountRef.current >= OFFLINE_THRESHOLD &&
-        !offlineToastShownRef.current
-      ) {
+      if (failureCountRef.current >= OFFLINE_THRESHOLD && !offlineToastShownRef.current) {
         offlineToastShownRef.current = true;
         toast.error("Notifications offline. Tap to reconnect.", {
           duration: Infinity,
@@ -102,7 +101,9 @@ export function useRealtimeNotifications() {
               toast.dismiss("realtime-notifications-offline");
               clearRetry();
               if (cleanupChannel) {
-                try { cleanupChannel(); } catch {}
+                try {
+                  cleanupChannel();
+                } catch {}
                 cleanupChannel = null;
               }
               userIdRef.current = null;
@@ -164,9 +165,7 @@ export function useRealtimeNotifications() {
                       ? toast.warning
                       : toast;
 
-              const displayTitle = isWeather
-                ? n.title.replace(/^weather:[^·]*·\s*/, "")
-                : n.title;
+              const displayTitle = isWeather ? n.title.replace(/^weather:[^·]*·\s*/, "") : n.title;
 
               flavor(displayTitle, {
                 description: n.body ?? undefined,
@@ -197,11 +196,7 @@ export function useRealtimeNotifications() {
           if (cancelled) return;
           if (status === "SUBSCRIBED") {
             handleSuccess();
-          } else if (
-            status === "CHANNEL_ERROR" ||
-            status === "TIMED_OUT" ||
-            status === "CLOSED"
-          ) {
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
             handleFailure(uid, status, err);
           }
         },
@@ -225,7 +220,12 @@ export function useRealtimeNotifications() {
           toast.dismiss("realtime-notifications-offline");
           offlineToastShownRef.current = false;
         }
-        if (cleanupChannel) { try { cleanupChannel(); } catch {} cleanupChannel = null; }
+        if (cleanupChannel) {
+          try {
+            cleanupChannel();
+          } catch {}
+          cleanupChannel = null;
+        }
         userIdRef.current = null;
         if (nextId) void subscribeFor(nextId);
       }
@@ -235,7 +235,12 @@ export function useRealtimeNotifications() {
       cancelled = true;
       clearRetry();
       authSub.subscription.unsubscribe();
-      if (cleanupChannel) { try { cleanupChannel(); } catch {} cleanupChannel = null; }
+      if (cleanupChannel) {
+        try {
+          cleanupChannel();
+        } catch {}
+        cleanupChannel = null;
+      }
       if (offlineToastShownRef.current) {
         toast.dismiss("realtime-notifications-offline");
         offlineToastShownRef.current = false;

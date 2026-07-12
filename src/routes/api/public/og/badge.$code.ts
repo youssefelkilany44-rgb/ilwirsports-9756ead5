@@ -8,8 +8,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { withOgFallback } from "@/lib/og-fallback.server";
 
 function esc(s: string) {
-  return String(s).replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  return String(s).replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
   );
 }
 
@@ -30,9 +31,7 @@ export const Route = createFileRoute("/api/public/og/badge/$code")({
 
         return withOgFallback(
           async () => {
-            const { supabaseAdmin } = await import(
-              "@/integrations/supabase/client.server"
-            );
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
             const { data } = await supabaseAdmin
               .from("achievements")
               .select("code,title,description,tier,rarity_tier,rarity_pct,is_hidden")

@@ -8,8 +8,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
 
 export type MotivationSurface =
-  | "profile" | "store" | "rewards" | "sessions"
-  | "home" | "clubs" | "deen" | "chats" | "tournaments";
+  | "profile"
+  | "store"
+  | "rewards"
+  | "sessions"
+  | "home"
+  | "clubs"
+  | "deen"
+  | "chats"
+  | "tournaments";
 
 export type MotivationErrorKind = "unauthorized" | "network" | "unknown";
 
@@ -31,7 +38,9 @@ function errorFromFallback(error: MotivationServerError | undefined): Motivation
   return {
     kind: isAuth ? "unauthorized" : "network",
     status: isAuth ? 401 : null,
-    message: error.message ?? (isAuth ? "Session is not ready" : "Personal motivation is temporarily unavailable"),
+    message:
+      error.message ??
+      (isAuth ? "Session is not ready" : "Personal motivation is temporarily unavailable"),
   };
 }
 
@@ -159,7 +168,8 @@ export function usePersonalMotivation(surface: MotivationSurface) {
   return {
     ...query,
     motivationError:
-      errorFromFallback((query.data as { error?: MotivationServerError } | null | undefined)?.error) ??
-      (query.data == null ? lastErrorRef.current : null),
+      errorFromFallback(
+        (query.data as { error?: MotivationServerError } | null | undefined)?.error,
+      ) ?? (query.data == null ? lastErrorRef.current : null),
   };
 }

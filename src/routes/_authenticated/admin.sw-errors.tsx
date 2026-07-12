@@ -71,10 +71,14 @@ function SwErrorsPage() {
         <div>
           <label className="text-xs text-muted-foreground">Kind</label>
           <Select value={kind} onValueChange={(v) => setKind(v as typeof kind)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               {KIND_OPTIONS.map((k) => (
-                <SelectItem key={k} value={k}>{k}</SelectItem>
+                <SelectItem key={k} value={k}>
+                  {k}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -103,9 +107,7 @@ function SwErrorsPage() {
       </Card>
 
       {error ? (
-        <Card className="p-4 text-sm text-destructive">
-          {(error as Error).message}
-        </Card>
+        <Card className="p-4 text-sm text-destructive">{(error as Error).message}</Card>
       ) : isLoading ? (
         <Card className="p-6 text-sm text-muted-foreground">Loading…</Card>
       ) : !data || data.length === 0 ? (
@@ -133,23 +135,15 @@ function SwErrorItem({ row }: { row: SwErrorRow }) {
           {ctx.permissionState ? (
             <Badge variant="secondary">perm: {String(ctx.permissionState)}</Badge>
           ) : null}
-          {ctx.context ? (
-            <Badge variant="secondary">{String(ctx.context)}</Badge>
-          ) : null}
-          {ctx.status ? (
-            <Badge variant="destructive">HTTP {String(ctx.status)}</Badge>
-          ) : null}
+          {ctx.context ? <Badge variant="secondary">{String(ctx.context)}</Badge> : null}
+          {ctx.status ? <Badge variant="destructive">HTTP {String(ctx.status)}</Badge> : null}
           {ctx.swVersion ? (
-            <span className="text-xs text-muted-foreground ml-auto">
-              {String(ctx.swVersion)}
-            </span>
+            <span className="text-xs text-muted-foreground ml-auto">{String(ctx.swVersion)}</span>
           ) : null}
         </div>
         <p className="text-sm font-medium">{row.message}</p>
         {ctx.failedUrl ? (
-          <p className="text-xs text-muted-foreground break-all">
-            URL: {String(ctx.failedUrl)}
-          </p>
+          <p className="text-xs text-muted-foreground break-all">URL: {String(ctx.failedUrl)}</p>
         ) : null}
         {ctx.responseBody ? (
           <pre className="text-xs bg-muted/40 p-2 rounded overflow-x-auto whitespace-pre-wrap">
@@ -158,9 +152,7 @@ function SwErrorItem({ row }: { row: SwErrorRow }) {
         ) : null}
         {row.stack ? (
           <details>
-            <summary className="text-xs text-muted-foreground cursor-pointer">
-              Stack trace
-            </summary>
+            <summary className="text-xs text-muted-foreground cursor-pointer">Stack trace</summary>
             <pre className="text-xs bg-muted/40 p-2 rounded mt-2 overflow-x-auto whitespace-pre-wrap">
               {row.stack}
             </pre>

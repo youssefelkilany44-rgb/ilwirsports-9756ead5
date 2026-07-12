@@ -8,7 +8,8 @@ function bucketFor(type: string): Bucket {
   const t = (type ?? "").toLowerCase();
   if (t.startsWith("session") || t === "plan_reminder" || t === "weather_alert") return "sessions";
   if (t.startsWith("club") || t.includes("membership")) return "clubs";
-  if (t === "discount" || t.includes("reward") || t.includes("xp") || t.includes("boost")) return "rewards";
+  if (t === "discount" || t.includes("reward") || t.includes("xp") || t.includes("boost"))
+    return "rewards";
   if (t.startsWith("payment") || t.includes("order")) return "payments_orders";
   return "other";
 }
@@ -34,7 +35,8 @@ export default defineTool({
   inputSchema: {},
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (_input, ctx) => {
-    if (!ctx.isAuthenticated()) return errorResult("Please sign in to ILWIR first.", "unauthenticated");
+    if (!ctx.isAuthenticated())
+      return errorResult("Please sign in to ILWIR first.", "unauthenticated");
     const sb = supabaseForUser(ctx);
     const { data, error } = await sb
       .from("notifications")
@@ -47,11 +49,31 @@ export default defineTool({
     const unread = all.filter((n: any) => !n.read_at);
 
     const groups: Record<Bucket, { count: number; items: any[]; mark_read_hint: string }> = {
-      sessions: { count: 0, items: [], mark_read_hint: "Call mark_notifications_read with bucket='sessions'." },
-      clubs: { count: 0, items: [], mark_read_hint: "Call mark_notifications_read with bucket='clubs'." },
-      rewards: { count: 0, items: [], mark_read_hint: "Call mark_notifications_read with bucket='rewards'." },
-      payments_orders: { count: 0, items: [], mark_read_hint: "Call mark_notifications_read with bucket='payments_orders'." },
-      other: { count: 0, items: [], mark_read_hint: "Call mark_notifications_read with bucket='other'." },
+      sessions: {
+        count: 0,
+        items: [],
+        mark_read_hint: "Call mark_notifications_read with bucket='sessions'.",
+      },
+      clubs: {
+        count: 0,
+        items: [],
+        mark_read_hint: "Call mark_notifications_read with bucket='clubs'.",
+      },
+      rewards: {
+        count: 0,
+        items: [],
+        mark_read_hint: "Call mark_notifications_read with bucket='rewards'.",
+      },
+      payments_orders: {
+        count: 0,
+        items: [],
+        mark_read_hint: "Call mark_notifications_read with bucket='payments_orders'.",
+      },
+      other: {
+        count: 0,
+        items: [],
+        mark_read_hint: "Call mark_notifications_read with bucket='other'.",
+      },
     };
     for (const n of unread) {
       const b = bucketFor(n.type);

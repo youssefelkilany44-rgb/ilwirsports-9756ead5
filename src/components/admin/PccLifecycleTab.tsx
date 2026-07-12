@@ -45,7 +45,9 @@ export function PccLifecycleTab({ userId }: { userId: string }) {
   });
 
   if (q.isLoading) {
-    return <div className="py-6 text-center text-xs text-emerald-200/50">Loading account lifecycle…</div>;
+    return (
+      <div className="py-6 text-center text-xs text-emerald-200/50">Loading account lifecycle…</div>
+    );
   }
   if (q.isError) {
     return (
@@ -59,20 +61,38 @@ export function PccLifecycleTab({ userId }: { userId: string }) {
   const stateChip = (() => {
     switch (d.state) {
       case "orphaned_profile":
-        return { icon: <UserX className="h-3 w-3" />, label: "Orphaned profile", cls: "border-amber-900/60 bg-amber-950/40 text-amber-100" };
+        return {
+          icon: <UserX className="h-3 w-3" />,
+          label: "Orphaned profile",
+          cls: "border-amber-900/60 bg-amber-950/40 text-amber-100",
+        };
       case "deletion_requested":
-        return { icon: <Clock className="h-3 w-3" />, label: "Deletion requested", cls: "border-red-900/60 bg-red-950/40 text-red-100" };
+        return {
+          icon: <Clock className="h-3 w-3" />,
+          label: "Deletion requested",
+          cls: "border-red-900/60 bg-red-950/40 text-red-100",
+        };
       case "suspended":
-        return { icon: <ShieldAlert className="h-3 w-3" />, label: "Suspended", cls: "border-red-900/60 bg-red-950/40 text-red-100" };
+        return {
+          icon: <ShieldAlert className="h-3 w-3" />,
+          label: "Suspended",
+          cls: "border-red-900/60 bg-red-950/40 text-red-100",
+        };
       default:
-        return { icon: <CheckCircle2 className="h-3 w-3" />, label: "Active", cls: "border-emerald-900/40 bg-emerald-950/40 text-emerald-100" };
+        return {
+          icon: <CheckCircle2 className="h-3 w-3" />,
+          label: "Active",
+          cls: "border-emerald-900/40 bg-emerald-950/40 text-emerald-100",
+        };
     }
   })();
 
   return (
     <div className="mt-4 space-y-3">
       {/* Canonical state chip */}
-      <div className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold ${stateChip.cls}`}>
+      <div
+        className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold ${stateChip.cls}`}
+      >
         {stateChip.icon}
         <span>Account state · {stateChip.label}</span>
       </div>
@@ -99,18 +119,25 @@ export function PccLifecycleTab({ userId }: { userId: string }) {
         </div>
         {d.deletion.requested ? (
           <div className="space-y-1 text-red-100">
-            <div>Requested at: <span className="font-mono">{fmt(d.deletion.requested_at)}</span></div>
-            <div>Grace ends: <span className="font-mono">{fmt(d.deletion.grace_ends_at)}</span></div>
-            <div>Days remaining: <span className="font-semibold">{d.deletion.days_remaining}</span> / {d.deletion.grace_days}</div>
+            <div>
+              Requested at: <span className="font-mono">{fmt(d.deletion.requested_at)}</span>
+            </div>
+            <div>
+              Grace ends: <span className="font-mono">{fmt(d.deletion.grace_ends_at)}</span>
+            </div>
+            <div>
+              Days remaining: <span className="font-semibold">{d.deletion.days_remaining}</span> /{" "}
+              {d.deletion.grace_days}
+            </div>
             <div className="mt-2 rounded border border-amber-900/50 bg-amber-950/30 p-2 text-[11px] text-amber-100/90">
               <div className="mb-1 flex items-center gap-1 font-semibold">
                 <AlertTriangle className="h-3 w-3" /> Staff guidance
               </div>
-              The player recovers the account by signing in during the 30-day grace window
-              (<code>cancelAccountDeletion</code>, self-serve). Staff must NOT introduce a
-              casual cancel-for-user button here. If policy-driven staff-side cancellation
-              is required, use the existing account-lifecycle workflow — Auth identity
-              deletion cascades profile data and is intentionally not exposed on this panel.
+              The player recovers the account by signing in during the 30-day grace window (
+              <code>cancelAccountDeletion</code>, self-serve). Staff must NOT introduce a casual
+              cancel-for-user button here. If policy-driven staff-side cancellation is required, use
+              the existing account-lifecycle workflow — Auth identity deletion cascades profile data
+              and is intentionally not exposed on this panel.
             </div>
           </div>
         ) : (
@@ -125,10 +152,14 @@ export function PccLifecycleTab({ userId }: { userId: string }) {
         </div>
         {d.suspension.active ? (
           <div className="space-y-0.5 text-red-100">
-            <div>Suspended at: <span className="font-mono">{fmt(d.suspension.active.suspended_at)}</span></div>
+            <div>
+              Suspended at:{" "}
+              <span className="font-mono">{fmt(d.suspension.active.suspended_at)}</span>
+            </div>
             <div>Reason: {d.suspension.active.reason ?? "—"}</div>
             <div className="text-[11px] text-emerald-200/60">
-              History rows: {d.suspension.history_count}. Lift/apply from the Safety panel — audited via <code>admin_audit_log</code>.
+              History rows: {d.suspension.history_count}. Lift/apply from the Safety panel — audited
+              via <code>admin_audit_log</code>.
             </div>
           </div>
         ) : (
@@ -149,7 +180,8 @@ export function PccLifecycleTab({ userId }: { userId: string }) {
               <UserX className="h-3 w-3" /> Orphaned profile — no auth.users identity
             </div>
             <div className="text-[11px] text-emerald-200/70">
-              This is a data-integrity condition, not an account kind. Related rows (safe counts only):
+              This is a data-integrity condition, not an account kind. Related rows (safe counts
+              only):
             </div>
             <ul className="ml-4 list-disc text-[11px] text-emerald-100/80">
               <li>Sessions: {d.integrity.related_sessions ?? 0}</li>
@@ -157,11 +189,14 @@ export function PccLifecycleTab({ userId }: { userId: string }) {
               <li>Support threads: {d.integrity.related_support_threads ?? 0}</li>
             </ul>
             <div className="text-[11px] text-emerald-200/60">
-              No PII is surfaced here. Remediation is handled through the existing account-lifecycle workflow only.
+              No PII is surfaced here. Remediation is handled through the existing account-lifecycle
+              workflow only.
             </div>
           </div>
         ) : (
-          <div className="text-emerald-200/60">Profile row has a matching auth identity — not orphaned.</div>
+          <div className="text-emerald-200/60">
+            Profile row has a matching auth identity — not orphaned.
+          </div>
         )}
       </div>
 
@@ -185,8 +220,8 @@ export function PccLifecycleTab({ userId }: { userId: string }) {
           </li>
         </ul>
         <p className="mt-2 text-[11px] text-emerald-200/60">
-          No hard-delete control is exposed here. Auth identity deletion may cascade profile
-          data and is intentionally out of scope for the Player Command Sheet.
+          No hard-delete control is exposed here. Auth identity deletion may cascade profile data
+          and is intentionally out of scope for the Player Command Sheet.
         </p>
       </div>
 

@@ -82,7 +82,10 @@ export function resolveVenueCity(input: {
   if (direct) return { city: direct, source: "city" };
   const addr = (input.venue_address ?? "").toString();
   if (addr.includes(",")) {
-    const parts = addr.split(",").map((s) => s.trim()).filter(Boolean);
+    const parts = addr
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
     const guess = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
     if (guess) return { city: guess, source: "address" };
   }
@@ -116,8 +119,7 @@ export function formatSessionLocation(input: {
   const address = (input.venue_address ?? "").trim();
   const name = (input.venue_name ?? "").trim();
   const city = (input.city ?? "").trim();
-  const cityAlreadyIn = (text: string) =>
-    !!city && text.toLowerCase().includes(city.toLowerCase());
+  const cityAlreadyIn = (text: string) => !!city && text.toLowerCase().includes(city.toLowerCase());
 
   let primary = "";
   let secondary = "";
@@ -142,4 +144,3 @@ export function formatSessionLocation(input: {
     ariaLabel: `Location ${display}${secondary ? `, ${secondary}` : ""}`,
   };
 }
-

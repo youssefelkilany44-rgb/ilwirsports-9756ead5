@@ -22,7 +22,10 @@ let allSql = "";
 
 beforeAll(() => {
   const dir = path.join(process.cwd(), "supabase", "migrations");
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
   allSql = files.map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n\n");
 });
 
@@ -55,23 +58,26 @@ describe("RLS: session_chat_messages", () => {
 describe("RLS: is_session_participant — access matrix", () => {
   // H-1 — must include 'attended' alongside 'joined'.
   it.fails("treats 'joined' AND 'attended' status as participants (H-1)", () => {
-    const fn = allSql.match(
-      /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.is_session_participant[\s\S]*?\$\$/i,
-    )?.[0] ?? "";
+    const fn =
+      allSql.match(
+        /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.is_session_participant[\s\S]*?\$\$/i,
+      )?.[0] ?? "";
     expect(fn).toMatch(/status\s+IN\s*\(\s*'joined'\s*,\s*'attended'\s*\)/i);
   });
 
   it("does NOT treat 'waitlist' as a participant for chat write", () => {
-    const fn = allSql.match(
-      /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.is_session_participant[\s\S]*?\$\$/i,
-    )?.[0] ?? "";
+    const fn =
+      allSql.match(
+        /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.is_session_participant[\s\S]*?\$\$/i,
+      )?.[0] ?? "";
     expect(fn).not.toMatch(/'waitlist'/i);
   });
 
   it("does NOT treat 'cancelled' as a participant", () => {
-    const fn = allSql.match(
-      /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.is_session_participant[\s\S]*?\$\$/i,
-    )?.[0] ?? "";
+    const fn =
+      allSql.match(
+        /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.is_session_participant[\s\S]*?\$\$/i,
+      )?.[0] ?? "";
     expect(fn).not.toMatch(/'cancelled'/i);
   });
 });

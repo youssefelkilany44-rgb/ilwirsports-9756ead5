@@ -8,7 +8,6 @@ import "@testing-library/jest-dom/vitest";
 import { beforeEach, vi } from "vitest";
 import { __resetAuthLapseForTests } from "@/lib/auth-lapse";
 
-
 // Global Supabase client mock.
 //
 // Why: `src/lib/auth-boot.ts` runs at module-import time in the browser env
@@ -63,14 +62,22 @@ vi.mock("@/integrations/supabase/client", () => {
         getUser: vi.fn().mockResolvedValue({ data: { user: null }, error: null }),
         onAuthStateChange: vi.fn().mockReturnValue({ data: { subscription } }),
         signOut: vi.fn().mockResolvedValue({ error: null }),
-        signInWithPassword: vi.fn().mockResolvedValue({ data: { session: null, user: null }, error: null }),
-        signInWithOAuth: vi.fn().mockResolvedValue({ data: { url: null, provider: "google" }, error: null }),
+        signInWithPassword: vi
+          .fn()
+          .mockResolvedValue({ data: { session: null, user: null }, error: null }),
+        signInWithOAuth: vi
+          .fn()
+          .mockResolvedValue({ data: { url: null, provider: "google" }, error: null }),
         signUp: vi.fn().mockResolvedValue({ data: { session: null, user: null }, error: null }),
-        refreshSession: vi.fn().mockResolvedValue({ data: { session: null, user: null }, error: null }),
+        refreshSession: vi
+          .fn()
+          .mockResolvedValue({ data: { session: null, user: null }, error: null }),
         setSession: vi.fn().mockResolvedValue({ data: { session: null, user: null }, error: null }),
         updateUser: vi.fn().mockResolvedValue({ data: { user: null }, error: null }),
         resetPasswordForEmail: vi.fn().mockResolvedValue({ data: {}, error: null }),
-        exchangeCodeForSession: vi.fn().mockResolvedValue({ data: { session: null, user: null }, error: null }),
+        exchangeCodeForSession: vi
+          .fn()
+          .mockResolvedValue({ data: { session: null, user: null }, error: null }),
         verifyOtp: vi.fn().mockResolvedValue({ data: { session: null, user: null }, error: null }),
         resend: vi.fn().mockResolvedValue({ data: {}, error: null }),
       },

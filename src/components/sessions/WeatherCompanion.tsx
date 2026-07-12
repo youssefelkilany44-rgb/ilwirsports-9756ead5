@@ -12,15 +12,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PerkGate } from "@/components/feature/PerkGate";
-import {
-  Cloud,
-  CloudRain,
-  Home,
-  Leaf,
-  Sun,
-  Thermometer,
-  Wind,
-} from "lucide-react";
+import { Cloud, CloudRain, Home, Leaf, Sun, Thermometer, Wind } from "lucide-react";
 import {
   type AqiScale,
   type VenueAirQuality,
@@ -51,14 +43,8 @@ function useVenueAirQuality(
 ) {
   return useQuery({
     enabled: lat != null && lng != null && !!startAt,
-    queryKey: [
-      "venue-aqi",
-      lat?.toFixed(2),
-      lng?.toFixed(2),
-      startAt?.slice(0, 13),
-    ],
-    queryFn: ({ signal }) =>
-      fetchVenueAirQuality({ lat: lat!, lng: lng!, at: startAt!, signal }),
+    queryKey: ["venue-aqi", lat?.toFixed(2), lng?.toFixed(2), startAt?.slice(0, 13)],
+    queryFn: ({ signal }) => fetchVenueAirQuality({ lat: lat!, lng: lng!, at: startAt!, signal }),
     // Air quality moves slowly — cache aggressively so the cell + toggle feel
     // instant and we avoid hammering the upstream endpoint.
     staleTime: 2 * 60 * 60 * 1000,
@@ -67,38 +53,18 @@ function useVenueAirQuality(
   });
 }
 
-export function WeatherCompanion({
-  venueType,
-  lat,
-  lng,
-  startAt,
-  isRamadan = false,
-}: Props) {
+export function WeatherCompanion({ venueType, lat, lng, startAt, isRamadan = false }: Props) {
   const isIndoor = venueType === "indoor";
 
   if (isIndoor) {
-    return (
-      <IndoorWeather lat={lat} lng={lng} startAt={startAt} />
-    );
+    return <IndoorWeather lat={lat} lng={lng} startAt={startAt} />;
   }
 
-  if (
-    venueType !== "outdoor" ||
-    lat == null ||
-    lng == null ||
-    !startAt
-  ) {
+  if (venueType !== "outdoor" || lat == null || lng == null || !startAt) {
     return null;
   }
 
-  return (
-    <OutdoorWeather
-      lat={lat}
-      lng={lng}
-      startAt={startAt}
-      isRamadan={isRamadan}
-    />
-  );
+  return <OutdoorWeather lat={lat} lng={lng} startAt={startAt} isRamadan={isRamadan} />;
 }
 
 function IndoorWeather({
@@ -137,12 +103,7 @@ function IndoorWeather({
             <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-mist">
               Air near venue
             </span>
-            <AirReadout
-              air={air ?? null}
-              scale={scale}
-              isLoading={isLoading}
-              compact
-            />
+            <AirReadout air={air ?? null} scale={scale} isLoading={isLoading} compact />
           </div>
           <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
         </div>
@@ -165,24 +126,14 @@ function OutdoorWeather({
   const [scale, setScale] = useState<AqiScale>("eu");
 
   const { data, isLoading } = useQuery({
-    queryKey: [
-      "venue-weather",
-      lat.toFixed(2),
-      lng.toFixed(2),
-      startAt.slice(0, 13),
-    ],
-    queryFn: ({ signal }) =>
-      fetchVenueForecast({ lat, lng, at: startAt, signal }),
+    queryKey: ["venue-weather", lat.toFixed(2), lng.toFixed(2), startAt.slice(0, 13)],
+    queryFn: ({ signal }) => fetchVenueForecast({ lat, lng, at: startAt, signal }),
     staleTime: 10 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     retry: 1,
   });
 
-  const { data: air, isLoading: airLoading } = useVenueAirQuality(
-    lat,
-    lng,
-    startAt,
-  );
+  const { data: air, isLoading: airLoading } = useVenueAirQuality(lat, lng, startAt);
 
   if (isLoading) {
     return (
@@ -198,12 +149,7 @@ function OutdoorWeather({
   const airAcc = picked ? aqiAccent(picked.band) : null;
 
   return (
-    <div
-      className={cn(
-        "mt-4 overflow-hidden rounded-2xl border bg-card/30",
-        accent.ring,
-      )}
-    >
+    <div className={cn("mt-4 overflow-hidden rounded-2xl border bg-card/30", accent.ring)}>
       <div className="flex items-center justify-between gap-3 border-b border-white/5 px-4 py-2.5">
         <div className="flex items-center gap-2">
           <span className={cn("h-1.5 w-1.5 rounded-full", accent.dot)} />
@@ -211,12 +157,7 @@ function OutdoorWeather({
             Conditions near kickoff
           </p>
         </div>
-        <p
-          className={cn(
-            "text-[10px] font-bold uppercase tracking-[0.22em]",
-            accent.text,
-          )}
-        >
+        <p className={cn("text-[10px] font-bold uppercase tracking-[0.22em]", accent.text)}>
           {data.condition}
         </p>
       </div>
@@ -229,34 +170,21 @@ function OutdoorWeather({
         <Cell
           icon={<CloudRain className="h-3.5 w-3.5" />}
           label="Rain"
-          value={
-            data.precipitationProb != null
-              ? `${Math.round(data.precipitationProb)}%`
-              : "—"
-          }
+          value={data.precipitationProb != null ? `${Math.round(data.precipitationProb)}%` : "—"}
         />
         <Cell
           icon={<Wind className="h-3.5 w-3.5" />}
           label="Wind"
-          value={
-            data.windKph != null ? `${Math.round(data.windKph)} kph` : "—"
-          }
+          value={data.windKph != null ? `${Math.round(data.windKph)} kph` : "—"}
         />
         <Cell
           icon={<Sun className="h-3.5 w-3.5" />}
           label="UV"
           value={data.uvIndex != null ? `${Math.round(data.uvIndex)}` : "—"}
         />
-        <AirCell
-          air={air ?? null}
-          scale={scale}
-          isLoading={airLoading}
-          accentText={airAcc?.text}
-        />
+        <AirCell air={air ?? null} scale={scale} isLoading={airLoading} accentText={airAcc?.text} />
       </div>
-      <p className={cn("px-4 py-2.5 text-[12px] leading-snug", accent.text)}>
-        {copy}
-      </p>
+      <p className={cn("px-4 py-2.5 text-[12px] leading-snug", accent.text)}>{copy}</p>
 
       {/* Outdoor-only AQI footer: scale toggle + advisory (when air is moderate+). */}
       <div className="flex items-center justify-between gap-3 border-t border-white/5 px-4 py-2">
@@ -264,24 +192,12 @@ function OutdoorWeather({
           {airLoading && !air ? (
             <AqiAdvisorySkeleton />
           ) : airCopy ? (
-            <p
-              className={cn(
-                "flex items-center gap-1.5 text-[11px] leading-snug",
-                airAcc?.text,
-              )}
-            >
-              <span
-                className={cn(
-                  "inline-block h-1.5 w-1.5 rounded-full",
-                  airAcc?.dot,
-                )}
-              />
+            <p className={cn("flex items-center gap-1.5 text-[11px] leading-snug", airAcc?.text)}>
+              <span className={cn("inline-block h-1.5 w-1.5 rounded-full", airAcc?.dot)} />
               {airCopy}
             </p>
           ) : (
-            <p className="text-[11px] text-mist/60">
-              Air quality looks healthy near kickoff.
-            </p>
+            <p className="text-[11px] text-mist/60">Air quality looks healthy near kickoff.</p>
           )}
         </div>
         <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
@@ -331,18 +247,11 @@ function AirCell({
       {isLoading && !picked ? (
         <span className="mt-1 h-3 w-9 animate-pulse rounded bg-mist/15" />
       ) : (
-        <span
-          className={cn(
-            "font-display text-base font-bold text-pearl",
-            accentText,
-          )}
-        >
+        <span className={cn("font-display text-base font-bold text-pearl", accentText)}>
           {picked ? aqiLabel(picked.band) : "—"}
         </span>
       )}
-      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist/60">
-        Air
-      </span>
+      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist/60">Air</span>
     </div>
   );
 }
@@ -377,18 +286,11 @@ function AirReadout({
   return (
     <span className={cn("inline-flex items-center gap-1.5", acc?.text)}>
       <span className={cn("h-1.5 w-1.5 rounded-full", acc?.dot)} />
-      <span
-        className={cn(
-          "font-semibold",
-          compact ? "text-[12px]" : "text-sm",
-        )}
-      >
+      <span className={cn("font-semibold", compact ? "text-[12px]" : "text-sm")}>
         {aqiLabel(picked.band)}
       </span>
       {picked.value != null ? (
-        <span className="text-[11px] text-mist/60">
-          {Math.round(picked.value)}
-        </span>
+        <span className="text-[11px] text-mist/60">{Math.round(picked.value)}</span>
       ) : null}
     </span>
   );
@@ -424,9 +326,7 @@ function AqiScaleToggle({
             onClick={() => onChange(s)}
             className={cn(
               "rounded-full px-2.5 py-1 transition-colors",
-              active
-                ? "bg-emerald-core/20 text-emerald-glow"
-                : "text-mist/60 hover:text-pearl",
+              active ? "bg-emerald-core/20 text-emerald-glow" : "text-mist/60 hover:text-pearl",
             )}
           >
             {s === "eu" ? "EU" : "US"}
@@ -460,17 +360,8 @@ function Cell({
   return (
     <div className="flex flex-col items-center gap-0.5 px-2 py-3">
       <span className="text-mist/70">{icon}</span>
-      <span
-        className={cn(
-          "font-display text-base font-bold text-pearl",
-          valueClass,
-        )}
-      >
-        {value}
-      </span>
-      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist/60">
-        {label}
-      </span>
+      <span className={cn("font-display text-base font-bold text-pearl", valueClass)}>{value}</span>
+      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist/60">{label}</span>
     </div>
   );
 }

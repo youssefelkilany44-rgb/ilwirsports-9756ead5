@@ -21,12 +21,7 @@ async function auditSafe(args: {
   }
 }
 
-const STAFF_ROLES = [
-  "admin",
-  "moderator",
-  "store_manager",
-  "tournament_manager",
-] as const;
+const STAFF_ROLES = ["admin", "moderator", "store_manager", "tournament_manager"] as const;
 type StaffRole = (typeof STAFF_ROLES)[number];
 
 async function getRoles(_supabase: any, userId: string): Promise<string[]> {
@@ -41,7 +36,11 @@ async function getRoles(_supabase: any, userId: string): Promise<string[]> {
   return (data ?? []).map((r: any) => r.role);
 }
 
-async function assertStaff(supabase: any, userId: string, allowed: readonly StaffRole[] = STAFF_ROLES) {
+async function assertStaff(
+  supabase: any,
+  userId: string,
+  allowed: readonly StaffRole[] = STAFF_ROLES,
+) {
   const roles = await getRoles(supabase, userId);
   if (!roles.some((r) => allowed.includes(r as StaffRole))) {
     throw new Error("Staff access required");
@@ -52,7 +51,6 @@ async function assertStaff(supabase: any, userId: string, allowed: readonly Staf
 async function assertAdmin(supabase: any, userId: string) {
   return assertStaff(supabase, userId, ["admin"]);
 }
-
 
 // ============ STAFF / SESSION ============
 
@@ -67,26 +65,51 @@ export const getStaffRole = createServerFn({ method: "GET" })
 
 export const listAuthEmailSendLog = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: {
-    template?: "recovery" | "signup" | "otp" | "all";
-    status?: "pending" | "sent" | "failed" | "dlq" | "suppressed" | "bounced" | "complained" | "all";
-    recipient?: string;
-    sender?: string;
-    subject?: string;
-    since_hours?: number;
-    limit?: number;
-  }) =>
-    z
-      .object({
-        template: z.enum(["recovery", "signup", "otp", "all"]).optional(),
-        status: z.enum(["pending", "sent", "failed", "dlq", "suppressed", "bounced", "complained", "all"]).optional(),
-        recipient: z.string().max(255).optional(),
-        sender: z.string().max(255).optional(),
-        subject: z.string().max(255).optional(),
-        since_hours: z.number().int().min(1).max(24 * 30).optional(),
-        limit: z.number().int().min(1).max(2000).optional(),
-      })
-      .parse(d),
+  .inputValidator(
+    (d: {
+      template?: "recovery" | "signup" | "otp" | "all";
+      status?:
+        | "pending"
+        | "sent"
+        | "failed"
+        | "dlq"
+        | "suppressed"
+        | "bounced"
+        | "complained"
+        | "all";
+      recipient?: string;
+      sender?: string;
+      subject?: string;
+      since_hours?: number;
+      limit?: number;
+    }) =>
+      z
+        .object({
+          template: z.enum(["recovery", "signup", "otp", "all"]).optional(),
+          status: z
+            .enum([
+              "pending",
+              "sent",
+              "failed",
+              "dlq",
+              "suppressed",
+              "bounced",
+              "complained",
+              "all",
+            ])
+            .optional(),
+          recipient: z.string().max(255).optional(),
+          sender: z.string().max(255).optional(),
+          subject: z.string().max(255).optional(),
+          since_hours: z
+            .number()
+            .int()
+            .min(1)
+            .max(24 * 30)
+            .optional(),
+          limit: z.number().int().min(1).max(2000).optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -96,7 +119,9 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
 
     let q = supabaseAdmin
       .from("email_send_log" as any)
-      .select("id, message_id, template_name, recipient_email, status, error_message, metadata, created_at")
+      .select(
+        "id, message_id, template_name, recipient_email, status, error_message, metadata, created_at",
+      )
       .in("template_name", authTemplates)
       .gte("created_at", since)
       .order("created_at", { ascending: false })
@@ -122,9 +147,11 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(1000);
-    if (data.template && data.template !== "all") statsQ = statsQ.eq("template_name", data.template);
+    if (data.template && data.template !== "all")
+      statsQ = statsQ.eq("template_name", data.template);
     if (data.status && data.status !== "all") statsQ = statsQ.eq("status", data.status);
-    if (data.recipient) statsQ = statsQ.ilike("recipient_email", `%${data.recipient.toLowerCase()}%`);
+    if (data.recipient)
+      statsQ = statsQ.ilike("recipient_email", `%${data.recipient.toLowerCase()}%`);
     if (data.subject) statsQ = statsQ.ilike("metadata->>subject", `%${data.subject}%`);
     if (data.sender) {
       statsQ = statsQ.or(
@@ -138,7 +165,16 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
       const key = (row as any).message_id || (row as any).id;
       if (!latestByMessage.has(key)) latestByMessage.set(key, row);
     }
-    const counts = { total: 0, pending: 0, sent: 0, failed: 0, dlq: 0, suppressed: 0, bounced: 0, complained: 0 } as Record<string, number>;
+    const counts = {
+      total: 0,
+      pending: 0,
+      sent: 0,
+      failed: 0,
+      dlq: 0,
+      suppressed: 0,
+      bounced: 0,
+      complained: 0,
+    } as Record<string, number>;
     const byTemplate = { recovery: 0, signup: 0, otp: 0 } as Record<string, number>;
     for (const row of latestByMessage.values()) {
       counts.total += 1;
@@ -156,9 +192,17 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
 
 const ROLE_PERMISSIONS: Record<string, string[]> = {
   admin: [
-    "users.read", "users.write", "roles.write", "reports.resolve",
-    "store.write", "orders.write", "payments.approve", "payments.reject",
-    "notifications.broadcast", "campaigns.write", "monitoring.read",
+    "users.read",
+    "users.write",
+    "roles.write",
+    "reports.resolve",
+    "store.write",
+    "orders.write",
+    "payments.approve",
+    "payments.reject",
+    "notifications.broadcast",
+    "campaigns.write",
+    "monitoring.read",
   ],
   moderator: ["users.read", "reports.resolve", "monitoring.read"],
   store_manager: ["store.write", "orders.write"],
@@ -178,8 +222,7 @@ export const getStaffDiagnostics = createServerFn({ method: "GET" })
     const { userId } = context;
     const { data: userRow } = await supabaseAdmin.auth.admin.getUserById(userId);
     const email = userRow?.user?.email ?? null;
-    const provider =
-      (userRow?.user?.app_metadata?.provider as string | undefined) ?? "email";
+    const provider = (userRow?.user?.app_metadata?.provider as string | undefined) ?? "email";
     const roles = await getRoles(null, userId);
     const isAdmin = roles.includes("admin");
 
@@ -221,7 +264,9 @@ export const verifyAdminAccess = createServerFn({ method: "GET" })
     steps.push({
       name: "user_roles record exists",
       pass: !roleErr && (roleRows?.length ?? 0) > 0,
-      detail: roleErr?.message ?? `${roleRows?.length ?? 0} role(s): ${(roleRows ?? []).map((r: any) => r.role).join(", ")}`,
+      detail:
+        roleErr?.message ??
+        `${roleRows?.length ?? 0} role(s): ${(roleRows ?? []).map((r: any) => r.role).join(", ")}`,
     });
 
     const roles = (roleRows ?? []).map((r: any) => r.role);
@@ -322,8 +367,7 @@ export const getDataAccessChecks = createServerFn({ method: "GET" })
       ),
       probe(
         "player_shares",
-        () =>
-          supabase.from("player_shares").select("id").eq("sharer_user_id", userId).limit(1),
+        () => supabase.from("player_shares").select("id").eq("sharer_user_id", userId).limit(1),
         "SELECT id FROM player_shares WHERE sharer_user_id = auth.uid() LIMIT 1",
       ),
       probe(
@@ -344,7 +388,6 @@ export const getDataAccessChecks = createServerFn({ method: "GET" })
       allPassed: probes.every((p) => p.pass),
     };
   });
-
 
 // ============ MANUAL PAYMENTS (existing) ============
 
@@ -553,7 +596,10 @@ export const resolveReport = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "moderator"]);
     const { data: before } = await supabaseAdmin
-      .from("reports").select("*").eq("id", data.id).maybeSingle();
+      .from("reports")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await supabaseAdmin
       .from("reports")
       .update({
@@ -564,7 +610,10 @@ export const resolveReport = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
     const { data: after } = await supabaseAdmin
-      .from("reports").select("*").eq("id", data.id).maybeSingle();
+      .from("reports")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     await auditSafe({
       actorUserId: userId,
       action: "report.resolve",
@@ -626,13 +675,7 @@ export const setUserRole = createServerFn({ method: "POST" })
     z
       .object({
         user_id: z.string().uuid(),
-        role: z.enum([
-          "admin",
-          "moderator",
-          "store_manager",
-          "tournament_manager",
-          "user",
-        ]),
+        role: z.enum(["admin", "moderator", "store_manager", "tournament_manager", "user"]),
         grant: z.boolean(),
       })
       .parse(d),
@@ -641,7 +684,10 @@ export const setUserRole = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const { data: before } = await supabaseAdmin
-      .from("user_roles").select("*").eq("user_id", data.user_id).eq("role", data.role as any);
+      .from("user_roles")
+      .select("*")
+      .eq("user_id", data.user_id)
+      .eq("role", data.role as any);
     if (data.grant) {
       await supabaseAdmin
         .from("user_roles")
@@ -656,7 +702,10 @@ export const setUserRole = createServerFn({ method: "POST" })
         .eq("role", data.role as any);
     }
     const { data: after } = await supabaseAdmin
-      .from("user_roles").select("*").eq("user_id", data.user_id).eq("role", data.role as any);
+      .from("user_roles")
+      .select("*")
+      .eq("user_id", data.user_id)
+      .eq("role", data.role as any);
     await auditSafe({
       actorUserId: userId,
       action: data.grant ? "user.role_grant" : "user.role_revoke",
@@ -689,12 +738,16 @@ export const suspendUser = createServerFn({ method: "POST" })
       .update({ lifted_at: new Date().toISOString() })
       .eq("user_id", data.user_id)
       .is("lifted_at", null);
-    const { data: row, error } = await supabaseAdmin.from("user_suspensions").insert({
-      user_id: data.user_id,
-      reason: data.reason ?? null,
-      suspended_by: userId,
-      expires_at: data.expires_at ?? null,
-    }).select().maybeSingle();
+    const { data: row, error } = await supabaseAdmin
+      .from("user_suspensions")
+      .insert({
+        user_id: data.user_id,
+        reason: data.reason ?? null,
+        suspended_by: userId,
+        expires_at: data.expires_at ?? null,
+      })
+      .select()
+      .maybeSingle();
     if (error) throw new Error(error.message);
 
     await supabaseAdmin.rpc("create_notification", {
@@ -718,14 +771,16 @@ export const suspendUser = createServerFn({ method: "POST" })
 
 export const liftSuspension = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { user_id: string }) =>
-    z.object({ user_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { user_id: string }) => z.object({ user_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
     const { data: before } = await supabaseAdmin
-      .from("user_suspensions").select("*").eq("user_id", data.user_id).is("lifted_at", null).maybeSingle();
+      .from("user_suspensions")
+      .select("*")
+      .eq("user_id", data.user_id)
+      .is("lifted_at", null)
+      .maybeSingle();
     const { error } = await supabaseAdmin
       .from("user_suspensions")
       .update({ lifted_at: new Date().toISOString() })
@@ -746,26 +801,30 @@ export const liftSuspension = createServerFn({ method: "POST" })
 // ============ SPONSORS ============
 
 // Accepts undefined, null, "", whitespace-only → null. Trims values.
-const optionalUrl = z.preprocess(
-  (v) => {
-    if (v === null || v === undefined) return null;
-    if (typeof v !== "string") return v;
-    const trimmed = v.trim();
-    return trimmed === "" ? null : trimmed;
-  },
-  z.union([z.string().url("Must be a valid URL (e.g. https://example.com)"), z.null()]),
-).optional();
-
-const optionalText = (max: number) =>
-  z.preprocess(
+const optionalUrl = z
+  .preprocess(
     (v) => {
       if (v === null || v === undefined) return null;
       if (typeof v !== "string") return v;
-      const t = v.trim();
-      return t === "" ? null : t;
+      const trimmed = v.trim();
+      return trimmed === "" ? null : trimmed;
     },
-    z.union([z.string().max(max), z.null()]),
-  ).optional();
+    z.union([z.string().url("Must be a valid URL (e.g. https://example.com)"), z.null()]),
+  )
+  .optional();
+
+const optionalText = (max: number) =>
+  z
+    .preprocess(
+      (v) => {
+        if (v === null || v === undefined) return null;
+        if (typeof v !== "string") return v;
+        const t = v.trim();
+        return t === "" ? null : t;
+      },
+      z.union([z.string().max(max), z.null()]),
+    )
+    .optional();
 
 export const sponsorSchema = z.object({
   id: z.string().uuid().optional(),
@@ -776,15 +835,20 @@ export const sponsorSchema = z.object({
   banner_url: optionalUrl,
   website: optionalUrl,
   tier: optionalText(40),
-  glow_color: z.preprocess(
-    (v) => {
-      if (v === null || v === undefined) return null;
-      if (typeof v !== "string") return v;
-      const t = v.trim();
-      return t === "" ? null : t;
-    },
-    z.union([z.string().regex(/^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, "Use #RRGGBB or #RRGGBBAA"), z.null()]),
-  ).optional(),
+  glow_color: z
+    .preprocess(
+      (v) => {
+        if (v === null || v === undefined) return null;
+        if (typeof v !== "string") return v;
+        const t = v.trim();
+        return t === "" ? null : t;
+      },
+      z.union([
+        z.string().regex(/^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, "Use #RRGGBB or #RRGGBBAA"),
+        z.null(),
+      ]),
+    )
+    .optional(),
   active: z.boolean().optional(),
   featured: z.boolean().optional(),
   homepage_visible: z.boolean().optional(),
@@ -794,15 +858,9 @@ export const sponsorSchema = z.object({
 function formatZodError(err: z.ZodError, data: any): Error {
   const lines = err.issues.map((i) => {
     const path = i.path.join(".") || "(root)";
-    const received = path
-      .split(".")
-      .reduce((o: any, k) => (o == null ? o : o[k]), data);
+    const received = path.split(".").reduce((o: any, k) => (o == null ? o : o[k]), data);
     const shown =
-      received === undefined
-        ? "missing"
-        : received === ""
-          ? '""'
-          : JSON.stringify(received);
+      received === undefined ? "missing" : received === "" ? '""' : JSON.stringify(received);
     return `• ${path}: ${i.message} (received: ${shown})`;
   });
   return new Error(`Validation failed:\n${lines.join("\n")}`);
@@ -828,25 +886,15 @@ export const listSponsors = createServerFn({ method: "GET" })
     return data ?? [];
   });
 
-const ALLOWED_ASSET_MIME = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/svg+xml",
-]);
+const ALLOWED_ASSET_MIME = new Set(["image/png", "image/jpeg", "image/webp", "image/svg+xml"]);
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 const MAX_BANNER_BYTES = 4 * 1024 * 1024;
 
-async function validateSponsorAsset(
-  url: string | null | undefined,
-  kind: "logo" | "banner",
-) {
+async function validateSponsorAsset(url: string | null | undefined, kind: "logo" | "banner") {
   if (!url) return;
   const base = `${process.env.SUPABASE_URL}/storage/v1/object/public/store-assets/sponsors/`;
   if (!url.startsWith(base)) {
-    throw new Error(
-      `${kind}_url must be uploaded through the sponsor uploader (untrusted host)`,
-    );
+    throw new Error(`${kind}_url must be uploaded through the sponsor uploader (untrusted host)`);
   }
   let res: Response;
   try {
@@ -857,9 +905,7 @@ async function validateSponsorAsset(
   if (!res.ok) throw new Error(`${kind} asset not reachable (HTTP ${res.status})`);
   const type = (res.headers.get("content-type") ?? "").split(";")[0].trim();
   if (!ALLOWED_ASSET_MIME.has(type)) {
-    throw new Error(
-      `${kind} must be PNG, JPG, WEBP, or SVG (got "${type || "unknown"}")`,
-    );
+    throw new Error(`${kind} must be PNG, JPG, WEBP, or SVG (got "${type || "unknown"}")`);
   }
   const len = Number(res.headers.get("content-length") ?? "0");
   const max = kind === "logo" ? MAX_LOGO_BYTES : MAX_BANNER_BYTES;
@@ -911,7 +957,11 @@ export const deleteSponsor = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
-    const { data: before } = await supabaseAdmin.from("sponsors").select("*").eq("id", data.id).maybeSingle();
+    const { data: before } = await supabaseAdmin
+      .from("sponsors")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await supabaseAdmin.from("sponsors").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     await auditSafe({
@@ -986,8 +1036,13 @@ const productSchema = z.object({
 });
 
 /** Canonical 5 pillars — enforced server-side; any other key is rejected. */
-export const CANONICAL_PILLAR_KEYS = ["iman","leadership","workrate","ikhlas","respect"] as const;
-
+export const CANONICAL_PILLAR_KEYS = [
+  "iman",
+  "leadership",
+  "workrate",
+  "ikhlas",
+  "respect",
+] as const;
 
 export const listProducts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -1012,7 +1067,11 @@ export const upsertProduct = createServerFn({ method: "POST" })
     if (!payload.id) delete payload.id;
     const beforeId = payload.id as string | undefined;
     const { data: before } = beforeId
-      ? await supabaseAdmin.from("products").select("*, product_images(*)").eq("id", beforeId).maybeSingle()
+      ? await supabaseAdmin
+          .from("products")
+          .select("*, product_images(*)")
+          .eq("id", beforeId)
+          .maybeSingle()
       : { data: null as any };
 
     // ── Poster guard + server-side fallback ────────────────────────────────
@@ -1021,22 +1080,16 @@ export const upsertProduct = createServerFn({ method: "POST" })
     // client-side capture failed and the admin didn't upload one manually,
     // fall back to the first product image; if that's also missing, block
     // the publish with a clear error rather than shipping a broken preview.
-    const willHaveVideo =
-      "video_url" in payload ? !!payload.video_url : !!before?.video_url;
+    const willHaveVideo = "video_url" in payload ? !!payload.video_url : !!before?.video_url;
     const posterAfter =
-      "video_poster_url" in payload
-        ? payload.video_poster_url
-        : before?.video_poster_url;
-    const isPublishing =
-      ("is_active" in payload ? payload.is_active : before?.is_active) === true;
+      "video_poster_url" in payload ? payload.video_poster_url : before?.video_poster_url;
+    const isPublishing = ("is_active" in payload ? payload.is_active : before?.is_active) === true;
     if (willHaveVideo && isPublishing && !posterAfter) {
       // Server-side fallback: first product image (already same-origin CDN,
       // no ffmpeg needed on the worker runtime).
       const firstImage = ((before?.product_images ?? []) as any[])
         .slice()
-        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0]?.url as
-        | string
-        | undefined;
+        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0]?.url as string | undefined;
       if (firstImage) {
         payload.video_poster_url = firstImage;
       } else {
@@ -1057,7 +1110,9 @@ export const upsertProduct = createServerFn({ method: "POST" })
       actorUserId: userId,
       action: !beforeId
         ? "store.product_create"
-        : priceChanged ? "store.price_update" : "store.product_update",
+        : priceChanged
+          ? "store.price_update"
+          : "store.product_update",
       targetTable: "products",
       targetId: row?.id ?? beforeId ?? null,
       before,
@@ -1073,9 +1128,7 @@ export const upsertProduct = createServerFn({ method: "POST" })
  */
 export const ensureProductPoster = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { productId: string }) =>
-    z.object({ productId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { productId: string }) => z.object({ productId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
@@ -1108,9 +1161,7 @@ export const ensureProductPoster = createServerFn({ method: "POST" })
  */
 export const pingSocialScrapers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { url: string }) =>
-    z.object({ url: z.string().url() }).parse(d),
-  )
+  .inputValidator((d: { url: string }) => z.object({ url: z.string().url() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
@@ -1119,7 +1170,11 @@ export const pingSocialScrapers = createServerFn({ method: "POST" })
     try {
       const res = await fetch(fbEndpoint, { method: "POST" });
       const body = await res.text().catch(() => "");
-      facebook = { ok: res.ok, status: res.status, message: res.ok ? "Cache refreshed" : body.slice(0, 200) };
+      facebook = {
+        ok: res.ok,
+        status: res.status,
+        message: res.ok ? "Cache refreshed" : body.slice(0, 200),
+      };
     } catch (e) {
       facebook = { ok: false, status: 0, message: (e as Error).message };
     }
@@ -1127,11 +1182,12 @@ export const pingSocialScrapers = createServerFn({ method: "POST" })
     return { facebook, twitterValidator };
   });
 
-
-
 const draftContentSchema = z.object({
   product_id: z.string().uuid(),
-  faq: z.array(z.object({ q: z.string().min(1).max(300), a: z.string().min(1).max(1200) })).max(12).nullable(),
+  faq: z
+    .array(z.object({ q: z.string().min(1).max(300), a: z.string().min(1).max(1200) }))
+    .max(12)
+    .nullable(),
   pillars: z
     .object({
       iman: z.string().max(400).nullable().optional(),
@@ -1172,12 +1228,17 @@ export const upsertProductDraftContent = createServerFn({ method: "POST" })
 /** Read the current draft for a product (admin-only via RLS + service role). */
 export const getProductDraftContent = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { product_id: string }) => z.object({ product_id: z.string().uuid() }).parse(d))
+  .inputValidator((d: { product_id: string }) =>
+    z.object({ product_id: z.string().uuid() }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { data: row } = await supabaseAdmin
-      .from("product_seo_drafts").select("*").eq("product_id", data.product_id).maybeSingle();
+      .from("product_seo_drafts")
+      .select("*")
+      .eq("product_id", data.product_id)
+      .maybeSingle();
     return row ?? null;
   });
 
@@ -1200,13 +1261,22 @@ export const publishProductContent = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const { data: row } = await supabaseAdmin
-      .from("products").select("*").eq("id", data.id).maybeSingle();
+      .from("products")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     if (!row) throw new Error("Product not found");
     const { data: draft } = await supabaseAdmin
-      .from("product_seo_drafts").select("*").eq("product_id", data.id).maybeSingle();
+      .from("product_seo_drafts")
+      .select("*")
+      .eq("product_id", data.id)
+      .maybeSingle();
     if (!draft) throw new Error("No draft to publish");
     const faqDraft = Array.isArray((draft as any).faq) ? (draft as any).faq : null;
-    const pillarsDraft = (draft as any).pillars && typeof (draft as any).pillars === "object" ? (draft as any).pillars : null;
+    const pillarsDraft =
+      (draft as any).pillars && typeof (draft as any).pillars === "object"
+        ? (draft as any).pillars
+        : null;
     let cleanPillars: Record<string, string | null> | null = null;
     if (pillarsDraft) {
       cleanPillars = {};
@@ -1216,15 +1286,24 @@ export const publishProductContent = createServerFn({ method: "POST" })
       }
       if (!Object.values(cleanPillars).some(Boolean)) cleanPillars = null;
     }
-    const { data: updated, error } = await supabaseAdmin.from("products").update({
-      faq: faqDraft,
-      pillars: cleanPillars,
-    }).eq("id", data.id).select().single();
+    const { data: updated, error } = await supabaseAdmin
+      .from("products")
+      .update({
+        faq: faqDraft,
+        pillars: cleanPillars,
+      })
+      .eq("id", data.id)
+      .select()
+      .single();
     if (error) throw new Error(error.message);
     await supabaseAdmin.from("product_seo_drafts").delete().eq("product_id", data.id);
     await auditSafe({
-      actorUserId: userId, action: "store.product_content_publish",
-      targetTable: "products", targetId: data.id, before: row, after: updated,
+      actorUserId: userId,
+      action: "store.product_content_publish",
+      targetTable: "products",
+      targetId: data.id,
+      before: row,
+      after: updated,
     });
     return updated;
   });
@@ -1240,7 +1319,10 @@ export const validateProductImage = createServerFn({ method: "POST" })
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const warnings: string[] = [];
     const errors: string[] = [];
-    let width = 0, height = 0, bytes = 0, contentType = "";
+    let width = 0,
+      height = 0,
+      bytes = 0,
+      contentType = "";
     try {
       const res = await fetch(data.url, { headers: { Range: "bytes=0-131071" } });
       if (!res.ok && res.status !== 206) {
@@ -1248,7 +1330,10 @@ export const validateProductImage = createServerFn({ method: "POST" })
         return { ok: false, width, height, bytes, contentType, warnings, errors };
       }
       contentType = res.headers.get("content-type") ?? "";
-      const cl = res.headers.get("content-range")?.split("/")?.[1] ?? res.headers.get("content-length") ?? "0";
+      const cl =
+        res.headers.get("content-range")?.split("/")?.[1] ??
+        res.headers.get("content-length") ??
+        "0";
       bytes = Number(cl) || 0;
       const buf = new Uint8Array(await res.arrayBuffer());
       // PNG: 89 50 4E 47 0D 0A 1A 0A ... IHDR at offset 16
@@ -1261,12 +1346,19 @@ export const validateProductImage = createServerFn({ method: "POST" })
       else if (buf[0] === 0xff && buf[1] === 0xd8) {
         let i = 2;
         while (i < buf.length - 9) {
-          if (buf[i] !== 0xff) { i++; continue; }
+          if (buf[i] !== 0xff) {
+            i++;
+            continue;
+          }
           const marker = buf[i + 1];
           const len = (buf[i + 2] << 8) | buf[i + 3];
           // SOF0..SOF3, SOF5..SOF7, SOF9..SOF11, SOF13..SOF15
-          if ((marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) ||
-              (marker >= 0xc9 && marker <= 0xcb) || (marker >= 0xcd && marker <= 0xcf)) {
+          if (
+            (marker >= 0xc0 && marker <= 0xc3) ||
+            (marker >= 0xc5 && marker <= 0xc7) ||
+            (marker >= 0xc9 && marker <= 0xcb) ||
+            (marker >= 0xcd && marker <= 0xcf)
+          ) {
             height = (buf[i + 5] << 8) | buf[i + 6];
             width = (buf[i + 7] << 8) | buf[i + 8];
             break;
@@ -1283,19 +1375,31 @@ export const validateProductImage = createServerFn({ method: "POST" })
       errors.push(`Fetch failed: ${e?.message ?? "unknown error"}`);
       return { ok: false, width, height, bytes, contentType, warnings, errors };
     }
-    if (bytes > 8 * 1024 * 1024) errors.push(`Image is ${(bytes / 1024 / 1024).toFixed(1)} MB — Twitter caps at 5 MB, Facebook at 8 MB.`);
-    else if (bytes > 5 * 1024 * 1024) warnings.push(`Image is ${(bytes / 1024 / 1024).toFixed(1)} MB — Twitter caps at 5 MB, larger cards may be dropped.`);
+    if (bytes > 8 * 1024 * 1024)
+      errors.push(
+        `Image is ${(bytes / 1024 / 1024).toFixed(1)} MB — Twitter caps at 5 MB, Facebook at 8 MB.`,
+      );
+    else if (bytes > 5 * 1024 * 1024)
+      warnings.push(
+        `Image is ${(bytes / 1024 / 1024).toFixed(1)} MB — Twitter caps at 5 MB, larger cards may be dropped.`,
+      );
     if (width && height) {
-      if (width < 200 || height < 200) errors.push(`Image is ${width}×${height} — too small for social preview (min 200×200).`);
-      else if (width < 600 || height < 315) warnings.push(`Image is ${width}×${height} — below Facebook recommended 1200×630. Cards may look pixelated.`);
+      if (width < 200 || height < 200)
+        errors.push(`Image is ${width}×${height} — too small for social preview (min 200×200).`);
+      else if (width < 600 || height < 315)
+        warnings.push(
+          `Image is ${width}×${height} — below Facebook recommended 1200×630. Cards may look pixelated.`,
+        );
       const ratio = width / height;
-      if (ratio < 1.5 || ratio > 2.4) warnings.push(`Aspect ratio ${ratio.toFixed(2)}:1 — OG/Twitter prefer 1.91:1 (e.g. 1200×630). Card may be cropped.`);
+      if (ratio < 1.5 || ratio > 2.4)
+        warnings.push(
+          `Aspect ratio ${ratio.toFixed(2)}:1 — OG/Twitter prefer 1.91:1 (e.g. 1200×630). Card may be cropped.`,
+        );
     } else if (!errors.length) {
       warnings.push("Could not read image dimensions — validation partial.");
     }
     return { ok: errors.length === 0, width, height, bytes, contentType, warnings, errors };
   });
-
 
 /** One-click SEO audit — returns per-field issues so the admin sees exactly
  *  what to fix (title/description length, keyword count, FAQ completeness,
@@ -1306,8 +1410,11 @@ export const auditProductSeo = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
-    const { data: p } = await supabaseAdmin.from("products")
-      .select("*, product_images(url)").eq("id", data.id).maybeSingle();
+    const { data: p } = await supabaseAdmin
+      .from("products")
+      .select("*, product_images(url)")
+      .eq("id", data.id)
+      .maybeSingle();
     if (!p) throw new Error("Product not found");
     const meta: any = (p as any).metadata ?? {};
     const issues: Array<{ field: string; severity: "error" | "warn"; message: string }> = [];
@@ -1318,34 +1425,106 @@ export const auditProductSeo = createServerFn({ method: "POST" })
     const pillars: any = (p as any).pillars ?? {};
     const images: any[] = Array.isArray((p as any).product_images) ? (p as any).product_images : [];
 
-    if (!seoTitle.trim()) issues.push({ field: "seo_title", severity: "warn", message: "Missing SEO title — will fall back to product title." });
-    else if (seoTitle.length > 60) issues.push({ field: "seo_title", severity: "warn", message: `SEO title is ${seoTitle.length} chars (Google truncates >60).` });
+    if (!seoTitle.trim())
+      issues.push({
+        field: "seo_title",
+        severity: "warn",
+        message: "Missing SEO title — will fall back to product title.",
+      });
+    else if (seoTitle.length > 60)
+      issues.push({
+        field: "seo_title",
+        severity: "warn",
+        message: `SEO title is ${seoTitle.length} chars (Google truncates >60).`,
+      });
 
-    if (!seoDesc.trim()) issues.push({ field: "seo_description", severity: "warn", message: "Missing SEO description — will fall back to description snippet." });
-    else if (seoDesc.length > 160) issues.push({ field: "seo_description", severity: "warn", message: `SEO description is ${seoDesc.length} chars (Google truncates >160).` });
-    else if (seoDesc.length < 70) issues.push({ field: "seo_description", severity: "warn", message: "SEO description is very short (<70 chars) — expand for better SERP snippet." });
+    if (!seoDesc.trim())
+      issues.push({
+        field: "seo_description",
+        severity: "warn",
+        message: "Missing SEO description — will fall back to description snippet.",
+      });
+    else if (seoDesc.length > 160)
+      issues.push({
+        field: "seo_description",
+        severity: "warn",
+        message: `SEO description is ${seoDesc.length} chars (Google truncates >160).`,
+      });
+    else if (seoDesc.length < 70)
+      issues.push({
+        field: "seo_description",
+        severity: "warn",
+        message: "SEO description is very short (<70 chars) — expand for better SERP snippet.",
+      });
 
-    if (keywords.length === 0) issues.push({ field: "keywords", severity: "warn", message: "No SEO keywords set." });
-    else if (keywords.length < 3) issues.push({ field: "keywords", severity: "warn", message: `Only ${keywords.length} keyword(s) — aim for 3–8.` });
+    if (keywords.length === 0)
+      issues.push({ field: "keywords", severity: "warn", message: "No SEO keywords set." });
+    else if (keywords.length < 3)
+      issues.push({
+        field: "keywords",
+        severity: "warn",
+        message: `Only ${keywords.length} keyword(s) — aim for 3–8.`,
+      });
 
-    if (faq.length === 0) issues.push({ field: "faq", severity: "error", message: "No FAQ — page won't emit FAQPage JSON-LD (no rich results)." });
-    else if (faq.length < 3) issues.push({ field: "faq", severity: "warn", message: `Only ${faq.length} FAQ entry — 3+ recommended for FAQPage eligibility.` });
+    if (faq.length === 0)
+      issues.push({
+        field: "faq",
+        severity: "error",
+        message: "No FAQ — page won't emit FAQPage JSON-LD (no rich results).",
+      });
+    else if (faq.length < 3)
+      issues.push({
+        field: "faq",
+        severity: "warn",
+        message: `Only ${faq.length} FAQ entry — 3+ recommended for FAQPage eligibility.`,
+      });
     faq.forEach((r, i) => {
-      const q = (r?.q ?? "").trim(); const a = (r?.a ?? "").trim();
-      if (!q || !a) issues.push({ field: `faq[${i}]`, severity: "error", message: `FAQ #${i + 1} is missing question or answer.` });
-      else if (a.length < 40) issues.push({ field: `faq[${i}]`, severity: "warn", message: `FAQ #${i + 1} answer is very short (<40 chars).` });
+      const q = (r?.q ?? "").trim();
+      const a = (r?.a ?? "").trim();
+      if (!q || !a)
+        issues.push({
+          field: `faq[${i}]`,
+          severity: "error",
+          message: `FAQ #${i + 1} is missing question or answer.`,
+        });
+      else if (a.length < 40)
+        issues.push({
+          field: `faq[${i}]`,
+          severity: "warn",
+          message: `FAQ #${i + 1} answer is very short (<40 chars).`,
+        });
     });
 
-    const missingPillars = CANONICAL_PILLAR_KEYS.filter((k) => !((pillars as any)?.[k] ?? "").trim?.());
-    if (missingPillars.length === 5) issues.push({ field: "pillars", severity: "error", message: "No pillar copy authored — falling back to generic descriptions." });
-    else if (missingPillars.length > 0) issues.push({ field: "pillars", severity: "warn", message: `Missing pillar copy: ${missingPillars.join(", ")}.` });
+    const missingPillars = CANONICAL_PILLAR_KEYS.filter(
+      (k) => !((pillars as any)?.[k] ?? "").trim?.(),
+    );
+    if (missingPillars.length === 5)
+      issues.push({
+        field: "pillars",
+        severity: "error",
+        message: "No pillar copy authored — falling back to generic descriptions.",
+      });
+    else if (missingPillars.length > 0)
+      issues.push({
+        field: "pillars",
+        severity: "warn",
+        message: `Missing pillar copy: ${missingPillars.join(", ")}.`,
+      });
 
-    if (images.length === 0) issues.push({ field: "images", severity: "error", message: "No product image — social share preview will fall back to the site logo." });
+    if (images.length === 0)
+      issues.push({
+        field: "images",
+        severity: "error",
+        message: "No product image — social share preview will fall back to the site logo.",
+      });
 
     const errorCount = issues.filter((i) => i.severity === "error").length;
-    return { ok: errorCount === 0, issues, counts: { errors: errorCount, warnings: issues.length - errorCount } };
+    return {
+      ok: errorCount === 0,
+      issues,
+      counts: { errors: errorCount, warnings: issues.length - errorCount },
+    };
   });
-
 
 export const deleteProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -1353,7 +1532,11 @@ export const deleteProduct = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
-    const { data: before } = await supabaseAdmin.from("products").select("*").eq("id", data.id).maybeSingle();
+    const { data: before } = await supabaseAdmin
+      .from("products")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await supabaseAdmin.from("products").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     await auditSafe({
@@ -1513,7 +1696,9 @@ export const getStoreAssetUploadUrl = createServerFn({ method: "POST" })
     }
     if (typeof data.size === "number" && data.size > policy.maxBytes) {
       const mb = (data.size / 1024 / 1024).toFixed(1);
-      throw new Error(`File too large (${mb}MB) — max ${policy.maxBytes / 1024 / 1024}MB for ${policy.label}`);
+      throw new Error(
+        `File too large (${mb}MB) — max ${policy.maxBytes / 1024 / 1024}MB for ${policy.label}`,
+      );
     }
     const path = `${data.folder}/${crypto.randomUUID()}.${data.ext}`;
     const { data: signed, error } = await supabaseAdmin.storage
@@ -1523,7 +1708,6 @@ export const getStoreAssetUploadUrl = createServerFn({ method: "POST" })
     const { data: pub } = supabaseAdmin.storage.from("store-assets").getPublicUrl(path);
     return { signedUrl: signed.signedUrl, token: signed.token, path, publicUrl: pub.publicUrl };
   });
-
 
 // ============ ORDERS ============
 
@@ -1664,9 +1848,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
 
 export const getMyOrderTimeline = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { order_id: string }) =>
-    z.object({ order_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { order_id: string }) => z.object({ order_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: order } = await supabase
@@ -1717,8 +1899,15 @@ export const setFeatured = createServerFn({ method: "POST" })
     await assertAdmin(supabase, userId);
     const table =
       data.type === "club" ? "clubs" : data.type === "session" ? "sessions" : "tournaments";
-    const { data: before } = await supabaseAdmin.from(table).select("id, featured").eq("id", data.id).maybeSingle();
-    const { error } = await supabaseAdmin.from(table).update({ featured: data.value }).eq("id", data.id);
+    const { data: before } = await supabaseAdmin
+      .from(table)
+      .select("id, featured")
+      .eq("id", data.id)
+      .maybeSingle();
+    const { error } = await supabaseAdmin
+      .from(table)
+      .update({ featured: data.value })
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     await auditSafe({
       actorUserId: userId,
@@ -1785,7 +1974,12 @@ export const broadcastAnnouncement = createServerFn({ method: "POST" })
       targetTable: "notifications",
       targetId: null,
       before: null,
-      after: { title: data.title, body: data.body, link: data.link ?? null, recipient_count: count },
+      after: {
+        title: data.title,
+        body: data.body,
+        link: data.link ?? null,
+        recipient_count: count,
+      },
     });
     return { ok: true, count };
   });
@@ -1811,52 +2005,133 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
     async function timed(
       key: string,
       run: () => any,
-    ): Promise<{ key: string; res: { count?: number | null; data?: any; error?: any }; ms: number; error: string | null }> {
+    ): Promise<{
+      key: string;
+      res: { count?: number | null; data?: any; error?: any };
+      ms: number;
+      error: string | null;
+    }> {
       const t0 = Date.now();
       try {
         const res = await Promise.resolve(run());
         const ms = Date.now() - t0;
         return { key, res, ms, error: (res as any)?.error?.message ?? null };
       } catch (e: any) {
-        return { key, res: { count: 0, data: [], error: e }, ms: Date.now() - t0, error: e?.message ?? String(e) };
+        return {
+          key,
+          res: { count: 0, data: [], error: e },
+          ms: Date.now() - t0,
+          error: e?.message ?? String(e),
+        };
       }
     }
 
     const [users, clubs, sessions, tournaments, orders, paidOrders, openReports, pendingPayments] =
       await Promise.all([
-        timed("total_users", () => supabaseAdmin.from("profiles").select("*", { count: "exact", head: true })),
-        timed("total_clubs", () => supabaseAdmin.from("clubs").select("*", { count: "exact", head: true })),
+        timed("total_users", () =>
+          supabaseAdmin.from("profiles").select("*", { count: "exact", head: true }),
+        ),
+        timed("total_clubs", () =>
+          supabaseAdmin.from("clubs").select("*", { count: "exact", head: true }),
+        ),
         timed("sessions_7d", () =>
-          supabaseAdmin.from("sessions").select("*", { count: "exact", head: true }).gte("created_at", since7),
+          supabaseAdmin
+            .from("sessions")
+            .select("*", { count: "exact", head: true })
+            .gte("created_at", since7),
         ),
         timed("total_tournaments", () =>
           supabaseAdmin.from("tournaments").select("*", { count: "exact", head: true }),
         ),
         timed("orders_today", () =>
-          supabaseAdmin.from("orders").select("*", { count: "exact", head: true }).gte("created_at", today),
+          supabaseAdmin
+            .from("orders")
+            .select("*", { count: "exact", head: true })
+            .gte("created_at", today),
         ),
         timed("gmv_7d_cents", () =>
-          supabaseAdmin.from("orders").select("total_cents").eq("status", "paid").gte("created_at", since7),
+          supabaseAdmin
+            .from("orders")
+            .select("total_cents")
+            .eq("status", "paid")
+            .gte("created_at", since7),
         ),
         timed("open_reports", () =>
-          supabaseAdmin.from("reports").select("*", { count: "exact", head: true }).eq("status", "open"),
+          supabaseAdmin
+            .from("reports")
+            .select("*", { count: "exact", head: true })
+            .eq("status", "open"),
         ),
         timed("pending_payments", () =>
-          supabaseAdmin.from("payments").select("*", { count: "exact", head: true }).eq("status", "pending_review"),
+          supabaseAdmin
+            .from("payments")
+            .select("*", { count: "exact", head: true })
+            .eq("status", "pending_review"),
         ),
       ]);
 
-    const gmv7d = ((paidOrders.res.data ?? []) as any[]).reduce((s, o) => s + (o.total_cents ?? 0), 0);
+    const gmv7d = ((paidOrders.res.data ?? []) as any[]).reduce(
+      (s, o) => s + (o.total_cents ?? 0),
+      0,
+    );
 
     const stats: AnalyticsCardStat[] = [
-      { key: "total_users", value: users.res.count ?? 0, ms: users.ms, rows: users.res.count ?? null, error: users.error },
-      { key: "total_clubs", value: clubs.res.count ?? 0, ms: clubs.ms, rows: clubs.res.count ?? null, error: clubs.error },
-      { key: "sessions_7d", value: sessions.res.count ?? 0, ms: sessions.ms, rows: sessions.res.count ?? null, error: sessions.error },
-      { key: "total_tournaments", value: tournaments.res.count ?? 0, ms: tournaments.ms, rows: tournaments.res.count ?? null, error: tournaments.error },
-      { key: "orders_today", value: orders.res.count ?? 0, ms: orders.ms, rows: orders.res.count ?? null, error: orders.error },
-      { key: "gmv_7d_cents", value: gmv7d, ms: paidOrders.ms, rows: (paidOrders.res.data ?? []).length, error: paidOrders.error },
-      { key: "open_reports", value: openReports.res.count ?? 0, ms: openReports.ms, rows: openReports.res.count ?? null, error: openReports.error },
-      { key: "pending_payments", value: pendingPayments.res.count ?? 0, ms: pendingPayments.ms, rows: pendingPayments.res.count ?? null, error: pendingPayments.error },
+      {
+        key: "total_users",
+        value: users.res.count ?? 0,
+        ms: users.ms,
+        rows: users.res.count ?? null,
+        error: users.error,
+      },
+      {
+        key: "total_clubs",
+        value: clubs.res.count ?? 0,
+        ms: clubs.ms,
+        rows: clubs.res.count ?? null,
+        error: clubs.error,
+      },
+      {
+        key: "sessions_7d",
+        value: sessions.res.count ?? 0,
+        ms: sessions.ms,
+        rows: sessions.res.count ?? null,
+        error: sessions.error,
+      },
+      {
+        key: "total_tournaments",
+        value: tournaments.res.count ?? 0,
+        ms: tournaments.ms,
+        rows: tournaments.res.count ?? null,
+        error: tournaments.error,
+      },
+      {
+        key: "orders_today",
+        value: orders.res.count ?? 0,
+        ms: orders.ms,
+        rows: orders.res.count ?? null,
+        error: orders.error,
+      },
+      {
+        key: "gmv_7d_cents",
+        value: gmv7d,
+        ms: paidOrders.ms,
+        rows: (paidOrders.res.data ?? []).length,
+        error: paidOrders.error,
+      },
+      {
+        key: "open_reports",
+        value: openReports.res.count ?? 0,
+        ms: openReports.ms,
+        rows: openReports.res.count ?? null,
+        error: openReports.error,
+      },
+      {
+        key: "pending_payments",
+        value: pendingPayments.res.count ?? 0,
+        ms: pendingPayments.ms,
+        rows: pendingPayments.res.count ?? null,
+        error: pendingPayments.error,
+      },
     ];
 
     return {
@@ -1877,13 +2152,7 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
 
 export type AdminActivityItem = {
   id: string;
-  kind:
-    | "order"
-    | "payment"
-    | "report"
-    | "session"
-    | "user"
-    | "store";
+  kind: "order" | "payment" | "report" | "session" | "user" | "store";
   title: string;
   detail?: string | null;
   href?: string | null;
@@ -1928,7 +2197,10 @@ export const getRecentActivity = createServerFn({ method: "GET" })
         .select("id, action, entity, created_at")
         .order("created_at", { ascending: false })
         .limit(10)
-        .then((r) => r, () => ({ data: [] as any[] })),
+        .then(
+          (r) => r,
+          () => ({ data: [] as any[] }),
+        ),
     ]);
 
     const items: AdminActivityItem[] = [];
@@ -1938,10 +2210,7 @@ export const getRecentActivity = createServerFn({ method: "GET" })
         id: `order:${o.id}`,
         kind: "order",
         title: `Order ${String(o.id).slice(0, 8)} · ${o.status}`,
-        detail:
-          typeof o.total_cents === "number"
-            ? `RM ${(o.total_cents / 100).toFixed(2)}`
-            : null,
+        detail: typeof o.total_cents === "number" ? `RM ${(o.total_cents / 100).toFixed(2)}` : null,
         href: "/admin/orders",
         ts: o.created_at,
         tone: o.status === "paid" ? "success" : "default",
@@ -1953,19 +2222,17 @@ export const getRecentActivity = createServerFn({ method: "GET" })
         kind: "payment",
         title: `Payment ${p.status}`,
         detail:
-          typeof p.amount_cents === "number"
-            ? `RM ${(p.amount_cents / 100).toFixed(2)}`
-            : null,
+          typeof p.amount_cents === "number" ? `RM ${(p.amount_cents / 100).toFixed(2)}` : null,
         href: "/admin/payments",
         ts: p.created_at,
         tone:
           p.status === "pending_review"
             ? "warning"
             : p.status === "approved"
-            ? "success"
-            : p.status === "rejected"
-            ? "danger"
-            : "default",
+              ? "success"
+              : p.status === "rejected"
+                ? "danger"
+                : "default",
       });
     }
     for (const r of (reports.data ?? []) as any[]) {
@@ -2039,18 +2306,11 @@ export const getOnboardingFunnelHealth = createServerFn({ method: "GET" })
         .select("user_id")
         .eq("name", "onboarding_profile_fields_completed")
         .not("user_id", "is", null),
-      supabaseAdmin
-        .from("profiles")
-        .select("id, updated_at, created_at")
-        .eq("onboarded", true),
+      supabaseAdmin.from("profiles").select("id, updated_at, created_at").eq("onboarded", true),
     ]);
 
-    const completedSet = new Set(
-      ((completed.data ?? []) as any[]).map((r) => r.user_id),
-    );
-    const pfcUsers = new Set(
-      ((pfc.data ?? []) as any[]).map((r) => r.user_id),
-    );
+    const completedSet = new Set(((completed.data ?? []) as any[]).map((r) => r.user_id));
+    const pfcUsers = new Set(((pfc.data ?? []) as any[]).map((r) => r.user_id));
     const onboardedRows = (onboardedProfiles.data ?? []) as any[];
 
     const missingFromPfc = [...pfcUsers].filter((u) => !completedSet.has(u));
@@ -2059,9 +2319,7 @@ export const getOnboardingFunnelHealth = createServerFn({ method: "GET" })
       .map((p) => p.id);
 
     // Union, deduped — these are the candidates the backfill would touch.
-    const missing = Array.from(
-      new Set<string>([...missingFromPfc, ...missingFromProfiles]),
-    );
+    const missing = Array.from(new Set<string>([...missingFromPfc, ...missingFromProfiles]));
 
     return {
       completed_user_count: completedSet.size,
@@ -2097,9 +2355,7 @@ export const runOnboardingBackfill = createServerFn({ method: "POST" })
  */
 export const debugUserOnboarding = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { userId: string }) =>
-    z.object({ userId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { userId: string }) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId);
@@ -2161,24 +2417,25 @@ export const listShippingRates = createServerFn({ method: "GET" })
 
 export const upsertShippingRate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: {
-    id?: string;
-    region: string;
-    rate_cents: number;
-    free_above_cents?: number | null;
-    currency?: string;
-    label?: string | null;
-  }) =>
-    z
-      .object({
-        id: z.string().uuid().optional(),
-        region: z.string().min(1).max(8),
-        rate_cents: z.number().int().min(0),
-        free_above_cents: z.number().int().min(0).nullable().optional(),
-        currency: z.string().min(3).max(8).optional(),
-        label: z.string().max(120).nullable().optional(),
-      })
-      .parse(d),
+  .inputValidator(
+    (d: {
+      id?: string;
+      region: string;
+      rate_cents: number;
+      free_above_cents?: number | null;
+      currency?: string;
+      label?: string | null;
+    }) =>
+      z
+        .object({
+          id: z.string().uuid().optional(),
+          region: z.string().min(1).max(8),
+          rate_cents: z.number().int().min(0),
+          free_above_cents: z.number().int().min(0).nullable().optional(),
+          currency: z.string().min(3).max(8).optional(),
+          label: z.string().max(120).nullable().optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -2245,10 +2502,7 @@ export const assignOrderShipping = createServerFn({ method: "POST" })
       if (rErr) throw new Error(rErr.message);
       if (!rate) throw new Error("Shipping rate not found");
       currency = rate.currency ?? currency;
-      if (
-        rate.free_above_cents != null &&
-        (order.subtotal_cents ?? 0) >= rate.free_above_cents
-      ) {
+      if (rate.free_above_cents != null && (order.subtotal_cents ?? 0) >= rate.free_above_cents) {
         shipping_cents = 0;
       } else {
         shipping_cents = rate.rate_cents ?? 0;
@@ -2317,7 +2571,10 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
       if (data.status === "succeeded") {
         await supabaseAdmin.from("orders").update({ status: "paid" }).eq("id", payment.order_id);
       } else if (data.status === "refunded") {
-        await supabaseAdmin.from("orders").update({ status: "refunded" }).eq("id", payment.order_id);
+        await supabaseAdmin
+          .from("orders")
+          .update({ status: "refunded" })
+          .eq("id", payment.order_id);
         // Refund-aware commission: insert idempotent negative reversal row so
         // organizer_earnings + next payout batch reflect the refund.
         try {
@@ -2334,9 +2591,7 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
               .from("user_roles")
               .select("user_id")
               .eq("role", "admin");
-            recipients = (admins ?? [])
-              .map((r: any) => r.user_id as string)
-              .filter(Boolean);
+            recipients = (admins ?? []).map((r: any) => r.user_id as string).filter(Boolean);
             if (recipients.length) {
               await supabaseAdmin.from("notifications").insert(
                 recipients.map((uid: string) => ({
@@ -2367,8 +2622,7 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
           }
           // Email alert — best effort, respects per-admin opt-out.
           try {
-            const { sendTransactionalEmailServer } =
-              await import("@/lib/email/send.server");
+            const { sendTransactionalEmailServer } = await import("@/lib/email/send.server");
             const { data: optRows } = await supabaseAdmin
               .from("profiles_private")
               .select("id, notif_reversal_failure_email")
@@ -2381,8 +2635,7 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
             const targets = recipients.filter((uid: string) => !optedOut.has(uid));
             for (const uid of targets) {
               try {
-                const { data: u } = await (supabaseAdmin as any).auth.admin
-                  .getUserById(uid);
+                const { data: u } = await (supabaseAdmin as any).auth.admin.getUserById(uid);
                 const email = u?.user?.email;
                 if (!email) continue;
                 await sendTransactionalEmailServer({
@@ -2554,7 +2807,6 @@ export const createAdminInvite = createServerFn({ method: "POST" })
     const email = data.email.trim().toLowerCase();
     const role = data.role ?? "admin";
 
-
     const token = genToken();
     const { data: row, error } = await supabaseAdmin
       .from("admin_invites")
@@ -2604,8 +2856,7 @@ export const acceptAdminInvite = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!invite) fail("INVITE_NOT_FOUND", "Invite not found or revoked.");
-    if (invite!.used_at)
-      fail("INVITE_USED", "This invite has already been used.");
+    if (invite!.used_at) fail("INVITE_USED", "This invite has already been used.");
     if (new Date(invite!.expires_at).getTime() < Date.now())
       fail("INVITE_EXPIRED", "This invite has expired. Ask an admin to reissue it.");
 
@@ -2705,26 +2956,27 @@ export const grantAdminByEmail = createServerFn({ method: "POST" })
 
 export const listAdminUsers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: {
-    search?: string;
-    role?: string;     // "all" | "admin" | "moderator" | "store_manager" | "tournament_manager" | "user" | "suspended"
-    suspended?: boolean;
-    city?: string;
-    signupSince?: string; // ISO date
-    limit?: number;
-    offset?: number;
-  }) =>
-    z
-      .object({
-        search: z.string().optional(),
-        role: z.string().optional(),
-        suspended: z.boolean().optional(),
-        city: z.string().optional(),
-        signupSince: z.string().optional(),
-        limit: z.number().int().min(1).max(100).optional(),
-        offset: z.number().int().min(0).optional(),
-      })
-      .parse(d),
+  .inputValidator(
+    (d: {
+      search?: string;
+      role?: string; // "all" | "admin" | "moderator" | "store_manager" | "tournament_manager" | "user" | "suspended"
+      suspended?: boolean;
+      city?: string;
+      signupSince?: string; // ISO date
+      limit?: number;
+      offset?: number;
+    }) =>
+      z
+        .object({
+          search: z.string().optional(),
+          role: z.string().optional(),
+          suspended: z.boolean().optional(),
+          city: z.string().optional(),
+          signupSince: z.string().optional(),
+          limit: z.number().int().min(1).max(100).optional(),
+          offset: z.number().int().min(0).optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
@@ -2753,9 +3005,7 @@ export const listAdminUsers = createServerFn({ method: "POST" })
         .is("lifted_at", null);
       if (error) throw new Error(error.message);
       const suspIds = (suspRows ?? []).map((r: any) => r.user_id);
-      restrictIds = restrictIds
-        ? restrictIds.filter((id) => suspIds.includes(id))
-        : suspIds;
+      restrictIds = restrictIds ? restrictIds.filter((id) => suspIds.includes(id)) : suspIds;
       if (restrictIds.length === 0) {
         return { rows: [], total: 0, limit, offset };
       }
@@ -2763,7 +3013,9 @@ export const listAdminUsers = createServerFn({ method: "POST" })
 
     let q = supabaseAdmin
       .from("profiles")
-      .select("id, username, display_name, avatar_url, city, created_at, updated_at, onboarded", { count: "exact" })
+      .select("id, username, display_name, avatar_url, city, created_at, updated_at, onboarded", {
+        count: "exact",
+      })
       .order("created_at", { ascending: false })
       .range(offset, offset + limit - 1);
 
@@ -2816,51 +3068,41 @@ export const listAdminUsers = createServerFn({ method: "POST" })
 
 export const getAdminUserDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { userId: string }) =>
-    z.object({ userId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { userId: string }) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     await assertAdmin(supabase, userId);
 
     const target = data.userId;
 
-    const [
-      profileRes,
-      authRes,
-      rolesRes,
-      suspRes,
-      hostedRes,
-      joinedRes,
-      paymentsRes,
-    ] = await Promise.all([
-      supabaseAdmin.from("profiles").select("*").eq("id", target).maybeSingle(),
-      supabaseAdmin.auth.admin.getUserById(target),
-      supabaseAdmin.from("user_roles").select("role, created_at").eq("user_id", target),
-      supabaseAdmin
-        .from("user_suspensions")
-        .select("*")
-        .eq("user_id", target)
-        .order("suspended_at", { ascending: false }),
-      supabaseAdmin
-        .from("sessions")
-        .select("id", { count: "exact", head: true })
-        .eq("host_id", target),
-      supabaseAdmin
-        .from("session_participants")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", target),
-      supabaseAdmin
-        .from("payments")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", target),
-    ]);
+    const [profileRes, authRes, rolesRes, suspRes, hostedRes, joinedRes, paymentsRes] =
+      await Promise.all([
+        supabaseAdmin.from("profiles").select("*").eq("id", target).maybeSingle(),
+        supabaseAdmin.auth.admin.getUserById(target),
+        supabaseAdmin.from("user_roles").select("role, created_at").eq("user_id", target),
+        supabaseAdmin
+          .from("user_suspensions")
+          .select("*")
+          .eq("user_id", target)
+          .order("suspended_at", { ascending: false }),
+        supabaseAdmin
+          .from("sessions")
+          .select("id", { count: "exact", head: true })
+          .eq("host_id", target),
+        supabaseAdmin
+          .from("session_participants")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", target),
+        supabaseAdmin
+          .from("payments")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", target),
+      ]);
 
     if (profileRes.error) throw new Error(profileRes.error.message);
 
     const authUser = (authRes as any)?.data?.user ?? null;
-    const activeSuspension =
-      (suspRes.data ?? []).find((s: any) => !s.lifted_at) ?? null;
+    const activeSuspension = (suspRes.data ?? []).find((s: any) => !s.lifted_at) ?? null;
 
     return {
       profile: profileRes.data,
@@ -2880,20 +3122,21 @@ export const getAdminUserDetail = createServerFn({ method: "POST" })
 
 export const setUserSuspension = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: {
-    userId: string;
-    action: "suspend" | "lift";
-    reason?: string;
-    expiresAt?: string | null;
-  }) =>
-    z
-      .object({
-        userId: z.string().uuid(),
-        action: z.enum(["suspend", "lift"]),
-        reason: z.string().max(500).optional(),
-        expiresAt: z.string().nullable().optional(),
-      })
-      .parse(d),
+  .inputValidator(
+    (d: {
+      userId: string;
+      action: "suspend" | "lift";
+      reason?: string;
+      expiresAt?: string | null;
+    }) =>
+      z
+        .object({
+          userId: z.string().uuid(),
+          action: z.enum(["suspend", "lift"]),
+          reason: z.string().max(500).optional(),
+          expiresAt: z.string().nullable().optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
@@ -2978,7 +3221,10 @@ export const setSessionGolden = createServerFn({ method: "POST" })
       resourceType: "session",
       resourceId: data.sessionId,
       metadata: {
-        before: { is_golden: (before as any).is_golden, golden_source: (before as any).golden_source },
+        before: {
+          is_golden: (before as any).is_golden,
+          golden_source: (before as any).golden_source,
+        },
         after: { is_golden: (after as any).is_golden, golden_source: (after as any).golden_source },
         city: (before as any).city,
         title: (before as any).title,

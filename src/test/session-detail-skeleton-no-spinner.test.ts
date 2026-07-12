@@ -7,10 +7,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const route = readFileSync(
-  resolve(__dirname, "../routes/sessions.$sessionId.tsx"),
-  "utf8",
-);
+const route = readFileSync(resolve(__dirname, "../routes/sessions.$sessionId.tsx"), "utf8");
 const skeleton = readFileSync(
   resolve(__dirname, "../components/sessions/SessionDetailSkeleton.tsx"),
   "utf8",
@@ -29,9 +26,7 @@ describe("Session detail loading state", () => {
   it("no longer renders a full-screen Loader2 in the loading branch", () => {
     // The contextual button spinner (host-ops, leave button) is still OK,
     // but the min-h-screen Loader2 wrapper must be gone.
-    expect(route).not.toMatch(
-      /min-h-screen[^"]*">\s*<Loader2 className="h-5 w-5 animate-spin"/,
-    );
+    expect(route).not.toMatch(/min-h-screen[^"]*">\s*<Loader2 className="h-5 w-5 animate-spin"/);
   });
 
   it("skeleton mirrors the real page shape (hero, meta rows, CTA)", () => {

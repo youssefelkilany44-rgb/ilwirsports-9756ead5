@@ -62,15 +62,14 @@ export function AdminTabDiagnostics(props: AdminTabDiagnosticsProps) {
   const dotColor = error
     ? "bg-rose-400"
     : isFetching
-    ? "bg-amber-400 animate-pulse"
-    : hasData
-    ? "bg-emerald-400"
-    : "bg-slate-400";
+      ? "bg-amber-400 animate-pulse"
+      : hasData
+        ? "bg-emerald-400"
+        : "bg-slate-400";
 
   const [navBlock, setNavBlock] = useState(getLastNavBlock());
   useEffect(() => subscribeNavBlock(setNavBlock), []);
-  const recentBlock =
-    navBlock && Date.now() - navBlock.at < 60_000 ? navBlock : null;
+  const recentBlock = navBlock && Date.now() - navBlock.at < 60_000 ? navBlock : null;
 
   return (
     <div className="mt-3 rounded-lg border border-border/60 bg-card/30 text-xs">
@@ -100,10 +99,10 @@ export function AdminTabDiagnostics(props: AdminTabDiagnosticsProps) {
             {isFetching
               ? "fetching…"
               : error
-              ? "error"
-              : hasData
-              ? `returned data${typeof visibleCount === "number" ? ` (${visibleCount}${typeof totalCount === "number" && totalCount !== visibleCount ? `/${totalCount}` : ""})` : ""}`
-              : "empty payload"}
+                ? "error"
+                : hasData
+                  ? `returned data${typeof visibleCount === "number" ? ` (${visibleCount}${typeof totalCount === "number" && totalCount !== visibleCount ? `/${totalCount}` : ""})` : ""}`
+                  : "empty payload"}
           </span>
         </span>
         <span className="opacity-60">{open ? "Hide" : "Show"}</span>
@@ -129,7 +128,7 @@ export function AdminTabDiagnostics(props: AdminTabDiagnosticsProps) {
             <details className="rounded border border-border/40 bg-background/40 p-2">
               <summary className="cursor-pointer text-foreground">Request params</summary>
               <pre className="mt-1 overflow-x-auto text-[10.5px] opacity-90">
-{JSON.stringify(requestParams, null, 2)}
+                {JSON.stringify(requestParams, null, 2)}
               </pre>
             </details>
           )}
@@ -137,7 +136,9 @@ export function AdminTabDiagnostics(props: AdminTabDiagnosticsProps) {
             <details className="rounded border border-border/40 bg-background/40 p-2">
               <summary className="cursor-pointer text-foreground">Response payload summary</summary>
               <pre className="mt-1 overflow-x-auto text-[10.5px] opacity-90">
-{typeof responseSummary === "string" ? responseSummary : JSON.stringify(responseSummary, null, 2)}
+                {typeof responseSummary === "string"
+                  ? responseSummary
+                  : JSON.stringify(responseSummary, null, 2)}
               </pre>
             </details>
           )}
@@ -186,7 +187,12 @@ export interface AdminTabOnboardingProps {
  * Onboarding / empty-state card shown when an admin SEO tab has no
  * data and the user needs guidance on what to do next.
  */
-export function AdminTabOnboarding({ title, description, steps, actions }: AdminTabOnboardingProps) {
+export function AdminTabOnboarding({
+  title,
+  description,
+  steps,
+  actions,
+}: AdminTabOnboardingProps) {
   return (
     <div className="mt-6 rounded-2xl border border-border bg-card/40 p-6">
       <h2 className="font-display text-lg font-semibold text-foreground">{title}</h2>
@@ -198,8 +204,7 @@ export function AdminTabOnboarding({ title, description, steps, actions }: Admin
               {i + 1}
             </span>
             <span>
-              <span className="font-medium text-foreground">{s.title}.</span>{" "}
-              {s.body}
+              <span className="font-medium text-foreground">{s.title}.</span> {s.body}
             </span>
           </li>
         ))}
@@ -269,4 +274,3 @@ export function RestartTourButton({ onRestart }: { onRestart: () => void }) {
     </button>
   );
 }
-

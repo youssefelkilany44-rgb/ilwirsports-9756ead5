@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import {
-  attachResizeListeners,
-  createInvalidator,
-  installModalLock,
-} from "@/lib/leaflet-resize";
+import { attachResizeListeners, createInvalidator, installModalLock } from "@/lib/leaflet-resize";
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { listNearbyMosques } from "@/lib/nearest-mosque.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
@@ -68,9 +64,7 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
   const dLng = ((b.lng - a.lng) * Math.PI) / 180;
   const x =
     Math.sin(dLat / 2) ** 2 +
-    Math.cos((a.lat * Math.PI) / 180) *
-      Math.cos((b.lat * Math.PI) / 180) *
-      Math.sin(dLng / 2) ** 2;
+    Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(x));
 }
 
@@ -79,9 +73,7 @@ function qiblaBearing(from: { lat: number; lng: number }) {
   const φ2 = (MECCA.lat * Math.PI) / 180;
   const Δλ = ((MECCA.lng - from.lng) * Math.PI) / 180;
   const y = Math.sin(Δλ) * Math.cos(φ2);
-  const x =
-    Math.cos(φ1) * Math.sin(φ2) -
-    Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+  const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
@@ -102,38 +94,73 @@ function weatherKind(code: number): WxKind {
 
 function weatherLabel(code: number): string {
   switch (weatherKind(code)) {
-    case "clear": return "Clear sky";
-    case "partly": return "Mostly clear";
-    case "cloudy": return "Cloudy";
-    case "fog": return "Foggy";
-    case "rain": return "Rain";
-    case "snow": return "Snow";
-    case "storm": return "Thunderstorm";
+    case "clear":
+      return "Clear sky";
+    case "partly":
+      return "Mostly clear";
+    case "cloudy":
+      return "Cloudy";
+    case "fog":
+      return "Foggy";
+    case "rain":
+      return "Rain";
+    case "snow":
+      return "Snow";
+    case "storm":
+      return "Thunderstorm";
   }
 }
 
 function WeatherGlyph({ kind, className }: { kind: WxKind; className?: string }) {
   const cls = `h-4 w-4 ${className ?? ""}`;
   switch (kind) {
-    case "clear":  return <Sun className={cls} />;
-    case "partly": return <CloudSun className={cls} />;
-    case "cloudy": return <Cloud className={cls} />;
-    case "fog":    return <CloudFog className={cls} />;
-    case "rain":   return <CloudRain className={cls} />;
-    case "snow":   return <CloudSnow className={cls} />;
-    case "storm":  return <CloudLightning className={cls} />;
+    case "clear":
+      return <Sun className={cls} />;
+    case "partly":
+      return <CloudSun className={cls} />;
+    case "cloudy":
+      return <Cloud className={cls} />;
+    case "fog":
+      return <CloudFog className={cls} />;
+    case "rain":
+      return <CloudRain className={cls} />;
+    case "snow":
+      return <CloudSnow className={cls} />;
+    case "storm":
+      return <CloudLightning className={cls} />;
   }
 }
 
 // ── Outdoor detection ──────────────────────────────────────────────────
 const OUTDOOR_HINTS = [
-  "outdoor", "trail", "hike", "hiking", "cycling", "bike", "ride",
-  "football", "soccer", "park", "beach", "rooftop", "open", "field",
-  "court", "run", "running", "skate", "surf", "golf",
+  "outdoor",
+  "trail",
+  "hike",
+  "hiking",
+  "cycling",
+  "bike",
+  "ride",
+  "football",
+  "soccer",
+  "park",
+  "beach",
+  "rooftop",
+  "open",
+  "field",
+  "court",
+  "run",
+  "running",
+  "skate",
+  "surf",
+  "golf",
 ];
 const INDOOR_HINTS = ["indoor", "studio", "gym", "hall", "arena (indoor)"];
 
-function isOutdoorContext(sport: string | null | undefined, venue: string | null | undefined, address: string | null | undefined) {
+function isOutdoorContext(
+  sport: string | null | undefined,
+  venue: string | null | undefined,
+  address: string | null | undefined,
+) {
   const haystack = `${sport ?? ""} ${venue ?? ""} ${address ?? ""}`.toLowerCase();
   if (INDOOR_HINTS.some((h) => haystack.includes(h))) return false;
   return OUTDOOR_HINTS.some((h) => haystack.includes(h));
@@ -232,12 +259,13 @@ function analyzeWindow(
     feelsSum += hourly.apparent_temperature?.[i] ?? current?.feels ?? 0;
     count++;
   }
-  const feels = count ? feelsSum / count : current?.feels ?? null;
+  const feels = count ? feelsSum / count : (current?.feels ?? null);
 
   // Decide tone (probabilistic — never claim certainty)
   let tone: RiskTone = "ideal";
   if (hasStorm || rainPct >= 70) tone = "storm";
-  else if (rainPct >= 40 || maxWind >= 35 || (feels != null && (feels >= 35 || feels <= 2))) tone = "moderate";
+  else if (rainPct >= 40 || maxWind >= 35 || (feels != null && (feels >= 35 || feels <= 2)))
+    tone = "moderate";
   else if (rainPct >= 20 || maxWind >= 22) tone = "low";
 
   const sportLabel = (sport ?? "session").toLowerCase();
@@ -275,7 +303,8 @@ function analyzeWindow(
     badge = "Forecast";
     const hour = start.getHours();
     if (hour >= 18 || hour < 6) message = "Cool evening conditions in the forecast window.";
-    else if (maxUv >= 7) message = `High UV forecast for your ${sportLabel} — sun protection recommended.`;
+    else if (maxUv >= 7)
+      message = `High UV forecast for your ${sportLabel} — sun protection recommended.`;
     else message = `Open-Meteo forecast near session time for your ${sportLabel}.`;
   }
 
@@ -332,7 +361,16 @@ export function tzShortName(tz: string | null | undefined): string {
 /** Cardinal direction text from a compass bearing (0..360). */
 export function cardinalFromBearing(deg: number): string {
   const d = ((deg % 360) + 360) % 360;
-  const names = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+  const names = [
+    "north",
+    "north-east",
+    "east",
+    "south-east",
+    "south",
+    "south-west",
+    "west",
+    "north-west",
+  ];
   return names[Math.round(d / 45) % 8];
 }
 
@@ -340,7 +378,6 @@ export function cardinalFromBearing(deg: number): string {
 // `src/lib/prayer-next.ts` (DST-safe, mirrors the server getVenuePrayerContext).
 // The chip render itself lives in `NextPrayerLine`.
 import { selectNextPrayer, PRAYER_ENCOURAGEMENT } from "@/lib/prayer-next";
-
 
 // ── Qibla guidance from arrow rotation (Δ in degrees, -180..180) ───────
 function qiblaGuidance(deltaDeg: number): string {
@@ -406,8 +443,22 @@ export function PremiumSessionMap(props: Props) {
     | { kind: "calculated"; method: PrayerMethod }
     | null
   >(null);
-  const [mosque, setMosque] = useState<{ name: string; lat: number; lng: number; km: number } | null>(null);
-  const [mosques, setMosques] = useState<Array<{ name: string; lat: number; lng: number; km: number; osm_url: string; address: string | null }>>([]);
+  const [mosque, setMosque] = useState<{
+    name: string;
+    lat: number;
+    lng: number;
+    km: number;
+  } | null>(null);
+  const [mosques, setMosques] = useState<
+    Array<{
+      name: string;
+      lat: number;
+      lng: number;
+      km: number;
+      osm_url: string;
+      address: string | null;
+    }>
+  >([]);
   const mosqueLayerRef = useRef<any>(null);
 
   // Device heading (for live compass). Falls back to bearing-from-north.
@@ -430,10 +481,7 @@ export function PremiumSessionMap(props: Props) {
   const [qiblaConfirmOpen, setQiblaConfirmOpen] = useState(false);
   const [qiblaGpsStatus, setQiblaGpsStatus] = useState<
     "idle" | "requesting" | "granted" | "denied" | "unsupported"
-  >(() =>
-    typeof navigator === "undefined" || !navigator.geolocation ? "unsupported" : "idle",
-  );
-
+  >(() => (typeof navigator === "undefined" || !navigator.geolocation ? "unsupported" : "idle"));
 
   const requestQiblaGps = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -444,19 +492,13 @@ export function PremiumSessionMap(props: Props) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setQiblaGpsPos({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setQiblaGpsAccuracy(
-          typeof pos.coords.accuracy === "number" ? pos.coords.accuracy : null,
-        );
+        setQiblaGpsAccuracy(typeof pos.coords.accuracy === "number" ? pos.coords.accuracy : null);
         setQiblaGpsStatus("granted");
       },
       () => setQiblaGpsStatus("denied"),
       { enableHighAccuracy: true, maximumAge: 60 * 1000, timeout: 8000 },
     );
   };
-
-
-
-
 
   // Lazy-mount map
   useEffect(() => {
@@ -476,10 +518,10 @@ export function PremiumSessionMap(props: Props) {
           dragging: true,
           doubleClickZoom: true,
         }).setView([lat, lng], 14);
-        L.tileLayer(
-          "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-          { maxZoom: 19, subdomains: "abcd" },
-        ).addTo(mapRef.current);
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+          maxZoom: 19,
+          subdomains: "abcd",
+        }).addTo(mapRef.current);
 
         const icon = L.divIcon({
           className: "psm-divicon",
@@ -489,7 +531,9 @@ export function PremiumSessionMap(props: Props) {
         });
         L.marker([lat, lng], { icon }).addTo(mapRef.current);
 
-        mapRef.current.on("dblclick", () => mapRef.current?.flyTo([lat, lng], 16, { duration: 0.8 }));
+        mapRef.current.on("dblclick", () =>
+          mapRef.current?.flyTo([lat, lng], 16, { duration: 0.8 }),
+        );
       }
       const invalidate = createInvalidator(() => mapRef.current);
       const detachResize = attachResizeListeners(ref.current, invalidate);
@@ -505,14 +549,11 @@ export function PremiumSessionMap(props: Props) {
       cancelled = true;
       cleanup?.();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lat, lng]);
 
   // Geolocation is intentionally NOT auto-requested. It only runs when the
   // user taps the explicit "Use my location" button in the Qibla card, so
   // the browser prompt is always a conscious choice — never silent.
-
-
 
   // Weather — current + hourly forecast over next 24h
   useEffect(() => {
@@ -571,26 +612,35 @@ export function PremiumSessionMap(props: Props) {
     let cancelled = false;
     (async () => {
       try {
-        const result = await getCanonicalPrayerTimes({ lat, lng, at: startAt, signal: ctrl.signal });
+        const result = await getCanonicalPrayerTimes({
+          lat,
+          lng,
+          at: startAt,
+          signal: ctrl.signal,
+        });
         if (cancelled) return;
         setTimings(result.timings);
         setPrayerTz(result.timezone);
         setPrayerFetchedAt(result.fetchedAt);
         setPrayerAuthority(
           result.authority.kind === "official"
-            ? { kind: "official", label: result.authority.label, sublabel: result.authority.sublabel }
+            ? {
+                kind: "official",
+                label: result.authority.label,
+                sublabel: result.authority.sublabel,
+              }
             : { kind: "calculated", method: result.authority.method },
         );
         setPrayerMethod(result.authority.kind === "calculated" ? result.authority.method : null);
-      } catch { /* silent — UI renders the empty prayer state */ }
+      } catch {
+        /* silent — UI renders the empty prayer state */
+      }
     })();
     return () => {
       cancelled = true;
       ctrl.abort();
     };
   }, [lat, lng, startAt]);
-
-
 
   // User toggle for the mosque layer (venue marker is always visible)
   const [showMosques, setShowMosques] = useState(true);
@@ -599,10 +649,7 @@ export function PremiumSessionMap(props: Props) {
 
   // Nearby mosques — via cached/rate-limited server fn (Overpass source).
   // Guard: only run when venue lat/lng are valid finite numbers.
-  const hasVenueCoords =
-    Number.isFinite(lat) &&
-    Number.isFinite(lng) &&
-    !(lat === 0 && lng === 0);
+  const hasVenueCoords = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
 
   useEffect(() => {
     if (!hasVenueCoords) {
@@ -651,7 +698,6 @@ export function PremiumSessionMap(props: Props) {
     };
   }, [lat, lng, hasVenueCoords]);
 
-
   // Render mosque markers as a distinct layer on the map
   useEffect(() => {
     let cancelled = false;
@@ -679,17 +725,16 @@ export function PremiumSessionMap(props: Props) {
           iconAnchor: [14, 14],
         });
         const distanceLabel =
-          m.km < 1
-            ? `${Math.round(m.km * 1000)} m away`
-            : `${m.km.toFixed(1)} km away`;
+          m.km < 1 ? `${Math.round(m.km * 1000)} m away` : `${m.km.toFixed(1)} km away`;
         const dirUrl =
           buildVenueDirectionsUrl({
             latitude: m.lat,
             longitude: m.lng,
             venueName: m.name,
           }) ?? m.osm_url;
-        const safeName = m.name.replace(/[<>&"]/g, (c) =>
-          ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c] as string),
+        const safeName = m.name.replace(
+          /[<>&"]/g,
+          (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c] as string,
         );
         const popup =
           `<div style="min-width:200px;max-width:240px;font-family:inherit;white-space:normal;word-break:break-word;">` +
@@ -719,10 +764,6 @@ export function PremiumSessionMap(props: Props) {
     };
   }, [mosques, showMosques, hasVenueCoords]);
 
-
-
-
-
   // Device orientation (smoothed) for Qibla compass
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -741,13 +782,14 @@ export function PremiumSessionMap(props: Props) {
         let delta = h - smoothed;
         if (delta > 180) delta -= 360;
         if (delta < -180) delta += 360;
-        smoothed = ((smoothed + delta * 0.18) + 360) % 360;
+        smoothed = (smoothed + delta * 0.18 + 360) % 360;
       }
       setHeading(smoothed);
       setOrientReady(true);
     };
     // iOS gating: only attach if permission granted (or not required)
-    const anyDOE = (typeof DeviceOrientationEvent !== "undefined" ? (DeviceOrientationEvent as any) : null);
+    const anyDOE =
+      typeof DeviceOrientationEvent !== "undefined" ? (DeviceOrientationEvent as any) : null;
     if (anyDOE && typeof anyDOE.requestPermission === "function") {
       // We can't auto-prompt without a user gesture. Listener is attached on tap (see button).
       return;
@@ -763,9 +805,7 @@ export function PremiumSessionMap(props: Props) {
   const enableCompass = async () => {
     try {
       const anyDOE =
-        typeof DeviceOrientationEvent !== "undefined"
-          ? (DeviceOrientationEvent as any)
-          : null;
+        typeof DeviceOrientationEvent !== "undefined" ? (DeviceOrientationEvent as any) : null;
       if (!anyDOE || typeof window === "undefined") {
         setCompassStatus("unsupported");
         return;
@@ -791,7 +831,7 @@ export function PremiumSessionMap(props: Props) {
           let delta = h! - prev;
           if (delta > 180) delta -= 360;
           if (delta < -180) delta += 360;
-          return ((prev + delta * 0.18) + 360) % 360;
+          return (prev + delta * 0.18 + 360) % 360;
         });
         setOrientReady(true);
         setCompassStatus("idle");
@@ -819,10 +859,7 @@ export function PremiumSessionMap(props: Props) {
   // so DMS and km stay consistent with the label shown to the user.
   const qiblaOrigin = qiblaGpsPos ?? { lat, lng };
   const qiblaFromGps = qiblaGpsPos != null;
-  const qibla = useMemo(
-    () => qiblaBearing(qiblaOrigin),
-    [qiblaOrigin.lat, qiblaOrigin.lng],
-  );
+  const qibla = useMemo(() => qiblaBearing(qiblaOrigin), [qiblaOrigin.lat, qiblaOrigin.lng]);
   const qiblaRound = Math.round(qibla);
   const kaabaKm = useMemo(
     () => haversineKm(qiblaOrigin, MECCA),
@@ -837,17 +874,12 @@ export function PremiumSessionMap(props: Props) {
     return `${d}° ${m}′ ${s}″`;
   }, [qibla]);
 
-
-
   // Arrow rotation: when we have heading, arrow points to actual Qibla from current facing
   const arrowDeg = heading != null ? (qibla - heading + 360) % 360 : qibla;
   // Graceful guidance fallback when device heading isn't available:
   // give walkers a usable cardinal direction instead of a raw bearing.
   const cardinal = useMemo(() => cardinalFromBearing(qibla), [qibla]);
-  const guidance =
-    heading != null
-      ? qiblaGuidance(arrowDeg)
-      : `Face ${cardinal}`;
+  const guidance = heading != null ? qiblaGuidance(arrowDeg) : `Face ${cardinal}`;
 
   const outdoor = isOutdoorContext(sport, venueName, venueAddress);
 
@@ -874,7 +906,8 @@ export function PremiumSessionMap(props: Props) {
   // Animation class tied to the computed risk tone (NOT the raw wx kind):
   // storm → flash, moderate → rain fall, low/ideal → drift/spin.
   const wxAnimClass = useMemo(() => {
-    if (!risk) return current ? `psm-wx-${weatherKind(current.code) === "clear" ? "clear" : "cloudy"}` : "";
+    if (!risk)
+      return current ? `psm-wx-${weatherKind(current.code) === "clear" ? "clear" : "cloudy"}` : "";
     if (risk.tone === "storm") return "psm-wx-storm";
     if (risk.tone === "moderate") return "psm-wx-rain";
     if (risk.tone === "low") return "psm-wx-cloudy";
@@ -932,7 +965,10 @@ export function PremiumSessionMap(props: Props) {
     const d = new Date(startAt);
     return Number.isNaN(d.getTime()) ? new Date() : d;
   }, [startAt]);
-  const prayer = useMemo(() => selectNextPrayer(timings, prayerRef, prayerTz), [timings, prayerRef, prayerTz]);
+  const prayer = useMemo(
+    () => selectNextPrayer(timings, prayerRef, prayerTz),
+    [timings, prayerRef, prayerTz],
+  );
   const prayerAnchoredToSession = !!startAt;
   const prayerNearTime = prayer?.mins != null && prayer.mins <= 30;
   const prayerMsg = prayer ? PRAYER_ENCOURAGEMENT[prayer.name] : null;
@@ -940,10 +976,30 @@ export function PremiumSessionMap(props: Props) {
   // Tone classes
   const riskTone = risk?.tone ?? "ideal";
   const toneClasses: Record<RiskTone, { ring: string; chip: string; dot: string; text: string }> = {
-    ideal:    { ring: "border-emerald-core/40", chip: "bg-emerald-core/15 text-emerald-glow border-emerald-core/30", dot: "bg-emerald-glow", text: "text-emerald-glow" },
-    low:      { ring: "border-emerald-core/30", chip: "bg-emerald-core/10 text-emerald-glow border-emerald-core/20", dot: "bg-emerald-glow", text: "text-emerald-glow" },
-    moderate: { ring: "border-amber-300/40", chip: "bg-amber-300/10 text-amber-100 border-amber-300/30", dot: "bg-amber-300", text: "text-amber-100" },
-    storm:    { ring: "border-rose-500/50", chip: "bg-rose-500/10 text-rose-200 border-rose-500/30", dot: "bg-rose-400", text: "text-rose-200" },
+    ideal: {
+      ring: "border-emerald-core/40",
+      chip: "bg-emerald-core/15 text-emerald-glow border-emerald-core/30",
+      dot: "bg-emerald-glow",
+      text: "text-emerald-glow",
+    },
+    low: {
+      ring: "border-emerald-core/30",
+      chip: "bg-emerald-core/10 text-emerald-glow border-emerald-core/20",
+      dot: "bg-emerald-glow",
+      text: "text-emerald-glow",
+    },
+    moderate: {
+      ring: "border-amber-300/40",
+      chip: "bg-amber-300/10 text-amber-100 border-amber-300/30",
+      dot: "bg-amber-300",
+      text: "text-amber-100",
+    },
+    storm: {
+      ring: "border-rose-500/50",
+      chip: "bg-rose-500/10 text-rose-200 border-rose-500/30",
+      dot: "bg-rose-400",
+      text: "text-rose-200",
+    },
   };
   const t = toneClasses[riskTone];
 
@@ -1039,7 +1095,12 @@ export function PremiumSessionMap(props: Props) {
         className="psm-shell relative overflow-hidden rounded-3xl border border-white/5 bg-black"
         style={{ height }}
       >
-        <div ref={ref} style={{ height: "100%", width: "100%" }} role="region" aria-label={`Live map for ${title}`} />
+        <div
+          ref={ref}
+          style={{ height: "100%", width: "100%" }}
+          role="region"
+          aria-label={`Live map for ${title}`}
+        />
         <div className="psm-ambient" aria-hidden />
 
         {/* Loading pill — appears while nearby mosques are being fetched */}
@@ -1096,12 +1157,12 @@ export function PremiumSessionMap(props: Props) {
           </button>
         )}
 
-
-
         {/* Top-right chips */}
         <div className="pointer-events-none absolute right-3 top-3 flex flex-col items-end gap-2">
           {current && wxKind && (
-            <div className={`pointer-events-auto flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium backdrop-blur-xl ${t.chip}`}>
+            <div
+              className={`pointer-events-auto flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium backdrop-blur-xl ${t.chip}`}
+            >
               <span className={wxAnimClass}>
                 <WeatherGlyph kind={wxKind} className="" />
               </span>
@@ -1111,9 +1172,15 @@ export function PremiumSessionMap(props: Props) {
           )}
           {current && (
             <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-[11px] text-mist backdrop-blur-xl">
-              <span className="inline-flex items-center gap-1"><Thermometer className="h-3 w-3 text-emerald-glow/80" />feels {current.feels}°</span>
+              <span className="inline-flex items-center gap-1">
+                <Thermometer className="h-3 w-3 text-emerald-glow/80" />
+                feels {current.feels}°
+              </span>
               <span className="h-3 w-px bg-white/15" />
-              <span className="inline-flex items-center gap-1"><Droplets className="h-3 w-3 text-emerald-glow/80" />{current.humidity}%</span>
+              <span className="inline-flex items-center gap-1">
+                <Droplets className="h-3 w-3 text-emerald-glow/80" />
+                {current.humidity}%
+              </span>
             </div>
           )}
           {current && (
@@ -1173,8 +1240,16 @@ export function PremiumSessionMap(props: Props) {
                 </div>
               )}
               {risk && (
-                <p className={`mt-2 inline-flex items-start gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${t.chip}`}>
-                  {riskTone === "storm" ? <ShieldAlert className="mt-px h-3 w-3 shrink-0" /> : riskTone === "moderate" ? <CloudRain className="mt-px h-3 w-3 shrink-0" /> : <ShieldCheck className="mt-px h-3 w-3 shrink-0" />}
+                <p
+                  className={`mt-2 inline-flex items-start gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-medium ${t.chip}`}
+                >
+                  {riskTone === "storm" ? (
+                    <ShieldAlert className="mt-px h-3 w-3 shrink-0" />
+                  ) : riskTone === "moderate" ? (
+                    <CloudRain className="mt-px h-3 w-3 shrink-0" />
+                  ) : (
+                    <ShieldCheck className="mt-px h-3 w-3 shrink-0" />
+                  )}
                   <span className="truncate">{risk.message}</span>
                 </p>
               )}
@@ -1218,7 +1293,9 @@ export function PremiumSessionMap(props: Props) {
             <Sparkles className="h-3.5 w-3.5 animate-pulse text-emerald-glow" />
           </span>
           <div>
-            <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Forecast window</div>
+            <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
+              Forecast window
+            </div>
             <div className="text-[12px] font-semibold text-pearl/90">Fetching forecast…</div>
           </div>
         </div>
@@ -1229,27 +1306,55 @@ export function PremiumSessionMap(props: Props) {
             <ShieldAlert className="h-3.5 w-3.5 text-amber-300" />
           </span>
           <div>
-            <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Forecast window</div>
-            <div className="text-[12px] font-semibold text-pearl/90">Weather forecast unavailable</div>
-            <div className="text-[10.5px] text-mist">We'll retry automatically — check again shortly.</div>
+            <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
+              Forecast window
+            </div>
+            <div className="text-[12px] font-semibold text-pearl/90">
+              Weather forecast unavailable
+            </div>
+            <div className="text-[10.5px] text-mist">
+              We'll retry automatically — check again shortly.
+            </div>
           </div>
         </div>
       )}
       {showOutdoorIntel && risk && (
-        <div className={`mt-3 overflow-hidden rounded-2xl border ${t.ring} bg-gradient-to-br from-black/40 via-card to-card p-3.5 shadow-[0_20px_50px_-30px_rgba(16,185,129,0.4)]`}>
+        <div
+          className={`mt-3 overflow-hidden rounded-2xl border ${t.ring} bg-gradient-to-br from-black/40 via-card to-card p-3.5 shadow-[0_20px_50px_-30px_rgba(16,185,129,0.4)]`}
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className={`grid h-7 w-7 place-items-center rounded-full ${t.chip} border ${wxAnimClass}`}>
-                {wxKind ? <WeatherGlyph kind={wxKind} className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
+              <span
+                className={`grid h-7 w-7 place-items-center rounded-full ${t.chip} border ${wxAnimClass}`}
+              >
+                {wxKind ? (
+                  <WeatherGlyph kind={wxKind} className="h-3.5 w-3.5" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
               </span>
               <div>
-                <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Forecast window</div>
-                <div className={`text-[12px] font-semibold ${t.text}`}>{risk.badge.toUpperCase()}</div>
+                <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
+                  Forecast window
+                </div>
+                <div className={`text-[12px] font-semibold ${t.text}`}>
+                  {risk.badge.toUpperCase()}
+                </div>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className={`inline-block h-1.5 w-1.5 rounded-full ${t.dot} ${riskTone === "storm" ? "animate-pulse" : ""}`} />
-              <span className="text-[10px] uppercase tracking-[0.18em] text-mist">{risk.tone === "ideal" ? "Forecast" : risk.tone === "low" ? "Low risk" : risk.tone === "moderate" ? "Caution" : "Risk"}</span>
+              <span
+                className={`inline-block h-1.5 w-1.5 rounded-full ${t.dot} ${riskTone === "storm" ? "animate-pulse" : ""}`}
+              />
+              <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
+                {risk.tone === "ideal"
+                  ? "Forecast"
+                  : risk.tone === "low"
+                    ? "Low risk"
+                    : risk.tone === "moderate"
+                      ? "Caution"
+                      : "Risk"}
+              </span>
             </div>
           </div>
 
@@ -1262,32 +1367,61 @@ export function PremiumSessionMap(props: Props) {
               <span className="font-semibold text-pearl">{risk.comfort}/100</span>
             </div>
             <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/5">
-              <div className="psm-meter-track h-full rounded-full transition-all duration-700" style={{ width: `${risk.comfort}%` }} />
+              <div
+                className="psm-meter-track h-full rounded-full transition-all duration-700"
+                style={{ width: `${risk.comfort}%` }}
+              />
             </div>
           </div>
 
           {/* Stat chips */}
           <div className="mt-3 flex flex-wrap gap-1.5">
             {risk.rainPct != null && (
-              <IntelChip icon={<CloudRain className="h-3 w-3" />} label={`${risk.rainPct}% rain`} tone={risk.rainPct >= 60 ? "rose" : risk.rainPct >= 30 ? "amber" : "emerald"} />
+              <IntelChip
+                icon={<CloudRain className="h-3 w-3" />}
+                label={`${risk.rainPct}% rain`}
+                tone={risk.rainPct >= 60 ? "rose" : risk.rainPct >= 30 ? "amber" : "emerald"}
+              />
             )}
             {risk.hasStorm && (
-              <IntelChip icon={<CloudLightning className="h-3 w-3" />} label="Storm possible" tone="rose" />
+              <IntelChip
+                icon={<CloudLightning className="h-3 w-3" />}
+                label="Storm possible"
+                tone="rose"
+              />
             )}
             {risk.feels != null && (
-              <IntelChip icon={<Thermometer className="h-3 w-3" />} label={`feels ${risk.feels}°`} tone="emerald" />
+              <IntelChip
+                icon={<Thermometer className="h-3 w-3" />}
+                label={`feels ${risk.feels}°`}
+                tone="emerald"
+              />
             )}
             {risk.maxWind != null && risk.maxWind >= 15 && (
-              <IntelChip icon={<Wind className="h-3 w-3" />} label={`${risk.maxWind} km/h wind`} tone={risk.maxWind >= 35 ? "amber" : "emerald"} />
+              <IntelChip
+                icon={<Wind className="h-3 w-3" />}
+                label={`${risk.maxWind} km/h wind`}
+                tone={risk.maxWind >= 35 ? "amber" : "emerald"}
+              />
             )}
             {risk.maxUv != null && risk.maxUv >= 6 && (
-              <IntelChip icon={<Sun className="h-3 w-3" />} label={`UV ${risk.maxUv}`} tone={risk.maxUv >= 8 ? "amber" : "emerald"} />
+              <IntelChip
+                icon={<Sun className="h-3 w-3" />}
+                label={`UV ${risk.maxUv}`}
+                tone={risk.maxUv >= 8 ? "amber" : "emerald"}
+              />
             )}
             {current && current.humidity >= 70 && (
-              <IntelChip icon={<Droplets className="h-3 w-3" />} label={`humid ${current.humidity}%`} tone="amber" />
+              <IntelChip
+                icon={<Droplets className="h-3 w-3" />}
+                label={`humid ${current.humidity}%`}
+                tone="amber"
+              />
             )}
           </div>
-          <p className="mt-2 text-[10px] italic text-mist/80">Forecast is probabilistic — conditions may change closer to the session.</p>
+          <p className="mt-2 text-[10px] italic text-mist/80">
+            Forecast is probabilistic — conditions may change closer to the session.
+          </p>
 
           {isHost && (risk.tone === "moderate" || risk.tone === "storm") && (
             <button
@@ -1307,12 +1441,16 @@ export function PremiumSessionMap(props: Props) {
       {/* Prayer chip removed — PrayerContextPanel on the detail page is the
           single prayer surface (avoids duplicate "next prayer" display). */}
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-
-
         {/* Mosque */}
         {mosque && (
           <a
-            href={buildVenueDirectionsUrl({ latitude: mosque.lat, longitude: mosque.lng, venueName: "Nearest masjid" }) ?? "#"}
+            href={
+              buildVenueDirectionsUrl({
+                latitude: mosque.lat,
+                longitude: mosque.lng,
+                venueName: "Nearest masjid",
+              }) ?? "#"
+            }
             target="_blank"
             rel="noopener noreferrer"
             className="rounded-2xl border border-gold/20 bg-gradient-to-br from-gold/10 to-transparent p-3 active:scale-[0.99]"
@@ -1395,7 +1533,6 @@ export function PremiumSessionMap(props: Props) {
                   style={{ transform: `rotate(${arrowDeg}deg)` }}
                   aria-hidden
                 >
-
                   <div className="absolute left-1/2 top-1 -translate-x-1/2">
                     <div className="psm-kaaba-glow psm-kaaba-breathe grid h-4 w-4 place-items-center rounded-sm bg-gradient-to-b from-amber-200 to-amber-500 text-[9px] font-black text-black">
                       ﷽
@@ -1410,7 +1547,15 @@ export function PremiumSessionMap(props: Props) {
                         <stop offset="100%" stopColor="rgba(245,200,99,1)" />
                       </linearGradient>
                     </defs>
-                    <line x1="40" y1="42" x2="40" y2="12" stroke="url(#qiblaArrow)" strokeWidth="2.5" strokeLinecap="round" />
+                    <line
+                      x1="40"
+                      y1="42"
+                      x2="40"
+                      y2="12"
+                      stroke="url(#qiblaArrow)"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
                     <circle cx="40" cy="42" r="2.5" fill="rgba(52,211,153,0.9)" />
                   </svg>
                 </div>
@@ -1445,7 +1590,6 @@ export function PremiumSessionMap(props: Props) {
                   aria-live="polite"
                 >
                   {qiblaFromGps ? "From your current location" : "From session venue"}
-
                 </span>
                 {!qiblaFromGps && qiblaGpsStatus !== "unsupported" && (
                   <button
@@ -1476,57 +1620,67 @@ export function PremiumSessionMap(props: Props) {
               </div>
               {qiblaGpsStatus === "denied" && (
                 <div className="mt-1 text-[10px] leading-snug text-amber-100/80">
-                  Location permission denied — showing approximate Qibla from the session venue instead.
+                  Location permission denied — showing approximate Qibla from the session venue
+                  instead.
                 </div>
               )}
               {qiblaGpsStatus === "requesting" && (
                 <div className="mt-1 text-[10px] leading-snug text-mist/80" aria-live="polite">
-                  Finding your location — showing approximate Qibla from the session venue meanwhile.
+                  Finding your location — showing approximate Qibla from the session venue
+                  meanwhile.
                 </div>
               )}
-              {qiblaFromGps && qiblaGpsAccuracy != null && (() => {
-                // Tiers tuned to real-world phone GPS:
-                //   ≤20 m  — clear-sky outdoor fix → precise
-                //   ≤75 m  — typical urban / partial-sky fix → approximate
-                //   >75 m  — indoor / wifi-only fix → low accuracy
-                const tier = qiblaGpsAccuracy <= 20 ? "high" : qiblaGpsAccuracy <= 75 ? "med" : "low";
-                // Meter: 100% at 0 m, ~50% at 75 m, floor at 6% by 300 m.
-                const pct = Math.max(6, Math.min(100, Math.round(100 - Math.min(qiblaGpsAccuracy, 300) / 3)));
-                const color =
-                  tier === "high" ? "bg-emerald-glow" : tier === "med" ? "bg-amber-300" : "bg-rose-400";
-                const label =
-                  tier === "high"
-                    ? "Precise bearing"
-                    : tier === "med"
-                      ? "Approximate direction"
-                      : "Low accuracy — move to open sky";
+              {qiblaFromGps &&
+                qiblaGpsAccuracy != null &&
+                (() => {
+                  // Tiers tuned to real-world phone GPS:
+                  //   ≤20 m  — clear-sky outdoor fix → precise
+                  //   ≤75 m  — typical urban / partial-sky fix → approximate
+                  //   >75 m  — indoor / wifi-only fix → low accuracy
+                  const tier =
+                    qiblaGpsAccuracy <= 20 ? "high" : qiblaGpsAccuracy <= 75 ? "med" : "low";
+                  // Meter: 100% at 0 m, ~50% at 75 m, floor at 6% by 300 m.
+                  const pct = Math.max(
+                    6,
+                    Math.min(100, Math.round(100 - Math.min(qiblaGpsAccuracy, 300) / 3)),
+                  );
+                  const color =
+                    tier === "high"
+                      ? "bg-emerald-glow"
+                      : tier === "med"
+                        ? "bg-amber-300"
+                        : "bg-rose-400";
+                  const label =
+                    tier === "high"
+                      ? "Precise bearing"
+                      : tier === "med"
+                        ? "Approximate direction"
+                        : "Low accuracy — move to open sky";
 
-                return (
-                  <div
-                    className="mt-1"
-                    role="group"
-                    aria-label={`GPS accuracy ${Math.round(qiblaGpsAccuracy)} meters — ${label}`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] leading-snug text-mist/80">
-                      <span className="whitespace-nowrap">
-                        Accuracy ±{Math.round(qiblaGpsAccuracy)} m
-                      </span>
-                      <span className="whitespace-nowrap font-semibold text-mist">{label}</span>
-                    </div>
+                  return (
                     <div
-                      className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-mist/15"
-                      aria-hidden
+                      className="mt-1"
+                      role="group"
+                      aria-label={`GPS accuracy ${Math.round(qiblaGpsAccuracy)} meters — ${label}`}
                     >
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] leading-snug text-mist/80">
+                        <span className="whitespace-nowrap">
+                          Accuracy ±{Math.round(qiblaGpsAccuracy)} m
+                        </span>
+                        <span className="whitespace-nowrap font-semibold text-mist">{label}</span>
+                      </div>
                       <div
-                        className={`h-full ${color} transition-[width] duration-500 ease-out`}
-                        style={{ width: `${pct}%` }}
-                      />
+                        className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-mist/15"
+                        aria-hidden
+                      >
+                        <div
+                          className={`h-full ${color} transition-[width] duration-500 ease-out`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                );
-              })()}
-
-
+                  );
+                })()}
 
               {!orientReady && (
                 <div className="mt-1 text-[10px] leading-snug text-mist/80">
@@ -1544,7 +1698,6 @@ export function PremiumSessionMap(props: Props) {
                   ? "Uses your device GPS on this page only for Qibla direction — nothing is uploaded."
                   : "Uses the session venue's coordinates. Tap “Use my location” to confirm using your device GPS — read on this page only, nothing uploaded."}
               </p>
-
 
               {hasVenueCoords && (
                 <a
@@ -1566,12 +1719,9 @@ export function PremiumSessionMap(props: Props) {
                       : "No nearby mosque markers yet — open the map"}
                 </a>
               )}
-
-
             </div>
           </div>
         </div>
-
       </div>
 
       {qiblaConfirmOpen && (
@@ -1623,7 +1773,6 @@ export function PremiumSessionMap(props: Props) {
         </div>
       )}
     </div>
-
   );
 }
 
@@ -1643,7 +1792,9 @@ function IntelChip({
         ? "border-amber-300/35 bg-amber-300/10 text-amber-100"
         : "border-emerald-core/30 bg-emerald-core/10 text-emerald-glow";
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${cls}`}>
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${cls}`}
+    >
       {icon}
       {label}
     </span>

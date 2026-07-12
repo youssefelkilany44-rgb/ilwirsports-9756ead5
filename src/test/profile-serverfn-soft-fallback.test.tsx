@@ -50,7 +50,9 @@ describe("profile serverFn soft fallback", () => {
 
     render(<FallbackHarness serverFn={serverFn} />);
 
-    await waitFor(() => expect(screen.getByTestId("profile-shell")).toHaveTextContent("Weekly cards: 0"));
+    await waitFor(() =>
+      expect(screen.getByTestId("profile-shell")).toHaveTextContent("Weekly cards: 0"),
+    );
     expect(serverFn).toHaveBeenCalledTimes(1);
     expect(getLastServerFnDebugSnapshot()?.status).toBe("soft-fallback");
     expect(trackMock).toHaveBeenCalledWith(
@@ -64,7 +66,11 @@ describe("profile serverFn soft fallback", () => {
     const serverFn = vi
       .fn()
       .mockRejectedValueOnce(transient)
-      .mockResolvedValueOnce({ weekStart: "2026-06-22", items: [{ title: "Done" }], milestone: null });
+      .mockResolvedValueOnce({
+        weekStart: "2026-06-22",
+        items: [{ title: "Done" }],
+        milestone: null,
+      });
 
     const promise = callServerFnWithRetry("getPlanCompletions", serverFn, {
       maxRetries: 1,

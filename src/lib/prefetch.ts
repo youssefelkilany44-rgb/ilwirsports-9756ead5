@@ -81,23 +81,17 @@ export function usePrefetchTabs(paths: string[]) {
         router.preloadRoute({ to: to as any }).catch(() => {});
       }
       if (auth.checked && auth.signedIn) {
-        qc
-          .prefetchQuery({ queryKey: ["cart"], queryFn: () => getCart() })
-          .catch((err) => logQueryError(["cart"], err, { source: "prefetch" }));
-        qc
-          .prefetchQuery({
-            queryKey: ["identity", auth.userId],
-            queryFn: () => getIdentity(),
-          })
-          .catch((err) => logQueryError(["identity"], err, { source: "prefetch" }));
-        qc
-          .prefetchQuery({
-            queryKey: ["my-sessions-grouped"],
-            queryFn: () => listMySessionsGrouped({ data: {} }),
-          })
-          .catch((err) =>
-            logQueryError(["my-sessions-grouped"], err, { source: "prefetch" }),
-          );
+        qc.prefetchQuery({ queryKey: ["cart"], queryFn: () => getCart() }).catch((err) =>
+          logQueryError(["cart"], err, { source: "prefetch" }),
+        );
+        qc.prefetchQuery({
+          queryKey: ["identity", auth.userId],
+          queryFn: () => getIdentity(),
+        }).catch((err) => logQueryError(["identity"], err, { source: "prefetch" }));
+        qc.prefetchQuery({
+          queryKey: ["my-sessions-grouped"],
+          queryFn: () => listMySessionsGrouped({ data: {} }),
+        }).catch((err) => logQueryError(["my-sessions-grouped"], err, { source: "prefetch" }));
       }
     });
     return () => {

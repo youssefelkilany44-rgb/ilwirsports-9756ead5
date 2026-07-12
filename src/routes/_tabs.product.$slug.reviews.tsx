@@ -82,7 +82,12 @@ export const Route = createFileRoute("/_tabs/product/$slug/reviews")({
             "@type": "BreadcrumbList",
             "@id": `${url}#crumbs`,
             itemListElement: [
-              { "@type": "ListItem", position: 1, name: "Store", item: "https://ilwirsports.app/store" },
+              {
+                "@type": "ListItem",
+                position: 1,
+                name: "Store",
+                item: "https://ilwirsports.app/store",
+              },
               { "@type": "ListItem", position: 2, name: product.title, item: productUrl },
               { "@type": "ListItem", position: 3, name: "Reviews", item: url },
             ],
@@ -128,10 +133,7 @@ function ReviewsPage() {
   const [filter, setFilter] = useState<Filter>("recent");
 
   const count = reviews.length;
-  const avg =
-    count > 0
-      ? reviews.reduce((a, r) => a + (Number(r.rating) || 0), 0) / count
-      : 0;
+  const avg = count > 0 ? reviews.reduce((a, r) => a + (Number(r.rating) || 0), 0) / count : 0;
   const distribution = useMemo(() => {
     const d = [0, 0, 0, 0, 0];
     for (const r of reviews) {
@@ -187,7 +189,9 @@ function ReviewsPage() {
                   }`}
                 />
               ))}
-              <span className="font-mono text-lg font-semibold text-amber-200">{avg.toFixed(1)}</span>
+              <span className="font-mono text-lg font-semibold text-amber-200">
+                {avg.toFixed(1)}
+              </span>
               <span className="text-sm text-mist">
                 from {count} verified review{count === 1 ? "" : "s"}
               </span>
@@ -202,10 +206,7 @@ function ReviewsPage() {
                 <div key={n} className="flex items-center gap-2">
                   <span className="w-6 text-mist">{n}★</span>
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-card">
-                    <div
-                      className="h-full bg-amber-400"
-                      style={{ width: `${pct}%` }}
-                    />
+                    <div className="h-full bg-amber-400" style={{ width: `${pct}%` }} />
                   </div>
                   <span className="w-10 text-right text-mist">{c}</span>
                 </div>
@@ -214,11 +215,13 @@ function ReviewsPage() {
           </div>
 
           <div className="mt-6 flex flex-wrap gap-2">
-            {([
-              ["recent", "Most recent"],
-              ["highest", "Highest rated"],
-              ["photos", "With photos"],
-            ] as const).map(([k, label]) => (
+            {(
+              [
+                ["recent", "Most recent"],
+                ["highest", "Highest rated"],
+                ["photos", "With photos"],
+              ] as const
+            ).map(([k, label]) => (
               <button
                 key={k}
                 onClick={() => setFilter(k)}
@@ -234,16 +237,11 @@ function ReviewsPage() {
           </div>
 
           {filtered.length === 0 ? (
-            <p className="mt-8 text-sm text-mist">
-              No reviews match this filter yet.
-            </p>
+            <p className="mt-8 text-sm text-mist">No reviews match this filter yet.</p>
           ) : (
             <ul className="mt-6 space-y-4">
               {filtered.map((r: any) => (
-                <li
-                  key={r.id}
-                  className="rounded-2xl border border-border bg-card/60 p-4"
-                >
+                <li key={r.id} className="rounded-2xl border border-border bg-card/60 p-4">
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-amber-300">{"★".repeat(Math.round(r.rating || 0))}</span>
                     <span className="text-mist">{r.profiles?.display_name ?? "ILWIR player"}</span>

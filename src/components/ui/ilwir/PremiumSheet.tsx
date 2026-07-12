@@ -37,7 +37,10 @@ export function PremiumSheet({
   className,
   children,
 }: Props) {
-  const accent = tone === "gold" ? "border-[var(--border-active-gold)] glow-gold-md" : "border-[var(--border-active-emerald)] glow-emerald-md";
+  const accent =
+    tone === "gold"
+      ? "border-[var(--border-active-gold)] glow-gold-md"
+      : "border-[var(--border-active-emerald)] glow-emerald-md";
 
   // Mark <body> while open so global CSS can stop background maps (Leaflet)
   // from stealing taps, scroll-zoom, or wheel events under the modal.
@@ -92,9 +95,7 @@ export function PremiumSheet({
               className="pointer-events-none absolute -top-20 -right-20 h-56 w-56 rounded-full blur-3xl"
               style={{
                 background:
-                  tone === "gold"
-                    ? "oklch(0.78 0.12 82 / 0.18)"
-                    : "oklch(0.68 0.16 158 / 0.22)",
+                  tone === "gold" ? "oklch(0.78 0.12 82 / 0.18)" : "oklch(0.68 0.16 158 / 0.22)",
               }}
             />
             <div
@@ -102,9 +103,7 @@ export function PremiumSheet({
               className="pointer-events-none absolute -bottom-20 -left-20 h-56 w-56 rounded-full blur-3xl"
               style={{
                 background:
-                  tone === "gold"
-                    ? "oklch(0.68 0.16 158 / 0.10)"
-                    : "oklch(0.78 0.12 82 / 0.10)",
+                  tone === "gold" ? "oklch(0.68 0.16 158 / 0.10)" : "oklch(0.78 0.12 82 / 0.10)",
               }}
             />
 
@@ -122,8 +121,6 @@ export function PremiumSheet({
                 <X className="h-4 w-4" />
               </motion.button>
             )}
-
-
 
             {(eyebrow || title) && (
               <header className="relative mb-4 shrink-0">

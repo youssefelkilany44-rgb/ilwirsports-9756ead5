@@ -33,7 +33,12 @@ type Season = {
 type Division = { id: string; code: string; name: string | null; sort: number };
 
 export function FlexJoinSheet({
-  season, divisions, leagueName, onClose, isPlatformLeague = true, commissionRateBps = null,
+  season,
+  divisions,
+  leagueName,
+  onClose,
+  isPlatformLeague = true,
+  commissionRateBps = null,
 }: {
   season: Season;
   divisions: Division[];
@@ -57,13 +62,23 @@ export function FlexJoinSheet({
   // Platform leagues: HitPay only. Non-platform: HitPay default, DuitNow optional.
   const [rail, setRail] = useState<"hitpay" | "duitnow_receipt">("hitpay");
   const [receiptRef, setReceiptRef] = useState("");
-  const [embed, setEmbed] = useState<{ url: string; id: string; mode: "sandbox" | "live"; orderId: string } | null>(null);
+  const [embed, setEmbed] = useState<{
+    url: string;
+    id: string;
+    mode: "sandbox" | "live";
+    orderId: string;
+  } | null>(null);
 
   const entry = season.entry_fee_cents ?? 0;
   const currency = (season.currency ?? "MYR").toUpperCase();
   const isPaid = entry > 0;
   const priceLabel = useMemo(
-    () => new Intl.NumberFormat("en-MY", { style: "currency", currency, maximumFractionDigits: 0 }).format(entry / 100),
+    () =>
+      new Intl.NumberFormat("en-MY", {
+        style: "currency",
+        currency,
+        maximumFractionDigits: 0,
+      }).format(entry / 100),
     [entry, currency],
   );
 
@@ -76,7 +91,12 @@ export function FlexJoinSheet({
         });
         // Drop-in / embedded: render HitPay's iframe checkout INSIDE the sheet.
         if (res?.url && res?.payment_request_id && res?.order_id) {
-          setEmbed({ url: res.url, id: res.payment_request_id, mode: res.mode ?? "sandbox", orderId: res.order_id });
+          setEmbed({
+            url: res.url,
+            id: res.payment_request_id,
+            mode: res.mode ?? "sandbox",
+            orderId: res.order_id,
+          });
           return;
         }
         toast.error("Couldn't start checkout");
@@ -100,10 +120,12 @@ export function FlexJoinSheet({
           ...(method === "duitnow_receipt" ? { payment_ref: receiptRef.trim() } : {}),
         },
       });
-      toast.success(
-        method === "free" ? "You're in" : "Joined — payment pending review",
-        { description: method === "free" ? `Welcome to ${leagueName}.` : "Organizers will confirm your entry shortly." },
-      );
+      toast.success(method === "free" ? "You're in" : "Joined — payment pending review", {
+        description:
+          method === "free"
+            ? `Welcome to ${leagueName}.`
+            : "Organizers will confirm your entry shortly.",
+      });
       qc.invalidateQueries({ queryKey: ["flex-me-in-season", season.id] });
       qc.invalidateQueries({ queryKey: ["flex-standings", season.id] });
       qc.invalidateQueries({ queryKey: ["flex-division-players", season.id] });
@@ -112,7 +134,8 @@ export function FlexJoinSheet({
       const msg = e?.message ?? "";
       if (msg.includes("already_joined")) toast.error("You're already in this season.");
       else if (msg.includes("division_not_found")) toast.error("Pick a different division.");
-      else if (msg.includes("payment_ref_required")) toast.error("Enter the DuitNow receipt reference.");
+      else if (msg.includes("payment_ref_required"))
+        toast.error("Enter the DuitNow receipt reference.");
       else toast.error("Couldn't join", { description: msg });
     } finally {
       setBusy(false);
@@ -124,10 +147,13 @@ export function FlexJoinSheet({
       className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4"
       style={{ paddingBottom: "calc(var(--bottom-nav-h, 0px) + env(safe-area-inset-bottom, 0px))" }}
     >
-      <div className="relative w-full max-w-md overflow-y-auto rounded-t-3xl border border-border bg-card p-5 sm:rounded-3xl sm:max-h-[88vh]"
-        style={{ maxHeight: "calc(100dvh - var(--bottom-nav-h, 0px) - env(safe-area-inset-bottom, 0px) - 12px)" }}
+      <div
+        className="relative w-full max-w-md overflow-y-auto rounded-t-3xl border border-border bg-card p-5 sm:rounded-3xl sm:max-h-[88vh]"
+        style={{
+          maxHeight:
+            "calc(100dvh - var(--bottom-nav-h, 0px) - env(safe-area-inset-bottom, 0px) - 12px)",
+        }}
       >
-
         <button
           onClick={onClose}
           aria-label="Close"
@@ -137,7 +163,9 @@ export function FlexJoinSheet({
         </button>
 
         <div className="mb-3">
-          <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-glow">Join the ladder</p>
+          <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-glow">
+            Join the ladder
+          </p>
           <h2 className="font-display text-lg font-bold text-pearl mt-0.5">{leagueName}</h2>
           <p className="text-[11px] text-mist mt-0.5">Season · {season.name}</p>
         </div>
@@ -146,7 +174,10 @@ export function FlexJoinSheet({
 
         {step === 1 && (
           <>
-            <p className="text-[11px] text-muted-foreground mb-2">Pick the division that matches your level. If you're not sure, pick smart placement and we'll seed you fairly.</p>
+            <p className="text-[11px] text-muted-foreground mb-2">
+              Pick the division that matches your level. If you're not sure, pick smart placement
+              and we'll seed you fairly.
+            </p>
             <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
               {["smart_placement", ...divisions.map((d) => d.code)].map((code) => {
                 const div = divisions.find((d) => d.code === code);
@@ -156,15 +187,21 @@ export function FlexJoinSheet({
                     key={code}
                     onClick={() => setDivisionCode(code)}
                     className={`w-full rounded-xl border px-3 py-2.5 text-left transition-colors ${
-                      selected ? "border-primary bg-primary/10" : "border-border bg-card/40 hover:border-primary/40"
+                      selected
+                        ? "border-primary bg-primary/10"
+                        : "border-border bg-card/40 hover:border-primary/40"
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <div>
                         <div className="text-sm font-semibold">
-                          {code === "smart_placement" ? "Smart placement" : (div?.name ?? `Division ${code}`)}
+                          {code === "smart_placement"
+                            ? "Smart placement"
+                            : (div?.name ?? `Division ${code}`)}
                         </div>
-                        <div className="text-[10px] text-muted-foreground mt-0.5">{DIV_BLURB[code] ?? code}</div>
+                        <div className="text-[10px] text-muted-foreground mt-0.5">
+                          {DIV_BLURB[code] ?? code}
+                        </div>
                       </div>
                       {selected && <Check className="size-4 text-primary" />}
                     </div>
@@ -201,11 +238,16 @@ export function FlexJoinSheet({
                 onChange={(e) => setConductOk(e.target.checked)}
                 className="mt-0.5 size-4 rounded border-border accent-emerald-glow"
               />
-              <span>I agree to the Code of Conduct and understand that violations can lead to suspension.</span>
+              <span>
+                I agree to the Code of Conduct and understand that violations can lead to
+                suspension.
+              </span>
             </label>
             <FooterRow>
               <SecondaryBtn onClick={() => setStep(1)}>Back</SecondaryBtn>
-              <PrimaryBtn disabled={!conductOk} onClick={() => setStep(3)}>Next</PrimaryBtn>
+              <PrimaryBtn disabled={!conductOk} onClick={() => setStep(3)}>
+                Next
+              </PrimaryBtn>
             </FooterRow>
           </>
         )}
@@ -213,14 +255,17 @@ export function FlexJoinSheet({
         {step === 3 && embed && (
           <>
             <div className="mb-3 text-[11px] text-muted-foreground">
-              Complete payment below — you stay inside ILWIR the whole time. We'll confirm your spot the moment payment succeeds.
+              Complete payment below — you stay inside ILWIR the whole time. We'll confirm your spot
+              the moment payment succeeds.
             </div>
             <HitPayEmbed
               url={embed.url}
               paymentRequestId={embed.id}
               mode={embed.mode}
               onSuccess={() => {
-                toast.success("Payment received — you're in!", { description: `Welcome to ${leagueName}.` });
+                toast.success("Payment received — you're in!", {
+                  description: `Welcome to ${leagueName}.`,
+                });
                 qc.invalidateQueries({ queryKey: ["flex-me-in-season", season.id] });
                 qc.invalidateQueries({ queryKey: ["flex-standings", season.id] });
                 qc.invalidateQueries({ queryKey: ["flex-division-players", season.id] });
@@ -231,7 +276,9 @@ export function FlexJoinSheet({
                 // User closed the drop-in without paying — mark abandoned so
                 // pending orders don't accumulate. Late-arriving webhook can
                 // still flip it to paid (idempotent on the server).
-                markOrder({ data: { order_id: embed.orderId, state: "abandoned" } }).catch(() => {});
+                markOrder({ data: { order_id: embed.orderId, state: "abandoned" } }).catch(
+                  () => {},
+                );
                 setEmbed(null);
               }}
               onError={(e: any) => {
@@ -244,7 +291,9 @@ export function FlexJoinSheet({
             <FooterRow>
               <SecondaryBtn
                 onClick={() => {
-                  markOrder({ data: { order_id: embed.orderId, state: "abandoned" } }).catch(() => {});
+                  markOrder({ data: { order_id: embed.orderId, state: "abandoned" } }).catch(
+                    () => {},
+                  );
                   setEmbed(null);
                 }}
               >
@@ -258,13 +307,17 @@ export function FlexJoinSheet({
           <>
             <div className="rounded-xl border border-border bg-background/60 p-3 mb-3">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Entry fee</span>
+                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Entry fee
+                </span>
                 <span className="font-display text-base font-bold text-pearl">
                   {isPaid ? priceLabel : "Free"}
                 </span>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10px] text-muted-foreground">
-                <Bullet>Division · {divisionCode === "smart_placement" ? "Smart" : divisionCode}</Bullet>
+                <Bullet>
+                  Division · {divisionCode === "smart_placement" ? "Smart" : divisionCode}
+                </Bullet>
                 <Bullet>Season · {season.name}</Bullet>
               </div>
             </div>
@@ -278,7 +331,9 @@ export function FlexJoinSheet({
                       <CreditCard className="size-4" /> HitPay secure checkout
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-1.5 leading-relaxed">
-                      ILWIR platform leagues use HitPay only. Pay with cards, FPX, e-wallets, or DuitNow QR — all inside the HitPay checkout. Your spot is confirmed automatically the moment payment succeeds.
+                      ILWIR platform leagues use HitPay only. Pay with cards, FPX, e-wallets, or
+                      DuitNow QR — all inside the HitPay checkout. Your spot is confirmed
+                      automatically the moment payment succeeds.
                     </p>
                   </div>
                 ) : (
@@ -289,8 +344,13 @@ export function FlexJoinSheet({
                         onClick={() => setRail("hitpay")}
                         className={`rounded-xl border p-2.5 text-[12px] text-left ${rail === "hitpay" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}
                       >
-                        <div className="font-semibold text-pearl flex items-center gap-1"><CreditCard className="size-3.5" />HitPay</div>
-                        <div className="text-[10px] text-muted-foreground mt-0.5">Cards · FPX · e-wallets · DuitNow QR</div>
+                        <div className="font-semibold text-pearl flex items-center gap-1">
+                          <CreditCard className="size-3.5" />
+                          HitPay
+                        </div>
+                        <div className="text-[10px] text-muted-foreground mt-0.5">
+                          Cards · FPX · e-wallets · DuitNow QR
+                        </div>
                       </button>
                       <button
                         type="button"
@@ -298,20 +358,26 @@ export function FlexJoinSheet({
                         className={`rounded-xl border p-2.5 text-[12px] text-left ${rail === "duitnow_receipt" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}
                       >
                         <div className="font-semibold text-pearl">DuitNow receipt</div>
-                        <div className="text-[10px] text-muted-foreground mt-0.5">Submit ref for review</div>
+                        <div className="text-[10px] text-muted-foreground mt-0.5">
+                          Submit ref for review
+                        </div>
                       </button>
                     </div>
 
                     {rail === "duitnow_receipt" && (
                       <div className="mt-3">
-                        <label className="text-[10px] uppercase tracking-wider text-muted-foreground">DuitNow receipt reference</label>
+                        <label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                          DuitNow receipt reference
+                        </label>
                         <input
                           value={receiptRef}
                           onChange={(e) => setReceiptRef(e.target.value)}
                           placeholder="e.g. DN24061900012345"
                           className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
                         />
-                        <p className="text-[10px] text-muted-foreground mt-1">Keep your bank screenshot — organizers may ask to verify.</p>
+                        <p className="text-[10px] text-muted-foreground mt-1">
+                          Keep your bank screenshot — organizers may ask to verify.
+                        </p>
                       </div>
                     )}
                   </>
@@ -328,9 +394,17 @@ export function FlexJoinSheet({
                   <PrimaryBtn
                     onClick={() => doJoin(isPlatformLeague ? "hitpay" : rail)}
                     disabled={busy}
-                    icon={busy ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
+                    icon={
+                      busy ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <CreditCard className="size-4" />
+                      )
+                    }
                   >
-                    {(isPlatformLeague || rail === "hitpay") ? `Pay ${priceLabel}` : `Submit ${priceLabel}`}
+                    {isPlatformLeague || rail === "hitpay"
+                      ? `Pay ${priceLabel}`
+                      : `Submit ${priceLabel}`}
                   </PrimaryBtn>
                 </FooterRow>
               </>
@@ -342,7 +416,12 @@ export function FlexJoinSheet({
                 <FooterRow>
                   <SecondaryBtn onClick={() => setStep(2)}>Back</SecondaryBtn>
                   <PrimaryBtn onClick={() => doJoin("free")} disabled={busy}>
-                    {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Join
+                    {busy ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Check className="size-4" />
+                    )}{" "}
+                    Join
                   </PrimaryBtn>
                 </FooterRow>
               </>
@@ -367,19 +446,35 @@ function StepDots({ step }: { step: 1 | 2 | 3 }) {
   );
 }
 function Bullet({ children }: { children: React.ReactNode }) {
-  return <div className="flex items-center gap-1"><span className="size-1 rounded-full bg-muted-foreground/60" />{children}</div>;
+  return (
+    <div className="flex items-center gap-1">
+      <span className="size-1 rounded-full bg-muted-foreground/60" />
+      {children}
+    </div>
+  );
 }
 function FooterRow({ children }: { children: React.ReactNode }) {
   return <div className="mt-4 flex items-center justify-end gap-2">{children}</div>;
 }
-function PrimaryBtn({ children, onClick, disabled, icon }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; icon?: React.ReactNode }) {
+function PrimaryBtn({
+  children,
+  onClick,
+  disabled,
+  icon,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  icon?: React.ReactNode;
+}) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
       className="inline-flex items-center justify-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-semibold disabled:opacity-50"
     >
-      {icon}{children}
+      {icon}
+      {children}
     </button>
   );
 }

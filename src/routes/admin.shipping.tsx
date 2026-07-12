@@ -3,11 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Truck, Trash2, Plus } from "lucide-react";
-import {
-  listShippingRates,
-  upsertShippingRate,
-  deleteShippingRate,
-} from "@/lib/admin.functions";
+import { listShippingRates, upsertShippingRate, deleteShippingRate } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/admin/shipping")({ component: ShippingPage });
 
@@ -131,10 +127,7 @@ function ShippingPage() {
               <span className="text-emerald-200/50">{r.region}</span>
               <span>{r.currency}</span>
               <span>Rate {money(r.rate_cents)}</span>
-              <span>
-                Free above{" "}
-                {r.free_above_cents == null ? "—" : money(r.free_above_cents)}
-              </span>
+              <span>Free above {r.free_above_cents == null ? "—" : money(r.free_above_cents)}</span>
             </div>
             <div className="flex items-center gap-2">
               <button

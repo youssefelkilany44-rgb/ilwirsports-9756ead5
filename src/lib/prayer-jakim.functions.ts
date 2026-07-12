@@ -17,15 +17,14 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import {
-  chooseJakimPeriod,
-  localDateInTz,
-  selectJakimRowForDate,
-} from "@/lib/prayer-reference";
+import { chooseJakimPeriod, localDateInTz, selectJakimRowForDate } from "@/lib/prayer-reference";
 
 const Input = z.object({
   zone: z.string().regex(/^[A-Z]{3}\d{2}$/),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
 });
 
 type OfficialResult =

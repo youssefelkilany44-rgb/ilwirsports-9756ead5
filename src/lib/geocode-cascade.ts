@@ -13,7 +13,10 @@ export type CascadeInput = {
 
 /** Strip parens / brackets and collapse whitespace. */
 export function stripPunctuation(s: string | null | undefined): string {
-  return (s ?? "").replace(/[()\[\]]/g, " ").replace(/\s+/g, " ").trim();
+  return (s ?? "")
+    .replace(/[()\[\]]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**

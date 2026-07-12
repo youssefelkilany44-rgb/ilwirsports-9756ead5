@@ -36,7 +36,10 @@ describe("Universal Links / .well-known", () => {
     const res: Response = await getHandler(AssetLinksRoute)({} as any);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("application/json");
-    const body = (await res.json()) as Array<{ relation: string[]; target: { package_name: string } }>;
+    const body = (await res.json()) as Array<{
+      relation: string[];
+      target: { package_name: string };
+    }>;
     expect(Array.isArray(body)).toBe(true);
     expect(body[0].relation).toContain("delegate_permission/common.handle_all_urls");
     expect(body[0].target.package_name).toMatch(/^[a-z][a-z0-9._]+$/);

@@ -45,10 +45,9 @@ function normalizeProduct(p: any): StorefrontProduct {
         : null,
     video_aspect: typeof p.video_aspect === "number" && p.video_aspect > 0 ? p.video_aspect : null,
     primary_media: p.primary_media === "video" ? "video" : "image",
-    metadata: (p.metadata && typeof p.metadata === "object") ? p.metadata : null,
+    metadata: p.metadata && typeof p.metadata === "object" ? p.metadata : null,
   };
 }
-
 
 export function useStorefrontProducts(source: StorefrontSource) {
   const live = useServerFn(listProducts);
@@ -89,7 +88,7 @@ export type StorefrontCollection = {
 };
 
 function normalizeSection(s: any): StorefrontSection {
-  const p = (s?.payload && typeof s.payload === "object") ? s.payload : {};
+  const p = s?.payload && typeof s.payload === "object" ? s.payload : {};
   return {
     id: s.id,
     kind: s.kind ?? p.kind ?? null,

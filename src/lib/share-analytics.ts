@@ -27,12 +27,10 @@ export function trackShareEvent(event: ShareEvent, props: ShareEventProps = {}) 
   const payload = { event, ts: Date.now(), ...props };
   try {
     // Visible in browser console + captured by Lovable session replay
-    // eslint-disable-next-line no-console
+
     console.info("[ilwir.share]", event, props);
     if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("ilwir:analytics", { detail: payload }),
-      );
+      window.dispatchEvent(new CustomEvent("ilwir:analytics", { detail: payload }));
       // Optional GTM dataLayer push (no-op when GTM isn't installed)
       const w = window as unknown as { dataLayer?: unknown[] };
       if (Array.isArray(w.dataLayer)) {

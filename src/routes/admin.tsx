@@ -1,4 +1,12 @@
-import { createFileRoute, Link, Outlet, isRedirect, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  Outlet,
+  isRedirect,
+  redirect,
+  useNavigate,
+  useRouterState,
+} from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AuthBootGate } from "@/components/auth/AuthBootGate";
@@ -12,7 +20,13 @@ import {
 import { requireAdminSession } from "@/lib/admin-guard";
 import { getLastAppPath } from "@/lib/last-app-path";
 import { traceRedirect } from "@/lib/redirect-trace";
-import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetTrigger,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import {
   CommandDialog,
@@ -58,7 +72,9 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [{ title: "Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
+  }),
   beforeLoad: async ({ location }) => {
     // Admin auth surfaces must never be guarded — they ARE how a user signs in.
     // Guarding them here would cause a redirect loop (/admin/login → /admin/login).
@@ -79,7 +95,6 @@ export const Route = createFileRoute("/admin")({
     }
 
     await requireAdminSession("admin.beforeLoad", location.pathname);
-
 
     try {
       const res = await getStaffRole();
@@ -106,15 +121,17 @@ export const Route = createFileRoute("/admin")({
           {isLoop ? (
             <>
               <p className="text-sm text-emerald-200/70">
-                You're viewing the admin area without an admin session. The
-                preview iframe doesn't share cookies with your main browser
-                tab, so you need to sign in here as a staff user to access
-                <code className="mx-1 rounded bg-emerald-950/60 px-1 py-0.5 text-emerald-200">/admin/*</code>
+                You're viewing the admin area without an admin session. The preview iframe doesn't
+                share cookies with your main browser tab, so you need to sign in here as a staff
+                user to access
+                <code className="mx-1 rounded bg-emerald-950/60 px-1 py-0.5 text-emerald-200">
+                  /admin/*
+                </code>
                 pages (including SEO Findings).
               </p>
               <p className="text-xs text-emerald-200/50">
-                Tip: opening the preview in a new tab usually fixes
-                third-party-cookie issues with Google sign-in.
+                Tip: opening the preview in a new tab usually fixes third-party-cookie issues with
+                Google sign-in.
               </p>
             </>
           ) : (
@@ -127,10 +144,12 @@ export const Route = createFileRoute("/admin")({
       </div>
     );
   },
-
 });
 
-const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: any; exact?: boolean }[] }[] = [
+const NAV_SECTIONS: {
+  label: string;
+  items: { to: string; label: string; icon: any; exact?: boolean }[];
+}[] = [
   {
     label: "Overview",
     items: [
@@ -231,7 +250,11 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/import-audit", label: "Import Audit", icon: Receipt },
       { to: "/admin/permissions-test", label: "Permissions Test", icon: ShieldCheck },
       { to: "/admin/authorization-outcomes", label: "Authorization Outcomes", icon: ShieldCheck },
-      { to: "/admin/permission-denied-analytics", label: "Permission Denied Analytics", icon: BarChart3 },
+      {
+        to: "/admin/permission-denied-analytics",
+        label: "Permission Denied Analytics",
+        icon: BarChart3,
+      },
       { to: "/admin/onboarding-diagnostics", label: "Onboarding & Grants", icon: ShieldCheck },
       { to: "/admin/auth-email-diagnostics", label: "Auth Email Diagnostics", icon: Bell },
       { to: "/admin/debug", label: "Debug Panel", icon: ShieldCheck },
@@ -240,7 +263,6 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/dm-security", label: "DM Security", icon: ShieldCheck },
     ],
   },
-
 ];
 
 const DIAGNOSTICS_COLLAPSED_KEY = "admin:nav:diagnostics-collapsed";
@@ -317,9 +339,7 @@ export function usePinnedTabs() {
 
   const toggle = (to: string) =>
     persist(
-      pinned.includes(to)
-        ? pinned.filter((p) => p !== to)
-        : [...pinned, to].slice(0, MAX_PINS),
+      pinned.includes(to) ? pinned.filter((p) => p !== to) : [...pinned, to].slice(0, MAX_PINS),
     );
 
   return { pinned, toggle, isPinned: (to: string) => pinned.includes(to) };
@@ -357,7 +377,6 @@ export function useDiagnosticsCollapsed() {
   return { collapsed, set, toggle: () => set(!collapsed) };
 }
 
-
 const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }[] = [
   { label: "New product", to: "/admin/store", icon: Plus },
   { label: "New announcement", to: "/admin/announcements", icon: Megaphone },
@@ -371,21 +390,18 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
   const { collapsed: diagCollapsed, toggle: toggleDiag } = useDiagnosticsCollapsed();
   const diagOpen = !diagCollapsed;
 
-
   const q = query.trim().toLowerCase();
   const filtered = useMemo(() => {
     if (!q) return NAV_SECTIONS;
-    return NAV_SECTIONS
-      .map((s) => ({
-        ...s,
-        items: s.items.filter(
-          (i) =>
-            i.label.toLowerCase().includes(q) ||
-            i.to.toLowerCase().includes(q) ||
-            s.label.toLowerCase().includes(q),
-        ),
-      }))
-      .filter((s) => s.items.length > 0);
+    return NAV_SECTIONS.map((s) => ({
+      ...s,
+      items: s.items.filter(
+        (i) =>
+          i.label.toLowerCase().includes(q) ||
+          i.to.toLowerCase().includes(q) ||
+          s.label.toLowerCase().includes(q),
+      ),
+    })).filter((s) => s.items.length > 0);
   }, [q]);
 
   const allItems = useMemo(() => NAV_SECTIONS.flatMap((s) => s.items), []);
@@ -400,7 +416,9 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
           <span className="font-display text-sm font-black text-emerald-200">IL</span>
         </div>
         <div className="min-w-0">
-          <p className="font-display text-sm font-bold tracking-wide text-emerald-100">ILWIR Admin</p>
+          <p className="font-display text-sm font-bold tracking-wide text-emerald-100">
+            ILWIR Admin
+          </p>
           <p className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/40">Operations</p>
         </div>
       </div>
@@ -443,7 +461,9 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-4">
         {filtered.length === 0 && (
-          <p className="px-3 py-6 text-center text-xs text-emerald-200/40">No matches for "{query}".</p>
+          <p className="px-3 py-6 text-center text-xs text-emerald-200/40">
+            No matches for "{query}".
+          </p>
         )}
         {filtered.map((section) => {
           const isDiag = section.label === "Diagnostics";
@@ -496,7 +516,9 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
                           aria-label={pinnedNow ? `Unpin ${n.label}` : `Pin ${n.label}`}
                           title={pinnedNow ? "Unpin from top" : "Pin to top"}
                           className={`mr-1 grid h-6 w-6 place-items-center rounded text-emerald-200/30 transition hover:bg-emerald-500/10 hover:text-emerald-200 ${
-                            pinnedNow ? "text-emerald-300" : "opacity-0 group-hover/row:opacity-100 focus:opacity-100"
+                            pinnedNow
+                              ? "text-emerald-300"
+                              : "opacity-0 group-hover/row:opacity-100 focus:opacity-100"
                           }`}
                         >
                           {pinnedNow ? <PinOff className="h-3 w-3" /> : <Pin className="h-3 w-3" />}
@@ -510,7 +532,6 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
           );
         })}
       </nav>
-
 
       <div className="border-t border-emerald-900/30 px-3 py-3 space-y-1">
         <button
@@ -578,7 +599,11 @@ function AdminShell() {
   }
 
   return (
-    <div data-protected-shell="admin" data-tab-accent="admin" className="admin-shell min-h-dvh bg-[#02080a] text-emerald-50 [background-image:radial-gradient(60rem_40rem_at_-10%_-10%,rgba(16,185,129,0.06),transparent_60%),radial-gradient(50rem_30rem_at_110%_10%,rgba(16,185,129,0.04),transparent_60%)]">
+    <div
+      data-protected-shell="admin"
+      data-tab-accent="admin"
+      className="admin-shell min-h-dvh bg-[#02080a] text-emerald-50 [background-image:radial-gradient(60rem_40rem_at_-10%_-10%,rgba(16,185,129,0.06),transparent_60%),radial-gradient(50rem_30rem_at_110%_10%,rgba(16,185,129,0.04),transparent_60%)]"
+    >
       <div className="flex">
         {/* Desktop sidebar */}
         <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-emerald-900/30 bg-black/50 backdrop-blur-xl md:flex md:flex-col">
@@ -623,7 +648,6 @@ function AdminShell() {
               <LayoutDashboard className="h-4 w-4" aria-hidden />
               <span>App</span>
             </button>
-
 
             {/* Command palette trigger */}
             <button
@@ -688,7 +712,13 @@ function AdminShell() {
                 <span>{a.label}</span>
               </CommandItem>
             ))}
-            <CommandItem value="Sign out" onSelect={() => { setPaletteOpen(false); logout(); }}>
+            <CommandItem
+              value="Sign out"
+              onSelect={() => {
+                setPaletteOpen(false);
+                logout();
+              }}
+            >
               <LogOut className="h-4 w-4 text-rose-300" />
               <span>Sign out</span>
               <CommandShortcut>⇧⌘Q</CommandShortcut>

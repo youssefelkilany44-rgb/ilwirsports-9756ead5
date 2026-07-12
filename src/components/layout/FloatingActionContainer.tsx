@@ -17,8 +17,7 @@ import { cn } from "@/lib/utils";
 
 export type FloatingActionAlign = "right" | "left" | "center";
 
-export interface FloatingActionContainerProps
-  extends React.HTMLAttributes<HTMLDivElement> {
+export interface FloatingActionContainerProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Horizontal alignment within the safe area. Default `right`. */
   align?: FloatingActionAlign;
   /** Stack direction when multiple children are provided. Default `column`. */
@@ -58,8 +57,7 @@ export const FloatingActionContainer = React.forwardRef<
     },
     ref,
   ) => {
-    const offset =
-      bottomOffset ?? "calc(var(--fab-offset) + var(--kb-inset, 0px))";
+    const offset = bottomOffset ?? "calc(var(--fab-offset) + var(--kb-inset, 0px))";
     return (
       <div
         ref={ref}

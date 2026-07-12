@@ -8,16 +8,28 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { withOgFallback } from "@/lib/og-fallback.server";
 
 function escapeXml(s: string) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
 }
 function clip(s: string, n: number) {
   return !s ? "" : s.length > n ? s.slice(0, n - 1) + "…" : s;
 }
 function fmt(iso: string | null) {
   if (!iso) return "Date TBC";
-  return new Date(iso).toLocaleString("en-GB", {
-    weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC",
-  }) + " UTC";
+  return (
+    new Date(iso).toLocaleString("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "UTC",
+    }) + " UTC"
+  );
 }
 
 export const Route = createFileRoute("/api/public/og/session-slug/$slug")({

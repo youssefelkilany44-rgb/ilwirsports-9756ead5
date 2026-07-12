@@ -9,10 +9,7 @@ export const Route = createFileRoute("/onboarding/gender")({
     throw redirect({ to: "/onboarding", search: { section: "gender" } });
   },
   head: () => ({
-    meta: [
-      { title: "Onboarding · ILWIR" },
-      { name: "robots", content: "noindex,nofollow" },
-    ],
+    meta: [{ title: "Onboarding · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   component: () => null,
 });

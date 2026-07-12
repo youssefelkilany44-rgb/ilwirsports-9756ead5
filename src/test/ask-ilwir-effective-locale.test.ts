@@ -41,14 +41,11 @@ describe("effectiveLocale — recognizer + voice switching", () => {
     { app: "tr", chat: "ur", expectTag: "ur-PK" },
   ];
 
-  it.each(cases)(
-    "recognizer uses %s override over app locale",
-    ({ app, chat, expectTag }) => {
-      const loc = effectiveLocale(app, chat);
-      expect(recognizerLangFor(loc)).toBe(expectTag);
-      expect(LOCALE_TO_BCP47[loc]).toBe(expectTag);
-    },
-  );
+  it.each(cases)("recognizer uses %s override over app locale", ({ app, chat, expectTag }) => {
+    const loc = effectiveLocale(app, chat);
+    expect(recognizerLangFor(loc)).toBe(expectTag);
+    expect(LOCALE_TO_BCP47[loc]).toBe(expectTag);
+  });
 
   it("voice re-picks when chat override changes", () => {
     const before = pickBestVoice(VOICES, effectiveLocale("en", null));

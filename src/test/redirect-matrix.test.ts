@@ -107,9 +107,7 @@ describe("?redirect matrix is treated consistently across entry points", () => {
         // (the user is already onboarded in this matrix).
         expect(fromLogin).not.toBe(row.input);
         expect(fromLogin.startsWith("/onboarding")).toBe(false);
-        expect(["/login", "/auth", "/auth/callback", "/admin/login"]).not.toContain(
-          fromLogin,
-        );
+        expect(["/login", "/auth", "/auth/callback", "/admin/login"]).not.toContain(fromLogin);
       } else {
         expect(fromLogin).toBe(row.input);
       }
@@ -120,11 +118,8 @@ describe("?redirect matrix is treated consistently across entry points", () => {
 describe("not-yet-onboarded users still hit /onboarding for every dropped row", () => {
   for (const row of MATRIX.filter((r) => r.verdict === "drop")) {
     it(`drop → /onboarding when onboardingComplete=false (${row.note})`, () => {
-      const redirect =
-        row.input && isSafeInternalPath(row.input) ? row.input : null;
-      expect(
-        resolveNextStep({ redirect, onboardingComplete: false }),
-      ).toBe("/onboarding");
+      const redirect = row.input && isSafeInternalPath(row.input) ? row.input : null;
+      expect(resolveNextStep({ redirect, onboardingComplete: false })).toBe("/onboarding");
     });
   }
 });

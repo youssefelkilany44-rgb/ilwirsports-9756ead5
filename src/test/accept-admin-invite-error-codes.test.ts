@@ -43,7 +43,11 @@ function makeInvitesQuery() {
   };
   const q: any = {
     select: () => q,
-    update: (vals: any) => { mode = "update"; updates = vals; return q; },
+    update: (vals: any) => {
+      mode = "update";
+      updates = vals;
+      return q;
+    },
     eq: (col: string, val: string) => {
       if (col === "token") whereToken = val;
       if (col === "id") whereId = val;
@@ -66,7 +70,11 @@ function makeInvitesQuery() {
 function makeUserRolesQuery() {
   let inserted: any = null;
   const q: any = {
-    insert: (vals: any) => { inserted = vals; userRolesInserts.push(vals); return q; },
+    insert: (vals: any) => {
+      inserted = vals;
+      userRolesInserts.push(vals);
+      return q;
+    },
     select: () => q,
     maybeSingle: async () => ({ data: inserted, error: null }),
   };
@@ -81,7 +89,9 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       // Catch-all so unrelated module-load probes don't crash.
       return {
         select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
-        insert: () => ({ select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+        insert: () => ({
+          select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+        }),
         update: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       };
     },
@@ -108,11 +118,17 @@ vi.mock("@tanstack/react-start", () => {
     const chain: any = {
       _validator: null,
       middleware: () => chain,
-      inputValidator: (v: any) => { chain._validator = v; return chain; },
-      handler: (fn: any) => (args: any = {}) => fn({
-        data: chain._validator ? chain._validator(args.data ?? {}) : args.data,
-        context: args.context ?? { userId: "user-1", supabase: {} },
-      }),
+      inputValidator: (v: any) => {
+        chain._validator = v;
+        return chain;
+      },
+      handler:
+        (fn: any) =>
+        (args: any = {}) =>
+          fn({
+            data: chain._validator ? chain._validator(args.data ?? {}) : args.data,
+            context: args.context ?? { userId: "user-1", supabase: {} },
+          }),
     };
     return chain;
   };

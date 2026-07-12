@@ -35,12 +35,16 @@ function waLink(phone?: string | null, orderId?: string) {
   if (!phone) return null;
   const digits = phone.replace(/\D/g, "");
   if (!digits) return null;
-  const text = encodeURIComponent(`Hi! Update on your ILWIR order #${(orderId ?? "").slice(0, 8).toUpperCase()}: `);
+  const text = encodeURIComponent(
+    `Hi! Update on your ILWIR order #${(orderId ?? "").slice(0, 8).toUpperCase()}: `,
+  );
   return `https://wa.me/${digits}?text=${text}`;
 }
 
 function money(c: number, cur = "MYR") {
-  return new Intl.NumberFormat("en-MY", { style: "currency", currency: cur }).format((c ?? 0) / 100);
+  return new Intl.NumberFormat("en-MY", { style: "currency", currency: cur }).format(
+    (c ?? 0) / 100,
+  );
 }
 
 function OrdersPage() {
@@ -63,7 +67,8 @@ function OrdersPage() {
   });
 
   const orderMut = useMutation({
-    mutationFn: (v: { id: string; status: string; tracking_number?: string }) => updOrder({ data: v }),
+    mutationFn: (v: { id: string; status: string; tracking_number?: string }) =>
+      updOrder({ data: v }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
   });
 
@@ -172,7 +177,13 @@ function OrdersPage() {
                   ))}
                 </select>
 
-                <TrackingField order={o} onSave={(tn) => orderMut.mutate({ id: o.id, status: o.status, tracking_number: tn })} pending={orderMut.isPending} />
+                <TrackingField
+                  order={o}
+                  onSave={(tn) =>
+                    orderMut.mutate({ id: o.id, status: o.status, tracking_number: tn })
+                  }
+                  pending={orderMut.isPending}
+                />
 
                 <div className="mt-1 flex items-center gap-2">
                   {waLink(o.shipping_phone, o.id) && (

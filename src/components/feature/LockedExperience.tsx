@@ -57,8 +57,7 @@ const THEMES: Record<FeatureKey, Theme> = {
     Icon: Shield,
     eyebrow: "Brotherhood · Forming",
     defaultTitle: "Brotherhood Clubs Are Preparing Something Bigger.",
-    defaultMessage:
-      "Squads, loyalty, ranks and rivalries. Your club chapter is being engraved.",
+    defaultMessage: "Squads, loyalty, ranks and rivalries. Your club chapter is being engraved.",
     accent: "emerald",
     scene: "clubs",
   },
@@ -115,7 +114,8 @@ const THEMES: Record<FeatureKey, Theme> = {
     Icon: MessageCircle,
     eyebrow: "AI Confirm Calls · Coming Soon",
     defaultTitle: "ILWIR Will Call Players Who Don't Reply",
-    defaultMessage: "A short warm AI voice call confirms your roster before kickoff. Launching shortly.",
+    defaultMessage:
+      "A short warm AI voice call confirms your roster before kickoff. Launching shortly.",
     accent: "gold",
     scene: "default",
   },
@@ -131,7 +131,6 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
   const { isConfirmedAuthenticated } = useAuth();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-
 
   // Single source of truth: server returns AI line + level / xp / next / etaDays
   // so the locked screen always reflects the user's real position in the
@@ -169,7 +168,7 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
     const key = `ilwir.eta.last.${next.level}`;
     try {
       const raw = localStorage.getItem(key);
-      const prev = raw ? JSON.parse(raw) as { eta: number; at: number } : null;
+      const prev = raw ? (JSON.parse(raw) as { eta: number; at: number }) : null;
       const now = Date.now();
       if (prev && !toastedRef.current) {
         const delta = etaDays - prev.eta;
@@ -182,20 +181,15 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
           toastedRef.current = true;
           const faster = delta < 0;
           const abs = Math.abs(delta);
-          toast(
-            faster
-              ? `ETA accelerated · ${abs}d faster`
-              : `ETA slipped · ${abs}d further`,
-            {
-              description: faster
-                ? `Lv ${next.level} → ${next.percent}% off now ~${etaDays}d at your pace.`
-                : `Stay consistent — Lv ${next.level} now ~${etaDays}d away.`,
-              icon: faster ? "⚡" : "⏳",
-              className:
-                "border border-[var(--gold)]/40 bg-gradient-to-r from-[var(--emerald-deep)]/90 to-[var(--gold)]/15 text-pearl backdrop-blur-xl",
-              duration: 5500,
-            },
-          );
+          toast(faster ? `ETA accelerated · ${abs}d faster` : `ETA slipped · ${abs}d further`, {
+            description: faster
+              ? `Lv ${next.level} → ${next.percent}% off now ~${etaDays}d at your pace.`
+              : `Stay consistent — Lv ${next.level} now ~${etaDays}d away.`,
+            icon: faster ? "⚡" : "⏳",
+            className:
+              "border border-[var(--gold)]/40 bg-gradient-to-r from-[var(--emerald-deep)]/90 to-[var(--gold)]/15 text-pearl backdrop-blur-xl",
+            duration: 5500,
+          });
           setLastSuppression(null);
         } else if (decision.reason && decision.reason !== "below-threshold") {
           // Only surface a suppression chip when we *would* have fired but
@@ -291,9 +285,12 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
               <span className="text-mist/80 normal-case tracking-normal">
                 · ~{etaDays}d
                 {lowDays != null && highDays != null && highDays > lowDays && (
-                  <span className="text-mist/60"> ±{Math.max(1, Math.round((highDays - lowDays) / 2))}d</span>
-                )}
-                {" "}at your pace
+                  <span className="text-mist/60">
+                    {" "}
+                    ±{Math.max(1, Math.round((highDays - lowDays) / 2))}d
+                  </span>
+                )}{" "}
+                at your pace
               </span>
             )}
             {etaDays === 0 && (
@@ -370,7 +367,13 @@ function Eyebrow({ theme }: { theme: Theme }) {
 // Metallic text
 // ─────────────────────────────────────────────────────────────────────────────
 
-function MetallicText({ children, accent }: { children: React.ReactNode; accent: Theme["accent"] }) {
+function MetallicText({
+  children,
+  accent,
+}: {
+  children: React.ReactNode;
+  accent: Theme["accent"];
+}) {
   const fill =
     accent === "gold"
       ? "linear-gradient(180deg, oklch(0.96 0.08 84) 0%, oklch(0.78 0.12 82) 55%, oklch(0.50 0.12 82) 100%)"
@@ -421,7 +424,9 @@ function XpProgress({
       className="mt-7 w-full max-w-sm rounded-2xl border border-border/60 bg-card/40 p-4 backdrop-blur-xl"
     >
       <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.18em]">
-        <span className="text-mist/70">Lv {level} · {xp.toLocaleString()} XP</span>
+        <span className="text-mist/70">
+          Lv {level} · {xp.toLocaleString()} XP
+        </span>
         <span className="text-[var(--gold-soft)]">
           {next ? `Lv ${next.level} → ${next.percent}% off` : "All tiers unlocked"}
         </span>
@@ -495,7 +500,8 @@ function TeaserGrid({ items, level }: { items: TeaserItem[]; level: number }) {
                 : "border-border/60 bg-gradient-to-b from-card/70 to-card/30",
             )}
           >
-            <div className="absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+            <div
+              className="absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
               style={{
                 background:
                   "radial-gradient(60% 80% at 50% 0%, color-mix(in oklab, var(--emerald-glow) 28%, transparent), transparent 70%)",
@@ -503,16 +509,22 @@ function TeaserGrid({ items, level }: { items: TeaserItem[]; level: number }) {
             />
             <div className="relative flex h-full flex-col">
               <div className="flex items-center justify-between">
-                <Icon className={cn("h-4 w-4", unlocked ? "text-[var(--gold-soft)]" : "text-pearl/90")} />
-                {unlocked
-                  ? <Sparkles className="h-3 w-3 text-[var(--gold-soft)]" />
-                  : <Lock className="h-3 w-3 text-mist/60" />}
+                <Icon
+                  className={cn("h-4 w-4", unlocked ? "text-[var(--gold-soft)]" : "text-pearl/90")}
+                />
+                {unlocked ? (
+                  <Sparkles className="h-3 w-3 text-[var(--gold-soft)]" />
+                ) : (
+                  <Lock className="h-3 w-3 text-mist/60" />
+                )}
               </div>
               <div className="mt-auto">
-                <p className={cn(
-                  "text-[9px] font-semibold uppercase tracking-[0.2em]",
-                  unlocked ? "text-emerald-glow" : "text-[var(--gold-soft)]/80",
-                )}>
+                <p
+                  className={cn(
+                    "text-[9px] font-semibold uppercase tracking-[0.2em]",
+                    unlocked ? "text-emerald-glow" : "text-[var(--gold-soft)]/80",
+                  )}
+                >
                   {tagFor(level, it.unlockLevel)}
                 </p>
                 <p className="mt-0.5 line-clamp-2 text-[11px] font-bold text-pearl">{it.title}</p>
@@ -622,9 +634,17 @@ function EtaBreakdown({
             className="px-4 pb-4 text-left text-[11.5px] leading-relaxed text-mist/90"
           >
             <div className="grid grid-cols-2 gap-2 pt-1">
-              <Stat label="Recent XP" value={`${breakdown.recentXp.toLocaleString()}`} sub={`last 14d`} />
+              <Stat
+                label="Recent XP"
+                value={`${breakdown.recentXp.toLocaleString()}`}
+                sub={`last 14d`}
+              />
               <Stat label="Active days" value={`${breakdown.recentDays}`} sub="with XP" />
-              <Stat label="Pace" value={`${breakdown.perDay.toFixed(1)} XP/day`} sub="rolling avg" />
+              <Stat
+                label="Pace"
+                value={`${breakdown.perDay.toFixed(1)} XP/day`}
+                sub="rolling avg"
+              />
               <Stat
                 label="Variability"
                 value={`±${breakdown.stddev.toFixed(1)} XP`}
@@ -639,17 +659,23 @@ function EtaBreakdown({
               <Stat
                 label="Confidence"
                 value={range ? `±${range}d` : "—"}
-                sub={lowDays != null && highDays != null ? `${lowDays}–${highDays}d window` : "needs more data"}
+                sub={
+                  lowDays != null && highDays != null
+                    ? `${lowDays}–${highDays}d window`
+                    : "needs more data"
+                }
               />
             </div>
             <p className="mt-3 rounded-xl border border-border/40 bg-onyx/40 px-3 py-2 text-[10.5px] text-mist">
               <span className="text-pearl/90">Formula:</span>{" "}
-              {breakdown.xpToNextReward.toLocaleString()} XP gap ÷ {breakdown.perDay.toFixed(1)} XP/day
+              {breakdown.xpToNextReward.toLocaleString()} XP gap ÷ {breakdown.perDay.toFixed(1)}{" "}
+              XP/day
               {" = "}
               <span className="font-semibold text-[var(--gold-soft)]">~{etaDays} days</span>
               {range && (
                 <span className="text-mist/70">
-                  {" "}· range widens with day-to-day variability (±{range}d).
+                  {" "}
+                  · range widens with day-to-day variability (±{range}d).
                 </span>
               )}
             </p>
@@ -726,7 +752,6 @@ function BackToTabButton({ featureKey }: { featureKey: FeatureKey }) {
   );
 }
 
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Scene backdrops — cinematic, theme-specific
 // ─────────────────────────────────────────────────────────────────────────────
@@ -788,9 +813,7 @@ function FloatingParticles() {
               background: gold
                 ? "color-mix(in oklab, var(--gold-soft) 80%, transparent)"
                 : "color-mix(in oklab, var(--emerald-glow) 80%, transparent)",
-              boxShadow: gold
-                ? "0 0 8px var(--gold)"
-                : "0 0 8px var(--emerald-glow)",
+              boxShadow: gold ? "0 0 8px var(--gold)" : "0 0 8px var(--emerald-glow)",
             }}
             animate={{
               y: [-0, -700],
@@ -858,7 +881,9 @@ function StoreFloaters() {
       animate={{ rotate: 360 }}
       transition={{ duration: 14, repeat: 0, ease: "linear" }}
     >
-      <span className="font-display text-pearl/70" style={{ fontSize: "60%" }}>⚽</span>
+      <span className="font-display text-pearl/70" style={{ fontSize: "60%" }}>
+        ⚽
+      </span>
     </motion.div>
   );
   return (
@@ -963,7 +988,10 @@ function SuppressionChip({
 }) {
   const abs = Math.abs(deltaDays);
   const direction = deltaDays < 0 ? "faster" : "further";
-  const config: Record<NonNullable<ToastSuppressionReason>, { Icon: typeof Moon; label: string; sub: string }> = {
+  const config: Record<
+    NonNullable<ToastSuppressionReason>,
+    { Icon: typeof Moon; label: string; sub: string }
+  > = {
     "quiet-hours": {
       Icon: Moon,
       label: "Quiet hours",

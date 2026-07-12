@@ -50,35 +50,52 @@ test.describe("Level persistence (L6+ user)", () => {
     // Hard refresh on profile.
     await page.reload();
     await page.waitForLoadState("networkidle");
-    expect(await readLevel(page), "level dropped after profile refresh").toBeGreaterThanOrEqual(baseline);
+    expect(await readLevel(page), "level dropped after profile refresh").toBeGreaterThanOrEqual(
+      baseline,
+    );
 
     // Athlete stats surface.
     await page.goto("/athlete-stats");
     await page.waitForLoadState("networkidle");
-    expect(await readLevel(page), "athlete-stats shows lower level than profile").toBeGreaterThanOrEqual(baseline);
+    expect(
+      await readLevel(page),
+      "athlete-stats shows lower level than profile",
+    ).toBeGreaterThanOrEqual(baseline);
 
     // Hard refresh on athlete-stats.
     await page.reload();
     await page.waitForLoadState("networkidle");
-    expect(await readLevel(page), "level dropped after athlete-stats refresh").toBeGreaterThanOrEqual(baseline);
+    expect(
+      await readLevel(page),
+      "level dropped after athlete-stats refresh",
+    ).toBeGreaterThanOrEqual(baseline);
 
     // Rewards page.
     await page.goto("/rewards");
     await page.waitForLoadState("networkidle");
-    expect(await readLevel(page), "rewards shows lower level than profile").toBeGreaterThanOrEqual(baseline);
+    expect(await readLevel(page), "rewards shows lower level than profile").toBeGreaterThanOrEqual(
+      baseline,
+    );
 
     // Hard refresh on rewards.
     await page.reload();
     await page.waitForLoadState("networkidle");
-    expect(await readLevel(page), "level dropped after rewards refresh").toBeGreaterThanOrEqual(baseline);
+    expect(await readLevel(page), "level dropped after rewards refresh").toBeGreaterThanOrEqual(
+      baseline,
+    );
 
     // Round-trip: athlete-stats → profile → athlete-stats.
     await page.goto("/profile");
     await page.waitForLoadState("networkidle");
-    expect(await readLevel(page), "level dropped on return to profile").toBeGreaterThanOrEqual(baseline);
+    expect(await readLevel(page), "level dropped on return to profile").toBeGreaterThanOrEqual(
+      baseline,
+    );
 
     await page.goto("/athlete-stats");
     await page.waitForLoadState("networkidle");
-    expect(await readLevel(page), "level dropped on return to athlete-stats").toBeGreaterThanOrEqual(baseline);
+    expect(
+      await readLevel(page),
+      "level dropped on return to athlete-stats",
+    ).toBeGreaterThanOrEqual(baseline);
   });
 });

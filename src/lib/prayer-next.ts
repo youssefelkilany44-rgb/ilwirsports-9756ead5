@@ -35,9 +35,14 @@ export function to12h(hhmm: string | null | undefined): string {
 export function tzShortName(tz: string | null | undefined, at: Date = new Date()): string {
   if (!tz) return "";
   try {
-    const parts = new Intl.DateTimeFormat("en", { timeZone: tz, timeZoneName: "short" }).formatToParts(at);
+    const parts = new Intl.DateTimeFormat("en", {
+      timeZone: tz,
+      timeZoneName: "short",
+    }).formatToParts(at);
     return parts.find((p) => p.type === "timeZoneName")?.value ?? "";
-  } catch { return ""; }
+  } catch {
+    return "";
+  }
 }
 
 /**
@@ -53,21 +58,35 @@ export function zonedWallToUtcMs(refMs: number, hh: number, mm: number, tz: stri
   }
   try {
     const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz, hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
+      timeZone: tz,
+      hour12: false,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
     }).formatToParts(new Date(refMs));
     const g = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
-    const y = g("year"), mo = g("month"), d = g("day");
+    const y = g("year"),
+      mo = g("month"),
+      d = g("day");
     const utcGuess = Date.UTC(y, mo - 1, d, hh, mm, 0);
     const p2 = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz, hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      timeZone: tz,
+      hour12: false,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
     }).formatToParts(new Date(utcGuess));
     const g2 = (t: string) => Number(p2.find((p) => p.type === t)?.value ?? 0);
     const asIfLocal = Date.UTC(
-      g2("year"), g2("month") - 1, g2("day"),
-      g2("hour") === 24 ? 0 : g2("hour"), g2("minute"), g2("second"),
+      g2("year"),
+      g2("month") - 1,
+      g2("day"),
+      g2("hour") === 24 ? 0 : g2("hour"),
+      g2("minute"),
+      g2("second"),
     );
     return utcGuess - (asIfLocal - utcGuess);
   } catch {
@@ -79,8 +98,8 @@ export function zonedWallToUtcMs(refMs: number, hh: number, mm: number, tz: stri
 
 export type NextPrayerHit = {
   name: string;
-  at: string;              // "HH:mm"
-  mins: number | null;     // minutes until (positive) — null when nothing strictly after ref
+  at: string; // "HH:mm"
+  mins: number | null; // minutes until (positive) — null when nothing strictly after ref
 };
 
 /**
@@ -98,7 +117,8 @@ export function selectNextPrayer(
     if (!t) continue;
     const m = t.match(/^(\d{1,2}):(\d{2})/);
     if (!m) continue;
-    const h = Number(m[1]), mm = Number(m[2]);
+    const h = Number(m[1]),
+      mm = Number(m[2]);
     const dtMs = zonedWallToUtcMs(reference.getTime(), h, mm, tz);
     if (dtMs > reference.getTime()) {
       return { name, at: t, mins: Math.round((dtMs - reference.getTime()) / 60000) };
@@ -138,10 +158,17 @@ export function selectPrayerBeforeKickoff(
   push(todayTimings, kickoffMs);
   const inWindow = cands.filter((c) => c.dt <= kickoffMs && kickoffMs - c.dt <= winMs);
   const preferred =
-    inWindow.filter((c) => c.name === "Maghrib" || c.name === "Isha").sort((a, b) => b.dt - a.dt)[0] ??
-    inWindow.sort((a, b) => b.dt - a.dt)[0] ?? null;
+    inWindow
+      .filter((c) => c.name === "Maghrib" || c.name === "Isha")
+      .sort((a, b) => b.dt - a.dt)[0] ??
+    inWindow.sort((a, b) => b.dt - a.dt)[0] ??
+    null;
   if (!preferred) return null;
-  return { name: preferred.name, at: preferred.at, minsBefore: Math.round((kickoffMs - preferred.dt) / 60000) };
+  return {
+    name: preferred.name,
+    at: preferred.at,
+    minsBefore: Math.round((kickoffMs - preferred.dt) / 60000),
+  };
 }
 
 /** Format a positive minutes gap as "Xm" / "Xh Ym" / "Xh". */

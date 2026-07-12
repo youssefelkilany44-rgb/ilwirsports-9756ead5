@@ -25,7 +25,9 @@ export function captureCardRef(handle: string | null | undefined) {
     if (!trimmed) return;
     const payload: Stored = { handle: trimmed.toLowerCase(), ts: Date.now() };
     localStorage.setItem(KEY, JSON.stringify(payload));
-  } catch { /* swallow */ }
+  } catch {
+    /* swallow */
+  }
 }
 
 export function readPendingCardRef(): string | null {
@@ -40,12 +42,18 @@ export function readPendingCardRef(): string | null {
       return null;
     }
     return parsed.handle;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export function clearPendingCardRef() {
   if (!isBrowser()) return;
-  try { localStorage.removeItem(KEY); } catch { /* swallow */ }
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* swallow */
+  }
 }
 
 /**
@@ -57,7 +65,11 @@ export async function claimPendingCardRef(
 ) {
   const handle = readPendingCardRef();
   if (!handle) return;
-  try { await call({ data: { sharerHandle: handle } }); }
-  catch { /* silent */ }
-  finally { clearPendingCardRef(); }
+  try {
+    await call({ data: { sharerHandle: handle } });
+  } catch {
+    /* silent */
+  } finally {
+    clearPendingCardRef();
+  }
 }

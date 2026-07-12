@@ -55,7 +55,8 @@ export function MotionPreferenceSettings() {
       </div>
 
       <p className="mt-3 text-[10px] text-mist/60">
-        OS setting: <span className="text-pearl/80">{osPrefersReduced ? "Reduce motion" : "Full motion"}</span>
+        OS setting:{" "}
+        <span className="text-pearl/80">{osPrefersReduced ? "Reduce motion" : "Full motion"}</span>
         {" · "}
         Currently applied:{" "}
         <span className={cn("font-semibold", reduced ? "text-emerald-glow" : "text-pearl")}>

@@ -37,11 +37,23 @@ function makeQuery(table: string) {
   const eqs: Array<[string, any]> = [];
   const neqs: Array<[string, any]> = [];
   const q: any = {
-    select() { return q; },
-    eq(k: string, v: any) { eqs.push([k, v]); return q; },
-    neq(k: string, v: any) { neqs.push([k, v]); return q; },
-    order() { return q; },
-    limit() { return q; },
+    select() {
+      return q;
+    },
+    eq(k: string, v: any) {
+      eqs.push([k, v]);
+      return q;
+    },
+    neq(k: string, v: any) {
+      neqs.push([k, v]);
+      return q;
+    },
+    order() {
+      return q;
+    },
+    limit() {
+      return q;
+    },
     maybeSingle() {
       const rows = applyNeqFilters(applyEqFilters(tables[table] ?? [], eqs), neqs);
       return Promise.resolve({ data: rows[0] ?? null, error: null });
@@ -56,12 +68,18 @@ function makeQuery(table: string) {
       return Promise.resolve({ data: arr, error: null, count: arr.length });
     },
     upsert(rows: Row[], opts?: any) {
-      const conflict: string[] = (opts?.onConflict ?? "").split(",").map((s: string) => s.trim()).filter(Boolean);
-      const existing = tables[table] ??= [];
+      const conflict: string[] = (opts?.onConflict ?? "")
+        .split(",")
+        .map((s: string) => s.trim())
+        .filter(Boolean);
+      const existing = (tables[table] ??= []);
       const inserted: Row[] = [];
       for (const r of rows) {
         const dup = existing.some((e) => conflict.every((k) => e[k] === r[k]));
-        if (!dup) { existing.push(r); inserted.push(r); }
+        if (!dup) {
+          existing.push(r);
+          inserted.push(r);
+        }
       }
       return Promise.resolve({ data: inserted, error: null, count: inserted.length });
     },
@@ -84,11 +102,17 @@ vi.mock("@tanstack/react-start", () => {
   const createServerFn = () => {
     const chain: any = {
       middleware: () => chain,
-      inputValidator: (validator: any) => { chain._validator = validator; return chain; },
-      handler: (fn: any) => (args: any = {}) => fn({
-        data: chain._validator ? chain._validator(args.data ?? {}) : args.data,
-        context: args.context ?? { userId: "admin-1" },
-      }),
+      inputValidator: (validator: any) => {
+        chain._validator = validator;
+        return chain;
+      },
+      handler:
+        (fn: any) =>
+        (args: any = {}) =>
+          fn({
+            data: chain._validator ? chain._validator(args.data ?? {}) : args.data,
+            context: args.context ?? { userId: "admin-1" },
+          }),
     };
     return chain;
   };
@@ -112,7 +136,9 @@ describe("backfillMissionXp idempotency", () => {
     expect(first.insertedMilestoneUnlocks).toBe(1);
 
     const afterFirstMissions = tables.xp_events.filter((e) => e.reason === "weekly_mission").length;
-    const afterFirstMilestones = tables.xp_events.filter((e) => e.reason === "weekly_milestone").length;
+    const afterFirstMilestones = tables.xp_events.filter(
+      (e) => e.reason === "weekly_milestone",
+    ).length;
     expect(afterFirstMissions).toBe(7);
     expect(afterFirstMilestones).toBe(1);
 
@@ -123,8 +149,12 @@ describe("backfillMissionXp idempotency", () => {
     expect(second.insertedMilestoneUnlocks).toBe(0);
 
     // Row counts must be unchanged.
-    expect(tables.xp_events.filter((e) => e.reason === "weekly_mission").length).toBe(afterFirstMissions);
-    expect(tables.xp_events.filter((e) => e.reason === "weekly_milestone").length).toBe(afterFirstMilestones);
+    expect(tables.xp_events.filter((e) => e.reason === "weekly_mission").length).toBe(
+      afterFirstMissions,
+    );
+    expect(tables.xp_events.filter((e) => e.reason === "weekly_milestone").length).toBe(
+      afterFirstMilestones,
+    );
     expect(tables.weekly_milestone_unlocks.length).toBe(1);
 
     // Third run for good measure — still no duplicates.
@@ -137,7 +167,8 @@ describe("backfillMissionXp idempotency", () => {
   it("dry-run never writes", async () => {
     const mod = await import("@/lib/admin/xp-audit.functions");
     const r = await (mod.backfillMissionXp as any)({
-      data: { dryRun: true }, context: { userId: "admin-1" },
+      data: { dryRun: true },
+      context: { userId: "admin-1" },
     });
     expect(r.dryRun).toBe(true);
     expect(r.missionsToInsert).toBe(7);

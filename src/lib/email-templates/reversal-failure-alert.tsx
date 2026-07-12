@@ -42,8 +42,8 @@ const Email: React.FC<ReversalFailureAlertProps> = ({
           Refund reversal failed
         </Heading>
         <Text style={{ marginTop: 16, color: "#111827", fontSize: 14, lineHeight: 1.6 }}>
-          An order was refunded, but the commission-reversal write did not land.
-          Organizer earnings may overstate until this is replayed.
+          An order was refunded, but the commission-reversal write did not land. Organizer earnings
+          may overstate until this is replayed.
         </Text>
         <Section
           style={{
@@ -70,8 +70,8 @@ const Email: React.FC<ReversalFailureAlertProps> = ({
           </Link>
         </Text>
         <Text style={{ marginTop: 24, fontSize: 11, color: "#6b7280" }}>
-          You are receiving this because you are an ILWIR admin. Opt out in
-          Profile → Notifications → Refund alerts.
+          You are receiving this because you are an ILWIR admin. Opt out in Profile → Notifications
+          → Refund alerts.
         </Text>
       </Container>
     </Body>

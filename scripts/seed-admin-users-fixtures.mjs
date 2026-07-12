@@ -83,9 +83,7 @@ async function ensureUser(f) {
 }
 
 async function upsertProfile(userId, p) {
-  const { error } = await admin
-    .from("profiles")
-    .upsert({ id: userId, ...p }, { onConflict: "id" });
+  const { error } = await admin.from("profiles").upsert({ id: userId, ...p }, { onConflict: "id" });
   if (error) throw new Error(`profile ${userId}: ${error.message}`);
 }
 

@@ -30,8 +30,7 @@ async function seedClient(page: Page, seed: Seed) {
         const persist: Record<string, unknown> = {};
         if (seed.installed) persist.installed = true;
         if (seed.silenced) persist.silenced = true;
-        if (typeof seed.dismissedAt === "number")
-          persist.dismissedAt = seed.dismissedAt;
+        if (typeof seed.dismissedAt === "number") persist.dismissedAt = seed.dismissedAt;
         localStorage.setItem(pwaLs, JSON.stringify(persist));
         if (typeof seed.sessions === "number") {
           localStorage.setItem(sessionsKey, String(seed.sessions));
@@ -94,7 +93,16 @@ test.describe("PWA install prompt — gating", () => {
       const orig = window.matchMedia.bind(window);
       window.matchMedia = (q: string) => {
         if (q.includes("standalone")) {
-          return { matches: true, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false } as any;
+          return {
+            matches: true,
+            media: q,
+            onchange: null,
+            addListener() {},
+            removeListener() {},
+            addEventListener() {},
+            removeEventListener() {},
+            dispatchEvent: () => false,
+          } as any;
         }
         return orig(q);
       };

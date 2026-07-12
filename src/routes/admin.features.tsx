@@ -31,7 +31,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-
 type HistoryRow = {
   id: string;
   feature_key: string;
@@ -55,8 +54,16 @@ const META: Record<FeatureKey, { label: string; desc: string; Icon: typeof HomeI
   store: { label: "Store", desc: "Merchandise catalog and checkout", Icon: ShoppingBag },
   tournaments: { label: "Tournaments", desc: "Tournament discovery and joining", Icon: Trophy },
   memberships: { label: "Memberships", desc: "ILWIR+/Pro/Elite paid tiers", Icon: Trophy },
-  home_store_drops: { label: "Home Store Drops", desc: "Jersey drops section on the home page", Icon: ShoppingBag },
-  ai_calls: { label: "AI Confirm Calls", desc: "Bland-powered voice call to unconfirmed players near kickoff", Icon: PhoneCall },
+  home_store_drops: {
+    label: "Home Store Drops",
+    desc: "Jersey drops section on the home page",
+    Icon: ShoppingBag,
+  },
+  ai_calls: {
+    label: "AI Confirm Calls",
+    desc: "Bland-powered voice call to unconfirmed players near kickoff",
+    Icon: PhoneCall,
+  },
 };
 
 type Draft = Record<FeatureKey, FeatureFlag>;
@@ -94,7 +101,7 @@ function AdminFeaturesPage() {
         map[k] = {
           key: k,
           enabled: row?.enabled ?? true,
-          status: (row?.status === "maintenance" ? "maintenance" : "coming_soon"),
+          status: row?.status === "maintenance" ? "maintenance" : "coming_soon",
           title: row?.title ?? null,
           message: row?.message ?? null,
         };
@@ -105,24 +112,28 @@ function AdminFeaturesPage() {
 
     const ch = supabase
       .channel("admin_feature_flags")
-      .on("postgres_changes", { event: "*", schema: "public", table: "feature_flags" }, (payload: any) => {
-        const row = payload.new ?? payload.old;
-        if (!row?.key) return;
-        setDraft((d) =>
-          d
-            ? {
-                ...d,
-                [row.key as FeatureKey]: {
-                  key: row.key,
-                  enabled: !!row.enabled,
-                  status: row.status === "maintenance" ? "maintenance" : "coming_soon",
-                  title: row.title ?? null,
-                  message: row.message ?? null,
-                },
-              }
-            : d,
-        );
-      });
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "feature_flags" },
+        (payload: any) => {
+          const row = payload.new ?? payload.old;
+          if (!row?.key) return;
+          setDraft((d) =>
+            d
+              ? {
+                  ...d,
+                  [row.key as FeatureKey]: {
+                    key: row.key,
+                    enabled: !!row.enabled,
+                    status: row.status === "maintenance" ? "maintenance" : "coming_soon",
+                    title: row.title ?? null,
+                    message: row.message ?? null,
+                  },
+                }
+              : d,
+          );
+        },
+      );
     safeSubscribe(ch);
     return () => {
       alive = false;
@@ -160,16 +171,14 @@ function AdminFeaturesPage() {
     update(k, { enabled });
     setSavingKey(k);
     const __uid = getClientUserId();
-    const { error } = await supabase
-      .from("feature_flags")
-      .upsert({
-        key: k,
-        enabled,
-        status: draft?.[k].status ?? "coming_soon",
-        title: draft?.[k].title ?? null,
-        message: draft?.[k].message ?? null,
-        updated_by: __uid ?? null,
-      });
+    const { error } = await supabase.from("feature_flags").upsert({
+      key: k,
+      enabled,
+      status: draft?.[k].status ?? "coming_soon",
+      title: draft?.[k].title ?? null,
+      message: draft?.[k].message ?? null,
+      updated_by: __uid ?? null,
+    });
     setSavingKey(null);
     if (error) toast.error(error.message);
     else {
@@ -232,7 +241,6 @@ function AdminFeaturesPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
 
   if (loading || !draft) {
     return (
@@ -461,7 +469,12 @@ function AdminFeaturesPage() {
                     <p className="truncate text-emerald-50">
                       <span className="font-semibold">{meta?.label ?? row.feature_key}</span>
                       <span className="mx-1.5 text-emerald-200/40">·</span>
-                      <span className={cn("font-semibold uppercase tracking-[0.12em] text-[11px]", tone)}>
+                      <span
+                        className={cn(
+                          "font-semibold uppercase tracking-[0.12em] text-[11px]",
+                          tone,
+                        )}
+                      >
                         {row.action}
                       </span>
                     </p>
@@ -496,4 +509,3 @@ function AdminFeaturesPage() {
     </div>
   );
 }
-

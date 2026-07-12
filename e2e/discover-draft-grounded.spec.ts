@@ -16,9 +16,7 @@ test.describe("generated drafts are grounded", () => {
     const blogResp = await page.goto("/blog", { waitUntil: "domcontentloaded" });
     if (!blogResp || blogResp.status() >= 400) test.skip(true, "no /blog index");
 
-    const firstArticle = page
-      .locator('a[href^="/blog/"]:not([href$="/blog/"])')
-      .first();
+    const firstArticle = page.locator('a[href^="/blog/"]:not([href$="/blog/"])').first();
     if ((await firstArticle.count()) === 0) test.skip(true, "no published articles");
 
     const href = await firstArticle.getAttribute("href");

@@ -45,12 +45,8 @@ export function PageLocaleSwitcher(props: Kind & { compact?: boolean }) {
 
   return (
     <section className="mt-14 rounded-3xl border border-gold/20 bg-card/40 p-6 backdrop-blur-md">
-      <h2 className="font-display text-lg font-bold text-pearl">
-        Worldwide on ILWIR
-      </h2>
-      <p className="mt-1 text-[12px] text-mist">
-        Open this page in another language or market.
-      </p>
+      <h2 className="font-display text-lg font-bold text-pearl">Worldwide on ILWIR</h2>
+      <p className="mt-1 text-[12px] text-mist">Open this page in another language or market.</p>
       <ul className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {COUNTRIES.map((c) => {
           const locales = ALL_LOCALES.filter((l) => l.country === c.country);

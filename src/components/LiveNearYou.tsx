@@ -1,7 +1,17 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Radar, MapPin, Flame, Users, Sparkles, TrendingUp, Satellite, WifiOff, Info } from "lucide-react";
+import {
+  Radar,
+  MapPin,
+  Flame,
+  Users,
+  Sparkles,
+  TrendingUp,
+  Satellite,
+  WifiOff,
+  Info,
+} from "lucide-react";
 import { motion, useMotionValue, useTransform, animate } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useGeoStore } from "@/lib/geo";
@@ -12,7 +22,6 @@ import type { DiscoverySession } from "@/lib/discovery";
 import { fillPct } from "@/lib/discovery";
 import { GpsDiagnosticsPanel } from "@/components/location/GpsDiagnosticsPanel";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-
 
 /**
  * "LIVE NEAR YOU" — premium discovery surface.
@@ -217,8 +226,7 @@ export function LiveNearYou({
   // Only meaningful movement (crossing a grid cell) recomputes facts.
   const stableLat = lat != null ? Number(lat.toFixed(STABLE_GRID_DECIMALS)) : null;
   const stableLng = lng != null ? Number(lng.toFixed(STABLE_GRID_DECIMALS)) : null;
-  const geo =
-    stableLat != null && stableLng != null ? { lat: stableLat, lng: stableLng } : null;
+  const geo = stableLat != null && stableLng != null ? { lat: stableLat, lng: stableLng } : null;
   const cityLabel = city ?? area ?? "your area";
   const radiusKm = preferredDistanceKm ?? DEFAULT_RADIUS_KM;
 
@@ -271,16 +279,14 @@ export function LiveNearYou({
         queryClient.invalidateQueries({ queryKey: ["discovery-feed"] });
       }, 600);
     };
-    const cleanup = createSafeChannel(
-      "live-near-you",
-      (ch) =>
-        ch
-          .on("postgres_changes", { event: "*", schema: "public", table: "sessions" }, invalidate)
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "public", table: "session_participants" },
-            invalidate,
-          ),
+    const cleanup = createSafeChannel("live-near-you", (ch) =>
+      ch
+        .on("postgres_changes", { event: "*", schema: "public", table: "sessions" }, invalidate)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "session_participants" },
+          invalidate,
+        ),
     );
     return () => {
       if (timer) clearTimeout(timer);
@@ -338,11 +344,8 @@ export function LiveNearYou({
     setDiagOpen(true);
   }
 
-
-
   // NOTE: loading / locating early returns moved AFTER all hooks below to
   // keep hook order stable across renders (React error #310 regression).
-
 
   // Premium copy overrides: never show "quiet right now" in UI. Pure helpers
   // (pickHeadline/pickInsight) keep their test-bound strings.
@@ -391,19 +394,35 @@ export function LiveNearYou({
     dot: string;
     cls: string;
   };
-  const discoveryState: DiscoveryState = facts.nearby >= 3
-    ? { label: "Strong nearby match", dot: "bg-emerald-glow", cls: "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow" }
-    : progressive.tonight.count > 0 && !progressive.tonight.expanded
-      ? { label: "Trending tonight", dot: "bg-fuchsia-300", cls: "border-fuchsia-400/40 bg-fuchsia-500/10 text-fuchsia-200" }
-      : progressive.week.expanded || progressive.tonight.expanded
-        ? { label: "Expanding discovery", dot: "bg-gold", cls: "border-gold/40 bg-gold/10 text-gold" }
-        : { label: "Live radar active", dot: "bg-sky-300", cls: "border-sky-400/40 bg-sky-500/10 text-sky-200" };
+  const discoveryState: DiscoveryState =
+    facts.nearby >= 3
+      ? {
+          label: "Strong nearby match",
+          dot: "bg-emerald-glow",
+          cls: "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow",
+        }
+      : progressive.tonight.count > 0 && !progressive.tonight.expanded
+        ? {
+            label: "Trending tonight",
+            dot: "bg-fuchsia-300",
+            cls: "border-fuchsia-400/40 bg-fuchsia-500/10 text-fuchsia-200",
+          }
+        : progressive.week.expanded || progressive.tonight.expanded
+          ? {
+              label: "Expanding discovery",
+              dot: "bg-gold",
+              cls: "border-gold/40 bg-gold/10 text-gold",
+            }
+          : {
+              label: "Live radar active",
+              dot: "bg-sky-300",
+              cls: "border-sky-400/40 bg-sky-500/10 text-sky-200",
+            };
 
   // Whether the card is currently using expanded (>preferred radius) discovery
   // because the preferred 15km band yielded too few results. Drives the info
   // tooltip + the "Expanding discovery" pill.
-  const isExpandedDiscovery =
-    progressive.week.expanded || progressive.tonight.expanded;
+  const isExpandedDiscovery = progressive.week.expanded || progressive.tonight.expanded;
   const expandedToKm = Math.max(
     progressive.week.expanded ? progressive.week.radiusKm : radiusKm,
     progressive.tonight.expanded ? progressive.tonight.radiusKm : radiusKm,
@@ -463,8 +482,6 @@ export function LiveNearYou({
     }
     prevInsightRef.current = insight;
   }, [insight, isExpandedDiscovery, discoveryState.label]);
-
-
 
   // Animated stat counters — use progressive values for tonight/this-week.
   const nearbyN = useCountUp(facts.nearby, reduced);
@@ -662,9 +679,18 @@ export function LiveNearYou({
         <div className="flex items-center gap-3">
           <div className="relative grid h-11 w-11 place-items-center rounded-2xl bg-emerald-core/10">
             {/* Static radar decoration — concentric rings + crosshair, no animation */}
-            <span aria-hidden className="absolute inset-0 rounded-2xl border border-emerald-glow/40" />
-            <span aria-hidden className="absolute inset-1 rounded-xl border border-emerald-glow/25" />
-            <span aria-hidden className="absolute inset-2 rounded-lg border border-emerald-glow/15" />
+            <span
+              aria-hidden
+              className="absolute inset-0 rounded-2xl border border-emerald-glow/40"
+            />
+            <span
+              aria-hidden
+              className="absolute inset-1 rounded-xl border border-emerald-glow/25"
+            />
+            <span
+              aria-hidden
+              className="absolute inset-2 rounded-lg border border-emerald-glow/15"
+            />
             <Radar className="relative h-5 w-5 text-emerald-glow" />
           </div>
           <div className="min-w-0">
@@ -700,7 +726,6 @@ export function LiveNearYou({
         <GpsDiagnosticsPanel open={diagOpen} onClose={() => setDiagOpen(false)} />
       </div>
 
-
       {/* Stat row — always render the premium dashboard, even at zero. */}
       <div className="relative mt-4 grid grid-cols-3 gap-2">
         <Stat
@@ -729,7 +754,6 @@ export function LiveNearYou({
           pulse={progressive.week.count > 0}
           reduced={reduced}
         />
-
       </div>
 
       {allZero && (
@@ -777,8 +801,9 @@ export function LiveNearYou({
                 Expanded discovery
               </p>
               <p className="mt-1.5 text-mist">
-                Only {facts.nearby} {facts.nearby === 1 ? "session is" : "sessions are"} live within your preferred {radiusKm} km radius right now,
-                so the radar widened to {expandedToKm} km to surface more brotherhood energy nearby.
+                Only {facts.nearby} {facts.nearby === 1 ? "session is" : "sessions are"} live within
+                your preferred {radiusKm} km radius right now, so the radar widened to{" "}
+                {expandedToKm} km to surface more brotherhood energy nearby.
               </p>
             </PopoverContent>
           </Popover>
@@ -801,9 +826,13 @@ export function LiveNearYou({
         >
           <span className="relative inline-flex h-1.5 w-1.5">
             {!reduced && (
-              <span className={`absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping ${discoveryState.dot}`} />
+              <span
+                className={`absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping ${discoveryState.dot}`}
+              />
             )}
-            <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${discoveryState.dot}`} />
+            <span
+              className={`relative inline-flex h-1.5 w-1.5 rounded-full ${discoveryState.dot}`}
+            />
           </span>
           {discoveryState.label}
         </motion.span>
@@ -853,9 +882,7 @@ function Stat({
   reduced?: boolean;
 }) {
   const toneCls =
-    tone === "gold"
-      ? "border-gold/30 text-gold"
-      : "border-emerald-core/30 text-emerald-glow";
+    tone === "gold" ? "border-gold/30 text-gold" : "border-emerald-core/30 text-emerald-glow";
   const glowCls =
     tone === "gold"
       ? "0 0 0 1px rgba(212,175,84,0.0), 0 0 18px rgba(212,175,84,0.18)"
@@ -909,16 +936,40 @@ function GpsBadge({
   onClick?: (e: React.MouseEvent) => void;
 }) {
   const off = status === "denied" || status === "unavailable";
-  const tone =
-    off
-      ? { ring: "border-rose-400/40 text-rose-200 bg-rose-500/10", label: "GPS off", Icon: WifiOff, dotCls: "bg-rose-300" }
-      : confidence === "precise"
-        ? { ring: "border-emerald-core/40 text-emerald-glow bg-emerald-core/10", label: "Live GPS", Icon: Satellite, dotCls: "bg-emerald-glow" }
-        : confidence === "approximate"
-          ? { ring: "border-emerald-core/30 text-emerald-glow bg-emerald-core/[0.06]", label: "Approximate", Icon: Satellite, dotCls: "bg-emerald-glow/70" }
-          : confidence === "cached"
-            ? { ring: "border-gold/40 text-gold bg-gold/10", label: "Cached", Icon: Radar, dotCls: "bg-gold" }
-            : { ring: "border-border text-mist bg-onyx/40", label: "Locating", Icon: Radar, dotCls: "bg-mist" };
+  const tone = off
+    ? {
+        ring: "border-rose-400/40 text-rose-200 bg-rose-500/10",
+        label: "GPS off",
+        Icon: WifiOff,
+        dotCls: "bg-rose-300",
+      }
+    : confidence === "precise"
+      ? {
+          ring: "border-emerald-core/40 text-emerald-glow bg-emerald-core/10",
+          label: "Live GPS",
+          Icon: Satellite,
+          dotCls: "bg-emerald-glow",
+        }
+      : confidence === "approximate"
+        ? {
+            ring: "border-emerald-core/30 text-emerald-glow bg-emerald-core/[0.06]",
+            label: "Approximate",
+            Icon: Satellite,
+            dotCls: "bg-emerald-glow/70",
+          }
+        : confidence === "cached"
+          ? {
+              ring: "border-gold/40 text-gold bg-gold/10",
+              label: "Cached",
+              Icon: Radar,
+              dotCls: "bg-gold",
+            }
+          : {
+              ring: "border-border text-mist bg-onyx/40",
+              label: "Locating",
+              Icon: Radar,
+              dotCls: "bg-mist",
+            };
   const { Icon } = tone;
   return (
     <button

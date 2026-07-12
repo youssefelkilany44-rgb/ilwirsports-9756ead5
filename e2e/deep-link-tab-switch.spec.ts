@@ -36,9 +36,7 @@ async function tagPageLoad(page: Page) {
 }
 
 async function getLoadId(page: Page): Promise<string | undefined> {
-  return await page.evaluate(
-    () => (window as unknown as { __pageLoadId?: string }).__pageLoadId,
-  );
+  return await page.evaluate(() => (window as unknown as { __pageLoadId?: string }).__pageLoadId);
 }
 
 test.describe("deep-link landing → bottom-tab switching (no hard reloads)", () => {

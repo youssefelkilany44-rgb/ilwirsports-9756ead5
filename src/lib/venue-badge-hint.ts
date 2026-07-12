@@ -4,7 +4,9 @@ import { toast } from "sonner";
 /**
  * One-shot user-friendly hint when the venue activity-count RPC degrades.
  */
-export function useVenueBadgeFallbackHint(rows: Array<{ venue_badge_fallback?: boolean }> | null | undefined) {
+export function useVenueBadgeFallbackHint(
+  rows: Array<{ venue_badge_fallback?: boolean }> | null | undefined,
+) {
   const shown = useRef(false);
   useEffect(() => {
     if (shown.current || !rows?.length) return;
@@ -37,14 +39,21 @@ export function useVenueBadgeAutoRetry(
     const hasFallback = !!rows?.some((r) => r.venue_badge_fallback);
     if (!hasFallback) {
       attempts.current = 0;
-      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+      if (timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+      }
       return;
     }
     if (attempts.current >= maxAttempts) return;
     const delay = baseDelayMs * Math.pow(2, attempts.current);
     attempts.current += 1;
-    timer.current = setTimeout(() => { void refetch(); }, delay);
-    return () => { if (timer.current) clearTimeout(timer.current); };
+    timer.current = setTimeout(() => {
+      void refetch();
+    }, delay);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
   }, [rows, refetch, maxAttempts, baseDelayMs]);
 }
 

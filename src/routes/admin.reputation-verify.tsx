@@ -20,8 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/reputation-verify")({
-  beforeLoad: ({ location }) =>
-    requireAdminSession("admin.reputation-verify", location.pathname),
+  beforeLoad: ({ location }) => requireAdminSession("admin.reputation-verify", location.pathname),
   head: () => ({
     meta: [
       { title: "Reputation Verifier · ILWIR Admin" },
@@ -50,14 +49,13 @@ function ReputationVerifierPage() {
           </p>
           <h1 className="font-display text-2xl font-bold">Reputation parity verifier</h1>
           <p className="mt-1 text-sm text-mist">
-            Compare self vs public reputation for a userId and surface any mismatches in
-            the canonical axes or OVR.
+            Compare self vs public reputation for a userId and surface any mismatches in the
+            canonical axes or OVR.
           </p>
         </div>
       </header>
 
       <AdminSurfaceGuide routePattern="/admin/reputation-verify" />
-
 
       <form
         onSubmit={(e) => {
@@ -85,7 +83,10 @@ function ReputationVerifierPage() {
       </form>
 
       {m.error && (
-        <div role="alert" className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-pearl">
+        <div
+          role="alert"
+          className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-pearl"
+        >
           {(m.error as Error).message}
         </div>
       )}
@@ -95,7 +96,10 @@ function ReputationVerifierPage() {
       {!m.isPending && result && (
         <section className="mt-6 space-y-4" aria-live="polite">
           {!result.targetExists && (
-            <div role="status" className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm">
+            <div
+              role="status"
+              className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm"
+            >
               No profile found for this userId.
             </div>
           )}
@@ -123,8 +127,8 @@ function ReputationVerifierPage() {
                   </p>
                   {result.publicHidden && (
                     <p className="text-mist">
-                      Public reputation is hidden by this user (privacy toggle off). Only
-                      the self view is computed.
+                      Public reputation is hidden by this user (privacy toggle off). Only the self
+                      view is computed.
                     </p>
                   )}
                 </div>
@@ -153,10 +157,7 @@ function ReputationVerifierPage() {
                     {result.diff.map((d) => (
                       <tr
                         key={d.key}
-                        className={cn(
-                          "border-t border-border",
-                          !d.equal && "bg-rose-500/10",
-                        )}
+                        className={cn("border-t border-border", !d.equal && "bg-rose-500/10")}
                       >
                         <td className="px-3 py-2 font-mono text-pearl">{d.key}</td>
                         <td className="px-3 py-2 font-mono">{d.selfValue ?? "—"}</td>
@@ -187,15 +188,7 @@ function ReputationVerifierPage() {
   );
 }
 
-function SideCard({
-  title,
-  ovr,
-  tier,
-}: {
-  title: string;
-  ovr?: number;
-  tier?: string;
-}) {
+function SideCard({ title, ovr, tier }: { title: string; ovr?: number; tier?: string }) {
   return (
     <div className="rounded-2xl border border-border bg-card/40 p-4">
       <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-mist">{title}</p>

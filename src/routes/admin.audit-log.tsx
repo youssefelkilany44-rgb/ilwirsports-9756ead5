@@ -7,7 +7,9 @@ import { listAdminAuditLog } from "@/lib/admin/login-audit.functions";
 import { ScrollText, RefreshCw, Download } from "lucide-react";
 
 export const Route = createFileRoute("/admin/audit-log")({
-  head: () => ({ meta: [{ title: "Admin Audit Log · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [{ title: "Admin Audit Log · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
+  }),
   component: AdminAuditLogPage,
 });
 
@@ -33,23 +35,39 @@ function csvEscape(v: unknown): string {
 }
 
 function downloadCsv(filename: string, rows: any[]) {
-  const header = ["created_at", "actor_email", "actor_id", "action", "outcome", "method", "isStaff", "roles", "redirectedTo", "resource_type", "resource_id"];
+  const header = [
+    "created_at",
+    "actor_email",
+    "actor_id",
+    "action",
+    "outcome",
+    "method",
+    "isStaff",
+    "roles",
+    "redirectedTo",
+    "resource_type",
+    "resource_id",
+  ];
   const lines = [header.join(",")];
   for (const r of rows) {
     const m = r.metadata ?? {};
-    lines.push([
-      r.created_at,
-      r.actor_email,
-      r.actor_id,
-      r.action,
-      m.outcome,
-      m.method,
-      m.isStaff,
-      Array.isArray(m.roles) ? m.roles.join("|") : m.roles,
-      m.redirectedTo,
-      r.resource_type,
-      r.resource_id,
-    ].map(csvEscape).join(","));
+    lines.push(
+      [
+        r.created_at,
+        r.actor_email,
+        r.actor_id,
+        r.action,
+        m.outcome,
+        m.method,
+        m.isStaff,
+        Array.isArray(m.roles) ? m.roles.join("|") : m.roles,
+        m.redirectedTo,
+        r.resource_type,
+        r.resource_id,
+      ]
+        .map(csvEscape)
+        .join(","),
+    );
   }
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -75,16 +93,24 @@ function zonedDayBoundaryUtc(dateStr: string, tz: string, endOfDay = false): Dat
     const dtf = new Intl.DateTimeFormat("en-US", {
       timeZone: tz,
       hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
     });
     const parts = dtf.formatToParts(new Date(guessUtc)).reduce<Record<string, string>>((a, p) => {
       if (p.type !== "literal") a[p.type] = p.value;
       return a;
     }, {});
     const asUtcOfTz = Date.UTC(
-      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-      Number(parts.hour), Number(parts.minute), Number(parts.second),
+      Number(parts.year),
+      Number(parts.month) - 1,
+      Number(parts.day),
+      Number(parts.hour),
+      Number(parts.minute),
+      Number(parts.second),
     );
     const offset = asUtcOfTz - guessUtc;
     return new Date(guessUtc - offset);
@@ -102,7 +128,11 @@ function AdminAuditLogPage() {
   const [roleResult, setRoleResult] = useState<(typeof ROLE_RESULTS)[number]>("all");
   const [redirectDest, setRedirectDest] = useState("");
   const [tz, setTz] = useState<string>(() => {
-    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; }
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    } catch {
+      return "UTC";
+    }
   });
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -110,13 +140,15 @@ function AdminAuditLogPage() {
   const fromIso = useMemo(() => zonedDayBoundaryUtc(from, tz, false)?.toISOString(), [from, tz]);
   const toIso = useMemo(() => zonedDayBoundaryUtc(to, tz, true)?.toISOString(), [to, tz]);
   const rangeError = useMemo(() => {
-    if (fromIso && toIso && fromIso > toIso) return "From date is after To date — showing no results.";
+    if (fromIso && toIso && fromIso > toIso)
+      return "From date is after To date — showing no results.";
     return null;
   }, [fromIso, toIso]);
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["admin-audit-log", action, fromIso, toIso],
-    queryFn: () => fn({ data: { action: action || undefined, limit: 500, from: fromIso, to: toIso } }),
+    queryFn: () =>
+      fn({ data: { action: action || undefined, limit: 500, from: fromIso, to: toIso } }),
     staleTime: 0,
     refetchOnWindowFocus: true,
     enabled: !rangeError,
@@ -137,10 +169,32 @@ function AdminAuditLogPage() {
       if (outcome !== "all" && m.outcome !== outcome) return false;
       if (roleResult === "isStaff:true" && m.isStaff !== true) return false;
       if (roleResult === "isStaff:false" && m.isStaff !== false) return false;
-      if (userQ && ![r.actor_email, r.actor_id].some((v) => String(v ?? "").toLowerCase().includes(userQ))) return false;
-      if (redirQ && !String(m.redirectedTo ?? "").toLowerCase().includes(redirQ)) return false;
+      if (
+        userQ &&
+        ![r.actor_email, r.actor_id].some((v) =>
+          String(v ?? "")
+            .toLowerCase()
+            .includes(userQ),
+        )
+      )
+        return false;
+      if (
+        redirQ &&
+        !String(m.redirectedTo ?? "")
+          .toLowerCase()
+          .includes(redirQ)
+      )
+        return false;
       if (!q) return true;
-      return [r.actor_email, r.actor_id, r.action, m.outcome, m.method, (m.roles ?? []).join(","), m.redirectedTo]
+      return [
+        r.actor_email,
+        r.actor_id,
+        r.action,
+        m.outcome,
+        m.method,
+        (m.roles ?? []).join(","),
+        m.redirectedTo,
+      ]
         .filter(Boolean)
         .some((v: any) => String(v).toLowerCase().includes(q));
     });
@@ -151,12 +205,15 @@ function AdminAuditLogPage() {
       <AdminSurfaceGuide routePattern="/admin/audit-log" />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">Security</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">
+            Security
+          </p>
           <h1 className="mt-1 flex items-center gap-2 font-display text-2xl font-bold text-emerald-50">
             <ScrollText className="h-5 w-5" /> Admin audit log
           </h1>
           <p className="mt-1 text-sm text-emerald-200/50">
-            Admin login attempts, role checks, redirect outcomes. {filtered.length} of {rows.length} entries · TZ {tz}.
+            Admin login attempts, role checks, redirect outcomes. {filtered.length} of {rows.length}{" "}
+            entries · TZ {tz}.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -168,7 +225,9 @@ function AdminAuditLogPage() {
             <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
           </button>
           <button
-            onClick={() => downloadCsv(`admin-audit-${new Date().toISOString().slice(0, 10)}.csv`, filtered)}
+            onClick={() =>
+              downloadCsv(`admin-audit-${new Date().toISOString().slice(0, 10)}.csv`, filtered)
+            }
             disabled={filtered.length === 0}
             className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:border-emerald-400/40 disabled:opacity-40"
           >
@@ -198,7 +257,11 @@ function AdminAuditLogPage() {
           className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
           data-testid="audit-outcome"
         >
-          {OUTCOMES.map((o) => <option key={o} value={o}>outcome: {o}</option>)}
+          {OUTCOMES.map((o) => (
+            <option key={o} value={o}>
+              outcome: {o}
+            </option>
+          ))}
         </select>
         <select
           value={roleResult}
@@ -206,7 +269,11 @@ function AdminAuditLogPage() {
           className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
           data-testid="audit-role-result"
         >
-          {ROLE_RESULTS.map((o) => <option key={o} value={o}>role check: {o}</option>)}
+          {ROLE_RESULTS.map((o) => (
+            <option key={o} value={o}>
+              role check: {o}
+            </option>
+          ))}
         </select>
         <input
           placeholder="Redirect destination"
@@ -232,7 +299,9 @@ function AdminAuditLogPage() {
           data-testid="audit-tz"
         >
           {[tz, ...COMMON_TZS.filter((t) => t !== tz)].map((t) => (
-            <option key={t} value={t}>{t}</option>
+            <option key={t} value={t}>
+              {t}
+            </option>
           ))}
         </select>
         <div className="col-span-2 flex items-center gap-1 md:col-span-2 lg:col-span-2">
@@ -293,8 +362,8 @@ function AdminAuditLogPage() {
                     m.outcome === "success"
                       ? "text-emerald-300"
                       : m.outcome === "access_denied" || m.outcome === "role_check_failed"
-                      ? "text-rose-300"
-                      : "text-emerald-200/70";
+                        ? "text-rose-300"
+                        : "text-emerald-200/70";
                   const when = (() => {
                     try {
                       return new Date(r.created_at).toLocaleString(undefined, { timeZone: tz });
@@ -307,11 +376,15 @@ function AdminAuditLogPage() {
                       <td className="whitespace-nowrap px-3 py-2 text-emerald-200/60">{when}</td>
                       <td className="px-3 py-2">
                         <div>{r.actor_email ?? "—"}</div>
-                        <div className="text-[10px] text-emerald-200/40">{r.actor_id?.slice(0, 8)}</div>
+                        <div className="text-[10px] text-emerald-200/40">
+                          {r.actor_id?.slice(0, 8)}
+                        </div>
                       </td>
                       <td className="px-3 py-2">{r.action}</td>
                       <td className={`px-3 py-2 font-medium ${tone}`}>{m.outcome ?? "—"}</td>
-                      <td className="px-3 py-2">{m.isStaff === true ? "staff" : m.isStaff === false ? "not staff" : "—"}</td>
+                      <td className="px-3 py-2">
+                        {m.isStaff === true ? "staff" : m.isStaff === false ? "not staff" : "—"}
+                      </td>
                       <td className="px-3 py-2 text-emerald-200/70">{m.redirectedTo ?? "—"}</td>
                       <td className="px-3 py-2">
                         <code className="text-[10px] text-emerald-200/60">

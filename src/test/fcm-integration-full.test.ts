@@ -13,12 +13,7 @@
  *    deterministic across runners.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  drainAllFcmRetries,
-  flush,
-  freshFcm,
-  useFcmFakeTimers,
-} from "./_helpers/fcm-timers";
+import { drainAllFcmRetries, flush, freshFcm, useFcmFakeTimers } from "./_helpers/fcm-timers";
 
 const reportMock = vi.fn().mockResolvedValue(undefined);
 const toastError = vi.fn();
@@ -26,14 +21,18 @@ const toastDefault = vi.fn();
 
 vi.mock("@/lib/error-reporter", () => ({ reportClientError: reportMock }));
 vi.mock("sonner", () => ({
-  toast: Object.assign(
-    (msg: string, opts?: unknown) => toastDefault(msg, opts),
-    { error: (msg: string, opts?: unknown) => toastError(msg, opts) },
-  ),
+  toast: Object.assign((msg: string, opts?: unknown) => toastDefault(msg, opts), {
+    error: (msg: string, opts?: unknown) => toastError(msg, opts),
+  }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, from: () => ({ upsert: vi.fn(), delete: () => ({ eq: vi.fn() }), insert: vi.fn() }),
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+    from: () => ({ upsert: vi.fn(), delete: () => ({ eq: vi.fn() }), insert: vi.fn() }),
   },
 }));
 vi.mock("@/lib/current-user", () => ({ currentSession: vi.fn().mockResolvedValue(null) }));
@@ -58,7 +57,8 @@ const locationAssign = vi.fn();
 const requestPermissionMock = vi.fn();
 
 function setPermission(p: NotificationPermission) {
-  (globalThis as { Notification: { permission: NotificationPermission } }).Notification.permission = p;
+  (globalThis as { Notification: { permission: NotificationPermission } }).Notification.permission =
+    p;
 }
 
 beforeEach(() => {
@@ -87,7 +87,8 @@ beforeEach(() => {
   };
   NotificationCtor.permission = "granted";
   NotificationCtor.requestPermission = requestPermissionMock;
-  (globalThis as unknown as { Notification: typeof NotificationCtor }).Notification = NotificationCtor;
+  (globalThis as unknown as { Notification: typeof NotificationCtor }).Notification =
+    NotificationCtor;
   Object.defineProperty(navigator, "serviceWorker", {
     configurable: true,
     value: { getRegistration: async () => ({}), register: async () => ({}) },
@@ -95,8 +96,8 @@ beforeEach(() => {
   (window as unknown as { PushManager: unknown }).PushManager = function () {};
   Object.defineProperty(window, "self", { configurable: true, value: window });
   Object.defineProperty(window, "top", { configurable: true, value: window });
-  globalThis.fetch = vi.fn(async () =>
-    new Response(JSON.stringify({ apiKey: "k", projectId: "p" }), { status: 200 }),
+  globalThis.fetch = vi.fn(
+    async () => new Response(JSON.stringify({ apiKey: "k", projectId: "p" }), { status: 200 }),
   ) as unknown as typeof fetch;
 });
 
@@ -196,9 +197,7 @@ describe("Foreground push tap navigation — web + native (post final-failure)",
     await flush();
     await drainAllFcmRetries();
     // Confirm we're in the final-failure state.
-    expect(
-      toastError.mock.calls.some((c) => c[0] === "Push notification setup failed"),
-    ).toBe(true);
+    expect(toastError.mock.calls.some((c) => c[0] === "Push notification setup failed")).toBe(true);
     // Now a fresh attempt succeeds and the foreground listener registers.
     fcm.__resetFcmRetryStateForTests();
     getTokenMock.mockReset();
@@ -312,8 +311,6 @@ describe("CI timer stability — shared helper drains every backoff deterministi
     await flush();
     await drainAllFcmRetries();
     expect(getTokenMock).toHaveBeenCalledTimes(3);
-    expect(
-      toastError.mock.calls.some((c) => c[0] === "Push notification setup failed"),
-    ).toBe(true);
+    expect(toastError.mock.calls.some((c) => c[0] === "Push notification setup failed")).toBe(true);
   });
 });

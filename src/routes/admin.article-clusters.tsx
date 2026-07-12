@@ -34,22 +34,34 @@ function ArticleClustersPage() {
         <h1 className="text-2xl font-semibold">Grounded Article Clusters</h1>
         <p className="text-sm text-muted-foreground">
           Generates draft articles only for sport+city pairs with ≥1 real session AND ≥1 real club.
-          Country-only, empty-city, and synthetic paths are blocked. Below-threshold pairs are skipped and logged.
+          Country-only, empty-city, and synthetic paths are blocked. Below-threshold pairs are
+          skipped and logged.
         </p>
       </header>
 
       <Card>
-        <CardHeader><CardTitle>Run batch</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>Run batch</CardTitle>
+        </CardHeader>
         <CardContent className="flex items-center gap-3">
           <label className="text-sm flex items-center gap-2">
             Max per sport
             <input
-              type="number" min={1} max={20} value={maxPerSport}
-              onChange={(e) => setMaxPerSport(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
+              type="number"
+              min={1}
+              max={20}
+              value={maxPerSport}
+              onChange={(e) =>
+                setMaxPerSport(Math.max(1, Math.min(20, Number(e.target.value) || 1)))
+              }
               className="w-20 rounded border px-2 py-1 bg-background"
             />
           </label>
-          <Button variant="outline" onClick={() => mutation.mutate(true)} disabled={mutation.isPending}>
+          <Button
+            variant="outline"
+            onClick={() => mutation.mutate(true)}
+            disabled={mutation.isPending}
+          >
             Dry run
           </Button>
           <Button onClick={() => mutation.mutate(false)} disabled={mutation.isPending}>
@@ -59,13 +71,19 @@ function ArticleClustersPage() {
       </Card>
 
       {mutation.error && (
-        <Card><CardContent className="text-sm text-destructive py-4">{String((mutation.error as Error).message)}</CardContent></Card>
+        <Card>
+          <CardContent className="text-sm text-destructive py-4">
+            {String((mutation.error as Error).message)}
+          </CardContent>
+        </Card>
       )}
 
       {report && (
         <>
           <Card>
-            <CardHeader><CardTitle>Summary</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle>Summary</CardTitle>
+            </CardHeader>
             <CardContent className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
               {Object.entries(report.summary).map(([k, v]) => (
                 <div key={k}>
@@ -82,7 +100,10 @@ function ArticleClustersPage() {
             // Group by individual error code (errors are comma-joined)
             const byCode = new Map<string, { count: number; samples: string[] }>();
             for (const r of failed) {
-              const codes = (r.error ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+              const codes = (r.error ?? "")
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean);
               for (const code of codes) {
                 const cur = byCode.get(code) ?? { count: 0, samples: [] };
                 cur.count += 1;
@@ -99,7 +120,8 @@ function ArticleClustersPage() {
                 <CardContent className="space-y-2">
                   <p className="text-xs text-muted-foreground">
                     Drafts blocked by <code>validateGroundedDraft</code>. Fix the underlying data
-                    gap (real club/session names, internal links, FAQs, author, or JSON-LD) then re-run.
+                    gap (real club/session names, internal links, FAQs, author, or JSON-LD) then
+                    re-run.
                   </p>
                   <table className="w-full text-sm">
                     <thead className="text-left text-muted-foreground">
@@ -114,7 +136,9 @@ function ArticleClustersPage() {
                         <tr key={code} className="border-t">
                           <td className="py-2 pr-3 font-mono text-xs">{code}</td>
                           <td className="py-2 pr-3">{info.count}</td>
-                          <td className="py-2 pr-3 text-xs text-muted-foreground">{info.samples.join(", ")}</td>
+                          <td className="py-2 pr-3 text-xs text-muted-foreground">
+                            {info.samples.join(", ")}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -125,7 +149,9 @@ function ArticleClustersPage() {
           })()}
 
           <Card>
-            <CardHeader><CardTitle>Per sport+city</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle>Per sport+city</CardTitle>
+            </CardHeader>
             <CardContent className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-muted-foreground">
@@ -148,7 +174,11 @@ function ArticleClustersPage() {
                       <td className="py-2 pr-3">{r.sessions}</td>
                       <td className="py-2 pr-3">{r.clubs}</td>
                       <td className="py-2 pr-3">
-                        <span className={r.status === "generated" ? "text-emerald-600" : "text-muted-foreground"}>
+                        <span
+                          className={
+                            r.status === "generated" ? "text-emerald-600" : "text-muted-foreground"
+                          }
+                        >
                           {r.status}
                         </span>
                       </td>

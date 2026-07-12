@@ -23,11 +23,7 @@ export const PUBLIC_ROUTES: readonly string[] = [
 ];
 
 /** Path prefixes that are always public (e.g. Supabase auth callback surfaces). */
-export const PUBLIC_ROUTE_PREFIXES: readonly string[] = [
-  "/auth",
-  "/product",
-  "/checkout",
-];
+export const PUBLIC_ROUTE_PREFIXES: readonly string[] = ["/auth", "/product", "/checkout"];
 
 function stripTrailingSlash(path: string): string {
   if (path.length > 1 && path.endsWith("/")) return path.slice(0, -1);
@@ -37,7 +33,5 @@ function stripTrailingSlash(path: string): string {
 export function isPublicRoute(pathname: string): boolean {
   const path = stripTrailingSlash(pathname);
   if (PUBLIC_ROUTES.includes(path)) return true;
-  return PUBLIC_ROUTE_PREFIXES.some(
-    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
-  );
+  return PUBLIC_ROUTE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 }

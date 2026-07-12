@@ -94,13 +94,15 @@ function WebhookLogsPage() {
         </div>
         <button
           type="button"
-          onClick={() => { events.refetch(); audits.refetch(); }}
+          onClick={() => {
+            events.refetch();
+            audits.refetch();
+          }}
           className="inline-flex items-center gap-1 rounded bg-emerald-600/20 px-3 py-1 text-xs text-emerald-200 hover:bg-emerald-600/30"
         >
           <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} /> Refresh now
         </button>
       </header>
-
 
       <div className="flex flex-wrap gap-2 rounded-2xl border border-emerald-900/30 bg-black/30 p-3 text-xs">
         <select
@@ -129,17 +131,13 @@ function WebhookLogsPage() {
           className="flex-1 min-w-[200px] rounded bg-black/40 px-2 py-1 text-emerald-100 border border-emerald-900/40"
         />
         <button
-          onClick={() =>
-            downloadCsv(`webhook-events-${Date.now()}.csv`, filteredEvents as any[])
-          }
+          onClick={() => downloadCsv(`webhook-events-${Date.now()}.csv`, filteredEvents as any[])}
           className="inline-flex items-center gap-1 rounded bg-emerald-600/20 px-3 py-1 text-emerald-200 hover:bg-emerald-600/30"
         >
           <Download className="h-3 w-3" /> Events CSV
         </button>
         <button
-          onClick={() =>
-            downloadCsv(`payment-audits-${Date.now()}.csv`, filteredAudits as any[])
-          }
+          onClick={() => downloadCsv(`payment-audits-${Date.now()}.csv`, filteredAudits as any[])}
           className="inline-flex items-center gap-1 rounded bg-emerald-600/20 px-3 py-1 text-emerald-200 hover:bg-emerald-600/30"
         >
           <Download className="h-3 w-3" /> Audits CSV
@@ -190,9 +188,7 @@ function WebhookLogsPage() {
                       <pre className="mt-2 max-w-md overflow-x-auto rounded bg-black/60 p-2 text-emerald-100/80">
                         {JSON.stringify(e.payload, null, 2)}
                       </pre>
-                      {e.error ? (
-                        <p className="mt-1 text-rose-300">Error: {e.error}</p>
-                      ) : null}
+                      {e.error ? <p className="mt-1 text-rose-300">Error: {e.error}</p> : null}
                     </details>
                   </td>
                 </tr>

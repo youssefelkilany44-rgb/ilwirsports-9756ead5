@@ -3,15 +3,20 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Activity, RefreshCw, Search, Wrench, AlertTriangle, CheckCircle2, Download } from "lucide-react";
+import {
+  Activity,
+  RefreshCw,
+  Search,
+  Wrench,
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+} from "lucide-react";
 import { backfillMissionXp, getUserXpAudit } from "@/lib/admin/xp-audit.functions";
 
 export const Route = createFileRoute("/admin/xp-audit")({
   head: () => ({
-    meta: [
-      { title: "XP Audit · ILWIR Admin" },
-      { name: "robots", content: "noindex,nofollow" },
-    ],
+    meta: [{ title: "XP Audit · ILWIR Admin" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   component: AdminXpAuditPage,
 });
@@ -21,7 +26,10 @@ function AdminXpAuditPage() {
   const backfillFn = useServerFn(backfillMissionXp);
 
   const [query, setQuery] = useState("");
-  const [submitted, setSubmitted] = useState<{ kind: "id" | "handle" | "email"; value: string } | null>(null);
+  const [submitted, setSubmitted] = useState<{
+    kind: "id" | "handle" | "email";
+    value: string;
+  } | null>(null);
 
   const audit = useQuery({
     queryKey: ["admin-xp-audit", submitted],
@@ -37,14 +45,19 @@ function AdminXpAuditPage() {
 
   const dryRun = useMutation({
     mutationFn: () => backfillFn({ data: { dryRun: true, userId: audit.data?.user.id } }),
-    onSuccess: (r: any) => toast.success(`Dry run: ${r.missionsToInsert} missions · ${r.milestoneXpRows} milestones to backfill`),
+    onSuccess: (r: any) =>
+      toast.success(
+        `Dry run: ${r.missionsToInsert} missions · ${r.milestoneXpRows} milestones to backfill`,
+      ),
     onError: (e: any) => toast.error(e?.message ?? "Backfill dry-run failed"),
   });
 
   const apply = useMutation({
     mutationFn: () => backfillFn({ data: { dryRun: false, userId: audit.data?.user.id } }),
     onSuccess: (r: any) => {
-      toast.success(`Backfilled: ${r.insertedMissions} missions, ${r.insertedMilestoneXp} milestone XP`);
+      toast.success(
+        `Backfilled: ${r.insertedMissions} missions, ${r.insertedMilestoneXp} milestone XP`,
+      );
       audit.refetch();
     },
     onError: (e: any) => toast.error(e?.message ?? "Backfill failed"),
@@ -120,7 +133,9 @@ function AdminXpAuditPage() {
     <div className="p-5 md:p-8 space-y-6 text-emerald-50">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">Diagnostics</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">
+            Diagnostics
+          </p>
           <h1 className="mt-1 flex items-center gap-2 font-display text-2xl font-bold">
             <Activity className="h-5 w-5" /> XP audit
           </h1>
@@ -134,11 +149,17 @@ function AdminXpAuditPage() {
             disabled={dryRun.isPending}
             className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40 disabled:opacity-50"
           >
-            <Search className="h-3.5 w-3.5" /> Dry-run backfill {audit.data ? "(this user)" : "(all users)"}
+            <Search className="h-3.5 w-3.5" /> Dry-run backfill{" "}
+            {audit.data ? "(this user)" : "(all users)"}
           </button>
           <button
             onClick={() => {
-              if (!confirm("Apply backfill? This will insert missing XP rows from plan_item_completions.")) return;
+              if (
+                !confirm(
+                  "Apply backfill? This will insert missing XP rows from plan_item_completions.",
+                )
+              )
+                return;
               apply.mutate();
             }}
             disabled={apply.isPending}
@@ -187,8 +208,9 @@ function AdminXpAuditPage() {
               <Stat label="XP for next" value={audit.data.canonical.xpForNext} />
             </div>
             <p className="mt-2 text-[11px] text-emerald-200/40">
-              {audit.data.xpEventsCount} xp_events rows · {audit.data.planCompletions} plan completions ·{" "}
-              {audit.data.milestoneUnlocksRecorded} milestone unlocks recorded · {audit.data.milestoneWeeksEarned} milestone weeks earned
+              {audit.data.xpEventsCount} xp_events rows · {audit.data.planCompletions} plan
+              completions · {audit.data.milestoneUnlocksRecorded} milestone unlocks recorded ·{" "}
+              {audit.data.milestoneWeeksEarned} milestone weeks earned
             </p>
           </Section>
 
@@ -203,17 +225,20 @@ function AdminXpAuditPage() {
               <ul className="space-y-1 text-sm text-amber-200">
                 {audit.data.anomalies.missingMissionXp > 0 && (
                   <li className="flex items-center gap-1.5">
-                    <AlertTriangle className="h-4 w-4" /> {audit.data.anomalies.missingMissionXp} completions are missing a matching weekly_mission xp_event
+                    <AlertTriangle className="h-4 w-4" /> {audit.data.anomalies.missingMissionXp}{" "}
+                    completions are missing a matching weekly_mission xp_event
                   </li>
                 )}
                 {audit.data.anomalies.missingMilestoneXp > 0 && (
                   <li className="flex items-center gap-1.5">
-                    <AlertTriangle className="h-4 w-4" /> {audit.data.anomalies.missingMilestoneXp} earned milestone weeks are missing weekly_milestone xp_event
+                    <AlertTriangle className="h-4 w-4" /> {audit.data.anomalies.missingMilestoneXp}{" "}
+                    earned milestone weeks are missing weekly_milestone xp_event
                   </li>
                 )}
                 {audit.data.anomalies.xpEventsAtLimit && (
                   <li className="flex items-center gap-1.5">
-                    <AlertTriangle className="h-4 w-4" /> xp_events query hit the 50k row cap — totals may undercount.
+                    <AlertTriangle className="h-4 w-4" /> xp_events query hit the 50k row cap —
+                    totals may undercount.
                   </li>
                 )}
               </ul>
@@ -225,7 +250,10 @@ function AdminXpAuditPage() {
               {(Object.entries(audit.data.byReason) as [string, { count: number; sum: number }][])
                 .sort((a, b) => b[1].sum - a[1].sum)
                 .map(([reason, v]) => (
-                  <div key={reason} className="flex items-center justify-between rounded-md border border-emerald-900/40 bg-black/30 px-3 py-1.5">
+                  <div
+                    key={reason}
+                    className="flex items-center justify-between rounded-md border border-emerald-900/40 bg-black/30 px-3 py-1.5"
+                  >
                     <span className="font-mono text-xs">{reason}</span>
                     <span className="text-emerald-200/70">
                       {v.count} × → <b className="text-emerald-100">{v.sum} XP</b>
@@ -234,7 +262,6 @@ function AdminXpAuditPage() {
                 ))}
             </div>
           </Section>
-
 
           <Section title="Recent events">
             <ul className="divide-y divide-emerald-900/30 text-xs">
@@ -255,7 +282,8 @@ function AdminXpAuditPage() {
               onClick={() => audit.refetch()}
               className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${audit.isFetching ? "animate-spin" : ""}`} /> Refresh
+              <RefreshCw className={`h-3.5 w-3.5 ${audit.isFetching ? "animate-spin" : ""}`} />{" "}
+              Refresh
             </button>
             <button
               onClick={exportCsv}
@@ -279,7 +307,9 @@ function AdminXpAuditPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-lg border border-emerald-900/40 bg-black/30 p-4">
-      <h2 className="mb-3 text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">{title}</h2>
+      <h2 className="mb-3 text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">
+        {title}
+      </h2>
       {children}
     </section>
   );

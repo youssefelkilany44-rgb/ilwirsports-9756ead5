@@ -79,9 +79,7 @@ vi.mock("@/components/sessions/SessionMapView", () => ({
   SessionMapView: () => <div data-testid="map" />,
 }));
 vi.mock("@/components/ui/ilwir", () => ({
-  PremiumButton: ({ children, ...rest }: any) => (
-    <button {...rest}>{children}</button>
-  ),
+  PremiumButton: ({ children, ...rest }: any) => <button {...rest}>{children}</button>,
   CompletionScene: () => null,
 }));
 

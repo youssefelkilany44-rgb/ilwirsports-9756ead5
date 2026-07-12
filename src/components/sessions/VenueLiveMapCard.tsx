@@ -132,8 +132,7 @@ export function VenueLiveMapCard({
   const stats = useQuery({
     queryKey: ["venue-live-stats", lat, lng, sportId],
     enabled: hasVenue,
-    queryFn: () =>
-      fetchStats({ data: { lat: lat!, lng: lng!, sportId: sportId ?? null } }),
+    queryFn: () => fetchStats({ data: { lat: lat!, lng: lng!, sportId: sportId ?? null } }),
     staleTime: 60_000,
   });
 
@@ -181,14 +180,15 @@ export function VenueLiveMapCard({
         // for vertical page scroll, but we still allow drag for desktop.
         L.control.zoom({ position: "bottomright" }).addTo(mapRef.current);
 
-        L.tileLayer(
-          "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png",
-          { maxZoom: 20, subdomains: "abcd" },
-        ).addTo(mapRef.current);
-        L.tileLayer(
-          "https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png",
-          { maxZoom: 20, subdomains: "abcd", opacity: 0.85 },
-        ).addTo(mapRef.current);
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png", {
+          maxZoom: 20,
+          subdomains: "abcd",
+        }).addTo(mapRef.current);
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png", {
+          maxZoom: 20,
+          subdomains: "abcd",
+          opacity: 0.85,
+        }).addTo(mapRef.current);
       }
 
       const invalidate = createInvalidator(() => mapRef.current);
@@ -243,7 +243,13 @@ export function VenueLiveMapCard({
       iconSize: [48, 48],
       iconAnchor: [24, 24],
     });
-    const marker = L.marker([lat!, lng!], { icon, interactive: true, keyboard: true, riseOnHover: true, zIndexOffset: 1000 })
+    const marker = L.marker([lat!, lng!], {
+      icon,
+      interactive: true,
+      keyboard: true,
+      riseOnHover: true,
+      zIndexOffset: 1000,
+    })
       .addTo(venueLayerRef.current)
       .on("click", () => {
         haptic(12);
@@ -326,9 +332,7 @@ export function VenueLiveMapCard({
       iconSize: [28, 28],
       iconAnchor: [14, 14],
     });
-    L.marker([mLat, mLng], { icon: mosqueIcon, interactive: false }).addTo(
-      mosqueLayerRef.current,
-    );
+    L.marker([mLat, mLng], { icon: mosqueIcon, interactive: false }).addTo(mosqueLayerRef.current);
   }, [barakahMode, amenities.data?.nearestMosqueLat, amenities.data?.nearestMosqueLng]);
 
   // Final teardown
@@ -547,14 +551,13 @@ export function VenueLiveMapCard({
                       tone="amber"
                     />
                   )}
-                  {barakahMode &&
-                    amenities.data?.nearestMosqueMeters != null && (
-                      <Chip
-                        icon={<Moon className="h-3 w-3" />}
-                        label={`Mosque ${formatDistance(amenities.data.nearestMosqueMeters / 1000) ?? `${amenities.data.nearestMosqueMeters}m`} away`}
-                        tone="amber"
-                      />
-                    )}
+                  {barakahMode && amenities.data?.nearestMosqueMeters != null && (
+                    <Chip
+                      icon={<Moon className="h-3 w-3" />}
+                      label={`Mosque ${formatDistance(amenities.data.nearestMosqueMeters / 1000) ?? `${amenities.data.nearestMosqueMeters}m`} away`}
+                      tone="amber"
+                    />
+                  )}
                   {amenities.data?.parkingNearby === true && (
                     <Chip
                       icon={<Car className="h-3 w-3" />}
@@ -577,7 +580,10 @@ export function VenueLiveMapCard({
 
             {contextLine && (
               <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-mist">
-                <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" aria-hidden="true" />
+                <Sparkles
+                  className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow"
+                  aria-hidden="true"
+                />
                 <span className="italic">{contextLine}</span>
               </p>
             )}
@@ -590,7 +596,7 @@ export function VenueLiveMapCard({
         {sheetOpen && (
           <motion.div
             key="ilwir-sheet"
-              className="fixed inset-0 z-[1000] flex items-end justify-center px-3 pb-[max(env(safe-area-inset-bottom),0px)] sm:items-center sm:p-4"
+            className="fixed inset-0 z-[1000] flex items-end justify-center px-3 pb-[max(env(safe-area-inset-bottom),0px)] sm:items-center sm:p-4"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -623,8 +629,12 @@ export function VenueLiveMapCard({
                   <span className="text-lg">{sportEmoji || "📍"}</span>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-base font-semibold text-pearl">{venueName || "Selected venue"}</p>
-                  <p className="truncate text-xs text-mist">{venueCity || venueAddress || "Live venue"}</p>
+                  <p className="truncate text-base font-semibold text-pearl">
+                    {venueName || "Selected venue"}
+                  </p>
+                  <p className="truncate text-xs text-mist">
+                    {venueCity || venueAddress || "Live venue"}
+                  </p>
                   {distanceKm != null && (
                     <p className="mt-1 text-[11px] text-mist">
                       {formatDistance(distanceKm)} away · straight-line from your location
@@ -643,24 +653,19 @@ export function VenueLiveMapCard({
                       : null
                   }
                 />
-                <SheetStat
-                  label="Sessions this month"
-                  value={stats.data?.sessionsThisMonth}
-                />
-                <SheetStat
-                  label="Upcoming this month"
-                  value={stats.data?.upcomingSessions}
-                />
-                <SheetStat
-                  label="Peak time"
-                  value={stats.data?.peakHourLabel}
-                />
+                <SheetStat label="Sessions this month" value={stats.data?.sessionsThisMonth} />
+                <SheetStat label="Upcoming this month" value={stats.data?.upcomingSessions} />
+                <SheetStat label="Peak time" value={stats.data?.peakHourLabel} />
               </div>
 
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {/* Popularity chip removed — same signal as sessionsThisMonth above. */}
                 {barakahMode && stats.data?.prayerFriendly && (
-                  <Chip icon={<Moon className="h-3 w-3" />} label="Prayer-break friendly" tone="amber" />
+                  <Chip
+                    icon={<Moon className="h-3 w-3" />}
+                    label="Prayer-break friendly"
+                    tone="amber"
+                  />
                 )}
                 {barakahMode && amenities.data?.nearestMosqueMeters != null && (
                   <Chip
@@ -676,7 +681,10 @@ export function VenueLiveMapCard({
 
               {contextLine && (
                 <p className="mt-4 flex items-start gap-1.5 rounded-xl border border-emerald-core/20 bg-emerald-core/5 p-3 text-[12px] leading-relaxed text-pearl">
-                  <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow" aria-hidden="true" />
+                  <Sparkles
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow"
+                    aria-hidden="true"
+                  />
                   <span className="italic">{contextLine}</span>
                 </p>
               )}

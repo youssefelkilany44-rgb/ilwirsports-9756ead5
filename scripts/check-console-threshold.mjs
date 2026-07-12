@@ -63,9 +63,7 @@ console.error(
   `[threshold] ${tag}  current{error=${error},log=${log}}  threshold{error=${thresh.error},log=${thresh.log}}`,
 );
 if (error < thresh.error || log < thresh.log) {
-  console.error(
-    `[threshold] You reduced the count — lower the threshold file to lock in the win:`,
-  );
+  console.error(`[threshold] You reduced the count — lower the threshold file to lock in the win:`);
   console.error(`  ${JSON.stringify({ error, log })}`);
 }
 if (!ok) {

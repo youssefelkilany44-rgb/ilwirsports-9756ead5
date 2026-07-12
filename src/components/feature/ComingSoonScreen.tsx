@@ -3,7 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { Sparkles, Wrench, ArrowLeft } from "lucide-react";
 import type { FeatureFlag } from "@/lib/feature-flags";
 
-const COPY: Record<"coming_soon" | "maintenance", { eyebrow: string; defaultTitle: string; defaultMessage: string; Icon: typeof Sparkles }> = {
+const COPY: Record<
+  "coming_soon" | "maintenance",
+  { eyebrow: string; defaultTitle: string; defaultMessage: string; Icon: typeof Sparkles }
+> = {
   coming_soon: {
     eyebrow: "Coming Soon",
     defaultTitle: "Something special is on the way",
@@ -55,12 +58,8 @@ export function ComingSoonScreen({ flag }: { flag: FeatureFlag }) {
         <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.32em] text-mist/70">
           {c.eyebrow}
         </p>
-        <h1 className="font-display text-3xl font-bold leading-tight text-pearl">
-          {title}
-        </h1>
-        <p className="mx-auto mt-4 max-w-sm text-sm leading-relaxed text-mist">
-          {message}
-        </p>
+        <h1 className="font-display text-3xl font-bold leading-tight text-pearl">{title}</h1>
+        <p className="mx-auto mt-4 max-w-sm text-sm leading-relaxed text-mist">{message}</p>
 
         <div className="mt-10 flex items-center justify-center">
           <Link

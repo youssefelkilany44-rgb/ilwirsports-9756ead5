@@ -8,7 +8,8 @@ import { BackButton } from "@/components/navigation/BackButton";
 export const Route = createFileRoute("/settings/support/contact")({
   beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Contact Support — ILWIR" }] }),
-  component: ContactSupportPage });
+  component: ContactSupportPage,
+});
 
 function ContactSupportPage() {
   return (
@@ -18,12 +19,15 @@ function ContactSupportPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
+        }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <BackButton fallbackTo="/chats" />
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Help</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+            Help
+          </p>
           <h1 className="font-display text-2xl font-bold text-pearl">Contact support</h1>
         </div>
       </header>

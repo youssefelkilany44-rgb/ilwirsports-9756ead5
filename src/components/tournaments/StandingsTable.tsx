@@ -42,11 +42,28 @@ export function StandingsTable({
     if (!h || !a) continue;
     const hs = m.home_score ?? 0;
     const as = m.away_score ?? 0;
-    h.P++; a.P++; h.GF += hs; h.GA += as; a.GF += as; a.GA += hs;
-    if (hs > as) { h.W++; a.L++; h.Pts += 3; }
-    else if (hs < as) { a.W++; h.L++; a.Pts += 3; }
-    else { h.D++; a.D++; h.Pts++; a.Pts++; }
-    h.GD = h.GF - h.GA; a.GD = a.GF - a.GA;
+    h.P++;
+    a.P++;
+    h.GF += hs;
+    h.GA += as;
+    a.GF += as;
+    a.GA += hs;
+    if (hs > as) {
+      h.W++;
+      a.L++;
+      h.Pts += 3;
+    } else if (hs < as) {
+      a.W++;
+      h.L++;
+      a.Pts += 3;
+    } else {
+      h.D++;
+      a.D++;
+      h.Pts++;
+      a.Pts++;
+    }
+    h.GD = h.GF - h.GA;
+    a.GD = a.GF - a.GA;
   }
   const rows = [...map.values()].sort((a, b) => b.Pts - a.Pts || b.GD - a.GD || b.GF - a.GF);
   return (

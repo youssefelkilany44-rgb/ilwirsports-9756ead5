@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  ALL_DEEP_LINK_TYPES,
-  isInternalPath,
-  resolveDeepLink,
-} from "./deep-link";
+import { ALL_DEEP_LINK_TYPES, isInternalPath, resolveDeepLink } from "./deep-link";
 
 describe("resolveDeepLink", () => {
   it("resolves all id-bearing types", () => {

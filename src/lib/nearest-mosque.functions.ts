@@ -80,9 +80,7 @@ function haversineMeters(aLat: number, aLng: number, bLat: number, bLng: number)
   const dLng = toRad(bLng - aLng);
   const lat1 = toRad(aLat);
   const lat2 = toRad(bLat);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.sin(dLng / 2) ** 2 * Math.cos(lat1) * Math.cos(lat2);
+  const h = Math.sin(dLat / 2) ** 2 + Math.sin(dLng / 2) ** 2 * Math.cos(lat1) * Math.cos(lat2);
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
@@ -131,9 +129,7 @@ export const getNearestMosque = createServerFn({ method: "GET" })
     // De-duplicate concurrent identical lookups.
     const pending = inflight.get(key);
     if (pending) return pending;
-    const p = runLookup(data.lat, data.lng, radius, key, now).finally(() =>
-      inflight.delete(key),
-    );
+    const p = runLookup(data.lat, data.lng, radius, key, now).finally(() => inflight.delete(key));
     inflight.set(key, p);
     return p;
   });
@@ -147,35 +143,32 @@ async function runLookup(
 ): Promise<NearestMosqueResult> {
   const data = { lat, lng };
 
-
-    // 2. Persistent DB cache (shared across worker instances / restarts)
-    let admin:
-      | Awaited<
-          typeof import("@/integrations/supabase/client.server")
-        >["supabaseAdmin"]
-      | null = null;
-    try {
-      const mod = await import("@/integrations/supabase/client.server");
-      admin = mod.supabaseAdmin;
-      const { data: row } = await (admin as any)
-        .from("nearest_mosque_cache")
-        .select("payload, fetched_at, ttl_ms")
-        .eq("cache_key", key)
-        .maybeSingle();
-      if (row) {
-        const ageMs = now - new Date(row.fetched_at as string).getTime();
-        if (ageMs < Number(row.ttl_ms)) {
-          const value = row.payload as NearestMosqueResult;
-          cache.set(key, { at: now, ttl: Number(row.ttl_ms) - ageMs, value });
-          return { ...value, cache_source: "db", overpass_latency_ms: null };
-        }
+  // 2. Persistent DB cache (shared across worker instances / restarts)
+  let admin:
+    | Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"]
+    | null = null;
+  try {
+    const mod = await import("@/integrations/supabase/client.server");
+    admin = mod.supabaseAdmin;
+    const { data: row } = await (admin as any)
+      .from("nearest_mosque_cache")
+      .select("payload, fetched_at, ttl_ms")
+      .eq("cache_key", key)
+      .maybeSingle();
+    if (row) {
+      const ageMs = now - new Date(row.fetched_at as string).getTime();
+      if (ageMs < Number(row.ttl_ms)) {
+        const value = row.payload as NearestMosqueResult;
+        cache.set(key, { at: now, ttl: Number(row.ttl_ms) - ageMs, value });
+        return { ...value, cache_source: "db", overpass_latency_ms: null };
       }
-    } catch {
-      // DB unavailable — fall through to Overpass.
     }
+  } catch {
+    // DB unavailable — fall through to Overpass.
+  }
 
-    // 3. Overpass fetch
-    const query = `
+  // 3. Overpass fetch
+  const query = `
       [out:json][timeout:10];
       (
         node["amenity"="place_of_worship"]["religion"~"^(muslim|islam)$",i](around:${radius},${data.lat},${data.lng});
@@ -184,119 +177,123 @@ async function runLookup(
       out center tags 25;
     `.trim();
 
-    let json: { elements?: OverpassElement[] } | null = null;
-    const startedAt = Date.now();
-    let latencyMs = 0;
-    try {
-      json = await scheduleOverpass(async () => {
-        let lastErr: unknown = null;
-        for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-          const controller = new AbortController();
-          const t = setTimeout(() => controller.abort(), 8000);
-          try {
-            const res = await fetch("https://overpass-api.de/api/interpreter", {
-              method: "POST",
-              headers: {
-                "content-type": "application/x-www-form-urlencoded",
-                "user-agent": "ilwir-sports/1.0 (mosque lookup)",
-              },
-              body: `data=${encodeURIComponent(query)}`,
-              signal: controller.signal,
-            });
-            clearTimeout(t);
-            if (res.status === 429 || res.status === 504 || res.status === 503) {
-              throw new Error(`overpass ${res.status}`);
-            }
-            if (!res.ok) throw new Error(`overpass ${res.status}`);
-            return (await res.json()) as { elements?: OverpassElement[] };
-          } catch (err) {
-            clearTimeout(t);
-            lastErr = err;
-            if (attempt < MAX_RETRIES) {
-              const backoff = 800 * Math.pow(2, attempt) + Math.random() * 400;
-              await new Promise((r) => setTimeout(r, backoff));
-              continue;
-            }
+  let json: { elements?: OverpassElement[] } | null = null;
+  const startedAt = Date.now();
+  let latencyMs = 0;
+  try {
+    json = await scheduleOverpass(async () => {
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+        const controller = new AbortController();
+        const t = setTimeout(() => controller.abort(), 8000);
+        try {
+          const res = await fetch("https://overpass-api.de/api/interpreter", {
+            method: "POST",
+            headers: {
+              "content-type": "application/x-www-form-urlencoded",
+              "user-agent": "ilwir-sports/1.0 (mosque lookup)",
+            },
+            body: `data=${encodeURIComponent(query)}`,
+            signal: controller.signal,
+          });
+          clearTimeout(t);
+          if (res.status === 429 || res.status === 504 || res.status === 503) {
+            throw new Error(`overpass ${res.status}`);
+          }
+          if (!res.ok) throw new Error(`overpass ${res.status}`);
+          return (await res.json()) as { elements?: OverpassElement[] };
+        } catch (err) {
+          clearTimeout(t);
+          lastErr = err;
+          if (attempt < MAX_RETRIES) {
+            const backoff = 800 * Math.pow(2, attempt) + Math.random() * 400;
+            await new Promise((r) => setTimeout(r, backoff));
+            continue;
           }
         }
-        throw lastErr ?? new Error("overpass failed");
-      });
-      latencyMs = Date.now() - startedAt;
-    } catch {
-
-      latencyMs = Date.now() - startedAt;
-      const miss: NearestMosqueMiss = {
-        found: false,
-        reason: "unavailable",
-        cache_source: "overpass",
-        overpass_latency_ms: latencyMs,
-      };
-      cache.set(key, { at: now, ttl: MISS_TTL_MS, value: miss });
-      // Best-effort persist the miss so the next server also sees it.
-      if (admin) {
-        await (admin as any)
-          .from("nearest_mosque_cache")
-          .upsert(
-            {
-              cache_key: key,
-              found: false,
-              payload: miss,
-              fetched_at: new Date(now).toISOString(),
-              ttl_ms: MISS_TTL_MS,
-            },
-            { onConflict: "cache_key" },
-          )
-          .then(() => undefined, () => undefined);
       }
-      return miss;
-    }
-
-    const elements = json?.elements ?? [];
-    let best: NearestMosqueHit | null = null;
-    for (const el of elements) {
-      const lat = el.lat ?? el.center?.lat;
-      const lng = el.lon ?? el.center?.lon;
-      const name = el.tags?.name?.trim();
-      if (typeof lat !== "number" || typeof lng !== "number" || !name) continue;
-      const distance = haversineMeters(data.lat, data.lng, lat, lng);
-      if (!best || distance < best.distance_m) {
-        best = {
-          found: true,
-          name,
-          distance_m: Math.round(distance),
-          lat,
-          lng,
-          address: buildAddress(el.tags),
-          osm_url: `https://www.openstreetmap.org/${el.type}/${el.id}`,
-        };
-      }
-    }
-
-    const base: NearestMosqueResult =
-      best ?? { found: false, reason: "no_results" };
-    const value: NearestMosqueResult = {
-      ...base,
+      throw lastErr ?? new Error("overpass failed");
+    });
+    latencyMs = Date.now() - startedAt;
+  } catch {
+    latencyMs = Date.now() - startedAt;
+    const miss: NearestMosqueMiss = {
+      found: false,
+      reason: "unavailable",
       cache_source: "overpass",
       overpass_latency_ms: latencyMs,
     };
-    const ttl = value.found ? HIT_TTL_MS : MISS_TTL_MS;
-    cache.set(key, { at: now, ttl, value });
+    cache.set(key, { at: now, ttl: MISS_TTL_MS, value: miss });
+    // Best-effort persist the miss so the next server also sees it.
     if (admin) {
       await (admin as any)
         .from("nearest_mosque_cache")
         .upsert(
           {
             cache_key: key,
-            found: value.found,
-            payload: value,
+            found: false,
+            payload: miss,
             fetched_at: new Date(now).toISOString(),
-            ttl_ms: ttl,
+            ttl_ms: MISS_TTL_MS,
           },
           { onConflict: "cache_key" },
         )
-        .then(() => undefined, () => undefined);
+        .then(
+          () => undefined,
+          () => undefined,
+        );
     }
-    return value;
+    return miss;
+  }
+
+  const elements = json?.elements ?? [];
+  let best: NearestMosqueHit | null = null;
+  for (const el of elements) {
+    const lat = el.lat ?? el.center?.lat;
+    const lng = el.lon ?? el.center?.lon;
+    const name = el.tags?.name?.trim();
+    if (typeof lat !== "number" || typeof lng !== "number" || !name) continue;
+    const distance = haversineMeters(data.lat, data.lng, lat, lng);
+    if (!best || distance < best.distance_m) {
+      best = {
+        found: true,
+        name,
+        distance_m: Math.round(distance),
+        lat,
+        lng,
+        address: buildAddress(el.tags),
+        osm_url: `https://www.openstreetmap.org/${el.type}/${el.id}`,
+      };
+    }
+  }
+
+  const base: NearestMosqueResult = best ?? { found: false, reason: "no_results" };
+  const value: NearestMosqueResult = {
+    ...base,
+    cache_source: "overpass",
+    overpass_latency_ms: latencyMs,
+  };
+  const ttl = value.found ? HIT_TTL_MS : MISS_TTL_MS;
+  cache.set(key, { at: now, ttl, value });
+  if (admin) {
+    await (admin as any)
+      .from("nearest_mosque_cache")
+      .upsert(
+        {
+          cache_key: key,
+          found: value.found,
+          payload: value,
+          fetched_at: new Date(now).toISOString(),
+          ttl_ms: ttl,
+        },
+        { onConflict: "cache_key" },
+      )
+      .then(
+        () => undefined,
+        () => undefined,
+      );
+  }
+  return value;
 }
 
 // ─── listNearbyMosques ────────────────────────────────────────────────────
@@ -319,10 +316,7 @@ export type NearbyMosquesResult = {
   overpass_latency_ms: number | null;
 };
 
-const listCache = new Map<
-  string,
-  { at: number; ttl: number; value: NearbyMosquesResult }
->();
+const listCache = new Map<string, { at: number; ttl: number; value: NearbyMosquesResult }>();
 const listInflight = new Map<string, Promise<NearbyMosquesResult>>();
 
 export const listNearbyMosques = createServerFn({ method: "GET" })
@@ -364,9 +358,7 @@ async function runList(
   now: number,
 ): Promise<NearbyMosquesResult> {
   let admin:
-    | Awaited<
-        typeof import("@/integrations/supabase/client.server")
-      >["supabaseAdmin"]
+    | Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"]
     | null = null;
   try {
     const mod = await import("@/integrations/supabase/client.server");
@@ -461,7 +453,10 @@ async function runList(
           },
           { onConflict: "cache_key" },
         )
-        .then(() => undefined, () => undefined);
+        .then(
+          () => undefined,
+          () => undefined,
+        );
     }
     return miss;
   }
@@ -506,10 +501,10 @@ async function runList(
         },
         { onConflict: "cache_key" },
       )
-      .then(() => undefined, () => undefined);
+      .then(
+        () => undefined,
+        () => undefined,
+      );
   }
   return value;
 }
-
-
-

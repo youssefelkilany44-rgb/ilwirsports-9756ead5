@@ -18,9 +18,7 @@ export type MembershipRowData = {
 
 function fmt(cents?: number, currency?: string) {
   if (cents == null || !currency) return "";
-  return new Intl.NumberFormat("en-MY", { style: "currency", currency }).format(
-    cents / 100,
-  );
+  return new Intl.NumberFormat("en-MY", { style: "currency", currency }).format(cents / 100);
 }
 
 export function MembershipRow({
@@ -45,8 +43,7 @@ export function MembershipRow({
         <div className="flex-1">
           <p className="text-sm text-pearl">{m.profile?.display_name ?? "Player"}</p>
           <p className="text-[11px] text-mist">
-            {m.plan?.name ?? "—"} ·{" "}
-            {m.plan ? fmt(m.plan.fee_cents, m.plan.currency) : ""}
+            {m.plan?.name ?? "—"} · {m.plan ? fmt(m.plan.fee_cents, m.plan.currency) : ""}
           </p>
           {m.payment_ref && (
             <p className="text-[10px] uppercase tracking-[0.18em] text-mist">

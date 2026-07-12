@@ -1,15 +1,9 @@
 import type { ReactNode } from "react";
 import { useFeatureFlag, type FeatureKey } from "@/lib/feature-flags";
-import { LockedExperience } from "./LockedExperience";
+import { FeatureUnavailableExperience } from "./FeatureUnavailableExperience";
 
-export function FeatureGate({
-  feature,
-  children,
-}: {
-  feature: FeatureKey;
-  children: ReactNode;
-}) {
+export function FeatureGate({ feature, children }: { feature: FeatureKey; children: ReactNode }) {
   const flag = useFeatureFlag(feature);
-  if (!flag.enabled) return <LockedExperience flag={flag} />;
+  if (!flag.enabled) return <FeatureUnavailableExperience flag={flag} />;
   return <>{children}</>;
 }

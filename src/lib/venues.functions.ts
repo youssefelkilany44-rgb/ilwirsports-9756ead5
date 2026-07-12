@@ -8,7 +8,10 @@ const SearchInput = z.object({
   q: z.string().max(120).optional().default(""),
   lat: z.number().nullish(),
   lng: z.number().nullish(),
-  country: z.string().regex(/^[A-Z]{2}$/).nullish(),
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .nullish(),
   city: z.string().max(80).nullish(),
   limit: z.number().int().min(1).max(80).optional().default(40),
 });
@@ -166,7 +169,15 @@ export const searchVenuesFn = createServerFn({ method: "POST" })
     // Enrich with venue_signals (rollup table; refreshed by pg_cron hourly).
     // Used as a soft re-rank: featured first, then trending_score desc, then
     // the existing rank. Failures are non-fatal — discovery still returns rows.
-    let signalsById: Record<string, { trending_score: number; popular_score: number; favorites_count: number; sessions_count: number }> = {};
+    const signalsById: Record<
+      string,
+      {
+        trending_score: number;
+        popular_score: number;
+        favorites_count: number;
+        sessions_count: number;
+      }
+    > = {};
     try {
       if (top.length > 0) {
         const ids = top.map((v) => v.id);
@@ -262,7 +273,10 @@ const WebSearchInput = z.object({
   q: z.string().min(1).max(120),
   lat: z.number().nullish(),
   lng: z.number().nullish(),
-  country: z.string().regex(/^[A-Z]{2}$/).nullish(),
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .nullish(),
   city: z.string().max(80).nullish(),
   limit: z.number().int().min(1).max(12).optional().default(8),
 });
@@ -329,7 +343,9 @@ async function searchPhoton(args: {
           p.city ||
           p.country ||
           "Unnamed place";
-        const addressParts = [p.street, p.housenumber, p.district, p.suburb].filter(Boolean).join(" ");
+        const addressParts = [p.street, p.housenumber, p.district, p.suburb]
+          .filter(Boolean)
+          .join(" ");
         return {
           place_id: `photon:${p.osm_type ?? "x"}:${p.osm_id ?? `${lat},${lng}`}`,
           name: String(name).slice(0, 120),
@@ -473,8 +489,7 @@ export const searchWebVenuesFn = createServerFn({ method: "POST" })
     } else if (typeof data.lat === "number") {
       merged.sort(
         (a, b) =>
-          (a.distance_km ?? Number.POSITIVE_INFINITY) -
-          (b.distance_km ?? Number.POSITIVE_INFINITY),
+          (a.distance_km ?? Number.POSITIVE_INFINITY) - (b.distance_km ?? Number.POSITIVE_INFINITY),
       );
     }
 
@@ -486,7 +501,10 @@ export const searchWebVenuesFn = createServerFn({ method: "POST" })
 const AiSuggestInput = z.object({
   q: z.string().min(1).max(120),
   sportLabel: z.string().max(60).nullish(),
-  country: z.string().regex(/^[A-Z]{2}$/).nullish(),
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .nullish(),
   city: z.string().max(80).nullish(),
 });
 
@@ -565,7 +583,10 @@ const GeocodeInput = z.object({
   q: z.string().min(1).max(160),
   lat: z.number().nullish(),
   lng: z.number().nullish(),
-  country: z.string().regex(/^[A-Z]{2}$/).nullish(),
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .nullish(),
 });
 
 export const geocodeQueryFn = createServerFn({ method: "POST" })
@@ -619,11 +640,18 @@ export const reverseGeocodeFn = createServerFn({ method: "POST" })
       const res = await fetch(url.toString(), {
         headers: { "User-Agent": "ILWIR/1.0 (https://ilwir.app)", "Accept-Language": "en" },
       });
-      if (!res.ok) return { result: { address: null, city: null, state: null, country: null, area: null } };
+      if (!res.ok)
+        return { result: { address: null, city: null, state: null, country: null, area: null } };
       const json: any = await res.json();
       const a = json?.address ?? {};
       const area =
-        a.neighbourhood || a.suburb || a.quarter || a.hamlet || a.city_district || a.district || null;
+        a.neighbourhood ||
+        a.suburb ||
+        a.quarter ||
+        a.hamlet ||
+        a.city_district ||
+        a.district ||
+        null;
       return {
         result: {
           address: json?.display_name ?? null,
@@ -730,7 +758,11 @@ const AddInput = z.object({
   maps_link: z.string().url().max(500).optional().nullable(),
   city: z.string().max(80).optional().nullable(),
   state: z.string().max(80).optional().nullable(),
-  country: z.string().regex(/^[A-Z]{2}$/).optional().nullable(),
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .optional()
+    .nullable(),
   sportId: z.string().uuid(),
   is_private: z.boolean().optional().default(false),
   photo_url: z.string().url().max(500).optional().nullable(),
@@ -872,7 +904,6 @@ export const updateHostVenueFn = createServerFn({ method: "POST" })
     return { venue: mapVenue(updated as RawVenue) };
   });
 
-
 /* ───── Admin: toggle Featured / Verified flags (Phase 4) ───── */
 
 const AdminFlagInput = z.object({
@@ -890,14 +921,11 @@ export const setVenueAdminFlagsFn = createServerFn({ method: "POST" })
     // Single atomic RPC: admin re-check + row lock + venue update + audit
     // insert all commit or roll back together inside one DB transaction.
     // Actor is resolved server-side from auth.uid() — never trusted from input.
-    const { data: result, error } = await supabase.rpc(
-      "update_venue_admin_flags_with_audit",
-      {
-        p_venue_id: data.venueId,
-        p_featured: typeof data.featured === "boolean" ? data.featured : null,
-        p_verified: typeof data.verified === "boolean" ? data.verified : null,
-      },
-    );
+    const { data: result, error } = await supabase.rpc("update_venue_admin_flags_with_audit", {
+      p_venue_id: data.venueId,
+      p_featured: typeof data.featured === "boolean" ? data.featured : null,
+      p_verified: typeof data.verified === "boolean" ? data.verified : null,
+    });
 
     if (error) {
       console.error("[setVenueAdminFlagsFn] rpc", error);
@@ -923,8 +951,6 @@ export const setVenueAdminFlagsFn = createServerFn({ method: "POST" })
       after: r.after ?? r.before ?? { featured: false, verified: false },
     };
   });
-
-
 
 /* ───── Admin: list venues with signals + flags (Phase 4 UI) ───── */
 
@@ -975,17 +1001,18 @@ export const listAdminVenuesFn = createServerFn({ method: "POST" })
     }
 
     const ids = (rows ?? []).map((r: any) => r.id);
-    let signals: Record<string, any> = {};
+    const signals: Record<string, any> = {};
     if (ids.length) {
       const { data: sig } = await supabase
         .from("venue_signals")
-        .select("venue_id,trending_score,popular_score,favorites_count,sessions_count,sessions_30d,updated_at")
+        .select(
+          "venue_id,trending_score,popular_score,favorites_count,sessions_count,sessions_30d,updated_at",
+        )
         .in("venue_id", ids);
       for (const r of (sig ?? []) as any[]) signals[r.venue_id] = r;
     }
     return { venues: rows ?? [], signals };
   });
-
 
 /* ───── Admin: trigger venue_signals refresh on demand ───── */
 
@@ -1008,7 +1035,6 @@ export const refreshVenueSignalsFn = createServerFn({ method: "POST" })
       .maybeSingle();
     return { rowsUpserted: data ?? 0, lastRun };
   });
-
 
 /* ───── Admin: list venue_signals_runs history ───── */
 
@@ -1036,7 +1062,6 @@ export const listVenueSignalsRunsFn = createServerFn({ method: "POST" })
     }
     return { runs: rows ?? [] };
   });
-
 
 /* ───── Admin: preview rerank (no writes) for a filter scope ───── */
 
@@ -1137,7 +1162,6 @@ export const previewVenueRerankFn = createServerFn({ method: "POST" })
     };
   });
 
-
 /* ───── Admin: list notification delivery log (email/webhook alerts) ───── */
 
 const AlertsListInput = z.object({
@@ -1153,7 +1177,9 @@ export const listVenueSignalsAlertsFn = createServerFn({ method: "POST" })
     await assertAdmin(supabase, userId);
     const { data: rows, error } = await supabase
       .from("admin_email_alerts")
-      .select("id,alert_type,severity,message,failure_count,window_minutes,sample,acknowledged_at,acknowledged_by,created_at")
+      .select(
+        "id,alert_type,severity,message,failure_count,window_minutes,sample,acknowledged_at,acknowledged_by,created_at",
+      )
       .eq("alert_type", data.alertType)
       .order("created_at", { ascending: false })
       .limit(data.limit);
@@ -1163,7 +1189,6 @@ export const listVenueSignalsAlertsFn = createServerFn({ method: "POST" })
     }
     return { alerts: rows ?? [] };
   });
-
 
 /* ───── Admin: global venue coverage audit ─────
  *
@@ -1175,7 +1200,10 @@ export const listVenueSignalsAlertsFn = createServerFn({ method: "POST" })
  */
 
 const CoverageInput = z.object({
-  country: z.string().regex(/^[A-Z]{2}$/i).nullish(),
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/i)
+    .nullish(),
   ecosystem: z.string().max(64).nullish(),
   sportSlug: z.string().max(64).nullish(),
 });
@@ -1224,14 +1252,22 @@ export const getVenueCoverageAuditFn = createServerFn({ method: "POST" })
 
     if (data.sportSlug) {
       const { data: sportRow } = await supabase
-        .from("sports").select("id").eq("slug", data.sportSlug).maybeSingle();
+        .from("sports")
+        .select("id")
+        .eq("slug", data.sportSlug)
+        .maybeSingle();
       const sportId = (sportRow as any)?.id;
       if (sportId) {
         const { data: vs } = await supabase
-          .from("venue_sports").select("venue_id").eq("sport_id", sportId).limit(10_000);
+          .from("venue_sports")
+          .select("venue_id")
+          .eq("sport_id", sportId)
+          .limit(10_000);
         const ids = (vs ?? []).map((r: any) => r.venue_id);
         if (!ids.length) {
-          q = supabase.from("venues").select("id,ecosystem,country,state,city")
+          q = supabase
+            .from("venues")
+            .select("id,ecosystem,country,state,city")
             .eq("id", "00000000-0000-0000-0000-000000000000");
         } else {
           q = q.in("id", ids);
@@ -1267,7 +1303,9 @@ export const getVenueCoverageAuditFn = createServerFn({ method: "POST" })
     );
 
     const { data: targets } = await supabase
-      .from("country_sports").select("country,name,default_city").limit(500);
+      .from("country_sports")
+      .select("country,name,default_city")
+      .limit(500);
 
     const targetCountries = new Map<string, { name: string | null }>();
     for (const r of (targets ?? []) as any[]) {
@@ -1323,7 +1361,9 @@ export type CoverageReportRow = {
 };
 
 export const listCoverageReportsFn = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ limit: z.number().int().min(1).max(200).default(50) }).parse(d ?? {}))
+  .inputValidator((d: unknown) =>
+    z.object({ limit: z.number().int().min(1).max(200).default(50) }).parse(d ?? {}),
+  )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }): Promise<{ reports: CoverageReportRow[] }> => {
     const { supabase, userId } = context as any;
@@ -1356,10 +1396,12 @@ export type SeedingRunRow = {
 
 export const listSeedingRunsFn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({
-      status: z.enum(["all", "queued", "running", "completed", "failed"]).default("all"),
-      limit: z.number().int().min(1).max(200).default(100),
-    }).parse(d ?? {}),
+    z
+      .object({
+        status: z.enum(["all", "queued", "running", "completed", "failed"]).default("all"),
+        limit: z.number().int().min(1).max(200).default(100),
+      })
+      .parse(d ?? {}),
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }): Promise<{ runs: SeedingRunRow[] }> => {
@@ -1367,7 +1409,9 @@ export const listSeedingRunsFn = createServerFn({ method: "POST" })
     await assertAdmin(supabase, userId);
     let q = supabase
       .from("venue_seeding_runs" as any)
-      .select("id,ecosystem,country,sport_slug,status,queued_at,started_at,finished_at,venues_added,error,report_id")
+      .select(
+        "id,ecosystem,country,sport_slug,status,queued_at,started_at,finished_at,venues_added,error,report_id",
+      )
       .order("queued_at", { ascending: false })
       .limit(data.limit);
     if (data.status !== "all") q = q.eq("status", data.status);
@@ -1378,7 +1422,6 @@ export const listSeedingRunsFn = createServerFn({ method: "POST" })
     }
     return { runs: (rows ?? []) as any };
   });
-
 
 /* ───── Public: Venue profile by slug (badge + social + upcoming sessions) ───── */
 
@@ -1486,6 +1529,3 @@ export const getVenueProfileBySlugFn = createServerFn({ method: "POST" })
 
     return { venue, signals, upcoming, past_count: Number(pastCount ?? 0) };
   });
-
-
-

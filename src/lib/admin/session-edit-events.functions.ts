@@ -20,11 +20,7 @@ const MATERIAL_FIELDS = [
   "status", // cancellation
 ];
 
-const TEMPLATES = [
-  "session-rescheduled",
-  "venue-update",
-  "session-cancelled",
-];
+const TEMPLATES = ["session-rescheduled", "venue-update", "session-cancelled"];
 
 export type SessionEditEvent = {
   session_id: string;
@@ -76,12 +72,15 @@ export const listSessionEditEvents = createServerFn({ method: "POST" })
         .object({
           since_iso: z.string().datetime().optional(),
           until_iso: z.string().datetime().optional(),
-          since_hours: z.number().int().min(1).max(24 * 90).optional(),
+          since_hours: z
+            .number()
+            .int()
+            .min(1)
+            .max(24 * 90)
+            .optional(),
           session_id: z.string().uuid().optional(),
           event_type: z.enum(["reschedule", "venue", "cancel"]).optional(),
-          template: z
-            .enum(["session-rescheduled", "venue-update", "session-cancelled"])
-            .optional(),
+          template: z.enum(["session-rescheduled", "venue-update", "session-cancelled"]).optional(),
           player: z.string().max(255).optional(),
           page: z.number().int().min(1).max(1000).optional(),
           page_size: z.number().int().min(1).max(200).optional(),
@@ -90,9 +89,7 @@ export const listSessionEditEvents = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
-    const { supabaseAdmin } = await import(
-      "@/integrations/supabase/client.server"
-    );
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: role } = await supabaseAdmin
       .from("user_roles")
       .select("role")
@@ -135,9 +132,7 @@ export const listSessionEditEvents = createServerFn({ method: "POST" })
     const { data: events, error: evErr } = await evQ;
     if (evErr) throw new Error(evErr.message);
 
-    const sessionIds = Array.from(
-      new Set((events ?? []).map((e: any) => e.session_id as string)),
-    );
+    const sessionIds = Array.from(new Set((events ?? []).map((e: any) => e.session_id as string)));
     const titleBySession = new Map<string, string | null>();
     if (sessionIds.length > 0) {
       const { data: sess } = await supabaseAdmin
@@ -215,9 +210,7 @@ export const listSessionEditEvents = createServerFn({ method: "POST" })
     // If a player/template filter was applied, drop events that no longer
     // have any matching dispatch rows (event exists but not for this player).
     const filtered =
-      data.player || data.template
-        ? result.filter((r) => r.dispatches.length > 0)
-        : result;
+      data.player || data.template ? result.filter((r) => r.dispatches.length > 0) : result;
 
     return {
       events: filtered,
@@ -228,4 +221,3 @@ export const listSessionEditEvents = createServerFn({ method: "POST" })
       total: total ?? 0,
     };
   });
-

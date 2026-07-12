@@ -35,7 +35,9 @@ function fmtTs(ts: number) {
 
 export function ManageSessionDebugDrawer({ sessionId }: { sessionId: string }) {
   const [open, setOpen] = useState(false);
-  const [entries, setEntries] = useState<ManageSessionLogEntry[]>(() => getManageSessionLog(sessionId));
+  const [entries, setEntries] = useState<ManageSessionLogEntry[]>(() =>
+    getManageSessionLog(sessionId),
+  );
 
   useEffect(() => {
     setEntries(getManageSessionLog(sessionId));
@@ -71,7 +73,8 @@ export function ManageSessionDebugDrawer({ sessionId }: { sessionId: string }) {
             <div className="min-w-0">
               <p className="font-display text-sm font-bold text-pearl">Manage-session debug</p>
               <p className="truncate text-[11px] text-mist">
-                Session <code className="font-mono">{sessionId.slice(0, 8)}…</code> · {entries.length} events
+                Session <code className="font-mono">{sessionId.slice(0, 8)}…</code> ·{" "}
+                {entries.length} events
               </p>
             </div>
             <div className="flex items-center gap-1">
@@ -103,9 +106,14 @@ export function ManageSessionDebugDrawer({ sessionId }: { sessionId: string }) {
             ) : (
               <ol className="space-y-2">
                 {entries.map((e) => (
-                  <li key={e.id} className="rounded-xl border border-white/10 bg-card/40 p-2 text-[11px]">
+                  <li
+                    key={e.id}
+                    className="rounded-xl border border-white/10 bg-card/40 p-2 text-[11px]"
+                  >
                     <div className="flex items-center gap-2">
-                      <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${KIND_TONE[e.kind] ?? "border-white/15 text-mist"}`}>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${KIND_TONE[e.kind] ?? "border-white/15 text-mist"}`}
+                      >
                         {e.kind}
                       </span>
                       <span className="font-mono text-[10px] text-mist">{fmtTs(e.ts)}</span>

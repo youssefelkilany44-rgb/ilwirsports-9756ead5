@@ -69,10 +69,7 @@ describe("useOnceAction — race with React state-based busy guard", () => {
 describe("session info — handlers are wrapped with tap-lock", () => {
   it("wires join/leave/share through useOnceAction", async () => {
     const { readFileSync } = await import("node:fs");
-    const src = readFileSync(
-      "src/routes/sessions_.$sessionId.info.tsx",
-      "utf8",
-    );
+    const src = readFileSync("src/routes/sessions_.$sessionId.info.tsx", "utf8");
     expect(src).toMatch(/useOnceAction\(handleJoin/);
     expect(src).toMatch(/useOnceAction\(handleLeave/);
     expect(src).toMatch(/useOnceAction\(handleShare/);

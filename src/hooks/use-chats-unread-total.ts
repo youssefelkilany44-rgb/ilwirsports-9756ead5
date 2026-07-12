@@ -48,7 +48,8 @@ async function computeTotal(uid: string): Promise<number> {
           .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle();
-        const cutoff = mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
+        const cutoff =
+          mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
         const { count } = await supabase
           .from("dm_messages")
           .select("id", { count: "exact", head: true })
@@ -69,7 +70,9 @@ async function computeTotal(uid: string): Promise<number> {
   const INACTIVE_STATUS = ["cancelled", "completed"];
   const INACTIVE_CHAT = ["locked", "ended", "cancelled"];
   const GRACE_MS = 30 * 60 * 1000;
-  const isActive = (row: { status?: any; chat_status?: any; end_at?: any; start_at?: any } | null | undefined) => {
+  const isActive = (
+    row: { status?: any; chat_status?: any; end_at?: any; start_at?: any } | null | undefined,
+  ) => {
     if (!row) return false;
     if (INACTIVE_STATUS.includes((row.status ?? "") as string)) return false;
     if (INACTIVE_CHAT.includes((row.chat_status ?? "") as string)) return false;
@@ -96,9 +99,7 @@ async function computeTotal(uid: string): Promise<number> {
   ]);
   const sessionIds = Array.from(
     new Set<string>([
-      ...((hosted.data ?? [])
-        .filter((r: any) => isActive(r))
-        .map((r: any) => r.id) as string[]),
+      ...((hosted.data ?? []).filter((r: any) => isActive(r)).map((r: any) => r.id) as string[]),
       ...((joined.data ?? [])
         .filter((r: any) => isActive(r.sessions))
         .map((r: any) => r.session_id) as string[]),
@@ -125,7 +126,8 @@ async function computeTotal(uid: string): Promise<number> {
           .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle();
-        const cutoff = mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
+        const cutoff =
+          mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
         const { count } = await supabase
           .from("session_chat_messages")
           .select("id", { count: "exact", head: true })
@@ -171,56 +173,59 @@ export function useChatsUnreadTotal(): number {
     };
     void refresh();
 
-    const cleanup = createSafeChannel(
-      `chat-unread:${uid}`,
-      (ch) =>
-        ch
-          .on(
-            "postgres_changes",
-            { event: "INSERT", schema: "public", table: "dm_messages" },
-            (p: any) => {
-              if (p?.new?.sender_id && p.new.sender_id !== uid) void refresh();
-            },
-          )
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` },
-            () => void refresh(),
-          )
-          .on(
-            "postgres_changes",
-            { event: "INSERT", schema: "public", table: "session_chat_messages" },
-            (p: any) => {
-              if (p?.new?.user_id && p.new.user_id !== uid) void refresh();
-            },
-          )
-          .on(
-            // Host soft-deletes a message (UPDATE sets deleted_at) — recompute
-            // so the badge ticks down live without a cold refetch.
-            "postgres_changes",
-            { event: "UPDATE", schema: "public", table: "session_chat_messages" },
-            () => void refresh(),
-          )
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "public", table: "session_chat_reads", filter: `user_id=eq.${uid}` },
-            () => void refresh(),
-          )
-          .on(
-            // Lock / unlock / end / cancel changes which sessions count toward
-            // the badge under classifyLifecycle — refresh on any sessions row
-            // update so the badge stays accurate without a refresh.
-            "postgres_changes",
-            { event: "UPDATE", schema: "public", table: "sessions" },
-            () => void refresh(),
-          )
-          .on(
-            // Incoming friend request created / accepted / declined — keep
-            // the chats badge live without a refresh.
-            "postgres_changes",
-            { event: "*", schema: "public", table: "friendships", filter: `addressee_id=eq.${uid}` },
-            () => void refresh(),
-          ),
+    const cleanup = createSafeChannel(`chat-unread:${uid}`, (ch) =>
+      ch
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "dm_messages" },
+          (p: any) => {
+            if (p?.new?.sender_id && p.new.sender_id !== uid) void refresh();
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` },
+          () => void refresh(),
+        )
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "session_chat_messages" },
+          (p: any) => {
+            if (p?.new?.user_id && p.new.user_id !== uid) void refresh();
+          },
+        )
+        .on(
+          // Host soft-deletes a message (UPDATE sets deleted_at) — recompute
+          // so the badge ticks down live without a cold refetch.
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "session_chat_messages" },
+          () => void refresh(),
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "session_chat_reads",
+            filter: `user_id=eq.${uid}`,
+          },
+          () => void refresh(),
+        )
+        .on(
+          // Lock / unlock / end / cancel changes which sessions count toward
+          // the badge under classifyLifecycle — refresh on any sessions row
+          // update so the badge stays accurate without a refresh.
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "sessions" },
+          () => void refresh(),
+        )
+        .on(
+          // Incoming friend request created / accepted / declined — keep
+          // the chats badge live without a refresh.
+          "postgres_changes",
+          { event: "*", schema: "public", table: "friendships", filter: `addressee_id=eq.${uid}` },
+          () => void refresh(),
+        ),
     );
 
     return () => {

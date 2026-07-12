@@ -59,23 +59,25 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
         const transcript: string = body.concatenated_transcript ?? body.transcript ?? "";
         const analysis = body.analysis ?? body.extracted ?? {};
         let answer: "yes" | "no" | "late" | null = null;
-        const rawAnswer = String(analysis.answer ?? "").toLowerCase().trim();
+        const rawAnswer = String(analysis.answer ?? "")
+          .toLowerCase()
+          .trim();
         if (rawAnswer === "yes" || rawAnswer === "no" || rawAnswer === "late") answer = rawAnswer;
-        else if (/\b(yes|coming|on my way|insha|in shaa|i'?m in)\b/i.test(transcript)) answer = "yes";
+        else if (/\b(yes|coming|on my way|insha|in shaa|i'?m in)\b/i.test(transcript))
+          answer = "yes";
         else if (/\b(no|can'?t|cannot|not coming|out)\b/i.test(transcript)) answer = "no";
         else if (/\b(late|running late|delayed)\b/i.test(transcript)) answer = "late";
 
         const summary: string | null =
-          analysis.summary ??
-          (transcript ? String(transcript).slice(0, 200) : null) ??
-          null;
+          analysis.summary ?? (transcript ? String(transcript).slice(0, 200) : null) ?? null;
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
         // Determine outcome bucket
         let nextStatus: "answered" | "voicemail" | "no_answer" | "failed" = "no_answer";
         if (answer) nextStatus = "answered";
-        else if (typeof answeredBy === "string" && /voicemail|machine/i.test(answeredBy)) nextStatus = "voicemail";
+        else if (typeof answeredBy === "string" && /voicemail|machine/i.test(answeredBy))
+          nextStatus = "voicemail";
         else if (completed && transcript) nextStatus = "answered";
         else if (body.error || body.status === "failed") nextStatus = "failed";
 
@@ -206,7 +208,6 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
         }
 
         return Response.json({ ok: true, status: nextStatus, answer });
-
       },
     },
   },

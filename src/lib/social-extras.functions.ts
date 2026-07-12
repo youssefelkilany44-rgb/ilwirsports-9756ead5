@@ -140,10 +140,7 @@ export const suggestPeopleYouMightKnow = createServerFn({ method: "GET" })
         .in("status", ["joined", "attended"]);
       for (const m of co ?? []) {
         if (exclude.has(m.user_id)) continue;
-        sessionsTogetherCount.set(
-          m.user_id,
-          (sessionsTogetherCount.get(m.user_id) ?? 0) + 1,
-        );
+        sessionsTogetherCount.set(m.user_id, (sessionsTogetherCount.get(m.user_id) ?? 0) + 1);
       }
     }
 
@@ -171,14 +168,9 @@ export const suggestPeopleYouMightKnow = createServerFn({ method: "GET" })
         .from("profiles")
         .select("id, display_name, username, avatar_url, display_tier")
         .in("id", ids),
-      supabase
-        .from("user_presence")
-        .select("user_id, last_seen_at")
-        .in("user_id", ids),
+      supabase.from("user_presence").select("user_id, last_seen_at").in("user_id", ids),
     ]);
-    const pmap = new Map<string, any>(
-      (profilesRes.data ?? []).map((p: any) => [p.id, p]),
-    );
+    const pmap = new Map<string, any>((profilesRes.data ?? []).map((p: any) => [p.id, p]));
     const presence = new Map<string, string>(
       (presenceRes.data ?? []).map((p: any) => [p.user_id, p.last_seen_at]),
     );
@@ -240,7 +232,10 @@ export type ActivityItem = {
 export const getFriendActivity = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({ limit: z.number().int().min(1).max(30).optional() }).optional().parse(d ?? {}),
+    z
+      .object({ limit: z.number().int().min(1).max(30).optional() })
+      .optional()
+      .parse(d ?? {}),
   )
   .handler(async ({ data, context }): Promise<ActivityItem[]> => {
     const { supabase, userId } = context as any;
@@ -272,9 +267,7 @@ export const getFriendActivity = createServerFn({ method: "GET" })
         .from("friendships")
         .select("id, requester_id, addressee_id, updated_at")
         .eq("status", "accepted")
-        .or(
-          `requester_id.in.(${friendIds.join(",")}),addressee_id.in.(${friendIds.join(",")})`,
-        )
+        .or(`requester_id.in.(${friendIds.join(",")}),addressee_id.in.(${friendIds.join(",")})`)
         .gte("updated_at", since)
         .order("updated_at", { ascending: false })
         .limit(limit * 2),
@@ -282,23 +275,16 @@ export const getFriendActivity = createServerFn({ method: "GET" })
         .from("profiles")
         .select("id, display_name, username, avatar_url, display_tier")
         .in("id", friendIds),
-      supabase
-        .from("user_presence")
-        .select("user_id, last_seen_at")
-        .in("user_id", friendIds),
+      supabase.from("user_presence").select("user_id, last_seen_at").in("user_id", friendIds),
     ]);
 
-    const profileMap = new Map<string, any>(
-      (profilesRes.data ?? []).map((p: any) => [p.id, p]),
-    );
+    const profileMap = new Map<string, any>((profilesRes.data ?? []).map((p: any) => [p.id, p]));
     const presenceMap = new Map<string, string>(
       (presenceRes.data ?? []).map((p: any) => [p.user_id, p.last_seen_at]),
     );
 
     // Sessions lookup
-    const sessionIds = Array.from(
-      new Set((joinsRes.data ?? []).map((r: any) => r.session_id)),
-    );
+    const sessionIds = Array.from(new Set((joinsRes.data ?? []).map((r: any) => r.session_id)));
     let sessionMap = new Map<string, any>();
     if (sessionIds.length) {
       const { data: sess } = await supabase
@@ -388,9 +374,7 @@ export const getFriendActivity = createServerFn({ method: "GET" })
 
 export const getPresenceBatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z.object({ userIds: z.array(z.string().uuid()).min(1).max(80) }).parse(d),
-  )
+  .inputValidator((d) => z.object({ userIds: z.array(z.string().uuid()).min(1).max(80) }).parse(d))
   .handler(async ({ data, context }): Promise<Record<string, string | null>> => {
     const { supabase } = context as any;
     const { data: rows } = await supabase

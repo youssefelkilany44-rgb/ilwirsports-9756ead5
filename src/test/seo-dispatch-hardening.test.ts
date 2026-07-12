@@ -37,7 +37,11 @@ describe("CSRF helpers", () => {
     // happy-dom's Request strips `cookie` as a forbidden header, so we
     // forge a minimal Request-like object that exposes the same API.
     const mk = (cookie: string | null, header: string | null) =>
-      ({ headers: { get: (k: string) => (k === "cookie" ? cookie : k === "x-csrf-token" ? header : null) } } as unknown as Request);
+      ({
+        headers: {
+          get: (k: string) => (k === "cookie" ? cookie : k === "x-csrf-token" ? header : null),
+        },
+      }) as unknown as Request;
 
     expect(verifyCsrf(mk(null, tok)).ok).toBe(false);
     expect(verifyCsrf(mk(`seo_csrf=${tok}`, null)).ok).toBe(false);
@@ -88,8 +92,10 @@ describe("rateLimit sliding window", () => {
 describe("callerKey", () => {
   it("prefers cf-connecting-ip, falls back to x-forwarded-for", () => {
     const mk = (h: Record<string, string>) =>
-      ({ headers: { get: (k: string) => h[k.toLowerCase()] ?? null } } as unknown as Request);
-    expect(callerKey(mk({ "cf-connecting-ip": "1.2.3.4", cookie: "seo_csrf=tok1" }))).toContain("1.2.3.4");
+      ({ headers: { get: (k: string) => h[k.toLowerCase()] ?? null } }) as unknown as Request;
+    expect(callerKey(mk({ "cf-connecting-ip": "1.2.3.4", cookie: "seo_csrf=tok1" }))).toContain(
+      "1.2.3.4",
+    );
     expect(callerKey(mk({ "x-forwarded-for": "9.9.9.9, 10.0.0.1" }))).toContain("9.9.9.9");
   });
 });

@@ -12,7 +12,10 @@ export type NormalizeResult =
 
 const DEFAULT_CC = "60"; // Malaysia
 
-export function normalizeToE164(raw: string | null | undefined, defaultCc = DEFAULT_CC): NormalizeResult {
+export function normalizeToE164(
+  raw: string | null | undefined,
+  defaultCc = DEFAULT_CC,
+): NormalizeResult {
   if (!raw) return { ok: false, reason: "empty" };
   let s = String(raw).trim();
   if (!s) return { ok: false, reason: "empty" };

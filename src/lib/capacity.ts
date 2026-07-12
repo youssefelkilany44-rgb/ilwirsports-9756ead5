@@ -53,7 +53,18 @@ export function computeCapacity({ capacity, joinedCount }: CapacityInput): Capac
   const oversold = total > 0 && rawTakenSafe > total;
   const oversoldBy = oversold ? rawTakenSafe - total : 0;
 
-  return { hasCapacity, total, rawTaken: rawTakenSafe, taken, remaining, pct, full, almostFull, oversold, oversoldBy };
+  return {
+    hasCapacity,
+    total,
+    rawTaken: rawTakenSafe,
+    taken,
+    remaining,
+    pct,
+    full,
+    almostFull,
+    oversold,
+    oversoldBy,
+  };
 }
 
 /**

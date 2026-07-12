@@ -54,9 +54,7 @@ export function EtaAccuracyChart() {
 
   // Confidence: tighter average error → higher %. Capped between 30% and 99%.
   const confidence =
-    meanAbs == null
-      ? null
-      : Math.max(30, Math.min(99, Math.round(100 - meanAbs * 12)));
+    meanAbs == null ? null : Math.max(30, Math.min(99, Math.round(100 - meanAbs * 12)));
 
   // Recent trend: are the last 3 predictions more accurate than the first 3?
   const trend = (() => {
@@ -83,7 +81,9 @@ export function EtaAccuracyChart() {
       <div
         aria-hidden
         className="pointer-events-none absolute -top-24 right-[-40px] h-64 w-64 rounded-full opacity-25 blur-3xl"
-        style={{ background: "radial-gradient(closest-side, var(--emerald-glow), transparent 70%)" }}
+        style={{
+          background: "radial-gradient(closest-side, var(--emerald-glow), transparent 70%)",
+        }}
       />
       <div
         aria-hidden
@@ -114,7 +114,12 @@ export function EtaAccuracyChart() {
       {/* Mini stat row — only when we have data. */}
       {hasData && (
         <div className="relative mt-4 grid grid-cols-3 gap-2">
-          <Stat icon={<Target className="h-3.5 w-3.5" />} label="Avg drift" value={meanAbs != null ? `±${meanAbs.toFixed(1)}d` : "—"} tone="gold" />
+          <Stat
+            icon={<Target className="h-3.5 w-3.5" />}
+            label="Avg drift"
+            value={meanAbs != null ? `±${meanAbs.toFixed(1)}d` : "—"}
+            tone="gold"
+          />
           <Stat
             icon={<Activity className="h-3.5 w-3.5" />}
             label="Resolved"
@@ -142,7 +147,10 @@ export function EtaAccuracyChart() {
         <div className="relative mt-5 h-52 overflow-hidden rounded-2xl border border-border/60 bg-card/40">
           <div
             className="absolute inset-0 animate-pulse"
-            style={{ background: "linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--emerald-glow) 10%, transparent) 50%, transparent 70%)" }}
+            style={{
+              background:
+                "linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--emerald-glow) 10%, transparent) 50%, transparent 70%)",
+            }}
           />
         </div>
       ) : showOnboarding ? (
@@ -162,13 +170,23 @@ export function EtaAccuracyChart() {
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="2 4" stroke="hsl(var(--border))" opacity={0.4} />
-              <XAxis dataKey="label" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
+              <XAxis
+                dataKey="label"
+                tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                tickLine={false}
+                axisLine={false}
+              />
               <YAxis
                 tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
                 tickLine={false}
                 axisLine={false}
                 width={40}
-                label={{ value: "days off", angle: -90, position: "insideLeft", style: { fontSize: 9, fill: "hsl(var(--muted-foreground))" } }}
+                label={{
+                  value: "days off",
+                  angle: -90,
+                  position: "insideLeft",
+                  style: { fontSize: 9, fill: "hsl(var(--muted-foreground))" },
+                }}
               />
               <Tooltip
                 cursor={{ fill: "hsl(var(--muted) / 0.2)" }}
@@ -231,7 +249,9 @@ function Stat({
           ? "border-destructive/40 text-destructive"
           : "border-border text-mist";
   return (
-    <div className={cn("flex flex-col gap-1 rounded-2xl border bg-background/40 px-3 py-2", toneCls)}>
+    <div
+      className={cn("flex flex-col gap-1 rounded-2xl border bg-background/40 px-3 py-2", toneCls)}
+    >
       <span className="flex items-center gap-1 text-[9px] uppercase tracking-[0.18em] opacity-80">
         {icon} {label}
       </span>
@@ -240,7 +260,15 @@ function Stat({
   );
 }
 
-function OnboardingPanel({ pending, errored, reduced }: { pending: number; errored: boolean; reduced: boolean }) {
+function OnboardingPanel({
+  pending,
+  errored,
+  reduced,
+}: {
+  pending: number;
+  errored: boolean;
+  reduced: boolean;
+}) {
   return (
     <div className="relative mt-5 overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-card/80 to-background/60 px-5 py-7 text-center">
       {/* Glowing orb illustration */}
@@ -248,7 +276,9 @@ function OnboardingPanel({ pending, errored, reduced }: { pending: number; error
         <div
           aria-hidden
           className="absolute inset-0 rounded-full opacity-70"
-          style={{ background: "radial-gradient(closest-side, var(--emerald-glow), transparent 70%)" }}
+          style={{
+            background: "radial-gradient(closest-side, var(--emerald-glow), transparent 70%)",
+          }}
         />
         <div className="absolute inset-2 grid place-items-center rounded-full border border-emerald-core/40 bg-card/80 backdrop-blur">
           <Sparkles className="h-6 w-6 text-emerald-glow" />
@@ -256,7 +286,9 @@ function OnboardingPanel({ pending, errored, reduced }: { pending: number; error
       </div>
 
       <p className="font-display text-sm font-bold text-pearl">
-        {errored ? "Reconnecting your reward engine…" : "Your AI reward engine is learning your rhythm."}
+        {errored
+          ? "Reconnecting your reward engine…"
+          : "Your AI reward engine is learning your rhythm."}
       </p>
       <p className="mx-auto mt-1 max-w-[26ch] text-[12px] leading-relaxed text-mist">
         {errored

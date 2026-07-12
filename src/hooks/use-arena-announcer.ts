@@ -57,14 +57,7 @@ function pickVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null 
   // Preference order: en-GB → en-US → any en → ms-MY → any local.
   const byLang = (langPrefix: string) =>
     pool.find((v) => v.lang?.toLowerCase().startsWith(langPrefix));
-  return (
-    byLang("en-gb") ??
-    byLang("en-us") ??
-    byLang("en") ??
-    byLang("ms") ??
-    pool[0] ??
-    null
-  );
+  return byLang("en-gb") ?? byLang("en-us") ?? byLang("en") ?? byLang("ms") ?? pool[0] ?? null;
 }
 
 export interface UseArenaAnnouncerOptions {
@@ -83,10 +76,7 @@ export interface ArenaAnnouncer {
    * (goal, MVP, full-time). `priority: "low"` skips if something is
    * already speaking (welcome, marketing).
    */
-  speak: (
-    text: string,
-    opts?: { priority?: "high" | "low"; dedupeKey?: string },
-  ) => void;
+  speak: (text: string, opts?: { priority?: "high" | "low"; dedupeKey?: string }) => void;
   /** Stops any in-flight utterance immediately. */
   cancel: () => void;
 }
@@ -94,8 +84,7 @@ export interface ArenaAnnouncer {
 export function useArenaAnnouncer(opts: UseArenaAnnouncerOptions): ArenaAnnouncer {
   const { enabled, muted } = opts;
   const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null);
-  const supported =
-    typeof window !== "undefined" && typeof window.speechSynthesis !== "undefined";
+  const supported = typeof window !== "undefined" && typeof window.speechSynthesis !== "undefined";
 
   // Voices load async — the `voiceschanged` event fires when the OS list
   // is populated. Some browsers also need a synchronous kick.

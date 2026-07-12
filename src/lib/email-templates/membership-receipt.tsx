@@ -75,13 +75,17 @@ const MembershipReceipt: React.FC<MembershipReceiptProps> = ({
             <hr style={s.divider} />
 
             <Text style={s.metaRow}>Tier</Text>
-            <Text style={s.metaValue}>{tierLabel} · {cycleLabel}</Text>
+            <Text style={s.metaValue}>
+              {tierLabel} · {cycleLabel}
+            </Text>
 
             <Text style={s.metaRow}>Amount</Text>
             <Text style={s.metaValue}>{amountFormatted}</Text>
 
             <Text style={s.metaRow}>Billing period</Text>
-            <Text style={s.metaValue}>{periodStart} → {periodEnd}</Text>
+            <Text style={s.metaValue}>
+              {periodStart} → {periodEnd}
+            </Text>
 
             <Text style={s.metaRow}>Reference</Text>
             <Text style={s.metaValue}>{reference}</Text>

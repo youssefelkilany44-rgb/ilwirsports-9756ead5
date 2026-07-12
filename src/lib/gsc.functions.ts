@@ -101,8 +101,7 @@ export const getGscUkPerformance = createServerFn({ method: "POST" })
       totals: {
         ...totals,
         ctr: totals.impressions ? totals.clicks / totals.impressions : 0,
-        avgPosition:
-          rows.length ? rows.reduce((a, r) => a + r.position, 0) / rows.length : 0,
+        avgPosition: rows.length ? rows.reduce((a, r) => a + r.position, 0) / rows.length : 0,
       },
     };
   });

@@ -32,10 +32,10 @@ export const Route = createFileRoute("/api/public/hooks/weekly-recap")({
   server: {
     handlers: {
       POST: async (ctx: { request: Request }) => {
-          const r = await requireCronAuth(ctx.request);
-          if (r) return r;
-          return handler();
-        },
+        const r = await requireCronAuth(ctx.request);
+        if (r) return r;
+        return handler();
+      },
     },
   },
 });
@@ -50,8 +50,7 @@ function isoWeekLabel(d = new Date()) {
   const firstThu = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));
   const firstDayNum = (firstThu.getUTCDay() + 6) % 7;
   firstThu.setUTCDate(firstThu.getUTCDate() - firstDayNum + 3);
-  const week =
-    1 + Math.round((t.getTime() - firstThu.getTime()) / (7 * 24 * 60 * 60 * 1000));
+  const week = 1 + Math.round((t.getTime() - firstThu.getTime()) / (7 * 24 * 60 * 60 * 1000));
   return `${t.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
@@ -69,7 +68,13 @@ function localPartsFor(tz: string, now: Date): { dow: number; hour: number } | n
     const wk = parts.find((p) => p.type === "weekday")?.value ?? "";
     const hr = parseInt(parts.find((p) => p.type === "hour")?.value ?? "0", 10);
     const dowMap: Record<string, number> = {
-      Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6,
+      Sun: 0,
+      Mon: 1,
+      Tue: 2,
+      Wed: 3,
+      Thu: 4,
+      Fri: 5,
+      Sat: 6,
     };
     if (!(wk in dowMap)) return null;
     return { dow: dowMap[wk], hour: hr };
@@ -108,7 +113,13 @@ async function handler() {
   }
 
   if (dueUserIds.length === 0) {
-    return Response.json({ ok: true, weekLabel, candidates: candidates?.length ?? 0, due: 0, sent: 0 });
+    return Response.json({
+      ok: true,
+      weekLabel,
+      candidates: candidates?.length ?? 0,
+      due: 0,
+      sent: 0,
+    });
   }
 
   // 2) Per-user weekly aggregation (XP, sessions, level, active days)
@@ -124,15 +135,8 @@ async function handler() {
         .select("amount")
         .eq("user_id", userId)
         .gte("created_at", sinceIso),
-      supabaseAdmin
-        .from("xp_events")
-        .select("amount")
-        .eq("user_id", userId),
-      supabaseAdmin
-        .from("user_streaks")
-        .select("current_days")
-        .eq("user_id", userId)
-        .maybeSingle(),
+      supabaseAdmin.from("xp_events").select("amount").eq("user_id", userId),
+      supabaseAdmin.from("user_streaks").select("current_days").eq("user_id", userId).maybeSingle(),
     ]);
 
     const xpThisWeek = (weekXp ?? []).reduce((n: number, r: any) => n + (r.amount ?? 0), 0);

@@ -23,10 +23,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const SRC = readFileSync(
-  path.resolve(__dirname, "../routes/gallery.tsx"),
-  "utf8",
-);
+const SRC = readFileSync(path.resolve(__dirname, "../routes/gallery.tsx"), "utf8");
 
 function sliceAlbumCard(): string {
   const start = SRC.indexOf("function AlbumCard(");

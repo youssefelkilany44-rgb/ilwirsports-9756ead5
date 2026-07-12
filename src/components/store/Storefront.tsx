@@ -47,23 +47,45 @@ export interface StorefrontProps {
 
 // Forged-Ascension tier palette applied to each pillar for the trust strip.
 const PILLARS = [
-  { key: "IMAN",       icon: BookHeart,  tint: "text-amber-300",   ring: "ring-amber-400/30",   bg: "bg-amber-400/10" },
-  { key: "LEADERSHIP", icon: Crown,      tint: "text-emerald-300", ring: "ring-emerald-400/30", bg: "bg-emerald-400/10" },
-  { key: "WORKRATE",   icon: Zap,        tint: "text-orange-300",  ring: "ring-orange-400/30",  bg: "bg-orange-400/10" },
-  { key: "IKHLAS",     icon: HandHeart,  tint: "text-sky-300",     ring: "ring-sky-400/30",     bg: "bg-sky-400/10" },
-  { key: "RESPECT",    icon: Users,      tint: "text-rose-300",    ring: "ring-rose-400/30",    bg: "bg-rose-400/10" },
+  {
+    key: "IMAN",
+    icon: BookHeart,
+    tint: "text-amber-300",
+    ring: "ring-amber-400/30",
+    bg: "bg-amber-400/10",
+  },
+  {
+    key: "LEADERSHIP",
+    icon: Crown,
+    tint: "text-emerald-300",
+    ring: "ring-emerald-400/30",
+    bg: "bg-emerald-400/10",
+  },
+  {
+    key: "WORKRATE",
+    icon: Zap,
+    tint: "text-orange-300",
+    ring: "ring-orange-400/30",
+    bg: "bg-orange-400/10",
+  },
+  {
+    key: "IKHLAS",
+    icon: HandHeart,
+    tint: "text-sky-300",
+    ring: "ring-sky-400/30",
+    bg: "bg-sky-400/10",
+  },
+  {
+    key: "RESPECT",
+    icon: Users,
+    tint: "text-rose-300",
+    ring: "ring-rose-400/30",
+    bg: "bg-rose-400/10",
+  },
 ] as const;
 
-
 export function Storefront({ source, mode }: StorefrontProps) {
-  const {
-    data,
-    isLoading,
-    isError,
-    error,
-    refetch,
-    isFetching,
-  } = useStorefrontHome(source);
+  const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source);
 
   const products = data?.products ?? [];
   const collections = data?.collections ?? [];
@@ -80,7 +102,10 @@ export function Storefront({ source, mode }: StorefrontProps) {
     const el = containerRef.current;
     if (!el) return;
     const onStart = (e: TouchEvent) => {
-      if (window.scrollY > 0) { startY.current = null; return; }
+      if (window.scrollY > 0) {
+        startY.current = null;
+        return;
+      }
       startY.current = e.touches[0]?.clientY ?? null;
     };
     const onMove = (e: TouchEvent) => {
@@ -104,19 +129,23 @@ export function Storefront({ source, mode }: StorefrontProps) {
       el.removeEventListener("touchmove", onMove);
       el.removeEventListener("touchend", onEnd);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pullPx, isFetching, refetch]);
 
   useEffect(() => {
     if (isLoading || isFetching) return;
     if (isError) {
-      track("storefront_load_error", { source, mode, message: (error as Error)?.message ?? "unknown" });
+      track("storefront_load_error", {
+        source,
+        mode,
+        message: (error as Error)?.message ?? "unknown",
+      });
     } else {
       track("storefront_loaded", { source, mode, count: products.length });
       // Commerce funnel — directional store_view (once per mount).
       track("store_view", { source, mode });
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, isFetching, isError, products.length]);
 
   const heroSection = useMemo<StorefrontSection | null>(() => {
@@ -135,12 +164,14 @@ export function Storefront({ source, mode }: StorefrontProps) {
   const dropProducts = products.slice(0, 6);
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
 
-
   return (
     <div
       ref={containerRef}
       className="relative pb-24 bg-onyx text-pearl"
-      style={{ transform: `translateY(${pullPx * 0.5}px)`, transition: pullPx === 0 ? "transform 200ms" : undefined }}
+      style={{
+        transform: `translateY(${pullPx * 0.5}px)`,
+        transition: pullPx === 0 ? "transform 200ms" : undefined,
+      }}
     >
       <HexBackdrop />
 
@@ -150,7 +181,11 @@ export function Storefront({ source, mode }: StorefrontProps) {
           aria-hidden="true"
           className="absolute left-0 right-0 top-0 z-20 flex h-10 items-center justify-center text-[10px] uppercase tracking-[0.18em] text-mist"
         >
-          {isFetching ? "Refreshing…" : pullPx >= PULL_THRESHOLD ? "Release to refresh" : "Pull to refresh"}
+          {isFetching
+            ? "Refreshing…"
+            : pullPx >= PULL_THRESHOLD
+              ? "Release to refresh"
+              : "Pull to refresh"}
         </div>
       )}
 
@@ -158,14 +193,19 @@ export function Storefront({ source, mode }: StorefrontProps) {
       <section className="relative z-10 px-5 pt-5">
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-gold/80">ILWIR · Atelier</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-gold/80">
+              ILWIR · Atelier
+            </p>
             <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-pearl">
               The <span className="text-gradient-gold">House</span> Store
             </h1>
             <p className="mt-1 text-sm text-mist">Wear the code. Carry the crest.</p>
           </div>
           <div className="flex gap-2">
-            <button aria-label="Open wishlist" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold">
+            <button
+              aria-label="Open wishlist"
+              className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
+            >
               <Heart className="h-4 w-4" />
               <span className="sr-only">Wishlist</span>
             </button>
@@ -184,7 +224,10 @@ export function Storefront({ source, mode }: StorefrontProps) {
 
         <div className="mt-3 flex items-center gap-2 rounded-full border border-border bg-card/70 px-4 py-2.5 backdrop-blur-md">
           <Search className="h-4 w-4 text-mist" />
-          <input placeholder="Search jerseys, hoodies, accessories" className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none" />
+          <input
+            placeholder="Search jerseys, hoodies, accessories"
+            className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
+          />
         </div>
 
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
@@ -220,13 +263,15 @@ export function Storefront({ source, mode }: StorefrontProps) {
         </Reveal>
       )}
 
-
-
       {/* THE DROP — featured products rail */}
       <SectionHeader eyebrow="Latest Drop" title="The Drop" hint="Limited release · numbered" />
 
       {isError ? (
-        <div role="alert" data-testid="store-error" className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist">
+        <div
+          role="alert"
+          data-testid="store-error"
+          className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist"
+        >
           <p className="font-semibold text-pearl">Couldn't load the store</p>
           <p className="mt-1 text-xs">{(error as Error)?.message ?? "Please try again."}</p>
           <button
@@ -241,7 +286,10 @@ export function Storefront({ source, mode }: StorefrontProps) {
       ) : isLoading ? (
         <StorefrontSkeleton />
       ) : products.length === 0 ? (
-        <div data-testid="store-empty" className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist">
+        <div
+          data-testid="store-empty"
+          className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist"
+        >
           <p className="font-semibold text-pearl">No products yet</p>
           <p className="mt-1 text-xs">Check back soon — new drops land weekly.</p>
         </div>
@@ -462,7 +510,8 @@ function HeroBanner({
             )}
             {fallback && (
               <span className="rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl backdrop-blur-md">
-                {(fallback.currency || "MYR").toUpperCase()} {Math.round(fallback.price_cents / 100)}
+                {(fallback.currency || "MYR").toUpperCase()}{" "}
+                {Math.round(fallback.price_cents / 100)}
               </span>
             )}
           </div>
@@ -480,10 +529,14 @@ function PillarStrip() {
           const Icon = p.icon;
           return (
             <div key={p.key} className="flex flex-col items-center gap-1.5 px-2 py-4 text-center">
-              <span className={`grid h-8 w-8 place-items-center rounded-full ${p.bg} ${p.tint} ring-1 ${p.ring}`}>
+              <span
+                className={`grid h-8 w-8 place-items-center rounded-full ${p.bg} ${p.tint} ring-1 ${p.ring}`}
+              >
                 <Icon className="h-3.5 w-3.5" />
               </span>
-              <p className={`font-display text-[10px] font-bold uppercase tracking-[0.2em] ${p.tint}`}>
+              <p
+                className={`font-display text-[10px] font-bold uppercase tracking-[0.2em] ${p.tint}`}
+              >
                 {p.key}
               </p>
             </div>
@@ -506,8 +559,7 @@ function normalizeIsoTz(iso: string): string {
 }
 function CountdownSection({ s }: { s: StorefrontSection }) {
   const rawSection = s as unknown as { payload?: any; ends_at?: string | null };
-  const endsAt: string | null =
-    rawSection?.payload?.ends_at ?? rawSection?.ends_at ?? null;
+  const endsAt: string | null = rawSection?.payload?.ends_at ?? rawSection?.ends_at ?? null;
   const [now, setNow] = useState<number>(() => Date.now());
   useEffect(() => {
     if (!endsAt) return;
@@ -573,8 +625,6 @@ function CountdownSection({ s }: { s: StorefrontSection }) {
   );
 }
 
-
-
 function StoryBlock() {
   return (
     <section className="relative mx-5 mt-10 overflow-hidden rounded-[28px] border border-border bg-gradient-to-br from-card to-onyx p-8 text-center">
@@ -586,12 +636,16 @@ function StoryBlock() {
             "repeating-linear-gradient(45deg, oklch(0.78 0.12 82 / 0.6) 0 1px, transparent 1px 18px), repeating-linear-gradient(-45deg, oklch(0.78 0.12 82 / 0.6) 0 1px, transparent 1px 18px)",
         }}
       />
-      <p className="relative text-[10px] font-bold uppercase tracking-[0.32em] text-gold/80">Our Code</p>
+      <p className="relative text-[10px] font-bold uppercase tracking-[0.32em] text-gold/80">
+        Our Code
+      </p>
       <h3 className="relative mt-3 font-display text-2xl font-bold leading-tight text-pearl sm:text-3xl">
-        Built on <span className="text-gradient-gold">Iman</span>.<br />Driven by Purpose.
+        Built on <span className="text-gradient-gold">Iman</span>.<br />
+        Driven by Purpose.
       </h3>
       <p className="relative mx-auto mt-3 max-w-md text-sm text-mist">
-        Every piece carries the crest. Every stitch carries the standard. Wear the values you train by.
+        Every piece carries the crest. Every stitch carries the standard. Wear the values you train
+        by.
       </p>
     </section>
   );
@@ -602,9 +656,15 @@ function MembersStrip({ cartHref }: { cartHref: string }) {
     <section className="mx-5 mt-10 overflow-hidden rounded-2xl border border-emerald-core/30 bg-gradient-to-r from-emerald-deep/30 via-card to-card p-5">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">Members · Early Access</p>
-          <p className="mt-1 font-display text-base font-bold text-pearl">Drops land in your locker first.</p>
-          <p className="mt-1 text-xs text-mist">Reach Host Level 5 to unlock the early-access window.</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+            Members · Early Access
+          </p>
+          <p className="mt-1 font-display text-base font-bold text-pearl">
+            Drops land in your locker first.
+          </p>
+          <p className="mt-1 text-xs text-mist">
+            Reach Host Level 5 to unlock the early-access window.
+          </p>
         </div>
         <Link
           to={cartHref as any}
@@ -643,7 +703,12 @@ function CollectionTile({ c }: { c: StorefrontCollection }) {
 
 function StorefrontSkeleton() {
   return (
-    <div data-testid="store-loading" role="status" aria-label="Loading store products" className="mt-3 px-5">
+    <div
+      data-testid="store-loading"
+      role="status"
+      aria-label="Loading store products"
+      className="mt-3 px-5"
+    >
       <div className="grid grid-cols-2 gap-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="aspect-[4/5] rounded-2xl border border-border bg-card/60" />
@@ -666,7 +731,11 @@ function ProductLink({
 }) {
   if (source === "preview") {
     return (
-      <Link to={"/admin/store/preview/product/$slug" as any} params={{ slug } as any} className={className}>
+      <Link
+        to={"/admin/store/preview/product/$slug" as any}
+        params={{ slug } as any}
+        className={className}
+      >
         {children}
       </Link>
     );
@@ -691,8 +760,7 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
   // admin-enabled types so toggling off hides the badge immediately.
   const visible = filterEnabledBadges(p.badges, enabledBadges);
   const legacyLimited = isLimited && enabledBadges.limited !== false;
-  const primary: ProductBadge | null =
-    topBadge(visible) ?? (legacyLimited ? "limited" : null);
+  const primary: ProductBadge | null = topBadge(visible) ?? (legacyLimited ? "limited" : null);
   const compareAt = p.compare_at_price_cents ?? null;
   const hasSale = typeof compareAt === "number" && compareAt > p.price_cents;
   const videoCover =

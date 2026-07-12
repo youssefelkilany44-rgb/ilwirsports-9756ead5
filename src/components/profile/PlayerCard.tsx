@@ -14,8 +14,13 @@ import { useMembership } from "@/hooks/use-membership";
 import { hasPerk, requiredTierFor, type MembershipTier } from "@/lib/membership-perks";
 import { cn } from "@/lib/utils";
 
-
-const ICONS = { calendar: Calendar, map: MapPin, bolt: Zap, trophy: Trophy, shield: Shield } as const;
+const ICONS = {
+  calendar: Calendar,
+  map: MapPin,
+  bolt: Zap,
+  trophy: Trophy,
+  shield: Shield,
+} as const;
 
 type Props = {
   name: string;
@@ -85,7 +90,6 @@ export function PlayerCard({
       : live === "upcoming"
         ? { color: "var(--gold)", label: "TODAY" }
         : null;
-
 
   return (
     <section className="px-5 pt-5">
@@ -163,12 +167,20 @@ export function PlayerCard({
                 <div
                   className="relative h-full w-full overflow-hidden rounded-[14px]"
                   style={{
-                    background:
-                      "linear-gradient(160deg, oklch(0.2 0.02 160), oklch(0.1 0.01 160))",
+                    background: "linear-gradient(160deg, oklch(0.2 0.02 160), oklch(0.1 0.01 160))",
                   }}
                 >
                   {avatarUrl ? (
-                    <img src={avatarUrl} alt="" width={64} height={80} loading="lazy" decoding="async" className="h-full w-full object-cover" style={{ objectPosition: "50% 25%" }} />
+                    <img
+                      src={avatarUrl}
+                      alt=""
+                      width={64}
+                      height={80}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover"
+                      style={{ objectPosition: "50% 25%" }}
+                    />
                   ) : (
                     <div className="grid h-full w-full place-items-center font-display text-3xl font-black text-pearl">
                       {initial}
@@ -266,7 +278,9 @@ export function PlayerCard({
                 >
                   {t.v}
                 </p>
-                <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-gold/70">{t.sub}</p>
+                <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-gold/70">
+                  {t.sub}
+                </p>
               </div>
             ))}
           </div>
@@ -286,7 +300,11 @@ export function PlayerCard({
                 <p
                   className={cn(
                     "font-display text-lg font-black leading-none",
-                    stat.value >= 85 ? "text-gold" : stat.value >= 70 ? "text-emerald-glow" : "text-pearl",
+                    stat.value >= 85
+                      ? "text-gold"
+                      : stat.value >= 70
+                        ? "text-emerald-glow"
+                        : "text-pearl",
                   )}
                   style={
                     stat.value >= 85
@@ -296,7 +314,10 @@ export function PlayerCard({
                 >
                   {stat.value}
                 </p>
-                <span className="mt-1 block h-1 overflow-hidden rounded-full bg-muted/60" aria-hidden>
+                <span
+                  className="mt-1 block h-1 overflow-hidden rounded-full bg-muted/60"
+                  aria-hidden
+                >
                   <motion.span
                     className="block h-full"
                     initial={{ width: 0 }}
@@ -364,7 +385,6 @@ export function PlayerCard({
           )}
         </div>
       </motion.div>
-
     </section>
   );
 }

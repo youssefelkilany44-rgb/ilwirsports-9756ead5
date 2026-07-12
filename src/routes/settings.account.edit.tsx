@@ -3,7 +3,17 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Camera, Image as ImageIcon, Loader2, Check, User, Mail, Phone, ShieldCheck, ShieldAlert } from "lucide-react";
+import {
+  Camera,
+  Image as ImageIcon,
+  Loader2,
+  Check,
+  User,
+  Mail,
+  Phone,
+  ShieldCheck,
+  ShieldAlert,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getClientUserId } from "@/lib/require-auth-client";
@@ -23,7 +33,8 @@ import { SafeScrollPadding } from "@/components/layout/SafeBottomContainer";
 export const Route = createFileRoute("/settings/account/edit")({
   beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Edit profile · Settings — ILWIR" }] }),
-  component: EditProfilePage });
+  component: EditProfilePage,
+});
 
 interface ProfileRow {
   id: string;
@@ -34,7 +45,6 @@ interface ProfileRow {
   gender: "male" | "female" | null;
   phone: string | null;
 }
-
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
@@ -47,7 +57,17 @@ async function fetchMyProfile(): Promise<ProfileRow | null> {
     .select("id, display_name, username, avatar_url, bio, gender, phone, display_tier, is_verified")
     .eq("id", __uid)
     .maybeSingle();
-  return (data as ProfileRow) ?? { id: __uid, display_name: null, username: null, avatar_url: null, bio: null, gender: null, phone: null };
+  return (
+    (data as ProfileRow) ?? {
+      id: __uid,
+      display_name: null,
+      username: null,
+      avatar_url: null,
+      bio: null,
+      gender: null,
+      phone: null,
+    }
+  );
 }
 
 function EditProfilePage() {
@@ -56,7 +76,8 @@ function EditProfilePage() {
   const { data: profile, isLoading } = useQuery({
     queryKey: ["settings", "account", "edit-profile"],
     queryFn: fetchMyProfile,
-    staleTime: 30_000 });
+    staleTime: 30_000,
+  });
 
   const [displayName, setDisplayName] = React.useState("");
   const [username, setUsername] = React.useState("");
@@ -68,25 +89,38 @@ function EditProfilePage() {
   const [uploadingAvatar, setUploadingAvatar] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [usernameError, setUsernameError] = React.useState<string | null>(null);
-  const [contact, setContact] = React.useState<{ email: string | null; emailConfirmed: boolean; phone: string | null; phoneConfirmed: boolean }>({
-    email: null, emailConfirmed: false, phone: null, phoneConfirmed: false,
+  const [contact, setContact] = React.useState<{
+    email: string | null;
+    emailConfirmed: boolean;
+    phone: string | null;
+    phoneConfirmed: boolean;
+  }>({
+    email: null,
+    emailConfirmed: false,
+    phone: null,
+    phoneConfirmed: false,
   });
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const cameraInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     let cancelled = false;
-    supabase.auth.getUser().then(({ data }) => {
-      if (cancelled || !data?.user) return;
-      const u = data.user;
-      setContact({
-        email: u.email ?? null,
-        emailConfirmed: !!u.email_confirmed_at,
-        phone: u.phone ?? null,
-        phoneConfirmed: !!u.phone_confirmed_at,
-      });
-    }).catch(() => null);
-    return () => { cancelled = true; };
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (cancelled || !data?.user) return;
+        const u = data.user;
+        setContact({
+          email: u.email ?? null,
+          emailConfirmed: !!u.email_confirmed_at,
+          phone: u.phone ?? null,
+          phoneConfirmed: !!u.phone_confirmed_at,
+        });
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   React.useEffect(() => {
@@ -98,9 +132,6 @@ function EditProfilePage() {
     setAvatarUrl(profile.avatar_url ?? null);
     setPhone(profile.phone ?? "");
   }, [profile]);
-
-
-
 
   const dirty =
     !!profile &&
@@ -114,7 +145,8 @@ function EditProfilePage() {
   const displayValid = displayName.trim().length >= 1 && displayName.trim().length <= 60;
   const bioValid = bio.length <= 160;
   const phoneValid = phone === "" || PHONE_E164_RE.test(phone);
-  const canSave = dirty && !!username && usernameValid && displayValid && bioValid && phoneValid && !saving;
+  const canSave =
+    dirty && !!username && usernameValid && displayValid && bioValid && phoneValid && !saving;
 
   const invalidateEverywhere = React.useCallback(async () => {
     await Promise.all([
@@ -124,9 +156,18 @@ function EditProfilePage() {
       qc.invalidateQueries({
         predicate: (q) =>
           Array.isArray(q.queryKey) &&
-          q.queryKey.some((k) => typeof k === "string" && /profile|identity|me|chat|club|session|comment|message/i.test(k)) }),
+          q.queryKey.some(
+            (k) =>
+              typeof k === "string" &&
+              /profile|identity|me|chat|club|session|comment|message/i.test(k),
+          ),
+      }),
     ]);
-    try { await notifyProfileUpdated({ data: {} }); } catch { /* best-effort */ }
+    try {
+      await notifyProfileUpdated({ data: {} });
+    } catch {
+      /* best-effort */
+    }
   }, [qc]);
 
   const onPickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -181,7 +222,10 @@ function EditProfilePage() {
       if (previous && previous.includes("/avatars/")) {
         const oldPath = previous.split("/avatars/")[1]?.split("?")[0];
         if (oldPath && oldPath.startsWith(uid + "/")) {
-          supabase.storage.from("avatars").remove([oldPath]).catch(() => null);
+          supabase.storage
+            .from("avatars")
+            .remove([oldPath])
+            .catch(() => null);
         }
       }
 
@@ -192,7 +236,9 @@ function EditProfilePage() {
       setAvatarUrl(previous);
       const { logAvatarError } = await import("@/lib/avatar-errors");
       logAvatarError("upload", err, { size: blob.size, mime: blob.type });
-      toast.error("Avatar upload failed", { description: err?.message ?? "Try again in a moment." });
+      toast.error("Avatar upload failed", {
+        description: err?.message ?? "Try again in a moment.",
+      });
     } finally {
       setUploadingAvatar(false);
     }
@@ -266,7 +312,8 @@ function EditProfilePage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.32), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.32), transparent 70%)",
+        }}
       />
 
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
@@ -293,7 +340,10 @@ function EditProfilePage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35 }}
               className="mt-5 rounded-3xl border border-border bg-card/50 p-5 backdrop-blur-md"
-              style={{ boxShadow: "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.45)" }}
+              style={{
+                boxShadow:
+                  "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.45)",
+              }}
             >
               <div className="flex flex-col items-center gap-4">
                 <div className="relative">
@@ -330,8 +380,21 @@ function EditProfilePage() {
                     <ImageIcon className="h-4 w-4" /> Gallery
                   </button>
                 </div>
-                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onPickFile} />
-                <input ref={cameraInputRef} type="file" accept="image/*" capture="user" className="hidden" onChange={onPickFile} />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={onPickFile}
+                />
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="user"
+                  className="hidden"
+                  onChange={onPickFile}
+                />
               </div>
             </motion.section>
 
@@ -341,7 +404,10 @@ function EditProfilePage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: 0.05 }}
               className="mt-5 rounded-3xl border border-border bg-card/50 p-5 backdrop-blur-md"
-              style={{ boxShadow: "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.45)" }}
+              style={{
+                boxShadow:
+                  "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.45)",
+              }}
             >
               <header className="mb-4 flex items-center gap-2">
                 <User className="h-3.5 w-3.5 text-gold" />
@@ -350,7 +416,11 @@ function EditProfilePage() {
                 </h2>
               </header>
 
-              <Field label="Display name" hint={`${displayName.trim().length}/60`} error={!displayValid ? "Required (1–60 chars)" : null}>
+              <Field
+                label="Display name"
+                hint={`${displayName.trim().length}/60`}
+                error={!displayValid ? "Required (1–60 chars)" : null}
+              >
                 <input
                   type="text"
                   value={displayName}
@@ -364,10 +434,14 @@ function EditProfilePage() {
               <Field
                 label="Username"
                 hint={`${username.length}/20`}
-                error={usernameError ?? (username && !usernameValid ? "3–20 chars: a-z, 0-9, _" : null)}
+                error={
+                  usernameError ?? (username && !usernameValid ? "3–20 chars: a-z, 0-9, _" : null)
+                }
               >
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-mist">@</span>
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-mist">
+                    @
+                  </span>
                   <input
                     type="text"
                     value={username}
@@ -382,7 +456,11 @@ function EditProfilePage() {
                 </div>
               </Field>
 
-              <Field label="Bio" hint={`${bio.length}/160`} error={!bioValid ? "Max 160 chars" : null}>
+              <Field
+                label="Bio"
+                hint={`${bio.length}/160`}
+                error={!bioValid ? "Max 160 chars" : null}
+              >
                 <Textarea
                   value={bio}
                   maxLength={160}
@@ -393,10 +471,7 @@ function EditProfilePage() {
                 />
               </Field>
 
-              <Field
-                label="Category"
-                hint="For men's / women's sessions"
-              >
+              <Field label="Category" hint="For men's / women's sessions">
                 <div className="grid grid-cols-2 gap-2">
                   {(["male", "female"] as const).map((g) => (
                     <button
@@ -435,15 +510,14 @@ function EditProfilePage() {
                     <Phone className="h-4 w-4" />
                     <span>Phone</span>
                   </div>
-                  {phone !== "" && (
-                    phoneValid ? (
+                  {phone !== "" &&
+                    (phoneValid ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400">
                         <Check className="h-3.5 w-3.5" /> Valid format
                       </span>
                     ) : (
                       <span className="text-[11px] font-medium text-amber-400">Check format</span>
-                    )
-                  )}
+                    ))}
                 </div>
                 <input
                   type="tel"
@@ -462,11 +536,11 @@ function EditProfilePage() {
                   aria-invalid={phone !== "" && !phoneValid}
                 />
                 <p className="mt-1.5 text-[11px] text-mist/70">
-                  Include country code (e.g. +60 for Malaysia, +44 UK, +1 US). Leave blank to remove.
+                  Include country code (e.g. +60 for Malaysia, +44 UK, +1 US). Leave blank to
+                  remove.
                 </p>
               </div>
             </section>
-
           </>
         )}
       </SafeScrollPadding>
@@ -477,7 +551,10 @@ function EditProfilePage() {
           className="bg-background/92 px-5 backdrop-blur-md"
           innerClassName="flex-col gap-0"
         >
-          <p className="mb-2 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-mist" aria-live="polite">
+          <p
+            className="mb-2 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-mist"
+            aria-live="polite"
+          >
             {saving
               ? "Saving your profile…"
               : canSave
@@ -517,7 +594,8 @@ function Field({
   label,
   hint,
   error,
-  children }: {
+  children,
+}: {
   label: string;
   hint?: string;
   error?: string | null;
@@ -526,7 +604,9 @@ function Field({
   return (
     <div className="mb-4 last:mb-0">
       <div className="mb-1.5 flex items-center justify-between">
-        <label className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist">{label}</label>
+        <label className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist">
+          {label}
+        </label>
         {hint && <span className="text-[10px] text-mist/70">{hint}</span>}
       </div>
       {children}

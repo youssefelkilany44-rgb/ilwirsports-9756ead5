@@ -19,10 +19,8 @@ export function navLog(scope: string, message: string, data?: unknown): void {
   if (typeof console === "undefined") return;
   try {
     if (data !== undefined) {
-      // eslint-disable-next-line no-console
       console.info(`${PREFIX} ${ts()} ${scope}: ${message}`, data);
     } else {
-      // eslint-disable-next-line no-console
       console.info(`${PREFIX} ${ts()} ${scope}: ${message}`);
     }
   } catch {

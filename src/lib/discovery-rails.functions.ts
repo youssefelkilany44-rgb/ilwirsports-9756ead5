@@ -172,22 +172,19 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
       ]);
       [clubsRes, sessionsRes, articlesRes, recentArticlesRes] = settled as any;
     } catch (err) {
-      console.warn("[discovery-rails] DB slow/unavailable — serving fallback", (err as Error).message);
+      console.warn(
+        "[discovery-rails] DB slow/unavailable — serving fallback",
+        (err as Error).message,
+      );
       const fallback = buildFallbackPayload(ctx);
       // Cache the fallback for a short window so we don't re-time-out every hit.
       railsCache.set(cacheKey, { at: Date.now(), payload: fallback });
       return fallback;
     }
 
-    const clubs = (clubsRes.data ?? []).filter(
-      (c: any) => c.id !== ctx.excludeClubId,
-    );
-    const sessions = (sessionsRes.data ?? []).filter(
-      (s: any) => s.id !== ctx.excludeSessionId,
-    );
-    const articles = (articlesRes.data ?? []).filter(
-      (a: any) => a.slug !== ctx.excludeArticleSlug,
-    );
+    const clubs = (clubsRes.data ?? []).filter((c: any) => c.id !== ctx.excludeClubId);
+    const sessions = (sessionsRes.data ?? []).filter((s: any) => s.id !== ctx.excludeSessionId);
+    const articles = (articlesRes.data ?? []).filter((a: any) => a.slug !== ctx.excludeArticleSlug);
 
     // Weighted popularity: 70% activity, 30% recency (30-day window).
     const sportCounts = new Map<string, number>();
@@ -206,24 +203,23 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
       .filter((s) => s.slug !== currentSport?.slug)
       .map((s) => ({
         s,
-        score: scoreWeighted(sportCounts.get(s.slug) ?? 0, maxSport, sportLatest.get(s.slug) ?? null),
+        score: scoreWeighted(
+          sportCounts.get(s.slug) ?? 0,
+          maxSport,
+          sportLatest.get(s.slug) ?? null,
+        ),
       }))
       .sort((a, b) => b.score - a.score)
       .slice(0, 8)
       .map(({ s }) => ({
         href: `/sports/${s.slug}`,
         label: s.name,
-        meta: sportCounts.get(s.slug)
-          ? `${sportCounts.get(s.slug)} articles`
-          : undefined,
+        meta: sportCounts.get(s.slug) ? `${sportCounts.get(s.slug)} articles` : undefined,
       }));
 
     // Related sports — same category as current sport.
     const relatedSports: RailLink[] = currentSport
-      ? SPORTS.filter(
-          (s) =>
-            s.category === currentSport.category && s.slug !== currentSport.slug,
-        )
+      ? SPORTS.filter((s) => s.category === currentSport.category && s.slug !== currentSport.slug)
           .slice(0, 6)
           .map((s) => ({ href: `/sports/${s.slug}`, label: s.name }))
       : [];
@@ -245,7 +241,11 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
       .filter((c) => c.code !== currentCountry?.code)
       .map((c) => ({
         c,
-        score: scoreWeighted(countryCounts.get(c.code) ?? 0, maxCountry, countryLatest.get(c.code) ?? null),
+        score: scoreWeighted(
+          countryCounts.get(c.code) ?? 0,
+          maxCountry,
+          countryLatest.get(c.code) ?? null,
+        ),
       }))
       .sort((a, b) => b.score - a.score)
       .slice(0, 8)
@@ -256,17 +256,12 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
       string,
       { name: string; sport?: string; country?: string; count: number; latest: string | null }
     >();
-    const bump = (
-      name: string,
-      sport?: string,
-      country?: string,
-      latest?: string | null,
-    ) => {
+    const bump = (name: string, sport?: string, country?: string, latest?: string | null) => {
       const slug = citySlug(name);
       if (!slug) return;
       const prev = cityCounts.get(slug);
       const newLatest =
-        latest && (!prev?.latest || latest > prev.latest) ? latest : prev?.latest ?? null;
+        latest && (!prev?.latest || latest > prev.latest) ? latest : (prev?.latest ?? null);
       cityCounts.set(slug, {
         name,
         sport: prev?.sport ?? sport,
@@ -276,7 +271,8 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
       });
     };
     for (const a of articles) {
-      if (a.city) bump(a.city, a.sport_slug ?? undefined, a.country_code ?? undefined, a.published_at);
+      if (a.city)
+        bump(a.city, a.sport_slug ?? undefined, a.country_code ?? undefined, a.published_at);
     }
     for (const c of clubs) if (c.city) bump(c.city);
     for (const s of sessions) if (s.city) bump(s.city, undefined, undefined, s.start_at);
@@ -296,8 +292,7 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
         const sportForLink = currentSport?.slug ?? c.sport ?? "football";
         const countryForLink = c.country ?? currentCountry?.code ?? "my";
         const href =
-          sportCityPath(sportForLink, c.name, countryForLink) ??
-          `/sports/${sportForLink}`;
+          sportCityPath(sportForLink, c.name, countryForLink) ?? `/sports/${sportForLink}`;
         return { href, label: c.name };
       });
 
@@ -330,8 +325,7 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
         let score = 0;
         if (currentSport && a.sport_slug === currentSport.slug) score += 3;
         if (currentCountry && a.country_code === currentCountry.code) score += 2;
-        if (ctx.city && a.city && citySlug(a.city) === citySlug(ctx.city))
-          score += 2;
+        if (ctx.city && a.city && citySlug(a.city) === citySlug(ctx.city)) score += 2;
         return { a, score };
       })
       .sort((x: { score: number }, y: { score: number }) => y.score - x.score)
@@ -360,9 +354,7 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
     // Around the world — sport × country hubs across continents.
     const aroundTheWorld: RailLink[] = (() => {
       const sportSlug = currentSport?.slug ?? "football";
-      const picks = COUNTRIES.filter(
-        (c) => c.code !== currentCountry?.code,
-      ).slice(0, 8);
+      const picks = COUNTRIES.filter((c) => c.code !== currentCountry?.code).slice(0, 8);
       return picks
         .map((c) => {
           const href = sportHubPath(sportSlug, c.code);

@@ -9,17 +9,33 @@ export const Route = createFileRoute("/_tabs/store")({
   head: () => ({
     meta: [
       { title: "Store — ILWIR" },
-      { name: "description", content: "Shop the ILWIR premium sports marketplace — curated apparel, boots, and gear chosen by players, hosts and clubs across the community." },
-      { name: "keywords", content: "ilwir store, muslim sports gear, football kit, futsal boots, training apparel, halal sportswear" },
+      {
+        name: "description",
+        content:
+          "Shop the ILWIR premium sports marketplace — curated apparel, boots, and gear chosen by players, hosts and clubs across the community.",
+      },
+      {
+        name: "keywords",
+        content:
+          "ilwir store, muslim sports gear, football kit, futsal boots, training apparel, halal sportswear",
+      },
       { name: "robots", content: "index,follow" },
       { property: "og:title", content: "Store — ILWIR" },
-      { property: "og:description", content: "Premium ILWIR sports marketplace — apparel, boots, and gear curated by players, hosts and clubs." },
+      {
+        property: "og:description",
+        content:
+          "Premium ILWIR sports marketplace — apparel, boots, and gear curated by players, hosts and clubs.",
+      },
       { property: "og:url", content: "https://ilwirsports.app/store" },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "ILWIR" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Store — ILWIR" },
-      { name: "twitter:description", content: "Premium ILWIR sports marketplace — apparel, boots, and gear curated by players, hosts and clubs." },
+      {
+        name: "twitter:description",
+        content:
+          "Premium ILWIR sports marketplace — apparel, boots, and gear curated by players, hosts and clubs.",
+      },
     ],
     links: [{ rel: "canonical", href: "https://ilwirsports.app/store" }],
   }),

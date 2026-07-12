@@ -23,7 +23,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-type EnqueueFn = typeof import("@/lib/notify.server")["enqueueNotification"];
+type EnqueueFn = (typeof import("@/lib/notify.server"))["enqueueNotification"];
 let _enqueue: EnqueueFn | null = null;
 async function enqueueNotification(...args: Parameters<EnqueueFn>): ReturnType<EnqueueFn> {
   if (!_enqueue) _enqueue = (await import("@/lib/notify.server")).enqueueNotification;
@@ -49,10 +49,10 @@ export const Route = createFileRoute("/api/public/hooks/session-reminders")({
   server: {
     handlers: {
       POST: async (ctx: { request: Request }) => {
-          const r = await requireCronAuth(ctx.request);
-          if (r) return r;
-          return handler();
-        },
+        const r = await requireCronAuth(ctx.request);
+        if (r) return r;
+        return handler();
+      },
     },
   },
 });
@@ -138,22 +138,21 @@ async function handler() {
 
   let totalSent = 0;
   let totalSkipped = 0;
-  const perSession: Array<{ id: string; window: ReminderWindow; sent: number; skipped: number }> = [];
+  const perSession: Array<{ id: string; window: ReminderWindow; sent: number; skipped: number }> =
+    [];
 
   for (const s of sessions) {
     const sAny = s as any;
     const startMs = new Date(s.start_at).getTime();
     const minsUntil = (startMs - now) / 60_000;
 
-    const match = WINDOWS.find(
-      (w) => Math.abs(minsUntil - w.offsetMin) <= TOLERANCE_MIN,
-    );
+    const match = WINDOWS.find((w) => Math.abs(minsUntil - w.offsetMin) <= TOLERANCE_MIN);
     if (!match) continue;
 
     const tone = toneForSport(sportSlug.get(s.sport_id ?? ""));
     const base = reminderCopy(tone, match.key, s.title);
     const override = rsvpAskCopy(match.key, s.title);
-    let title = override?.title ?? base.title;
+    const title = override?.title ?? base.title;
     let body = override?.body ?? base.body;
 
     // Resolve roster + RSVP buckets. Host is NOT in the loop.
@@ -181,9 +180,7 @@ async function handler() {
 
     const isConfirmed = (r: string) => r === "in" || r === "late";
     const confirmedIds = joined.filter((p) => isConfirmed(p.rsvp_status)).map((p) => p.user_id);
-    const pendingIds = joined
-      .filter((p) => p.rsvp_status === "pending")
-      .map((p) => p.user_id);
+    const pendingIds = joined.filter((p) => p.rsvp_status === "pending").map((p) => p.user_id);
     const enRouteIds = joined
       .filter((p) => isConfirmed(p.rsvp_status) && !!p.reconfirmed_at)
       .map((p) => p.user_id);
@@ -227,7 +224,7 @@ async function handler() {
 
     // Smart suppression on late windows: if they already opened a recent
     // notification for this session, skip — they're engaged.
-    let suppressIds = new Set<string>();
+    const suppressIds = new Set<string>();
     if ((match.key === "45m" || match.key === "live") && targetIds.length > 0) {
       const since = new Date(now - SUPPRESS_IF_OPENED_HOURS * 60 * 60_000).toISOString();
       const { data: opened } = await supabaseAdmin
@@ -244,10 +241,7 @@ async function handler() {
     const dedup = `reminder:${s.id}:${match.key}`;
     // T-60m reminders only target confirmed-not-reconfirmed players, so the
     // deep link routes them straight to the "on my way" one-tap action.
-    const link =
-      match.key === "60m"
-        ? `/sessions/${s.id}?rsvp=enroute`
-        : `/sessions/${s.id}`;
+    const link = match.key === "60m" ? `/sessions/${s.id}?rsvp=enroute` : `/sessions/${s.id}`;
     let sent = 0;
     let skipped = 0;
     for (const uid of targetIds) {
@@ -321,9 +315,7 @@ async function handler() {
       const silent = pendingIds.length;
       const readyCount = confirmedIds.length; // confirmed (any reconfirm state)
       const atRisk = minConfirmed != null && readyCount + 0 < minConfirmed;
-      const statusTag = atRisk
-        ? "at risk — under your minimum"
-        : "roster solid";
+      const statusTag = atRisk ? "at risk — under your minimum" : "roster solid";
       try {
         await enqueueNotification({
           userId: sAny.host_id,
@@ -402,15 +394,10 @@ async function handler() {
       }
     }
 
-
     // ── Optional auto spot-release: at the live tick, after the loss-framed
     // 45m nudge has had its grace, free still-pending seats so the waitlist
     // can fill. Default-on only when there's a waitlist AND the host opted in.
-    if (
-      match.key === "live" &&
-      sAny.auto_release_unconfirmed === true &&
-      pendingIds.length > 0
-    ) {
+    if (match.key === "live" && sAny.auto_release_unconfirmed === true && pendingIds.length > 0) {
       const { data: waitlistRow } = await supabaseAdmin
         .from("session_participants")
         .select("user_id, joined_at")
@@ -530,7 +517,9 @@ async function runAiConfirmCallsPass(
     if (!hostId) continue;
 
     // Pro+ OR active trial on THIS session.
-    const { data: tierData } = await supabaseAdmin.rpc("get_active_membership_tier", { _user_id: hostId });
+    const { data: tierData } = await supabaseAdmin.rpc("get_active_membership_tier", {
+      _user_id: hostId,
+    });
     const tier = ((tierData as any) ?? "free") as any;
     let allowed = hasPerk(tier, "calls.aiConfirm");
     if (!allowed) {
@@ -579,9 +568,6 @@ async function runAiConfirmCallsPass(
   }
   return fired;
 }
-
-
-
 
 /**
  * Shared email-reminder runner: used by both the cron above and the

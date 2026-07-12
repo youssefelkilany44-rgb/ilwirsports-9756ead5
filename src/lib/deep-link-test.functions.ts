@@ -11,7 +11,9 @@ import { ALL_DEEP_LINK_TYPES, resolveDeepLink, type DeepLinkTargetType } from "@
  */
 
 async function assertAdmin(supabase: unknown, userId: string) {
-  const rpc = (supabase as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> }).rpc;
+  const rpc = (
+    supabase as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> }
+  ).rpc;
   const { data } = await rpc("has_role", { _user_id: userId, _role: "admin" });
   if (!data) throw new Error("Forbidden");
 }
@@ -24,7 +26,11 @@ const TargetSchema = z.object({
 export const listTargetRecords = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
-    z.object({ type: z.enum(ALL_DEEP_LINK_TYPES as [DeepLinkTargetType, ...DeepLinkTargetType[]]) }).parse(input),
+    z
+      .object({
+        type: z.enum(ALL_DEEP_LINK_TYPES as [DeepLinkTargetType, ...DeepLinkTargetType[]]),
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
@@ -69,7 +75,9 @@ export const listTargetRecords = createServerFn({ method: "POST" })
           .not("username", "is", null)
           .order("created_at", { ascending: false })
           .limit(50);
-        return ((rows ?? []) as unknown as Array<{ username: string; display_name: string | null }>).map((r) => ({
+        return (
+          (rows ?? []) as unknown as Array<{ username: string; display_name: string | null }>
+        ).map((r) => ({
           id: r.username,
           label: r.display_name || `@${r.username}`,
         }));
@@ -85,12 +93,14 @@ export const listTargetRecords = createServerFn({ method: "POST" })
 export const sendDeepLinkTestPush = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
-    z.object({
-      target: TargetSchema,
-      token: z.string().min(20).max(4096),
-      title: z.string().min(1).max(80).default("Deep-link test"),
-      body: z.string().min(1).max(240).default("Tap to open the target"),
-    }).parse(input),
+    z
+      .object({
+        target: TargetSchema,
+        token: z.string().min(20).max(4096),
+        title: z.string().min(1).max(80).default("Deep-link test"),
+        body: z.string().min(1).max(240).default("Tap to open the target"),
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
@@ -147,7 +157,7 @@ export const sendDeepLinkTestPush = createServerFn({ method: "POST" })
         sent_count: r.ok ? 1 : 0,
         failed_count: r.ok ? 0 : 1,
         delivered_count: r.ok ? 1 : 0,
-        error: r.ok ? null : r.error?.slice(0, 400) ?? "send_failed",
+        error: r.ok ? null : (r.error?.slice(0, 400) ?? "send_failed"),
       } as never)
       .eq("id", (campaign as { id: string }).id);
 
@@ -158,7 +168,7 @@ export const sendDeepLinkTestPush = createServerFn({ method: "POST" })
       target_id: data.target.id ?? null,
       resolved_route: resolved.path,
       event: r.ok ? "sent" : "route_failed",
-      error: r.ok ? null : r.error?.slice(0, 400) ?? null,
+      error: r.ok ? null : (r.error?.slice(0, 400) ?? null),
     } as never);
 
     return {
@@ -172,17 +182,19 @@ export const sendDeepLinkTestPush = createServerFn({ method: "POST" })
 export const logDeepLinkTestEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
-    z.object({
-      campaignId: z.string().uuid().optional().nullable(),
-      targetType: z.enum(ALL_DEEP_LINK_TYPES as [DeepLinkTargetType, ...DeepLinkTargetType[]]),
-      targetId: z.string().max(200).optional().nullable(),
-      resolvedRoute: z.string().max(400).optional().nullable(),
-      event: z.enum(["sent", "delivered", "clicked", "opened", "route_resolved", "route_failed"]),
-      platform: z.string().max(80).optional().nullable(),
-      userAgent: z.string().max(500).optional().nullable(),
-      installed: z.boolean().optional().nullable(),
-      error: z.string().max(400).optional().nullable(),
-    }).parse(input),
+    z
+      .object({
+        campaignId: z.string().uuid().optional().nullable(),
+        targetType: z.enum(ALL_DEEP_LINK_TYPES as [DeepLinkTargetType, ...DeepLinkTargetType[]]),
+        targetId: z.string().max(200).optional().nullable(),
+        resolvedRoute: z.string().max(400).optional().nullable(),
+        event: z.enum(["sent", "delivered", "clicked", "opened", "route_resolved", "route_failed"]),
+        platform: z.string().max(80).optional().nullable(),
+        userAgent: z.string().max(500).optional().nullable(),
+        installed: z.boolean().optional().nullable(),
+        error: z.string().max(400).optional().nullable(),
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
@@ -210,7 +222,9 @@ export const listTestEvents = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase as never, context.userId);
     const { data: rows } = await supabaseAdmin
       .from("deep_link_test_events")
-      .select("id,campaign_id,target_type,target_id,resolved_route,event,platform,installed,error,created_at")
+      .select(
+        "id,campaign_id,target_type,target_id,resolved_route,event,platform,installed,error,created_at",
+      )
       .eq("admin_id", context.userId)
       .order("created_at", { ascending: false })
       .limit(data.limit);

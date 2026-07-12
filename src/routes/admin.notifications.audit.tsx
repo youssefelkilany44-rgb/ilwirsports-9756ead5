@@ -12,14 +12,7 @@ export const Route = createFileRoute("/admin/notifications/audit")({
   component: NotificationAuditPage,
 });
 
-const TOOL_PATTERNS = [
-  "notification",
-  "campaign",
-  "promo",
-  "push",
-  "sw_health",
-  "notify",
-];
+const TOOL_PATTERNS = ["notification", "campaign", "promo", "push", "sw_health", "notify"];
 
 function NotificationAuditPage() {
   const [q, setQ] = useState("");

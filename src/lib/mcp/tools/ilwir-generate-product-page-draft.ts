@@ -5,7 +5,8 @@ import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult 
 export default defineTool({
   name: "ilwir_generate_product_page_draft",
   title: "ILWIR: generate product page draft",
-  description: "Admin-only. Draft hero/benefits/story/FAQ/SEO from real product data. Draft only — never saved.",
+  description:
+    "Admin-only. Draft hero/benefits/story/FAQ/SEO from real product data. Draft only — never saved.",
   inputSchema: {
     product_id: z.string().uuid(),
     tone: z.enum(["premium", "minimal", "energetic"]).optional(),
@@ -16,17 +17,29 @@ export default defineTool({
     if (!g.ok) return guardError(g);
     try {
       const sb = supabaseServiceRole();
-      const { data: p, error } = await sb.from("products").select("*").eq("id", product_id).maybeSingle();
+      const { data: p, error } = await sb
+        .from("products")
+        .select("*")
+        .eq("id", product_id)
+        .maybeSingle();
       if (error || !p) return errorResult("Product not found", "not_found");
       const prod: any = p;
       const meta = prod.metadata ?? {};
       const title = prod.title ?? "Untitled";
       const t = tone ?? "premium";
-      const tonePrefix = t === "energetic" ? "Move faster." : t === "minimal" ? "Built for what matters." : "Engineered for the arena.";
+      const tonePrefix =
+        t === "energetic"
+          ? "Move faster."
+          : t === "minimal"
+            ? "Built for what matters."
+            : "Engineered for the arena.";
       const draft = {
         is_draft: true,
         source: { product_id, updated_at: prod.updated_at ?? null },
-        hero: { headline: `${tonePrefix} ${title}.`, sub: meta.subtitle ?? meta.short_description ?? null },
+        hero: {
+          headline: `${tonePrefix} ${title}.`,
+          sub: meta.subtitle ?? meta.short_description ?? null,
+        },
         benefits: Array.isArray(meta.benefits) ? meta.benefits.slice(0, 5) : [],
         story: prod.description ?? null,
         material_fit_care: {
@@ -34,9 +47,10 @@ export default defineTool({
           fit: meta.fit ?? null,
           care: meta.care ?? null,
         },
-        pillars: Array.isArray(prod.pillars) && prod.pillars.length > 0
-          ? prod.pillars
-          : ["Sports", "Brotherhood", "Community", "Deen", "Identity"],
+        pillars:
+          Array.isArray(prod.pillars) && prod.pillars.length > 0
+            ? prod.pillars
+            : ["Sports", "Brotherhood", "Community", "Deen", "Identity"],
         faq: Array.isArray(prod.faq) ? prod.faq : [],
         seo: {
           title: String(meta.seo_title ?? title).slice(0, 60),
@@ -48,8 +62,12 @@ export default defineTool({
         },
         image_alt: title,
         warnings: [
-          !prod.description ? "No product description on record — story left null (do not fabricate)." : null,
-          !Array.isArray(prod.faq) || prod.faq.length === 0 ? "FAQ empty — do NOT emit FAQPage JSON-LD until authored." : null,
+          !prod.description
+            ? "No product description on record — story left null (do not fabricate)."
+            : null,
+          !Array.isArray(prod.faq) || prod.faq.length === 0
+            ? "FAQ empty — do NOT emit FAQPage JSON-LD until authored."
+            : null,
         ].filter(Boolean),
       };
       return jsonResult(draft, "draft");

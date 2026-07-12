@@ -11,11 +11,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import {
-  buildArticleGraph,
-  ORG_ID,
-  EDITORIAL_PERSON_ID,
-} from "@/lib/seo-jsonld";
+import { buildArticleGraph, ORG_ID, EDITORIAL_PERSON_ID } from "@/lib/seo-jsonld";
 
 const url = "https://ilwirsports.app/blog/sample";
 const baseInput = {
@@ -76,10 +72,7 @@ describe("Article authority @graph (Phase-5)", () => {
   });
 
   it("article route emits the graph (not legacy split scripts)", () => {
-    const src = fs.readFileSync(
-      path.join(process.cwd(), "src/routes/blog.$slug.tsx"),
-      "utf8",
-    );
+    const src = fs.readFileSync(path.join(process.cwd(), "src/routes/blog.$slug.tsx"), "utf8");
     expect(src).toMatch(/buildArticleGraph\(/);
     expect(src).toMatch(/related/); // related-articles internal-linking block stays wired
   });

@@ -37,10 +37,16 @@ export default defineTool({
     if (error) return errorResult(error.message);
     const header = ["timestamp", "action", "product_id", "actor", "details"];
     const body = (data ?? []).map((r: any) => [
-      r.created_at, r.action, r.entity_id ?? "", r.actor ?? "system",
+      r.created_at,
+      r.action,
+      r.entity_id ?? "",
+      r.actor ?? "system",
       r.after ? JSON.stringify(r.after) : "",
     ]);
     const csv = [header, ...body].map((row) => row.map(csvEscape).join(",")).join("\n");
-    return jsonResult({ product_id, from: from ?? null, to: to ?? null, rows: body.length, csv }, "export");
+    return jsonResult(
+      { product_id, from: from ?? null, to: to ?? null, rows: body.length, csv },
+      "export",
+    );
   },
 });

@@ -116,10 +116,7 @@ export const getPlayerActivity = createServerFn({ method: "POST" })
         .select("suspended_at, lifted_at, reason")
         .eq("user_id", uid)
         .order("suspended_at", { ascending: false }),
-      supabaseAdmin
-        .from("user_roles")
-        .select("role, created_at")
-        .eq("user_id", uid),
+      supabaseAdmin.from("user_roles").select("role, created_at").eq("user_id", uid),
       canSeeReports
         ? supabaseAdmin
             .from("reports")
@@ -526,10 +523,9 @@ export const openSupportThreadForUser = createServerFn({ method: "POST" })
     // the true insert result, not inferred from timestamps. Called through
     // the invoker-scoped `supabase` client so the RPC's internal
     // has_role(auth.uid(), ...) check reflects the real authenticated actor.
-    const { data: rpcRows, error: rpcErr } = await supabase.rpc(
-      "open_or_reuse_support_thread",
-      { _user_id: data.userId },
-    );
+    const { data: rpcRows, error: rpcErr } = await supabase.rpc("open_or_reuse_support_thread", {
+      _user_id: data.userId,
+    });
     if (rpcErr) throw new Error(rpcErr.message);
     const row = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
     if (!row?.thread_id) throw new Error("open_or_reuse_support_thread: empty result");
@@ -542,7 +538,9 @@ export const openSupportThreadForUser = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: thread, error: selErr } = await supabaseAdmin
       .from("support_threads")
-      .select("id, status, resolved_at, last_message_at, admin_unread_count, created_at, updated_at")
+      .select(
+        "id, status, resolved_at, last_message_at, admin_unread_count, created_at, updated_at",
+      )
       .eq("id", threadId)
       .single();
     if (selErr) throw new Error(selErr.message);
@@ -560,7 +558,6 @@ export const openSupportThreadForUser = createServerFn({ method: "POST" })
 
     return { thread, reused: !created, created };
   });
-
 
 // -----------------------------------------------------------------------------
 // ACCOUNT CLASSIFICATION — real / internal / test / needs_classification.
@@ -594,12 +591,19 @@ export const getAccountClassificationCounts = createServerFn({ method: "GET" })
 
 export const classifyAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { userId: string; kind: "real" | "internal" | "test" | "needs_classification"; reason?: string | null }) =>
-    z.object({
-      userId: uuid,
-      kind: z.enum(["real", "internal", "test", "needs_classification"]),
-      reason: z.string().max(500).nullish(),
-    }).parse(d),
+  .inputValidator(
+    (d: {
+      userId: string;
+      kind: "real" | "internal" | "test" | "needs_classification";
+      reason?: string | null;
+    }) =>
+      z
+        .object({
+          userId: uuid,
+          kind: z.enum(["real", "internal", "test", "needs_classification"]),
+          reason: z.string().max(500).nullish(),
+        })
+        .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId: actorId } = context as any;
@@ -670,7 +674,10 @@ export const scanSupportThreadDuplicates = createServerFn({ method: "GET" })
         user_id,
         thread_count: arr.length,
         thread_ids: arr.map((t) => t.id),
-        oldest_created_at: arr.reduce((m, t) => (t.created_at < m ? t.created_at : m), arr[0].created_at),
+        oldest_created_at: arr.reduce(
+          (m, t) => (t.created_at < m ? t.created_at : m),
+          arr[0].created_at,
+        ),
       }));
 
     return {
@@ -729,7 +736,6 @@ export const deleteEmptyStaffSupportThread = createServerFn({ method: "POST" })
     return { deleted: ok === true };
   });
 
-
 // -----------------------------------------------------------------------------
 // ACCOUNT LIFECYCLE — read-only aggregation of EXISTING sources.
 //   profiles.created_at                       → account created
@@ -750,7 +756,11 @@ export const getPlayerLifecycle = createServerFn({ method: "POST" })
 
     const [profileRes, privateRes, suspRes, classRes, integrityRes] = await Promise.all([
       supabaseAdmin.from("profiles").select("id, created_at").eq("id", uid).maybeSingle(),
-      supabaseAdmin.from("profiles_private").select("id, deletion_requested_at").eq("id", uid).maybeSingle(),
+      supabaseAdmin
+        .from("profiles_private")
+        .select("id, deletion_requested_at")
+        .eq("id", uid)
+        .maybeSingle(),
       supabaseAdmin
         .from("user_suspensions")
         .select("suspended_at, lifted_at, reason")
@@ -764,7 +774,11 @@ export const getPlayerLifecycle = createServerFn({ method: "POST" })
       supabase.rpc("get_profile_integrity_report"),
     ]);
 
-    const susps = (suspRes.data ?? []) as Array<{ suspended_at: string; lifted_at: string | null; reason: string | null }>;
+    const susps = (suspRes.data ?? []) as Array<{
+      suspended_at: string;
+      lifted_at: string | null;
+      reason: string | null;
+    }>;
     const activeSuspension = susps.find((s) => !s.lifted_at) ?? null;
 
     const requestedAt = (privateRes.data as any)?.deletion_requested_at ?? null;
@@ -774,7 +788,13 @@ export const getPlayerLifecycle = createServerFn({ method: "POST" })
       grace_ends_at: string | null;
       days_remaining: number | null;
       grace_days: number;
-    } = { requested: false, requested_at: null, grace_ends_at: null, days_remaining: null, grace_days: 30 };
+    } = {
+      requested: false,
+      requested_at: null,
+      grace_ends_at: null,
+      days_remaining: null,
+      grace_days: 30,
+    };
     if (requestedAt) {
       const req = new Date(requestedAt);
       const purge = new Date(req.getTime() + 30 * 24 * 60 * 60 * 1000);
@@ -787,12 +807,18 @@ export const getPlayerLifecycle = createServerFn({ method: "POST" })
       };
     }
 
-    const orphanRow = ((integrityRes.data ?? []) as Array<any>).find((r) => r.profile_id === uid) ?? null;
+    const orphanRow =
+      ((integrityRes.data ?? []) as Array<any>).find((r) => r.profile_id === uid) ?? null;
     const orphaned = !!orphanRow && orphanRow.has_auth_identity === false;
 
     // Canonical state precedence: orphan > deletion_requested > suspended > active.
-    const state: "orphaned_profile" | "deletion_requested" | "suspended" | "active" =
-      orphaned ? "orphaned_profile" : deletion.requested ? "deletion_requested" : activeSuspension ? "suspended" : "active";
+    const state: "orphaned_profile" | "deletion_requested" | "suspended" | "active" = orphaned
+      ? "orphaned_profile"
+      : deletion.requested
+        ? "deletion_requested"
+        : activeSuspension
+          ? "suspended"
+          : "active";
 
     return {
       state,

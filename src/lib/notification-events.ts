@@ -144,7 +144,8 @@ export const NOTIFICATION_EVENTS: NotificationEvent[] = [
     event: "club_competition_published",
     label: "Club organized a new competition",
     category: "clubs",
-    source: "src/lib/tournaments.functions.ts → createTournament / src/lib/leagues.functions.ts → createLeague (when club_id present)",
+    source:
+      "src/lib/tournaments.functions.ts → createTournament / src/lib/leagues.functions.ts → createLeague (when club_id present)",
     recipient: "Members",
     push: true,
     emailTemplate: FALLBACK,
@@ -253,7 +254,6 @@ export const NOTIFICATION_EVENTS: NotificationEvent[] = [
     status: "wired",
   },
 ];
-
 
 export function getEventByName(name: string): NotificationEvent | undefined {
   return NOTIFICATION_EVENTS.find((e) => e.event === name);

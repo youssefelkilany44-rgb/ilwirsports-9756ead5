@@ -13,7 +13,12 @@ import {
   __resetProfileCacheForTests,
 } from "@/lib/profile-cache.server";
 
-type Row = { id: string; display_name: string | null; username: string | null; avatar_url: string | null };
+type Row = {
+  id: string;
+  display_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+};
 
 function makeSupabase(store: Map<string, Row>, calls: { n: number }) {
   return {
@@ -37,7 +42,10 @@ beforeEach(() => __resetProfileCacheForTests());
 describe("profile cache invalidation → fresh fetch", () => {
   it("returns updated display_name and avatar after notifyProfileUpdated invalidates the entry", async () => {
     const store = new Map<string, Row>([
-      ["u1", { id: "u1", display_name: "Old Name", username: null, avatar_url: "https://x/old.png" }],
+      [
+        "u1",
+        { id: "u1", display_name: "Old Name", username: null, avatar_url: "https://x/old.png" },
+      ],
     ]);
     const calls = { n: 0 };
     const sb = makeSupabase(store, calls);
@@ -54,7 +62,12 @@ describe("profile cache invalidation → fresh fetch", () => {
     expect(getProfileCacheStats().hits).toBeGreaterThan(0);
 
     // User updates their profile in DB.
-    store.set("u1", { id: "u1", display_name: "New Name", username: null, avatar_url: "https://x/new.png" });
+    store.set("u1", {
+      id: "u1",
+      display_name: "New Name",
+      username: null,
+      avatar_url: "https://x/new.png",
+    });
 
     // Without invalidation, payments/participant fetch would still see stale data.
     res = await fetchProfilesByIds(sb, ["u1"]);

@@ -18,14 +18,7 @@ type Props = {
   size?: number;
 };
 
-export function LuxuryQrPass({
-  url,
-  title,
-  subtitle,
-  holder,
-  referenceId,
-  size = 280,
-}: Props) {
+export function LuxuryQrPass({ url, title, subtitle, holder, referenceId, size = 280 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [now, setNow] = useState(() => new Date());
 
@@ -47,7 +40,8 @@ export function LuxuryQrPass({
 
   const stamp = now.toLocaleTimeString([], {
     hour: "2-digit",
-    minute: "2-digit", hour12: true,
+    minute: "2-digit",
+    hour12: true,
     second: "2-digit",
   });
 
@@ -79,9 +73,7 @@ export function LuxuryQrPass({
               <h2 className="mt-1 font-display text-lg font-bold leading-tight text-pearl">
                 {title}
               </h2>
-              {subtitle && (
-                <p className="mt-0.5 text-[11px] text-mist">{subtitle}</p>
-              )}
+              {subtitle && <p className="mt-0.5 text-[11px] text-mist">{subtitle}</p>}
               {referenceId && (
                 <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-active-gold)]/70 bg-black/40 px-2.5 py-1">
                   <span className="text-[8px] font-bold uppercase tracking-[0.28em] text-gold/80">
@@ -136,13 +128,9 @@ export function LuxuryQrPass({
                 Live
               </span>
             </div>
-            <p className="font-mono text-[11px] tracking-wider text-mist">
-              {stamp}
-            </p>
+            <p className="font-mono text-[11px] tracking-wider text-mist">{stamp}</p>
             {holder && (
-              <p className="truncate text-right text-[11px] font-semibold text-pearl">
-                {holder}
-              </p>
+              <p className="truncate text-right text-[11px] font-semibold text-pearl">{holder}</p>
             )}
           </div>
 
@@ -150,8 +138,8 @@ export function LuxuryQrPass({
           <div className="relative mt-4 flex items-center gap-2 rounded-xl border border-border/60 bg-black/30 px-3 py-2">
             <Shield className="h-3.5 w-3.5 shrink-0 text-gold" />
             <p className="text-[10px] leading-snug text-mist">
-              Screenshots show a watermark and stale time. Scan from the live
-              app for instant check-in.
+              Screenshots show a watermark and stale time. Scan from the live app for instant
+              check-in.
             </p>
           </div>
         </div>

@@ -147,7 +147,8 @@ const base = `db-recovery-checklist-${stamp}`;
 writeFileSync(join(outDir, `${base}.json`), JSON.stringify(report, null, 2));
 
 const csvLines = ["kind,schema,object,owner"];
-for (const o of ownership) csvLines.push(`${o.kind},${o.schema_name},"${o.object_name}",${o.owner}`);
+for (const o of ownership)
+  csvLines.push(`${o.kind},${o.schema_name},"${o.object_name}",${o.owner}`);
 writeFileSync(join(outDir, `${base}-ownership.csv`), csvLines.join("\n"));
 
 const md = [
@@ -183,14 +184,20 @@ const md = [
   `## Tables missing expected grants (${grantsGaps.length})`,
   ``,
   grantsGaps.length
-    ? grantsGaps.slice(0, 100).map((g) => `- \`${g.schema_name}.${g.table_name}\``).join("\n")
+    ? grantsGaps
+        .slice(0, 100)
+        .map((g) => `- \`${g.schema_name}.${g.table_name}\``)
+        .join("\n")
     : "_None_",
   ``,
   `## sandbox_exec-owned objects (${ownership.length})`,
   ``,
   `See \`${base}-ownership.csv\` for the full list. First 50:`,
   ``,
-  ownership.slice(0, 50).map((o) => `- [${o.kind}] \`${o.schema_name}.${o.object_name}\``).join("\n"),
+  ownership
+    .slice(0, 50)
+    .map((o) => `- [${o.kind}] \`${o.schema_name}.${o.object_name}\``)
+    .join("\n"),
   ``,
   `## Action required`,
   ``,

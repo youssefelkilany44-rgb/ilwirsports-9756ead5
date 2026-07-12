@@ -22,7 +22,9 @@ export function extractStatus(err: unknown): number | undefined {
   // prefix or a leading boundary plus the word "status"/"http".
   const m =
     /(?:^|\b)(?:status|http|code|http\/\d\.\d)\s*[:= ]?\s*(\d{3})\b/i.exec(msg) ??
-    /\b(?:failed|error|errored|rejected|responded|returned)\s+(?:with\s+)?(?:status\s+)?(\d{3})\b/i.exec(msg) ??
+    /\b(?:failed|error|errored|rejected|responded|returned)\s+(?:with\s+)?(?:status\s+)?(\d{3})\b/i.exec(
+      msg,
+    ) ??
     /^\s*(\d{3})\b/.exec(msg);
   return m ? Number(m[1]) : undefined;
 }
@@ -48,7 +50,11 @@ export function isAuthError(err: unknown) {
   // Supabase AuthError / PostgrestError shapes.
   if (e?.__isAuthError === true) return true;
   const name = typeof e?.name === "string" ? e.name : "";
-  if (name === "AuthApiError" || name === "AuthSessionMissingError" || name === "AuthRetryableFetchError") {
+  if (
+    name === "AuthApiError" ||
+    name === "AuthSessionMissingError" ||
+    name === "AuthRetryableFetchError"
+  ) {
     return true;
   }
   const code = typeof e?.code === "string" ? e.code : "";
@@ -88,7 +94,9 @@ export function userMessage(err: unknown, fallback: string) {
 export function isServerHiccupError(err: unknown): boolean {
   const status = extractStatus(err);
   const msg = (err as any)?.message?.toString().toLowerCase() ?? "";
-  return status === 500 || msg.includes("server hiccup") || msg.includes("server function returned 500");
+  return (
+    status === 500 || msg.includes("server hiccup") || msg.includes("server function returned 500")
+  );
 }
 
 export function serverFnRetry(failureCount: number, error: unknown): boolean {
@@ -132,9 +140,7 @@ export function withAuthFallback<T>(
   fn: () => Promise<T>,
   fallback: T | (() => T),
 ): () => Promise<T>;
-export function withAuthFallback<T>(
-  fn: () => Promise<T>,
-): () => Promise<T | null>;
+export function withAuthFallback<T>(fn: () => Promise<T>): () => Promise<T | null>;
 export function withAuthFallback<T>(
   fn: () => Promise<T>,
   fallback?: T | (() => T),
@@ -218,7 +224,7 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
             reportClientError({
               source: "mutation",
               message: error instanceof Error ? error.message : String(error),
-              stack: error instanceof Error ? error.stack ?? null : null,
+              stack: error instanceof Error ? (error.stack ?? null) : null,
               context: { mutationKey: mutation.options.mutationKey ?? null },
             }),
           )
@@ -256,8 +262,7 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
           if (s && s >= 400 && s < 500 && s !== 408 && s !== 429) return false;
           return failureCount < 1;
         },
-        retryDelay: (attemptIndex) =>
-          Math.min(1000 * 2 ** attemptIndex, 30_000),
+        retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30_000),
         networkMode: "always",
         throwOnError: (error) => !isAuthError(error),
       },

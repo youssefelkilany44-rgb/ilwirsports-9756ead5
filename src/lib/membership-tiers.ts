@@ -32,7 +32,7 @@ export async function resolveMembershipTiers(
   for (const row of (data as any[]) ?? []) {
     const tier = mapTier(row.tier);
     // Keep the strongest tier if a user somehow has multiple rows.
-    if (tier && (map[row.user_id] !== "elite")) map[row.user_id] = tier;
+    if (tier && map[row.user_id] !== "elite") map[row.user_id] = tier;
   }
   return map;
 }

@@ -25,13 +25,7 @@ function money(cents?: number | null, ccy: string = "MYR"): string {
   return `${ccy} ${(cents / 100).toFixed(2)}`;
 }
 
-function Guide({
-  title,
-  rows,
-}: {
-  title: string;
-  rows: Array<{ k: string; v: string }>;
-}) {
+function Guide({ title, rows }: { title: string; rows: Array<{ k: string; v: string }> }) {
   return (
     <div className="mt-3 rounded-md border border-emerald-900/30 bg-emerald-950/20 p-3 text-[11px] text-emerald-200/70">
       <div className="mb-1 flex items-center gap-1 font-semibold uppercase tracking-wide text-emerald-200/60">
@@ -109,10 +103,19 @@ export function PccActivityTab({ userId }: { userId: string }) {
       <Guide
         title="What this shows"
         rows={[
-          { k: "Sources", v: "profiles, session_participants, sessions (hosted), participant_payments, club_members, support_threads, user_suspensions, user_roles, reports (admin/mod only)" },
+          {
+            k: "Sources",
+            v: "profiles, session_participants, sessions (hosted), participant_payments, club_members, support_threads, user_suspensions, user_roles, reports (admin/mod only)",
+          },
           { k: "Freshness", v: "Live read on open. No cache." },
-          { k: "Empty means", v: "No operational rows exist for this account — not a data outage." },
-          { k: "Next", v: "Deep-link into the canonical page (Payments, Reports, Sessions) for actions." },
+          {
+            k: "Empty means",
+            v: "No operational rows exist for this account — not a data outage.",
+          },
+          {
+            k: "Next",
+            v: "Deep-link into the canonical page (Payments, Reports, Sessions) for actions.",
+          },
         ]}
       />
     </div>
@@ -155,9 +158,7 @@ export function PccSessionsTab({ userId }: { userId: string }) {
               <span className="rounded bg-amber-900/40 px-1.5 py-0.5 text-amber-100">paid</span>
             )}
             {r.fee_cents === 0 && (
-              <span className="rounded bg-emerald-900/40 px-1.5 py-0.5 text-emerald-200">
-                free
-              </span>
+              <span className="rounded bg-emerald-900/40 px-1.5 py-0.5 text-emerald-200">free</span>
             )}
             {r.moderation_status && r.moderation_status !== "active" && (
               <span className="rounded bg-red-900/40 px-1.5 py-0.5 text-red-100">
@@ -190,8 +191,7 @@ export function PccSessionsTab({ userId }: { userId: string }) {
     );
 
   const d = q.data!;
-  const isEmpty =
-    !d.upcoming.length && !d.recent.length && !d.hosted.length && !d.clubs.length;
+  const isEmpty = !d.upcoming.length && !d.recent.length && !d.hosted.length && !d.clubs.length;
 
   return (
     <div className="mt-4 space-y-4">
@@ -426,8 +426,7 @@ export function PccPaymentsTab({ userId }: { userId: string }) {
                       {money(o.total_cents, o.currency ?? "MYR")}
                     </div>
                     <div className="mt-0.5 text-[10px] text-emerald-200/60">
-                      {fmt(o.created_at)}{" "}
-                      {o.tracking_number ? `· ${o.tracking_number}` : ""}
+                      {fmt(o.created_at)} {o.tracking_number ? `· ${o.tracking_number}` : ""}
                     </div>
                     <div className="mt-1">
                       <span className="rounded bg-emerald-900/40 px-1.5 py-0.5 text-[10px] text-emerald-100">
@@ -499,9 +498,8 @@ export function PccSupportTab({ userId }: { userId: string }) {
   return (
     <div className="mt-4 rounded-md border border-emerald-900/40 bg-emerald-950/20">
       <div className="border-b border-emerald-900/40 px-3 py-2 text-[11px] text-emerald-200/60">
-        Support uses the canonical <code>support_threads</code> model. Opening a
-        thread here never messages the player — a notification is only sent when
-        you post a real reply below.
+        Support uses the canonical <code>support_threads</code> model. Opening a thread here never
+        messages the player — a notification is only sent when you post a real reply below.
       </div>
 
       <div className="p-2">
@@ -520,9 +518,7 @@ export function PccSupportTab({ userId }: { userId: string }) {
                   {thread.admin_unread_count} unread
                 </span>
               )}
-              {thread.last_message_at && (
-                <span>last reply {fmt(thread.last_message_at)}</span>
-              )}
+              {thread.last_message_at && <span>last reply {fmt(thread.last_message_at)}</span>}
               {thread.resolved_at && <span>resolved {fmt(thread.resolved_at)}</span>}
             </div>
             <SupportChat asRole="admin" threadId={thread.id} />
@@ -530,16 +526,12 @@ export function PccSupportTab({ userId }: { userId: string }) {
         ) : (
           <div className="space-y-3 p-3 text-center">
             <div className="text-xs text-emerald-200/70">No support conversation yet.</div>
-            <Button
-              size="sm"
-              disabled={openMut.isPending}
-              onClick={() => openMut.mutate()}
-            >
+            <Button size="sm" disabled={openMut.isPending} onClick={() => openMut.mutate()}>
               {openMut.isPending ? "Opening…" : "Open support conversation"}
             </Button>
             <div className="text-[10px] text-emerald-200/50">
-              Creates an empty thread (audited). The player is not notified until
-              you send a message.
+              Creates an empty thread (audited). The player is not notified until you send a
+              message.
             </div>
             {errMsg && (
               <div className="rounded border border-red-900/40 bg-red-950/30 p-2 text-[11px] text-red-200">
@@ -561,8 +553,8 @@ export function PccSupportTab({ userId }: { userId: string }) {
 
       <div className="mx-3 mb-3 rounded-md border border-amber-900/40 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-100/80">
         <strong>Account lifecycle:</strong> Auth identity deletion may cascade the profile record
-        and bypass grace-period, financial retention, dispute and audit workflows.
-        Use the account-lifecycle workflow; do not directly remove the auth identity from staff tools.
+        and bypass grace-period, financial retention, dispute and audit workflows. Use the
+        account-lifecycle workflow; do not directly remove the auth identity from staff tools.
       </div>
 
       <Guide

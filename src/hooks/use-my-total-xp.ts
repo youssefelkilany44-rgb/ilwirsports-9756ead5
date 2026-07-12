@@ -37,14 +37,12 @@ export function useMyTotalXp() {
 
   useEffect(() => {
     if (!userId) return;
-    return createSafeChannel(
-      `my-xp-live:${userId}`,
-      (ch) =>
-        ch.on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "xp_events", filter: `user_id=eq.${userId}` },
-          () => qc.invalidateQueries({ queryKey: key }),
-        ),
+    return createSafeChannel(`my-xp-live:${userId}`, (ch) =>
+      ch.on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "xp_events", filter: `user_id=eq.${userId}` },
+        () => qc.invalidateQueries({ queryKey: key }),
+      ),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);

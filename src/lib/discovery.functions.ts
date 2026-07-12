@@ -21,39 +21,32 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
     const nowIso = new Date().toISOString();
     const monthIso = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
     const sixHoursAgoIso = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
-    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000)
-      .toISOString()
-      .slice(0, 10);
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
-    const [sessionsRes, prefsRes, followsRes, viewsRes, prayerRes] =
-      await Promise.all([
-        supabase
-          .from("sessions")
-          .select(
-            "id,title,venue_name,venue_address,city,start_at,capacity,fee_cents,currency,status,sport_id,host_id,lat,lng,min_skill,play_format,joins_locked,visibility,access,venue_type,sports(name,slug)",
-          )
-          .gte("start_at", nowIso)
-          .lte("start_at", monthIso)
-          .neq("status", "cancelled")
-          .order("start_at", { ascending: true })
-          .limit(120),
-        supabase
-          .from("user_sport_prefs")
-          .select("*")
-          .eq("user_id", userId)
-          .maybeSingle(),
-        supabase.from("user_follows").select("followed_id").eq("follower_id", userId),
-        supabase
-          .from("session_views")
-          .select("session_id")
-          .gte("viewed_at", sixHoursAgoIso)
-          .limit(2000),
-        supabase
-          .from("prayer_logs")
-          .select("prayer_date")
-          .eq("user_id", userId)
-          .gte("prayer_date", sevenDaysAgo),
-      ]);
+    const [sessionsRes, prefsRes, followsRes, viewsRes, prayerRes] = await Promise.all([
+      supabase
+        .from("sessions")
+        .select(
+          "id,title,venue_name,venue_address,city,start_at,capacity,fee_cents,currency,status,sport_id,host_id,lat,lng,min_skill,play_format,joins_locked,visibility,access,venue_type,sports(name,slug)",
+        )
+        .gte("start_at", nowIso)
+        .lte("start_at", monthIso)
+        .neq("status", "cancelled")
+        .order("start_at", { ascending: true })
+        .limit(120),
+      supabase.from("user_sport_prefs").select("*").eq("user_id", userId).maybeSingle(),
+      supabase.from("user_follows").select("followed_id").eq("follower_id", userId),
+      supabase
+        .from("session_views")
+        .select("session_id")
+        .gte("viewed_at", sixHoursAgoIso)
+        .limit(2000),
+      supabase
+        .from("prayer_logs")
+        .select("prayer_date")
+        .eq("user_id", userId)
+        .gte("prayer_date", sevenDaysAgo),
+    ]);
 
     const rawSessions = sessionsRes.data ?? [];
     const sessionIds = rawSessions.map((s: any) => s.id);
@@ -93,9 +86,7 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
       };
     });
 
-    const followIds = new Set<string>(
-      (followsRes.data ?? []).map((r: any) => r.followed_id),
-    );
+    const followIds = new Set<string>((followsRes.data ?? []).map((r: any) => r.followed_id));
 
     let participants: { session_id: string; user_id: string }[] = [];
     if (sessionIds.length) {
@@ -119,11 +110,8 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
     }
 
     // Resolve display names + avatars for friends shown on session cards.
-    const allFriendUserIds = Array.from(
-      new Set(Object.values(friendUserIds).flat()),
-    );
-    const friendNames: Record<string, { name: string; avatar?: string | null }> =
-      {};
+    const allFriendUserIds = Array.from(new Set(Object.values(friendUserIds).flat()));
+    const friendNames: Record<string, { name: string; avatar?: string | null }> = {};
     if (allFriendUserIds.length) {
       const { data: profs } = await supabase
         .from("profiles")
@@ -137,10 +125,7 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
       }
     }
 
-    const friendsPerSession: Record<
-      string,
-      { name: string; avatar?: string | null }[]
-    > = {};
+    const friendsPerSession: Record<string, { name: string; avatar?: string | null }[]> = {};
     for (const [sid, ids] of Object.entries(friendUserIds)) {
       friendsPerSession[sid] = ids
         .slice(0, 3)
@@ -153,9 +138,7 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
       viewVelocity[v.session_id] = (viewVelocity[v.session_id] ?? 0) + 1;
     }
 
-    const prayerDays = new Set<string>(
-      (prayerRes.data ?? []).map((r: any) => r.prayer_date),
-    );
+    const prayerDays = new Set<string>((prayerRes.data ?? []).map((r: any) => r.prayer_date));
     const prayerStreak = prayerDays.size; // unique days logged in last 7
 
     return {
@@ -167,9 +150,6 @@ export const getDiscoveryFeed = createServerFn({ method: "POST" })
       viewVelocity,
       prayerStreak,
       area: data.area,
-      geo:
-        data.lat != null && data.lng != null
-          ? { lat: data.lat, lng: data.lng }
-          : null,
+      geo: data.lat != null && data.lng != null ? { lat: data.lat, lng: data.lng } : null,
     };
   });

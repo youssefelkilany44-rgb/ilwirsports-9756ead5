@@ -64,10 +64,7 @@ function Inner({ leagueId }: { leagueId: string }) {
           <StaffChipMetaRow k="Total entries" v={String(data.entries ?? 0)} />
           <StaffChipMetaRow k="Revenue (paid)" v={fmtMoney(data.revenueCents ?? 0)} />
           {active && (
-            <StaffChipMetaRow
-              k="Active season price"
-              v={fmtMoney(active.entry_fee_cents ?? 0)}
-            />
+            <StaffChipMetaRow k="Active season price" v={fmtMoney(active.entry_fee_cents ?? 0)} />
           )}
         </>
       }

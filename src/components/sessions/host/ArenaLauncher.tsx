@@ -37,8 +37,7 @@ export function ArenaLauncher({ sessionId }: { sessionId: string }) {
   const invalidate = () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
 
   const setDuration = useMutation({
-    mutationFn: (sec: number) =>
-      fnCfg({ data: { session_id: sessionId, duration_seconds: sec } }),
+    mutationFn: (sec: number) => fnCfg({ data: { session_id: sessionId, duration_seconds: sec } }),
     onSuccess: invalidate,
     onError: (e: any) => toast.error(e?.message ?? "Could not update"),
   });
@@ -58,8 +57,7 @@ export function ArenaLauncher({ sessionId }: { sessionId: string }) {
   });
 
   const addSk = useMutation({
-    mutationFn: (user_id: string) =>
-      fnAdd({ data: { session_id: sessionId, user_id } }),
+    mutationFn: (user_id: string) => fnAdd({ data: { session_id: sessionId, user_id } }),
     onSuccess: () => {
       invalidate();
       toast.success("Scorekeeper added");
@@ -68,8 +66,7 @@ export function ArenaLauncher({ sessionId }: { sessionId: string }) {
   });
 
   const rmSk = useMutation({
-    mutationFn: (user_id: string) =>
-      fnRm({ data: { session_id: sessionId, user_id } }),
+    mutationFn: (user_id: string) => fnRm({ data: { session_id: sessionId, user_id } }),
     onSuccess: () => {
       invalidate();
       toast.success("Scorekeeper removed");
@@ -101,7 +98,13 @@ export function ArenaLauncher({ sessionId }: { sessionId: string }) {
   const theme = state?.theme ?? "obsidian";
   const buzzer = state?.buzzer ?? "horn";
   const cfg = (data as any).arenaConfig as
-    | { engine: "clock_goal" | "target_set" | "solo_none"; scoreUnitLabel: string; targetScore: number | null; setsToWin: number | null; hasClock: boolean }
+    | {
+        engine: "clock_goal" | "target_set" | "solo_none";
+        scoreUnitLabel: string;
+        targetScore: number | null;
+        setsToWin: number | null;
+        hasClock: boolean;
+      }
     | undefined;
   const sportLabel = (data as any).session?.sport ?? "This sport";
 
@@ -110,13 +113,15 @@ export function ArenaLauncher({ sessionId }: { sessionId: string }) {
     return (
       <div className="space-y-4 pb-8">
         <div className="rounded-3xl border border-emerald-glow/40 bg-gradient-onyx p-5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">No scoreboard needed</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+            No scoreboard needed
+          </p>
           <p className="mt-2 font-display text-xl font-bold text-pearl">
             {sportLabel} runs on check-in, not a scoreboard.
           </p>
           <p className="mt-2 text-sm text-mist">
-            Use the SCAN QR flow to verify attendance — that drives streaks, XP and
-            community leaderboards for {sportLabel}.
+            Use the SCAN QR flow to verify attendance — that drives streaks, XP and community
+            leaderboards for {sportLabel}.
           </p>
           <Link
             to="/sessions/$sessionId"
@@ -151,10 +156,11 @@ export function ArenaLauncher({ sessionId }: { sessionId: string }) {
         <ArrowRight className="h-7 w-7 transition group-hover:translate-x-1" aria-hidden />
       </Link>
 
-
       {/* Duration */}
       <section className="rounded-2xl border border-border bg-card p-4">
-        <h3 className="mb-3 text-[11px] font-bold uppercase tracking-[0.24em] text-mist">Game duration</h3>
+        <h3 className="mb-3 text-[11px] font-bold uppercase tracking-[0.24em] text-mist">
+          Game duration
+        </h3>
         <div className="flex flex-wrap gap-2">
           {DURATIONS.map((sec) => (
             <button
@@ -189,7 +195,9 @@ export function ArenaLauncher({ sessionId }: { sessionId: string }) {
       {/* Theme + Buzzer (Pro) */}
       <section className="rounded-2xl border border-border bg-card p-4">
         <header className="mb-3 flex items-center justify-between">
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.24em] text-mist">Theme &amp; buzzer</h3>
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.24em] text-mist">
+            Theme &amp; buzzer
+          </h3>
           {!isPro && (
             <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.24em] text-gold">
               <Lock className="h-3 w-3" /> Pro
@@ -239,7 +247,9 @@ export function ArenaLauncher({ sessionId }: { sessionId: string }) {
       {/* Scorekeepers (Pro) */}
       <section className="rounded-2xl border border-border bg-card p-4">
         <header className="mb-3 flex items-center justify-between">
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.24em] text-mist">Scorekeepers</h3>
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.24em] text-mist">
+            Scorekeepers
+          </h3>
           {!isPro && (
             <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.24em] text-gold">
               <Lock className="h-3 w-3" /> Pro
@@ -295,7 +305,9 @@ function ScorekeeperManager({
   onAdd: (uid: string) => void;
   onRemove: (uid: string) => void;
 }) {
-  const [participants, setParticipants] = useState<Array<{ user_id: string; display_name: string | null }>>([]);
+  const [participants, setParticipants] = useState<
+    Array<{ user_id: string; display_name: string | null }>
+  >([]);
   const [loaded, setLoaded] = useState(false);
   // Lazy fetch participants when expanded.
   const load = async () => {
@@ -324,7 +336,10 @@ function ScorekeeperManager({
       ) : (
         <ul className="mb-3 space-y-2">
           {current.map((c) => (
-            <li key={c.user_id} className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm text-pearl">
+            <li
+              key={c.user_id}
+              className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm text-pearl"
+            >
               <span className="truncate font-mono text-xs">{c.user_id.slice(0, 8)}…</span>
               <button
                 onClick={() => onRemove(c.user_id)}
@@ -356,7 +371,9 @@ function ScorekeeperManager({
                   className="flex w-full items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-left text-sm text-pearl disabled:opacity-50"
                 >
                   <span className="truncate">{p.display_name ?? p.user_id.slice(0, 8)}</span>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">Appoint</span>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                    Appoint
+                  </span>
                 </button>
               </li>
             ))}

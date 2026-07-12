@@ -22,10 +22,10 @@ import type { SessionLite } from "@/components/sessions/manage-session-types";
 export type SessionEditorSection =
   | "essentials"
   | "schedule"
-  | "venue"          // deferred (Batch 1B)
-  | "communication"  // deferred (Player Note integration)
-  | "history"        // read-only bridge, owned by HistoryView
-  | "danger";        // read-only bridge, owned by CancelView
+  | "venue" // deferred (Batch 1B)
+  | "communication" // deferred (Player Note integration)
+  | "history" // read-only bridge, owned by HistoryView
+  | "danger"; // read-only bridge, owned by CancelView
 
 /* -------------------------------------------------------------------------- */
 /* Draft                                                                      */
@@ -41,10 +41,10 @@ export interface SessionDraft {
   title: string;
   description: string;
   capacity: string;
-  fee: string;           // major-unit string, e.g. "12.50"
-  minSkill: string;      // "" means "Any"
-  startLocal: string;    // datetime-local value
-  endLocal: string;      // datetime-local value ("" = null)
+  fee: string; // major-unit string, e.g. "12.50"
+  minSkill: string; // "" means "Any"
+  startLocal: string; // datetime-local value
+  endLocal: string; // datetime-local value ("" = null)
 }
 
 /**
@@ -75,8 +75,8 @@ export interface SessionFieldDescriptor {
   /** Server fn / RPC that persists this field. */
   mutation:
     | "updateSessionFields"
-    | "updateSessionVenue"        // deferred
-    | "postPlayerNote"            // deferred (or reclassified in Communication batch)
+    | "updateSessionVenue" // deferred
+    | "postPlayerNote" // deferred (or reclassified in Communication batch)
     | "cancelSessionWithBroadcast"
     | null;
   /** Audit destination if the mutation writes one. */
@@ -86,20 +86,97 @@ export interface SessionFieldDescriptor {
 }
 
 export const SessionFieldRegistry: readonly SessionFieldDescriptor[] = [
-  { key: "title",       section: "essentials", label: "Title",         status: "editable", column: "title",        mutation: "updateSessionFields", audit: "session_change_log", impact: "Title change is announced to joined players." },
-  { key: "description", section: "essentials", label: "Description",   status: "editable", column: "description",  mutation: "updateSessionFields", audit: "session_change_log", impact: "Cosmetic edit — no notification sent." },
-  { key: "capacity",    section: "essentials", label: "Capacity",      status: "editable", column: "capacity",     mutation: "updateSessionFields", audit: "session_change_log", impact: "Capacity change re-evaluates waitlist promotion." },
-  { key: "fee",         section: "essentials", label: "Fee",           status: "editable", column: "fee_cents",    mutation: "updateSessionFields", audit: "session_change_log", impact: "Fee change is visible to players immediately." },
-  { key: "minSkill",    section: "essentials", label: "Minimum skill", status: "editable", column: "min_skill",    mutation: "updateSessionFields", audit: "session_change_log" },
-  { key: "startLocal",  section: "schedule",   label: "Kickoff",       status: "editable", column: "start_at",     mutation: "updateSessionFields", audit: "session_change_log", impact: "Time change notifies the squad (push + chat)." },
-  { key: "endLocal",    section: "schedule",   label: "End time",      status: "editable", column: "end_at",       mutation: "updateSessionFields", audit: "session_change_log", impact: "Time change notifies the squad (push + chat)." },
-  { key: "venue",       section: "venue",         label: "Venue",       status: "deferred", mutation: "updateSessionVenue" },
+  {
+    key: "title",
+    section: "essentials",
+    label: "Title",
+    status: "editable",
+    column: "title",
+    mutation: "updateSessionFields",
+    audit: "session_change_log",
+    impact: "Title change is announced to joined players.",
+  },
+  {
+    key: "description",
+    section: "essentials",
+    label: "Description",
+    status: "editable",
+    column: "description",
+    mutation: "updateSessionFields",
+    audit: "session_change_log",
+    impact: "Cosmetic edit — no notification sent.",
+  },
+  {
+    key: "capacity",
+    section: "essentials",
+    label: "Capacity",
+    status: "editable",
+    column: "capacity",
+    mutation: "updateSessionFields",
+    audit: "session_change_log",
+    impact: "Capacity change re-evaluates waitlist promotion.",
+  },
+  {
+    key: "fee",
+    section: "essentials",
+    label: "Fee",
+    status: "editable",
+    column: "fee_cents",
+    mutation: "updateSessionFields",
+    audit: "session_change_log",
+    impact: "Fee change is visible to players immediately.",
+  },
+  {
+    key: "minSkill",
+    section: "essentials",
+    label: "Minimum skill",
+    status: "editable",
+    column: "min_skill",
+    mutation: "updateSessionFields",
+    audit: "session_change_log",
+  },
+  {
+    key: "startLocal",
+    section: "schedule",
+    label: "Kickoff",
+    status: "editable",
+    column: "start_at",
+    mutation: "updateSessionFields",
+    audit: "session_change_log",
+    impact: "Time change notifies the squad (push + chat).",
+  },
+  {
+    key: "endLocal",
+    section: "schedule",
+    label: "End time",
+    status: "editable",
+    column: "end_at",
+    mutation: "updateSessionFields",
+    audit: "session_change_log",
+    impact: "Time change notifies the squad (push + chat).",
+  },
+  {
+    key: "venue",
+    section: "venue",
+    label: "Venue",
+    status: "deferred",
+    mutation: "updateSessionVenue",
+  },
   // Player note is a one-time broadcast (sendSessionPlayerUpdate), NOT a
   // persistent sessions column — intentionally excluded from SessionDraft
   // and its diff. It lives in the Communication section as its own action
   // with its own idempotency key and audit trail (session_change_log +
   // session chat system card + per-player notification enqueue).
-  { key: "note",        section: "communication", label: "Player note", status: "editable", mutation: "postPlayerNote", audit: "session_change_log", impact: "Broadcasts a system chat card and notifies joined, attended, and waitlisted players (host excluded). Delivery via push/email depends on each player's preferences." },
+  {
+    key: "note",
+    section: "communication",
+    label: "Player note",
+    status: "editable",
+    mutation: "postPlayerNote",
+    audit: "session_change_log",
+    impact:
+      "Broadcasts a system chat card and notifies joined, attended, and waitlisted players (host excluded). Delivery via push/email depends on each player's preferences.",
+  },
 ] as const;
 
 /* -------------------------------------------------------------------------- */

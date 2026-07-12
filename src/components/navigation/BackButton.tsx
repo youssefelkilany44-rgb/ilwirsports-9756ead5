@@ -19,20 +19,19 @@ export function useBackNavigation(fallbackTo: string) {
   const navigate = useNavigate();
   const loc = useLocation();
   return () => {
-    const stateFrom =
-      (loc.state as { from?: string } | undefined)?.from ?? null;
+    const stateFrom = (loc.state as { from?: string } | undefined)?.from ?? null;
     let session: string | null = null;
     try {
-      session = typeof window !== "undefined"
-        ? window.sessionStorage.getItem(REFERRER_KEY)
-        : null;
+      session = typeof window !== "undefined" ? window.sessionStorage.getItem(REFERRER_KEY) : null;
     } catch {
       /* ignore */
     }
     const dest = stateFrom || session || fallbackTo;
     try {
       window.sessionStorage.removeItem(REFERRER_KEY);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     navigate({ to: dest as string });
   };
 }
@@ -41,7 +40,9 @@ export function useBackNavigation(fallbackTo: string) {
 export function plantBackReferrer(from: string) {
   try {
     window.sessionStorage.setItem(REFERRER_KEY, from);
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 export function BackButton({

@@ -127,8 +127,7 @@ function formatWhenLocal(iso: string | null | undefined): string | null {
   if (!Number.isFinite(ms)) return null;
   const d = new Date(ms);
   const tz =
-    (typeof Intl !== "undefined" && Intl.DateTimeFormat().resolvedOptions().timeZone) ||
-    undefined;
+    (typeof Intl !== "undefined" && Intl.DateTimeFormat().resolvedOptions().timeZone) || undefined;
   try {
     return new Intl.DateTimeFormat(undefined, {
       weekday: "short",
@@ -228,14 +227,21 @@ function buildAiInviteText(
 
   // Urgency overrides any time-of-day variant.
   if (spots != null && spots === 1) {
-    pool.unshift({ variant: "spots-final", text: `Final spot for tonight's ${sport} run ${emoji} — move now.` });
+    pool.unshift({
+      variant: "spots-final",
+      text: `Final spot for tonight's ${sport} run ${emoji} — move now.`,
+    });
   } else if (spots != null && spots <= 3 && spots > 0) {
     pool.unshift({ variant: "spots-low", text: `Only ${spots} spots left ${emoji} — move fast.` });
   } else if (spots === 0) {
-    pool.unshift({ variant: "waitlist", text: `Waitlist forming for tonight's ${sport} run. Get on it.` });
+    pool.unshift({
+      variant: "waitlist",
+      text: `Waitlist forming for tonight's ${sport} run. Get on it.`,
+    });
   }
 
-  if (pool.length === 0) pool.push({ variant: "generic", text: `${sport} run live on ILWIR ${emoji}. Pull up.` });
+  if (pool.length === 0)
+    pool.push({ variant: "generic", text: `${sport} run live on ILWIR ${emoji}. Pull up.` });
 
   const variantIndex = seed % pool.length;
   const chosen = pool[variantIndex];
@@ -312,7 +318,8 @@ function communityLine(usedCount: number, isActive: boolean): string | null {
   if (usedCount === 0) return "Waiting for your first brother to join.";
   if (usedCount === 1) return "1 player joined through this invite.";
   if (usedCount < 5) return `${usedCount} players joined through this invite.`;
-  if (usedCount < 10) return `${usedCount} brothers joined — your invite is helping grow the community.`;
+  if (usedCount < 10)
+    return `${usedCount} brothers joined — your invite is helping grow the community.`;
   return `${usedCount} joins · Brotherhood expanding ⚡`;
 }
 
@@ -334,7 +341,14 @@ export function SessionInvitesSection({
   const now = useNow(30_000);
   const tip = useRotatingTip();
 
-  const { data: invites = [], isLoading, isError, error, refetch, isRefetching } = useQuery({
+  const {
+    data: invites = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isRefetching,
+  } = useQuery({
     queryKey: ["session-invites", sessionId],
     queryFn: () => listFn({ data: { session_id: sessionId } }),
     enabled: isHost,
@@ -343,7 +357,6 @@ export function SessionInvitesSection({
 
   // (Premium invite URLs are built via `buildSessionInviteShareUrl` below
   //  — always canonical origin, `/invite/<TOKEN>`, no `?invite=` query.)
-
 
   const [pulseId, setPulseId] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
@@ -422,12 +435,17 @@ export function SessionInvitesSection({
         toast.success("Invite copied — ready to share", {
           description: "AI caption + deep link are on your clipboard.",
         });
-        void trackShareEvent(inv.id, "new_link", false, "completed", { kind: "invite_link_created" });
+        void trackShareEvent(inv.id, "new_link", false, "completed", {
+          kind: "invite_link_created",
+        });
       } else {
         toast.success("Invite created", {
           description: "Tap Copy to retry copying the invitation text.",
         });
-        void trackShareEvent(inv.id, "new_link", false, "completed", { kind: "invite_link_created", copy_blocked: true });
+        void trackShareEvent(inv.id, "new_link", false, "completed", {
+          kind: "invite_link_created",
+          copy_blocked: true,
+        });
       }
       flashPulse(inv.id);
       refetch();
@@ -453,7 +471,10 @@ export function SessionInvitesSection({
         description: full.split("\n").slice(-1)[0],
         duration: 8000,
       });
-      void trackShareEvent(inv.id, "copy", false, "completed", { kind: "invite_copied", copy_blocked: true });
+      void trackShareEvent(inv.id, "copy", false, "completed", {
+        kind: "invite_copied",
+        copy_blocked: true,
+      });
     }
   }
 
@@ -468,8 +489,7 @@ export function SessionInvitesSection({
     const when = formatWhenLocal(s.start_at);
     const cap = s.capacity ?? null;
     const joined = s.joined_count ?? null;
-    const spotsLeft =
-      cap != null && joined != null ? Math.max(0, cap - joined) : null;
+    const spotsLeft = cap != null && joined != null ? Math.max(0, cap - joined) : null;
     const feeCents = s.fee_cents ?? null;
     const currency = s.currency ?? "RM";
     const feeLabel =
@@ -537,9 +557,13 @@ export function SessionInvitesSection({
           ? `${joins} player${joins === 1 ? "" : "s"} joined through this invite`
           : "Brotherhood is one share closer.";
     if (result.method === "desktop-web-fallback") {
-      toast.success("WhatsApp Web opened", { description: `Attach the saved invite image. ${perfDesc}` });
+      toast.success("WhatsApp Web opened", {
+        description: `Attach the saved invite image. ${perfDesc}`,
+      });
     } else if (result.method === "mobile-download-fallback") {
-      toast.success("Invite image downloaded", { description: `Attach it in WhatsApp. ${perfDesc}` });
+      toast.success("Invite image downloaded", {
+        description: `Attach it in WhatsApp. ${perfDesc}`,
+      });
     } else if (result.method === "web-share-image") {
       toast.success("Shared with image", { description: perfDesc });
     } else if (result.method === "web-share-text") {
@@ -587,11 +611,7 @@ export function SessionInvitesSection({
       });
       if (fresh?.token) {
         const url = inviteUrl(fresh.token);
-        const { full } = buildAiInviteText(
-          session ?? {},
-          url,
-          hashStr(fresh.token ?? fresh.id),
-        );
+        const { full } = buildAiInviteText(session ?? {}, url, hashStr(fresh.token ?? fresh.id));
         const ok = await copyTextWithFallback(full);
         toast.success(ok ? "Fresh invite copied" : "Invite refreshed", {
           description: ok
@@ -599,7 +619,10 @@ export function SessionInvitesSection({
             : "A new link is live. The old one is now invalidated — anyone who already had it will be turned away. Tap Copy on the new link if your browser blocked clipboard access.",
         });
         flashPulse(fresh.id);
-        void trackShareEvent(fresh.id, "refresh", false, "completed", { kind: "invite_refreshed", previous_invite_id: inv.id });
+        void trackShareEvent(fresh.id, "refresh", false, "completed", {
+          kind: "invite_refreshed",
+          previous_invite_id: inv.id,
+        });
       } else {
         toast.success("Invite refreshed", {
           description: "A new link is live. The old one is now invalidated.",
@@ -622,16 +645,19 @@ export function SessionInvitesSection({
    */
   useEffect(() => {
     if (!isHost) return;
-    const ch = supabase
-      .channel(`session_invites:${sessionId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "session_invites", filter: `session_id=eq.${sessionId}` },
-        () => {
-          qc.invalidateQueries({ queryKey: ["session-invites", sessionId] });
-          qc.invalidateQueries({ queryKey: ["session-access-state", sessionId] });
-        },
-      );
+    const ch = supabase.channel(`session_invites:${sessionId}`).on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "session_invites",
+        filter: `session_id=eq.${sessionId}`,
+      },
+      () => {
+        qc.invalidateQueries({ queryKey: ["session-invites", sessionId] });
+        qc.invalidateQueries({ queryKey: ["session-access-state", sessionId] });
+      },
+    );
     safeSubscribe(ch);
     return () => {
       safeRemoveChannel(ch);
@@ -750,20 +776,15 @@ export function SessionInvitesSection({
       const prev = usageSnapshotRef.current.get(id);
       if (!prev) continue;
       const grew = cur.count > prev.count;
-      const usedAdvanced =
-        !!cur.lastUsedAt && cur.lastUsedAt !== prev.lastUsedAt;
+      const usedAdvanced = !!cur.lastUsedAt && cur.lastUsedAt !== prev.lastUsedAt;
       if (grew || usedAdvanced) {
         const inv = list.find((x: any) => x.id === id);
         const label = inv?.token
           ? `Link · ${String(inv.token).slice(0, 10)}…`
-          : inv?.profiles?.display_name ??
-            inv?.profiles?.username ??
-            "Your invite";
+          : (inv?.profiles?.display_name ?? inv?.profiles?.username ?? "Your invite");
         toast.success(`${label} was just redeemed`, {
           description:
-            cur.count > prev.count
-              ? `Total redemptions: ${cur.count}`
-              : "Last used moments ago",
+            cur.count > prev.count ? `Total redemptions: ${cur.count}` : "Last used moments ago",
         });
         // Best-effort in-app notification record (RLS: user inserts own).
         void (async () => {
@@ -774,8 +795,7 @@ export function SessionInvitesSection({
             await supabase.from("analytics_events").insert({
               name: "invite_redeemed_observed",
               user_id: uid,
-              path:
-                typeof window !== "undefined" ? window.location.pathname : null,
+              path: typeof window !== "undefined" ? window.location.pathname : null,
               props: {
                 session_id: sessionId,
                 invite_id: id,
@@ -803,7 +823,6 @@ export function SessionInvitesSection({
     openInvitesPdf(list, { sessionTitle: session?.title ?? null });
   }
 
-
   if (!isHost) {
     return (
       <section className="mt-6 px-5" data-testid="invites-access-denied">
@@ -819,467 +838,509 @@ export function SessionInvitesSection({
 
   return (
     <>
-    <section className="mt-6 px-5">
-      {/* Header */}
-      <div className="mb-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-            Invite Vault
-          </h3>
-          <span className="rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
-            {stats.total}
-          </span>
-        </div>
-        <motion.button
-          whileTap={{ scale: 0.94 }}
-          onClick={newLink}
-          disabled={actionBusy === "new" || !!inviteBlockedReason}
-          title={inviteBlockedReason ?? undefined}
-          aria-disabled={!!inviteBlockedReason}
-          className="group relative flex items-center gap-1.5 overflow-hidden rounded-full border border-emerald-core/50 bg-gradient-to-r from-emerald-core/20 via-emerald-core/10 to-gold/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow shadow-[0_0_18px_-4px_rgba(16,185,129,0.55)] transition-all hover:shadow-[0_0_24px_-2px_rgba(16,185,129,0.8)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
-        >
-          {actionBusy === "new" ? (
-            <Loader2 className="h-3 w-3 animate-spin" />
-          ) : (
-            <Sparkles className="h-3 w-3" />
-          )}
-          New Link
-        </motion.button>
-      </div>
-      {inviteBlockedReason && (
-        <p className="mb-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-200">
-          {inviteBlockedReason}
-        </p>
-      )}
-
-      {/* Smart guidance helper banner */}
-      <div className="mb-3 overflow-hidden rounded-2xl border border-emerald-core/25 bg-gradient-to-r from-emerald-core/10 via-card/60 to-gold/5 px-3 py-2 backdrop-blur">
-        <div className="flex items-center gap-2">
-          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-core/15 text-[12px] ring-1 ring-emerald-core/30">
-            {tip.icon}
-          </span>
-          <AnimatePresence mode="wait">
-            <motion.p
-              key={tip.text}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.35 }}
-              className="min-w-0 flex-1 truncate text-[11px] font-medium text-pearl/90"
-            >
-              {tip.text}
-            </motion.p>
-          </AnimatePresence>
-        </div>
-      </div>
-
-      {/* Analytics strip */}
-      {stats.total > 0 && (
-        <div className="mb-3 grid grid-cols-5 gap-1.5">
-          <Stat label="Active" value={stats.active} tone="emerald" pulse={stats.active > 0} tip="Invite links currently usable." />
-          <Stat label="Used" value={stats.used} tone="gold" tip="Links redeemed at least once." />
-          <Stat label="Joins" value={stats.joins} tone="gold" tip="Players who joined using your invites." />
-          <Stat label="Expired" value={stats.expired} tone="mist" tip="Invite validity ended automatically." />
-          <Stat label="Revoked" value={stats.revoked} tone="rose" tip="Manually disabled by host." />
-        </div>
-      )}
-
-      {/* Filters + search + sort + export */}
-      {stats.total > 0 && (
-        <div className="mb-3 space-y-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { k: "all", label: "All", n: stats.total },
-                { k: "active", label: "Active", n: stats.active },
-                { k: "used", label: "Used", n: stats.used },
-                { k: "expired", label: "Expired", n: stats.expired },
-                { k: "revoked", label: "Revoked", n: stats.revoked },
-              ] as Array<{ k: FilterKey; label: string; n: number }>
-            ).map((f) => {
-              const active = filter === f.k;
-              return (
-                <button
-                  key={f.k}
-                  type="button"
-                  onClick={() => setFilter(f.k)}
-                  aria-pressed={active}
-                  className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.15em] transition-colors ${
-                    active
-                      ? "border-emerald-core/60 bg-emerald-core/15 text-emerald-glow"
-                      : "border-border text-mist hover:text-pearl"
-                  }`}
-                >
-                  {f.label}
-                  <span className="ml-1 opacity-70">{f.n}</span>
-                </button>
-              );
-            })}
+      <section className="mt-6 px-5">
+        {/* Header */}
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+              Invite Vault
+            </h3>
+            <span className="rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
+              {stats.total}
+            </span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <label className="flex flex-1 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1.5">
-              <Search className="h-3 w-3 text-mist" aria-hidden="true" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search token, invitee, or host"
-                aria-label="Search invites"
-                className="flex-1 bg-transparent text-[11px] text-pearl placeholder:text-mist focus:outline-none"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  aria-label="Clear search"
-                  className="text-mist hover:text-pearl"
-                >
-                  <XIcon className="h-3 w-3" />
-                </button>
-              )}
-            </label>
-            <label className="flex items-center gap-1 rounded-full border border-border bg-card px-2 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-mist">
-              <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
-              <span className="sr-only">Sort invites</span>
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as SortKey)}
-                aria-label="Sort invites"
-                className="bg-transparent text-pearl focus:outline-none"
+          <motion.button
+            whileTap={{ scale: 0.94 }}
+            onClick={newLink}
+            disabled={actionBusy === "new" || !!inviteBlockedReason}
+            title={inviteBlockedReason ?? undefined}
+            aria-disabled={!!inviteBlockedReason}
+            className="group relative flex items-center gap-1.5 overflow-hidden rounded-full border border-emerald-core/50 bg-gradient-to-r from-emerald-core/20 via-emerald-core/10 to-gold/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow shadow-[0_0_18px_-4px_rgba(16,185,129,0.55)] transition-all hover:shadow-[0_0_24px_-2px_rgba(16,185,129,0.8)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+          >
+            {actionBusy === "new" ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Sparkles className="h-3 w-3" />
+            )}
+            New Link
+          </motion.button>
+        </div>
+        {inviteBlockedReason && (
+          <p className="mb-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-200">
+            {inviteBlockedReason}
+          </p>
+        )}
+
+        {/* Smart guidance helper banner */}
+        <div className="mb-3 overflow-hidden rounded-2xl border border-emerald-core/25 bg-gradient-to-r from-emerald-core/10 via-card/60 to-gold/5 px-3 py-2 backdrop-blur">
+          <div className="flex items-center gap-2">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-core/15 text-[12px] ring-1 ring-emerald-core/30">
+              {tip.icon}
+            </span>
+            <AnimatePresence mode="wait">
+              <motion.p
+                key={tip.text}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.35 }}
+                className="min-w-0 flex-1 truncate text-[11px] font-medium text-pearl/90"
               >
-                <option value="created_desc">Newest</option>
-                <option value="created_asc">Oldest</option>
-                <option value="last_used_desc">Recently used</option>
-                <option value="expires_asc">Expiring soon</option>
-              </select>
-            </label>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              aria-label="Export invites as CSV"
-              title="Export CSV"
-              className="grid h-8 w-8 place-items-center rounded-full border border-border text-mist hover:text-emerald-glow"
-            >
-              <Download className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={handleExportPdf}
-              aria-label="Export invites as PDF"
-              title="Export PDF"
-              className="grid h-8 w-8 place-items-center rounded-full border border-border text-mist hover:text-emerald-glow"
-            >
-              <FileText className="h-3.5 w-3.5" />
-            </button>
+                {tip.text}
+              </motion.p>
+            </AnimatePresence>
           </div>
         </div>
-      )}
 
-      {isLoading ? (
-        <div className="flex items-center justify-center py-4 text-mist">
-          <Loader2 className="h-4 w-4 animate-spin" />
-        </div>
-      ) : isError ? (
-        <div className="rounded-2xl border border-rose-400/40 bg-rose-500/5 p-5 text-center">
-          <AlertTriangle className="mx-auto mb-2 h-5 w-5 text-rose-300" />
-          <p className="text-[12px] font-semibold text-rose-100">
-            Couldn't load your invites
-          </p>
-          <p className="mt-1 text-[10px] text-mist line-clamp-2">
-            Something went wrong. Please try again.
-          </p>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            disabled={isRefetching}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow disabled:opacity-50"
-          >
-            {isRefetching ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
-            Retry
-          </button>
-        </div>
-      ) : null}
-      {!isLoading && !isError && (list.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-emerald-core/30 bg-gradient-to-br from-emerald-core/5 to-gold/5 p-5 text-center">
-          <Sparkles className="mx-auto mb-2 h-5 w-5 text-emerald-glow" />
-          <p className="text-[12px] font-semibold text-pearl">
-            No invites yet
-          </p>
-          <p className="mt-1 text-[10px] text-mist">
-            Tap <span className="text-emerald-glow">New Link</span> — we'll auto-write
-            the caption and copy a shareable invite.
-          </p>
-        </div>
-      ) : visible.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-card/40 p-5 text-center">
-          <p className="text-[12px] font-semibold text-pearl">
-            No invites match your filters
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setFilter("all");
-              setSearch("");
-            }}
-            className="mt-2 rounded-full border border-emerald-core/40 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:bg-emerald-core/10"
-          >
-            Reset filters
-          </button>
-        </div>
-      ) : (
-        <ul className="space-y-2.5">
-          <AnimatePresence initial={false}>
-            {visible.map((inv: any) => {
-              const state = evaluateInviteState(inv);
-              const isLink = !!inv.token;
-              const profile = inv.profiles;
-              const expMs = inv.expires_at
-                ? new Date(inv.expires_at).getTime() - now
-                : null;
-              const expiringSoon = expMs != null && expMs > 0 && expMs < 86_400_000;
-              const isActive = state === "active";
+        {/* Analytics strip */}
+        {stats.total > 0 && (
+          <div className="mb-3 grid grid-cols-5 gap-1.5">
+            <Stat
+              label="Active"
+              value={stats.active}
+              tone="emerald"
+              pulse={stats.active > 0}
+              tip="Invite links currently usable."
+            />
+            <Stat label="Used" value={stats.used} tone="gold" tip="Links redeemed at least once." />
+            <Stat
+              label="Joins"
+              value={stats.joins}
+              tone="gold"
+              tip="Players who joined using your invites."
+            />
+            <Stat
+              label="Expired"
+              value={stats.expired}
+              tone="mist"
+              tip="Invite validity ended automatically."
+            />
+            <Stat
+              label="Revoked"
+              value={stats.revoked}
+              tone="rose"
+              tip="Manually disabled by host."
+            />
+          </div>
+        )}
 
-              return (
-                <motion.li
-                  key={inv.id}
-                  layout
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  className={`relative overflow-hidden rounded-2xl border bg-gradient-to-br p-3 transition-all ${
-                    isActive
-                      ? "border-emerald-core/40 from-emerald-core/8 via-card to-card shadow-[0_0_22px_-12px_rgba(16,185,129,0.6)]"
-                      : state === "expired"
-                        ? "border-gold/30 from-gold/5 to-card"
-                        : "border-rose-400/30 from-rose-400/5 to-card opacity-70"
-                  }`}
+        {/* Filters + search + sort + export */}
+        {stats.total > 0 && (
+          <div className="mb-3 space-y-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { k: "all", label: "All", n: stats.total },
+                  { k: "active", label: "Active", n: stats.active },
+                  { k: "used", label: "Used", n: stats.used },
+                  { k: "expired", label: "Expired", n: stats.expired },
+                  { k: "revoked", label: "Revoked", n: stats.revoked },
+                ] as Array<{ k: FilterKey; label: string; n: number }>
+              ).map((f) => {
+                const active = filter === f.k;
+                return (
+                  <button
+                    key={f.k}
+                    type="button"
+                    onClick={() => setFilter(f.k)}
+                    aria-pressed={active}
+                    className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.15em] transition-colors ${
+                      active
+                        ? "border-emerald-core/60 bg-emerald-core/15 text-emerald-glow"
+                        : "border-border text-mist hover:text-pearl"
+                    }`}
+                  >
+                    {f.label}
+                    <span className="ml-1 opacity-70">{f.n}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <label className="flex flex-1 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1.5">
+                <Search className="h-3 w-3 text-mist" aria-hidden="true" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search token, invitee, or host"
+                  aria-label="Search invites"
+                  className="flex-1 bg-transparent text-[11px] text-pearl placeholder:text-mist focus:outline-none"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Clear search"
+                    className="text-mist hover:text-pearl"
+                  >
+                    <XIcon className="h-3 w-3" />
+                  </button>
+                )}
+              </label>
+              <label className="flex items-center gap-1 rounded-full border border-border bg-card px-2 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-mist">
+                <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                <span className="sr-only">Sort invites</span>
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as SortKey)}
+                  aria-label="Sort invites"
+                  className="bg-transparent text-pearl focus:outline-none"
                 >
-                  {/* Pulse ring on active */}
-                  {isActive && (
-                    <motion.div
-                      aria-hidden
-                      className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-emerald-core/20 blur-2xl"
-                      animate={{ opacity: [0.35, 0.7, 0.35], scale: [1, 1.15, 1] }}
-                      transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
-                    />
-                  )}
-                  {/* Success flash */}
-                  <AnimatePresence>
-                    {pulseId === inv.id && (
-                      <motion.div
-                        aria-hidden
-                        className="pointer-events-none absolute inset-0 rounded-2xl ring-2 ring-emerald-glow/60"
-                        initial={{ opacity: 0.9, scale: 0.98 }}
-                        animate={{ opacity: 0, scale: 1.04 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.7 }}
-                      />
-                    )}
-                  </AnimatePresence>
+                  <option value="created_desc">Newest</option>
+                  <option value="created_asc">Oldest</option>
+                  <option value="last_used_desc">Recently used</option>
+                  <option value="expires_asc">Expiring soon</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                aria-label="Export invites as CSV"
+                title="Export CSV"
+                className="grid h-8 w-8 place-items-center rounded-full border border-border text-mist hover:text-emerald-glow"
+              >
+                <Download className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                aria-label="Export invites as PDF"
+                title="Export PDF"
+                className="grid h-8 w-8 place-items-center rounded-full border border-border text-mist hover:text-emerald-glow"
+              >
+                <FileText className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
-                  <div className="relative flex items-start gap-2.5">
-                    {isLink ? (
-                      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-core/25 to-gold/15 text-emerald-glow ring-1 ring-emerald-core/30">
-                        <Link2 className="h-4 w-4" />
-                      </div>
-                    ) : inv.invited_user_id ? (
-                      <PlayerAvatar
-                        userId={inv.invited_user_id}
-                        avatarUrl={profile?.avatar_url}
-                        displayName={profile?.display_name ?? profile?.username ?? "Player"}
-                        size={36}
-                        className="rounded-xl"
-                      />
-                    ) : (
-                      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-core/25 to-gold/15 text-emerald-glow ring-1 ring-emerald-core/30">
-                        <User className="h-4 w-4" />
-                      </div>
-                    )}
+        {isLoading ? (
+          <div className="flex items-center justify-center py-4 text-mist">
+            <Loader2 className="h-4 w-4 animate-spin" />
+          </div>
+        ) : isError ? (
+          <div className="rounded-2xl border border-rose-400/40 bg-rose-500/5 p-5 text-center">
+            <AlertTriangle className="mx-auto mb-2 h-5 w-5 text-rose-300" />
+            <p className="text-[12px] font-semibold text-rose-100">Couldn't load your invites</p>
+            <p className="mt-1 text-[10px] text-mist line-clamp-2">
+              Something went wrong. Please try again.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              disabled={isRefetching}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow disabled:opacity-50"
+            >
+              {isRefetching ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3 w-3" />
+              )}
+              Retry
+            </button>
+          </div>
+        ) : null}
+        {!isLoading &&
+          !isError &&
+          (list.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-emerald-core/30 bg-gradient-to-br from-emerald-core/5 to-gold/5 p-5 text-center">
+              <Sparkles className="mx-auto mb-2 h-5 w-5 text-emerald-glow" />
+              <p className="text-[12px] font-semibold text-pearl">No invites yet</p>
+              <p className="mt-1 text-[10px] text-mist">
+                Tap <span className="text-emerald-glow">New Link</span> — we'll auto-write the
+                caption and copy a shareable invite.
+              </p>
+            </div>
+          ) : visible.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border bg-card/40 p-5 text-center">
+              <p className="text-[12px] font-semibold text-pearl">No invites match your filters</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter("all");
+                  setSearch("");
+                }}
+                className="mt-2 rounded-full border border-emerald-core/40 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:bg-emerald-core/10"
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : (
+            <ul className="space-y-2.5">
+              <AnimatePresence initial={false}>
+                {visible.map((inv: any) => {
+                  const state = evaluateInviteState(inv);
+                  const isLink = !!inv.token;
+                  const profile = inv.profiles;
+                  const expMs = inv.expires_at ? new Date(inv.expires_at).getTime() - now : null;
+                  const expiringSoon = expMs != null && expMs > 0 && expMs < 86_400_000;
+                  const isActive = state === "active";
 
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="truncate text-[12.5px] font-bold text-pearl">
-                          {isLink
-                            ? `Link · ${String(inv.token).slice(0, 10)}…`
-                            : profile?.display_name ??
-                              profile?.username ??
-                              "Invited player"}
-                        </p>
-                        <StateBadge state={state} expiringSoon={expiringSoon} />
-                        {isActive && (inv.used_count ?? 0) >= 5 && (
-                          <PerfChip tone="rose" icon={Flame} label="Hot" tip="5+ joins through this invite." />
+                  return (
+                    <motion.li
+                      key={inv.id}
+                      layout
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      className={`relative overflow-hidden rounded-2xl border bg-gradient-to-br p-3 transition-all ${
+                        isActive
+                          ? "border-emerald-core/40 from-emerald-core/8 via-card to-card shadow-[0_0_22px_-12px_rgba(16,185,129,0.6)]"
+                          : state === "expired"
+                            ? "border-gold/30 from-gold/5 to-card"
+                            : "border-rose-400/30 from-rose-400/5 to-card opacity-70"
+                      }`}
+                    >
+                      {/* Pulse ring on active */}
+                      {isActive && (
+                        <motion.div
+                          aria-hidden
+                          className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-emerald-core/20 blur-2xl"
+                          animate={{ opacity: [0.35, 0.7, 0.35], scale: [1, 1.15, 1] }}
+                          transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
+                        />
+                      )}
+                      {/* Success flash */}
+                      <AnimatePresence>
+                        {pulseId === inv.id && (
+                          <motion.div
+                            aria-hidden
+                            className="pointer-events-none absolute inset-0 rounded-2xl ring-2 ring-emerald-glow/60"
+                            initial={{ opacity: 0.9, scale: 0.98 }}
+                            animate={{ opacity: 0, scale: 1.04 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.7 }}
+                          />
                         )}
-                        {isActive && (inv.used_count ?? 0) >= 2 && (inv.used_count ?? 0) < 5 && (
-                          <PerfChip tone="gold" icon={TrendingUp} label="Trending" tip="Multiple joins recently." />
-                        )}
-                        {isActive && (() => {
-                          const cap = session?.capacity ?? null;
-                          const jc = session?.joined_count ?? null;
-                          const sl = cap != null && jc != null ? Math.max(0, cap - jc) : null;
-                          return sl != null && sl > 0 && sl <= 2 ? (
-                            <PerfChip tone="emerald" icon={Zap} label={`Last ${sl}`} tip="Almost no spots left in this session." />
-                          ) : null;
-                        })()}
-                        {!isLink && (
-                          <PerfChip tone="mist" icon={EyeOff} label="Private" tip="Direct invite to a specific player." />
-                        )}
-                      </div>
+                      </AnimatePresence>
 
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] uppercase tracking-[0.14em] text-mist">
-                        <span className="inline-flex items-center gap-1" title="Players who joined using this invite">
-                          <Activity className="h-2.5 w-2.5" />
-                          {inv.used_count ?? 0} join{(inv.used_count ?? 0) === 1 ? "" : "s"}
-                        </span>
-                        {expMs != null && (
-                          <span
-                            className={`inline-flex items-center gap-1 ${
-                              expiringSoon ? "text-gold" : ""
-                            }`}
-                            title="Time remaining before this invite expires"
-                          >
-                            <Clock className="h-2.5 w-2.5" />
-                            {expMs > 0 ? formatCountdown(expMs) : "expired"}
-                          </span>
-                        )}
-                        {!inv.expires_at && isActive && (
-                          <span className="text-emerald-glow/80">No expiry</span>
-                        )}
-                      </div>
-
-                      {(() => {
-                        const line = communityLine(inv.used_count ?? 0, isActive);
-                        if (!line) return null;
-                        return (
-                          <p className="mt-1.5 text-[10.5px] font-medium text-emerald-glow/80">
-                            {line}
-                          </p>
-                        );
-                      })()}
-                    </div>
-
-                    {isLink && inv.token && (
-                      <InviteQrTile
-                        url={inviteUrl(inv.token)}
-                        state={state as "active" | "expired" | "revoked"}
-                        size={104}
-                        label={isActive ? "Scan to join" : "Inactive"}
-                      />
-                    )}
-                  </div>
-
-                  <InviteActivityFeed invite={inv} now={now} />
-
-                  {/* Action row */}
-                  {isActive && isLink && (
-                    <div className="relative mt-3 flex items-center gap-1.5">
-                      <ActionBtn
-                        onClick={() => copyRich(inv)}
-                        label="Copy"
-                        tone="pearl"
-                        icon={pulseId === inv.id ? Check : Copy}
-                      />
-                      <ActionBtn
-                        onClick={() => openSharePreview(inv)}
-                        label="WhatsApp"
-                        tone="whatsapp"
-                        icon={Share2}
-                      />
-                      <ActionBtn
-                        onClick={() => refresh(inv)}
-                        label="Refresh"
-                        tone="gold"
-                        icon={RefreshCw}
-                        busy={actionBusy === inv.id}
-                      />
-                      <ActionBtn
-                        onClick={() => {
-                          const url = inviteUrl(inv.token);
-                          // Internal preview nav uses `token` / `u` query
-                          // params — never `?invite=`, which is reserved
-                          // for legacy public links we no longer emit.
-                          window.open(
-                            `/sessions/${sessionId}/qr?token=${encodeURIComponent(
-                              inv.token,
-                            )}&u=${encodeURIComponent(url)}`,
-                            "_blank",
-                          );
-                        }}
-                        label="QR"
-                        tone="pearl"
-                        icon={QrCode}
-                      />
-
-                      <button
-                        onClick={() => revoke(inv.id)}
-                        aria-label="Revoke invite"
-                        disabled={actionBusy === inv.id}
-                        className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-full border border-rose-400/40 text-rose-300 transition-colors hover:bg-rose-400/10 disabled:opacity-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  )}
-
-                  {!isActive && (
-                    <div className="relative mt-3 flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-mist">
-                        {state === "revoked" ? "Link invalidated" : "Invite expired"}
-                      </span>
-                      <button
-                        onClick={() => refresh(inv)}
-                        disabled={actionBusy === inv.id}
-                        className="flex items-center gap-1 rounded-full border border-emerald-core/40 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:bg-emerald-core/10 disabled:opacity-50"
-                      >
-                        {actionBusy === inv.id ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                      <div className="relative flex items-start gap-2.5">
+                        {isLink ? (
+                          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-core/25 to-gold/15 text-emerald-glow ring-1 ring-emerald-core/30">
+                            <Link2 className="h-4 w-4" />
+                          </div>
+                        ) : inv.invited_user_id ? (
+                          <PlayerAvatar
+                            userId={inv.invited_user_id}
+                            avatarUrl={profile?.avatar_url}
+                            displayName={profile?.display_name ?? profile?.username ?? "Player"}
+                            size={36}
+                            className="rounded-xl"
+                          />
                         ) : (
-                          <RefreshCw className="h-3 w-3" />
+                          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-core/25 to-gold/15 text-emerald-glow ring-1 ring-emerald-core/30">
+                            <User className="h-4 w-4" />
+                          </div>
                         )}
-                        Re-issue
-                      </button>
-                    </div>
-                  )}
 
-                  {isLink && (
-                    <InviteJoinTimeline
-                      inviteId={inv.id}
-                      usedCount={inv.used_count ?? 0}
-                      sessionTitle={session?.title ?? null}
-                    />
-                  )}
-                </motion.li>
-              );
-            })}
-          </AnimatePresence>
-        </ul>
-      ))}
-    </section>
-    {previewState && (
-      <InviteSharePreviewModal
-        open
-        onClose={handlePreviewClose}
-        onConfirm={confirmShare}
-        input={previewState.input}
-        caption={previewState.caption}
-        desktop={isDesktopUA()}
-        onPosterGenerated={({ bytes, durationMs, attempt }) =>
-          void trackShareEvent(previewState.inviteId, "preview", true, "opened", {
-            kind: "invite_poster_generated",
-            bytes,
-            duration_ms: durationMs,
-            attempt,
-            copy_variant: previewState.copyVariant,
-          })
-        }
-        onPosterFailed={({ message, attempt }) =>
-          void trackShareEvent(previewState.inviteId, "preview", false, "opened", {
-            kind: "invite_poster_failed",
-            message,
-            attempt,
-          })
-        }
-      />
-    )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="truncate text-[12.5px] font-bold text-pearl">
+                              {isLink
+                                ? `Link · ${String(inv.token).slice(0, 10)}…`
+                                : (profile?.display_name ?? profile?.username ?? "Invited player")}
+                            </p>
+                            <StateBadge state={state} expiringSoon={expiringSoon} />
+                            {isActive && (inv.used_count ?? 0) >= 5 && (
+                              <PerfChip
+                                tone="rose"
+                                icon={Flame}
+                                label="Hot"
+                                tip="5+ joins through this invite."
+                              />
+                            )}
+                            {isActive &&
+                              (inv.used_count ?? 0) >= 2 &&
+                              (inv.used_count ?? 0) < 5 && (
+                                <PerfChip
+                                  tone="gold"
+                                  icon={TrendingUp}
+                                  label="Trending"
+                                  tip="Multiple joins recently."
+                                />
+                              )}
+                            {isActive &&
+                              (() => {
+                                const cap = session?.capacity ?? null;
+                                const jc = session?.joined_count ?? null;
+                                const sl = cap != null && jc != null ? Math.max(0, cap - jc) : null;
+                                return sl != null && sl > 0 && sl <= 2 ? (
+                                  <PerfChip
+                                    tone="emerald"
+                                    icon={Zap}
+                                    label={`Last ${sl}`}
+                                    tip="Almost no spots left in this session."
+                                  />
+                                ) : null;
+                              })()}
+                            {!isLink && (
+                              <PerfChip
+                                tone="mist"
+                                icon={EyeOff}
+                                label="Private"
+                                tip="Direct invite to a specific player."
+                              />
+                            )}
+                          </div>
+
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] uppercase tracking-[0.14em] text-mist">
+                            <span
+                              className="inline-flex items-center gap-1"
+                              title="Players who joined using this invite"
+                            >
+                              <Activity className="h-2.5 w-2.5" />
+                              {inv.used_count ?? 0} join{(inv.used_count ?? 0) === 1 ? "" : "s"}
+                            </span>
+                            {expMs != null && (
+                              <span
+                                className={`inline-flex items-center gap-1 ${
+                                  expiringSoon ? "text-gold" : ""
+                                }`}
+                                title="Time remaining before this invite expires"
+                              >
+                                <Clock className="h-2.5 w-2.5" />
+                                {expMs > 0 ? formatCountdown(expMs) : "expired"}
+                              </span>
+                            )}
+                            {!inv.expires_at && isActive && (
+                              <span className="text-emerald-glow/80">No expiry</span>
+                            )}
+                          </div>
+
+                          {(() => {
+                            const line = communityLine(inv.used_count ?? 0, isActive);
+                            if (!line) return null;
+                            return (
+                              <p className="mt-1.5 text-[10.5px] font-medium text-emerald-glow/80">
+                                {line}
+                              </p>
+                            );
+                          })()}
+                        </div>
+
+                        {isLink && inv.token && (
+                          <InviteQrTile
+                            url={inviteUrl(inv.token)}
+                            state={state as "active" | "expired" | "revoked"}
+                            size={104}
+                            label={isActive ? "Scan to join" : "Inactive"}
+                          />
+                        )}
+                      </div>
+
+                      <InviteActivityFeed invite={inv} now={now} />
+
+                      {/* Action row */}
+                      {isActive && isLink && (
+                        <div className="relative mt-3 flex items-center gap-1.5">
+                          <ActionBtn
+                            onClick={() => copyRich(inv)}
+                            label="Copy"
+                            tone="pearl"
+                            icon={pulseId === inv.id ? Check : Copy}
+                          />
+                          <ActionBtn
+                            onClick={() => openSharePreview(inv)}
+                            label="WhatsApp"
+                            tone="whatsapp"
+                            icon={Share2}
+                          />
+                          <ActionBtn
+                            onClick={() => refresh(inv)}
+                            label="Refresh"
+                            tone="gold"
+                            icon={RefreshCw}
+                            busy={actionBusy === inv.id}
+                          />
+                          <ActionBtn
+                            onClick={() => {
+                              const url = inviteUrl(inv.token);
+                              // Internal preview nav uses `token` / `u` query
+                              // params — never `?invite=`, which is reserved
+                              // for legacy public links we no longer emit.
+                              window.open(
+                                `/sessions/${sessionId}/qr?token=${encodeURIComponent(
+                                  inv.token,
+                                )}&u=${encodeURIComponent(url)}`,
+                                "_blank",
+                              );
+                            }}
+                            label="QR"
+                            tone="pearl"
+                            icon={QrCode}
+                          />
+
+                          <button
+                            onClick={() => revoke(inv.id)}
+                            aria-label="Revoke invite"
+                            disabled={actionBusy === inv.id}
+                            className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-full border border-rose-400/40 text-rose-300 transition-colors hover:bg-rose-400/10 disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+
+                      {!isActive && (
+                        <div className="relative mt-3 flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-mist">
+                            {state === "revoked" ? "Link invalidated" : "Invite expired"}
+                          </span>
+                          <button
+                            onClick={() => refresh(inv)}
+                            disabled={actionBusy === inv.id}
+                            className="flex items-center gap-1 rounded-full border border-emerald-core/40 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:bg-emerald-core/10 disabled:opacity-50"
+                          >
+                            {actionBusy === inv.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <RefreshCw className="h-3 w-3" />
+                            )}
+                            Re-issue
+                          </button>
+                        </div>
+                      )}
+
+                      {isLink && (
+                        <InviteJoinTimeline
+                          inviteId={inv.id}
+                          usedCount={inv.used_count ?? 0}
+                          sessionTitle={session?.title ?? null}
+                        />
+                      )}
+                    </motion.li>
+                  );
+                })}
+              </AnimatePresence>
+            </ul>
+          ))}
+      </section>
+      {previewState && (
+        <InviteSharePreviewModal
+          open
+          onClose={handlePreviewClose}
+          onConfirm={confirmShare}
+          input={previewState.input}
+          caption={previewState.caption}
+          desktop={isDesktopUA()}
+          onPosterGenerated={({ bytes, durationMs, attempt }) =>
+            void trackShareEvent(previewState.inviteId, "preview", true, "opened", {
+              kind: "invite_poster_generated",
+              bytes,
+              duration_ms: durationMs,
+              attempt,
+              copy_variant: previewState.copyVariant,
+            })
+          }
+          onPosterFailed={({ message, attempt }) =>
+            void trackShareEvent(previewState.inviteId, "preview", false, "opened", {
+              kind: "invite_poster_failed",
+              message,
+              attempt,
+            })
+          }
+        />
+      )}
     </>
   );
 }
@@ -1330,20 +1391,12 @@ function Stat({
   );
 }
 
-function StateBadge({
-  state,
-  expiringSoon,
-}: {
-  state: string;
-  expiringSoon?: boolean;
-}) {
+function StateBadge({ state, expiringSoon }: { state: string; expiringSoon?: boolean }) {
   if (state === "active") {
     return (
       <span
         className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-[0.18em] ${
-          expiringSoon
-            ? "bg-gold/15 text-gold"
-            : "bg-emerald-core/15 text-emerald-glow"
+          expiringSoon ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow"
         }`}
       >
         <span

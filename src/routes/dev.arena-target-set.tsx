@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useMotionPrefsStore } from "@/lib/motion-prefs";
 
-
 /**
  * Arena dev harness — target_set engine.
  *
@@ -27,7 +26,12 @@ export const Route = createFileRoute("/dev/arena-target-set")({
 });
 
 type Side = "left" | "right";
-type Event = { t: number; kind: "score" | "undo" | "set_win" | "match_win"; side?: Side; latencyMs?: number };
+type Event = {
+  t: number;
+  kind: "score" | "undo" | "set_win" | "match_win";
+  side?: Side;
+  latencyMs?: number;
+};
 
 function chime(freq: number, durMs: number) {
   try {
@@ -44,7 +48,9 @@ function chime(freq: number, durMs: number) {
     g.gain.exponentialRampToValueAtTime(0.0001, now + durMs / 1000);
     o.start(now);
     o.stop(now + durMs / 1000 + 0.05);
-  } catch {/* noop */}
+  } catch {
+    /* noop */
+  }
 }
 
 function TargetSetHarness() {
@@ -62,51 +68,63 @@ function TargetSetHarness() {
   const { reduced: isReduced, mode } = useMotionPreference();
   const setMode = useMotionPrefsStore((s) => s.setMode);
 
-
   const log = (e: Event) => setEvents((xs) => [e, ...xs].slice(0, 60));
 
-  const checkSetWin = useCallback((l: number, r: number): Side | null => {
-    if (l >= target && l - r >= winBy) return "left";
-    if (r >= target && r - l >= winBy) return "right";
-    return null;
-  }, [target, winBy]);
+  const checkSetWin = useCallback(
+    (l: number, r: number): Side | null => {
+      if (l >= target && l - r >= winBy) return "left";
+      if (r >= target && r - l >= winBy) return "right";
+      return null;
+    },
+    [target, winBy],
+  );
 
-  const resetSet = useCallback(() => { setLeft(0); setRight(0); setHistory([]); }, []);
+  const resetSet = useCallback(() => {
+    setLeft(0);
+    setRight(0);
+    setHistory([]);
+  }, []);
 
-  const addPoint = useCallback((side: Side) => {
-    const t = performance.now();
-    lastScoreT.current = t;
-    const nextL = side === "left" ? left + 1 : left;
-    const nextR = side === "right" ? right + 1 : right;
-    setLeft(nextL); setRight(nextR);
-    setHistory((h) => [...h, side]);
-    requestAnimationFrame(() => {
-      const latency = performance.now() - t;
-      log({ t: Date.now(), kind: "score", side, latencyMs: Math.round(latency) });
-    });
+  const addPoint = useCallback(
+    (side: Side) => {
+      const t = performance.now();
+      lastScoreT.current = t;
+      const nextL = side === "left" ? left + 1 : left;
+      const nextR = side === "right" ? right + 1 : right;
+      setLeft(nextL);
+      setRight(nextR);
+      setHistory((h) => [...h, side]);
+      requestAnimationFrame(() => {
+        const latency = performance.now() - t;
+        log({ t: Date.now(), kind: "score", side, latencyMs: Math.round(latency) });
+      });
 
-    const winner = checkSetWin(nextL, nextR);
-    if (winner) {
-      const newSL = winner === "left" ? setsLeft + 1 : setsLeft;
-      const newSR = winner === "right" ? setsRight + 1 : setsRight;
-      setSetsLeft(newSL); setSetsRight(newSR);
-      const matchWon = newSL >= setsToWin || newSR >= setsToWin;
-      log({ t: Date.now(), kind: matchWon ? "match_win" : "set_win", side: winner });
-      if (matchWon) {
-        chime(880, 600);
-        setTimeout(() => chime(1175, 600), 250);
-        setTimeout(() => chime(1568, 900), 500);
-      } else {
-        chime(880, 250);
+      const winner = checkSetWin(nextL, nextR);
+      if (winner) {
+        const newSL = winner === "left" ? setsLeft + 1 : setsLeft;
+        const newSR = winner === "right" ? setsRight + 1 : setsRight;
+        setSetsLeft(newSL);
+        setSetsRight(newSR);
+        const matchWon = newSL >= setsToWin || newSR >= setsToWin;
+        log({ t: Date.now(), kind: matchWon ? "match_win" : "set_win", side: winner });
+        if (matchWon) {
+          chime(880, 600);
+          setTimeout(() => chime(1175, 600), 250);
+          setTimeout(() => chime(1568, 900), 500);
+        } else {
+          chime(880, 250);
+        }
+        if (!isReduced) {
+          setFlash(matchWon ? "match" : "set");
+          setTimeout(() => setFlash(null), matchWon ? 1200 : 600);
+          if ("vibrate" in navigator)
+            (navigator as any).vibrate?.(matchWon ? [40, 60, 40, 60, 80] : [40, 60, 40]);
+        }
+        setTimeout(resetSet, 50);
       }
-      if (!isReduced) {
-        setFlash(matchWon ? "match" : "set");
-        setTimeout(() => setFlash(null), matchWon ? 1200 : 600);
-        if ("vibrate" in navigator) (navigator as any).vibrate?.(matchWon ? [40, 60, 40, 60, 80] : [40, 60, 40]);
-      }
-      setTimeout(resetSet, 50);
-    }
-  }, [left, right, setsLeft, setsRight, setsToWin, isReduced, checkSetWin, resetSet]);
+    },
+    [left, right, setsLeft, setsRight, setsToWin, isReduced, checkSetWin, resetSet],
+  );
 
   const undo = useCallback(() => {
     setHistory((h) => {
@@ -120,7 +138,12 @@ function TargetSetHarness() {
     });
   }, []);
 
-  const resetAll = () => { resetSet(); setSetsLeft(0); setSetsRight(0); setEvents([]); };
+  const resetAll = () => {
+    resetSet();
+    setSetsLeft(0);
+    setSetsRight(0);
+    setEvents([]);
+  };
 
   // Keyboard helpers
   useEffect(() => {
@@ -143,20 +166,60 @@ function TargetSetHarness() {
       </p>
 
       <div className="mt-4 flex flex-wrap gap-3 text-sm">
-        <label>Target <input type="number" value={target} min={1} max={50} onChange={(e) => setTarget(+e.target.value || 1)} className="ml-1 w-16 rounded border bg-card px-2" /></label>
-        <label>Win by <input type="number" value={winBy} min={1} max={10} onChange={(e) => setWinBy(+e.target.value || 1)} className="ml-1 w-16 rounded border bg-card px-2" /></label>
-        <label>Sets to win <input type="number" value={setsToWin} min={1} max={5} onChange={(e) => setSetsToWin(+e.target.value || 1)} className="ml-1 w-16 rounded border bg-card px-2" /></label>
-        <button onClick={() => setMode(mode === "reduce" ? "full" : "reduce")} className="rounded border px-3 py-1">
+        <label>
+          Target{" "}
+          <input
+            type="number"
+            value={target}
+            min={1}
+            max={50}
+            onChange={(e) => setTarget(+e.target.value || 1)}
+            className="ml-1 w-16 rounded border bg-card px-2"
+          />
+        </label>
+        <label>
+          Win by{" "}
+          <input
+            type="number"
+            value={winBy}
+            min={1}
+            max={10}
+            onChange={(e) => setWinBy(+e.target.value || 1)}
+            className="ml-1 w-16 rounded border bg-card px-2"
+          />
+        </label>
+        <label>
+          Sets to win{" "}
+          <input
+            type="number"
+            value={setsToWin}
+            min={1}
+            max={5}
+            onChange={(e) => setSetsToWin(+e.target.value || 1)}
+            className="ml-1 w-16 rounded border bg-card px-2"
+          />
+        </label>
+        <button
+          onClick={() => setMode(mode === "reduce" ? "full" : "reduce")}
+          className="rounded border px-3 py-1"
+        >
           Toggle reduced-motion
         </button>
-        <button onClick={resetAll} className="rounded border px-3 py-1">Reset all</button>
+        <button onClick={resetAll} className="rounded border px-3 py-1">
+          Reset all
+        </button>
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-4">
         {(["left", "right"] as Side[]).map((side) => {
           const v = side === "left" ? left : right;
           const sets = side === "left" ? setsLeft : setsRight;
-          const pulse = flash && !isReduced ? (flash === "match" ? "animate-pulse ring-4 ring-amber-400" : "ring-2 ring-emerald-400") : "";
+          const pulse =
+            flash && !isReduced
+              ? flash === "match"
+                ? "animate-pulse ring-4 ring-amber-400"
+                : "ring-2 ring-emerald-400"
+              : "";
           return (
             <button
               key={side}
@@ -165,15 +228,23 @@ function TargetSetHarness() {
             >
               <p className="text-xs uppercase tracking-widest text-muted-foreground">{side}</p>
               <p className="mt-2 font-display text-7xl font-bold tabular-nums">{v}</p>
-              <p className="mt-2 text-sm">Sets won: <span className="font-semibold tabular-nums">{sets}</span></p>
+              <p className="mt-2 text-sm">
+                Sets won: <span className="font-semibold tabular-nums">{sets}</span>
+              </p>
             </button>
           );
         })}
       </div>
 
       <div className="mt-4 flex gap-2">
-        <button onClick={undo} className="rounded border px-4 py-2 text-sm">Undo</button>
-        {flash && <span className="rounded-full bg-amber-500/20 px-3 py-1 text-xs text-amber-300">{flash === "match" ? "MATCH WIN 🏆" : "Set"}</span>}
+        <button onClick={undo} className="rounded border px-4 py-2 text-sm">
+          Undo
+        </button>
+        {flash && (
+          <span className="rounded-full bg-amber-500/20 px-3 py-1 text-xs text-amber-300">
+            {flash === "match" ? "MATCH WIN 🏆" : "Set"}
+          </span>
+        )}
       </div>
 
       <div className="mt-6">
@@ -186,7 +257,9 @@ function TargetSetHarness() {
               {e.latencyMs != null ? ` · rAF latency ${e.latencyMs}ms` : ""}
             </li>
           ))}
-          {!events.length && <li className="px-3 py-2 text-muted-foreground">No events yet — tap a side.</li>}
+          {!events.length && (
+            <li className="px-3 py-2 text-muted-foreground">No events yet — tap a side.</li>
+          )}
         </ul>
       </div>
     </div>

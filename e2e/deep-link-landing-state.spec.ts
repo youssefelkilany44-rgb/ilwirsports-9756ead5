@@ -73,7 +73,10 @@ test.beforeAll(async ({ baseURL }) => {
 
 test.describe("deep-link landing → expected route + UI + API data", () => {
   for (const c of CASES) {
-    test(`${c.name} settles correctly and bundled page can fetch seeded API data`, async ({ page, baseURL }) => {
+    test(`${c.name} settles correctly and bundled page can fetch seeded API data`, async ({
+      page,
+      baseURL,
+    }) => {
       const pageErrors: string[] = [];
       page.on("pageerror", (e) => pageErrors.push(String(e)));
 
@@ -91,7 +94,13 @@ test.describe("deep-link landing → expected route + UI + API data", () => {
 
       let matched = false;
       for (const sel of c.expect.uiAnyOf) {
-        if (await page.locator(sel).first().isVisible().catch(() => false)) {
+        if (
+          await page
+            .locator(sel)
+            .first()
+            .isVisible()
+            .catch(() => false)
+        ) {
           matched = true;
           break;
         }

@@ -7,16 +7,16 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 // Mock the supabase client so analytics persistence is a no-op.
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) },
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
     from: () => ({ insert: async () => ({ data: null, error: null }) }),
   },
 }));
 
-import {
-  trackOnce,
-  getAnalyticsBuffer,
-  __resetAnalyticsBufferForTests,
-} from "@/lib/analytics";
+import { trackOnce, getAnalyticsBuffer, __resetAnalyticsBufferForTests } from "@/lib/analytics";
 
 beforeEach(() => {
   __resetAnalyticsBufferForTests();
@@ -31,9 +31,7 @@ describe("onboarding_started hardening", () => {
     for (let i = 0; i < 5; i++) {
       trackOnce("onboarding_started", "onboarding_started");
     }
-    const fired = getAnalyticsBuffer().filter(
-      (e) => e.name === "onboarding_started",
-    );
+    const fired = getAnalyticsBuffer().filter((e) => e.name === "onboarding_started");
     expect(fired).toHaveLength(1);
   });
 
@@ -49,9 +47,7 @@ describe("onboarding_started hardening", () => {
     simulateMount();
     simulateMount();
     simulateMount();
-    const fired = getAnalyticsBuffer().filter(
-      (e) => e.name === "onboarding_started",
-    );
+    const fired = getAnalyticsBuffer().filter((e) => e.name === "onboarding_started");
     expect(fired).toHaveLength(1);
   });
 });

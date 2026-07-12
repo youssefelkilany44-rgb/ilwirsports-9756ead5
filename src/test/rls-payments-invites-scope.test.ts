@@ -30,9 +30,7 @@ const messages: PaymentMessage[] = [
   { id: "m-2", participant_id: "pp-1", sender_id: "host-a" },
   { id: "m-3", participant_id: "pp-2", sender_id: "bob" },
 ];
-const invites: SessionInvite[] = [
-  { id: "inv-1", session_id: "s-host-a", created_by: "host-a" },
-];
+const invites: SessionInvite[] = [{ id: "inv-1", session_id: "s-host-a", created_by: "host-a" }];
 const joins: SessionInviteJoin[] = [
   { id: "j-1", invite_id: "inv-1", session_id: "s-host-a", user_id: "carol" },
 ];

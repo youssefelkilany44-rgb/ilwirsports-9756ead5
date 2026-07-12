@@ -24,11 +24,10 @@ if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
 
 console.log("▶ Step 1/2: provisioning E2E Supabase accounts…\n");
 
-const prov = spawnSync(
-  process.execPath,
-  ["scripts/provision-e2e-accounts.mjs"],
-  { encoding: "utf8", env: process.env },
-);
+const prov = spawnSync(process.execPath, ["scripts/provision-e2e-accounts.mjs"], {
+  encoding: "utf8",
+  env: process.env,
+});
 
 // Echo provision output so users still see exactly what was created.
 if (prov.stdout) process.stdout.write(prov.stdout);
@@ -66,13 +65,11 @@ if (missing.length) {
 }
 
 console.log(
-  `\n▶ Step 2/2: running verify:data-access with provisioned env ` +
-    `(${required.join(", ")})…\n`,
+  `\n▶ Step 2/2: running verify:data-access with provisioned env ` + `(${required.join(", ")})…\n`,
 );
 
-const ver = spawn(
-  process.execPath,
-  ["scripts/verify-user-admin-data-access.mjs"],
-  { stdio: "inherit", env: verifyEnv },
-);
+const ver = spawn(process.execPath, ["scripts/verify-user-admin-data-access.mjs"], {
+  stdio: "inherit",
+  env: verifyEnv,
+});
 ver.on("exit", (code) => process.exit(code ?? 1));

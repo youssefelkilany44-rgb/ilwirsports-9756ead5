@@ -98,10 +98,7 @@ export const ANALYTICS_EVENTS = {
   session_validated_first_time: { required: ["session_id", "user_id"] },
 } as const satisfies Record<KnownEventName, EventSchema>;
 
-export function validateEvent(
-  name: string,
-  props: Record<string, unknown> | undefined,
-): string[] {
+export function validateEvent(name: string, props: Record<string, unknown> | undefined): string[] {
   const schema = (ANALYTICS_EVENTS as Record<string, EventSchema | undefined>)[name];
   if (!schema) return [];
   return schema.required.filter(

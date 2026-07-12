@@ -35,9 +35,7 @@ export const getMailDomainStats = createServerFn({ method: "GET" })
     windowHours: Math.max(1, Math.min(720, input?.windowHours ?? 168)),
   }))
   .handler(async ({ data }): Promise<MailStats> => {
-    const sinceIso = new Date(
-      Date.now() - data.windowHours * 3600 * 1000,
-    ).toISOString();
+    const sinceIso = new Date(Date.now() - data.windowHours * 3600 * 1000).toISOString();
 
     const { data: rows } = await supabaseAdmin
       .from("email_send_log")

@@ -49,14 +49,12 @@ describe("WhatsApp share — uses openWhatsAppShare, never raw iframe navigation
       ).not.toMatch(/location\.href\s*=\s*[^;]*whatsapp/i);
 
       // Required: at least one openWhatsAppShare or openExternal call paired with the share helper.
-      expect(
-        codeOnly,
-        `${rel} should import from @/lib/external-open`,
-      ).toMatch(/from\s+["']@\/lib\/external-open["']/);
-      expect(
-        codeOnly,
-        `${rel} should call openWhatsAppShare or openExternal`,
-      ).toMatch(/openWhatsAppShare\s*\(|openExternal\s*\(/);
+      expect(codeOnly, `${rel} should import from @/lib/external-open`).toMatch(
+        /from\s+["']@\/lib\/external-open["']/,
+      );
+      expect(codeOnly, `${rel} should call openWhatsAppShare or openExternal`).toMatch(
+        /openWhatsAppShare\s*\(|openExternal\s*\(/,
+      );
     });
   }
 });

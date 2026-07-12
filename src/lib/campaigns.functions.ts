@@ -14,10 +14,23 @@ const AudienceSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("all") }),
   z.object({ type: z.literal("admins") }),
   z.object({ type: z.literal("members") }),
-  z.object({ type: z.literal("topic"), topic: z.string().min(1).max(64).regex(/^[a-zA-Z0-9_-]+$/) }),
+  z.object({
+    type: z.literal("topic"),
+    topic: z
+      .string()
+      .min(1)
+      .max(64)
+      .regex(/^[a-zA-Z0-9_-]+$/),
+  }),
   z.object({ type: z.literal("tokens"), user_ids: z.array(z.string().uuid()).min(1).max(5000) }),
-  z.object({ type: z.literal("countries"), countries: z.array(z.string().min(2).max(3)).min(1).max(30) }),
-  z.object({ type: z.literal("cities"), cities: z.array(z.string().min(1).max(80)).min(1).max(30) }),
+  z.object({
+    type: z.literal("countries"),
+    countries: z.array(z.string().min(2).max(3)).min(1).max(30),
+  }),
+  z.object({
+    type: z.literal("cities"),
+    cities: z.array(z.string().min(1).max(80)).min(1).max(30),
+  }),
   z.object({ type: z.literal("club"), club_id: z.string().uuid() }),
   z.object({ type: z.literal("tournament_participants"), tournament_id: z.string().uuid() }),
   z.object({ type: z.literal("session"), session_id: z.string().uuid() }),
@@ -56,15 +69,16 @@ const CampaignWriteSchema = z.object({
     .datetime({ offset: true })
     .nullable()
     .optional()
-    .refine(
-      (v) => !v || new Date(v).getTime() > Date.now() + 30_000,
-      { message: "scheduled_at must be at least 30s in the future" },
-    ),
+    .refine((v) => !v || new Date(v).getTime() > Date.now() + 30_000, {
+      message: "scheduled_at must be at least 30s in the future",
+    }),
   is_test: z.boolean().optional(),
 });
 
 async function assertAdmin(supabase: unknown, userId: string) {
-  const rpc = (supabase as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> }).rpc;
+  const rpc = (
+    supabase as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown }> }
+  ).rpc;
   const { data } = await rpc("has_role", { _user_id: userId, _role: "admin" });
   if (!data) throw new Error("Forbidden");
 }
@@ -91,10 +105,7 @@ export async function resolveAudienceUserIds(audience: AudienceInput): Promise<s
     case "tokens":
       return audience.user_ids;
     case "admins": {
-      const { data } = await supabaseAdmin
-        .from("user_roles")
-        .select("user_id")
-        .eq("role", "admin");
+      const { data } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
       return (data ?? []).map((r) => (r as { user_id: string }).user_id);
     }
     case "countries": {
@@ -168,7 +179,6 @@ export const previewAudienceCount = createServerFn({ method: "POST" })
     return { users: ids.length, devices: count ?? 0, type: data.audience.type };
   });
 
-
 export const dispatchCampaignNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
@@ -193,7 +203,9 @@ export const dispatchCampaignNow = createServerFn({ method: "POST" })
       const { getCronSecret } = await import("@/lib/cron-auth.server");
       const cronSecret = await getCronSecret();
       if (!cronSecret) {
-        console.warn("[campaigns] cron_secret missing — dispatch ping skipped; cron will pick it up");
+        console.warn(
+          "[campaigns] cron_secret missing — dispatch ping skipped; cron will pick it up",
+        );
       } else {
         await fetch(`${origin}/api/public/push-dispatch`, {
           method: "POST",
@@ -241,11 +253,7 @@ export const createCampaign = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
     const c = data.campaign;
-    const status = data.sendNow
-      ? "queued"
-      : c.scheduled_at
-        ? "scheduled"
-        : "draft";
+    const status = data.sendNow ? "queued" : c.scheduled_at ? "scheduled" : "draft";
     const { data: inserted, error } = await supabaseAdmin
       .from("push_campaigns")
       .insert({
@@ -255,7 +263,7 @@ export const createCampaign = createServerFn({ method: "POST" })
         category: c.category,
         audience: c.audience,
         deep_link_target: c.deep_link_target,
-        scheduled_at: data.sendNow ? null : c.scheduled_at ?? null,
+        scheduled_at: data.sendNow ? null : (c.scheduled_at ?? null),
         status,
         is_test: c.is_test ?? false,
         created_by: context.userId,
@@ -287,9 +295,7 @@ export const createCampaign = createServerFn({ method: "POST" })
 export const updateCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
-    z
-      .object({ id: z.string().uuid(), campaign: CampaignWriteSchema })
-      .parse(input),
+    z.object({ id: z.string().uuid(), campaign: CampaignWriteSchema }).parse(input),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
@@ -327,7 +333,11 @@ export const updateCampaign = createServerFn({ method: "POST" })
       action: "campaign.update",
       resourceType: "push_campaign",
       resourceId: data.id,
-      metadata: { title: c.title, audience_type: c.audience.type, scheduled_at: c.scheduled_at ?? null },
+      metadata: {
+        title: c.title,
+        audience_type: c.audience.type,
+        scheduled_at: c.scheduled_at ?? null,
+      },
     });
     return { ok: true as const, status: nextStatus };
   });
@@ -341,10 +351,9 @@ export const scheduleCampaign = createServerFn({ method: "POST" })
         scheduled_at: z
           .string()
           .datetime({ offset: true })
-          .refine(
-            (v) => new Date(v).getTime() > Date.now() + 30_000,
-            { message: "scheduled_at must be at least 30s in the future" },
-          ),
+          .refine((v) => new Date(v).getTime() > Date.now() + 30_000, {
+            message: "scheduled_at must be at least 30s in the future",
+          }),
       })
       .parse(input),
   )
@@ -387,14 +396,9 @@ export const deleteCampaign = createServerFn({ method: "POST" })
     if (!existing) throw new Error("Campaign not found");
     const status = (existing as { status: string }).status;
     if (!["draft", "scheduled", "cancelled"].includes(status)) {
-      throw new Error(
-        `Cannot delete a campaign in '${status}' state. Cancel it first if needed.`,
-      );
+      throw new Error(`Cannot delete a campaign in '${status}' state. Cancel it first if needed.`);
     }
-    const { error } = await supabaseAdmin
-      .from("push_campaigns")
-      .delete()
-      .eq("id", data.id);
+    const { error } = await supabaseAdmin.from("push_campaigns").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     await recordAdminAudit({
       actorId: context.userId,
@@ -513,7 +517,12 @@ export const listMonitoring = createServerFn({ method: "POST" })
 export const listRecentFailures = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
-    z.object({ campaignId: z.string().uuid().optional(), limit: z.number().int().min(1).max(100).default(50) }).parse(input ?? {}),
+    z
+      .object({
+        campaignId: z.string().uuid().optional(),
+        limit: z.number().int().min(1).max(100).default(50),
+      })
+      .parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
@@ -549,9 +558,7 @@ export const listCampaignDeliveries = createServerFn({ method: "POST" })
 
     let q = supabaseAdmin
       .from("notification_history")
-      .select(
-        "id,user_id,title,body,url,category,status,delivered_at,opened_at,clicked_at",
-      )
+      .select("id,user_id,title,body,url,category,status,delivered_at,opened_at,clicked_at")
       .eq("campaign_id", data.campaignId)
       .order("delivered_at", { ascending: false })
       .limit(data.limit);
@@ -572,10 +579,12 @@ export const listCampaignDeliveries = createServerFn({ method: "POST" })
         .select("id,display_name,username")
         .in("id", userIds);
       nameMap = Object.fromEntries(
-        (profs ?? []).map((p: { id: string; display_name: string | null; username: string | null }) => [
-          p.id,
-          p.display_name || p.username || p.id.slice(0, 8),
-        ]),
+        (profs ?? []).map(
+          (p: { id: string; display_name: string | null; username: string | null }) => [
+            p.id,
+            p.display_name || p.username || p.id.slice(0, 8),
+          ],
+        ),
       );
     }
 

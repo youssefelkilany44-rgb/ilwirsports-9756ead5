@@ -20,11 +20,22 @@ const ADMIN = {
   password: process.env.ADMIN_E2E_PASSWORD,
 };
 
-async function signIn(page: import("@playwright/test").Page, path: "/login" | "/admin/login", email: string, password: string) {
+async function signIn(
+  page: import("@playwright/test").Page,
+  path: "/login" | "/admin/login",
+  email: string,
+  password: string,
+) {
   await page.goto(path);
   await page.getByLabel(/email/i).first().fill(email);
-  await page.getByLabel(/password/i).first().fill(password);
-  await page.getByRole("button", { name: /sign in|log in/i }).first().click();
+  await page
+    .getByLabel(/password/i)
+    .first()
+    .fill(password);
+  await page
+    .getByRole("button", { name: /sign in|log in/i })
+    .first()
+    .click();
 }
 
 test.describe("/login (user) flow", () => {
@@ -36,7 +47,10 @@ test.describe("/login (user) flow", () => {
     expect(page.url()).not.toMatch(/\/admin(\/|$)/);
   });
 
-  test("non-staff user hitting /admin is redirected away (or blocked)", async ({ page, context }) => {
+  test("non-staff user hitting /admin is redirected away (or blocked)", async ({
+    page,
+    context,
+  }) => {
     await signIn(page, "/login", NON_STAFF.email!, NON_STAFF.password!);
     await page.waitForLoadState("networkidle");
     const resp = await page.goto("/admin");
@@ -45,7 +59,9 @@ test.describe("/login (user) flow", () => {
     await page.waitForLoadState("networkidle");
     const onAdmin = /\/admin(\/|$)/.test(page.url());
     if (onAdmin) {
-      await expect(page.getByText(/access denied|not authorized|admin only/i)).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByText(/access denied|not authorized|admin only/i)).toBeVisible({
+        timeout: 5_000,
+      });
     }
     await context.close();
   });
@@ -60,7 +76,9 @@ test.describe("/admin/login (staff) flow", () => {
     expect(page.url()).toMatch(/\/admin(\/|$)/);
   });
 
-  test("non-staff signing in at /admin/login is denied (audit: access_denied)", async ({ page }) => {
+  test("non-staff signing in at /admin/login is denied (audit: access_denied)", async ({
+    page,
+  }) => {
     test.skip(!NON_STAFF.email || !NON_STAFF.password, "NON_STAFF_E2E creds not set");
     await signIn(page, "/admin/login", NON_STAFF.email!, NON_STAFF.password!);
     // Should NOT land on /admin — either show an error, or redirect to /login.

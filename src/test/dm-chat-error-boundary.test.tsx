@@ -3,7 +3,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { DmChatErrorFallback } from "@/routes/dm.$userId";
 
 vi.mock("@tanstack/react-router", async () => {
-  const actual = await vi.importActual<typeof import("@tanstack/react-router")>("@tanstack/react-router");
+  const actual =
+    await vi.importActual<typeof import("@tanstack/react-router")>("@tanstack/react-router");
   return {
     ...actual,
     createFileRoute: () => () => ({ useParams: () => ({ userId: "peer" }) }),
@@ -26,7 +27,12 @@ vi.mock("@/integrations/supabase/client", () => ({
 describe("Chats tab dm-media failure UI", () => {
   it("renders a safe retry option when media/RLS failures trip the chat fallback", () => {
     const reset = vi.fn();
-    render(<DmChatErrorFallback error={new Error("Backend rejected the request (auth or row-level security)")} reset={reset} />);
+    render(
+      <DmChatErrorFallback
+        error={new Error("Backend rejected the request (auth or row-level security)")}
+        reset={reset}
+      />,
+    );
 
     expect(screen.getByText(/chat didn’t load safely/i)).toBeTruthy();
     expect(screen.getByText(/auth or row-level security/i)).toBeTruthy();

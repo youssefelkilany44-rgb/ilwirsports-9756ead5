@@ -20,7 +20,10 @@ export function buildSeoLandingHead(input: SeoLandingInput) {
     meta: [
       { title: input.title },
       { name: "description", content: input.description },
-      { name: "keywords", content: `${input.sport}, ${input.region}, ${input.sport} ${input.region}, sports app malaysia, find ${input.sport.toLowerCase()} near me` },
+      {
+        name: "keywords",
+        content: `${input.sport}, ${input.region}, ${input.sport} ${input.region}, sports app malaysia, find ${input.sport.toLowerCase()} near me`,
+      },
       { property: "og:title", content: input.title },
       { property: "og:description", content: input.description },
       { property: "og:url", content: url },

@@ -28,7 +28,9 @@ if (!url || !anonKey || !svcKey) {
 const withWrites = process.argv.includes("--writes");
 
 const tables = readFileSync("rls_enabled.txt", "utf8")
-  .split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+  .split("\n")
+  .map((l) => l.trim())
+  .filter((l) => l && !l.startsWith("#"));
 
 const anon = createClient(url, anonKey, { auth: { persistSession: false } });
 const svc = createClient(url, svcKey, { auth: { persistSession: false } });
@@ -40,7 +42,10 @@ if (process.env.NON_STAFF_E2E_EMAIL && process.env.NON_STAFF_E2E_PASSWORD) {
     email: process.env.NON_STAFF_E2E_EMAIL,
     password: process.env.NON_STAFF_E2E_PASSWORD,
   });
-  if (error) { console.error("auth signin failed:", error.message); authed = null; }
+  if (error) {
+    console.error("auth signin failed:", error.message);
+    authed = null;
+  }
 }
 
 function classify(error) {
@@ -54,7 +59,13 @@ function classify(error) {
 
 async function probeSelect(client, table) {
   const { error, status } = await client.from(table).select("*").limit(1);
-  return { op: "select", status, kind: classify(error), message: error?.message ?? null, code: error?.code ?? null };
+  return {
+    op: "select",
+    status,
+    kind: classify(error),
+    message: error?.message ?? null,
+    code: error?.code ?? null,
+  };
 }
 
 async function probeInsert(client, table) {
@@ -63,7 +74,13 @@ async function probeInsert(client, table) {
   // the error message tells us *why* the write would fail (grant vs policy
   // vs NOT NULL), which is exactly what we want to diagnose.
   const { error, status } = await client.from(table).insert([{}]).select();
-  return { op: "insert", status, kind: classify(error), message: error?.message ?? null, code: error?.code ?? null };
+  return {
+    op: "insert",
+    status,
+    kind: classify(error),
+    message: error?.message ?? null,
+    code: error?.code ?? null,
+  };
 }
 
 const results = [];
@@ -82,10 +99,23 @@ for (const table of tables) {
 const summary = {
   generatedAt: new Date().toISOString(),
   totalTables: results.length,
-  anonGrantMissing: results.filter((r) => r.anon.select.kind === "GRANT_MISSING").map((r) => r.table),
-  authGrantMissing: results.filter((r) => r.authenticated?.select?.kind === "GRANT_MISSING").map((r) => r.table),
-  authRlsBlocked: results.filter((r) => r.authenticated?.select?.kind === "ok" === false && r.authenticated?.select?.code === null && r.authenticated?.select?.kind !== "GRANT_MISSING").map((r) => r.table),
-  serviceFailures: results.filter((r) => r.service.select.kind !== "ok").map((r) => ({ table: r.table, ...r.service.select })),
+  anonGrantMissing: results
+    .filter((r) => r.anon.select.kind === "GRANT_MISSING")
+    .map((r) => r.table),
+  authGrantMissing: results
+    .filter((r) => r.authenticated?.select?.kind === "GRANT_MISSING")
+    .map((r) => r.table),
+  authRlsBlocked: results
+    .filter(
+      (r) =>
+        (r.authenticated?.select?.kind === "ok") === false &&
+        r.authenticated?.select?.code === null &&
+        r.authenticated?.select?.kind !== "GRANT_MISSING",
+    )
+    .map((r) => r.table),
+  serviceFailures: results
+    .filter((r) => r.service.select.kind !== "ok")
+    .map((r) => ({ table: r.table, ...r.service.select })),
   results,
 };
 
@@ -97,13 +127,19 @@ const md = [
   `Tables probed: ${summary.totalTables}`,
   "",
   "## anon: GRANT missing (PostgREST 42501)",
-  summary.anonGrantMissing.length ? summary.anonGrantMissing.map((t) => `- ${t}`).join("\n") : "None.",
+  summary.anonGrantMissing.length
+    ? summary.anonGrantMissing.map((t) => `- ${t}`).join("\n")
+    : "None.",
   "",
   "## authenticated: GRANT missing",
-  summary.authGrantMissing.length ? summary.authGrantMissing.map((t) => `- ${t}`).join("\n") : "None (or no auth user supplied).",
+  summary.authGrantMissing.length
+    ? summary.authGrantMissing.map((t) => `- ${t}`).join("\n")
+    : "None (or no auth user supplied).",
   "",
   "## service_role: unexpected failures (should always succeed)",
-  summary.serviceFailures.length ? summary.serviceFailures.map((f) => `- ${f.table}: ${f.message}`).join("\n") : "None.",
+  summary.serviceFailures.length
+    ? summary.serviceFailures.map((f) => `- ${f.table}: ${f.message}`).join("\n")
+    : "None.",
   "",
   "Re-run with `--writes` to additionally probe INSERT.",
 ].join("\n");

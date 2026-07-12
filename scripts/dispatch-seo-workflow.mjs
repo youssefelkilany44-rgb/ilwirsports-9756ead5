@@ -31,7 +31,9 @@ const { values: a } = parseArgs({
 const repo = a.repo ?? env.GITHUB_REPOSITORY ?? env.GITHUB_REPO;
 const token = env.GITHUB_TOKEN;
 if (!repo || !token) {
-  console.error("Need --repo owner/name (or GITHUB_REPOSITORY / GITHUB_REPO) and GITHUB_TOKEN env var");
+  console.error(
+    "Need --repo owner/name (or GITHUB_REPOSITORY / GITHUB_REPO) and GITHUB_TOKEN env var",
+  );
   exit(2);
 }
 const api = `https://api.github.com/repos/${repo}`;
@@ -43,24 +45,37 @@ const headers = {
 };
 
 function diag(res, extra = {}) {
-  console.error(JSON.stringify({
-    repo,
-    workflow: a.workflow,
-    ref: a.ref,
-    status: res.status,
-    tokenScopes: res.headers.get("x-oauth-scopes") ?? "(none/fine-grained)",
-    acceptedScopes: res.headers.get("x-accepted-oauth-scopes") ?? null,
-    rateRemaining: res.headers.get("x-ratelimit-remaining"),
-    ...extra,
-  }, null, 2));
+  console.error(
+    JSON.stringify(
+      {
+        repo,
+        workflow: a.workflow,
+        ref: a.ref,
+        status: res.status,
+        tokenScopes: res.headers.get("x-oauth-scopes") ?? "(none/fine-grained)",
+        acceptedScopes: res.headers.get("x-accepted-oauth-scopes") ?? null,
+        rateRemaining: res.headers.get("x-ratelimit-remaining"),
+        ...extra,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 /** Preflight: fetch the workflow file from the ref and parse `on:`. */
-export async function preflight({ repo, ref, workflow, headers } = { repo, ref: a.ref, workflow: a.workflow, headers }) {
+export async function preflight(
+  { repo, ref, workflow, headers } = { repo, ref: a.ref, workflow: a.workflow, headers },
+) {
   const url = `https://api.github.com/repos/${repo}/contents/.github/workflows/${workflow}?ref=${encodeURIComponent(ref)}`;
   const res = await fetch(url, { headers });
   if (!res.ok) {
-    return { ok: false, status: res.status, reason: `cannot read workflow file (${res.status})`, res };
+    return {
+      ok: false,
+      status: res.status,
+      reason: `cannot read workflow file (${res.status})`,
+      res,
+    };
   }
   const body = await res.json();
   const yaml = Buffer.from(body.content, "base64").toString("utf8");
@@ -82,14 +97,11 @@ async function main() {
     if (pre.res) diag(pre.res);
     exit(1);
   }
-  const dispatchRes = await fetch(
-    `${api}/actions/workflows/${a.workflow}/dispatches`,
-    {
-      method: "POST",
-      headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ ref: a.ref, inputs: a.only ? { only: a.only } : {} }),
-    },
-  );
+  const dispatchRes = await fetch(`${api}/actions/workflows/${a.workflow}/dispatches`, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ ref: a.ref, inputs: a.only ? { only: a.only } : {} }),
+  });
   if (dispatchRes.status !== 204) {
     const text = await dispatchRes.text();
     console.error(`[dispatch] failed`);

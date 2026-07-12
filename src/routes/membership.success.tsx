@@ -15,7 +15,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
-  
   XCircle,
   Crown,
   Sparkles,
@@ -35,11 +34,7 @@ import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { type MembershipTier, hasPerk } from "@/lib/membership-perks";
 import { memberDiscountPct, eliteGetsFreeShipping } from "@/lib/store-pricing";
-import {
-  CompletionScene,
-  PremiumButton,
-  type CompletionTone,
-} from "@/components/ui/ilwir";
+import { CompletionScene, PremiumButton, type CompletionTone } from "@/components/ui/ilwir";
 import { PlayerCardExportSheet } from "@/components/identity/PlayerCardExportSheet";
 import { usePlaybookStore } from "@/lib/playbook-store";
 import { ActivationProgress } from "@/components/membership/ActivationProgress";
@@ -54,8 +49,7 @@ export const Route = createFileRoute("/membership/success")({
   validateSearch: (search: Record<string, unknown>): SuccessSearch => ({
     intent: typeof search.intent === "string" ? search.intent : undefined,
     status: typeof search.status === "string" ? search.status : undefined,
-    reference:
-      typeof search.reference === "string" ? search.reference : undefined,
+    reference: typeof search.reference === "string" ? search.reference : undefined,
   }),
   head: () => ({
     meta: [
@@ -101,8 +95,7 @@ const TIER_PRESENTATION: Record<
       "Early access to drops — 48h ahead",
       "A gold mark on your Player Card",
     ],
-    shareCaption:
-      "My game just got an edge. I'm ILWIR+. No Ego. Just ILWIR.",
+    shareCaption: "My game just got an edge. I'm ILWIR+. No Ego. Just ILWIR.",
   },
   pro: {
     tone: "mixed",
@@ -111,8 +104,7 @@ const TIER_PRESENTATION: Record<
     label: "Pro",
     eyebrow: "Alhamdulillah · Welcome to Pro",
     title: "You're ILWIR Pro.",
-    subtitle:
-      "This is how the serious ones play. Show up bigger. Save more. Win more.",
+    subtitle: "This is how the serious ones play. Show up bigger. Save more. Win more.",
     unlocked: [
       "Your sessions ride the top of the list",
       "Run up to 3 communities, featured by default",
@@ -122,8 +114,7 @@ const TIER_PRESENTATION: Record<
       "One free 24h XP Boost every month — double XP",
       "Holographic Pro mark on your Player Card",
     ],
-    shareCaption:
-      "Stepped up — ILWIR Pro now. 👊 No Ego. Just ILWIR.",
+    shareCaption: "Stepped up — ILWIR Pro now. 👊 No Ego. Just ILWIR.",
   },
   elite: {
     tone: "gold",
@@ -132,8 +123,7 @@ const TIER_PRESENTATION: Record<
     label: "Elite",
     eyebrow: "Alhamdulillah · Welcome to Elite",
     title: "You're ILWIR Elite.",
-    subtitle:
-      "You're at the top now. Lead the way — that's the ILWIR standard.",
+    subtitle: "You're at the top now. Lead the way — that's the ILWIR standard.",
     unlocked: [
       "Your sessions sit on top of Home",
       "Run unlimited communities · Elite ring on your name",
@@ -143,8 +133,7 @@ const TIER_PRESENTATION: Record<
       "One free 7-day XP Boost every month — double XP",
       "You contribute to the Barakah Fund · concierge VIP support",
     ],
-    shareCaption:
-      "Top of the game. ILWIR Elite. 👑 No Ego. Just ILWIR.",
+    shareCaption: "Top of the game. ILWIR Elite. 👑 No Ego. Just ILWIR.",
   },
 };
 
@@ -187,7 +176,9 @@ function notifyActivationLive(tier: PaidTier, key: string) {
     }
     toast.success(`Your ILWIR ${tierLabel(tier)} is live 🎉`, { duration: 4500 });
   } catch {
-    try { toast.success(`Your ILWIR ${tierLabel(tier)} is live 🎉`, { duration: 4500 }); } catch {}
+    try {
+      toast.success(`Your ILWIR ${tierLabel(tier)} is live 🎉`, { duration: 4500 });
+    } catch {}
   }
 }
 
@@ -205,7 +196,10 @@ function MembershipSuccessPage() {
       ? { status: "active", tier: optimisticTier, finalizing: true }
       : { status: "activating" },
   );
-  const activationToastKey = search.intent ?? search.reference ?? `${optimisticTier ?? "membership"}:${search.status ?? "direct"}`;
+  const activationToastKey =
+    search.intent ??
+    search.reference ??
+    `${optimisticTier ?? "membership"}:${search.status ?? "direct"}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -252,7 +246,15 @@ function MembershipSuccessPage() {
     return () => {
       cancelled = true;
     };
-  }, [confirmReturn, qc, search.intent, search.reference, search.status, optimisticTier, activationToastKey]);
+  }, [
+    confirmReturn,
+    qc,
+    search.intent,
+    search.reference,
+    search.status,
+    optimisticTier,
+    activationToastKey,
+  ]);
 
   if (state.status === "activating") {
     return <ActivationProgress tier={paidTierFrom((search as any).tier, undefined as any)} />;
@@ -260,23 +262,26 @@ function MembershipSuccessPage() {
   if (state.status === "pending") {
     return <PendingState />;
   }
-  return <CelebrationState tier={state.tier} finalizing={state.finalizing} activationToastKey={activationToastKey} />;
+  return (
+    <CelebrationState
+      tier={state.tier}
+      finalizing={state.finalizing}
+      activationToastKey={activationToastKey}
+    />
+  );
 }
 
 // ---------- Beat 0 — Confirming ----------
 // (Replaced by ActivationProgress)
 
-
 function PendingState() {
   return (
     <main className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
       <XCircle className="h-10 w-10 text-amber-300" />
-      <h1 className="mt-5 font-display text-3xl font-black text-pearl">
-        All paid — almost there
-      </h1>
+      <h1 className="mt-5 font-display text-3xl font-black text-pearl">All paid — almost there</h1>
       <p className="mt-2 max-w-sm text-sm text-mist">
-        Your bank is still confirming. Check Billing in a minute — your
-        receipt and access will land there automatically.
+        Your bank is still confirming. Check Billing in a minute — your receipt and access will land
+        there automatically.
       </p>
       <Link
         to="/membership/billing"
@@ -290,7 +295,15 @@ function PendingState() {
 
 // ---------- Beats 1–5 — Celebration ----------
 
-function CelebrationState({ tier, finalizing, activationToastKey }: { tier: PaidTier; finalizing: boolean; activationToastKey: string }) {
+function CelebrationState({
+  tier,
+  finalizing,
+  activationToastKey,
+}: {
+  tier: PaidTier;
+  finalizing: boolean;
+  activationToastKey: string;
+}) {
   const preset = TIER_PRESENTATION[tier];
   const nav = useNavigate();
   const { user } = useAuthReady();
@@ -310,12 +323,10 @@ function CelebrationState({ tier, finalizing, activationToastKey }: { tier: Paid
     queryFn: () => fetchQuick({ data: { userId: user!.id } }),
   });
 
-
   const renewal = formatRenewal(detail.data?.period_end);
   const autoRenew = detail.data?.cancel_at_period_end === false;
   const handle = profile.data?.username ?? null;
-  const displayName =
-    profile.data?.display_name ?? profile.data?.username ?? "Player";
+  const displayName = profile.data?.display_name ?? profile.data?.username ?? "Player";
 
   const receiptStatusFn = useServerFn(getMyMembershipReceiptStatus);
   const receiptStatus = useQuery({
@@ -338,7 +349,8 @@ function CelebrationState({ tier, finalizing, activationToastKey }: { tier: Paid
   }, [tier, detail.data?.id, startPlaybook, activationToastKey]);
 
   const discountPct = useMemo(() => memberDiscountPct(tier), [tier]);
-  const hasEarlyAccess = hasPerk(tier, "store.earlyAccess48h") || hasPerk(tier, "store.earlyAccess72h");
+  const hasEarlyAccess =
+    hasPerk(tier, "store.earlyAccess48h") || hasPerk(tier, "store.earlyAccess72h");
   const earlyHours = hasPerk(tier, "store.earlyAccess72h") ? 72 : 48;
   const freeShipping = eliteGetsFreeShipping(tier);
 
@@ -362,7 +374,9 @@ function CelebrationState({ tier, finalizing, activationToastKey }: { tier: Paid
   }
 
   function goDrops() {
-    try { window.sessionStorage.setItem("ilwir.drops.celebrate", "1"); } catch {}
+    try {
+      window.sessionStorage.setItem("ilwir.drops.celebrate", "1");
+    } catch {}
     nav({ to: "/store" });
   }
 
@@ -400,9 +414,7 @@ function CelebrationState({ tier, finalizing, activationToastKey }: { tier: Paid
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold">
                     <Sparkles className="h-4 w-4" />
                   </span>
-                  <span className="text-[13px] font-semibold text-pearl">
-                    {line}
-                  </span>
+                  <span className="text-[13px] font-semibold text-pearl">{line}</span>
                   <CheckCircle2 className="ml-auto h-4 w-4 text-emerald-300" />
                 </motion.li>
               ))}
@@ -437,13 +449,10 @@ function CelebrationState({ tier, finalizing, activationToastKey }: { tier: Paid
               See my {preset.cardName} Player Card
             </PremiumButton>
             {discountPct > 0 ? (
-              <PremiumButton
-                variant="ghost"
-                onClick={shopWithMemberPricing}
-                className="w-full"
-              >
+              <PremiumButton variant="ghost" onClick={shopWithMemberPricing} className="w-full">
                 <Tag className="h-4 w-4" />
-                Shop with member pricing ({discountPct}% off{freeShipping ? " + free shipping" : ""})
+                Shop with member pricing ({discountPct}% off{freeShipping ? " + free shipping" : ""}
+                )
               </PremiumButton>
             ) : null}
             <PremiumButton
@@ -500,9 +509,11 @@ function CelebrationState({ tier, finalizing, activationToastKey }: { tier: Paid
                 ? "Receipt emailed · saved in Billing"
                 : "Your receipt is saved in Billing"}
               {renewal ? (
-                autoRenew
-                  ? <> · Next renewal {renewal}</>
-                  : <> · Active until {renewal} · renew anytime</>
+                autoRenew ? (
+                  <> · Next renewal {renewal}</>
+                ) : (
+                  <> · Active until {renewal} · renew anytime</>
+                )
               ) : null}
             </div>
             {finalizing || !receiptEmailed ? (

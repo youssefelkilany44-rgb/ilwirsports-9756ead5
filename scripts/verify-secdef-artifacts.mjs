@@ -15,14 +15,7 @@
  *   npm run audit:verify-artifacts
  */
 import { execSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 
@@ -65,8 +58,12 @@ try {
 // Collect candidate files exactly like the workflow.
 const files = [];
 for (const name of readdirSync(OUT_DIR)) {
-  if (!(name.startsWith("secdef-") && name.endsWith(".txt")) &&
-      name !== "audit-REPORT.md" && name !== "audit-REPORT.head.txt") continue;
+  if (
+    !(name.startsWith("secdef-") && name.endsWith(".txt")) &&
+    name !== "audit-REPORT.md" &&
+    name !== "audit-REPORT.head.txt"
+  )
+    continue;
   const p = join(OUT_DIR, name);
   if (!statSync(p).isFile()) continue;
   files.push({ name, bytes: statSync(p).size, sha256: sha256File(p) });
@@ -74,8 +71,11 @@ for (const name of readdirSync(OUT_DIR)) {
 files.sort((a, b) => a.name.localeCompare(b.name));
 
 const commit = (() => {
-  try { return execSync("git rev-parse HEAD").toString().trim(); }
-  catch { return "local"; }
+  try {
+    return execSync("git rev-parse HEAD").toString().trim();
+  } catch {
+    return "local";
+  }
 })();
 
 const manifest = {

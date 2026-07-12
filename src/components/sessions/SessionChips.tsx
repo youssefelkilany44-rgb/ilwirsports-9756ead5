@@ -62,13 +62,7 @@ export type SessionChipInput = {
   is_live?: boolean | null;
   is_full?: boolean | null;
   is_completed?: boolean | null;
-  game_template?:
-    | "casual"
-    | "king_stay"
-    | "league"
-    | "mini_playoff"
-    | string
-    | null;
+  game_template?: "casual" | "king_stay" | "league" | "mini_playoff" | string | null;
   play_format?: string | null;
   min_skill?: "beginner" | "intermediate" | "advanced" | "pro" | string | null;
   gender?: "any" | "male" | "female" | string | null;
@@ -87,16 +81,7 @@ export type SessionChipInput = {
   sport_settings?: Record<string, string | string[] | boolean> | null;
 };
 
-type Tone =
-  | "emerald"
-  | "gold"
-  | "rose"
-  | "violet"
-  | "amber"
-  | "sky"
-  | "cyan"
-  | "neutral"
-  | "muted";
+type Tone = "emerald" | "gold" | "rose" | "violet" | "amber" | "sky" | "cyan" | "neutral" | "muted";
 
 type Group =
   | "sport"
@@ -193,7 +178,13 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
   // A host-locked session takes precedence over Open/Private so both list
   // and card surfaces reflect the true join-eligibility at a glance.
   if (input.joins_locked) {
-    push({ key: "access:locked", label: "Squad locked", group: "access", tone: "rose", icon: Lock });
+    push({
+      key: "access:locked",
+      label: "Squad locked",
+      group: "access",
+      tone: "rose",
+      icon: Lock,
+    });
   } else if (input.access === "private") {
     push({ key: "access:private", label: "Private", group: "access", tone: "gold", icon: Lock });
   } else {
@@ -206,8 +197,6 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
   } else if (input.venue_type === "outdoor") {
     push({ key: "venue:outdoor", label: "Outdoor", group: "access", tone: "sky", icon: CloudSun });
   }
-
-
 
   // 3. PAYMENT
   const cents = input.fee_cents ?? 0;
@@ -224,16 +213,34 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
     });
     // Payment mode chip — only when fee > 0 (Free already implies no payment)
     if (input.payment_mode === "online") {
-      push({ key: "pay:online", label: "Online Payment", group: "payment", tone: "gold", icon: CreditCard });
+      push({
+        key: "pay:online",
+        label: "Online Payment",
+        group: "payment",
+        tone: "gold",
+        icon: CreditCard,
+      });
     } else if (input.payment_mode === "venue") {
-      push({ key: "pay:venue", label: "Pay at Venue", group: "payment", tone: "gold", icon: Wallet });
+      push({
+        key: "pay:venue",
+        label: "Pay at Venue",
+        group: "payment",
+        tone: "gold",
+        icon: Wallet,
+      });
     }
   }
 
   // 4. STATUS — high-signal only
   const status = (input.status ?? "").toLowerCase();
   if (input.is_completed || status === "completed") {
-    push({ key: "stat:completed", label: "Completed", group: "status", tone: "muted", icon: Check });
+    push({
+      key: "stat:completed",
+      label: "Completed",
+      group: "status",
+      tone: "muted",
+      icon: Check,
+    });
   } else if (status === "cancelled") {
     push({ key: "stat:cancelled", label: "Cancelled", group: "status", tone: "rose" });
   } else if (input.is_live) {
@@ -244,7 +251,12 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
 
   // 5. MATCH FORMAT
   if (input.play_format) {
-    push({ key: `fmt:${input.play_format}`, label: input.play_format, group: "format", tone: "sky" });
+    push({
+      key: `fmt:${input.play_format}`,
+      label: input.play_format,
+      group: "format",
+      tone: "sky",
+    });
   }
   if (input.game_template && TEMPLATE_LABEL[input.game_template]) {
     push({
@@ -275,16 +287,38 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
   }
 
   // 8. EXTRAS
-  if (input.include_host) push({ key: "x:host", label: "Host Playing", group: "extras", tone: "emerald", icon: Crown });
-  if (input.verified_only) push({ key: "x:verified", label: "Verified Players", group: "extras", tone: "emerald", icon: Shield });
-  if (input.photographer) push({ key: "x:photo", label: "Photographer", group: "extras", tone: "amber", icon: Camera });
-  if (input.videographer) push({ key: "x:video", label: "Videographer", group: "extras", tone: "amber", icon: Video });
-  if (input.mvp_enabled) push({ key: "x:mvp", label: "MVP Vote", group: "extras", tone: "gold", icon: Trophy });
-  if (input.xp_enabled) push({ key: "x:xp", label: "XP", group: "extras", tone: "emerald", icon: Zap });
-  if (input.barakah_mode) push({ key: "x:barakah", label: "Barakah Mode", group: "extras", tone: "gold", icon: Sparkles });
-  if (input.ai_moderated) push({ key: "x:ai", label: "AI Moderated", group: "extras", tone: "violet", icon: Sparkles });
-  if (input.prayer_break) push({ key: "x:prayer", label: "Prayer Break", group: "extras", tone: "gold", icon: Moon });
-  if (input.recurrence_rule) push({ key: "x:weekly", label: "Weekly", group: "extras", tone: "muted", icon: Repeat });
+  if (input.include_host)
+    push({ key: "x:host", label: "Host Playing", group: "extras", tone: "emerald", icon: Crown });
+  if (input.verified_only)
+    push({
+      key: "x:verified",
+      label: "Verified Players",
+      group: "extras",
+      tone: "emerald",
+      icon: Shield,
+    });
+  if (input.photographer)
+    push({ key: "x:photo", label: "Photographer", group: "extras", tone: "amber", icon: Camera });
+  if (input.videographer)
+    push({ key: "x:video", label: "Videographer", group: "extras", tone: "amber", icon: Video });
+  if (input.mvp_enabled)
+    push({ key: "x:mvp", label: "MVP Vote", group: "extras", tone: "gold", icon: Trophy });
+  if (input.xp_enabled)
+    push({ key: "x:xp", label: "XP", group: "extras", tone: "emerald", icon: Zap });
+  if (input.barakah_mode)
+    push({
+      key: "x:barakah",
+      label: "Barakah Mode",
+      group: "extras",
+      tone: "gold",
+      icon: Sparkles,
+    });
+  if (input.ai_moderated)
+    push({ key: "x:ai", label: "AI Moderated", group: "extras", tone: "violet", icon: Sparkles });
+  if (input.prayer_break)
+    push({ key: "x:prayer", label: "Prayer Break", group: "extras", tone: "gold", icon: Moon });
+  if (input.recurrence_rule)
+    push({ key: "x:weekly", label: "Weekly", group: "extras", tone: "muted", icon: Repeat });
 
   // 8b. SPORT-SPECIFIC SETTINGS — resolve labels from the per-sport schema
   // so every chip the host picked while creating shows up here too.
@@ -300,14 +334,32 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
       const optLabel = (v: string) =>
         g.options?.find((o) => o.v === v)?.l ?? cap(v.replace(/_/g, " "));
       if (g.kind === "toggle" && raw === true) {
-        push({ key: `ss:${g.id}`, label: g.label, group: "setting", tone: "violet", icon: Settings2 });
+        push({
+          key: `ss:${g.id}`,
+          label: g.label,
+          group: "setting",
+          tone: "violet",
+          icon: Settings2,
+        });
       } else if (g.kind === "multi" && Array.isArray(raw)) {
         for (const v of raw as string[]) {
           if (!v) continue;
-          push({ key: `ss:${g.id}:${v}`, label: optLabel(v), group: "setting", tone: "violet", icon: Settings2 });
+          push({
+            key: `ss:${g.id}:${v}`,
+            label: optLabel(v),
+            group: "setting",
+            tone: "violet",
+            icon: Settings2,
+          });
         }
       } else if (g.kind === "single" && typeof raw === "string") {
-        push({ key: `ss:${g.id}:${raw}`, label: optLabel(raw), group: "setting", tone: "violet", icon: Settings2 });
+        push({
+          key: `ss:${g.id}:${raw}`,
+          label: optLabel(raw),
+          group: "setting",
+          tone: "violet",
+          icon: Settings2,
+        });
       }
     }
     // Catch-all: any extra keys not in the schema — still surface them.
@@ -315,8 +367,17 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
       if (seenIds.has(k) || v == null || v === "" || v === false) continue;
       const values = Array.isArray(v) ? v : [v];
       for (const val of values) {
-        const label = typeof val === "boolean" ? cap(k.replace(/_/g, " ")) : cap(String(val).replace(/_/g, " "));
-        push({ key: `ss:${k}:${String(val)}`, label, group: "setting", tone: "violet", icon: Settings2 });
+        const label =
+          typeof val === "boolean"
+            ? cap(k.replace(/_/g, " "))
+            : cap(String(val).replace(/_/g, " "));
+        push({
+          key: `ss:${k}:${String(val)}`,
+          label,
+          group: "setting",
+          tone: "violet",
+          icon: Settings2,
+        });
       }
     }
   }
@@ -336,18 +397,14 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
 const TONE_CLS: Record<Tone, string> = {
   emerald:
     "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow shadow-[inset_0_0_0_1px_color-mix(in_oklab,oklch(0.82_0.17_156)_22%,transparent)]",
-  gold:
-    "border-[color:var(--gold)]/40 bg-[color:var(--gold)]/12 text-[color:var(--gold)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--gold)_25%,transparent)]",
-  rose:
-    "border-rose-400/40 bg-rose-400/10 text-rose-300 shadow-[inset_0_0_0_1px_color-mix(in_oklab,oklch(0.7_0.18_18)_24%,transparent)]",
+  gold: "border-[color:var(--gold)]/40 bg-[color:var(--gold)]/12 text-[color:var(--gold)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--gold)_25%,transparent)]",
+  rose: "border-rose-400/40 bg-rose-400/10 text-rose-300 shadow-[inset_0_0_0_1px_color-mix(in_oklab,oklch(0.7_0.18_18)_24%,transparent)]",
   violet:
     "border-violet-400/40 bg-violet-400/10 text-violet-300 shadow-[inset_0_0_0_1px_color-mix(in_oklab,oklch(0.65_0.2_295)_24%,transparent)]",
   amber:
     "border-amber-300/40 bg-amber-300/10 text-amber-200 shadow-[inset_0_0_0_1px_color-mix(in_oklab,oklch(0.78_0.16_70)_24%,transparent)]",
-  sky:
-    "border-sky-400/40 bg-sky-400/10 text-sky-300 shadow-[inset_0_0_0_1px_color-mix(in_oklab,oklch(0.72_0.13_230)_24%,transparent)]",
-  cyan:
-    "border-cyan-400/40 bg-cyan-400/10 text-cyan-300 shadow-[inset_0_0_0_1px_color-mix(in_oklab,oklch(0.72_0.13_200)_24%,transparent)]",
+  sky: "border-sky-400/40 bg-sky-400/10 text-sky-300 shadow-[inset_0_0_0_1px_color-mix(in_oklab,oklch(0.72_0.13_230)_24%,transparent)]",
+  cyan: "border-cyan-400/40 bg-cyan-400/10 text-cyan-300 shadow-[inset_0_0_0_1px_color-mix(in_oklab,oklch(0.72_0.13_200)_24%,transparent)]",
   neutral: "border-border bg-[var(--surface-glass)] text-pearl/85",
   muted: "border-border bg-[var(--surface-glass)] text-mist",
 };
@@ -388,8 +445,7 @@ function ChipList({
   overflowChips?: Chip[];
 }) {
   const reduce = useReducedMotion();
-  const pad =
-    density === "compact" ? "px-1.5 py-0.5 text-[9px]" : "px-2 py-0.5 text-[10px]";
+  const pad = density === "compact" ? "px-1.5 py-0.5 text-[9px]" : "px-2 py-0.5 text-[10px]";
   const gap = density === "compact" ? "gap-1" : "gap-1.5";
   const iconSize = density === "compact" ? "h-2 w-2" : "h-2.5 w-2.5";
 
@@ -544,7 +600,16 @@ export function SessionChipsGrouped({
     return m;
   }, [chips]);
 
-  const order: Group[] = ["access", "payment", "format", "skill", "gender", "extras", "setting", "tag"];
+  const order: Group[] = [
+    "access",
+    "payment",
+    "format",
+    "skill",
+    "gender",
+    "extras",
+    "setting",
+    "tag",
+  ];
 
   return (
     <div className={cn("space-y-3", className)} data-testid="session-chips-grouped">

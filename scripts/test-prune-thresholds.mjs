@@ -86,7 +86,9 @@ if (!retentionOk) failures.push(`retention_days=${RETENTION_DAYS} must be a posi
 const w1 = Math.max(...rows.map((r) => r.type.length), 9);
 const pad = (s, n) => s + " ".repeat(Math.max(0, n - s.length));
 console.log("");
-console.log(`Prune smoke summary  (video>${VIDEO_SIZE}, mtime>${AGE_DAYS}d, retention=${RETENTION_DAYS}d)`);
+console.log(
+  `Prune smoke summary  (video>${VIDEO_SIZE}, mtime>${AGE_DAYS}d, retention=${RETENTION_DAYS}d)`,
+);
 console.log(`  ${pad("artifact", w1)} | expected | actual   | status`);
 console.log(`  ${"-".repeat(w1)} | -------- | -------- | ------`);
 for (const row of rows) {
@@ -94,7 +96,9 @@ for (const row of rows) {
     `  ${pad(row.type, w1)} | ${pad(row.expected, 8)} | ${pad(row.actual, 8)} | ${row.ok ? "✓" : "✗"}`,
   );
 }
-console.log(`  ${pad("retention_days", w1)} | 1..90    | ${pad(String(r), 8)} | ${retentionOk ? "✓" : "✗"}`);
+console.log(
+  `  ${pad("retention_days", w1)} | 1..90    | ${pad(String(r), 8)} | ${retentionOk ? "✓" : "✗"}`,
+);
 
 // --- GitHub Actions step summary (markdown) -------------------------------
 if (process.env.GITHUB_STEP_SUMMARY) {
@@ -124,4 +128,3 @@ if (failures.length) {
 }
 const surv = statSync(join(ROOT, "auth-boot-failure-1", "small.webm")).size;
 console.log(`\n✓ prune-thresholds smoke OK (kept small video = ${surv}B)`);
-

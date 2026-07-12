@@ -14,10 +14,7 @@ import { toast } from "sonner";
 import { MessageCircle, Send, AlertTriangle, RotateCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
-import {
-  listPaymentMessages,
-  sendPaymentMessage,
-} from "@/lib/payments-flow.functions";
+import { listPaymentMessages, sendPaymentMessage } from "@/lib/payments-flow.functions";
 import { showServerFnErrorToast } from "@/lib/serverfn-error-toast";
 import { track } from "@/lib/analytics";
 
@@ -67,32 +64,26 @@ export function ParticipantPaymentThread({
   const queryKey = ["payment-thread", sessionId, participantId] as const;
   const { data: msgs } = useQuery({
     queryKey,
-    queryFn: () =>
-      list({ data: { session_id: sessionId, participant_id: participantId } }),
+    queryFn: () => list({ data: { session_id: sessionId, participant_id: participantId } }),
     staleTime: 10_000,
   });
 
   useEffect(() => {
-    const cleanup = createSafeChannel(
-      `payment-thread:${sessionId}:${participantId}`,
-      (ch) =>
-        ch.on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "payment_messages",
-            filter: `participant_id=eq.${participantId}`,
-          },
-          (p: any) => {
-            if (
-              p?.new?.session_id === sessionId ||
-              p?.old?.session_id === sessionId
-            ) {
-              qc.invalidateQueries({ queryKey });
-            }
-          },
-        ),
+    const cleanup = createSafeChannel(`payment-thread:${sessionId}:${participantId}`, (ch) =>
+      ch.on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "payment_messages",
+          filter: `participant_id=eq.${participantId}`,
+        },
+        (p: any) => {
+          if (p?.new?.session_id === sessionId || p?.old?.session_id === sessionId) {
+            qc.invalidateQueries({ queryKey });
+          }
+        },
+      ),
     );
     return () => cleanup();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -120,9 +111,7 @@ export function ParticipantPaymentThread({
 
   const unread = useMemo(
     () =>
-      serverMessages.filter(
-        (m) => m.sender_id !== participantId && m.created_at > lastSeen,
-      ).length,
+      serverMessages.filter((m) => m.sender_id !== participantId && m.created_at > lastSeen).length,
     [serverMessages, participantId, lastSeen],
   );
 
@@ -175,15 +164,10 @@ export function ParticipantPaymentThread({
       if (attempt > 1) toast.success("Reply sent");
     } catch (e: any) {
       const msg = e?.message ?? "Couldn't send reply";
-      setOptimistic((p) =>
-        p.map((m) => (m.id === draftId ? { ...m, _failed: true } : m)),
-      );
+      setOptimistic((p) => p.map((m) => (m.id === draftId ? { ...m, _failed: true } : m)));
       setFailed((p) => {
         const others = p.filter((d) => d.id !== draftId);
-        return [
-          ...others,
-          { id: draftId, body: value, attempts: attempt, lastError: msg },
-        ];
+        return [...others, { id: draftId, body: value, attempts: attempt, lastError: msg }];
       });
       showServerFnErrorToast({
         title: attempt > 1 ? "Retry failed" : "Reply not sent",
@@ -224,9 +208,7 @@ export function ParticipantPaymentThread({
   }
 
   function retryDraft(draft: FailedDraft) {
-    setOptimistic((p) =>
-      p.map((m) => (m.id === draft.id ? { ...m, _failed: false } : m)),
-    );
+    setOptimistic((p) => p.map((m) => (m.id === draft.id ? { ...m, _failed: false } : m)));
     track("payment_reply_retry", {
       session_id: sessionId,
       participant_id: participantId,
@@ -239,7 +221,6 @@ export function ParticipantPaymentThread({
     setFailed((p) => p.filter((d) => d.id !== draft.id));
     setOptimistic((p) => p.filter((m) => m.id !== draft.id));
   }
-
 
   return (
     <section
@@ -300,7 +281,8 @@ export function ParticipantPaymentThread({
                 {mine ? (m._optimistic ? "Sending…" : "You") : "Host"} ·{" "}
                 {new Date(m.created_at).toLocaleTimeString([], {
                   hour: "2-digit",
-                  minute: "2-digit", hour12: true,
+                  minute: "2-digit",
+                  hour12: true,
                 })}
               </p>
             </div>
@@ -309,11 +291,7 @@ export function ParticipantPaymentThread({
       </div>
 
       {failed.length > 0 && (
-        <ul
-          role="list"
-          aria-label="Replies that failed to send"
-          className="mt-3 space-y-2"
-        >
+        <ul role="list" aria-label="Replies that failed to send" className="mt-3 space-y-2">
           {failed.map((d) => (
             <li
               key={d.id}
@@ -329,9 +307,7 @@ export function ParticipantPaymentThread({
                     Reply not sent · attempt {d.attempts}
                   </p>
                   <p className="mt-1 truncate">{d.body}</p>
-                  <p className="mt-1 text-[11px] text-red-200/80">
-                    {d.lastError}
-                  </p>
+                  <p className="mt-1 text-[11px] text-red-200/80">{d.lastError}</p>
                 </div>
               </div>
               <div className="mt-2 flex items-center gap-2">
@@ -386,9 +362,7 @@ export function ParticipantPaymentThread({
         </button>
       </form>
       {!hostId && (
-        <p className="mt-2 text-[10px] uppercase tracking-[0.22em] text-mist">
-          Host unavailable
-        </p>
+        <p className="mt-2 text-[10px] uppercase tracking-[0.22em] text-mist">Host unavailable</p>
       )}
     </section>
   );

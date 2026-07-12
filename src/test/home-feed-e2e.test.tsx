@@ -38,13 +38,7 @@ function CrashingConsumer({ raw }: { raw: any }) {
   return <div>{raw.stats.sessions}</div>;
 }
 
-function FeedHarness({
-  raw,
-  Child,
-}: {
-  raw: unknown;
-  Child: React.ComponentType<{ raw: any }>;
-}) {
+function FeedHarness({ raw, Child }: { raw: unknown; Child: React.ComponentType<{ raw: any }> }) {
   return (
     <ReportingErrorBoundary
       source="home-feed"
@@ -76,25 +70,20 @@ describe("home feed malformed payload e2e", () => {
     ["bad stats shape", { stats: { sessions: "five", mvps: NaN } }],
   ];
 
-  it.each(malformedCases)(
-    "renders normalized feed without crashing for %s",
-    (_label, raw) => {
-      render(<FeedHarness raw={raw} Child={FeedConsumer} />);
-      // No fallback should appear — the normalize layer absorbs everything.
-      expect(screen.queryByTestId("fallback")).toBeNull();
-      expect(screen.getByTestId("sessions-count")).toBeTruthy();
-      expect(screen.getByTestId("stats-sessions").textContent).toBe("0");
-    },
-  );
+  it.each(malformedCases)("renders normalized feed without crashing for %s", (_label, raw) => {
+    render(<FeedHarness raw={raw} Child={FeedConsumer} />);
+    // No fallback should appear — the normalize layer absorbs everything.
+    expect(screen.queryByTestId("fallback")).toBeNull();
+    expect(screen.getByTestId("sessions-count")).toBeTruthy();
+    expect(screen.getByTestId("stats-sessions").textContent).toBe("0");
+  });
 
   it("error boundary catches a crash and renders the fallback UI", () => {
     render(<FeedHarness raw={undefined} Child={CrashingConsumer} />);
     const fallback = screen.getByTestId("fallback");
     expect(fallback).toBeTruthy();
     expect(fallback.textContent).toContain("We hit a snag loading your feed");
-    expect(screen.getByTestId("fallback-message").textContent).toMatch(
-      /Cannot read|undefined/i,
-    );
+    expect(screen.getByTestId("fallback-message").textContent).toMatch(/Cannot read|undefined/i);
   });
 
   it("boundary reset clears the fallback when child stops throwing", () => {
@@ -103,7 +92,13 @@ describe("home feed malformed payload e2e", () => {
       const [, setN] = React.useState(0);
       return (
         <>
-          <button data-testid="fix-data" onClick={() => { raw = { stats: { sessions: 3 } }; setN((n) => n + 1); }}>
+          <button
+            data-testid="fix-data"
+            onClick={() => {
+              raw = { stats: { sessions: 3 } };
+              setN((n) => n + 1);
+            }}
+          >
             fix
           </button>
           <FeedHarness raw={raw} Child={CrashingConsumer} />

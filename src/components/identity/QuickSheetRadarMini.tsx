@@ -43,7 +43,14 @@ export function QuickSheetRadarMini({ userId, isSelf }: Props) {
   // stat keys — keeps the radar slot present on every preview while
   // respecting `xp_events` owner-only RLS.
   if (!enabled) {
-    const KEYS: Array<"ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM"> = ["ATT","PAC","STA","ENG","DIS","IMM"];
+    const KEYS: Array<"ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM"> = [
+      "ATT",
+      "PAC",
+      "STA",
+      "ENG",
+      "DIS",
+      "IMM",
+    ];
     return (
       <div className="mt-4 rounded-2xl border border-gold/20 bg-background/40 px-3 py-3 backdrop-blur-md">
         <p className="font-display text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
@@ -51,13 +58,20 @@ export function QuickSheetRadarMini({ userId, isSelf }: Props) {
         </p>
         <div className="mt-2 grid grid-cols-6 gap-1.5">
           {KEYS.map((k) => (
-            <div key={k} className="rounded-lg border border-border bg-card/40 px-1 py-1.5 text-center">
+            <div
+              key={k}
+              className="rounded-lg border border-border bg-card/40 px-1 py-1.5 text-center"
+            >
               <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-mist">{k}</p>
-              <p className="mt-0.5 font-display text-sm font-black leading-none text-pearl/60">··</p>
+              <p className="mt-0.5 font-display text-sm font-black leading-none text-pearl/60">
+                ··
+              </p>
             </div>
           ))}
         </div>
-        <p className="mt-2 text-center text-[10px] text-mist">Private — only visible to this player.</p>
+        <p className="mt-2 text-center text-[10px] text-mist">
+          Private — only visible to this player.
+        </p>
       </div>
     );
   }
@@ -87,17 +101,29 @@ export function QuickSheetRadarMini({ userId, isSelf }: Props) {
               {(() => {
                 const ovr = data.ovr;
                 const tier = data.tier;
-                const toneText = tier.tone === "gold" ? "text-gold" : tier.tone === "emerald" ? "text-emerald-glow" : "text-mist";
+                const toneText =
+                  tier.tone === "gold"
+                    ? "text-gold"
+                    : tier.tone === "emerald"
+                      ? "text-emerald-glow"
+                      : "text-mist";
                 return (
                   <div className="flex flex-col items-center">
-                    <p className="font-mono text-[9px] uppercase tracking-[0.28em] text-mist">OVR</p>
+                    <p className="font-mono text-[9px] uppercase tracking-[0.28em] text-mist">
+                      OVR
+                    </p>
                     <p
                       className="font-display text-[40px] font-black leading-none text-gold"
                       style={{ textShadow: "0 0 20px oklch(0.78 0.17 156 / 0.55)" }}
                     >
                       {ovr}
                     </p>
-                    <span className={cn("mt-0.5 font-display text-[9px] font-bold uppercase tracking-[0.22em]", toneText)}>
+                    <span
+                      className={cn(
+                        "mt-0.5 font-display text-[9px] font-bold uppercase tracking-[0.22em]",
+                        toneText,
+                      )}
+                    >
                       {tier.label}
                     </span>
                   </div>
@@ -109,7 +135,12 @@ export function QuickSheetRadarMini({ userId, isSelf }: Props) {
           <div className="mt-2 grid grid-cols-3 gap-1.5">
             {data.stats.map((s) => {
               const tone = statTone(s.value);
-              const toneText = tone === "gold" ? "text-gold" : tone === "emerald" ? "text-emerald-glow" : "text-pearl";
+              const toneText =
+                tone === "gold"
+                  ? "text-gold"
+                  : tone === "emerald"
+                    ? "text-emerald-glow"
+                    : "text-pearl";
               return (
                 <button
                   key={s.key}
@@ -140,7 +171,10 @@ export function QuickSheetRadarMini({ userId, isSelf }: Props) {
                 onCollapse={() => setActive(null)}
               />
             ) : (
-              <p id="quick-sheet-inline-stat-explainer" className="flex items-center justify-center gap-1 text-[10px] text-mist">
+              <p
+                id="quick-sheet-inline-stat-explainer"
+                className="flex items-center justify-center gap-1 text-[10px] text-mist"
+              >
                 <TrendingUp className="h-3 w-3" />
                 Tap a stat to see how it grows
               </p>

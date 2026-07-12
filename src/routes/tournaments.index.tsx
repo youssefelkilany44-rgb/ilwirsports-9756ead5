@@ -8,7 +8,11 @@ import { Shimmer } from "@/components/ui/Shimmer";
 
 export const Route = createFileRoute("/tournaments/")({
   head: () => ({ meta: [{ title: "Tournaments — ILWIR" }] }),
-  component: () => (<FeatureGate feature="tournaments"><TournamentsIndex /></FeatureGate>),
+  component: () => (
+    <FeatureGate feature="tournaments">
+      <TournamentsIndex />
+    </FeatureGate>
+  ),
 });
 
 function TournamentsIndex() {
@@ -45,7 +49,10 @@ function TournamentsIndex() {
         {isLoading && (
           <>
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="relative overflow-hidden rounded-2xl border border-border bg-card/40 p-4 h-[78px]">
+              <div
+                key={i}
+                className="relative overflow-hidden rounded-2xl border border-border bg-card/40 p-4 h-[78px]"
+              >
                 <Shimmer delay={i * 0.08} />
               </div>
             ))}

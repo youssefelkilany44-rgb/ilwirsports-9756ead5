@@ -82,7 +82,8 @@ function Inner({ orderId }: { orderId: string }) {
                 events.map((e) => (
                   <div key={e.id} className="border-b border-gold/10 py-1 last:border-0">
                     <div className="text-gold/80">
-                      {e.event_type ?? e.type ?? "event"} · {new Date(e.created_at).toLocaleString()}
+                      {e.event_type ?? e.type ?? "event"} ·{" "}
+                      {new Date(e.created_at).toLocaleString()}
                     </div>
                   </div>
                 ))

@@ -20,15 +20,22 @@ import { validateGroundedDraft } from "@/lib/article-validator";
 
 async function assertAdmin(userId: string) {
   const { data, error } = await supabaseAdmin
-    .from("user_roles").select("role").eq("user_id", userId);
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId);
   if (error) throw new Error(error.message);
-  if (!(data ?? []).some((r: any) => r.role === "admin"))
-    throw new Error("Admin access required");
+  if (!(data ?? []).some((r: any) => r.role === "admin")) throw new Error("Admin access required");
 }
 
 const PRIORITY_SPORTS = [
-  "football", "futsal", "badminton", "basketball",
-  "running", "cycling", "volleyball", "hiking",
+  "football",
+  "futsal",
+  "badminton",
+  "basketball",
+  "running",
+  "cycling",
+  "volleyball",
+  "hiking",
 ];
 
 const Input = z.object({
@@ -73,12 +80,15 @@ export const batchGenerateArticleClusters = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin((context as any).userId);
 
-    const slugs = (data.sport_slugs?.length ? data.sport_slugs : PRIORITY_SPORTS)
-      .map((s) => s.toLowerCase());
+    const slugs = (data.sport_slugs?.length ? data.sport_slugs : PRIORITY_SPORTS).map((s) =>
+      s.toLowerCase(),
+    );
 
     // 1. Resolve sport ids
     const { data: sports, error: sErr } = await supabaseAdmin
-      .from("sports").select("id, slug, name").in("slug", slugs);
+      .from("sports")
+      .select("id, slug, name")
+      .in("slug", slugs);
     if (sErr) throw new Error(sErr.message);
 
     const rows: Row[] = [];
@@ -86,7 +96,15 @@ export const batchGenerateArticleClusters = createServerFn({ method: "POST" })
     for (const sport of sports ?? []) {
       const sportDef = SPORTS.find((s) => s.slug === sport.slug);
       if (!sportDef) {
-        rows.push({ sport: sport.slug, city: null, country_code: null, sessions: 0, clubs: 0, status: "skipped", reason: "unknown_sport" });
+        rows.push({
+          sport: sport.slug,
+          city: null,
+          country_code: null,
+          sessions: 0,
+          clubs: 0,
+          status: "skipped",
+          reason: "unknown_sport",
+        });
         continue;
       }
 
@@ -110,9 +128,13 @@ export const batchGenerateArticleClusters = createServerFn({ method: "POST" })
       // Sport with zero grounded cities → record one summary skip row
       if (byCity.size === 0) {
         rows.push({
-          sport: sport.slug, city: null, country_code: null,
-          sessions: (sessRows ?? []).length, clubs: (clubRows ?? []).length,
-          status: "skipped", reason: "below_threshold",
+          sport: sport.slug,
+          city: null,
+          country_code: null,
+          sessions: (sessRows ?? []).length,
+          clubs: (clubRows ?? []).length,
+          status: "skipped",
+          reason: "below_threshold",
           error: "No sessions or clubs carry a city value — cannot ground sport+city articles",
         });
         continue;
@@ -123,17 +145,31 @@ export const batchGenerateArticleClusters = createServerFn({ method: "POST" })
       // Blocks country-only / empty / synthetic paths.
       const qualified = [...byCity.entries()]
         .filter(([city, v]) => Boolean(city) && v.sessions >= 1 && v.clubs >= 1)
-        .sort((a, b) => (b[1].sessions + b[1].clubs) - (a[1].sessions + a[1].clubs));
+        .sort((a, b) => b[1].sessions + b[1].clubs - (a[1].sessions + a[1].clubs));
 
       for (const [city, counts] of qualified) {
         if (generated >= data.max_per_sport) break;
         const cc = inferCountryCode(city);
         if (!cc) {
-          rows.push({ sport: sport.slug, city, country_code: null, ...counts, status: "skipped", reason: "unknown_country" });
+          rows.push({
+            sport: sport.slug,
+            city,
+            country_code: null,
+            ...counts,
+            status: "skipped",
+            reason: "unknown_country",
+          });
           continue;
         }
         if (data.dry_run) {
-          rows.push({ sport: sport.slug, city, country_code: cc, ...counts, status: "generated", article_slug: "(dry_run)" });
+          rows.push({
+            sport: sport.slug,
+            city,
+            country_code: cc,
+            ...counts,
+            status: "generated",
+            article_slug: "(dry_run)",
+          });
           generated += 1;
           continue;
         }
@@ -166,8 +202,12 @@ export const batchGenerateArticleClusters = createServerFn({ method: "POST" })
           });
           if (!verdict.ok) {
             rows.push({
-              sport: sport.slug, city, country_code: cc, ...counts,
-              status: "skipped", reason: "validator_failed",
+              sport: sport.slug,
+              city,
+              country_code: cc,
+              ...counts,
+              status: "skipped",
+              reason: "validator_failed",
               error: verdict.errors.join(","),
             });
             continue;
@@ -188,13 +228,36 @@ export const batchGenerateArticleClusters = createServerFn({ method: "POST" })
             status: "draft",
           });
           if (insErr) {
-            rows.push({ sport: sport.slug, city, country_code: cc, ...counts, status: "skipped", reason: "insert_error", error: insErr.message });
+            rows.push({
+              sport: sport.slug,
+              city,
+              country_code: cc,
+              ...counts,
+              status: "skipped",
+              reason: "insert_error",
+              error: insErr.message,
+            });
             continue;
           }
-          rows.push({ sport: sport.slug, city, country_code: cc, ...counts, status: "generated", article_slug: draft.slug });
+          rows.push({
+            sport: sport.slug,
+            city,
+            country_code: cc,
+            ...counts,
+            status: "generated",
+            article_slug: draft.slug,
+          });
           generated += 1;
         } catch (e: any) {
-          rows.push({ sport: sport.slug, city, country_code: cc, ...counts, status: "skipped", reason: "ai_error", error: String(e?.message ?? e) });
+          rows.push({
+            sport: sport.slug,
+            city,
+            country_code: cc,
+            ...counts,
+            status: "skipped",
+            reason: "ai_error",
+            error: String(e?.message ?? e),
+          });
         }
       }
 
@@ -202,16 +265,22 @@ export const batchGenerateArticleClusters = createServerFn({ method: "POST" })
       for (const [city, counts] of byCity.entries()) {
         if (counts.sessions >= 1 && counts.clubs >= 1) continue;
         rows.push({
-          sport: sport.slug, city, country_code: inferCountryCode(city),
-          ...counts, status: "skipped", reason: "below_threshold",
+          sport: sport.slug,
+          city,
+          country_code: inferCountryCode(city),
+          ...counts,
+          status: "skipped",
+          reason: "below_threshold",
         });
       }
     }
 
     const generated = rows.filter((r) => r.status === "generated").length;
     const skipped = rows.filter((r) => r.status === "skipped").length;
-    const sportsCovered = new Set(rows.filter((r) => r.status === "generated").map((r) => r.sport)).size;
-    const citiesCovered = new Set(rows.filter((r) => r.status === "generated").map((r) => r.city)).size;
+    const sportsCovered = new Set(rows.filter((r) => r.status === "generated").map((r) => r.sport))
+      .size;
+    const citiesCovered = new Set(rows.filter((r) => r.status === "generated").map((r) => r.city))
+      .size;
 
     return {
       summary: {

@@ -19,7 +19,10 @@ export type MotivationSession = {
  */
 export function useSessionMotivations(sessions: MotivationSession[]) {
   const fn = useServerFn(generateSessionMotivations);
-  const ids = sessions.map((s) => s.id).sort().join("|");
+  const ids = sessions
+    .map((s) => s.id)
+    .sort()
+    .join("|");
   return useQuery({
     queryKey: ["session-motivations", ids],
     enabled: sessions.length > 0,
@@ -33,7 +36,9 @@ export function useSessionMotivations(sessions: MotivationSession[]) {
         return res ?? { labels: {} as Record<string, string> };
       } catch (e) {
         // Never let auth/middleware Response throws bubble — labels are pure cosmetic.
-        try { console.warn("[motivations] falling back:", e); } catch {}
+        try {
+          console.warn("[motivations] falling back:", e);
+        } catch {}
         return { labels: {} as Record<string, string> };
       }
     },

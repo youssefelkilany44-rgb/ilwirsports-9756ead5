@@ -40,7 +40,7 @@ export async function logXpAwardFailure(err: unknown, ctx: XpFailureContext) {
     code: (err as any)?.code ?? null,
     hint: (err as any)?.hint ?? null,
   };
-  // eslint-disable-next-line no-console
+
   console.error("[xp]", safeStringify(line));
 
   const dsn = process.env.SENTRY_DSN;

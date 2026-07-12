@@ -52,9 +52,7 @@ export function TopReferrersRail({
               onClick={() => setMode(m)}
               className={cn(
                 "rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition",
-                mode === m
-                  ? "bg-gold/20 text-gold"
-                  : "text-foreground/60 hover:text-foreground",
+                mode === m ? "bg-gold/20 text-gold" : "text-foreground/60 hover:text-foreground",
               )}
             >
               {m === "month" ? "This Month" : "All-time"}
@@ -66,10 +64,7 @@ export function TopReferrersRail({
       {q.isLoading ? (
         <ul className="space-y-1.5">
           {Array.from({ length: 5 }).map((_, i) => (
-            <li
-              key={i}
-              className="h-12 rounded-xl border border-white/5 bg-white/[0.02]"
-            />
+            <li key={i} className="h-12 rounded-xl border border-white/5 bg-white/[0.02]" />
           ))}
         </ul>
       ) : entries.length === 0 ? (
@@ -78,42 +73,51 @@ export function TopReferrersRail({
         </div>
       ) : (
         <ul className="space-y-1.5">
-          {entries.map((e: { userId: string; username: string; displayName: string; avatarUrl: string | null; referrals: number; rank: number }) => (
-            <li key={e.userId}>
-              <Link
-                to="/u/$handle"
-                params={{ handle: e.username }}
-                className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 transition hover:bg-white/[0.06] active:scale-[0.99]"
-              >
-                <div className="w-6 text-center font-display text-[12px] font-bold text-gold/80">
-                  {e.rank}
-                </div>
-                {e.avatarUrl ? (
-                  <img
-                    src={e.avatarUrl}
-                    alt=""
-                    className="h-8 w-8 rounded-full object-cover ring-1 ring-white/10"
-                  />
-                ) : (
-                  <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-core/20 text-[11px] font-bold text-emerald-glow">
-                    {(e.displayName?.[0] ?? "?").toUpperCase()}
+          {entries.map(
+            (e: {
+              userId: string;
+              username: string;
+              displayName: string;
+              avatarUrl: string | null;
+              referrals: number;
+              rank: number;
+            }) => (
+              <li key={e.userId}>
+                <Link
+                  to="/u/$handle"
+                  params={{ handle: e.username }}
+                  className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 transition hover:bg-white/[0.06] active:scale-[0.99]"
+                >
+                  <div className="w-6 text-center font-display text-[12px] font-bold text-gold/80">
+                    {e.rank}
                   </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-semibold text-foreground">
-                    {e.displayName}
-                  </p>
-                  <p className="truncate font-mono text-[10px] uppercase tracking-[0.16em] text-mist">
-                    @{e.username}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-bold text-gold">
-                  <Sparkles className="h-3 w-3" />
-                  {e.referrals}
-                </div>
-              </Link>
-            </li>
-          ))}
+                  {e.avatarUrl ? (
+                    <img
+                      src={e.avatarUrl}
+                      alt=""
+                      className="h-8 w-8 rounded-full object-cover ring-1 ring-white/10"
+                    />
+                  ) : (
+                    <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-core/20 text-[11px] font-bold text-emerald-glow">
+                      {(e.displayName?.[0] ?? "?").toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-semibold text-foreground">
+                      {e.displayName}
+                    </p>
+                    <p className="truncate font-mono text-[10px] uppercase tracking-[0.16em] text-mist">
+                      @{e.username}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-bold text-gold">
+                    <Sparkles className="h-3 w-3" />
+                    {e.referrals}
+                  </div>
+                </Link>
+              </li>
+            ),
+          )}
         </ul>
       )}
     </section>

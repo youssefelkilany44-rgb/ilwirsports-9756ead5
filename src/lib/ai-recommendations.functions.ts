@@ -62,11 +62,7 @@ export const getAiRecommendations = createServerFn({ method: "POST" })
 
     // Pull recent user signals (last 20 joined + viewed) for personalization.
     const [profileRes, joinedRes, viewedRes, prefsRes] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("display_name,city,country")
-        .eq("id", userId)
-        .maybeSingle(),
+      supabase.from("profiles").select("display_name,city,country").eq("id", userId).maybeSingle(),
       supabase
         .from("session_participants")
         .select("sessions(title,start_at,sports(name))")
@@ -119,52 +115,49 @@ The "reason" must be one short, human-toned sentence (max 90 chars), no emojis. 
     };
 
     try {
-      const upstream = await fetch(
-        "https://ai.gateway.lovable.dev/v1/chat/completions",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: "google/gemini-3-flash-preview",
-            messages: [
-              { role: "system", content: systemPrompt },
-              { role: "user", content: JSON.stringify(userPayload) },
-            ],
-            tools: [
-              {
-                type: "function",
-                function: {
-                  name: "rank_sessions",
-                  description: "Return ranked session picks for the user.",
-                  parameters: {
-                    type: "object",
-                    properties: {
-                      picks: {
-                        type: "array",
-                        items: {
-                          type: "object",
-                          properties: {
-                            sessionId: { type: "string" },
-                            reason: { type: "string" },
-                          },
-                          required: ["sessionId", "reason"],
-                          additionalProperties: false,
+      const upstream = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "google/gemini-3-flash-preview",
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: JSON.stringify(userPayload) },
+          ],
+          tools: [
+            {
+              type: "function",
+              function: {
+                name: "rank_sessions",
+                description: "Return ranked session picks for the user.",
+                parameters: {
+                  type: "object",
+                  properties: {
+                    picks: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          sessionId: { type: "string" },
+                          reason: { type: "string" },
                         },
+                        required: ["sessionId", "reason"],
+                        additionalProperties: false,
                       },
                     },
-                    required: ["picks"],
-                    additionalProperties: false,
                   },
+                  required: ["picks"],
+                  additionalProperties: false,
                 },
               },
-            ],
-            tool_choice: { type: "function", function: { name: "rank_sessions" } },
-          }),
-        },
-      );
+            },
+          ],
+          tool_choice: { type: "function", function: { name: "rank_sessions" } },
+        }),
+      });
 
       if (!upstream.ok) {
         if (upstream.status === 429) {
@@ -186,7 +179,10 @@ The "reason" must be one short, human-toned sentence (max 90 chars), no emojis. 
       const picks: { sessionId: string; reason: string }[] = (parsed.picks ?? [])
         .filter(
           (p: any) =>
-            p && typeof p.sessionId === "string" && validIds.has(p.sessionId) && typeof p.reason === "string",
+            p &&
+            typeof p.sessionId === "string" &&
+            validIds.has(p.sessionId) &&
+            typeof p.reason === "string",
         )
         .slice(0, 5)
         .map((p: any) => ({ sessionId: p.sessionId, reason: p.reason.slice(0, 120) }));

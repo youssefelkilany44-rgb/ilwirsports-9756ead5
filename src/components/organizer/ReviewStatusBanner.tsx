@@ -45,7 +45,8 @@ export function ReviewStatusBanner({
           <div className="flex-1">
             <p className="font-semibold">Awaiting admin review</p>
             <p className="text-amber-200/80 text-[12.5px] mt-0.5">
-              Your {competitionType} isn't visible to players yet. We'll notify you when a decision is made.
+              Your {competitionType} isn't visible to players yet. We'll notify you when a decision
+              is made.
             </p>
             <Link
               to="/chats"
@@ -66,9 +67,7 @@ export function ReviewStatusBanner({
         <AlertTriangle className="size-4 mt-0.5 shrink-0" />
         <div className="flex-1">
           <p className="font-semibold">Rejected</p>
-          {reviewNote && (
-            <p className="text-red-200/80 text-[12.5px] mt-0.5">{reviewNote}</p>
-          )}
+          {reviewNote && <p className="text-red-200/80 text-[12.5px] mt-0.5">{reviewNote}</p>}
           <div className="mt-2 flex items-center gap-3">
             <button
               type="button"
@@ -76,10 +75,17 @@ export function ReviewStatusBanner({
               disabled={resubmit.isPending}
               className="inline-flex items-center gap-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 px-2.5 py-1 text-[12px] font-medium disabled:opacity-60"
             >
-              {resubmit.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />}
+              {resubmit.isPending ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <RotateCcw className="size-3.5" />
+              )}
               Resubmit
             </button>
-            <Link to="/chats" className="inline-flex items-center gap-1.5 text-[12px] font-medium underline-offset-2 hover:underline">
+            <Link
+              to="/chats"
+              className="inline-flex items-center gap-1.5 text-[12px] font-medium underline-offset-2 hover:underline"
+            >
               <MessageCircle className="size-3.5" /> Open support chat
             </Link>
           </div>

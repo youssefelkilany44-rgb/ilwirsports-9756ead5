@@ -9,7 +9,9 @@ export function ProgressionChart({ data }: Props) {
   const h = 90;
   const stepX = w / Math.max(1, data.length - 1);
   const pts = data.map((d, i) => [i * stepX, h - (d.xp / max) * (h - 8) - 4]);
-  const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+  const linePath = pts
+    .map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`)
+    .join(" ");
   const areaPath = `${linePath} L${w},${h} L0,${h} Z`;
 
   return (

@@ -24,7 +24,8 @@ export const Route = createFileRoute("/country/$code")({
     const description = `Discover ${loaderData.sports.length} sports, sessions, clubs and guides across ${loaderData.country.name}.`;
     return {
       meta: [
-        { title }, { name: "description", content: description },
+        { title },
+        { name: "description", content: description },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:url", content: url },
@@ -33,15 +34,21 @@ export const Route = createFileRoute("/country/$code")({
       ],
       links: [{ rel: "canonical", href: url }],
       scripts: [
-        jsonLdScript(buildBreadcrumbJsonLd([
-          { name: "Home", url: APP_ORIGIN },
-          { name: loaderData.country.name, url },
-        ])),
+        jsonLdScript(
+          buildBreadcrumbJsonLd([
+            { name: "Home", url: APP_ORIGIN },
+            { name: loaderData.country.name, url },
+          ]),
+        ),
       ],
     };
   },
-  errorComponent: ({ error }) => <div className="p-8 text-rose-300">Failed to load: {error.message}</div>,
-  notFoundComponent: () => <div className="p-8 text-muted-foreground">No content for this country yet.</div>,
+  errorComponent: ({ error }) => (
+    <div className="p-8 text-rose-300">Failed to load: {error.message}</div>
+  ),
+  notFoundComponent: () => (
+    <div className="p-8 text-muted-foreground">No content for this country yet.</div>
+  ),
   component: CountryHub,
 });
 
@@ -49,7 +56,9 @@ function CountryHub() {
   const d = Route.useLoaderData() as any;
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 text-foreground">
-      <nav className="text-xs text-muted-foreground"><Link to="/">Home</Link> / Countries</nav>
+      <nav className="text-xs text-muted-foreground">
+        <Link to="/">Home</Link> / Countries
+      </nav>
       <h1 className="mt-4 font-display text-4xl font-bold">Sports in {d.country.name}</h1>
       <p className="mt-2 text-muted-foreground">{d.sports.length} sports with active content.</p>
 
@@ -57,17 +66,28 @@ function CountryHub() {
         {d.sports.map((s: any) => (
           <div key={s.slug} className="rounded-xl border border-border bg-card/40 p-4">
             <div className="flex items-baseline justify-between">
-              <Link to="/sports/$sport" params={{ sport: s.slug }} className="font-display text-lg font-semibold underline-offset-4 hover:underline">
+              <Link
+                to="/sports/$sport"
+                params={{ sport: s.slug }}
+                className="font-display text-lg font-semibold underline-offset-4 hover:underline"
+              >
                 {s.name}
               </Link>
-              <span className="text-xs text-muted-foreground">{s.articles} article{s.articles === 1 ? "" : "s"}</span>
+              <span className="text-xs text-muted-foreground">
+                {s.articles} article{s.articles === 1 ? "" : "s"}
+              </span>
             </div>
             {s.cities.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2 text-xs">
                 {s.cities.map((c: any) => (
-                  <Link key={c.slug} to="/sports/$sport/$city" params={{ sport: s.slug, city: c.slug }}
-                    className="rounded-full border border-border bg-background/60 px-3 py-1 capitalize hover:border-primary">
-                    {c.name}{c.sessions > 0 ? ` · ${c.sessions}` : ""}
+                  <Link
+                    key={c.slug}
+                    to="/sports/$sport/$city"
+                    params={{ sport: s.slug, city: c.slug }}
+                    className="rounded-full border border-border bg-background/60 px-3 py-1 capitalize hover:border-primary"
+                  >
+                    {c.name}
+                    {c.sessions > 0 ? ` · ${c.sessions}` : ""}
                   </Link>
                 ))}
               </div>
@@ -82,7 +102,11 @@ function CountryHub() {
           <ul className="mt-4 space-y-2">
             {d.recentArticles.map((a: any) => (
               <li key={a.slug}>
-                <Link to="/blog/$slug" params={{ slug: a.slug }} className="text-sm underline-offset-4 hover:underline">
+                <Link
+                  to="/blog/$slug"
+                  params={{ slug: a.slug }}
+                  className="text-sm underline-offset-4 hover:underline"
+                >
                   {a.title}
                 </Link>
               </li>

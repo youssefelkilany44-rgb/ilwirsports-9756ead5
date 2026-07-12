@@ -17,16 +17,44 @@ beforeEach(() => {
     state = "running";
     currentTime = 0;
     destination = {};
-    createOscillator() { return { type: "", frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: (n: unknown) => n, start() {}, stop() {} }; }
-    createGain() { return { gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect: (n: unknown) => n }; }
-    resume() { return Promise.resolve(); }
+    createOscillator() {
+      return {
+        type: "",
+        frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        connect: (n: unknown) => n,
+        start() {},
+        stop() {},
+      };
+    }
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime() {},
+          linearRampToValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+        },
+        connect: (n: unknown) => n,
+      };
+    }
+    resume() {
+      return Promise.resolve();
+    }
   };
   vi.spyOn(window, "matchMedia").mockReturnValue({
-    matches: false, media: "", onchange: null,
-    addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false,
+    matches: false,
+    media: "",
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent: () => false,
   } as unknown as MediaQueryList);
 });
-afterEach(() => { vi.restoreAllMocks(); window.localStorage.clear(); });
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.localStorage.clear();
+});
 
 async function freshModule() {
   vi.resetModules();
@@ -49,8 +77,8 @@ describe("pop-sound mute persistence (E2E)", () => {
 
   it("isolates preferences per user across logout → login", async () => {
     const m = await freshModule();
-    m.setDmSoundMuted(true, "user-A");      // user A mutes
-    m.setDmSoundMuted(false, "user-B");     // user B keeps sound on
+    m.setDmSoundMuted(true, "user-A"); // user A mutes
+    m.setDmSoundMuted(false, "user-B"); // user B keeps sound on
     expect(m.isDmSoundMuted("user-A")).toBe(true);
     expect(m.isDmSoundMuted("user-B")).toBe(false);
     // Logout → login as A again (fresh import).

@@ -18,11 +18,11 @@ const DEFAULT_DIVISIONS: Array<{
   max_rating: number | null;
   sort: number;
 }> = [
-  { code: "E", name: "Elite",     min_rating: 1800, max_rating: null, sort: 0 },
+  { code: "E", name: "Elite", min_rating: 1800, max_rating: null, sort: 0 },
   { code: "A", name: "Division A", min_rating: 1600, max_rating: 1799, sort: 1 },
   { code: "B", name: "Division B", min_rating: 1400, max_rating: 1599, sort: 2 },
   { code: "C", name: "Division C", min_rating: null, max_rating: 1399, sort: 3 },
-  { code: "V", name: "Veterans",   min_rating: null, max_rating: null, sort: 4 },
+  { code: "V", name: "Veterans", min_rating: null, max_rating: null, sort: 4 },
 ];
 
 const DIV_CODES = ["E", "A", "B", "C", "V"] as const;
@@ -64,16 +64,23 @@ async function notifySafe(args: {
 export const createFlexLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({
-      name: z.string().trim().min(2).max(120),
-      slug: z.string().trim().min(2).max(80).regex(/^[a-z0-9-]+$/),
-      sport: z.string().trim().min(2).max(40),
-      city: z.string().trim().max(80).optional().nullable(),
-      region: z.string().trim().max(80).optional().nullable(),
-      description: z.string().trim().max(2000).optional().nullable(),
-      format: z.enum(["flex_singles", "flex_doubles"]),
-      club_id: z.string().uuid().optional().nullable(),
-    }).parse(d),
+    z
+      .object({
+        name: z.string().trim().min(2).max(120),
+        slug: z
+          .string()
+          .trim()
+          .min(2)
+          .max(80)
+          .regex(/^[a-z0-9-]+$/),
+        sport: z.string().trim().min(2).max(40),
+        city: z.string().trim().max(80).optional().nullable(),
+        region: z.string().trim().max(80).optional().nullable(),
+        description: z.string().trim().max(2000).optional().nullable(),
+        format: z.enum(["flex_singles", "flex_doubles"]),
+        club_id: z.string().uuid().optional().nullable(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
@@ -97,15 +104,17 @@ export const createFlexLeague = createServerFn({ method: "POST" })
 
     const { error: divErr } = await supabase
       .from("league_divisions")
-      .insert(
-        DEFAULT_DIVISIONS.map((d) => ({ ...d, league_id: league.id })),
-      );
+      .insert(DEFAULT_DIVISIONS.map((d) => ({ ...d, league_id: league.id })));
     if (divErr) throw new Error(`divisions_seed_failed: ${divErr.message}`);
 
     try {
       const { writeAdminAudit } = await import("@/lib/admin-audit.server");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: full } = await supabaseAdmin.from("leagues").select("*").eq("id", league.id).maybeSingle();
+      const { data: full } = await supabaseAdmin
+        .from("leagues")
+        .select("*")
+        .eq("id", league.id)
+        .maybeSingle();
       await writeAdminAudit({
         actorUserId: userId,
         action: "league.create",
@@ -115,7 +124,9 @@ export const createFlexLeague = createServerFn({ method: "POST" })
         after: full,
         metadata: { slug: data.slug, sport: data.sport, format: data.format },
       });
-    } catch (e) { console.warn("[flex-leagues.audit] failed", e); }
+    } catch (e) {
+      console.warn("[flex-leagues.audit] failed", e);
+    }
 
     return { leagueId: league.id as string };
   });
@@ -126,15 +137,17 @@ export const createFlexLeague = createServerFn({ method: "POST" })
 export const createFlexSeason = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({
-      league_id: z.string().uuid(),
-      name: z.string().trim().min(2).max(120),
-      starts_at: z.string().datetime().optional().nullable(),
-      ends_at: z.string().datetime().optional().nullable(),
-      entry_fee_cents: z.number().int().min(0).default(0),
-      max_teams: z.number().int().min(2).max(256).default(32),
-      code_of_conduct_md: z.string().max(8000).optional().nullable(),
-    }).parse(d),
+    z
+      .object({
+        league_id: z.string().uuid(),
+        name: z.string().trim().min(2).max(120),
+        starts_at: z.string().datetime().optional().nullable(),
+        ends_at: z.string().datetime().optional().nullable(),
+        entry_fee_cents: z.number().int().min(0).default(0),
+        max_teams: z.number().int().min(2).max(256).default(32),
+        code_of_conduct_md: z.string().max(8000).optional().nullable(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
@@ -156,7 +169,11 @@ export const createFlexSeason = createServerFn({ method: "POST" })
     try {
       const { writeAdminAudit } = await import("@/lib/admin-audit.server");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: full } = await supabaseAdmin.from("league_seasons").select("*").eq("id", row.id).maybeSingle();
+      const { data: full } = await supabaseAdmin
+        .from("league_seasons")
+        .select("*")
+        .eq("id", row.id)
+        .maybeSingle();
       await writeAdminAudit({
         actorUserId: userId,
         action: "season.create",
@@ -166,7 +183,9 @@ export const createFlexSeason = createServerFn({ method: "POST" })
         after: full,
         metadata: { league_id: data.league_id, name: data.name },
       });
-    } catch (e) { console.warn("[flex-leagues.audit] failed", e); }
+    } catch (e) {
+      console.warn("[flex-leagues.audit] failed", e);
+    }
     return { seasonId: row.id as string };
   });
 
@@ -199,12 +218,14 @@ async function pickSmartDivision(
 export const joinFlexDivision = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({
-      season_id: z.string().uuid(),
-      division_code: z.enum([...DIV_CODES, "smart_placement"] as [string, ...string[]]),
-      payment_method: z.enum(["free", "hitpay", "duitnow_receipt"]).optional(),
-      payment_ref: z.string().trim().min(1).max(500).optional(),
-    }).parse(d),
+    z
+      .object({
+        season_id: z.string().uuid(),
+        division_code: z.enum([...DIV_CODES, "smart_placement"] as [string, ...string[]]),
+        payment_method: z.enum(["free", "hitpay", "duitnow_receipt"]).optional(),
+        payment_ref: z.string().trim().min(1).max(500).optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
@@ -220,7 +241,11 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
     const isPaid = entry > 0;
     const method = data.payment_method ?? (isPaid ? "duitnow_receipt" : "free");
     if (isPaid && method === "free") throw new Error("payment_required");
-    if (isPaid && method === "duitnow_receipt" && !(data.payment_ref && data.payment_ref.length >= 4)) {
+    if (
+      isPaid &&
+      method === "duitnow_receipt" &&
+      !(data.payment_ref && data.payment_ref.length >= 4)
+    ) {
       throw new Error("payment_ref_required");
     }
 
@@ -283,10 +308,12 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
 export const startFlexEntryCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({
-      season_id: z.string().uuid(),
-      division_code: z.enum([...DIV_CODES, "smart_placement"] as [string, ...string[]]),
-    }).parse(d),
+    z
+      .object({
+        season_id: z.string().uuid(),
+        division_code: z.enum([...DIV_CODES, "smart_placement"] as [string, ...string[]]),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId, claims } = context;
@@ -342,8 +369,7 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
 
     // App origin (mirror startHitpayCheckout's resolver loosely).
     const origin =
-      (process.env.PUBLIC_APP_ORIGIN ?? "").replace(/\/$/, "") ||
-      "https://ilwirsports.app";
+      (process.env.PUBLIC_APP_ORIGIN ?? "").replace(/\/$/, "") || "https://ilwirsports.app";
 
     const base =
       mode === "live"
@@ -374,9 +400,15 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
     });
     const rawText = await res.text();
     let json: any = {};
-    try { json = JSON.parse(rawText); } catch { json = { raw: rawText }; }
+    try {
+      json = JSON.parse(rawText);
+    } catch {
+      json = { raw: rawText };
+    }
     if (!res.ok) {
-      console.error(`[flex] HitPay create failed status=${res.status} body=${rawText.slice(0,500).replace(/\s+/g," ")}`);
+      console.error(
+        `[flex] HitPay create failed status=${res.status} body=${rawText.slice(0, 500).replace(/\s+/g, " ")}`,
+      );
       throw new Error(json?.message || `Failed to start payment (${res.status})`);
     }
     await supabaseAdmin.from("payments").insert({
@@ -406,11 +438,7 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
 // ═══════════════════════════════════════════════════════════════════════════
 // 4) proposeFlexMatch
 // ═══════════════════════════════════════════════════════════════════════════
-async function ensureDmThread(
-  supabaseAdmin: any,
-  u1: string,
-  u2: string,
-): Promise<string | null> {
+async function ensureDmThread(supabaseAdmin: any, u1: string, u2: string): Promise<string | null> {
   const [a, b] = sortedPair(u1, u2);
   const { data: existing } = await supabaseAdmin
     .from("dm_threads")
@@ -430,14 +458,16 @@ async function ensureDmThread(
 export const proposeFlexMatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({
-      season_id: z.string().uuid(),
-      opponent_user_id: z.string().uuid(),
-      partner_user_id: z.string().uuid().optional().nullable(),
-      partner_opponent_user_id: z.string().uuid().optional().nullable(),
-      scheduled_at: z.string().datetime().optional().nullable(),
-      deuce_format: z.enum(["itf", "three_point", "sudden_death"]).default("itf"),
-    }).parse(d),
+    z
+      .object({
+        season_id: z.string().uuid(),
+        opponent_user_id: z.string().uuid(),
+        partner_user_id: z.string().uuid().optional().nullable(),
+        partner_opponent_user_id: z.string().uuid().optional().nullable(),
+        scheduled_at: z.string().datetime().optional().nullable(),
+        deuce_format: z.enum(["itf", "three_point", "sudden_death"]).default("itf"),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
@@ -508,11 +538,7 @@ export const proposeFlexMatch = createServerFn({ method: "POST" })
 // ═══════════════════════════════════════════════════════════════════════════
 // 5) acceptFlexMatch / declineFlexMatch
 // ═══════════════════════════════════════════════════════════════════════════
-async function loadMatchAndAssertOpponent(
-  supabase: any,
-  matchId: string,
-  userId: string,
-) {
+async function loadMatchAndAssertOpponent(supabase: any, matchId: string, userId: string) {
   const { data: m, error } = await supabase
     .from("flex_matches")
     .select(
@@ -538,14 +564,24 @@ export const acceptFlexMatch = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ match_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
-    const { match, aUser, isOpponent } = await loadMatchAndAssertOpponent(supabase, data.match_id, userId);
+    const { match, aUser, isOpponent } = await loadMatchAndAssertOpponent(
+      supabase,
+      data.match_id,
+      userId,
+    );
     if (!isOpponent) throw new Error("not_opponent");
     if (match.status !== "proposed") throw new Error("not_proposable");
-    const { error } = await supabase.from("flex_matches").update({ status: "accepted" }).eq("id", data.match_id);
+    const { error } = await supabase
+      .from("flex_matches")
+      .update({ status: "accepted" })
+      .eq("id", data.match_id);
     if (error) throw new Error(error.message);
     const qrToken = crypto.randomUUID();
     const qrExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    await supabase.from("flex_matches").update({ qr_token: qrToken, qr_token_expires_at: qrExpiresAt }).eq("id", data.match_id);
+    await supabase
+      .from("flex_matches")
+      .update({ qr_token: qrToken, qr_token_expires_at: qrExpiresAt })
+      .eq("id", data.match_id);
     if (aUser) {
       await notifySafe({
         userIds: [aUser],
@@ -565,10 +601,17 @@ export const declineFlexMatch = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ match_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
-    const { match, aUser, isOpponent } = await loadMatchAndAssertOpponent(supabase, data.match_id, userId);
+    const { match, aUser, isOpponent } = await loadMatchAndAssertOpponent(
+      supabase,
+      data.match_id,
+      userId,
+    );
     if (!isOpponent) throw new Error("not_opponent");
     if (match.status !== "proposed") throw new Error("not_proposable");
-    const { error } = await supabase.from("flex_matches").update({ status: "void" }).eq("id", data.match_id);
+    const { error } = await supabase
+      .from("flex_matches")
+      .update({ status: "void" })
+      .eq("id", data.match_id);
     if (error) throw new Error(error.message);
     if (aUser) {
       await notifySafe({
@@ -595,7 +638,9 @@ export const attachVenueSession = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     const { match, aUser, bUser, paUser, pbUser } = await loadMatchAndAssertOpponent(
-      supabase, data.match_id, userId,
+      supabase,
+      data.match_id,
+      userId,
     );
     const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
     const isParticipant = participants.includes(userId);
@@ -604,13 +649,22 @@ export const attachVenueSession = createServerFn({ method: "POST" })
       const { data: ok } = await supabase
         .from("leagues")
         .select("organizer_id")
-        .eq("id", (
-          await supabase.from("league_seasons").select("league_id").eq("id", match.season_id).single()
-        ).data?.league_id)
+        .eq(
+          "id",
+          (
+            await supabase
+              .from("league_seasons")
+              .select("league_id")
+              .eq("id", match.season_id)
+              .single()
+          ).data?.league_id,
+        )
         .maybeSingle();
       if (!ok || ok.organizer_id !== userId) throw new Error("not_authorized");
     }
-    if (["attended", "reported", "confirmed", "disputed", "void"].includes(match.status as string)) {
+    if (
+      ["attended", "reported", "confirmed", "disputed", "void"].includes(match.status as string)
+    ) {
       throw new Error("match_locked");
     }
     const { error: e1 } = await supabase
@@ -655,7 +709,10 @@ export const recordMatchAttendance = createServerFn({ method: "POST" })
     // Idempotent insert
     await supabase
       .from("flex_match_attendance")
-      .upsert({ match_id: data.match_id, user_id: data.user_id }, { onConflict: "match_id,user_id" });
+      .upsert(
+        { match_id: data.match_id, user_id: data.user_id },
+        { onConflict: "match_id,user_id" },
+      );
 
     // Check completeness
     const { data: m } = await supabase
@@ -681,16 +738,25 @@ export const recordMatchAttendance = createServerFn({ method: "POST" })
 export const reportFlexResult = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({
-      match_id: z.string().uuid(),
-      winner_side: z.enum(["a", "b"]),
-      sets: z.array(z.object({ a: z.number().int().min(0), b: z.number().int().min(0) })).min(1).max(7),
-      match_format: z.string().default("best_of_3_sets"),
-    }).parse(d),
+    z
+      .object({
+        match_id: z.string().uuid(),
+        winner_side: z.enum(["a", "b"]),
+        sets: z
+          .array(z.object({ a: z.number().int().min(0), b: z.number().int().min(0) }))
+          .min(1)
+          .max(7),
+        match_format: z.string().default("best_of_3_sets"),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
-    const { match, aUser, bUser, paUser, pbUser } = await loadMatchAndAssertOpponent(supabase, data.match_id, userId);
+    const { match, aUser, bUser, paUser, pbUser } = await loadMatchAndAssertOpponent(
+      supabase,
+      data.match_id,
+      userId,
+    );
     const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
     if (!participants.includes(userId)) throw new Error("not_participant");
     if (match.status !== "attended") throw new Error("attendance_required");
@@ -727,7 +793,11 @@ export const confirmFlexResult = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ match_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
-    const { match, aUser, bUser, paUser, pbUser } = await loadMatchAndAssertOpponent(supabase, data.match_id, userId);
+    const { match, aUser, bUser, paUser, pbUser } = await loadMatchAndAssertOpponent(
+      supabase,
+      data.match_id,
+      userId,
+    );
     const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
     if (!participants.includes(userId)) throw new Error("not_participant");
 
@@ -764,16 +834,24 @@ export const confirmFlexResult = createServerFn({ method: "POST" })
 export const disputeFlexResult = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({
-      match_id: z.string().uuid(),
-      note: z.string().trim().min(2).max(1000),
-      counter_sets: z.array(z.object({ a: z.number().int().min(0), b: z.number().int().min(0) })).optional(),
-      counter_winner_side: z.enum(["a", "b"]).optional(),
-    }).parse(d),
+    z
+      .object({
+        match_id: z.string().uuid(),
+        note: z.string().trim().min(2).max(1000),
+        counter_sets: z
+          .array(z.object({ a: z.number().int().min(0), b: z.number().int().min(0) }))
+          .optional(),
+        counter_winner_side: z.enum(["a", "b"]).optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
-    const { match, aUser, bUser, paUser, pbUser } = await loadMatchAndAssertOpponent(supabase, data.match_id, userId);
+    const { match, aUser, bUser, paUser, pbUser } = await loadMatchAndAssertOpponent(
+      supabase,
+      data.match_id,
+      userId,
+    );
     const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
     if (!participants.includes(userId)) throw new Error("not_participant");
     const { data: result } = await supabase
@@ -825,22 +903,34 @@ export const disputeFlexResult = createServerFn({ method: "POST" })
 export const organizerResolveDispute = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({
-      match_id: z.string().uuid(),
-      winner_side: z.enum(["a", "b"]),
-      sets: z.array(z.object({ a: z.number().int().min(0), b: z.number().int().min(0) })).min(1).max(7),
-    }).parse(d),
+    z
+      .object({
+        match_id: z.string().uuid(),
+        winner_side: z.enum(["a", "b"]),
+        sets: z
+          .array(z.object({ a: z.number().int().min(0), b: z.number().int().min(0) }))
+          .min(1)
+          .max(7),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
-    const { match, aUser, bUser, paUser, pbUser } = await loadMatchAndAssertOpponent(supabase, data.match_id, userId);
+    const { match, aUser, bUser, paUser, pbUser } = await loadMatchAndAssertOpponent(
+      supabase,
+      data.match_id,
+      userId,
+    );
     const { data: org } = await supabase
       .from("league_seasons")
       .select("leagues!inner(organizer_id)")
       .eq("id", match.season_id)
       .maybeSingle();
     const orgId = (org as any)?.leagues?.organizer_id as string | undefined;
-    const { data: adminCheck } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+    const { data: adminCheck } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
     if (orgId !== userId && !adminCheck) throw new Error("not_organizer");
 
     const { data: result } = await supabase
@@ -890,7 +980,10 @@ export const autoConfirmStaleFlexResults = createServerFn({ method: "POST" })
     // Admin or server-cron only. We accept any authenticated caller but
     // protect with an admin-role check unless the route handler bypasses.
     const { supabase } = context as { supabase: any };
-    const { data: adminCheck } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+    const { data: adminCheck } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
     if (!adminCheck) throw new Error("not_admin");
     return await runAutoConfirmStaleFlexResults();
   });
@@ -921,10 +1014,12 @@ export async function runAutoConfirmStaleFlexResults(): Promise<{ flipped: numbe
 export const closeFlexSeason = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({
-      season_id: z.string().uuid(),
-      top_n_per_division: z.number().int().min(2).max(64).default(8),
-    }).parse(d),
+    z
+      .object({
+        season_id: z.string().uuid(),
+        top_n_per_division: z.number().int().min(2).max(64).default(8),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
@@ -936,7 +1031,10 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
     if (!season) throw new Error("season_not_found");
     const leagueRow = (season as any).leagues;
     if (leagueRow.organizer_id !== userId) {
-      const { data: adminCheck } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+      const { data: adminCheck } = await supabase.rpc("has_role", {
+        _user_id: userId,
+        _role: "admin",
+      });
       if (!adminCheck) throw new Error("not_organizer");
     }
 
@@ -953,16 +1051,16 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
     const championRow = (standings ?? [])[0] as any;
     if (championRow?.user_id) {
       try {
-        await supabase
-          .from("league_season_celebrations")
-          .insert({
-            season_id: data.season_id,
-            league_id: leagueRow.id ?? (season as any).league_id,
-            user_id: championRow.user_id,
-            kind: "champion",
-            payload: { league_name: leagueRow.name, season_name: (season as any).name } as any,
-          } as any);
-      } catch { /* idempotent */ }
+        await supabase.from("league_season_celebrations").insert({
+          season_id: data.season_id,
+          league_id: leagueRow.id ?? (season as any).league_id,
+          user_id: championRow.user_id,
+          kind: "champion",
+          payload: { league_name: leagueRow.name, season_name: (season as any).name } as any,
+        } as any);
+      } catch {
+        /* idempotent */
+      }
     }
 
     const byDiv = new Map<string, any[]>();
@@ -1039,24 +1137,22 @@ export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
       .select(
         "id, rating, status, " +
           "division:league_divisions!flex_players_division_id_fkey(code, name), " +
-          "season:league_seasons!flex_players_season_id_fkey(id, name, status, league:leagues!inner(name, sport))"
+          "season:league_seasons!flex_players_season_id_fkey(id, name, status, league:leagues!inner(name, sport))",
       )
       .eq("user_id", userId)
       .eq("status", "active");
 
     const active = (playerRows ?? []).filter((p: any) =>
-      ["open", "active"].includes(p.season?.status)
+      ["open", "active"].includes(p.season?.status),
     );
     const best = active[0] ?? null;
 
-    let nextMatch:
-      | {
-          id: string;
-          scheduled_at: string | null;
-          venue_name: string | null;
-          opponent_display_name: string | null;
-        }
-      | null = null;
+    let nextMatch: {
+      id: string;
+      scheduled_at: string | null;
+      venue_name: string | null;
+      opponent_display_name: string | null;
+    } | null = null;
 
     let rank: number | null = null;
 
@@ -1065,16 +1161,14 @@ export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
       const { data: standings } = await supabase
         .from("flex_standings")
         .select("user_id, league_points, sets_for, sets_against")
-        .eq("season_id", (best as any).season.id)
-        ;
+        .eq("season_id", (best as any).season.id);
       // Sort + find my index
       if (standings && standings.length) {
         const sorted = [...standings].sort((a: any, b: any) => {
           const lp = (b.league_points ?? 0) - (a.league_points ?? 0);
           if (lp !== 0) return lp;
           return (
-            (b.sets_for ?? 0) - (b.sets_against ?? 0) -
-            ((a.sets_for ?? 0) - (a.sets_against ?? 0))
+            (b.sets_for ?? 0) - (b.sets_against ?? 0) - ((a.sets_for ?? 0) - (a.sets_against ?? 0))
           );
         });
         const idx = sorted.findIndex((s: any) => s.user_id === userId);
@@ -1086,7 +1180,7 @@ export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
         .select(
           "id, scheduled_at, " +
             "side_a:flex_players!flex_matches_side_a_player_id_fkey(id, user_id), " +
-            "side_b:flex_players!flex_matches_side_b_player_id_fkey(id, user_id)"
+            "side_b:flex_players!flex_matches_side_b_player_id_fkey(id, user_id)",
         )
         .or(`side_a_player_id.eq.${(best as any).id},side_b_player_id.eq.${(best as any).id}`)
         .eq("status", "accepted")
@@ -1096,8 +1190,7 @@ export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
 
       const m = (matchRows ?? [])[0] as any;
       if (m) {
-        const opponentUserId =
-          m.side_a?.user_id === userId ? m.side_b?.user_id : m.side_a?.user_id;
+        const opponentUserId = m.side_a?.user_id === userId ? m.side_b?.user_id : m.side_a?.user_id;
 
         let opponentName: string | null = null;
         if (opponentUserId) {
@@ -1137,10 +1230,12 @@ export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
 export const scanFlexMatchQR = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({
-      match_id: z.string().uuid(),
-      qr_token: z.string().uuid(),
-    }).parse(d),
+    z
+      .object({
+        match_id: z.string().uuid(),
+        qr_token: z.string().uuid(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
@@ -1148,8 +1243,16 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
     // Best-effort capture of caller metadata for audit
     let ipAddress: string | null = null;
     let userAgent: string | null = null;
-    try { ipAddress = getRequestIP({ xForwardedFor: true }) ?? null; } catch { /* not in request context */ }
-    try { userAgent = getRequestHeader("user-agent") ?? null; } catch { /* noop */ }
+    try {
+      ipAddress = getRequestIP({ xForwardedFor: true }) ?? null;
+    } catch {
+      /* not in request context */
+    }
+    try {
+      userAgent = getRequestHeader("user-agent") ?? null;
+    } catch {
+      /* noop */
+    }
 
     const writeAudit = async (side: "a" | "b" | "unknown", outcome: string) => {
       try {
@@ -1161,7 +1264,9 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
           ip_address: ipAddress,
           user_agent: userAgent,
         });
-      } catch { /* audit failure must never break the flow */ }
+      } catch {
+        /* audit failure must never break the flow */
+      }
     };
 
     // ── Rate limit: ≥5 invalid_qr_token attempts by this user in last 10 min ──
@@ -1186,15 +1291,24 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
       .from("flex_matches")
       .select(
         "id, status, qr_token, qr_token_expires_at, side_a_scanned_at, side_b_scanned_at, season_id, " +
-        "side_a:flex_players!flex_matches_side_a_player_id_fkey(id, user_id), " +
-        "side_b:flex_players!flex_matches_side_b_player_id_fkey(id, user_id)",
+          "side_a:flex_players!flex_matches_side_a_player_id_fkey(id, user_id), " +
+          "side_b:flex_players!flex_matches_side_b_player_id_fkey(id, user_id)",
       )
       .eq("id", data.match_id)
       .maybeSingle();
 
-    if (error || !m) { await writeAudit("unknown", "match_not_found"); throw new Error("match_not_found"); }
-    if (m.status !== "accepted") { await writeAudit("unknown", "match_not_ready"); throw new Error("match_not_ready"); }
-    if (!m.qr_token || m.qr_token !== data.qr_token) { await writeAudit("unknown", "invalid_qr_token"); throw new Error("invalid_qr_token"); }
+    if (error || !m) {
+      await writeAudit("unknown", "match_not_found");
+      throw new Error("match_not_found");
+    }
+    if (m.status !== "accepted") {
+      await writeAudit("unknown", "match_not_ready");
+      throw new Error("match_not_ready");
+    }
+    if (!m.qr_token || m.qr_token !== data.qr_token) {
+      await writeAudit("unknown", "invalid_qr_token");
+      throw new Error("invalid_qr_token");
+    }
     if (m.qr_token_expires_at && new Date(m.qr_token_expires_at).getTime() < Date.now()) {
       await writeAudit("unknown", "qr_token_expired");
       throw new Error("qr_token_expired");
@@ -1204,17 +1318,40 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
     const bUser = (m.side_b as any)?.user_id as string | undefined;
     const isA = userId === aUser;
     const isB = userId === bUser;
-    if (!isA && !isB) { await writeAudit("unknown", "not_participant"); throw new Error("not_participant"); }
+    if (!isA && !isB) {
+      await writeAudit("unknown", "not_participant");
+      throw new Error("not_participant");
+    }
 
     const mySide: "a" | "b" = isA ? "a" : "b";
 
-    if (isA && m.side_a_scanned_at) { await writeAudit(mySide, "already_scanned"); return { ok: true, alreadyScanned: true, attended: !!(m.side_a_scanned_at && m.side_b_scanned_at) }; }
-    if (isB && m.side_b_scanned_at) { await writeAudit(mySide, "already_scanned"); return { ok: true, alreadyScanned: true, attended: !!(m.side_a_scanned_at && m.side_b_scanned_at) }; }
+    if (isA && m.side_a_scanned_at) {
+      await writeAudit(mySide, "already_scanned");
+      return {
+        ok: true,
+        alreadyScanned: true,
+        attended: !!(m.side_a_scanned_at && m.side_b_scanned_at),
+      };
+    }
+    if (isB && m.side_b_scanned_at) {
+      await writeAudit(mySide, "already_scanned");
+      return {
+        ok: true,
+        alreadyScanned: true,
+        attended: !!(m.side_a_scanned_at && m.side_b_scanned_at),
+      };
+    }
 
     const now = new Date().toISOString();
     const patch = isA ? { side_a_scanned_at: now } : { side_b_scanned_at: now };
-    const { error: pErr } = await supabase.from("flex_matches").update(patch).eq("id", data.match_id);
-    if (pErr) { await writeAudit(mySide, `update_error:${pErr.message}`); throw new Error(pErr.message); }
+    const { error: pErr } = await supabase
+      .from("flex_matches")
+      .update(patch)
+      .eq("id", data.match_id);
+    if (pErr) {
+      await writeAudit(mySide, `update_error:${pErr.message}`);
+      throw new Error(pErr.message);
+    }
     await writeAudit(mySide, "scan_recorded");
 
     const newA = isA ? now : (m.side_a_scanned_at ?? null);
@@ -1238,7 +1375,7 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
         dedupeKey: `flex_match_attended:${data.match_id}`,
       });
     } else {
-      const waiting = isA ? (bUser ? [bUser] : []) : (aUser ? [aUser] : []);
+      const waiting = isA ? (bUser ? [bUser] : []) : aUser ? [aUser] : [];
       if (waiting.length) {
         await notifySafe({
           userIds: waiting,
@@ -1261,9 +1398,7 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
 // ═══════════════════════════════════════════════════════════════════════════
 export const listMyFlexMatchScanAudit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ match_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: unknown) => z.object({ match_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     const { data: rows, error } = await supabase
@@ -1283,13 +1418,12 @@ export const listMyFlexMatchScanAudit = createServerFn({ method: "POST" })
 // ═══════════════════════════════════════════════════════════════════════════
 export const getFlexMatchDisputeTimeline = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ match_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: unknown) => z.object({ match_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     const { data: isAdmin, error: rErr } = await supabase.rpc("has_role", {
-      _user_id: userId, _role: "admin",
+      _user_id: userId,
+      _role: "admin",
     });
     if (rErr) throw new Error(`role_check_failed: ${rErr.message}`);
     if (!isAdmin) throw new Error("Forbidden: admin role required");
@@ -1299,8 +1433,8 @@ export const getFlexMatchDisputeTimeline = createServerFn({ method: "POST" })
       .from("flex_matches")
       .select(
         "id, status, qr_token_expires_at, side_a_scanned_at, side_b_scanned_at, season_id, " +
-        "side_a:flex_players!flex_matches_side_a_player_id_fkey(id, user_id), " +
-        "side_b:flex_players!flex_matches_side_b_player_id_fkey(id, user_id)",
+          "side_a:flex_players!flex_matches_side_a_player_id_fkey(id, user_id), " +
+          "side_b:flex_players!flex_matches_side_b_player_id_fkey(id, user_id)",
       )
       .eq("id", data.match_id)
       .maybeSingle();
@@ -1320,7 +1454,12 @@ export const getFlexMatchDisputeTimeline = createServerFn({ method: "POST" })
         .from("profiles")
         .select("id, display_name, username")
         .in("id", userIds);
-      profiles = Object.fromEntries((profs ?? []).map((p: any) => [p.id, { display_name: p.display_name, username: p.username }]));
+      profiles = Object.fromEntries(
+        (profs ?? []).map((p: any) => [
+          p.id,
+          { display_name: p.display_name, username: p.username },
+        ]),
+      );
     }
 
     const mAny = match as any;

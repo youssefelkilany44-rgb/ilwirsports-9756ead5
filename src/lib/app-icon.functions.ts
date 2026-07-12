@@ -9,11 +9,29 @@ import { REPO_OWNER, REPO_NAME } from "@/generated/repo-info";
 
 const InputSchema = z.object({
   // Base64-encoded PNG bytes (no data: prefix)
-  pngBase64: z.string().min(1024).max(20 * 1024 * 1024),
+  pngBase64: z
+    .string()
+    .min(1024)
+    .max(20 * 1024 * 1024),
   // Optional override (admin form auto-fills these from REPO_OWNER/REPO_NAME)
-  owner: z.string().min(1).max(64).regex(/^[a-zA-Z0-9_.-]+$/).optional(),
-  repo: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_.-]+$/).optional(),
-  branch: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_./-]+$/).optional(),
+  owner: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-zA-Z0-9_.-]+$/)
+    .optional(),
+  repo: z
+    .string()
+    .min(1)
+    .max(128)
+    .regex(/^[a-zA-Z0-9_.-]+$/)
+    .optional(),
+  branch: z
+    .string()
+    .min(1)
+    .max(128)
+    .regex(/^[a-zA-Z0-9_./-]+$/)
+    .optional(),
 });
 
 type GithubError = { ok: false; error: string };
@@ -46,9 +64,7 @@ export const publishAppIcon = createServerFn({ method: "POST" })
     // 2. Resolve owner/repo. Precedence:
     //    explicit input  >  generated repo-info (CI build)  >  GITHUB_REPOSITORY env
     const envRepo = process.env.GITHUB_REPOSITORY ?? "";
-    const [envOwner, envName] = envRepo.includes("/")
-      ? envRepo.split("/", 2)
-      : ["", ""];
+    const [envOwner, envName] = envRepo.includes("/") ? envRepo.split("/", 2) : ["", ""];
     const owner = data.owner ?? REPO_OWNER ?? envOwner ?? "";
     const repo = data.repo ?? REPO_NAME ?? envName ?? "";
     const branch = data.branch ?? process.env.GITHUB_REF_NAME ?? "main";
@@ -129,17 +145,14 @@ export const publishAppIcon = createServerFn({ method: "POST" })
 
     // 7. Trigger regen-app-icons workflow (push to main also triggers it, but
     //    explicit dispatch lets the admin opt into building iOS too)
-    const dispatchRes = await fetch(
-      `${api}/actions/workflows/regen-app-icons.yml/dispatches`,
-      {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          ref: branch,
-          inputs: { build_android: "true", build_ios: "false" },
-        }),
-      },
-    );
+    const dispatchRes = await fetch(`${api}/actions/workflows/regen-app-icons.yml/dispatches`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        ref: branch,
+        inputs: { build_android: "true", build_ios: "false" },
+      }),
+    });
     if (!dispatchRes.ok && dispatchRes.status !== 204) {
       return {
         ok: false,
@@ -149,8 +162,7 @@ export const publishAppIcon = createServerFn({ method: "POST" })
 
     return {
       ok: true,
-      commitUrl:
-        putJson.commit?.html_url ?? `https://github.com/${owner}/${repo}`,
+      commitUrl: putJson.commit?.html_url ?? `https://github.com/${owner}/${repo}`,
       workflowRunsUrl: `https://github.com/${owner}/${repo}/actions/workflows/regen-app-icons.yml`,
       owner,
       repo,

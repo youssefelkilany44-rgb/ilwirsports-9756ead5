@@ -53,20 +53,19 @@ export const Route = createFileRoute("/api/public/log-error")({
           })
           .safeParse(body);
         if (!parsed.success) {
-          const preview = typeof (body as any)?.dedupeKey === "string"
-            ? String((body as any).dedupeKey).slice(0, 200)
-            : typeof (body as any)?.source === "string"
-              ? `src:${String((body as any).source).slice(0, 100)}`
-              : "";
+          const preview =
+            typeof (body as any)?.dedupeKey === "string"
+              ? String((body as any).dedupeKey).slice(0, 200)
+              : typeof (body as any)?.source === "string"
+                ? `src:${String((body as any).source).slice(0, 100)}`
+                : "";
           await recordDrop("validation_failed", preview);
           return new Response("Bad request", { status: 400 });
         }
 
         const d = parsed.data;
         const source = d.source ?? (d.phase === "runtime" ? "guest-runtime" : "module-init");
-        const dedupeKey =
-          d.dedupeKey ??
-          `${source}:${d.message.slice(0, 120)}`;
+        const dedupeKey = d.dedupeKey ?? `${source}:${d.message.slice(0, 120)}`;
 
         // Normalize route to pathname only (drop query/hash — may hold PII/tokens).
         let routePath: string | null = null;
@@ -114,10 +113,10 @@ export const Route = createFileRoute("/api/public/log-error")({
             _context: { phase: d.phase ?? null, ...safeCtx } as never,
             _dedupe_key: dedupeKey,
           };
-          const { error } = await supabaseAdmin.rpc(
-            "report_client_occurrence",
-            { ...args, _browser_instance_hash: d.browserInstanceHash ?? null } as never,
-          );
+          const { error } = await supabaseAdmin.rpc("report_client_occurrence", {
+            ...args,
+            _browser_instance_hash: d.browserInstanceHash ?? null,
+          } as never);
           if (error) {
             await supabaseAdmin.rpc("report_client_error", args as never);
           }

@@ -69,12 +69,10 @@ const SKILL_RING: Record<string, string> = {
 
 function pickBadge(stats?: EliteCardStats): { label: string; icon: React.ReactNode } {
   const s = stats ?? { sessions_joined: 0, sessions_hosted: 0 };
-  if (s.sessions_hosted >= 5)
-    return { label: "Elite Host", icon: <Crown className="h-3 w-3" /> };
+  if (s.sessions_hosted >= 5) return { label: "Elite Host", icon: <Crown className="h-3 w-3" /> };
   if ((s.attendance_rate ?? 0) >= 90 && s.sessions_joined >= 6)
     return { label: "Iron Attendance", icon: <ShieldCheck className="h-3 w-3" /> };
-  if ((s.streak ?? 0) >= 3)
-    return { label: "On Streak", icon: <Flame className="h-3 w-3" /> };
+  if ((s.streak ?? 0) >= 3) return { label: "On Streak", icon: <Flame className="h-3 w-3" /> };
   if (s.sessions_joined >= 20)
     return { label: "Consistent Player", icon: <Award className="h-3 w-3" /> };
   return { label: "Verified Athlete", icon: <ShieldCheck className="h-3 w-3" /> };
@@ -108,9 +106,15 @@ function EliteIdentityCardInner({
   const live = presence(lastSeenAt);
   const isFull = variant === "full";
   const avatarSize = isFull ? 112 : 92;
-  const skillTone = topSport ? SKILL_RING[topSport.skill_level] ?? SKILL_RING.beginner : "text-mist";
+  const skillTone = topSport
+    ? (SKILL_RING[topSport.skill_level] ?? SKILL_RING.beginner)
+    : "text-mist";
   // 6-char "serial" derived from handle for that elite-card look
-  const serial = (handle || "ILWIR").replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, 6).padEnd(6, "0");
+  const serial = (handle || "ILWIR")
+    .replace(/[^a-z0-9]/gi, "")
+    .toUpperCase()
+    .slice(0, 6)
+    .padEnd(6, "0");
   const visuals = TIER_VISUALS[tier] ?? TIER_VISUALS.free;
 
   return (
@@ -370,7 +374,12 @@ function EliteIdentityCardInner({
         <div className="relative mt-4 flex items-stretch gap-2 border-t border-gold/15 pt-3">
           {topSport && (
             <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-emerald-core/25 bg-emerald-core/[0.08] px-3 py-2">
-              <div className={cn("font-display text-[10px] font-bold uppercase tracking-[0.22em]", skillTone)}>
+              <div
+                className={cn(
+                  "font-display text-[10px] font-bold uppercase tracking-[0.22em]",
+                  skillTone,
+                )}
+              >
                 {topSport.skill_level}
               </div>
               <div className="min-w-0">
@@ -417,9 +426,7 @@ function MiniStat({
       >
         {value}
       </p>
-      <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.22em] text-mist">
-        {label}
-      </p>
+      <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.22em] text-mist">{label}</p>
     </div>
   );
 }
@@ -433,9 +440,7 @@ function ReputationSlot({ data, name }: { data: NonNullable<EliteCardRadar>; nam
         <p className="mt-1 font-display text-[9px] font-bold uppercase tracking-[0.22em] text-gold/80">
           Private
         </p>
-        <p className="mt-0.5 text-[10px] leading-snug text-mist">
-          Reputation hidden
-        </p>
+        <p className="mt-0.5 text-[10px] leading-snug text-mist">Reputation hidden</p>
       </div>
     );
   }
@@ -443,7 +448,12 @@ function ReputationSlot({ data, name }: { data: NonNullable<EliteCardRadar>; nam
   const stats = data.stats as Array<{ key: string; value: number }>;
   const ovr = data.ovr;
   const tier = data.tier;
-  const toneText = tier.tone === "gold" ? "text-gold" : tier.tone === "emerald" ? "text-emerald-glow" : "text-mist";
+  const toneText =
+    tier.tone === "gold"
+      ? "text-gold"
+      : tier.tone === "emerald"
+        ? "text-emerald-glow"
+        : "text-mist";
   return (
     <>
       <button
@@ -473,7 +483,12 @@ function ReputationSlot({ data, name }: { data: NonNullable<EliteCardRadar>; nam
               >
                 {ovr}
               </p>
-              <span className={cn("mt-0.5 font-display text-[8px] font-bold uppercase tracking-[0.22em]", toneText)}>
+              <span
+                className={cn(
+                  "mt-0.5 font-display text-[8px] font-bold uppercase tracking-[0.22em]",
+                  toneText,
+                )}
+              >
                 {tier.label}
               </span>
             </div>
@@ -485,7 +500,9 @@ function ReputationSlot({ data, name }: { data: NonNullable<EliteCardRadar>; nam
               key={s.key}
               className="rounded-md border border-border/60 bg-card/40 px-1 py-1 text-center"
             >
-              <p className="font-mono text-[8px] uppercase tracking-[0.18em] text-mist leading-none">{s.key}</p>
+              <p className="font-mono text-[8px] uppercase tracking-[0.18em] text-mist leading-none">
+                {s.key}
+              </p>
               <p
                 className={cn(
                   "mt-0.5 font-display text-[13px] font-black leading-none",
@@ -511,9 +528,7 @@ function ReputationSlot({ data, name }: { data: NonNullable<EliteCardRadar>; nam
             onClick={() => setOpen(false)}
             className="absolute inset-0 bg-onyx/85 backdrop-blur-md animate-fade-in"
           />
-          <div
-            className="relative z-[1] mt-[max(env(safe-area-inset-top),12px)] mb-[max(env(safe-area-inset-bottom),12px)] flex max-h-[calc(100dvh-24px)] w-full max-w-md flex-col px-4 animate-scale-in"
-          >
+          <div className="relative z-[1] mt-[max(env(safe-area-inset-top),12px)] mb-[max(env(safe-area-inset-bottom),12px)] flex max-h-[calc(100dvh-24px)] w-full max-w-md flex-col px-4 animate-scale-in">
             <div className="relative flex-1 overflow-y-auto overscroll-contain rounded-3xl">
               <button
                 type="button"
@@ -553,15 +568,13 @@ function CornerNotch({ className, rotate }: { className: string; rotate: number 
       <span
         className="absolute left-0 top-0 h-[1.5px] w-3"
         style={{
-          background:
-            "linear-gradient(90deg, oklch(0.86 0.08 84 / 0.9), transparent)",
+          background: "linear-gradient(90deg, oklch(0.86 0.08 84 / 0.9), transparent)",
         }}
       />
       <span
         className="absolute left-0 top-0 h-3 w-[1.5px]"
         style={{
-          background:
-            "linear-gradient(180deg, oklch(0.86 0.08 84 / 0.9), transparent)",
+          background: "linear-gradient(180deg, oklch(0.86 0.08 84 / 0.9), transparent)",
         }}
       />
     </span>

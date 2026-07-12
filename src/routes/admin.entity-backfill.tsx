@@ -33,10 +33,14 @@ function downloadCsv(filename: string, rows: Record<string, unknown>[]) {
     const s = v == null ? "" : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const csv = [headers.join(","), ...rows.map((r) => headers.map((h) => esc(r[h])).join(","))].join("\n");
+  const csv = [headers.join(","), ...rows.map((r) => headers.map((h) => esc(r[h])).join(","))].join(
+    "\n",
+  );
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
-  a.href = url; a.download = filename; a.click();
+  a.href = url;
+  a.download = filename;
+  a.click();
   URL.revokeObjectURL(url);
 }
 
@@ -73,68 +77,126 @@ function SessionBackfillPanel() {
 
   const q = useQuery({
     queryKey: ["backfill-sessions", sportSlug],
-    queryFn: () => list({ data: { sport_slug: sportSlug || undefined, missing: "city", limit: 200 } }),
+    queryFn: () =>
+      list({ data: { sport_slug: sportSlug || undefined, missing: "city", limit: 200 } }),
   });
   const mutation = useMutation({
-    mutationFn: () => bulk({ data: { session_ids: [...selected], city: city || undefined, venue_name: venue || undefined } }),
-    onSuccess: () => { setSelected(new Set()); setCity(""); setVenue(""); q.refetch(); },
+    mutationFn: () =>
+      bulk({
+        data: {
+          session_ids: [...selected],
+          city: city || undefined,
+          venue_name: venue || undefined,
+        },
+      }),
+    onSuccess: () => {
+      setSelected(new Set());
+      setCity("");
+      setVenue("");
+      q.refetch();
+    },
   });
 
   const toggle = (id: string) => {
-    setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+    setSelected((s) => {
+      const n = new Set(s);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
   };
   const toggleAll = () => {
     if (!q.data) return;
-    setSelected((s) => s.size === q.data.rows.length ? new Set() : new Set(q.data.rows.map((r: any) => r.id)));
+    setSelected((s) =>
+      s.size === q.data.rows.length ? new Set() : new Set(q.data.rows.map((r: any) => r.id)),
+    );
   };
 
   return (
     <Card>
-      <CardHeader><CardTitle>1 · Session backfill</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle>1 · Session backfill</CardTitle>
+      </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm">
             <div className="text-muted-foreground mb-1">Sport</div>
-            <select className="rounded border px-2 py-1 bg-background min-w-40"
-              value={sportSlug} onChange={(e) => setSportSlug(e.target.value)}>
+            <select
+              className="rounded border px-2 py-1 bg-background min-w-40"
+              value={sportSlug}
+              onChange={(e) => setSportSlug(e.target.value)}
+            >
               <option value="">All sports</option>
-              {SPORTS.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
+              {SPORTS.map((s) => (
+                <option key={s.slug} value={s.slug}>
+                  {s.name}
+                </option>
+              ))}
             </select>
           </label>
           <label className="text-sm flex-1 min-w-40">
             <div className="text-muted-foreground mb-1">Assign city</div>
-            <input className="w-full rounded border px-2 py-1 bg-background"
-              value={city} onChange={(e) => setCity(e.target.value)} placeholder="Kuala Lumpur" />
+            <input
+              className="w-full rounded border px-2 py-1 bg-background"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="Kuala Lumpur"
+            />
           </label>
           <label className="text-sm flex-1 min-w-40">
             <div className="text-muted-foreground mb-1">Assign venue (optional)</div>
-            <input className="w-full rounded border px-2 py-1 bg-background"
-              value={venue} onChange={(e) => setVenue(e.target.value)} />
+            <input
+              className="w-full rounded border px-2 py-1 bg-background"
+              value={venue}
+              onChange={(e) => setVenue(e.target.value)}
+            />
           </label>
-          <Button variant="outline"
+          <Button
+            variant="outline"
             disabled={!q.data?.rows.length}
-            onClick={() => downloadCsv(`backfill-queue-${sportSlug || "all"}.csv`,
-              (q.data?.rows ?? []).map((r: any) => ({
-                id: r.id, title: r.title, start_at: r.start_at,
-                missing_city: r.city ? "" : "yes",
-                missing_venue: r.venue_id ? "" : "yes",
-                lat: r.lat ?? "", lng: r.lng ?? "",
-              })))}>
+            onClick={() =>
+              downloadCsv(
+                `backfill-queue-${sportSlug || "all"}.csv`,
+                (q.data?.rows ?? []).map((r: any) => ({
+                  id: r.id,
+                  title: r.title,
+                  start_at: r.start_at,
+                  missing_city: r.city ? "" : "yes",
+                  missing_venue: r.venue_id ? "" : "yes",
+                  lat: r.lat ?? "",
+                  lng: r.lng ?? "",
+                })),
+              )
+            }
+          >
             Export CSV
           </Button>
-          <Button disabled={selected.size === 0 || (!city && !venue) || mutation.isPending}
-            onClick={() => mutation.mutate()}>
+          <Button
+            disabled={selected.size === 0 || (!city && !venue) || mutation.isPending}
+            onClick={() => mutation.mutate()}
+          >
             {mutation.isPending ? "Updating…" : `Apply to ${selected.size}`}
           </Button>
         </div>
-        {mutation.error && <p className="text-sm text-destructive">{(mutation.error as Error).message}</p>}
-        {mutation.data && <p className="text-sm text-emerald-600">Updated {mutation.data.updated} session(s).</p>}
+        {mutation.error && (
+          <p className="text-sm text-destructive">{(mutation.error as Error).message}</p>
+        )}
+        {mutation.data && (
+          <p className="text-sm text-emerald-600">Updated {mutation.data.updated} session(s).</p>
+        )}
 
         <div className="overflow-x-auto border rounded">
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground bg-muted/40">
               <tr>
-                <th className="p-2"><input type="checkbox" checked={!!q.data && selected.size === q.data.rows.length && q.data.rows.length > 0} onChange={toggleAll} /></th>
+                <th className="p-2">
+                  <input
+                    type="checkbox"
+                    checked={
+                      !!q.data && selected.size === q.data.rows.length && q.data.rows.length > 0
+                    }
+                    onChange={toggleAll}
+                  />
+                </th>
                 <th className="p-2">Title</th>
                 <th className="p-2">Start</th>
                 <th className="p-2">City</th>
@@ -142,10 +204,22 @@ function SessionBackfillPanel() {
               </tr>
             </thead>
             <tbody>
-              {q.isLoading && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">Loading…</td></tr>}
+              {q.isLoading && (
+                <tr>
+                  <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                    Loading…
+                  </td>
+                </tr>
+              )}
               {q.data?.rows.map((r: any) => (
                 <tr key={r.id} className="border-t">
-                  <td className="p-2"><input type="checkbox" checked={selected.has(r.id)} onChange={() => toggle(r.id)} /></td>
+                  <td className="p-2">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(r.id)}
+                      onChange={() => toggle(r.id)}
+                    />
+                  </td>
                   <td className="p-2">{r.title}</td>
                   <td className="p-2 text-xs">{new Date(r.start_at).toLocaleString()}</td>
                   <td className="p-2 text-xs text-destructive">{r.city ?? "—"}</td>
@@ -153,7 +227,11 @@ function SessionBackfillPanel() {
                 </tr>
               ))}
               {q.data && q.data.rows.length === 0 && (
-                <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">No sessions missing city. ✓</td></tr>
+                <tr>
+                  <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                    No sessions missing city. ✓
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
@@ -180,20 +258,30 @@ function ClubSeedingPanel() {
 
   return (
     <Card>
-      <CardHeader><CardTitle>2 · Club seeding</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle>2 · Club seeding</CardTitle>
+      </CardHeader>
       <CardContent className="space-y-4">
         <div>
-          <div className="text-sm font-medium mb-2">Quick seed (8 sports × city, real club records only)</div>
+          <div className="text-sm font-medium mb-2">
+            Quick seed (8 sports × city, real club records only)
+          </div>
           <div className="flex flex-wrap gap-2">
             {presetsQ.data?.presets.map((p: any) => (
-              <Button key={p.country} variant="outline" size="sm"
+              <Button
+                key={p.country}
+                variant="outline"
+                size="sm"
                 disabled={seedM.isPending}
-                onClick={() => seedM.mutate(p.country)}>
+                onClick={() => seedM.mutate(p.country)}
+              >
                 {p.country}
               </Button>
             ))}
           </div>
-          {seedM.error && <p className="text-sm text-destructive mt-2">{(seedM.error as Error).message}</p>}
+          {seedM.error && (
+            <p className="text-sm text-destructive mt-2">{(seedM.error as Error).message}</p>
+          )}
           {seedM.data && (
             <p className="text-sm text-muted-foreground mt-2">
               Created {seedM.data.created.length} · Skipped {seedM.data.skipped.length}
@@ -206,27 +294,44 @@ function ClubSeedingPanel() {
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm">
               <div className="text-muted-foreground mb-1">Sport</div>
-              <select className="rounded border px-2 py-1 bg-background"
-                value={manual.sport_slug} onChange={(e) => setManual({ ...manual, sport_slug: e.target.value })}>
-                {SPORTS.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
+              <select
+                className="rounded border px-2 py-1 bg-background"
+                value={manual.sport_slug}
+                onChange={(e) => setManual({ ...manual, sport_slug: e.target.value })}
+              >
+                {SPORTS.map((s) => (
+                  <option key={s.slug} value={s.slug}>
+                    {s.name}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="text-sm">
               <div className="text-muted-foreground mb-1">City</div>
-              <input className="rounded border px-2 py-1 bg-background"
-                value={manual.city} onChange={(e) => setManual({ ...manual, city: e.target.value })} />
+              <input
+                className="rounded border px-2 py-1 bg-background"
+                value={manual.city}
+                onChange={(e) => setManual({ ...manual, city: e.target.value })}
+              />
             </label>
             <label className="text-sm flex-1 min-w-48">
               <div className="text-muted-foreground mb-1">Club name</div>
-              <input className="w-full rounded border px-2 py-1 bg-background"
-                value={manual.name} onChange={(e) => setManual({ ...manual, name: e.target.value })} />
+              <input
+                className="w-full rounded border px-2 py-1 bg-background"
+                value={manual.name}
+                onChange={(e) => setManual({ ...manual, name: e.target.value })}
+              />
             </label>
-            <Button disabled={!manual.city || !manual.name || createM.isPending}
-              onClick={() => createM.mutate()}>
+            <Button
+              disabled={!manual.city || !manual.name || createM.isPending}
+              onClick={() => createM.mutate()}
+            >
               {createM.isPending ? "Creating…" : "Create club"}
             </Button>
           </div>
-          {createM.error && <p className="text-sm text-destructive mt-2">{(createM.error as Error).message}</p>}
+          {createM.error && (
+            <p className="text-sm text-destructive mt-2">{(createM.error as Error).message}</p>
+          )}
           {createM.data && (
             <p className="text-sm text-muted-foreground mt-2">
               Created {createM.data.created.length} · Skipped {createM.data.skipped.length}
@@ -262,14 +367,19 @@ function ReadinessPanel() {
           <Button size="sm" variant="outline" onClick={() => q.refetch()} disabled={q.isFetching}>
             {q.isFetching ? "Refreshing…" : "Refresh"}
           </Button>
-          <Button size="sm" variant="outline"
+          <Button
+            size="sm"
+            variant="outline"
             disabled={ready.length === 0 || rerun.isPending}
-            onClick={() => rerun.mutate(true)}>
+            onClick={() => rerun.mutate(true)}
+          >
             Preview clusters
           </Button>
-          <Button size="sm"
+          <Button
+            size="sm"
             disabled={ready.length === 0 || rerun.isPending}
-            onClick={() => rerun.mutate(false)}>
+            onClick={() => rerun.mutate(false)}
+          >
             {rerun.isPending ? "Generating…" : "Re-run cluster generation"}
           </Button>
         </div>
@@ -318,9 +428,11 @@ function ReadinessPanel() {
                       <td className="p-2">{r.cities_ready}</td>
                       <td className="p-2">{r.countries}</td>
                       <td className="p-2">
-                        {r.article_ready
-                          ? <span className="text-emerald-600 font-medium">YES</span>
-                          : <span className="text-muted-foreground">NO</span>}
+                        {r.article_ready ? (
+                          <span className="text-emerald-600 font-medium">YES</span>
+                        ) : (
+                          <span className="text-muted-foreground">NO</span>
+                        )}
                       </td>
                     </tr>
                     {open && (
@@ -375,15 +487,23 @@ function ReadinessPanel() {
         {blocked.length > 0 && (
           <div className="text-xs text-muted-foreground">
             <span className="font-medium text-foreground">Blocked:</span>{" "}
-            {blocked.map((r: any) => `${r.sport_name} (needs ≥3 sessions or ≥2 clubs per city)`).join(" · ")}
+            {blocked
+              .map((r: any) => `${r.sport_name} (needs ≥3 sessions or ≥2 clubs per city)`)
+              .join(" · ")}
           </div>
         )}
 
-        {rerun.error && <p className="text-sm text-destructive">{(rerun.error as Error).message}</p>}
+        {rerun.error && (
+          <p className="text-sm text-destructive">{(rerun.error as Error).message}</p>
+        )}
         {rerun.data && (
           <div className="text-xs rounded border p-3 bg-muted/20">
             <div className="font-medium mb-1">Cluster run result</div>
-            <div>Generated {rerun.data.summary.articles_generated} · Skipped {rerun.data.summary.articles_skipped} · Sports {rerun.data.summary.sports_covered} · Cities {rerun.data.summary.cities_covered}</div>
+            <div>
+              Generated {rerun.data.summary.articles_generated} · Skipped{" "}
+              {rerun.data.summary.articles_skipped} · Sports {rerun.data.summary.sports_covered} ·
+              Cities {rerun.data.summary.cities_covered}
+            </div>
           </div>
         )}
       </CardContent>

@@ -60,7 +60,11 @@ test.describe("Match lifecycle — RSVP through recap", () => {
     }
 
     const title = `E2E Match ${Date.now()}`;
-    await host.getByPlaceholder(/title|session name/i).first().fill(title).catch(() => {});
+    await host
+      .getByPlaceholder(/title|session name/i)
+      .first()
+      .fill(title)
+      .catch(() => {});
     // Best-effort submit — exact form fields vary by sport.
     await tryClick(host, /publish|create|save|launch/i);
 
@@ -102,9 +106,9 @@ test.describe("Match lifecycle — RSVP through recap", () => {
 
     // 7. Recap visible to player
     await player.goto(sessionUrl);
-    await expect(
-      player.getByText(/recap|highlights|mvp|final score/i).first(),
-    ).toBeVisible({ timeout: 15_000 });
+    await expect(player.getByText(/recap|highlights|mvp|final score/i).first()).toBeVisible({
+      timeout: 15_000,
+    });
 
     await hostCtx.close();
     await playerCtx.close();

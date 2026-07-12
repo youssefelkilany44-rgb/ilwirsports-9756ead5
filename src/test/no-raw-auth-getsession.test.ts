@@ -54,10 +54,9 @@ describe("raw supabase.auth.get* call sites", () => {
   it("documents the current count so regressions are visible in PR diffs", () => {
     let raw = "";
     try {
-      raw = execSync(
-        "rg -l 'supabase\\.auth\\.(getSession|getUser)\\b' src/ || true",
-        { encoding: "utf8" },
-      );
+      raw = execSync("rg -l 'supabase\\.auth\\.(getSession|getUser)\\b' src/ || true", {
+        encoding: "utf8",
+      });
     } catch {
       raw = "";
     }

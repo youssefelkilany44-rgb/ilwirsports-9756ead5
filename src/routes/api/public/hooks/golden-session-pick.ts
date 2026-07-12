@@ -24,10 +24,10 @@ export const Route = createFileRoute("/api/public/hooks/golden-session-pick")({
   server: {
     handlers: {
       POST: async (ctx: { request: Request }) => {
-          const r = await requireCronAuth(ctx.request);
-          if (r) return r;
-          return handler();
-        },
+        const r = await requireCronAuth(ctx.request);
+        if (r) return r;
+        return handler();
+      },
     },
   },
 });

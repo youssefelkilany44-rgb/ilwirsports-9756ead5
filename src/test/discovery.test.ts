@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildRails, classifySession, fillPct, remainingSpots, type RailCtx, type DiscoverySession } from "@/lib/discovery";
+import {
+  buildRails,
+  classifySession,
+  fillPct,
+  remainingSpots,
+  type RailCtx,
+  type DiscoverySession,
+} from "@/lib/discovery";
 
 const ctx = (overrides: Partial<RailCtx> = {}): RailCtx => ({
   now: new Date("2026-05-14T19:00:00+08:00"), // Thursday 7pm KL
@@ -85,9 +92,24 @@ describe("buildRails", () => {
 
   it("builds starting-soon, tonight and nearby rails from real data", () => {
     const sessions: DiscoverySession[] = [
-      make({ id: "a", start_at: new Date("2026-05-14T19:30:00+08:00").toISOString(), lat: 3.14, lng: 101.69 }),
-      make({ id: "b", start_at: new Date("2026-05-14T21:00:00+08:00").toISOString(), lat: 3.20, lng: 101.70 }),
-      make({ id: "c", start_at: new Date("2026-05-17T10:00:00+08:00").toISOString(), lat: 3.30, lng: 101.80 }),
+      make({
+        id: "a",
+        start_at: new Date("2026-05-14T19:30:00+08:00").toISOString(),
+        lat: 3.14,
+        lng: 101.69,
+      }),
+      make({
+        id: "b",
+        start_at: new Date("2026-05-14T21:00:00+08:00").toISOString(),
+        lat: 3.2,
+        lng: 101.7,
+      }),
+      make({
+        id: "c",
+        start_at: new Date("2026-05-17T10:00:00+08:00").toISOString(),
+        lat: 3.3,
+        lng: 101.8,
+      }),
     ];
     const rails = buildRails(sessions, ctx());
     const ids = rails.map((r) => r.id);
@@ -98,20 +120,29 @@ describe("buildRails", () => {
   });
 
   it("respects geo absence by skipping nearby rails", () => {
-    const sessions = [make({ id: "a", start_at: new Date("2026-05-14T21:00:00+08:00").toISOString() })];
+    const sessions = [
+      make({ id: "a", start_at: new Date("2026-05-14T21:00:00+08:00").toISOString() }),
+    ];
     const rails = buildRails(sessions, ctx({ geo: null }));
     expect(rails.find((r) => r.id.startsWith("nearby"))).toBeUndefined();
   });
 
   it("never produces a rail with zero sessions", () => {
-    const sessions = [make({ id: "a", start_at: new Date("2026-05-14T21:00:00+08:00").toISOString() })];
+    const sessions = [
+      make({ id: "a", start_at: new Date("2026-05-14T21:00:00+08:00").toISOString() }),
+    ];
     const rails = buildRails(sessions, ctx());
     for (const r of rails) expect(r.sessions.length).toBeGreaterThan(0);
   });
 
   it("keeps nearby_5 even when its sole session also matches starting_soon", () => {
     const sessions = [
-      make({ id: "a", start_at: new Date("2026-05-14T19:30:00+08:00").toISOString(), lat: 3.14, lng: 101.69 }),
+      make({
+        id: "a",
+        start_at: new Date("2026-05-14T19:30:00+08:00").toISOString(),
+        lat: 3.14,
+        lng: 101.69,
+      }),
     ];
     const rails = buildRails(sessions, ctx());
     const ids = rails.map((r) => r.id);

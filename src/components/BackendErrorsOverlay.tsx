@@ -71,8 +71,13 @@ export function BackendErrorsOverlay() {
     if ((orig as any).__ilwirWrapped) return;
 
     const wrapped: typeof fetch = async (input, init) => {
-      const method = (init?.method ?? (typeof input !== "string" && "method" in (input as any) ? (input as Request).method : "GET")) || "GET";
-      const url = typeof input === "string" ? input : (input as Request).url ?? String(input);
+      const method =
+        (init?.method ??
+          (typeof input !== "string" && "method" in (input as any)
+            ? (input as Request).method
+            : "GET")) ||
+        "GET";
+      const url = typeof input === "string" ? input : ((input as Request).url ?? String(input));
       let res: Response;
       try {
         res = await orig(input as any, init);
@@ -101,7 +106,10 @@ export function BackendErrorsOverlay() {
         throw err;
       }
       if (!res.ok && res.status >= 400) {
-        const bodyText = await res.clone().text().catch(() => "");
+        const bodyText = await res
+          .clone()
+          .text()
+          .catch(() => "");
         const diagnostic = parseBackendFailure({ status: res.status, method, url, bodyText });
         push({
           status: res.status,
@@ -151,7 +159,12 @@ export function BackendErrorsOverlay() {
             .slice(0, 220);
           // Skip React DevTools / hydration noise that isn't user-actionable.
           if (msg && !msg.includes("Download the React DevTools")) {
-            push({ status: 0, method: "CONSOLE", url: "console.error", message: msg || "console.error" });
+            push({
+              status: 0,
+              method: "CONSOLE",
+              url: "console.error",
+              message: msg || "console.error",
+            });
           }
         } catch {
           // ignore
@@ -165,11 +178,22 @@ export function BackendErrorsOverlay() {
     // Catch unhandled promise rejections — almost always a missed await.
     const onRejection = (e: PromiseRejectionEvent) => {
       const reason = (e.reason as any)?.message ?? String(e.reason ?? "Unhandled rejection");
-      push({ status: 0, method: "PROMISE", url: "unhandledrejection", message: String(reason).slice(0, 220) });
+      push({
+        status: 0,
+        method: "PROMISE",
+        url: "unhandledrejection",
+        message: String(reason).slice(0, 220),
+      });
     };
     window.addEventListener("unhandledrejection", onRejection);
 
-    function push(f: Omit<Failure, "id" | "ts" | "path" | "tab" | "table" | "rule" | "code" | "hint" | "rawMessage"> & Partial<Pick<Failure, "table" | "rule" | "code" | "hint" | "rawMessage">>) {
+    function push(
+      f: Omit<
+        Failure,
+        "id" | "ts" | "path" | "tab" | "table" | "rule" | "code" | "hint" | "rawMessage"
+      > &
+        Partial<Pick<Failure, "table" | "rule" | "code" | "hint" | "rawMessage">>,
+    ) {
       const path = location.pathname;
       const entry: Failure = {
         table: null,

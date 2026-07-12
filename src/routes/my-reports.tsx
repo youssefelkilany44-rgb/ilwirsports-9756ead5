@@ -12,8 +12,7 @@ export const Route = createFileRoute("/my-reports")({
       { title: "Your Reports — ILWIR" },
       {
         name: "description",
-        content:
-          "Track the status of the moderation reports you've submitted to the ILWIR team.",
+        content: "Track the status of the moderation reports you've submitted to the ILWIR team.",
       },
       { name: "robots", content: "noindex,nofollow" },
     ],
@@ -106,8 +105,8 @@ function MyReportsPage() {
             Every report counts.
           </h2>
           <p className="mt-1.5 max-w-[40ch] text-[13px] text-mist">
-            We received your reports. Track their progress below — our moderation team reviews
-            each submission with care.
+            We received your reports. Track their progress below — our moderation team reviews each
+            submission with care.
           </p>
         </div>
       </header>
@@ -221,9 +220,7 @@ function MyReportsPage() {
 }
 
 function prettyReason(reason: string): string {
-  return reason
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return reason.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function formatDate(iso: string): string {

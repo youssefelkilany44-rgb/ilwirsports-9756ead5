@@ -19,8 +19,13 @@ function makeSupabase() {
       else calls.otherFrom++;
       const _ = start("fromVenues");
       return {
-        select() { return this; },
-        in() { _.done(); return Promise.resolve({ data: [], error: null }); },
+        select() {
+          return this;
+        },
+        in() {
+          _.done();
+          return Promise.resolve({ data: [], error: null });
+        },
       } as any;
     },
     rpc(name: string) {
@@ -38,7 +43,8 @@ describe("attachVenueBadges performance contract", () => {
   it("issues at most 1 venues query + 1 activity RPC for 50 rows", async () => {
     const { supabase, calls } = makeSupabase();
     const rows = Array.from({ length: 50 }, (_, i) => ({
-      venue_id: `v-${i % 10}`, sport_id: "futsal",
+      venue_id: `v-${i % 10}`,
+      sport_id: "futsal",
     }));
     await attachVenueBadges(supabase as any, rows);
     expect(calls.fromVenues).toBeLessThanOrEqual(1);
@@ -49,7 +55,8 @@ describe("attachVenueBadges performance contract", () => {
   it("scales O(1) in DB calls when row count grows 10x", async () => {
     const { supabase, calls } = makeSupabase();
     const rows = Array.from({ length: 500 }, (_, i) => ({
-      venue_id: `v-${i % 50}`, sport_id: "futsal",
+      venue_id: `v-${i % 50}`,
+      sport_id: "futsal",
     }));
     await attachVenueBadges(supabase as any, rows);
     expect(calls.fromVenues).toBeLessThanOrEqual(1);
@@ -59,7 +66,8 @@ describe("attachVenueBadges performance contract", () => {
   it("completes attachment for 500 rows in under 100ms wall time", async () => {
     const { supabase } = makeSupabase();
     const rows = Array.from({ length: 500 }, (_, i) => ({
-      venue_id: `v-${i % 50}`, sport_id: "futsal",
+      venue_id: `v-${i % 50}`,
+      sport_id: "futsal",
     }));
     const t0 = performance.now();
     await attachVenueBadges(supabase as any, rows);

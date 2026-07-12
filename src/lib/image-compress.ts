@@ -29,15 +29,13 @@ export class ImageCompressionFailedError extends Error {
 
 function notifyError(message: string, file: File, err: unknown) {
   if (typeof window === "undefined") return;
-  void import("sonner")
-    .then(({ toast }) => toast.error(message))
-    .catch(() => {});
+  void import("sonner").then(({ toast }) => toast.error(message)).catch(() => {});
   void import("@/lib/error-reporter")
     .then(({ reportClientError }) =>
       reportClientError({
         source: "image-compression",
         message: err instanceof Error ? err.message : String(err),
-        stack: err instanceof Error ? err.stack ?? null : null,
+        stack: err instanceof Error ? (err.stack ?? null) : null,
         context: { fileName: file.name, fileSize: file.size, fileType: file.type },
       }),
     )
@@ -61,10 +59,7 @@ export type CompressOptions = {
   maxBytes?: number;
 };
 
-export async function compressImage(
-  file: File,
-  opts: CompressOptions = {},
-): Promise<File> {
+export async function compressImage(file: File, opts: CompressOptions = {}): Promise<File> {
   const {
     maxWidth = 1600,
     maxHeight = 1600,
@@ -104,9 +99,7 @@ export async function compressImage(
     const blob: Blob | null =
       "convertToBlob" in canvas
         ? await (canvas as OffscreenCanvas).convertToBlob({ type: mimeType, quality })
-        : await new Promise((res) =>
-            (canvas as HTMLCanvasElement).toBlob(res, mimeType, quality),
-          );
+        : await new Promise((res) => (canvas as HTMLCanvasElement).toBlob(res, mimeType, quality));
 
     if (!blob || blob.size >= file.size) return file;
 
@@ -117,11 +110,7 @@ export async function compressImage(
     // Canvas/bitmap allocation can OOM on huge images (especially iOS Safari).
     // Surface toast + report, then reject with a typed error so the caller can
     // offer a "upload original without compression" fallback UI.
-    notifyError(
-      "Image is too large. Max size: 10MB. Please choose a smaller image.",
-      file,
-      err,
-    );
+    notifyError("Image is too large. Max size: 10MB. Please choose a smaller image.", file, err);
     return Promise.reject(new ImageCompressionFailedError(file, err));
   }
 }

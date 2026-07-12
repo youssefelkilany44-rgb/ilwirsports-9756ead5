@@ -82,7 +82,12 @@ export type VolumeState = {
  * stacked with per-product on the same product's lines).
  */
 export function computeVolumeDiscount(
-  lines: Array<{ product_id: string | null; product_title: string | null; quantity: number; line_cents: number }>,
+  lines: Array<{
+    product_id: string | null;
+    product_title: string | null;
+    quantity: number;
+    line_cents: number;
+  }>,
   tiers: VolumeTier[],
 ): VolumeState {
   if (!tiers.length || !lines.length) return { discount_cents: 0, applied: [] };
@@ -154,10 +159,7 @@ export function computeVolumeDiscount(
   return { discount_cents: total, applied };
 }
 
-export function computeGwpState(
-  subtotalCents: number,
-  offer: GwpOffer | null,
-): GwpState {
+export function computeGwpState(subtotalCents: number, offer: GwpOffer | null): GwpState {
   if (!offer || !offer.active) return { active: false };
   const threshold = offer.threshold_cents;
   const reached = subtotalCents >= threshold;
@@ -170,12 +172,12 @@ export function computeGwpState(
         ? `your free ${offer.gift_product.title}`
         : "your free gift";
   const message = reached
-    ? offer.copy_unlocked ??
+    ? (offer.copy_unlocked ??
       (offer.reward_type === "barakah"
         ? "Unlocked — a newcomer's session will be funded in your name at checkout."
-        : `Unlocked — ${giftLabel} is in your bag.`)
-    : offer.copy_progress ??
-      `Add ${formatMoney(remaining, offer.currency)} more to unlock ${giftLabel}.`;
+        : `Unlocked — ${giftLabel} is in your bag.`))
+    : (offer.copy_progress ??
+      `Add ${formatMoney(remaining, offer.currency)} more to unlock ${giftLabel}.`);
   return {
     active: true,
     offer,
@@ -197,7 +199,10 @@ export function formatMoney(cents: number, currency = "MYR"): string {
   }
 }
 
-export function isBannerLive(b: Pick<PromoBanner, "active" | "starts_at" | "ends_at">, now = Date.now()): boolean {
+export function isBannerLive(
+  b: Pick<PromoBanner, "active" | "starts_at" | "ends_at">,
+  now = Date.now(),
+): boolean {
   if (!b.active) return false;
   const s = new Date(b.starts_at).getTime();
   const e = new Date(b.ends_at).getTime();

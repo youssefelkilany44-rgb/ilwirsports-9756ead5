@@ -20,7 +20,10 @@ export const Route = createFileRoute("/membership/billing")({
   head: () => ({
     meta: [
       { title: "Billing — ILWIR Membership" },
-      { name: "description", content: "Your membership receipts, renewal status, and auto-renew controls." },
+      {
+        name: "description",
+        content: "Your membership receipts, renewal status, and auto-renew controls.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -28,7 +31,9 @@ export const Route = createFileRoute("/membership/billing")({
 });
 
 function money(c: number, ccy = "MYR") {
-  return new Intl.NumberFormat("en-MY", { style: "currency", currency: ccy }).format((c ?? 0) / 100);
+  return new Intl.NumberFormat("en-MY", { style: "currency", currency: ccy }).format(
+    (c ?? 0) / 100,
+  );
 }
 function fmtDate(iso: string | null | undefined) {
   if (!iso) return "—";
@@ -43,7 +48,9 @@ function StatusPill({ status }: { status: string }) {
     cancelled: "bg-white/10 text-mist",
   };
   return (
-    <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${map[status] ?? "bg-white/10 text-mist"}`}>
+    <span
+      className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${map[status] ?? "bg-white/10 text-mist"}`}
+    >
       {status}
     </span>
   );
@@ -94,7 +101,9 @@ function BillingPage() {
 
       {/* Status card */}
       <section className="rounded-2xl border border-white/10 bg-white/5 p-4">
-        <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">Current plan</div>
+        <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+          Current plan
+        </div>
         <div className="mt-1 flex flex-wrap items-baseline gap-2">
           <span className="font-display text-2xl font-bold">{TIER_LABEL[tier]}</span>
           {m?.status ? <StatusPill status={m.status} /> : null}
@@ -143,7 +152,9 @@ function BillingPage() {
                 <div className="text-mist">{row.cycle}</div>
                 <div>{money(row.amount_cents, row.currency)}</div>
                 <div className="text-mist">{row.provider}</div>
-                <div className="ml-auto"><StatusPill status={row.status} /></div>
+                <div className="ml-auto">
+                  <StatusPill status={row.status} />
+                </div>
               </li>
             ))
           )}

@@ -46,8 +46,14 @@ function attachConsoleGuard(page: Page): { errors: string[] } {
 async function signIn(page: Page) {
   await page.goto("/login", { waitUntil: "domcontentloaded" });
   await page.getByLabel(/email/i).first().fill(EMAIL!);
-  await page.getByLabel(/password/i).first().fill(PASSWORD!);
-  await page.getByRole("button", { name: /sign in|log in/i }).first().click();
+  await page
+    .getByLabel(/password/i)
+    .first()
+    .fill(PASSWORD!);
+  await page
+    .getByRole("button", { name: /sign in|log in/i })
+    .first()
+    .click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 15_000 });
 }
 

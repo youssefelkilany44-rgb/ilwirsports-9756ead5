@@ -57,7 +57,9 @@ function QaAiPlanPage() {
     }
   };
 
-  useEffect(() => { runReal(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  useEffect(() => {
+    runReal(); /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, []);
 
   // Mirror the profile page's toast-on-error contract so QA exercises it.
   useEffect(() => {
@@ -67,14 +69,19 @@ function QaAiPlanPage() {
       lastToastRef.current = err;
       toast.error("Weekly plan unavailable", {
         description: err,
-        action: { label: "Retry", onClick: () => { setForced(null); runReal(); } },
+        action: {
+          label: "Retry",
+          onClick: () => {
+            setForced(null);
+            runReal();
+          },
+        },
       });
     }
     if (src !== "error") lastToastRef.current = null;
   }, [forced, realResult]);
 
-  const successOk =
-    !realError && realResult !== null && (realResult as any)?.source !== "error";
+  const successOk = !realError && realResult !== null && (realResult as any)?.source !== "error";
   const fallbackOk =
     forced !== null && (forced as any).source === "error" && !!(forced as any).error;
 
@@ -82,8 +89,8 @@ function QaAiPlanPage() {
     <main className="mx-auto max-w-2xl p-4 text-sm text-pearl">
       <h1 className="text-xl font-bold">QA · getAiIdentityPlan</h1>
       <p className="mt-1 text-mist">
-        Validates the success path, the forced-failure fallback UI, and the
-        retry control. No data is mutated.
+        Validates the success path, the forced-failure fallback UI, and the retry control. No data
+        is mutated.
       </p>
 
       <section className="mt-6 rounded-2xl border border-border bg-card/60 p-4">
@@ -109,9 +116,7 @@ function QaAiPlanPage() {
           {realLoading ? "Calling…" : "Re-run"}
         </button>
         <pre className="mt-3 max-h-64 overflow-auto rounded-md bg-onyx/60 p-2 text-[11px]">
-{realError
-  ? `THREW: ${realError}`
-  : JSON.stringify(realResult, null, 2)}
+          {realError ? `THREW: ${realError}` : JSON.stringify(realResult, null, 2)}
         </pre>
       </section>
 
@@ -136,7 +141,10 @@ function QaAiPlanPage() {
           </button>
           <button
             type="button"
-            onClick={() => { setForced(null); runReal(); }}
+            onClick={() => {
+              setForced(null);
+              runReal();
+            }}
             className="rounded-md border border-emerald-glow/40 bg-emerald-core/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-emerald-glow hover:bg-emerald-core/20"
           >
             Retry (clears failure)
@@ -148,13 +156,16 @@ function QaAiPlanPage() {
             <p className="text-[12px] text-mist">{(forced as any).error}</p>
             <button
               type="button"
-              onClick={() => { setForced(null); runReal(); }}
+              onClick={() => {
+                setForced(null);
+                runReal();
+              }}
               className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-emerald-glow/40 bg-emerald-core/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-emerald-glow hover:bg-emerald-core/20"
             >
               <RefreshCw className="h-3 w-3" /> Retry
             </button>
             <pre className="mt-2 max-h-40 overflow-auto rounded-md bg-onyx/60 p-2 text-[11px]">
-{JSON.stringify(forced, null, 2)}
+              {JSON.stringify(forced, null, 2)}
             </pre>
           </div>
         )}
@@ -163,12 +174,15 @@ function QaAiPlanPage() {
       <section className="mt-4 rounded-2xl border border-border bg-card/60 p-4">
         <h2 className="font-bold">Expected on profile page</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-mist">
-          <li>If the server returns <code>source: "error"</code>, a sonner toast
-            appears with a Retry action.</li>
-          <li>The plan card shows the friendly error text + a Retry button
-            (never blank).</li>
-          <li>Server logs include <code>[getAiIdentityPlan] failed</code> with a
-            <code> correlationId </code> and <code>step</code>.</li>
+          <li>
+            If the server returns <code>source: "error"</code>, a sonner toast appears with a Retry
+            action.
+          </li>
+          <li>The plan card shows the friendly error text + a Retry button (never blank).</li>
+          <li>
+            Server logs include <code>[getAiIdentityPlan] failed</code> with a
+            <code> correlationId </code> and <code>step</code>.
+          </li>
         </ul>
       </section>
     </main>

@@ -125,9 +125,7 @@ test.describe("admin auth — seeded admin", () => {
     ];
     for (const path of subRoutes) {
       await page.goto(path, { waitUntil: "domcontentloaded" });
-      await page
-        .waitForLoadState("networkidle", { timeout: 5_000 })
-        .catch(() => {});
+      await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
       expect(page.url(), `bounced away from ${path}`).not.toMatch(/\/admin\/login/);
       expect(isPublicLoginUrl(page.url()), `bounced to /login from ${path}`).toBe(false);
       await assertNotBlank(page);
@@ -219,8 +217,6 @@ test.describe("admin auth — seeded admin", () => {
   });
 });
 
-
-
 test.describe("admin auth — cron endpoint hardening", () => {
   test("/api/public/push-dispatch rejects unauthenticated POST", async ({ request }) => {
     const res = await request.post("/api/public/push-dispatch");
@@ -234,4 +230,3 @@ test.describe("admin auth — cron endpoint hardening", () => {
     expect(res.status(), "cron endpoint must require apikey").toBe(401);
   });
 });
-

@@ -39,7 +39,11 @@ const Body = z.object({
 const GH = "https://api.github.com";
 
 /** Extract rate-limit + scope metadata from a GitHub response. */
-function ghMeta(res: Response, req: { method: string; url: string }, extra: Record<string, unknown> = {}) {
+function ghMeta(
+  res: Response,
+  req: { method: string; url: string },
+  extra: Record<string, unknown> = {},
+) {
   const h = res.headers;
   return {
     request: { method: req.method, url: req.url },
@@ -102,8 +106,8 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
           repoSource: process.env.GITHUB_REPOSITORY
             ? "GITHUB_REPOSITORY"
             : process.env.GITHUB_REPO
-            ? "GITHUB_REPO"
-            : null,
+              ? "GITHUB_REPO"
+              : null,
           seoDispatchKey: keyCheck.ok,
           seoDispatchKeyReason: keyCheck.ok ? null : keyCheck.reason,
         };
@@ -141,7 +145,12 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
           }
         }
         return respond({
-          ok: env.githubToken && env.githubRepository && env.seoDispatchKey && workflowOk && dispatchOk,
+          ok:
+            env.githubToken &&
+            env.githubRepository &&
+            env.seoDispatchKey &&
+            workflowOk &&
+            dispatchOk,
           env,
           repo,
           ref,
@@ -229,7 +238,12 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
               ok: false,
               stage: "preflight",
               error: "cannot read workflow file",
-              diagnostic: { repo, workflow, ref, ...ghMeta(pre, { method: "GET", url: preUrl }, { body: await pre.text() }) },
+              diagnostic: {
+                repo,
+                workflow,
+                ref,
+                ...ghMeta(pre, { method: "GET", url: preUrl }, { body: await pre.text() }),
+              },
             },
             { status: 502 },
           );
@@ -239,17 +253,28 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
         const dispatchCfg = readDispatchCfg(doc);
         if (dispatchCfg === null) {
           return Response.json(
-            { ok: false, stage: "preflight", error: "workflow has no workflow_dispatch trigger", diagnostic: { repo, workflow, ref } },
+            {
+              ok: false,
+              stage: "preflight",
+              error: "workflow has no workflow_dispatch trigger",
+              diagnostic: { repo, workflow, ref },
+            },
             { status: 400 },
           );
         }
-        const schemaInputs: Record<string, { required?: boolean; type?: string; options?: string[] }> = dispatchCfg?.inputs ?? {};
+        const schemaInputs: Record<
+          string,
+          { required?: boolean; type?: string; options?: string[] }
+        > = dispatchCfg?.inputs ?? {};
         const unknown = Object.keys(inputs).filter((k) => !(k in schemaInputs));
         const missing = Object.entries(schemaInputs)
           .filter(([k, v]) => v?.required && !inputs[k]?.length)
           .map(([k]) => k);
         const choiceViolations = Object.entries(inputs)
-          .filter(([k, v]) => Array.isArray(schemaInputs[k]?.options) && !schemaInputs[k]!.options!.includes(v))
+          .filter(
+            ([k, v]) =>
+              Array.isArray(schemaInputs[k]?.options) && !schemaInputs[k]!.options!.includes(v),
+          )
           .map(([k]) => k);
         if (unknown.length || missing.length || choiceViolations.length) {
           return Response.json(
@@ -285,7 +310,12 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
               stage: "dispatch",
               error: `GitHub dispatch failed (${dispatched.res.status})`,
               attempts: dispatched.attempt,
-              diagnostic: { repo, workflow, ref, ...ghMeta(dispatched.res, { method: "POST", url: dispatchUrl }, { body }) },
+              diagnostic: {
+                repo,
+                workflow,
+                ref,
+                ...ghMeta(dispatched.res, { method: "POST", url: dispatchUrl }, { body }),
+              },
             },
             { status: 502 },
           );
@@ -307,7 +337,11 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
           runId: run?.id ?? null,
           runName: run?.name ?? workflow,
           status: run?.status ?? "queued",
-          throttle: { remaining: rl.remaining, limit: DISPATCH_LIMIT, windowMs: DISPATCH_WINDOW_MS },
+          throttle: {
+            remaining: rl.remaining,
+            limit: DISPATCH_LIMIT,
+            windowMs: DISPATCH_WINDOW_MS,
+          },
           github: ghMeta(runsRes, { method: "GET", url: runsUrl }),
         });
       },

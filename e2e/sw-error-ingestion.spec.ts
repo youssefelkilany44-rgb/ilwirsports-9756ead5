@@ -34,9 +34,7 @@ test("sw-error rejects malformed payload", async ({ request }) => {
   expect(res.status()).toBe(400);
 });
 
-test("sw-error accepts non-2xx fetch payload with status + responseBody", async ({
-  request,
-}) => {
+test("sw-error accepts non-2xx fetch payload with status + responseBody", async ({ request }) => {
   const res = await request.post("/api/public/sw-error", {
     data: {
       kind: "fetch",

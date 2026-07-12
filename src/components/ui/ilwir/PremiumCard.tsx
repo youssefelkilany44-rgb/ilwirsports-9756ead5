@@ -14,11 +14,9 @@ const cardVariants = cva(
     variants: {
       tone: {
         neutral: "hover:hairline-strong hover:shadow-depth-2",
-        emerald:
-          "hover:border-[var(--border-active-emerald)] hover:glow-emerald-sm",
+        emerald: "hover:border-[var(--border-active-emerald)] hover:glow-emerald-sm",
         gold: "hover:border-[var(--border-active-gold)] hover:glow-gold-sm",
-        accent:
-          "hover:[border-color:color-mix(in_oklab,var(--tab-accent)_55%,transparent)]",
+        accent: "hover:[border-color:color-mix(in_oklab,var(--tab-accent)_55%,transparent)]",
       },
       pad: {
         none: "p-0",
@@ -35,8 +33,7 @@ const cardVariants = cva(
   },
 );
 
-type Props = Omit<HTMLMotionProps<"div">, "ref"> &
-  VariantProps<typeof cardVariants>;
+type Props = Omit<HTMLMotionProps<"div">, "ref"> & VariantProps<typeof cardVariants>;
 
 export const PremiumCard = React.forwardRef<HTMLDivElement, Props>(
   ({ className, tone, pad, interactive, ...rest }, ref) => {

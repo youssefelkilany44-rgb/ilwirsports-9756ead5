@@ -185,7 +185,10 @@ export function DuaSheet({
     if (!audioRef.current) audioRef.current = new Audio();
     audioRef.current.src = d.audio_url;
     audioRef.current.onended = () => setPlayingId(null);
-    audioRef.current.play().then(() => setPlayingId(d.id)).catch(() => setPlayingId(null));
+    audioRef.current
+      .play()
+      .then(() => setPlayingId(d.id))
+      .catch(() => setPlayingId(null));
   };
 
   const shareDua = async (d: Dua) => {
@@ -197,9 +200,7 @@ export function DuaSheet({
   };
 
   const current = filtered[idx];
-  const liveAnnouncement = current
-    ? `Dua ${idx + 1} of ${filtered.length}: ${current.title}`
-    : "";
+  const liveAnnouncement = current ? `Dua ${idx + 1} of ${filtered.length}: ${current.title}` : "";
 
   return (
     <PremiumSheet
@@ -209,13 +210,13 @@ export function DuaSheet({
       className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden p-0 pb-[max(env(safe-area-inset-bottom),1rem)]"
     >
       {/* Static gold halo (drift particles removed for stability) */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 overflow-hidden"
-      >
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
           className="absolute -bottom-10 left-1/2 h-40 w-[120%] -translate-x-1/2 rounded-full blur-3xl"
-          style={{ background: "radial-gradient(closest-side, oklch(0.78 0.17 156 / 0.10), transparent 70%)" }}
+          style={{
+            background:
+              "radial-gradient(closest-side, oklch(0.78 0.17 156 / 0.10), transparent 70%)",
+          }}
         />
       </div>
 
@@ -237,246 +238,259 @@ export function DuaSheet({
         <span aria-hidden className="mt-3 block h-px w-12 rounded-full bg-gradient-emerald" />
       </div>
 
-            {/* Categories */}
-            <div
-              role="tablist"
-              aria-label="Dua categories"
-              className="relative z-10 mt-4 flex gap-2 overflow-x-auto px-6 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      {/* Categories */}
+      <div
+        role="tablist"
+        aria-label="Dua categories"
+        className="relative z-10 mt-4 flex gap-2 overflow-x-auto px-6 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {DUA_CATEGORIES.map((c) => {
+          const Icon = c.icon;
+          const count =
+            c.key === "all"
+              ? duas.length
+              : c.key === "saved"
+                ? bookmarks.size
+                : duas.filter((d) => categoryOf(d) === c.key).length;
+          const active = cat === c.key;
+          return (
+            <button
+              key={c.key}
+              role="tab"
+              onClick={() => handleCat(c.key)}
+              className={cn(
+                "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] transition",
+                active
+                  ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
+                  : "border-border bg-card text-mist hover:border-emerald-core/30",
+              )}
+              aria-selected={active}
+              aria-label={`${c.label} category, ${count} dua${count === 1 ? "" : "s"}`}
             >
-              {DUA_CATEGORIES.map((c) => {
-                const Icon = c.icon;
-                const count =
-                  c.key === "all"
-                    ? duas.length
-                    : c.key === "saved"
-                      ? bookmarks.size
-                      : duas.filter((d) => categoryOf(d) === c.key).length;
-                const active = cat === c.key;
+              <Icon className="h-3.5 w-3.5" />
+              {c.label}
+              <span className="text-pearl/40">·{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Cards */}
+      <div className="relative z-10 mt-2 flex-1 overflow-hidden">
+        {filtered.length === 0 ? (
+          <div className="px-6 py-12 text-center">
+            <Sparkles className="mx-auto h-8 w-8 text-mist" />
+            <p className="mt-3 font-display text-base font-bold text-pearl">Nothing here yet</p>
+            <p className="mt-1 text-[12px] text-mist">
+              {cat === "saved"
+                ? "Bookmark a dua to find it here later."
+                : "More duas in this category are coming soon."}
+            </p>
+          </div>
+        ) : (
+          <div
+            ref={emblaRef}
+            className="overflow-hidden"
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="Swipe between duas"
+          >
+            <div className="flex">
+              {filtered.map((d, i) => {
+                const saved = bookmarks.has(d.id);
+                const playing = playingId === d.id;
                 return (
-                  <button
-                    key={c.key}
-                    role="tab"
-                    onClick={() => handleCat(c.key)}
-                    className={cn(
-                      "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] transition",
-                      active
-                        ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
-                        : "border-border bg-card text-mist hover:border-emerald-core/30",
-                    )}
-                    aria-selected={active}
-                    aria-label={`${c.label} category, ${count} dua${count === 1 ? "" : "s"}`}
+                  <div
+                    key={d.id}
+                    role="group"
+                    aria-roledescription="slide"
+                    aria-label={`${i + 1} of ${filtered.length}: ${d.title}`}
+                    className="min-w-0 shrink-0 grow-0 basis-full px-6 py-4"
                   >
-                    <Icon className="h-3.5 w-3.5" />
-                    {c.label}
-                    <span className="text-pearl/40">·{count}</span>
-                  </button>
+                    <motion.article
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.35 }}
+                      className="relative overflow-hidden rounded-3xl border border-emerald-core/30 bg-card/60 p-5 backdrop-blur-sm"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-emerald-glow">
+                          <Sparkles className="h-4 w-4" />
+                          <span className="text-[10px] font-bold uppercase tracking-[0.3em]">
+                            {d.title}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {d.audio_url && (
+                            <button
+                              onClick={() => {
+                                haptic(10);
+                                playAudio(d);
+                              }}
+                              className={cn(
+                                "grid h-8 w-8 place-items-center rounded-full border transition",
+                                playing
+                                  ? "border-emerald-core/50 bg-emerald-core/20 text-emerald-glow"
+                                  : "border-border bg-card text-mist",
+                              )}
+                              aria-label={
+                                playing ? `Pause audio for ${d.title}` : `Play audio for ${d.title}`
+                              }
+                            >
+                              {playing ? (
+                                <Pause className="h-4 w-4" />
+                              ) : (
+                                <Volume2 className="h-4 w-4" />
+                              )}
+                            </button>
+                          )}
+                          <button
+                            onClick={() => {
+                              haptic(8);
+                              shareDua(d);
+                            }}
+                            className="grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-mist"
+                            aria-label={`Share ${d.title}`}
+                          >
+                            <Share2 className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => {
+                              haptic(saved ? 6 : [10, 30, 14]);
+                              onToggleBookmark(d.id, !saved);
+                            }}
+                            className={cn(
+                              "grid h-8 w-8 place-items-center rounded-full border transition",
+                              saved
+                                ? "border-gold/50 bg-gold/15 text-gold"
+                                : "border-border bg-card text-mist",
+                            )}
+                            aria-pressed={saved}
+                            aria-label={
+                              saved
+                                ? `Remove bookmark from ${d.title}`
+                                : `Save ${d.title} to bookmarks`
+                            }
+                          >
+                            {saved ? (
+                              <BookmarkCheck className="h-4 w-4" />
+                            ) : (
+                              <Bookmark className="h-4 w-4" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      <p
+                        dir="rtl"
+                        lang="ar"
+                        className="mt-6 text-right font-arabic text-3xl leading-loose text-pearl"
+                      >
+                        {d.arabic}
+                      </p>
+                      {d.transliteration && (
+                        <p className="mt-4 text-[13px] italic leading-relaxed text-pearl/80">
+                          {d.transliteration}
+                        </p>
+                      )}
+                      {d.meaning && (
+                        <p className="mt-3 text-[13px] leading-relaxed text-mist">{d.meaning}</p>
+                      )}
+                    </motion.article>
+                  </div>
                 );
               })}
             </div>
+          </div>
+        )}
+      </div>
 
-            {/* Cards */}
-            <div className="relative z-10 mt-2 flex-1 overflow-hidden">
-              {filtered.length === 0 ? (
-                <div className="px-6 py-12 text-center">
-                  <Sparkles className="mx-auto h-8 w-8 text-mist" />
-                  <p className="mt-3 font-display text-base font-bold text-pearl">
-                    Nothing here yet
-                  </p>
-                  <p className="mt-1 text-[12px] text-mist">
-                    {cat === "saved"
-                      ? "Bookmark a dua to find it here later."
-                      : "More duas in this category are coming soon."}
-                  </p>
-                </div>
-              ) : (
-                <div
-                  ref={emblaRef}
-                  className="overflow-hidden"
-                  role="region"
-                  aria-roledescription="carousel"
-                  aria-label="Swipe between duas"
-                >
-                  <div className="flex">
-                    {filtered.map((d, i) => {
-                      const saved = bookmarks.has(d.id);
-                      const playing = playingId === d.id;
-                      return (
-                        <div
-                          key={d.id}
-                          role="group"
-                          aria-roledescription="slide"
-                          aria-label={`${i + 1} of ${filtered.length}: ${d.title}`}
-                          className="min-w-0 shrink-0 grow-0 basis-full px-6 py-4"
-                        >
-                          <motion.article
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.35 }}
-                            className="relative overflow-hidden rounded-3xl border border-emerald-core/30 bg-card/60 p-5 backdrop-blur-sm"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 text-emerald-glow">
-                                <Sparkles className="h-4 w-4" />
-                                <span className="text-[10px] font-bold uppercase tracking-[0.3em]">
-                                  {d.title}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-1.5">
-                                {d.audio_url && (
-                                  <button
-                                    onClick={() => { haptic(10); playAudio(d); }}
-                                    className={cn(
-                                      "grid h-8 w-8 place-items-center rounded-full border transition",
-                                      playing
-                                        ? "border-emerald-core/50 bg-emerald-core/20 text-emerald-glow"
-                                        : "border-border bg-card text-mist",
-                                    )}
-                                    aria-label={playing ? `Pause audio for ${d.title}` : `Play audio for ${d.title}`}
-                                  >
-                                    {playing ? (
-                                      <Pause className="h-4 w-4" />
-                                    ) : (
-                                      <Volume2 className="h-4 w-4" />
-                                    )}
-                                  </button>
-                                )}
-                                <button
-                                  onClick={() => { haptic(8); shareDua(d); }}
-                                  className="grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-mist"
-                                  aria-label={`Share ${d.title}`}
-                                >
-                                  <Share2 className="h-4 w-4" />
-                                </button>
-                                <button
-                                  onClick={() => { haptic(saved ? 6 : [10, 30, 14]); onToggleBookmark(d.id, !saved); }}
-                                  className={cn(
-                                    "grid h-8 w-8 place-items-center rounded-full border transition",
-                                    saved
-                                      ? "border-gold/50 bg-gold/15 text-gold"
-                                      : "border-border bg-card text-mist",
-                                  )}
-                                  aria-pressed={saved}
-                                  aria-label={saved ? `Remove bookmark from ${d.title}` : `Save ${d.title} to bookmarks`}
-                                >
-                                  {saved ? (
-                                    <BookmarkCheck className="h-4 w-4" />
-                                  ) : (
-                                    <Bookmark className="h-4 w-4" />
-                                  )}
-                                </button>
-                              </div>
-                            </div>
-
-                            <p
-                              dir="rtl"
-                              lang="ar"
-                              className="mt-6 text-right font-arabic text-3xl leading-loose text-pearl"
-                            >
-                              {d.arabic}
-                            </p>
-                            {d.transliteration && (
-                              <p className="mt-4 text-[13px] italic leading-relaxed text-pearl/80">
-                                {d.transliteration}
-                              </p>
-                            )}
-                            {d.meaning && (
-                              <p className="mt-3 text-[13px] leading-relaxed text-mist">
-                                {d.meaning}
-                              </p>
-                            )}
-                          </motion.article>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+      {/* Pager */}
+      {filtered.length > 0 && (
+        <div className="relative z-10 px-6 pt-2">
+          {/* Progress rail */}
+          <div
+            className="relative h-[3px] w-full overflow-hidden rounded-full bg-pearl/10"
+            role="progressbar"
+            aria-label="Swipe progress through duas"
+            aria-valuemin={1}
+            aria-valuemax={filtered.length}
+            aria-valuenow={idx + 1}
+            aria-valuetext={`Dua ${idx + 1} of ${filtered.length}`}
+          >
+            {/* Snap ticks */}
+            <div aria-hidden className="absolute inset-0 flex">
+              {filtered.map((_, i) => (
+                <div key={i} className="flex-1 border-r border-onyx/60 last:border-r-0" />
+              ))}
             </div>
+            {/* Continuous swipe progress */}
+            <motion.div
+              aria-hidden
+              className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow shadow-[0_0_8px_var(--emerald-glow)]"
+              style={{
+                width: `${filtered.length > 1 ? Math.max(6, progress * 100) : 100}%`,
+              }}
+              transition={{ type: "tween", duration: 0.15 }}
+            />
+          </div>
 
-            {/* Pager */}
-            {filtered.length > 0 && (
-              <div className="relative z-10 px-6 pt-2">
-                {/* Progress rail */}
-                <div
-                  className="relative h-[3px] w-full overflow-hidden rounded-full bg-pearl/10"
-                  role="progressbar"
-                  aria-label="Swipe progress through duas"
-                  aria-valuemin={1}
-                  aria-valuemax={filtered.length}
-                  aria-valuenow={idx + 1}
-                  aria-valuetext={`Dua ${idx + 1} of ${filtered.length}`}
-                >
-                  {/* Snap ticks */}
-                  <div aria-hidden className="absolute inset-0 flex">
-                    {filtered.map((_, i) => (
-                      <div
-                        key={i}
-                        className="flex-1 border-r border-onyx/60 last:border-r-0"
-                      />
-                    ))}
-                  </div>
-                  {/* Continuous swipe progress */}
-                  <motion.div
-                    aria-hidden
-                    className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow shadow-[0_0_8px_var(--emerald-glow)]"
-                    style={{
-                      width: `${
-                        filtered.length > 1
-                          ? Math.max(6, progress * 100)
-                          : 100
-                      }%`,
-                    }}
-                    transition={{ type: "tween", duration: 0.15 }}
-                  />
-                </div>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <button
+              onClick={() => {
+                haptic(12);
+                embla?.scrollPrev();
+              }}
+              disabled={!canPrev}
+              className="group flex min-w-0 max-w-[40%] items-center gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-left text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
+              aria-label={
+                canPrev && filtered[idx - 1]
+                  ? `Previous dua: ${filtered[idx - 1]?.title}`
+                  : "Previous dua"
+              }
+            >
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-onyx/60 text-mist group-enabled:group-hover:text-emerald-glow">
+                <ChevronLeft className="h-4 w-4" aria-hidden />
+              </span>
+              <span
+                className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.18em]"
+                aria-hidden
+              >
+                {canPrev ? filtered[idx - 1]?.title : "Start"}
+              </span>
+            </button>
 
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <button
-                    onClick={() => { haptic(12); embla?.scrollPrev(); }}
-                    disabled={!canPrev}
-                    className="group flex min-w-0 max-w-[40%] items-center gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-left text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
-                    aria-label={
-                      canPrev && filtered[idx - 1]
-                        ? `Previous dua: ${filtered[idx - 1]?.title}`
-                        : "Previous dua"
-                    }
-                  >
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-onyx/60 text-mist group-enabled:group-hover:text-emerald-glow">
-                      <ChevronLeft className="h-4 w-4" aria-hidden />
-                    </span>
-                    <span className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.18em]" aria-hidden>
-                      {canPrev ? filtered[idx - 1]?.title : "Start"}
-                    </span>
-                  </button>
+            <span
+              className="shrink-0 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow"
+              aria-label={`Dua ${idx + 1} of ${filtered.length}`}
+            >
+              {idx + 1}/{filtered.length}
+            </span>
 
-                  <span
-                    className="shrink-0 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow"
-                    aria-label={`Dua ${idx + 1} of ${filtered.length}`}
-                  >
-                    {idx + 1}/{filtered.length}
-                  </span>
-
-                  <button
-                    onClick={() => { haptic(12); embla?.scrollNext(); }}
-                    disabled={!canNext}
-                    className="group flex min-w-0 max-w-[40%] items-center justify-end gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-right text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
-                    aria-label={
-                      canNext && filtered[idx + 1]
-                        ? `Next dua: ${filtered[idx + 1]?.title}`
-                        : "Next dua"
-                    }
-                  >
-                    <span className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.18em]" aria-hidden>
-                      {canNext ? filtered[idx + 1]?.title : "End"}
-                    </span>
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-onyx/60 text-mist group-enabled:group-hover:text-emerald-glow">
-                      <ChevronRight className="h-4 w-4" aria-hidden />
-                    </span>
-                  </button>
-                </div>
-              </div>
-            )}
+            <button
+              onClick={() => {
+                haptic(12);
+                embla?.scrollNext();
+              }}
+              disabled={!canNext}
+              className="group flex min-w-0 max-w-[40%] items-center justify-end gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-right text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
+              aria-label={
+                canNext && filtered[idx + 1] ? `Next dua: ${filtered[idx + 1]?.title}` : "Next dua"
+              }
+            >
+              <span
+                className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.18em]"
+                aria-hidden
+              >
+                {canNext ? filtered[idx + 1]?.title : "End"}
+              </span>
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-onyx/60 text-mist group-enabled:group-hover:text-emerald-glow">
+                <ChevronRight className="h-4 w-4" aria-hidden />
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
     </PremiumSheet>
   );
 }
-

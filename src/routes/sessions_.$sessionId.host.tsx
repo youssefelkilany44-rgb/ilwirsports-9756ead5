@@ -76,7 +76,6 @@ const TAB_HINTS: Record<
   polls: "Ask the squad quick questions — kickoff time, team choice, anything.",
 };
 
-
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
   beforeLoad: async ({ params }) => {
     await requireAuthClient();
@@ -201,131 +200,123 @@ function HostDashboard() {
 
   if (hostAccessError || error) {
     return (
-      <ErrorShell sessionId={sessionId} message={hostAccessError ?? getHostDashboardErrorMessage(error)} />
+      <ErrorShell
+        sessionId={sessionId}
+        message={hostAccessError ?? getHostDashboardErrorMessage(error)}
+      />
     );
   }
 
   return (
     <>
-    {/* Big "Host Console" guide block removed — replaced with per-tab one-liner hints (see TAB_HINTS). */}
-    <div className="min-h-screen bg-background pb-[calc(env(safe-area-inset-bottom)+6rem)]">
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
-        <BackButton fallbackTo={`/sessions/${sessionId}`} />
-        <div className="flex-1 min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
-            Host Ops
-          </p>
-          <h1 className="truncate font-display text-base font-bold text-pearl">
-            {data?.session?.title ?? "Session"}
-          </h1>
+      {/* Big "Host Console" guide block removed — replaced with per-tab one-liner hints (see TAB_HINTS). */}
+      <div className="min-h-screen bg-background pb-[calc(env(safe-area-inset-bottom)+6rem)]">
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
+          <BackButton fallbackTo={`/sessions/${sessionId}`} />
+          <div className="flex-1 min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">Host Ops</p>
+            <h1 className="truncate font-display text-base font-bold text-pearl">
+              {data?.session?.title ?? "Session"}
+            </h1>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNotifyOpen(true)}
+            aria-label="Notify participants"
+            className="flex items-center gap-1.5 rounded-full border border-[var(--border-active-emerald)] bg-gradient-onyx px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+          >
+            <Send className="h-3.5 w-3.5" />
+            Notify
+          </button>
+          <Link
+            to="/sessions/$sessionId/scan"
+            params={{ sessionId }}
+            aria-label="Open attendance scanner"
+            className="flex items-center gap-1.5 rounded-full border border-[var(--border-active-gold)] bg-gradient-onyx px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold shadow-emerald-soft"
+          >
+            <ScanLine className="h-3.5 w-3.5" />
+            Scan
+          </Link>
+        </header>
+
+        <HostVenueStrip sessionId={sessionId} />
+
+        <div className="flex gap-1 overflow-x-auto px-5 pt-3">
+          {(
+            [
+              ["overview", "Overview"],
+              ["people", "Participants"],
+              ["fixtures", "Fixtures"],
+              ["arena", "Arena"],
+              ["mvp", "MVP"],
+              ["xp", "XP Feed"],
+              ["polls", "Polls"],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              onClick={() => setTab(k)}
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] transition ${
+                tab === k
+                  ? "bg-gradient-emerald text-onyx shadow-emerald-soft"
+                  : "border border-border bg-card text-mist"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
+
+        {/* Per-tab one-liner — friendly, muted, no big card. Replaces the old
+          Host Console guide block. */}
+        <p className="px-5 pt-2 text-[12px] leading-snug text-mist">{TAB_HINTS[tab]}</p>
+
+        {isLoading && (
+          <div className="grid place-items-center py-16 text-mist">
+            <Loader2 className="h-5 w-5 animate-spin" />
+          </div>
+        )}
+
+        {data && (
+          <div className="px-5 pt-5">
+            {tab === "overview" && <Overview data={data} sessionId={sessionId} />}
+            {tab === "people" && <People data={data} />}
+            {tab === "fixtures" && <FixturesBody sessionId={sessionId} />}
+            {tab === "arena" && <ArenaLauncher sessionId={sessionId} />}
+            {tab === "mvp" && (
+              <HostMvpPicker
+                sessionId={sessionId}
+                sessionStatus={data.session?.status}
+                sessionStartAt={data.session?.start_at}
+              />
+            )}
+            {tab === "xp" && <XpFeed feed={data.xpFeed} />}
+            {tab === "polls" && <Polls sessionId={sessionId} polls={data.polls} />}
+          </div>
+        )}
+
+        <NotifyParticipantsSheet
+          open={notifyOpen}
+          onClose={() => setNotifyOpen(false)}
+          sessionId={sessionId}
+          sessionTitle={data?.session?.title ?? "Session"}
+        />
+        <EmailParticipantsSheet
+          open={emailOpen}
+          onClose={() => setEmailOpen(false)}
+          sessionId={sessionId}
+          sessionTitle={data?.session?.title ?? "Session"}
+        />
         <button
           type="button"
-          onClick={() => setNotifyOpen(true)}
-          aria-label="Notify participants"
-          className="flex items-center gap-1.5 rounded-full border border-[var(--border-active-emerald)] bg-gradient-onyx px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+          onClick={() => setEmailOpen(true)}
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+6rem)] right-4 z-40 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-[#04110d] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-200 shadow-[0_10px_30px_-10px_rgba(16,185,129,0.5)]"
+          aria-label="Email participants"
         >
           <Send className="h-3.5 w-3.5" />
-          Notify
+          Email
         </button>
-        <Link
-          to="/sessions/$sessionId/scan"
-          params={{ sessionId }}
-          aria-label="Open attendance scanner"
-          className="flex items-center gap-1.5 rounded-full border border-[var(--border-active-gold)] bg-gradient-onyx px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold shadow-emerald-soft"
-        >
-          <ScanLine className="h-3.5 w-3.5" />
-          Scan
-        </Link>
-      </header>
-
-      <HostVenueStrip sessionId={sessionId} />
-
-
-
-      <div className="flex gap-1 overflow-x-auto px-5 pt-3">
-        {(
-          [
-            ["overview", "Overview"],
-            ["people", "Participants"],
-            ["fixtures", "Fixtures"],
-            ["arena", "Arena"],
-            ["mvp", "MVP"],
-            ["xp", "XP Feed"],
-            ["polls", "Polls"],
-          ] as const
-        ).map(([k, label]) => (
-          <button
-            key={k}
-            onClick={() => setTab(k)}
-            className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] transition ${
-              tab === k
-                ? "bg-gradient-emerald text-onyx shadow-emerald-soft"
-                : "border border-border bg-card text-mist"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
       </div>
-
-      {/* Per-tab one-liner — friendly, muted, no big card. Replaces the old
-          Host Console guide block. */}
-      <p className="px-5 pt-2 text-[12px] leading-snug text-mist">
-        {TAB_HINTS[tab]}
-      </p>
-
-
-      {isLoading && (
-        <div className="grid place-items-center py-16 text-mist">
-          <Loader2 className="h-5 w-5 animate-spin" />
-        </div>
-      )}
-
-      {data && (
-        <div className="px-5 pt-5">
-          {tab === "overview" && (
-            <Overview data={data} sessionId={sessionId} />
-          )}
-          {tab === "people" && <People data={data} />}
-          {tab === "fixtures" && <FixturesBody sessionId={sessionId} />}
-          {tab === "arena" && <ArenaLauncher sessionId={sessionId} />}
-          {tab === "mvp" && (
-            <HostMvpPicker
-              sessionId={sessionId}
-              sessionStatus={data.session?.status}
-              sessionStartAt={data.session?.start_at}
-            />
-          )}
-          {tab === "xp" && <XpFeed feed={data.xpFeed} />}
-          {tab === "polls" && (
-            <Polls sessionId={sessionId} polls={data.polls} />
-          )}
-        </div>
-      )}
-
-      <NotifyParticipantsSheet
-        open={notifyOpen}
-        onClose={() => setNotifyOpen(false)}
-        sessionId={sessionId}
-        sessionTitle={data?.session?.title ?? "Session"}
-      />
-      <EmailParticipantsSheet
-        open={emailOpen}
-        onClose={() => setEmailOpen(false)}
-        sessionId={sessionId}
-        sessionTitle={data?.session?.title ?? "Session"}
-      />
-      <button
-        type="button"
-        onClick={() => setEmailOpen(true)}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+6rem)] right-4 z-40 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-[#04110d] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-200 shadow-[0_10px_30px_-10px_rgba(16,185,129,0.5)]"
-        aria-label="Email participants"
-      >
-        <Send className="h-3.5 w-3.5" />
-        Email
-      </button>
-    </div>
     </>
   );
 }
@@ -333,9 +324,7 @@ function HostDashboard() {
 function ErrorShell({ sessionId, message }: { sessionId: string; message: string }) {
   return (
     <div className="min-h-screen bg-background px-5 pt-20 text-center">
-      <h1 className="font-display text-lg font-bold text-pearl">
-        Host access only
-      </h1>
+      <h1 className="font-display text-lg font-bold text-pearl">Host access only</h1>
       <p className="mt-2 text-sm text-mist">{message}</p>
       <Link
         to="/sessions/$sessionId"
@@ -363,7 +352,12 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
     { label: "Joined", value: data.grouped.joined.length, icon: Users, tone: "emerald" },
     { label: "Attended", value: data.grouped.attended.length, icon: CheckCircle2, tone: "gold" },
     { label: "Waitlist", value: data.grouped.waitlist.length, icon: Clock, tone: "neutral" },
-    { label: "Left / Removed", value: data.grouped.cancelled.length, icon: XCircle, tone: "neutral" },
+    {
+      label: "Left / Removed",
+      value: data.grouped.cancelled.length,
+      icon: XCircle,
+      tone: "neutral",
+    },
   ];
 
   async function handleExport() {
@@ -414,9 +408,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
       });
       const updated = r.updated?.length ?? 0;
       const skipped = r.skipped?.length ?? 0;
-      toast.success(
-        `Marked ${updated} attended${skipped ? ` · ${skipped} skipped` : ""}`,
-      );
+      toast.success(`Marked ${updated} attended${skipped ? ` · ${skipped} skipped` : ""}`);
       setSelected(new Set());
       setNote("");
       setReconcileOpen(false);
@@ -453,12 +445,8 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
                     : "text-mist"
               }`}
             />
-            <p className="mt-2 font-display text-2xl font-bold text-pearl">
-              {c.value}
-            </p>
-            <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
-              {c.label}
-            </p>
+            <p className="mt-2 font-display text-2xl font-bold text-pearl">{c.value}</p>
+            <p className="text-[10px] uppercase tracking-[0.22em] text-mist">{c.label}</p>
           </div>
         ))}
       </div>
@@ -468,9 +456,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
             Attendance rate
           </p>
-          <p className="font-display text-xl font-bold text-pearl">
-            {data.attendanceRate ?? 0}%
-          </p>
+          <p className="font-display text-xl font-bold text-pearl">{data.attendanceRate ?? 0}%</p>
         </div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/40">
           <div
@@ -481,9 +467,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
         <p className="mt-2 text-[11px] text-mist">
           {data.grouped.attended.length} checked in from{" "}
           {data.grouped.attended.length + data.grouped.joined.length} active roster
-          {data.grouped.joined.length > 0 && (
-            <> · {data.grouped.joined.length} not checked in</>
-          )}
+          {data.grouped.joined.length > 0 && <> · {data.grouped.joined.length} not checked in</>}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button
@@ -516,11 +500,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
         </div>
       </div>
 
-      <AuditLogDrawer
-        sessionId={sessionId}
-        open={auditOpen}
-        onClose={() => setAuditOpen(false)}
-      />
+      <AuditLogDrawer sessionId={sessionId} open={auditOpen} onClose={() => setAuditOpen(false)} />
 
       <AnimatePresence initial={false}>
         {reconcileOpen && (
@@ -535,13 +515,11 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
                 Reconcile attendance
               </p>
               <p className="mt-1 text-[11px] text-mist">
-                Select joined participants who showed up but weren't scanned.
-                Marking them attended writes an audit log entry.
+                Select joined participants who showed up but weren't scanned. Marking them attended
+                writes an audit log entry.
               </p>
               {data.grouped.joined.length === 0 ? (
-                <p className="mt-3 text-[12px] text-mist">
-                  No outstanding joined participants.
-                </p>
+                <p className="mt-3 text-[12px] text-mist">No outstanding joined participants.</p>
               ) : (
                 <ul className="mt-3 max-h-64 space-y-1.5 overflow-y-auto pr-1">
                   {data.grouped.joined.map((p: any) => {
@@ -569,12 +547,15 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-display text-sm font-bold text-pearl">
-                              {p.profiles?.display_name ??
-                                p.profiles?.username ??
-                                "Player"}
+                              {p.profiles?.display_name ?? p.profiles?.username ?? "Player"}
                             </span>
                             <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
-                              joined {new Date(p.joined_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true })}
+                              joined{" "}
+                              {new Date(p.joined_at).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                hour12: true,
+                              })}
                             </span>
                           </span>
                         </button>
@@ -620,7 +601,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
             Open scanner
           </Link>
         </div>
-        {(!data.recentScans || data.recentScans.length === 0) ? (
+        {!data.recentScans || data.recentScans.length === 0 ? (
           <p className="mt-3 text-[12px] text-mist">
             No scans yet. Open the scanner to welcome the squad.
           </p>
@@ -641,7 +622,8 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
                   <p className="text-[10px] uppercase tracking-[0.18em] text-mist">
                     {new Date(s.created_at).toLocaleTimeString([], {
                       hour: "2-digit",
-                      minute: "2-digit", hour12: true,
+                      minute: "2-digit",
+                      hour12: true,
                     })}
                   </p>
                 </div>
@@ -660,9 +642,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
       <div className="rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4">
         <div className="flex items-center gap-2">
           <Coins className="h-4 w-4 text-gold" />
-          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-            Payments
-          </p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">Payments</p>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           <Mini label="Pending" value={data.paymentSummary.pending} />
@@ -672,8 +652,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
         <p className="mt-3 text-center text-[12px] text-mist">
           Approved total:{" "}
           <span className="font-display font-bold text-pearl">
-            {(data.paymentSummary.totalCents / 100).toFixed(2)}{" "}
-            {data.session.currency ?? "MYR"}
+            {(data.paymentSummary.totalCents / 100).toFixed(2)} {data.session.currency ?? "MYR"}
           </span>
         </p>
       </div>
@@ -703,23 +682,21 @@ function AuditLogDrawer({
   // Realtime: refetch the audit list (with names) whenever a new entry lands.
   useEffect(() => {
     if (!open) return;
-    const channel = supabase
-      .channel(`host-audit:${sessionId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "attendance_audit_log",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload) => {
-          const newId = (payload.new as any)?.id ?? null;
-          setPulseId(newId);
-          refetch();
-          window.setTimeout(() => setPulseId(null), 1800);
-        },
-      );
+    const channel = supabase.channel(`host-audit:${sessionId}`).on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "attendance_audit_log",
+        filter: `session_id=eq.${sessionId}`,
+      },
+      (payload) => {
+        const newId = (payload.new as any)?.id ?? null;
+        setPulseId(newId);
+        refetch();
+        window.setTimeout(() => setPulseId(null), 1800);
+      },
+    );
     safeSubscribe(channel);
     return () => {
       safeRemoveChannel(channel);
@@ -746,7 +723,7 @@ function AuditLogDrawer({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "tween", duration: 0.25 }}
-              className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-emerald-core/30 bg-background pt-[env(safe-area-inset-top)]"
+            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-emerald-core/30 bg-background pt-[env(safe-area-inset-top)]"
           >
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <div>
@@ -778,8 +755,7 @@ function AuditLogDrawer({
                 </div>
               ) : entries.length === 0 ? (
                 <p className="py-10 text-center text-[12px] text-mist">
-                  No audit entries yet. Manual check-ins will stream here in
-                  real time.
+                  No audit entries yet. Manual check-ins will stream here in real time.
                 </p>
               ) : (
                 <ul className="space-y-2">
@@ -794,9 +770,7 @@ function AuditLogDrawer({
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: 8 }}
                           className={`rounded-2xl border bg-card p-3 transition ${
-                            isNew
-                              ? "border-emerald-glow shadow-emerald-soft"
-                              : "border-border"
+                            isNew ? "border-emerald-glow shadow-emerald-soft" : "border-border"
                           }`}
                         >
                           <div className="flex items-center justify-between">
@@ -806,7 +780,8 @@ function AuditLogDrawer({
                             <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
                               {new Date(e.created_at).toLocaleTimeString([], {
                                 hour: "2-digit",
-                                minute: "2-digit", hour12: true,
+                                minute: "2-digit",
+                                hour12: true,
                               })}
                             </span>
                           </div>
@@ -814,8 +789,7 @@ function AuditLogDrawer({
                             {e.participant_name}
                           </p>
                           <p className="text-[11px] text-mist">
-                            {e.previous_status ?? "—"}{" "}
-                            <span className="text-emerald-glow">→</span>{" "}
+                            {e.previous_status ?? "—"} <span className="text-emerald-glow">→</span>{" "}
                             {e.new_status ?? "—"} · by {e.actor_name}
                           </p>
                           {e.note && (
@@ -891,10 +865,23 @@ function People({ data }: { data: any }) {
 
   function paymentState(userId: string) {
     if (isFreeSession) {
-      return { label: "Free", tone: "neutral" as const, plain: "Free session", status: "free", method: null as string | null };
+      return {
+        label: "Free",
+        tone: "neutral" as const,
+        plain: "Free session",
+        status: "free",
+        method: null as string | null,
+      };
     }
     const p = payByUser.get(userId);
-    if (!p) return { label: "Unpaid", tone: "rose" as const, plain: "Unpaid", status: "none", method: null as string | null };
+    if (!p)
+      return {
+        label: "Unpaid",
+        tone: "rose" as const,
+        plain: "Unpaid",
+        status: "none",
+        method: null as string | null,
+      };
     if (p.status === "approved")
       return {
         label: p.method === "venue" ? "Paid · Venue" : "Paid · Receipt",
@@ -912,8 +899,20 @@ function People({ data }: { data: any }) {
         method: p.method,
       };
     if (p.status === "rejected")
-      return { label: "Rejected", plain: "Receipt rejected", tone: "rose" as const, status: "rejected", method: p.method };
-    return { label: p.status, plain: String(p.status), tone: "neutral" as const, status: p.status, method: p.method };
+      return {
+        label: "Rejected",
+        plain: "Receipt rejected",
+        tone: "rose" as const,
+        status: "rejected",
+        method: p.method,
+      };
+    return {
+      label: p.status,
+      plain: String(p.status),
+      tone: "neutral" as const,
+      status: p.status,
+      method: p.method,
+    };
   }
 
   function passesFilter(p: any): boolean {
@@ -943,7 +942,8 @@ function People({ data }: { data: any }) {
           day: "2-digit",
           month: "short",
           hour: "2-digit",
-          minute: "2-digit", hour12: true,
+          minute: "2-digit",
+          hour12: true,
         })
       : "";
     const lines: string[] = [];
@@ -1081,7 +1081,7 @@ function People({ data }: { data: any }) {
                 </button>
               </div>
               <pre className="min-h-[160px] flex-1 overflow-auto whitespace-pre-wrap rounded-2xl border border-border bg-onyx p-3 font-mono text-[11px] leading-relaxed text-pearl">
-{buildExportText()}
+                {buildExportText()}
               </pre>
               <div className="flex items-center justify-end gap-2">
                 <button
@@ -1144,9 +1144,7 @@ function HostPill({ session, hostProfile }: { session: any; hostProfile: any }) 
   const playing = session?.include_host !== false;
   return (
     <div className="rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-3">
-      <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-        Host
-      </p>
+      <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-gold">Host</p>
       <div className="flex items-center gap-3">
         <AvatarTier
           userId={hostProfile.id}
@@ -1213,11 +1211,17 @@ function ParticipantRow({
   // CHANGE 3 — attendance + payment chips per session type.
   const attendanceChip = (() => {
     if (p.status === "attended")
-      return { label: "Checked-in", cls: "bg-emerald-core/15 text-emerald-glow ring-emerald-core/40" };
+      return {
+        label: "Checked-in",
+        cls: "bg-emerald-core/15 text-emerald-glow ring-emerald-core/40",
+      };
     if (p.no_show)
       return { label: "No-show", cls: "bg-rose-500/15 text-rose-300 ring-rose-500/40" };
     if (p.status === "kicked" || p.status === "left" || p.status === "cancelled")
-      return { label: p.status === "kicked" ? "Removed" : "Left", cls: "bg-card text-mist ring-border" };
+      return {
+        label: p.status === "kicked" ? "Removed" : "Left",
+        cls: "bg-card text-mist ring-border",
+      };
     if (p.status === "waitlist")
       return { label: "Waitlist", cls: "bg-gold/10 text-gold ring-gold/30" };
     return { label: "Joined", cls: "bg-emerald-core/10 text-emerald-200 ring-emerald-core/30" };
@@ -1231,8 +1235,7 @@ function ParticipantRow({
           ? "bg-rose-500/15 text-rose-300 ring-rose-500/40"
           : "bg-card text-mist ring-border";
 
-  const invalidate = () =>
-    qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] });
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] });
 
   async function handleAttend() {
     if (busy) return;
@@ -1285,7 +1288,11 @@ function ParticipantRow({
 
   async function handleRemove() {
     if (busy) return;
-    if (typeof window !== "undefined" && !window.confirm(`Remove ${p.profiles?.display_name ?? "this player"} from the session?`)) return;
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`Remove ${p.profiles?.display_name ?? "this player"} from the session?`)
+    )
+      return;
     setBusy("remove");
     try {
       const r: any = await removeFn({
@@ -1295,9 +1302,7 @@ function ParticipantRow({
           note: note.trim() || undefined,
         },
       });
-      toast.success(
-        r?.promoted ? "Removed · waitlist promoted" : "Removed from session",
-      );
+      toast.success(r?.promoted ? "Removed · waitlist promoted" : "Removed from session");
       setOpen(false);
       invalidate();
     } catch (e: any) {
@@ -1427,9 +1432,7 @@ function ParticipantRow({
 function XpFeed({ feed }: { feed: any[] }) {
   if (feed.length === 0)
     return (
-      <p className="py-12 text-center text-sm text-mist">
-        No XP earned for this session yet.
-      </p>
+      <p className="py-12 text-center text-sm text-mist">No XP earned for this session yet.</p>
     );
   return (
     <div className="space-y-2">
@@ -1439,9 +1442,7 @@ function XpFeed({ feed }: { feed: any[] }) {
           className="flex items-center justify-between rounded-2xl border border-border bg-card px-3 py-2"
         >
           <div>
-            <p className="font-display text-sm font-bold text-pearl">
-              +{x.amount} XP
-            </p>
+            <p className="font-display text-sm font-bold text-pearl">+{x.amount} XP</p>
             <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
               {x.reason.replace(/_/g, " ")}
             </p>
@@ -1449,7 +1450,8 @@ function XpFeed({ feed }: { feed: any[] }) {
           <p className="text-[11px] text-mist">
             {new Date(x.created_at).toLocaleTimeString([], {
               hour: "2-digit",
-              minute: "2-digit", hour12: true,
+              minute: "2-digit",
+              hour12: true,
             })}
           </p>
         </div>
@@ -1572,12 +1574,7 @@ function Polls({ sessionId, polls }: { sessionId: string; polls: any[] }) {
       )}
 
       {polls.map((p) => (
-        <PollCard
-          key={p.id}
-          poll={p}
-          sessionId={sessionId}
-          onVote={(i) => cast(p.id, i)}
-        />
+        <PollCard key={p.id} poll={p} sessionId={sessionId} onVote={(i) => cast(p.id, i)} />
       ))}
     </div>
   );
@@ -1593,17 +1590,13 @@ function PollCard({
   onVote: (i: number) => void;
 }) {
   const total = poll.total || 0;
-  const closed =
-    !!poll.closed_at ||
-    (poll.closes_at && new Date(poll.closes_at) < new Date());
+  const closed = !!poll.closed_at || (poll.closes_at && new Date(poll.closes_at) < new Date());
   const closeFn = useServerFn(closePoll);
   const exportFn = useServerFn(exportPollSummary);
   const qc = useQueryClient();
   const [busy, setBusy] = useState<"close" | "export" | null>(null);
 
-  const counts: number[] = (poll.options as string[]).map(
-    (_o, i) => poll.counts?.[i] ?? 0,
-  );
+  const counts: number[] = (poll.options as string[]).map((_o, i) => poll.counts?.[i] ?? 0);
   const maxVotes = total > 0 ? Math.max(...counts) : 0;
 
   async function doClose() {
@@ -1643,9 +1636,7 @@ function PollCard({
   return (
     <div className="rounded-2xl border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
-        <h3 className="font-display text-sm font-bold text-pearl">
-          {poll.question}
-        </h3>
+        <h3 className="font-display text-sm font-bold text-pearl">{poll.question}</h3>
         <span
           className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${
             closed
@@ -1658,36 +1649,34 @@ function PollCard({
         </span>
       </div>
 
-      {closed && total > 0 && (() => {
-        const winners = (poll.options as string[])
-          .map((label, i) => ({ label, votes: counts[i] }))
-          .filter((o) => o.votes === maxVotes);
-        const tie = winners.length > 1;
-        const pct = Math.round((maxVotes / total) * 100);
-        return (
-          <div className="mt-3 flex items-center gap-3 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-3">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">
-              <Crown className="h-4 w-4" />
+      {closed &&
+        total > 0 &&
+        (() => {
+          const winners = (poll.options as string[])
+            .map((label, i) => ({ label, votes: counts[i] }))
+            .filter((o) => o.votes === maxVotes);
+          const tie = winners.length > 1;
+          const pct = Math.round((maxVotes / total) * 100);
+          return (
+            <div className="mt-3 flex items-center gap-3 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-3">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">
+                <Crown className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
+                  {tie ? "Tied winners" : "Winner"}
+                </p>
+                <p className="truncate font-display text-sm font-bold text-pearl">
+                  {winners.map((w) => w.label).join(" · ")}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="font-display text-lg font-bold leading-none text-pearl">{pct}%</p>
+                <p className="text-[9px] uppercase tracking-[0.22em] text-mist">{maxVotes} votes</p>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
-                {tie ? "Tied winners" : "Winner"}
-              </p>
-              <p className="truncate font-display text-sm font-bold text-pearl">
-                {winners.map((w) => w.label).join(" · ")}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="font-display text-lg font-bold leading-none text-pearl">
-                {pct}%
-              </p>
-              <p className="text-[9px] uppercase tracking-[0.22em] text-mist">
-                {maxVotes} votes
-              </p>
-            </div>
-          </div>
-        );
-      })()}
+          );
+        })()}
 
       <div className="mt-3 space-y-2">
         {(poll.options as string[]).map((opt, i) => {
@@ -1700,24 +1689,18 @@ function PollCard({
               disabled={closed}
               onClick={() => onVote(i)}
               className={`relative w-full overflow-hidden rounded-xl border px-3 py-2 text-left disabled:cursor-not-allowed ${
-                isWinner && closed
-                  ? "border-gold/60 bg-black/30"
-                  : "border-border bg-black/30"
+                isWinner && closed ? "border-gold/60 bg-black/30" : "border-border bg-black/30"
               }`}
             >
               <div
                 className={`absolute inset-y-0 left-0 transition-all ${
-                  isWinner
-                    ? "bg-gold/25"
-                    : "bg-emerald-core/20"
+                  isWinner ? "bg-gold/25" : "bg-emerald-core/20"
                 }`}
                 style={{ width: `${pct}%` }}
               />
               <div className="relative flex items-center justify-between gap-2 text-sm">
                 <span className="flex items-center gap-1.5 text-pearl">
-                  {isWinner && total > 0 && (
-                    <Crown className="h-3.5 w-3.5 text-gold" />
-                  )}
+                  {isWinner && total > 0 && <Crown className="h-3.5 w-3.5 text-gold" />}
                   {opt}
                 </span>
                 <span className="text-[11px] font-bold text-mist">
@@ -1777,7 +1760,9 @@ function HostVenueStrip({ sessionId }: { sessionId: string }) {
     queryFn: async () => {
       const { data: sess } = await supabase
         .from("sessions")
-        .select("venue_id, venue_name, venue_address, venues(slug,name,city,popularity_score,source,featured,verified)")
+        .select(
+          "venue_id, venue_name, venue_address, venues(slug,name,city,popularity_score,source,featured,verified)",
+        )
         .eq("id", sessionId)
         .maybeSingle();
       if (!sess) return null;
@@ -1805,7 +1790,6 @@ function HostVenueStrip({ sessionId }: { sessionId: string }) {
   });
   if (!data || (!data.name && !data.address)) return null;
   const badge = classifyVenueBadge({
-
     popularity_score: data.popularity_score,
     source: data.source,
     featured: data.featured,
@@ -1827,9 +1811,7 @@ function HostVenueStrip({ sessionId }: { sessionId: string }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="truncate text-sm font-medium text-pearl">
-            {data.name || "Venue"}
-          </span>
+          <span className="truncate text-sm font-medium text-pearl">{data.name || "Venue"}</span>
           <VenueMeta
             venue_badge={badge}
             venue_social={undefined}
@@ -1896,4 +1878,3 @@ function HostVenueStrip({ sessionId }: { sessionId: string }) {
     </div>
   );
 }
-

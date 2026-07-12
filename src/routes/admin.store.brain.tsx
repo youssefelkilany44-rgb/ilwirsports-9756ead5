@@ -3,7 +3,23 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Brain, Sparkles, RefreshCw, AlertCircle, TrendingUp, TrendingDown, Heart, PackageX, ExternalLink, Download, Copy, FileText, Eye, Loader2, X } from "lucide-react";
+import {
+  Brain,
+  Sparkles,
+  RefreshCw,
+  AlertCircle,
+  TrendingUp,
+  TrendingDown,
+  Heart,
+  PackageX,
+  ExternalLink,
+  Download,
+  Copy,
+  FileText,
+  Eye,
+  Loader2,
+  X,
+} from "lucide-react";
 import { getStoreBrainInsights } from "@/lib/store-brain.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
 
@@ -88,7 +104,12 @@ function StoreBrainPanel() {
     if (!data) return null;
     return {
       generatedAt: data.generatedAt,
-      window: { label: weekLabel, weeksAgo, start: (data as any).windowStart, end: (data as any).windowEnd },
+      window: {
+        label: weekLabel,
+        weeksAgo,
+        start: (data as any).windowStart,
+        end: (data as any).windowEnd,
+      },
       kpi: data.kpi,
       revenueDeltaPct: data.revenueDeltaPct,
       topProducts: data.topProducts,
@@ -162,7 +183,11 @@ function StoreBrainPanel() {
           ["Add to cart", String(k.addToCart)],
           ["Checkouts started", String(k.checkoutStarts)],
           ["Paid orders", String(k.paidOrders)],
-          ["Revenue", money(k.revenueCents, k.currency) + (data.revenueDeltaPct !== null ? ` (${pct(data.revenueDeltaPct, 0)} vs prev)` : "")],
+          [
+            "Revenue",
+            money(k.revenueCents, k.currency) +
+              (data.revenueDeltaPct !== null ? ` (${pct(data.revenueDeltaPct, 0)} vs prev)` : ""),
+          ],
           ["AOV", k.aovCents !== null ? money(k.aovCents, k.currency) : "—"],
           ["View → paid", pct(k.conversionRate)],
           ["Cart → paid", pct(k.cartConversion)],
@@ -237,7 +262,9 @@ function StoreBrainPanel() {
             aria-label="Select week"
           >
             {WEEK_OPTIONS.map((w) => (
-              <option key={w.value} value={w.value}>{w.label}</option>
+              <option key={w.value} value={w.value}>
+                {w.label}
+              </option>
             ))}
           </select>
           <button
@@ -253,7 +280,11 @@ function StoreBrainPanel() {
             disabled={!data || isFetching || exporting !== null}
             className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-black/60 disabled:opacity-50"
           >
-            {exporting === "json" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+            {exporting === "json" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
             {exporting === "json" ? "Preparing…" : "Export JSON"}
           </button>
           <button
@@ -261,7 +292,11 @@ function StoreBrainPanel() {
             disabled={!data || isFetching || exporting !== null}
             className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-black/60 disabled:opacity-50"
           >
-            {exporting === "pdf" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+            {exporting === "pdf" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FileText className="h-3.5 w-3.5" />
+            )}
             {exporting === "pdf" ? "Generating PDF…" : "Export PDF"}
           </button>
           <button
@@ -277,12 +312,15 @@ function StoreBrainPanel() {
             disabled={isFetching}
             className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-4 py-2 text-xs font-semibold text-emerald-950 shadow-[0_0_24px_rgba(52,211,153,0.35)] hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isFetching ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {isFetching ? (
+              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
             {isFetching ? "Thinking…" : "Generate improvement plan"}
           </button>
         </div>
       </header>
-
 
       {error && (
         <div className="rounded-2xl border border-rose-900/50 bg-rose-500/10 p-4 text-sm text-rose-100">
@@ -290,7 +328,8 @@ function StoreBrainPanel() {
             <AlertCircle className="h-4 w-4" /> We couldn't build the Store Brain for {weekLabel}
           </div>
           <p className="text-rose-200/80">
-            This usually clears up in a minute — the store data source was slow or unavailable. Nothing was published.
+            This usually clears up in a minute — the store data source was slow or unavailable.
+            Nothing was published.
           </p>
           <button
             onClick={regenerate}
@@ -307,12 +346,11 @@ function StoreBrainPanel() {
         </div>
       )}
 
-
       {!isLoading && !data && !error && (
         <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-6 text-sm text-emerald-100/70">
           <strong className="text-emerald-100">Export not available for {weekLabel}.</strong>{" "}
-          Generate an improvement plan first — Preview, Copy summary, Export JSON and Export PDF
-          all need Store Brain data for the selected week.
+          Generate an improvement plan first — Preview, Copy summary, Export JSON and Export PDF all
+          need Store Brain data for the selected week.
         </div>
       )}
 
@@ -322,20 +360,21 @@ function StoreBrainPanel() {
             <div className="flex items-start gap-2 rounded-2xl border border-amber-900/40 bg-amber-500/5 p-4 text-sm text-amber-100/90">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
-                <strong>Not enough data for {weekLabel} yet.</strong> We had{" "}
-                {data.kpi.views} views, {data.kpi.addToCart} add-to-carts, {data.kpi.checkoutStarts}{" "}
-                checkouts, and {data.kpi.paidOrders} paid orders in this window. Numbers and
-                experiments below are directional — the more real activity you accumulate, the
-                sharper this gets. Try a more recent week, or come back after more traffic.
+                <strong>Not enough data for {weekLabel} yet.</strong> We had {data.kpi.views} views,{" "}
+                {data.kpi.addToCart} add-to-carts, {data.kpi.checkoutStarts} checkouts, and{" "}
+                {data.kpi.paidOrders} paid orders in this window. Numbers and experiments below are
+                directional — the more real activity you accumulate, the sharper this gets. Try a
+                more recent week, or come back after more traffic.
               </div>
             </div>
           )}
 
-
           {/* KPI grid */}
           <section>
             <h2 className="mb-3 text-xs uppercase tracking-widest text-emerald-200/60">
-              {weeksAgo === 0 ? "Last 7 days" : `${WEEK_OPTIONS.find((w) => w.value === weeksAgo)?.label} · 7 days`}
+              {weeksAgo === 0
+                ? "Last 7 days"
+                : `${WEEK_OPTIONS.find((w) => w.value === weeksAgo)?.label} · 7 days`}
             </h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Kpi label="Product views" value={data.kpi.views.toLocaleString()} />
@@ -348,9 +387,7 @@ function StoreBrainPanel() {
                 hint={
                   data.revenueDeltaPct !== null ? (
                     <span
-                      className={
-                        data.revenueDeltaPct >= 0 ? "text-emerald-300" : "text-rose-300"
-                      }
+                      className={data.revenueDeltaPct >= 0 ? "text-emerald-300" : "text-rose-300"}
                     >
                       {data.revenueDeltaPct >= 0 ? (
                         <TrendingUp className="mr-1 inline h-3 w-3" />
@@ -364,7 +401,9 @@ function StoreBrainPanel() {
               />
               <Kpi
                 label="AOV"
-                value={data.kpi.aovCents !== null ? money(data.kpi.aovCents, data.kpi.currency) : "—"}
+                value={
+                  data.kpi.aovCents !== null ? money(data.kpi.aovCents, data.kpi.currency) : "—"
+                }
               />
               <Kpi label="View → paid" value={pct(data.kpi.conversionRate)} />
               <Kpi label="Cart → paid" value={pct(data.kpi.cartConversion)} />
@@ -464,8 +503,8 @@ function StoreBrainPanel() {
             </div>
             {data.experiments.length === 0 ? (
               <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-4 text-sm text-emerald-100/60">
-                No experiments generated for {weekLabel} — data was too sparse to make a
-                confident suggestion. Try a more recent week.
+                No experiments generated for {weekLabel} — data was too sparse to make a confident
+                suggestion. Try a more recent week.
               </div>
             ) : (
               <div className="grid gap-3 md:grid-cols-3">
@@ -515,7 +554,6 @@ function StoreBrainPanel() {
               These are drafts. Nothing is enabled until you review and act.
             </p>
           </section>
-
 
           <footer className="text-[11px] text-emerald-100/40">
             Sources: {data.dataSources.join(" · ")} · generated{" "}
@@ -570,7 +608,11 @@ function StoreBrainPanel() {
                 disabled={exporting !== null}
                 className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:bg-black/60 disabled:opacity-50"
               >
-                {exporting === "json" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                {exporting === "json" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
                 {exporting === "json" ? "Preparing…" : "Download JSON"}
               </button>
               <button
@@ -578,7 +620,11 @@ function StoreBrainPanel() {
                 disabled={exporting !== null}
                 className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
               >
-                {exporting === "pdf" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+                {exporting === "pdf" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FileText className="h-3.5 w-3.5" />
+                )}
                 {exporting === "pdf" ? "Generating…" : "Download PDF"}
               </button>
             </div>

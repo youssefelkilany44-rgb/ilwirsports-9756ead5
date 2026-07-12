@@ -9,10 +9,8 @@ import { useMembership } from "@/hooks/use-membership";
 
 const TIER_STYLE: Record<MembershipTier, string> = {
   free: "",
-  plus:
-    "bg-gradient-to-br from-amber-300/20 to-amber-500/10 text-amber-200 border-amber-400/40",
-  pro:
-    "bg-gradient-to-br from-cyan-300/20 to-fuchsia-400/10 text-cyan-100 border-cyan-300/40",
+  plus: "bg-gradient-to-br from-amber-300/20 to-amber-500/10 text-amber-200 border-amber-400/40",
+  pro: "bg-gradient-to-br from-cyan-300/20 to-fuchsia-400/10 text-cyan-100 border-cyan-300/40",
   elite:
     "bg-gradient-to-br from-emerald-300/25 to-amber-400/15 text-emerald-50 border-emerald-300/50",
 };

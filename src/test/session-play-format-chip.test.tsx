@@ -20,13 +20,31 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, ...rest }: any) =>
     React.createElement("a", { href: typeof to === "string" ? to : "#", ...rest }, children),
 }));
-vi.mock("@tanstack/react-start", () => { const chain: any = { middleware: () => chain, inputValidator: () => chain, client: () => chain, server: () => chain, handler: () => (async () => undefined) }; return { useServerFn: (fn: unknown) => fn, createMiddleware: () => chain, createServerFn: () => chain }; });
+vi.mock("@tanstack/react-start", () => {
+  const chain: any = {
+    middleware: () => chain,
+    inputValidator: () => chain,
+    client: () => chain,
+    server: () => chain,
+    handler: () => async () => undefined,
+  };
+  return {
+    useServerFn: (fn: unknown) => fn,
+    createMiddleware: () => chain,
+    createServerFn: () => chain,
+  };
+});
 vi.mock("@/lib/sessions.functions", () => ({
   joinSession: vi.fn(async () => ({ status: "joined" })),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+    channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
     removeChannel: () => {},
   },
 }));

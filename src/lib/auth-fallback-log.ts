@@ -35,7 +35,7 @@ export function logAuthFallback(
   err?: unknown,
 ) {
   bump(`${label}:${reason}`);
-  // eslint-disable-next-line no-console
+
   console.warn("[auth-fallback]", { label, reason, ...(extra ?? {}) });
   if (typeof window !== "undefined") {
     void reportClientError({
@@ -65,8 +65,7 @@ export function withLoggedAuthFallback<T>(
     }
     try {
       const value = await fn();
-      const isEmpty =
-        value == null || (Array.isArray(value) && value.length === 0);
+      const isEmpty = value == null || (Array.isArray(value) && value.length === 0);
       if (isEmpty) {
         logAuthFallback(label, "empty", {
           isArray: Array.isArray(value),

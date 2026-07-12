@@ -13,13 +13,10 @@ import { test, expect } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
 const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL!;
-const key =
-  process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-  process.env.SUPABASE_PUBLISHABLE_KEY!;
+const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY!;
 const email = process.env.NON_STAFF_E2E_EMAIL!;
 const password = process.env.NON_STAFF_E2E_PASSWORD!;
-const otherUserId =
-  process.env.OTHER_USER_ID || "00000000-0000-0000-0000-000000000000";
+const otherUserId = process.env.OTHER_USER_ID || "00000000-0000-0000-0000-000000000000";
 
 function isRlsDenial(err: { message?: string; code?: string } | null): boolean {
   if (!err) return false;
@@ -42,23 +39,29 @@ test.describe("RLS smoke (writes) — orders & participant_payments", () => {
     expect(authErr, authErr?.message).toBeNull();
 
     // orders insert pretending to be another user → must be denied
-    const ord = await sb.from("orders").insert({
-      user_id: otherUserId,
-      status: "pending",
-      total_cents: 0,
-      currency: "USD",
-    } as any).select("id");
+    const ord = await sb
+      .from("orders")
+      .insert({
+        user_id: otherUserId,
+        status: "pending",
+        total_cents: 0,
+        currency: "USD",
+      } as any)
+      .select("id");
     expect(ord.error, "orders insert as other user should be denied").not.toBeNull();
     expect(isRlsDenial(ord.error), `orders error: ${ord.error?.message}`).toBe(true);
 
     // participant_payments insert pretending to be another user → denied
-    const pp = await sb.from("participant_payments").insert({
-      user_id: otherUserId,
-      session_id: "00000000-0000-0000-0000-000000000000",
-      amount_cents: 100,
-      currency: "USD",
-      status: "pending",
-    } as any).select("id");
+    const pp = await sb
+      .from("participant_payments")
+      .insert({
+        user_id: otherUserId,
+        session_id: "00000000-0000-0000-0000-000000000000",
+        amount_cents: 100,
+        currency: "USD",
+        status: "pending",
+      } as any)
+      .select("id");
     expect(pp.error, "participant_payments insert as other user should be denied").not.toBeNull();
     expect(isRlsDenial(pp.error), `pp error: ${pp.error?.message}`).toBe(true);
   });

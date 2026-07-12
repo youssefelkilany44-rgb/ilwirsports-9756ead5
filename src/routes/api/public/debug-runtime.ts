@@ -61,7 +61,12 @@ function seroval(value: unknown, ids = { next: 0 }): any {
   if (typeof value === "object") {
     const id = ids.next++;
     const entries = Object.entries(value as Record<string, unknown>);
-    return { t: 10, i: id, p: { k: entries.map(([k]) => k), v: entries.map(([, v]) => seroval(v, ids)) }, o: 0 };
+    return {
+      t: 10,
+      i: id,
+      p: { k: entries.map(([k]) => k), v: entries.map(([, v]) => seroval(v, ids)) },
+      o: 0,
+    };
   }
   return { t: 2, s: 0 };
 }
@@ -91,7 +96,10 @@ async function probeServerFn(request: Request, fn: CriticalServerFn) {
       probed: true,
       ok: !failed,
       status: response.status,
-      healthyMeaning: response.status === 200 ? "returned data" : "dispatcher resolved; auth or app-level status may still apply",
+      healthyMeaning:
+        response.status === 200
+          ? "returned data"
+          : "dispatcher resolved; auth or app-level status may still apply",
       body,
     };
   } catch (error) {
@@ -121,7 +129,13 @@ export const Route = createFileRoute("/api/public/debug-runtime")({
           CRITICAL_SERVER_FNS.map((fn) =>
             fn.probe
               ? probeServerFn(request, fn)
-              : Promise.resolve({ name: fn.name, probed: false, ok: true, status: null, healthyMeaning: "registered for critical-profile health inventory" }),
+              : Promise.resolve({
+                  name: fn.name,
+                  probed: false,
+                  ok: true,
+                  status: null,
+                  healthyMeaning: "registered for critical-profile health inventory",
+                }),
           ),
         );
         return Response.json(

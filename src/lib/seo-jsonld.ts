@@ -12,11 +12,11 @@ const ABS = (path: string) =>
   path.startsWith("http") ? path : `${APP_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
 
 export interface ArticleJsonLdInput {
-  url: string;            // absolute
+  url: string; // absolute
   title: string;
   description: string;
-  image?: string;         // absolute or root-relative
-  datePublished: string;  // ISO
+  image?: string; // absolute or root-relative
+  datePublished: string; // ISO
   dateModified?: string;
   authorName?: string;
 }
@@ -36,9 +36,8 @@ export function buildArticleJsonLd(i: ArticleJsonLdInput) {
     author: {
       "@type": i.authorName ? "Person" : "Organization",
       name: i.authorName ?? APP_BRAND,
-      url: i.authorName === "ILWIR Editorial"
-        ? `${APP_ORIGIN}/authors/ilwir-editorial`
-        : APP_ORIGIN,
+      url:
+        i.authorName === "ILWIR Editorial" ? `${APP_ORIGIN}/authors/ilwir-editorial` : APP_ORIGIN,
     },
     publisher: {
       "@type": "Organization",
@@ -76,13 +75,21 @@ export function buildEditorialPersonNode() {
     mainEntityOfPage: { "@id": EDITORIAL_PROFILE_ID },
     worksFor: { "@id": ORG_ID },
     knowsAbout: [
-      "Sports community building", "Futsal", "Football", "Badminton",
-      "Padel", "Pickleball", "Player development",
+      "Sports community building",
+      "Futsal",
+      "Football",
+      "Badminton",
+      "Padel",
+      "Pickleball",
+      "Player development",
     ],
   };
 }
 
-export interface FaqItem { question: string; answer: string }
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
 
 export function buildFaqJsonLd(items: FaqItem[], pageUrl: string) {
   return {

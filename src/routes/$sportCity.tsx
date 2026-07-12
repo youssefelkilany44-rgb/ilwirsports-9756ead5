@@ -68,7 +68,10 @@ export const Route = createFileRoute("/$sportCity")({
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">ILWIR SPORTS</p>
         <h1 className="mt-3 font-display text-3xl font-bold text-pearl">Page not found</h1>
         <p className="mt-2 text-sm text-mist">This city or sport isn't on ILWIR yet.</p>
-        <a href="/sports-malaysia" className="mt-6 inline-block rounded-full bg-gold px-6 py-3 text-xs font-bold uppercase tracking-[0.2em] text-background">
+        <a
+          href="/sports-malaysia"
+          className="mt-6 inline-block rounded-full bg-gold px-6 py-3 text-xs font-bold uppercase tracking-[0.2em] text-background"
+        >
           Explore Malaysia
         </a>
       </div>

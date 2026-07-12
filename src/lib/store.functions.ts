@@ -23,7 +23,9 @@ export const listProducts = createServerFn({ method: "GET" })
     const { deriveBadges } = await import("@/lib/store-badges");
     let q = supabaseAdmin
       .from("products")
-      .select("id, slug, title, description, price_cents, compare_at_price_cents, currency, status, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, club_id, created_at, early_access_until, product_images(url, position), product_variants(stock)")
+      .select(
+        "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, club_id, created_at, early_access_until, product_images(url, position), product_variants(stock)",
+      )
       .eq("is_active", true)
       .limit(data.limit);
     if (data.q) q = q.ilike("title", `%${data.q}%`);
@@ -60,7 +62,9 @@ export const getProduct = createServerFn({ method: "GET" })
 
     const { data: reviews } = await supabaseAdmin
       .from("reviews")
-      .select("id, rating, body, photo_url, created_at, user_id, profiles:user_id(display_name, avatar_url)")
+      .select(
+        "id, rating, body, photo_url, created_at, user_id, profiles:user_id(display_name, avatar_url)",
+      )
       .eq("product_id", (product as any).id)
       .order("created_at", { ascending: false })
       .limit(20);
@@ -109,7 +113,11 @@ export const getProduct = createServerFn({ method: "GET" })
       bestSellers,
     );
 
-    return { product: { ...(product as any), total_stock, badges }, reviews: reviews ?? [], related };
+    return {
+      product: { ...(product as any), total_stock, badges },
+      reviews: reviews ?? [],
+      related,
+    };
   });
 
 export const submitReview = createServerFn({ method: "POST" })
@@ -139,7 +147,12 @@ export const submitReview = createServerFn({ method: "POST" })
     const { data: row, error } = await supabase
       .from("reviews")
       .upsert(
-        { user_id: userId, product_id: data.product_id, rating: data.rating, body: data.body ?? null },
+        {
+          user_id: userId,
+          product_id: data.product_id,
+          rating: data.rating,
+          body: data.body ?? null,
+        },
         { onConflict: "user_id,product_id" },
       )
       .select("*")
@@ -178,7 +191,9 @@ export const listWishlist = createServerFn({ method: "GET" })
     const { supabase, userId } = context as any;
     const { data, error } = await supabase
       .from("wishlists")
-      .select("id, product_id, created_at, alert_prefs, unsubscribe_token, products:product_id(id, slug, title, price_cents, currency, product_images(url, position), product_variants(stock, price_cents))")
+      .select(
+        "id, product_id, created_at, alert_prefs, unsubscribe_token, products:product_id(id, slug, title, price_cents, currency, product_images(url, position), product_variants(stock, price_cents))",
+      )
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
@@ -187,20 +202,21 @@ export const listWishlist = createServerFn({ method: "GET" })
 
 // PUBLIC: guests can save an item + capture their email for autonomous alerts.
 export const saveGuestWishlist = createServerFn({ method: "POST" })
-  .inputValidator((d: { product_id: string; guest_email: string; alert_prefs?: Record<string, boolean> }) =>
-    z
-      .object({
-        product_id: z.string().uuid(),
-        guest_email: z.string().email().max(254),
-        alert_prefs: z
-          .object({
-            back_in_stock: z.boolean().optional(),
-            price_drop: z.boolean().optional(),
-            low_stock: z.boolean().optional(),
-          })
-          .optional(),
-      })
-      .parse(d),
+  .inputValidator(
+    (d: { product_id: string; guest_email: string; alert_prefs?: Record<string, boolean> }) =>
+      z
+        .object({
+          product_id: z.string().uuid(),
+          guest_email: z.string().email().max(254),
+          alert_prefs: z
+            .object({
+              back_in_stock: z.boolean().optional(),
+              price_drop: z.boolean().optional(),
+              low_stock: z.boolean().optional(),
+            })
+            .optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -244,7 +260,9 @@ export const saveGuestWishlist = createServerFn({ method: "POST" })
 
 // PUBLIC: token-based prefs read + update (used by /wishlist/manage)
 export const getWishlistByToken = createServerFn({ method: "GET" })
-  .inputValidator((d: { token: string }) => z.object({ token: z.string().min(20).max(80) }).parse(d))
+  .inputValidator((d: { token: string }) =>
+    z.object({ token: z.string().min(20).max(80) }).parse(d),
+  )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
@@ -257,18 +275,19 @@ export const getWishlistByToken = createServerFn({ method: "GET" })
   });
 
 export const updateWishlistPrefsByToken = createServerFn({ method: "POST" })
-  .inputValidator((d: { token: string; alert_prefs: Record<string, boolean>; unsubscribe?: boolean }) =>
-    z
-      .object({
-        token: z.string().min(20).max(80),
-        alert_prefs: z.object({
-          back_in_stock: z.boolean().optional(),
-          price_drop: z.boolean().optional(),
-          low_stock: z.boolean().optional(),
-        }),
-        unsubscribe: z.boolean().optional(),
-      })
-      .parse(d),
+  .inputValidator(
+    (d: { token: string; alert_prefs: Record<string, boolean>; unsubscribe?: boolean }) =>
+      z
+        .object({
+          token: z.string().min(20).max(80),
+          alert_prefs: z.object({
+            back_in_stock: z.boolean().optional(),
+            price_drop: z.boolean().optional(),
+            low_stock: z.boolean().optional(),
+          }),
+          unsubscribe: z.boolean().optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -286,4 +305,3 @@ export const updateWishlistPrefsByToken = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true, alert_prefs: prefs };
   });
-

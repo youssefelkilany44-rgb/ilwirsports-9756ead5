@@ -25,9 +25,7 @@ for (const field of ["dependencies", "devDependencies"]) {
   for (const [name, spec] of Object.entries(pkg[field] ?? {})) {
     if (!name.startsWith("@tanstack/")) continue;
     if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(String(spec))) {
-      failures.push(
-        `package.json: ${name} must be an exact pin (got "${spec}"). Drop the ^ or ~.`,
-      );
+      failures.push(`package.json: ${name} must be an exact pin (got "${spec}"). Drop the ^ or ~.`);
     }
     directPins[name] = String(spec).replace(/^[\^~]/, "");
   }
@@ -67,9 +65,7 @@ if (existsSync(lockPath)) {
     const found = lockVersions.get(name);
     if (!found) continue;
     if (found.size > 1 || !found.has(pin)) {
-      failures.push(
-        `bun.lock: ${name} resolves to ${[...found].join(", ")} but pin is ${pin}`,
-      );
+      failures.push(`bun.lock: ${name} resolves to ${[...found].join(", ")} but pin is ${pin}`);
     }
   }
 } else {
@@ -84,8 +80,7 @@ if (failures.length) {
   console.error("\n[check-tanstack-versions] FAIL:");
   for (const f of failures) console.error("  - " + f);
   console.error(
-    "\nFix:  node scripts/align-tanstack-versions.mjs\n" +
-      "Or:   bun install --frozen-lockfile",
+    "\nFix:  node scripts/align-tanstack-versions.mjs\n" + "Or:   bun install --frozen-lockfile",
   );
   process.exit(1);
 }

@@ -10,7 +10,8 @@ import { z } from "zod";
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("has_role", {
-    _user_id: userId, _role: "admin",
+    _user_id: userId,
+    _role: "admin",
   });
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Admin access required");
@@ -18,9 +19,7 @@ async function assertAdmin(supabase: any, userId: string) {
 
 export const getProductFeedDiff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) =>
-    z.object({ product_id: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: any) => z.object({ product_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { loadFeedItems } = await import("@/lib/store-feed.server");
@@ -51,7 +50,8 @@ export const getProductFeedDiff = createServerFn({ method: "POST" })
           title: prod.title as string,
           price: `${(((prod as any).price_cents ?? 0) / 100).toFixed(2)} ${((prod as any).currency ?? "MYR").toUpperCase()}`,
           stock: ((prod as any).product_variants ?? []).reduce(
-            (n: number, v: any) => n + (v.stock ?? 0), 0,
+            (n: number, v: any) => n + (v.stock ?? 0),
+            0,
           ),
         }
       : null;
@@ -72,20 +72,29 @@ export const getProductFeedDiff = createServerFn({ method: "POST" })
 
     const it = forProduct[0];
     const channels = {
-      google: { title: it.title, price: it.price, availability: it.availability, warnings: rules(it) },
+      google: {
+        title: it.title,
+        price: it.price,
+        availability: it.availability,
+        warnings: rules(it),
+      },
       meta: {
-        title: it.title, price: it.price,
+        title: it.title,
+        price: it.price,
         availability: it.availability === "in_stock" ? "in stock" : "out of stock",
         warnings: rules(it),
       },
       tiktok: {
-        title: it.title, price: it.price,
+        title: it.title,
+        price: it.price,
         availability: it.availability === "in_stock" ? "in stock" : "out of stock",
         warnings: rules(it),
       },
     };
     const totalWarnings =
-      channels.google.warnings.length + channels.meta.warnings.length + channels.tiktok.warnings.length;
+      channels.google.warnings.length +
+      channels.meta.warnings.length +
+      channels.tiktok.warnings.length;
     return {
       product_id: data.product_id,
       included: true,

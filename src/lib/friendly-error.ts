@@ -50,7 +50,11 @@ export function friendlyError(err: unknown, fallbackAction = "update the session
   const msg = extractMessage(err);
   const code = (err as any)?.code ?? (err as any)?.error ?? "";
 
-  if (code === "NOT_FOUND" || code === "SESSION_NOT_FOUND" || NOT_FOUND_PATTERNS.some((r) => r.test(msg))) {
+  if (
+    code === "NOT_FOUND" ||
+    code === "SESSION_NOT_FOUND" ||
+    NOT_FOUND_PATTERNS.some((r) => r.test(msg))
+  ) {
     return {
       kind: "not_found",
       title: "This session isn't available",
@@ -74,7 +78,10 @@ export function friendlyError(err: unknown, fallbackAction = "update the session
 }
 
 /** Convenience for toast: `Couldn't <action> — please try again.` */
-export function friendlyToast(err: unknown, action = "update the session"): { title: string; description: string } {
+export function friendlyToast(
+  err: unknown,
+  action = "update the session",
+): { title: string; description: string } {
   const f = friendlyError(err, action);
   return { title: f.title, description: f.description };
 }

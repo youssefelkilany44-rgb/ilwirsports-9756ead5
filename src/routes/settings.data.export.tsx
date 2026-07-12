@@ -12,7 +12,8 @@ import { BackButton } from "@/components/navigation/BackButton";
 export const Route = createFileRoute("/settings/data/export")({
   beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Export my data · Settings — ILWIR" }] }),
-  component: ExportPage });
+  component: ExportPage,
+});
 
 function ExportPage() {
   const { t } = useI18n();
@@ -24,7 +25,8 @@ function ExportPage() {
     try {
       const data = await exportFn();
       const blob = new Blob([JSON.stringify(data, null, 2)], {
-        type: "application/json" });
+        type: "application/json",
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -48,7 +50,8 @@ function ExportPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
+        }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <BackButton fallbackTo="/profile" />
@@ -65,9 +68,9 @@ function ExportPage() {
           <FileJson className="h-7 w-7 text-emerald-glow" />
           <p className="mt-3 font-display text-base text-pearl">A clean JSON of you</p>
           <p className="mt-2 text-[12px] leading-relaxed text-mist">
-            We package your profile, session history, in-app notifications, blocks, and reports
-            into a single JSON file. Generated on demand, downloaded straight to your device —
-            nothing leaves your control.
+            We package your profile, session history, in-app notifications, blocks, and reports into
+            a single JSON file. Generated on demand, downloaded straight to your device — nothing
+            leaves your control.
           </p>
           <ul className="mt-4 space-y-2 text-[12px] text-mist">
             {[

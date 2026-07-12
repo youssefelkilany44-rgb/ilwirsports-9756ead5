@@ -10,19 +10,19 @@ import { logXpAwardFailure } from "@/lib/xp-logger.server";
 import { withServerFnLogging } from "@/lib/serverfn-logger";
 
 const REWARDS = [
-  { level: 3,  code: "ILWIR5",  percent: 5,  label: "Rising Discount" },
-  { level: 6,  code: "ILWIR10", percent: 10, label: "ILWIR+ Welcome" },
-  { level: 12, code: "VANG15",  percent: 15, label: "Vanguard Drop" },
+  { level: 3, code: "ILWIR5", percent: 5, label: "Rising Discount" },
+  { level: 6, code: "ILWIR10", percent: 10, label: "ILWIR+ Welcome" },
+  { level: 12, code: "VANG15", percent: 15, label: "Vanguard Drop" },
   { level: 20, code: "CHAMP20", percent: 20, label: "Champion Tier" },
-  { level: 30, code: "LGND25",  percent: 25, label: "Legend Status" },
+  { level: 30, code: "LGND25", percent: 25, label: "Legend Status" },
 ] as const;
-
 
 function tierFromLevel(level: number) {
   if (level >= 30) return { name: "Legend", grad: "from-amber-400 via-yellow-300 to-amber-500" };
-  if (level >= 20) return { name: "Champion", grad: "from-emerald-300 via-teal-200 to-emerald-400" };
+  if (level >= 20)
+    return { name: "Champion", grad: "from-emerald-300 via-teal-200 to-emerald-400" };
   if (level >= 12) return { name: "Vanguard", grad: "from-emerald-400 to-cyan-300" };
-  if (level >= 6)  return { name: "Rising", grad: "from-emerald-500 to-emerald-300" };
+  if (level >= 6) return { name: "Rising", grad: "from-emerald-500 to-emerald-300" };
   return { name: "Rookie", grad: "from-zinc-400 to-zinc-200" };
 }
 
@@ -37,12 +37,35 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
   const sinceIso = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
 
   const [
-    profileRes, profilePrivateRes, sessionsAttendedRes, sessionsHostedRes, mvpRes,
-    prayerRes, clubsRes, rankingRes, xpSumRes, xpFeedRes, duaRes,
+    profileRes,
+    profilePrivateRes,
+    sessionsAttendedRes,
+    sessionsHostedRes,
+    mvpRes,
+    prayerRes,
+    clubsRes,
+    rankingRes,
+    xpSumRes,
+    xpFeedRes,
+    duaRes,
   ] = await Promise.all([
-    supabase.from("profiles").select("id,display_name,username,avatar_url,bio").eq("id", userId).maybeSingle(),
-    supabase.from("profiles_private").select("location,jersey_size,reminder_time,reminder_timezone,reminders_enabled,reminder_frequency,reminder_personality,inactivity_pause_days,last_activity_at,expiry_alert_days,reward_expiry_alerts_enabled,expiry_alert_channel,prayer_reminders_enabled,checkin_reminders_enabled,terms_accepted_at,privacy_accepted_at").eq("id", userId).maybeSingle(),
-    supabase.from("session_participants").select("id", { count: "exact", head: true }).eq("user_id", userId).in("status", ["joined","attended"]),
+    supabase
+      .from("profiles")
+      .select("id,display_name,username,avatar_url,bio")
+      .eq("id", userId)
+      .maybeSingle(),
+    supabase
+      .from("profiles_private")
+      .select(
+        "location,jersey_size,reminder_time,reminder_timezone,reminders_enabled,reminder_frequency,reminder_personality,inactivity_pause_days,last_activity_at,expiry_alert_days,reward_expiry_alerts_enabled,expiry_alert_channel,prayer_reminders_enabled,checkin_reminders_enabled,terms_accepted_at,privacy_accepted_at",
+      )
+      .eq("id", userId)
+      .maybeSingle(),
+    supabase
+      .from("session_participants")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .in("status", ["joined", "attended"]),
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("host_id", userId),
     // ── ONE canonical MVP source (matches getUserMvpHistory). ─────────────
     // session_mvp_awards (category='mvp') is the mature store with XP &
@@ -53,18 +76,40 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
       .eq("category", "mvp"),
-    supabase.from("prayer_logs").select("prayer_date").eq("user_id", userId).gte("prayer_date", sinceIso.slice(0,10)),
-    supabase.from("club_members").select("club_id,role,clubs(name,logo_url,slug)").eq("user_id", userId).limit(6),
+    supabase
+      .from("prayer_logs")
+      .select("prayer_date")
+      .eq("user_id", userId)
+      .gte("prayer_date", sinceIso.slice(0, 10)),
+    supabase
+      .from("club_members")
+      .select("club_id,role,clubs(name,logo_url,slug)")
+      .eq("user_id", userId)
+      .limit(6),
     supabase.from("club_rankings").select("points,wins,losses,mvp_count").eq("user_id", userId),
     supabase.from("xp_events").select("amount").eq("user_id", userId).limit(50000),
-    supabase.from("xp_events").select("id,amount,reason,ref_type,ref_id,metadata,created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(30),
-    supabase.from("dua_bookmarks").select("created_at,duas(title,category)").eq("user_id", userId).order("created_at", { ascending: false }).limit(3),
+    supabase
+      .from("xp_events")
+      .select("id,amount,reason,ref_type,ref_id,metadata,created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(30),
+    supabase
+      .from("dua_bookmarks")
+      .select("created_at,duas(title,category)")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(3),
   ]);
 
   const dates = new Set((prayerRes.data ?? []).map((r: any) => r.prayer_date));
-  let streak = 0; const cur = new Date();
-  if (!dates.has(cur.toISOString().slice(0,10))) cur.setDate(cur.getDate() - 1);
-  while (dates.has(cur.toISOString().slice(0,10))) { streak += 1; cur.setDate(cur.getDate() - 1); }
+  let streak = 0;
+  const cur = new Date();
+  if (!dates.has(cur.toISOString().slice(0, 10))) cur.setDate(cur.getDate() - 1);
+  while (dates.has(cur.toISOString().slice(0, 10))) {
+    streak += 1;
+    cur.setDate(cur.getDate() - 1);
+  }
 
   const xp = (xpSumRes.data ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
   const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
@@ -105,12 +150,38 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
 
   return {
     profile: profileRes.data ? { ...profileRes.data, ...(profilePrivateRes.data ?? {}) } : null,
-    identity: { level, xp, xpIntoLevel, xpForNext, tier, consistency: Math.round((dates.size / 30) * 100) },
-    stats: { sessions: sessionsCount, hosted: hostedCount, hostedValidated: hostedValidatedCount, mvps: mvpCount, wins, streak, prayerDays30: dates.size, clubPoints: totalPoints },
+    identity: {
+      level,
+      xp,
+      xpIntoLevel,
+      xpForNext,
+      tier,
+      consistency: Math.round((dates.size / 30) * 100),
+    },
+    stats: {
+      sessions: sessionsCount,
+      hosted: hostedCount,
+      hostedValidated: hostedValidatedCount,
+      mvps: mvpCount,
+      wins,
+      streak,
+      prayerDays30: dates.size,
+      clubPoints: totalPoints,
+    },
     clubs: clubsRes.data ?? [],
     achievements: [
-      { key: "first-session", label: "First Whistle", tone: "emerald" as const, unlocked: sessionsCount >= 1 },
-      { key: "ten-sessions", label: "Iron Boots", tone: "emerald" as const, unlocked: sessionsCount >= 10 },
+      {
+        key: "first-session",
+        label: "First Whistle",
+        tone: "emerald" as const,
+        unlocked: sessionsCount >= 1,
+      },
+      {
+        key: "ten-sessions",
+        label: "Iron Boots",
+        tone: "emerald" as const,
+        unlocked: sessionsCount >= 10,
+      },
       { key: "host", label: "Captain", tone: "gold" as const, unlocked: hostedCount >= 1 },
       { key: "host-five", label: "Commander", tone: "gold" as const, unlocked: hostedCount >= 5 },
       { key: "mvp", label: "MVP", tone: "gold" as const, unlocked: mvpCount >= 1 },
@@ -123,16 +194,22 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
       category: d.duas?.category ?? null,
       at: d.created_at,
     })),
-    whyDeen: buildWhyDeen(streak, (duaRes.data ?? []).map((d: any) => d.duas?.title).filter(Boolean)),
+    whyDeen: buildWhyDeen(
+      streak,
+      (duaRes.data ?? []).map((d: any) => d.duas?.title).filter(Boolean),
+    ),
   };
 }
 
 function buildWhyDeen(streak: number, recentTitles: string[]) {
   const streakBit =
-    streak >= 14 ? `Your ${streak}-day prayer streak is strong — the plan pushes depth (longer dhikr, Quran reflection).`
-    : streak >= 5 ? `Your ${streak}-day streak is solid — the plan protects it and adds one new habit.`
-    : streak >= 1 ? `You're rebuilding (${streak}-day streak) — the plan focuses on the 5 daily prayers first.`
-    : `Your streak is at zero — the plan offers a gentle restart, no guilt.`;
+    streak >= 14
+      ? `Your ${streak}-day prayer streak is strong — the plan pushes depth (longer dhikr, Quran reflection).`
+      : streak >= 5
+        ? `Your ${streak}-day streak is solid — the plan protects it and adds one new habit.`
+        : streak >= 1
+          ? `You're rebuilding (${streak}-day streak) — the plan focuses on the 5 daily prayers first.`
+          : `Your streak is at zero — the plan offers a gentle restart, no guilt.`;
   const duaBit = recentTitles.length
     ? ` Because you recently engaged "${recentTitles[0]}", we reinforce that theme.`
     : ` No duas bookmarked yet, so we suggest a foundational athlete dhikr.`;
@@ -151,7 +228,9 @@ async function syncRewardUnlocks(_supabase: any, userId: string, level: number) 
   }));
   // Use admin client: reward_unlocks INSERT is server-only for security.
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  await supabaseAdmin.from("reward_unlocks").upsert(rows, { onConflict: "user_id,reward_code", ignoreDuplicates: true });
+  await supabaseAdmin
+    .from("reward_unlocks")
+    .upsert(rows, { onConflict: "user_id,reward_code", ignoreDuplicates: true });
 }
 
 export const getIdentity = createServerFn({ method: "GET" })
@@ -165,7 +244,11 @@ export const getRewards = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
-    const { data: xpRows } = await supabase.from("xp_events").select("amount").eq("user_id", userId).limit(50000);
+    const { data: xpRows } = await supabase
+      .from("xp_events")
+      .select("amount")
+      .eq("user_id", userId)
+      .limit(50000);
     const xp = (xpRows ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
     const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
 
@@ -192,7 +275,16 @@ export const getRewards = createServerFn({ method: "GET" })
       };
     });
     const next = rewards.find((r) => !r.unlocked) ?? null;
-    return { xp, level, xpIntoLevel, xpForNext, tier: tierFromLevel(level), rewards, next, history: history ?? [] };
+    return {
+      xp,
+      level,
+      xpIntoLevel,
+      xpForNext,
+      tier: tierFromLevel(level),
+      rewards,
+      next,
+      history: history ?? [],
+    };
   });
 
 // ---------- Weekly Mission Engine ----------
@@ -229,13 +321,15 @@ function normalizePlan(raw: any) {
     title: String(it?.title ?? `Sport mission ${i + 1}`).slice(0, 120),
     detail: String(it?.detail ?? "").slice(0, 240),
     xp: clampXp(it?.xp ?? 20),
-    pillar: PILLARS.includes(it?.pillar) ? it.pillar : (["Workrate","Leadership","Respect"][i] ?? "Workrate"),
+    pillar: PILLARS.includes(it?.pillar)
+      ? it.pillar
+      : (["Workrate", "Leadership", "Respect"][i] ?? "Workrate"),
   }));
   const deen = deenIn.map((it: any, i: number) => ({
     title: String(it?.title ?? `Deen mission ${i + 1}`).slice(0, 120),
     detail: String(it?.detail ?? "").slice(0, 240),
     xp: clampXp(it?.xp ?? 20),
-    pillar: PILLARS.includes(it?.pillar) ? it.pillar : (["Iman","Ikhlas","Iman"][i] ?? "Iman"),
+    pillar: PILLARS.includes(it?.pillar) ? it.pillar : (["Iman", "Ikhlas", "Iman"][i] ?? "Iman"),
   }));
   return { headline, summary, why, sport, deen };
 }
@@ -247,14 +341,44 @@ function fallbackPlan() {
     summary: "Six small, focused missions. Show up, log it, move on.",
     why: "Default plan — AI was unavailable when this week opened.",
     sport: [
-      { title: "100 focused touches after Maghrib.", detail: "Quality over volume. Track them honestly.", xp: 20, pillar: "Workrate" },
-      { title: "One full warm-up, no shortcuts.", detail: "Mobility, activation, breath.", xp: 15, pillar: "Respect" },
-      { title: "Train precision over power today.", detail: "Slow it down. Clean reps.", xp: 25, pillar: "Leadership" },
+      {
+        title: "100 focused touches after Maghrib.",
+        detail: "Quality over volume. Track them honestly.",
+        xp: 20,
+        pillar: "Workrate",
+      },
+      {
+        title: "One full warm-up, no shortcuts.",
+        detail: "Mobility, activation, breath.",
+        xp: 15,
+        pillar: "Respect",
+      },
+      {
+        title: "Train precision over power today.",
+        detail: "Slow it down. Clean reps.",
+        xp: 25,
+        pillar: "Leadership",
+      },
     ],
     deen: [
-      { title: "2-minute silent gratitude after training.", detail: "Hands lowered. Just dhikr.", xp: 15, pillar: "Ikhlas" },
-      { title: "Read one ayah before sleep.", detail: "One ayah, with translation.", xp: 20, pillar: "Iman" },
-      { title: "Pray Fajr on time once this week.", detail: "Just once. Build the muscle.", xp: 25, pillar: "Iman" },
+      {
+        title: "2-minute silent gratitude after training.",
+        detail: "Hands lowered. Just dhikr.",
+        xp: 15,
+        pillar: "Ikhlas",
+      },
+      {
+        title: "Read one ayah before sleep.",
+        detail: "One ayah, with translation.",
+        xp: 20,
+        pillar: "Iman",
+      },
+      {
+        title: "Pray Fajr on time once this week.",
+        detail: "Just once. Build the muscle.",
+        xp: 25,
+        pillar: "Iman",
+      },
     ],
   });
 }
@@ -264,14 +388,19 @@ async function generatePlanJson(core: Awaited<ReturnType<typeof fetchIdentityCor
   if (!apiKey) return { plan: fallbackPlan(), source: "fallback" as const };
 
   const recentDeen = core.deenRecent.length
-    ? core.deenRecent.map((d: any) => `- ${d.title}${d.category ? ` (${d.category})` : ""}`).join("\n")
+    ? core.deenRecent
+        .map((d: any) => `- ${d.title}${d.category ? ` (${d.category})` : ""}`)
+        .join("\n")
     : "- (none logged yet)";
 
   const streakNote =
-    core.stats.streak >= 14 ? "Strong streak — push depth (Quran reflection, longer dhikr blocks)."
-    : core.stats.streak >= 5 ? "Solid streak — protect it. Add one new dhikr habit."
-    : core.stats.streak >= 1 ? "Streak just started — focus on rebuilding all 5 daily prayers."
-    : "Streak broken — gentle restart, one prayer at a time, no guilt.";
+    core.stats.streak >= 14
+      ? "Strong streak — push depth (Quran reflection, longer dhikr blocks)."
+      : core.stats.streak >= 5
+        ? "Solid streak — protect it. Add one new dhikr habit."
+        : core.stats.streak >= 1
+          ? "Streak just started — focus on rebuilding all 5 daily prayers."
+          : "Streak broken — gentle restart, one prayer at a time, no guilt.";
 
   const prompt = `You are ILWIR's weekly mission engine for a Muslim athlete. Tone: brotherly, brief, premium, calm, never shaming. No emojis. Output strict JSON.
 
@@ -328,41 +457,43 @@ Strict JSON schema:
 // surfaces as "Error: [object Response]" + blank screen. Instead return a
 // structured signed-out payload so the UI renders an empty plan preview.
 export const getAiIdentityPlan = createServerFn({ method: "POST" }).handler(async () => {
-    const ws = weekStartIso();
-    const correlationId =
-      (globalThis.crypto?.randomUUID?.() ?? `cid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
-    const signedOut = {
-      plan: null,
-      why: null,
-      source: "signed-out" as const,
-      weekStart: ws,
-      nextRefreshAt: nextWeekStartIso(),
-      error: "Sign in to see your weekly plan.",
-      errorCode: "AUTH_REQUIRED" as const,
-      fallback: true as const,
-      correlationId,
-    };
+  const ws = weekStartIso();
+  const correlationId =
+    globalThis.crypto?.randomUUID?.() ??
+    `cid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const signedOut = {
+    plan: null,
+    why: null,
+    source: "signed-out" as const,
+    weekStart: ws,
+    nextRefreshAt: nextWeekStartIso(),
+    error: "Sign in to see your weekly plan.",
+    errorCode: "AUTH_REQUIRED" as const,
+    fallback: true as const,
+    correlationId,
+  };
 
-    // Soft inline auth — never throw a 401 Response.
-    const { getRequest } = await import("@tanstack/react-start/server");
-    const { createClient } = await import("@supabase/supabase-js");
-    const SUPABASE_URL = process.env.SUPABASE_URL;
-    const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
-    if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return signedOut;
-    const req = getRequest();
-    const authHeader = req?.headers?.get("authorization") ?? "";
-    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-    if (!token) return signedOut;
-    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-      global: { headers: { Authorization: `Bearer ${token}` } },
-      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    });
-    const { data: userRes } = await supabase.auth.getUser();
-    const userId = userRes?.user?.id;
-    if (!userId) return signedOut;
+  // Soft inline auth — never throw a 401 Response.
+  const { getRequest } = await import("@tanstack/react-start/server");
+  const { createClient } = await import("@supabase/supabase-js");
+  const SUPABASE_URL = process.env.SUPABASE_URL;
+  const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return signedOut;
+  const req = getRequest();
+  const authHeader = req?.headers?.get("authorization") ?? "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  if (!token) return signedOut;
+  const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+  });
+  const { data: userRes } = await supabase.auth.getUser();
+  const userId = userRes?.user?.id;
+  if (!userId) return signedOut;
 
-    let step: "cache-read" | "cap-check" | "fetch-core" | "ai-generate" | "persist" | "reread" = "cache-read";
-    return withServerFnLogging("getAiIdentityPlan", { userId }, async () => {
+  let step: "cache-read" | "cap-check" | "fetch-core" | "ai-generate" | "persist" | "reread" =
+    "cache-read";
+  return withServerFnLogging("getAiIdentityPlan", { userId }, async () => {
     try {
       // 1. Try cached weekly plan first (idempotent — no AI call, no XP, no cap hit)
       const { data: existing } = await supabase
@@ -394,8 +525,11 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" }).handler(asyn
 
       if ((monthCount ?? 0) >= MAX_PLANS_PER_MONTH) {
         return {
-          plan: null, why: null, source: "capped",
-          weekStart: ws, nextRefreshAt: nextWeekStartIso(),
+          plan: null,
+          why: null,
+          source: "capped",
+          weekStart: ws,
+          nextRefreshAt: nextWeekStartIso(),
           error: "Monthly plan limit reached. Your next plan unlocks next month.",
         };
       }
@@ -406,15 +540,13 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" }).handler(asyn
       step = "ai-generate";
       const { plan, source } = await generatePlanJson(core);
       step = "persist";
-      const { error: insErr } = await supabase
-        .from("weekly_plans")
-        .insert({
-          user_id: userId,
-          week_start: ws,
-          plan,
-          generation_source: source,
-          why_text: plan.why || null,
-        });
+      const { error: insErr } = await supabase.from("weekly_plans").insert({
+        user_id: userId,
+        week_start: ws,
+        plan,
+        generation_source: source,
+        why_text: plan.why || null,
+      });
       if (insErr && !/duplicate key/i.test(insErr.message)) {
         console.error(
           "[getAiIdentityPlan] persist soft-fail",
@@ -426,7 +558,9 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" }).handler(asyn
       const { data: row } = await supabase
         .from("weekly_plans")
         .select("plan,why_text,generation_source")
-        .eq("user_id", userId).eq("week_start", ws).maybeSingle();
+        .eq("user_id", userId)
+        .eq("week_start", ws)
+        .maybeSingle();
 
       return {
         plan: row?.plan ?? plan,
@@ -462,18 +596,20 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" }).handler(asyn
         failedStep: step,
       };
     }
-    });
   });
+});
 
 // Locked-once mission completion. Awards XP exactly once via the existing
 // award_xp RPC (which has ON CONFLICT DO NOTHING via xp_events idempotency).
 // When all 6 missions done, awards the weekly milestone XP exactly once.
 export const completeMission = createServerFn({ method: "POST" })
-  .inputValidator(z.object({
-    category: z.enum(["sport", "deen"]),
-    title: z.string().min(1).max(200),
-    xp: z.number().int().min(MISSION_XP_MIN).max(MISSION_XP_MAX),
-  }))
+  .inputValidator(
+    z.object({
+      category: z.enum(["sport", "deen"]),
+      title: z.string().min(1).max(200),
+      xp: z.number().int().min(MISSION_XP_MIN).max(MISSION_XP_MAX),
+    }),
+  )
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -486,9 +622,16 @@ export const completeMission = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
 
-    const alreadyDone = !inserted && (insErr?.code === "23505" || /duplicate key/i.test(insErr?.message ?? ""));
+    const alreadyDone =
+      !inserted && (insErr?.code === "23505" || /duplicate key/i.test(insErr?.message ?? ""));
     if (insErr && !alreadyDone) {
-      return { ok: false, alreadyDone: false, xpAwarded: 0, milestoneUnlocked: false, error: insErr.message };
+      return {
+        ok: false,
+        alreadyDone: false,
+        xpAwarded: 0,
+        milestoneUnlocked: false,
+        error: insErr.message,
+      };
     }
 
     let xpAwarded = 0;
@@ -507,7 +650,10 @@ export const completeMission = createServerFn({ method: "POST" })
       });
       if (xpErr) {
         await logXpAwardFailure(xpErr, {
-          userId, amount: data.xp, reason: "weekly_mission", refType: "weekly_mission",
+          userId,
+          amount: data.xp,
+          reason: "weekly_mission",
+          refType: "weekly_mission",
           metadata: { week_start: ws, category: data.category, title: data.title },
           source: "completeMission",
         });
@@ -547,8 +693,12 @@ export const completeMission = createServerFn({ method: "POST" })
           });
           if (mileXpErr) {
             await logXpAwardFailure(mileXpErr, {
-              userId, amount: MILESTONE_XP, reason: "weekly_milestone", refType: "weekly_milestone",
-              metadata: { week_start: ws }, source: "completeMission",
+              userId,
+              amount: MILESTONE_XP,
+              reason: "weekly_milestone",
+              refType: "weekly_milestone",
+              metadata: { week_start: ws },
+              source: "completeMission",
             });
             // Mission XP did land; milestone XP failed. Surface partial state.
             return {
@@ -567,7 +717,6 @@ export const completeMission = createServerFn({ method: "POST" })
 
     return { ok: true, alreadyDone, xpAwarded, milestoneUnlocked, error: null };
   });
-
 
 // Read all mission completions for the current week (used by the UI to lock cards).
 //
@@ -620,22 +769,23 @@ export const getPlanCompletions = createServerFn({ method: "GET" }).handler(asyn
   } catch (err) {
     // Never throw a Response/Error from this read — it blanks the profile page.
     // Soft-fail to an empty week so cards render unlocked.
-    // eslint-disable-next-line no-console
+
     console.error("[getPlanCompletions] soft-fail:", err);
     return empty;
   }
 });
 
-
 // ----- Deprecated: kept for backward compatibility with the old UI -----
 // Unticking is no longer allowed. `done: false` is a no-op.
 export const togglePlanItem = createServerFn({ method: "POST" })
-  .inputValidator(z.object({
-    category: z.enum(["sport", "deen", "challenge"]),
-    title: z.string().min(1).max(200),
-    done: z.boolean(),
-    xp: z.number().int().min(MISSION_XP_MIN).max(MISSION_XP_MAX).optional(),
-  }))
+  .inputValidator(
+    z.object({
+      category: z.enum(["sport", "deen", "challenge"]),
+      title: z.string().min(1).max(200),
+      done: z.boolean(),
+      xp: z.number().int().min(MISSION_XP_MIN).max(MISSION_XP_MAX).optional(),
+    }),
+  )
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
     if (!data.done) {
@@ -662,19 +812,27 @@ export const togglePlanItem = createServerFn({ method: "POST" })
     const { data: inserted, error: insErr } = await supabase
       .from("plan_item_completions")
       .insert({ user_id: userId, week_start: ws, category: data.category, title: data.title })
-      .select("id").maybeSingle();
-    const dupe = !inserted && (insErr?.code === "23505" || /duplicate key/i.test(insErr?.message ?? ""));
+      .select("id")
+      .maybeSingle();
+    const dupe =
+      !inserted && (insErr?.code === "23505" || /duplicate key/i.test(insErr?.message ?? ""));
     if (insErr && !dupe) return { ok: false, error: insErr.message };
     if (!dupe) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
-        _user_id: userId, _amount: xp, _reason: "weekly_mission",
-        _ref_type: "weekly_mission", _ref_id: undefined,
+        _user_id: userId,
+        _amount: xp,
+        _reason: "weekly_mission",
+        _ref_type: "weekly_mission",
+        _ref_id: undefined,
         _meta: { week_start: ws, category: data.category, title: data.title },
       });
       if (xpErr) {
         await logXpAwardFailure(xpErr, {
-          userId, amount: xp, reason: "weekly_mission", refType: "weekly_mission",
+          userId,
+          amount: xp,
+          reason: "weekly_mission",
+          refType: "weekly_mission",
           metadata: { week_start: ws, category: data.category, title: data.title },
           source: "togglePlanItem",
         });
@@ -684,29 +842,31 @@ export const togglePlanItem = createServerFn({ method: "POST" })
     return { ok: true, error: null };
   });
 
-
 // ============== Reminder settings ==============
 
 export const updateReminderSettings = createServerFn({ method: "POST" })
-  .inputValidator(z.object({
-    reminder_time: z.string().regex(/^\d{2}:\d{2}$/, "HH:MM"),
-    reminder_timezone: z.string().min(1).max(64),
-    reminders_enabled: z.boolean(),
-    reminder_frequency: z.enum(["daily", "once"]).default("daily"),
-    reminder_personality: z.enum(["gentle", "focused", "competitive", "spiritual"]).default("gentle"),
-    inactivity_pause_days: z.number().int().min(1).max(90).default(14),
-    expiry_alert_days: z.number().int().min(1).max(60).default(7),
-    reward_expiry_alerts_enabled: z.boolean().default(true),
-    expiry_alert_channel: z.enum(["in_app", "email", "push"]).default("in_app"),
-    prayer_reminders_enabled: z.boolean().default(true),
-    checkin_reminders_enabled: z.boolean().default(true),
-  }))
+  .inputValidator(
+    z.object({
+      reminder_time: z.string().regex(/^\d{2}:\d{2}$/, "HH:MM"),
+      reminder_timezone: z.string().min(1).max(64),
+      reminders_enabled: z.boolean(),
+      reminder_frequency: z.enum(["daily", "once"]).default("daily"),
+      reminder_personality: z
+        .enum(["gentle", "focused", "competitive", "spiritual"])
+        .default("gentle"),
+      inactivity_pause_days: z.number().int().min(1).max(90).default(14),
+      expiry_alert_days: z.number().int().min(1).max(60).default(7),
+      reward_expiry_alerts_enabled: z.boolean().default(true),
+      expiry_alert_channel: z.enum(["in_app", "email", "push"]).default("in_app"),
+      prayer_reminders_enabled: z.boolean().default(true),
+      checkin_reminders_enabled: z.boolean().default(true),
+    }),
+  )
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { error } = await supabase
-      .from("profiles_private")
-      .upsert({
+    const { error } = await supabase.from("profiles_private").upsert(
+      {
         id: userId,
         reminder_time: data.reminder_time,
         reminder_timezone: data.reminder_timezone,
@@ -719,7 +879,9 @@ export const updateReminderSettings = createServerFn({ method: "POST" })
         expiry_alert_channel: data.expiry_alert_channel,
         prayer_reminders_enabled: data.prayer_reminders_enabled,
         checkin_reminders_enabled: data.checkin_reminders_enabled,
-      }, { onConflict: "id" });
+      },
+      { onConflict: "id" },
+    );
     if (error) return { ok: false, error: error.message };
     return { ok: true, error: null };
   });
@@ -747,7 +909,8 @@ export const checkRewardExpiryAlerts = createServerFn({ method: "POST" })
     const { data: prof } = await supabase
       .from("profiles_private")
       .select("expiry_alert_days,reward_expiry_alerts_enabled,expiry_alert_channel")
-      .eq("id", userId).maybeSingle();
+      .eq("id", userId)
+      .maybeSingle();
     // Respect the independent toggle.
     if (prof?.reward_expiry_alerts_enabled === false) return { created: 0, skipped: "disabled" };
     // Only the in-app channel is wired up today; email/push are placeholders.
@@ -783,7 +946,10 @@ export const checkRewardExpiryAlerts = createServerFn({ method: "POST" })
     for (const r of rows) {
       const link = `/rewards#reward-${r.reward_code}`;
       if (sentLinks.has(link)) continue;
-      const dleft = Math.max(0, Math.ceil((new Date(r.expires_at).getTime() - Date.now()) / 86400_000));
+      const dleft = Math.max(
+        0,
+        Math.ceil((new Date(r.expires_at).getTime() - Date.now()) / 86400_000),
+      );
       const { error } = await supabase.rpc("create_notification", {
         _user_id: userId,
         _type: "reward_expiry",
@@ -799,12 +965,14 @@ export const checkRewardExpiryAlerts = createServerFn({ method: "POST" })
 // ============== Paginated XP feed ==============
 
 export const getXpFeedPage = createServerFn({ method: "GET" })
-  .inputValidator(z.object({
-    cursor: z.string().nullish(),
-    limit: z.number().int().min(1).max(100).default(30),
-    reasons: z.array(z.string()).nullish(),
-    sort: z.enum(["newest", "oldest"]).default("newest"),
-  }))
+  .inputValidator(
+    z.object({
+      cursor: z.string().nullish(),
+      limit: z.number().int().min(1).max(100).default(30),
+      reasons: z.array(z.string()).nullish(),
+      sort: z.enum(["newest", "oldest"]).default("newest"),
+    }),
+  )
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;

@@ -33,16 +33,28 @@ export type AdminGuard =
 
 export async function requireAdmin(ctx: ToolContext): Promise<AdminGuard> {
   if (!ctx.isAuthenticated()) {
-    return { ok: false, code: "unauthenticated", error: "Not authenticated — sign in as an admin to use this tool." };
+    return {
+      ok: false,
+      code: "unauthenticated",
+      error: "Not authenticated — sign in as an admin to use this tool.",
+    };
   }
   const sb = supabaseForUser(ctx);
   const userId = ctx.getUserId() as string;
   const { data, error } = await sb.rpc("has_role", { _user_id: userId, _role: "admin" });
   if (error) {
-    return { ok: false, code: "role_check_failed", error: `Could not verify admin role: ${error.message}` };
+    return {
+      ok: false,
+      code: "role_check_failed",
+      error: `Could not verify admin role: ${error.message}`,
+    };
   }
   if (!data) {
-    return { ok: false, code: "forbidden", error: "Admin access required — this tool is restricted to store admins." };
+    return {
+      ok: false,
+      code: "forbidden",
+      error: "Admin access required — this tool is restricted to store admins.",
+    };
   }
   return { ok: true, userId };
 }

@@ -48,10 +48,7 @@ export type ActivityTimelineProps = {
 export function ActivityTimeline({ items, loading }: ActivityTimelineProps) {
   if (loading) {
     return (
-      <div
-        data-testid="activity-timeline-loading"
-        className="mt-6 space-y-2"
-      >
+      <div data-testid="activity-timeline-loading" className="mt-6 space-y-2">
         {Array.from({ length: 5 }).map((_, i) => (
           <div
             key={i}
@@ -63,9 +60,7 @@ export function ActivityTimeline({ items, loading }: ActivityTimelineProps) {
   }
 
   // Defensive: tolerate null / undefined / non-array values without crashing.
-  const safe: AdminActivityItem[] = Array.isArray(items)
-    ? (items as AdminActivityItem[])
-    : [];
+  const safe: AdminActivityItem[] = Array.isArray(items) ? (items as AdminActivityItem[]) : [];
 
   if (safe.length === 0) {
     return (
@@ -95,9 +90,7 @@ export function ActivityTimeline({ items, loading }: ActivityTimelineProps) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm text-emerald-50">{it.title}</p>
-              {it.detail && (
-                <p className="truncate text-[11px] text-emerald-200/50">{it.detail}</p>
-              )}
+              {it.detail && <p className="truncate text-[11px] text-emerald-200/50">{it.detail}</p>}
             </div>
             <span className="shrink-0 text-[10px] uppercase tracking-widest text-emerald-200/40">
               {timeAgo(it.ts)}

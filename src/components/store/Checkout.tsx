@@ -95,13 +95,7 @@ function normalizePreview(raw: any): NormalizedCart {
   };
 }
 
-export function Checkout({
-  source,
-  mode,
-}: {
-  source: CheckoutSource;
-  mode: CheckoutMode;
-}) {
+export function Checkout({ source, mode }: { source: CheckoutSource; mode: CheckoutMode }) {
   const nav = useNavigate();
   const qc = useQueryClient();
 
@@ -209,19 +203,21 @@ export function Checkout({
     );
   }
 
-  const discount = appliedReward
-    ? Math.round((cart.subtotal * appliedReward.percent) / 100)
-    : 0;
+  const discount = appliedReward ? Math.round((cart.subtotal * appliedReward.percent) / 100) : 0;
   const total = Math.max(0, cart.subtotal - discount) + cart.shipping;
 
   return (
     <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">ILWIR Atelier</p>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">
+        ILWIR Atelier
+      </p>
       <h1 className="font-display text-3xl font-bold text-pearl">Checkout</h1>
 
       <div className="mt-4 flex items-center gap-3">
         <StepDot active={step === "ship"} done={step === "pay"} n={1} label="Ship" />
-        <div className={`h-px flex-1 ${step === "pay" ? "bg-gradient-to-r from-gold to-emerald-500" : "bg-border"}`} />
+        <div
+          className={`h-px flex-1 ${step === "pay" ? "bg-gradient-to-r from-gold to-emerald-500" : "bg-border"}`}
+        />
         <StepDot active={step === "pay"} done={false} n={2} label="Pay" />
       </div>
 
@@ -237,30 +233,55 @@ export function Checkout({
         </span>
       </div>
 
-
       {step === "ship" && (
         <form onSubmit={submitShipping} className="mt-6 space-y-4">
-          <Field id="shipping_name" label="Full name" value={form.shipping_name}
-            onChange={(v) => setForm({ ...form, shipping_name: v })} />
-          <Field id="shipping_phone" label="Phone" value={form.shipping_phone}
-            onChange={(v) => setForm({ ...form, shipping_phone: v })} />
+          <Field
+            id="shipping_name"
+            label="Full name"
+            value={form.shipping_name}
+            onChange={(v) => setForm({ ...form, shipping_name: v })}
+          />
+          <Field
+            id="shipping_phone"
+            label="Phone"
+            value={form.shipping_phone}
+            onChange={(v) => setForm({ ...form, shipping_phone: v })}
+          />
           <div>
             <Label htmlFor="addr">Address</Label>
-            <Textarea id="addr" value={form.shipping_address}
-              onChange={(e) => setForm({ ...form, shipping_address: e.target.value })} />
+            <Textarea
+              id="addr"
+              value={form.shipping_address}
+              onChange={(e) => setForm({ ...form, shipping_address: e.target.value })}
+            />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field id="city" label="City" value={form.shipping_city}
-              onChange={(v) => setForm({ ...form, shipping_city: v })} />
-            <Field id="post" label="Postcode" value={form.shipping_postcode}
-              onChange={(v) => setForm({ ...form, shipping_postcode: v })} />
+            <Field
+              id="city"
+              label="City"
+              value={form.shipping_city}
+              onChange={(v) => setForm({ ...form, shipping_city: v })}
+            />
+            <Field
+              id="post"
+              label="Postcode"
+              value={form.shipping_postcode}
+              onChange={(v) => setForm({ ...form, shipping_postcode: v })}
+            />
           </div>
-          <Field id="country" label="Country" value={form.shipping_country}
-            onChange={(v) => setForm({ ...form, shipping_country: v })} />
+          <Field
+            id="country"
+            label="Country"
+            value={form.shipping_country}
+            onChange={(v) => setForm({ ...form, shipping_country: v })}
+          />
           <div>
             <Label htmlFor="notes">Notes (optional)</Label>
-            <Textarea id="notes" value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+            <Textarea
+              id="notes"
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            />
           </div>
 
           <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
@@ -307,9 +328,7 @@ export function Checkout({
                   {mode === "sandbox" && " · simulated, not consumed"}
                 </p>
               )}
-              {rewardError && (
-                <p className="mt-2 text-[11px] text-rose-400">{rewardError}</p>
-              )}
+              {rewardError && <p className="mt-2 text-[11px] text-rose-400">{rewardError}</p>}
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">
                 One reward per order · not combinable
               </p>
@@ -387,10 +406,7 @@ function Summary({
           value={`- ${fmt(discount, cart.currency)}`}
         />
       )}
-      <Row
-        label="Shipping"
-        value={cart.shipping ? fmt(cart.shipping, cart.currency) : "Free"}
-      />
+      <Row label="Shipping" value={cart.shipping ? fmt(cart.shipping, cart.currency) : "Free"} />
       <div className="my-2 h-px bg-border" />
       <Row label="Total" value={fmt(total, cart.currency)} bold />
     </div>
@@ -536,8 +552,7 @@ function RealPaymentStep({
   };
 
   const submitProofMut = useMutation({
-    mutationFn: () =>
-      submitProof({ data: { order_id: order.id, receipt_path: receiptPath! } }),
+    mutationFn: () => submitProof({ data: { order_id: order.id, receipt_path: receiptPath! } }),
     onSuccess: (res: any) => {
       const wa = res?.whatsapp_number;
       if (wa) {
@@ -580,11 +595,7 @@ function RealPaymentStep({
       </div>
 
       {method === "hitpay" && !embed && (
-        <Button
-          className="w-full"
-          onClick={onStartHitpay}
-          disabled={startHitpayMut.isPending}
-        >
+        <Button className="w-full" onClick={onStartHitpay} disabled={startHitpayMut.isPending}>
           {startHitpayMut.isPending ? "Opening secure checkout…" : "Pay securely"}
         </Button>
       )}
@@ -592,8 +603,8 @@ function RealPaymentStep({
       {method === "hitpay" && embed && (
         <div className="space-y-3">
           <p className="text-[11px] text-mist">
-            Complete payment below — you stay inside ILWIR the whole time.
-            We'll confirm your order the moment payment succeeds.
+            Complete payment below — you stay inside ILWIR the whole time. We'll confirm your order
+            the moment payment succeeds.
           </p>
           <HitPayEmbed
             url={embed.url}
@@ -660,9 +671,8 @@ function RealPaymentStep({
               <Download className="h-3 w-3" /> Download QR
             </a>
             <p className="mt-3 text-xs text-mist">
-              Use the reference{" "}
-              <span className="font-mono text-pearl">{order.id.slice(0, 8)}</span> in
-              your transfer note.
+              Use the reference <span className="font-mono text-pearl">{order.id.slice(0, 8)}</span>{" "}
+              in your transfer note.
             </p>
           </div>
 
@@ -724,16 +734,16 @@ function SandboxPaymentStep({
   const createOrder = useServerFn(createPreviewCheckout);
   const simulate = useServerFn(simulatePreviewPayment);
 
-  const [payMethod, setPayMethod] = useState<
-    "hitpay_card" | "hitpay_duitnow" | "manual"
-  >("hitpay_card");
+  const [payMethod, setPayMethod] = useState<"hitpay_card" | "hitpay_duitnow" | "manual">(
+    "hitpay_card",
+  );
   const [terminal, setTerminal] = useState<{
     orderId: string;
     total: number;
   } | null>(null);
-  const [terminalState, setTerminalState] = useState<
-    "idle" | "processing" | "success" | "failed"
-  >("idle");
+  const [terminalState, setTerminalState] = useState<"idle" | "processing" | "success" | "failed">(
+    "idle",
+  );
 
   const create = useMutation({
     mutationFn: () =>
@@ -785,9 +795,7 @@ function SandboxPaymentStep({
       </div>
 
       <div>
-        <p className="mb-2 text-[11px] uppercase tracking-[0.2em] text-mist">
-          Payment method
-        </p>
+        <p className="mb-2 text-[11px] uppercase tracking-[0.2em] text-mist">Payment method</p>
         <div className="grid grid-cols-3 gap-2">
           {(
             [
@@ -807,16 +815,10 @@ function SandboxPaymentStep({
         </div>
       </div>
 
-      <Button
-        className="w-full"
-        onClick={() => create.mutate()}
-        disabled={create.isPending}
-      >
+      <Button className="w-full" onClick={() => create.mutate()} disabled={create.isPending}>
         {create.isPending ? "Preparing terminal…" : "Open simulated terminal"}
       </Button>
-      {create.error && (
-        <p className="text-xs text-rose-400">{(create.error as any).message}</p>
-      )}
+      {create.error && <p className="text-xs text-rose-400">{(create.error as any).message}</p>}
 
       {terminal && (
         <HitPayTerminal
@@ -859,12 +861,8 @@ function HitPayTerminal({
               <CreditCard className="h-4 w-4 text-emerald-200" />
             </div>
             <div>
-              <p className="font-display text-xs font-bold text-emerald-100">
-                HitPay Terminal
-              </p>
-              <p className="text-[10px] uppercase tracking-widest text-amber-200/70">
-                Sandbox
-              </p>
+              <p className="font-display text-xs font-bold text-emerald-100">HitPay Terminal</p>
+              <p className="text-[10px] uppercase tracking-widest text-amber-200/70">Sandbox</p>
             </div>
           </div>
           <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] uppercase tracking-widest text-emerald-200 ring-1 ring-emerald-400/30">
@@ -873,9 +871,7 @@ function HitPayTerminal({
         </div>
 
         <div className="mt-6 text-center">
-          <p className="text-[11px] uppercase tracking-widest text-emerald-200/50">
-            Amount due
-          </p>
+          <p className="text-[11px] uppercase tracking-widest text-emerald-200/50">Amount due</p>
           <p className="mt-1 font-display text-4xl font-black text-emerald-50">
             MYR {(total / 100).toFixed(2)}
           </p>
@@ -978,28 +974,26 @@ function PayOpt({
   );
 }
 
-function Row({
-  label,
-  value,
-  bold,
-}: {
-  label: string;
-  value: string;
-  bold?: boolean;
-}) {
+function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
   return (
     <div className="flex items-center justify-between">
-      <span className={bold ? "font-bold text-pearl" : "text-sm text-mist"}>
-        {label}
-      </span>
-      <span className={bold ? "font-bold text-pearl" : "text-sm text-pearl"}>
-        {value}
-      </span>
+      <span className={bold ? "font-bold text-pearl" : "text-sm text-mist"}>{label}</span>
+      <span className={bold ? "font-bold text-pearl" : "text-sm text-pearl"}>{value}</span>
     </div>
   );
 }
 
-function StepDot({ n, label, active, done }: { n: number; label: string; active: boolean; done: boolean }) {
+function StepDot({
+  n,
+  label,
+  active,
+  done,
+}: {
+  n: number;
+  label: string;
+  active: boolean;
+  done: boolean;
+}) {
   return (
     <div className="flex items-center gap-2">
       <div
@@ -1013,7 +1007,11 @@ function StepDot({ n, label, active, done }: { n: number; label: string; active:
       >
         {done ? <CheckCircle2 className="h-4 w-4" /> : n}
       </div>
-      <span className={`text-[11px] uppercase tracking-[0.2em] ${active || done ? "text-pearl" : "text-mist"}`}>{label}</span>
+      <span
+        className={`text-[11px] uppercase tracking-[0.2em] ${active || done ? "text-pearl" : "text-mist"}`}
+      >
+        {label}
+      </span>
     </div>
   );
 }

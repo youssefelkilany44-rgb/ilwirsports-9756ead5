@@ -33,7 +33,10 @@ function extractGraphProps(src: string): string[] {
       const ch = src[i];
       if (ch === "{") depth++;
       else if (ch === "}") depth--;
-      else if (depth === 0 && (src.startsWith("/>", i) || src.startsWith("</InternalLinkGraph>", i))) {
+      else if (
+        depth === 0 &&
+        (src.startsWith("/>", i) || src.startsWith("</InternalLinkGraph>", i))
+      ) {
         out.push(src.slice(m.index, i));
         break;
       }

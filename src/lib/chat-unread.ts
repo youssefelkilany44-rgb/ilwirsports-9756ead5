@@ -12,20 +12,14 @@
 export type ChatMsgLite = { id: string; user_id: string | null; kind?: string | null };
 
 /** Mark every message currently in the list as seen. Used on first paint. */
-export function seedSeen(
-  seen: Set<string>,
-  messages: ReadonlyArray<ChatMsgLite>,
-): Set<string> {
+export function seedSeen(seen: Set<string>, messages: ReadonlyArray<ChatMsgLite>): Set<string> {
   seen.clear();
   for (const m of messages) seen.add(m.id);
   return seen;
 }
 
 /** Remove ids from `seen` that no longer exist in `messages` (deletes). */
-export function pruneDeleted(
-  seen: Set<string>,
-  messages: ReadonlyArray<ChatMsgLite>,
-): string[] {
+export function pruneDeleted(seen: Set<string>, messages: ReadonlyArray<ChatMsgLite>): string[] {
   const current = new Set(messages.map((m) => m.id));
   const removed: string[] = [];
   for (const id of seen) {
@@ -67,8 +61,6 @@ export function reconcileUnread(
   }
   // Exclude own messages AND system messages (welcome/payment notices)
   // from the unread badge — they should never inflate the count.
-  const unreadDelta = newMessages.filter(
-    (m) => m.user_id !== meId && m.kind !== "system",
-  ).length;
+  const unreadDelta = newMessages.filter((m) => m.user_id !== meId && m.kind !== "system").length;
   return { newMessages, unreadDelta, removedIds };
 }

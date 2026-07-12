@@ -42,26 +42,22 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
   });
 
   useEffect(() => {
-    const invalidate = () =>
-      qc.invalidateQueries({ queryKey: ["session-fixtures", sessionId] });
+    const invalidate = () => qc.invalidateQueries({ queryKey: ["session-fixtures", sessionId] });
     const tables = [
       "session_fixtures",
       "session_teams",
       "session_team_members",
       "session_team_switch_requests",
     ];
-    const cleanup = createSafeChannel(
-      `session-fixtures-player:${sessionId}`,
-      (ch) => {
-        for (const table of tables) {
-          ch.on(
-            "postgres_changes" as any,
-            { event: "*", schema: "public", table, filter: `session_id=eq.${sessionId}` },
-            invalidate,
-          );
-        }
-      },
-    );
+    const cleanup = createSafeChannel(`session-fixtures-player:${sessionId}`, (ch) => {
+      for (const table of tables) {
+        ch.on(
+          "postgres_changes" as any,
+          { event: "*", schema: "public", table, filter: `session_id=eq.${sessionId}` },
+          invalidate,
+        );
+      }
+    });
     return cleanup;
   }, [sessionId, qc]);
 
@@ -90,8 +86,8 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
       <div className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-pearl">
         <p className="font-display text-base font-semibold">Your team</p>
         <p className="mt-1 text-xs text-mist">
-          Teams not set yet — your host will assign them. You'll see your
-          team color and captain here the moment they publish.
+          Teams not set yet — your host will assign them. You'll see your team color and captain
+          here the moment they publish.
         </p>
       </div>
     );
@@ -135,10 +131,7 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
     }
   }
 
-  async function handleDecide(
-    requestId: string,
-    decision: "approved" | "rejected",
-  ) {
+  async function handleDecide(requestId: string, decision: "approved" | "rejected") {
     setBusy(`decide:${requestId}`);
     try {
       await decideFn({ data: { request_id: requestId, decision } });
@@ -184,9 +177,7 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
               />
               <div className="flex min-w-0 items-center gap-1.5 text-sm text-pearl">
                 <Crown className="h-3.5 w-3.5 text-gold" aria-label="Captain" />
-                <span className="truncate font-semibold">
-                  Captain: {captainName}
-                </span>
+                <span className="truncate font-semibold">Captain: {captainName}</span>
               </div>
             </div>
           )}
@@ -238,10 +229,10 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
 
       {onBench && !myTeam && (
         <PremiumCard className="p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">⛨ You're on bench</p>
-          <p className="mt-1 text-sm text-mist">
-            Captain will rotate you in. Stay ready.
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
+            ⛨ You're on bench
           </p>
+          <p className="mt-1 text-sm text-mist">Captain will rotate you in. Stay ready.</p>
         </PremiumCard>
       )}
 
@@ -270,9 +261,7 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
                   {r.requester_profile?.display_name ?? "Player"}
                 </span>{" "}
                 <span className="text-mist">→ {r.to_team?.name ?? "team"}</span>
-                {r.reason && (
-                  <div className="truncate text-[11px] text-mist">"{r.reason}"</div>
-                )}
+                {r.reason && <div className="truncate text-[11px] text-mist">"{r.reason}"</div>}
               </div>
               <div className="flex gap-1.5">
                 <button
@@ -339,9 +328,7 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
                       />
                       <span className="text-sm text-pearl">{t.name}</span>
                     </span>
-                    <span className="text-[10px] text-mist">
-                      {t.members.length} players
-                    </span>
+                    <span className="text-[10px] text-mist">{t.members.length} players</span>
                   </button>
                 ))}
             </div>

@@ -15,7 +15,11 @@ export default defineTool({
   description:
     "Admin-only. Insert up to 500 rows into ANY public table (RLS bypassed). Pass `dry_run: true` to validate without writing. Every real write is logged to store_audit_log.",
   inputSchema: {
-    table: z.string().min(1).max(128).regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, "invalid table name"),
+    table: z
+      .string()
+      .min(1)
+      .max(128)
+      .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, "invalid table name"),
     rows: z.array(z.record(z.string(), z.any())).min(1).max(MAX_ROWS),
     returning: z.string().default("*"),
     dry_run: z.boolean().default(false),
@@ -37,7 +41,12 @@ export default defineTool({
           rowCount: input.rows.length,
         });
         return jsonResult(
-          { dry_run: true, would_insert: input.rows.length, sample: input.rows.slice(0, 3), trace_id: input.trace_id ?? null },
+          {
+            dry_run: true,
+            would_insert: input.rows.length,
+            sample: input.rows.slice(0, 3),
+            trace_id: input.trace_id ?? null,
+          },
           "result",
         );
       }
@@ -50,7 +59,10 @@ export default defineTool({
         rows: input.rows,
         rowCount: data?.length ?? 0,
       });
-      return jsonResult({ inserted: data ?? [], count: data?.length ?? 0, trace_id: input.trace_id ?? null }, "result");
+      return jsonResult(
+        { inserted: data ?? [], count: data?.length ?? 0, trace_id: input.trace_id ?? null },
+        "result",
+      );
     } catch (e: any) {
       return errorResult(e?.message ?? String(e), "unexpected");
     }

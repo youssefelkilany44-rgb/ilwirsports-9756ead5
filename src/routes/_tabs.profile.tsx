@@ -6,10 +6,33 @@ import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tansta
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
-  Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut,
-  Flame, Trophy, Users, Sparkles, Crown, Zap, Calendar, Target,
-  Gift, Activity, Brain, Loader2, RefreshCw, Moon, Dumbbell, ArrowUpDown,
-  Bell, Info, ShieldCheck, FileText, Lock,
+  Settings,
+  Award,
+  BarChart3,
+  Image as ImageIcon,
+  ChevronRight,
+  LogOut,
+  Flame,
+  Trophy,
+  Users,
+  Sparkles,
+  Crown,
+  Zap,
+  Calendar,
+  Target,
+  Gift,
+  Activity,
+  Brain,
+  Loader2,
+  RefreshCw,
+  Moon,
+  Dumbbell,
+  ArrowUpDown,
+  Bell,
+  Info,
+  ShieldCheck,
+  FileText,
+  Lock,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -39,8 +62,20 @@ import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { useApp } from "@/lib/store";
-import { getIdentity, getAiIdentityPlan, getPlanCompletions, completeMission, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
-import { MilestoneCelebration, MilestoneShareButton, NextWeekPreview, MembersOnlyMissionsSlot } from "@/components/profile/MissionsPolish";
+import {
+  getIdentity,
+  getAiIdentityPlan,
+  getPlanCompletions,
+  completeMission,
+  updateReminderSettings,
+  getXpFeedPage,
+} from "@/lib/profile.functions";
+import {
+  MilestoneCelebration,
+  MilestoneShareButton,
+  NextWeekPreview,
+  MembersOnlyMissionsSlot,
+} from "@/components/profile/MissionsPolish";
 import {
   getCommunityBuilderStats,
   getPlayerShareBreakdown,
@@ -79,22 +114,22 @@ import { CountUpStatTile } from "@/components/profile/CountUpStatTile";
 import { ViewBreakdownCTA } from "@/components/profile/ViewBreakdownCTA";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
-  session_joined:   { label: "Joined a session", icon: Calendar, tone: "emerald" },
-  session_attended: { label: "Attended bonus",   icon: Check,    tone: "emerald" },
-  session_hosted:   { label: "Hosted a session", icon: Zap,      tone: "gold" },
-  mvp:              { label: "Match MVP",        icon: Trophy,   tone: "gold" },
-  prayer:           { label: "Prayer logged",    icon: Sparkles, tone: "emerald" },
-  streak_bonus:     { label: "Streak bonus",     icon: Flame,    tone: "gold" },
-  plan_complete:    { label: "Plan item done",   icon: Brain,    tone: "emerald" },
-  manual:           { label: "Adjustment",       icon: Award,    tone: "emerald" },
+  session_joined: { label: "Joined a session", icon: Calendar, tone: "emerald" },
+  session_attended: { label: "Attended bonus", icon: Check, tone: "emerald" },
+  session_hosted: { label: "Hosted a session", icon: Zap, tone: "gold" },
+  mvp: { label: "Match MVP", icon: Trophy, tone: "gold" },
+  prayer: { label: "Prayer logged", icon: Sparkles, tone: "emerald" },
+  streak_bonus: { label: "Streak bonus", icon: Flame, tone: "gold" },
+  plan_complete: { label: "Plan item done", icon: Brain, tone: "emerald" },
+  manual: { label: "Adjustment", icon: Award, tone: "emerald" },
 };
 const FEED_FILTERS: Array<{ key: string; label: string; reasons: string[] }> = [
-  { key: "all",        label: "All",        reasons: [] },
+  { key: "all", label: "All", reasons: [] },
   { key: "attendance", label: "Attendance", reasons: ["session_joined", "session_attended"] },
-  { key: "hosting",    label: "Hosting",    reasons: ["session_hosted"] },
-  { key: "mvp",        label: "MVP",        reasons: ["mvp"] },
-  { key: "prayer",     label: "Prayer",     reasons: ["prayer", "streak_bonus"] },
-  { key: "plan",       label: "Plan",       reasons: ["plan_complete"] },
+  { key: "hosting", label: "Hosting", reasons: ["session_hosted"] },
+  { key: "mvp", label: "MVP", reasons: ["mvp"] },
+  { key: "prayer", label: "Prayer", reasons: ["prayer", "streak_bonus"] },
+  { key: "plan", label: "Plan", reasons: ["plan_complete"] },
 ];
 const planCompletionsFallback = () => ({
   weekStart: new Date().toISOString().slice(0, 10),
@@ -116,13 +151,27 @@ const aiPlanFallback = () => ({
   fallback: true as const,
 });
 
-function Check(props: any) { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" {...props}><polyline points="20 6 9 17 4 12"/></svg>; }
+function Check(props: any) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
 function timeAgo(iso: string) {
   const d = (Date.now() - new Date(iso).getTime()) / 1000;
   if (d < 60) return "just now";
-  if (d < 3600) return `${Math.floor(d/60)}m ago`;
-  if (d < 86400) return `${Math.floor(d/3600)}h ago`;
-  if (d < 604800) return `${Math.floor(d/86400)}d ago`;
+  if (d < 3600) return `${Math.floor(d / 60)}m ago`;
+  if (d < 86400) return `${Math.floor(d / 3600)}h ago`;
+  if (d < 604800) return `${Math.floor(d / 86400)}d ago`;
   return new Date(iso).toLocaleDateString();
 }
 
@@ -207,7 +256,12 @@ function ProfilePage() {
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "session_participants", filter: `user_id=eq.${user.id}` },
+        {
+          event: "*",
+          schema: "public",
+          table: "session_participants",
+          filter: `user_id=eq.${user.id}`,
+        },
         () => {
           queryClient.invalidateQueries({ queryKey: ["athlete-stats", user.id] });
         },
@@ -253,10 +307,11 @@ function ProfilePage() {
   const fetchPlan = useServerFn(getAiIdentityPlan);
   const planQ = useQuery({
     queryKey: ["ai-plan", user?.id],
-    queryFn: () => callServerFnWithRetry<any>("getAiIdentityPlan", () => fetchPlan(), {
-      fallback: aiPlanFallback,
-      maxRetries: 2,
-    }),
+    queryFn: () =>
+      callServerFnWithRetry<any>("getAiIdentityPlan", () => fetchPlan(), {
+        fallback: aiPlanFallback,
+        maxRetries: 2,
+      }),
     enabled: !!user,
     staleTime: 1000 * 60 * 60,
     refetchOnWindowFocus: false,
@@ -264,10 +319,11 @@ function ProfilePage() {
   });
   const completionsQ = useQuery({
     queryKey: ["plan-completions", user?.id],
-    queryFn: () => callServerFnWithRetry<any>("getPlanCompletions", () => fetchPlanCompletions(), {
-      fallback: planCompletionsFallback,
-      maxRetries: 2,
-    }),
+    queryFn: () =>
+      callServerFnWithRetry<any>("getPlanCompletions", () => fetchPlanCompletions(), {
+        fallback: planCompletionsFallback,
+        maxRetries: 2,
+      }),
     enabled: !!user,
     staleTime: 30_000,
     retry: false,
@@ -285,7 +341,9 @@ function ProfilePage() {
   }, [planQ.data, completionsQ.data]);
 
   if (!isLoading && error && !data) {
-    return <ProfileServerFnError error={error} isFetching={isFetching} onRetry={() => void refetch()} />;
+    return (
+      <ProfileServerFnError error={error} isFetching={isFetching} onRetry={() => void refetch()} />
+    );
   }
 
   return (
@@ -296,12 +354,25 @@ function ProfilePage() {
       <header className="flex items-center gap-3 px-5 pt-5">
         <div
           className="grid h-11 w-11 place-items-center rounded-2xl border border-gold/40 bg-onyx p-1.5"
-          style={{ boxShadow: "0 0 0 1px oklch(0.86 0.08 84 / 0.25), 0 14px 30px -14px oklch(0.78 0.17 156 / 0.5)" }}
+          style={{
+            boxShadow:
+              "0 0 0 1px oklch(0.86 0.08 84 / 0.25), 0 14px 30px -14px oklch(0.78 0.17 156 / 0.5)",
+          }}
         >
-          <img src={ilwirLogo} alt="ILWIR Sports" width={40} height={40} loading="eager" decoding="async" className="h-full w-full object-contain" />
+          <img
+            src={ilwirLogo}
+            alt="ILWIR Sports"
+            width={40}
+            height={40}
+            loading="eager"
+            decoding="async"
+            className="h-full w-full object-contain"
+          />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-gold">ILWIR Sports</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-gold">
+            ILWIR Sports
+          </p>
           <h1 className="font-display text-base font-black uppercase tracking-[0.18em] text-pearl">
             Athlete Identity
           </h1>
@@ -327,9 +398,6 @@ function ProfilePage() {
       <div className="mt-3 flex justify-center px-5">
         <BoostBanner />
       </div>
-
-
-
 
       {/* ============ Membership entry (flag-gated) ============ */}
       <MembershipProfileCard />
@@ -359,20 +427,29 @@ function ProfilePage() {
             style={{
               background:
                 "conic-gradient(from 120deg at 50% 50%, transparent 0deg, color-mix(in oklab, var(--gold) 35%, transparent) 60deg, transparent 120deg, color-mix(in oklab, var(--emerald-glow) 35%, transparent) 220deg, transparent 320deg)",
-              maskImage:
-                "radial-gradient(closest-side at 50% 50%, transparent 60%, black 100%)",
+              maskImage: "radial-gradient(closest-side at 50% 50%, transparent 60%, black 100%)",
             }}
           />
 
           <div className="relative flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className={cn(
-                "relative h-20 w-20 rounded-3xl bg-gradient-to-br p-[2px] shadow-emerald-soft",
-                id?.tier.grad ?? "from-emerald-500 to-emerald-300",
-              )}>
+              <div
+                className={cn(
+                  "relative h-20 w-20 rounded-3xl bg-gradient-to-br p-[2px] shadow-emerald-soft",
+                  id?.tier.grad ?? "from-emerald-500 to-emerald-300",
+                )}
+              >
                 <div className="grid h-full w-full place-items-center rounded-[22px] bg-onyx">
                   {profile?.avatar_url ? (
-                    <img src={profile.avatar_url} alt="" width={88} height={88} loading="eager" decoding="async" className="h-full w-full rounded-[22px] object-cover" />
+                    <img
+                      src={profile.avatar_url}
+                      alt=""
+                      width={88}
+                      height={88}
+                      loading="eager"
+                      decoding="async"
+                      className="h-full w-full rounded-[22px] object-cover"
+                    />
                   ) : (
                     <span className="font-display text-3xl font-bold text-pearl">{initial}</span>
                   )}
@@ -395,8 +472,7 @@ function ProfilePage() {
                     className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-glow/30 bg-background/40 px-2 py-0.5 font-mono text-[10px] tracking-wide text-emerald-glow/90 hover:border-emerald-glow/60"
                     aria-label="Edit phone number"
                   >
-                    <ShieldCheck className="h-3 w-3" />
-                    +{user.phone}
+                    <ShieldCheck className="h-3 w-3" />+{user.phone}
                   </Link>
                 )}
                 <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/40 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
@@ -404,7 +480,8 @@ function ProfilePage() {
                 </p>
                 {builderQ.data && builderQ.data.referrals > 0 && (
                   <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-gold">
-                    <Users className="h-3 w-3" /> Builder Lv {builderQ.data.level} · +{Math.floor(builderQ.data.referrals / 3) * 10} XP
+                    <Users className="h-3 w-3" /> Builder Lv {builderQ.data.level} · +
+                    {Math.floor(builderQ.data.referrals / 3) * 10} XP
                   </p>
                 )}
               </div>
@@ -427,8 +504,8 @@ function ProfilePage() {
                 Progression
               </p>
               <p className="font-mono text-[11px] text-pearl/80">
-                {id?.xpIntoLevel ?? 0}<span className="text-mist"> / {id?.xpForNext ?? 0} XP</span>
-
+                {id?.xpIntoLevel ?? 0}
+                <span className="text-mist"> / {id?.xpForNext ?? 0} XP</span>
               </p>
             </div>
             <div className="relative mt-2 h-3 overflow-hidden rounded-full border border-border/60 bg-background/60">
@@ -452,7 +529,9 @@ function ProfilePage() {
               return nearMiss ? (
                 <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/10 px-2.5 py-1 text-[10px] font-semibold text-gold">
                   <span className="font-mono tabular-nums">{remaining} XP</span>
-                  <span className="text-gold/80">to Lv {id.level + 1} — about one session away</span>
+                  <span className="text-gold/80">
+                    to Lv {id.level + 1} — about one session away
+                  </span>
                 </p>
               ) : (
                 <p className="mt-2 text-[10px] text-mist">
@@ -464,7 +543,13 @@ function ProfilePage() {
 
           {/* consistency rings */}
           <div className="relative mt-5 grid grid-cols-3 gap-3">
-            <Ring label="Consistency" value={id?.consistency ?? 0} suffix="%" tone="emerald" icon={Target} />
+            <Ring
+              label="Consistency"
+              value={id?.consistency ?? 0}
+              suffix="%"
+              tone="emerald"
+              icon={Target}
+            />
             <div>
               <Ring label="Streak 🔥" value={streakCurrent} suffix="d" tone="gold" icon={Flame} />
               {streakLongest > 0 && (
@@ -522,7 +607,6 @@ function ProfilePage() {
         </section>
       ) : null}
 
-
       <ProfileTopAchievements />
 
       <ProfileRanks />
@@ -534,9 +618,6 @@ function ProfilePage() {
         </section>
       )}
 
-
-
-
       <section
         aria-label="Player stats"
         data-testid="profile-stat-tiles"
@@ -544,7 +625,12 @@ function ProfilePage() {
       >
         {[
           { l: "Sessions", v: stats?.sessions ?? 0, accent: "emerald" as const, Icon: Calendar },
-          { l: "Hosted ✓", v: stats?.hostedValidated ?? stats?.hosted ?? 0, accent: "gold" as const, Icon: Zap },
+          {
+            l: "Hosted ✓",
+            v: stats?.hostedValidated ?? stats?.hosted ?? 0,
+            accent: "gold" as const,
+            Icon: Zap,
+          },
           { l: "MVPs", v: stats?.mvps ?? 0, accent: "gold" as const, Icon: Trophy },
           { l: "Salah", v: stats?.prayerDays30 ?? 0, accent: "emerald" as const, Icon: Sparkles },
         ].map(({ l, v, accent, Icon }) => (
@@ -571,7 +657,6 @@ function ProfilePage() {
         />
       </section>
 
-
       {/* ============ Community Builder ============ */}
       <CommunityBuilderSection
         builderQ={builderQ}
@@ -584,7 +669,6 @@ function ProfilePage() {
       <MvpHistorySection userId={user?.id ?? null} />
 
       {/* Achievements live in a single unified <AchievementBadges> grid above. */}
-
 
       {/* ============ Clubs ============ */}
       {(data?.clubs?.length ?? 0) > 0 && (
@@ -600,7 +684,15 @@ function ProfilePage() {
               >
                 <div className="grid h-12 w-12 place-items-center overflow-hidden rounded-xl bg-gradient-emerald">
                   {c.clubs?.logo_url ? (
-                    <img src={c.clubs.logo_url} alt="" width={40} height={40} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                    <img
+                      src={c.clubs.logo_url}
+                      alt=""
+                      width={40}
+                      height={40}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     <Users className="h-5 w-5 text-onyx" />
                   )}
@@ -627,12 +719,30 @@ function ProfilePage() {
       <LegalAcceptanceCard profile={profile ?? null} />
 
       {/* ============ Quick links ============ */}
-      <section id="rewards-section" className="mx-5 mt-6 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant scroll-mt-24">
+      <section
+        id="rewards-section"
+        className="mx-5 mt-6 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant scroll-mt-24"
+      >
         {[
-          { icon: Gift, label: "Rewards & discounts", value: id ? `Lv ${id.level} unlocks` : "—", to: "/rewards" as const },
-          { icon: BarChart3, label: "Match history", value: `${stats?.sessions ?? 0} played`, to: "/sessions/mine" as const },
+          {
+            icon: Gift,
+            label: "Rewards & discounts",
+            value: id ? `Lv ${id.level} unlocks` : "—",
+            to: "/rewards" as const,
+          },
+          {
+            icon: BarChart3,
+            label: "Match history",
+            value: `${stats?.sessions ?? 0} played`,
+            to: "/sessions/mine" as const,
+          },
           { icon: ImageIcon, label: "Gallery", value: "Albums & media", to: "/gallery" as const },
-          { icon: Award, label: "ILWIR+ membership", value: id && id.level >= 6 ? "Active" : "Locked", to: null },
+          {
+            icon: Award,
+            label: "ILWIR+ membership",
+            value: id && id.level >= 6 ? "Active" : "Locked",
+            to: null,
+          },
         ].map((row) => {
           const inner = (
             <>
@@ -647,7 +757,11 @@ function ProfilePage() {
             </>
           );
           return row.to ? (
-            <Link key={row.label} to={row.to} className="flex w-full items-center gap-3 px-4 py-4 text-left">
+            <Link
+              key={row.label}
+              to={row.to}
+              className="flex w-full items-center gap-3 px-4 py-4 text-left"
+            >
               {inner}
             </Link>
           ) : (
@@ -668,12 +782,20 @@ function ProfilePage() {
       </div>
 
       <SponsorDock variant="minimal" />
-        <ProfileServerFnDebugPanel />
+      <ProfileServerFnDebugPanel />
     </div>
   );
 }
 
-function ProfileServerFnError({ error, isFetching, onRetry }: { error: unknown; isFetching: boolean; onRetry: () => void }) {
+function ProfileServerFnError({
+  error,
+  isFetching,
+  onRetry,
+}: {
+  error: unknown;
+  isFetching: boolean;
+  onRetry: () => void;
+}) {
   const title = isServerHiccupError(error) ? "Server hiccup" : "Profile unavailable";
   return (
     <>
@@ -683,7 +805,9 @@ function ProfileServerFnError({ error, isFetching, onRetry }: { error: unknown; 
             <RefreshCw className="h-5 w-5" />
           </div>
           <h1 className="mt-4 font-display text-xl font-bold text-pearl">{title}</h1>
-          <p className="mt-2 text-sm text-mist">We tried reconnecting but your profile still didn’t load. Retry keeps you on this page.</p>
+          <p className="mt-2 text-sm text-mist">
+            We tried reconnecting but your profile still didn’t load. Retry keeps you on this page.
+          </p>
           <button
             onClick={onRetry}
             disabled={isFetching}
@@ -707,18 +831,23 @@ function ProfileServerFnDebugPanel() {
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      setEnabled(import.meta.env.DEV || params.has("debugServerFn") || localStorage.getItem("ilwir.serverFnDebug") === "1");
+      setEnabled(
+        import.meta.env.DEV ||
+          params.has("debugServerFn") ||
+          localStorage.getItem("ilwir.serverFnDebug") === "1",
+      );
     } catch {
       setEnabled(false);
     }
   }, []);
 
   if (!enabled || !snapshot) return null;
-  const tone = snapshot.status === "success"
-    ? "border-emerald-core/40 text-emerald-glow"
-    : snapshot.status === "error" || snapshot.status === "soft-fallback"
-      ? "border-gold/50 text-gold"
-      : "border-border text-mist";
+  const tone =
+    snapshot.status === "success"
+      ? "border-emerald-core/40 text-emerald-glow"
+      : snapshot.status === "error" || snapshot.status === "soft-fallback"
+        ? "border-gold/50 text-gold"
+        : "border-border text-mist";
 
   return (
     <aside className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] right-3 z-40 w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-card/95 p-3 shadow-depth-2 backdrop-blur-md">
@@ -728,8 +857,12 @@ function ProfileServerFnDebugPanel() {
         className="flex w-full items-center justify-between gap-3 text-left"
       >
         <span className="min-w-0">
-          <span className="block font-display text-[12px] font-bold uppercase tracking-[0.18em] text-pearl">Profile serverFn</span>
-          <span className="block truncate font-mono text-[10px] text-mist">{snapshot.endpoint} · {snapshot.status}</span>
+          <span className="block font-display text-[12px] font-bold uppercase tracking-[0.18em] text-pearl">
+            Profile serverFn
+          </span>
+          <span className="block truncate font-mono text-[10px] text-mist">
+            {snapshot.endpoint} · {snapshot.status}
+          </span>
         </span>
         <span className={cn("rounded-full border px-2 py-0.5 font-mono text-[10px]", tone)}>
           {snapshot.httpStatus ?? "OK"}
@@ -738,13 +871,19 @@ function ProfileServerFnDebugPanel() {
       {open && (
         <div className="mt-3 space-y-2 border-t border-border pt-3 text-[11px] text-mist">
           <div className="grid grid-cols-2 gap-2 font-mono">
-            <p>Attempt {snapshot.attempt}/{snapshot.maxAttempts}</p>
+            <p>
+              Attempt {snapshot.attempt}/{snapshot.maxAttempts}
+            </p>
             <p>500s/session {snapshot.countThisSession}</p>
             <p className="col-span-2">{snapshot.at}</p>
-            {snapshot.nextRetryInMs ? <p className="col-span-2">Retry in {snapshot.nextRetryInMs}ms</p> : null}
+            {snapshot.nextRetryInMs ? (
+              <p className="col-span-2">Retry in {snapshot.nextRetryInMs}ms</p>
+            ) : null}
           </div>
           {snapshot.exception && (
-            <pre className="max-h-24 overflow-auto rounded-xl border border-gold/30 bg-background/70 p-2 text-gold">{snapshot.exception}</pre>
+            <pre className="max-h-24 overflow-auto rounded-xl border border-gold/30 bg-background/70 p-2 text-gold">
+              {snapshot.exception}
+            </pre>
           )}
           <pre className="max-h-44 overflow-auto rounded-xl border border-border bg-background/70 p-2 text-mist">
             {JSON.stringify(snapshot.responsePayload, null, 2) ?? "null"}
@@ -795,10 +934,11 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
 
   const { data, isFetching, refetch } = useQuery({
     queryKey: ["ai-plan", user?.id],
-    queryFn: () => callServerFnWithRetry<any>("getAiIdentityPlan", () => fn(), {
-      fallback: aiPlanFallback,
-      maxRetries: 2,
-    }),
+    queryFn: () =>
+      callServerFnWithRetry<any>("getAiIdentityPlan", () => fn(), {
+        fallback: aiPlanFallback,
+        maxRetries: 2,
+      }),
     enabled: !!user,
     staleTime: 1000 * 60 * 60,
     refetchOnWindowFocus: false,
@@ -827,10 +967,11 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
   }, [data, refetch]);
   const { data: completions } = useQuery({
     queryKey: ["plan-completions", user?.id],
-    queryFn: () => callServerFnWithRetry<any>("getPlanCompletions", () => completionsFn(), {
-      fallback: planCompletionsFallback,
-      maxRetries: 2,
-    }),
+    queryFn: () =>
+      callServerFnWithRetry<any>("getPlanCompletions", () => completionsFn(), {
+        fallback: planCompletionsFallback,
+        maxRetries: 2,
+      }),
     enabled: !!user,
     staleTime: 30_000,
     retry: false,
@@ -886,7 +1027,9 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
     onError: (e: any, vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(["plan-completions", user?.id], ctx.prev);
       setPendingKeys((s) => {
-        const n = new Set(s); n.delete(keyOf(vars.category, vars.title)); return n;
+        const n = new Set(s);
+        n.delete(keyOf(vars.category, vars.title));
+        return n;
       });
       showServerFnErrorToast({
         title: "Could not save",
@@ -905,7 +1048,9 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
           failedStep: res.failedStep,
         });
         setPendingKeys((s) => {
-          const n = new Set(s); n.delete(keyOf(vars.category, vars.title)); return n;
+          const n = new Set(s);
+          n.delete(keyOf(vars.category, vars.title));
+          return n;
         });
         qc.invalidateQueries({ queryKey: ["plan-completions", user?.id] });
         return;
@@ -916,7 +1061,9 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
           if (ws && typeof window !== "undefined") {
             window.localStorage.setItem(milestoneStorageKey(ws), "1");
           }
-        } catch { /* storage unavailable */ }
+        } catch {
+          /* storage unavailable */
+        }
         setMilestoneJustUnlocked(true);
         toast.success("Weekly Milestone unlocked", {
           description: `All six missions complete. +${res.xpAwarded} XP. MashaAllah.`,
@@ -926,17 +1073,28 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
         toast.success(`Logged with intention. +${res.xpAwarded} XP.`);
       }
       setPendingKeys((s) => {
-        const n = new Set(s); n.delete(keyOf(vars.category, vars.title)); return n;
+        const n = new Set(s);
+        n.delete(keyOf(vars.category, vars.title));
+        return n;
       });
       qc.invalidateQueries({ queryKey: ["identity", user?.id] });
       qc.invalidateQueries({ queryKey: ["plan-completions", user?.id] });
     },
-
   });
 
   const plan = data?.plan as any;
-  const sport = (plan?.sport ?? []) as Array<{ title: string; detail: string; xp?: number; pillar?: string }>;
-  const deen = (plan?.deen ?? []) as Array<{ title: string; detail: string; xp?: number; pillar?: string }>;
+  const sport = (plan?.sport ?? []) as Array<{
+    title: string;
+    detail: string;
+    xp?: number;
+    pillar?: string;
+  }>;
+  const deen = (plan?.deen ?? []) as Array<{
+    title: string;
+    detail: string;
+    xp?: number;
+    pillar?: string;
+  }>;
   const totalItems = sport.length + deen.length;
   const doneItems =
     sport.filter((it) => doneSet.has(`sport:${it.title}`)).length +
@@ -952,8 +1110,11 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
   const milestoneSeen = useMemo(() => {
     const ws = (completions as any)?.weekStart;
     if (!ws || typeof window === "undefined") return false;
-    try { return window.localStorage.getItem(milestoneStorageKey(ws)) === "1"; }
-    catch { return false; }
+    try {
+      return window.localStorage.getItem(milestoneStorageKey(ws)) === "1";
+    } catch {
+      return false;
+    }
   }, [(completions as any)?.weekStart]);
 
   const encouragement = useMemo(() => {
@@ -961,7 +1122,8 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
     if (milestoneUnlocked) return "Full week complete. Carry this discipline forward.";
     if (doneItems === 0) return "A new week, a new chance. Begin with one small action.";
     if (doneItems >= totalItems - 1) return "One mission away from the weekly milestone.";
-    if (doneItems >= Math.ceil(totalItems / 2)) return "Halfway through. Steady, intentional, consistent.";
+    if (doneItems >= Math.ceil(totalItems / 2))
+      return "Halfway through. Steady, intentional, consistent.";
     return "Momentum is building. No rush, just presence.";
   }, [doneItems, totalItems, milestoneUnlocked]);
 
@@ -1002,7 +1164,11 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
     if (currentlyDone) return; // locked — no-op
     const k = keyOf(category, title);
     if (pendingKeys.has(k)) return; // already in flight — guard against rapid double-tap
-    setPendingKeys((s) => { const n = new Set(s); n.add(k); return n; });
+    setPendingKeys((s) => {
+      const n = new Set(s);
+      n.add(k);
+      return n;
+    });
     const rect = e.currentTarget.getBoundingClientRect();
     triggerBurst(rect.right - 24, rect.top + 18, xp, category === "deen" ? "gold" : "emerald");
     mutate.mutate({ category, title, xp });
@@ -1029,7 +1195,8 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
             Sign in to unlock your weekly plan
           </p>
           <p className="mx-auto mt-1.5 max-w-xs text-[12px] leading-snug text-mist/70">
-            {(data as any)?.error ?? "Six guided missions across sport and deen, refreshed every week."}
+            {(data as any)?.error ??
+              "Six guided missions across sport and deen, refreshed every week."}
           </p>
           <div className="mt-3 grid grid-cols-3 gap-1.5 opacity-60">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -1085,15 +1252,23 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
                 : "Refresh plan"
           }
           className="flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25 disabled:opacity-60"
-          aria-label={planLocked && refreshCountdown ? `Next AI Surge unlocks in ${refreshCountdown}` : "Refresh plan"}
+          aria-label={
+            planLocked && refreshCountdown
+              ? `Next AI Surge unlocks in ${refreshCountdown}`
+              : "Refresh plan"
+          }
         >
-          {isFetching
-            ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            : <RefreshCw className="h-3.5 w-3.5" />}
+          {isFetching ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <RefreshCw className="h-3.5 w-3.5" />
+          )}
           {isFetching
             ? "Refreshing"
             : planLocked
-              ? (refreshCountdown ? `Unlocks in ${refreshCountdown}` : "Locked")
+              ? refreshCountdown
+                ? `Unlocks in ${refreshCountdown}`
+                : "Locked"
               : capped
                 ? "Capped"
                 : "Refresh plan"}
@@ -1101,7 +1276,8 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
       </div>
 
       <motion.div
-        initial={reduced ? false : { opacity: 0, y: 6 }} animate={reduced ? undefined : { opacity: 1, y: 0 }}
+        initial={reduced ? false : { opacity: 0, y: 6 }}
+        animate={reduced ? undefined : { opacity: 1, y: 0 }}
         className="relative overflow-hidden rounded-[24px] border border-border/70 bg-card/70 p-5 backdrop-blur-md shadow-depth-2"
       >
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-glow/60 to-transparent" />
@@ -1125,7 +1301,9 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
                   <div className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-glow/30 bg-emerald-core/10 px-3 py-2">
                     <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow" />
                     <p className="text-[11px] leading-relaxed text-pearl/80">
-                      <span className="font-bold uppercase tracking-[0.18em] text-emerald-glow">Why this plan · </span>
+                      <span className="font-bold uppercase tracking-[0.18em] text-emerald-glow">
+                        Why this plan ·{" "}
+                      </span>
                       {whyDeen}
                     </p>
                   </div>
@@ -1163,15 +1341,18 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
         {plan && totalItems > 0 && (
           <div className="mt-4">
             <div className="flex items-baseline justify-between">
-              <p className="font-display text-[10px] uppercase tracking-[0.28em] text-mist">Weekly progress</p>
-              {encouragement && (
-                <p className="text-[11px] text-pearl/70 italic">{encouragement}</p>
-              )}
+              <p className="font-display text-[10px] uppercase tracking-[0.28em] text-mist">
+                Weekly progress
+              </p>
+              {encouragement && <p className="text-[11px] text-pearl/70 italic">{encouragement}</p>}
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full border border-border/60 bg-background/60">
               <motion.div
                 className="h-full rounded-full"
-                style={{ background: "linear-gradient(90deg, var(--emerald-core), var(--emerald-glow), var(--gold))" }}
+                style={{
+                  background:
+                    "linear-gradient(90deg, var(--emerald-core), var(--emerald-glow), var(--gold))",
+                }}
                 initial={reduced ? false : { width: 0 }}
                 animate={{ width: `${progressPct}%` }}
                 transition={reduced ? { duration: 0 } : { duration: 0.8 }}
@@ -1182,13 +1363,36 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
 
         {plan && (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <PlanColumn title="Sport" icon={Dumbbell} tone="emerald" category="sport" items={sport} doneSet={doneSet} pendingKeys={pendingKeys} onMissionClick={onMissionClick} reduced={!!reduced} />
-            <PlanColumn title="Deen" icon={Moon} tone="gold" category="deen" items={deen} doneSet={doneSet} pendingKeys={pendingKeys} onMissionClick={onMissionClick} reduced={!!reduced} />
+            <PlanColumn
+              title="Sport"
+              icon={Dumbbell}
+              tone="emerald"
+              category="sport"
+              items={sport}
+              doneSet={doneSet}
+              pendingKeys={pendingKeys}
+              onMissionClick={onMissionClick}
+              reduced={!!reduced}
+            />
+            <PlanColumn
+              title="Deen"
+              icon={Moon}
+              tone="gold"
+              category="deen"
+              items={deen}
+              doneSet={doneSet}
+              pendingKeys={pendingKeys}
+              onMissionClick={onMissionClick}
+              reduced={!!reduced}
+            />
           </div>
         )}
 
         {milestoneUnlocked && totalItems > 0 && (
-          <MilestoneCard reduced={!!reduced} animateEntry={milestoneJustUnlocked && !milestoneSeen} />
+          <MilestoneCard
+            reduced={!!reduced}
+            animateEntry={milestoneJustUnlocked && !milestoneSeen}
+          />
         )}
       </motion.div>
 
@@ -1224,7 +1428,8 @@ function MilestoneCard({ reduced, animateEntry }: { reduced: boolean; animateEnt
               Weekly Milestone · MashaAllah
             </p>
             <p className="text-[11px] text-mist">
-              All six missions complete. <span className="font-semibold text-gold">+150 XP</span> awarded.
+              All six missions complete. <span className="font-semibold text-gold">+150 XP</span>{" "}
+              awarded.
             </p>
           </div>
           <MilestoneShareButton xp={150} />
@@ -1254,7 +1459,15 @@ function CheckBox({ checked, tone }: { checked: boolean; tone: "emerald" | "gold
 }
 
 function PlanColumn({
-  title, icon: Icon, tone, category, items, doneSet, pendingKeys, onMissionClick, reduced,
+  title,
+  icon: Icon,
+  tone,
+  category,
+  items,
+  doneSet,
+  pendingKeys,
+  onMissionClick,
+  reduced,
 }: {
   title: string;
   icon: any;
@@ -1274,10 +1487,14 @@ function PlanColumn({
 }) {
   return (
     <div className="rounded-2xl border border-border/70 bg-background/40 p-3">
-      <div className={cn(
-        "mb-2 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em]",
-        tone === "gold" ? "border-gold/40 bg-gold/10 text-gold" : "border-emerald-glow/40 bg-emerald-core/10 text-emerald-glow",
-      )}>
+      <div
+        className={cn(
+          "mb-2 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em]",
+          tone === "gold"
+            ? "border-gold/40 bg-gold/10 text-gold"
+            : "border-emerald-glow/40 bg-emerald-core/10 text-emerald-glow",
+        )}
+      >
         <Icon className="h-3 w-3" /> {title}
       </div>
       <ul className="space-y-2">
@@ -1319,17 +1536,42 @@ function PlanColumn({
                 <CheckBox checked={done} tone={tone} />
                 <div className="relative min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className={cn("font-display text-[12px] font-semibold", done ? "text-pearl/60 line-through" : "text-pearl")}>{it.title}</p>
-                    <span className={cn("shrink-0 font-mono text-[10px]", done ? "text-mist/60" : tone === "gold" ? "text-gold" : "text-emerald-glow")}>
+                    <p
+                      className={cn(
+                        "font-display text-[12px] font-semibold",
+                        done ? "text-pearl/60 line-through" : "text-pearl",
+                      )}
+                    >
+                      {it.title}
+                    </p>
+                    <span
+                      className={cn(
+                        "shrink-0 font-mono text-[10px]",
+                        done ? "text-mist/60" : tone === "gold" ? "text-gold" : "text-emerald-glow",
+                      )}
+                    >
                       {done ? <Lock className="h-3 w-3 inline" /> : `+${xp}`}
                     </span>
                   </div>
-                  <p className={cn("text-[11px] leading-relaxed", done ? "text-mist/60" : "text-mist")}>{it.detail}</p>
+                  <p
+                    className={cn(
+                      "text-[11px] leading-relaxed",
+                      done ? "text-mist/60" : "text-mist",
+                    )}
+                  >
+                    {it.detail}
+                  </p>
                   {it.pillar && (
-                    <p className={cn(
-                      "mt-1 text-[9px] font-bold uppercase tracking-[0.22em]",
-                      done ? "text-mist/50" : tone === "gold" ? "text-gold/80" : "text-emerald-glow/80",
-                    )}>
+                    <p
+                      className={cn(
+                        "mt-1 text-[9px] font-bold uppercase tracking-[0.22em]",
+                        done
+                          ? "text-mist/50"
+                          : tone === "gold"
+                            ? "text-gold/80"
+                            : "text-emerald-glow/80",
+                      )}
+                    >
                       {it.pillar}
                     </p>
                   )}
@@ -1342,7 +1584,6 @@ function PlanColumn({
     </div>
   );
 }
-
 
 type FeedItem = {
   id: string;
@@ -1364,10 +1605,14 @@ function groupFeed(items: FeedItem[]): FeedRow[] {
     const last = rows[rows.length - 1];
     if (
       last &&
-      ((last.kind === "single" && last.item.reason === it.reason &&
-        Math.abs(new Date(last.item.created_at).getTime() - new Date(it.created_at).getTime()) < GROUP_WINDOW_MS) ||
-        (last.kind === "group" && last.reason === it.reason &&
-          Math.abs(new Date(last.latest).getTime() - new Date(it.created_at).getTime()) < GROUP_WINDOW_MS))
+      ((last.kind === "single" &&
+        last.item.reason === it.reason &&
+        Math.abs(new Date(last.item.created_at).getTime() - new Date(it.created_at).getTime()) <
+          GROUP_WINDOW_MS) ||
+        (last.kind === "group" &&
+          last.reason === it.reason &&
+          Math.abs(new Date(last.latest).getTime() - new Date(it.created_at).getTime()) <
+            GROUP_WINDOW_MS))
     ) {
       if (last.kind === "single") {
         rows[rows.length - 1] = {
@@ -1431,11 +1676,22 @@ function XpActivityFeed() {
     enabled: !!user,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
-      callServerFnWithRetry<any>("getXpFeedPage", () =>
-        fn({ data: { cursor: pageParam, limit: 30, reasons: reasons.length ? reasons : null, sort } }), {
-          fallback: { items: [], nextCursor: null, error: "XP feed temporarily unavailable.", fallback: true as const },
+      callServerFnWithRetry<any>(
+        "getXpFeedPage",
+        () =>
+          fn({
+            data: { cursor: pageParam, limit: 30, reasons: reasons.length ? reasons : null, sort },
+          }),
+        {
+          fallback: {
+            items: [],
+            nextCursor: null,
+            error: "XP feed temporarily unavailable.",
+            fallback: true as const,
+          },
           maxRetries: 2,
-        }),
+        },
+      ),
     getNextPageParam: (last) => last.nextCursor,
     staleTime: 15_000,
     retry: false,
@@ -1464,7 +1720,9 @@ function XpActivityFeed() {
         },
       );
     safeSubscribe(ch);
-    return () => { safeRemoveChannel(ch); };
+    return () => {
+      safeRemoveChannel(ch);
+    };
   }, [user?.id, expanded, queryClient]);
 
   // Lazy load only when expanded
@@ -1472,9 +1730,12 @@ function XpActivityFeed() {
   useEffect(() => {
     const el = sentinelRef.current;
     if (!el || !hasNextPage || !expanded) return;
-    const io = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting && !isFetchingNextPage) fetchNextPage();
-    }, { rootMargin: "200px" });
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && !isFetchingNextPage) fetchNextPage();
+      },
+      { rootMargin: "200px" },
+    );
     io.observe(el);
     return () => io.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage, expanded]);
@@ -1502,7 +1763,8 @@ function XpActivityFeed() {
 
   // Keyboard nav for filter tablist
   const onFilterKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "Home" && e.key !== "End") return;
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "Home" && e.key !== "End")
+      return;
     e.preventDefault();
     const last = FEED_FILTERS.length - 1;
     let next = idx;
@@ -1527,7 +1789,9 @@ function XpActivityFeed() {
       <div className="mt-6 flex items-end justify-between gap-3 px-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id="xp-activity-heading" className="font-display text-lg font-bold text-pearl">XP Activity</h2>
+            <h2 id="xp-activity-heading" className="font-display text-lg font-bold text-pearl">
+              XP Activity
+            </h2>
             <span className="rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-glow">
               {totalLabel}
             </span>
@@ -1587,7 +1851,10 @@ function XpActivityFeed() {
               aria-selected={active}
               tabIndex={active ? 0 : -1}
               onKeyDown={(e) => onFilterKeyDown(e, i)}
-              onClick={() => { setFilter(f.key); setExpanded(false); }}
+              onClick={() => {
+                setFilter(f.key);
+                setExpanded(false);
+              }}
               className={cn(
                 "shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow",
                 active
@@ -1602,11 +1869,11 @@ function XpActivityFeed() {
       </div>
 
       <div className="mx-5 mt-3 overflow-hidden rounded-3xl border border-border bg-card/60 backdrop-blur-xl">
-        {isLoading && (
-          <div className="px-5 py-6 text-center text-[12px] text-mist">Loading…</div>
-        )}
+        {isLoading && <div className="px-5 py-6 text-center text-[12px] text-mist">Loading…</div>}
         {!isLoading && rows.length === 0 && (
-          <div className="px-5 py-6 text-center text-[12px] text-mist">No XP yet for this filter.</div>
+          <div className="px-5 py-6 text-center text-[12px] text-mist">
+            No XP yet for this filter.
+          </div>
         )}
 
         <ul className="divide-y divide-border/60">
@@ -1701,8 +1968,9 @@ function VirtualizedRows({ rows, compact }: { rows: FeedRow[]; compact: boolean 
   );
 }
 
-
-function clampLen(n: number, len: number) { return Math.min(n, len); }
+function clampLen(n: number, len: number) {
+  return Math.min(n, len);
+}
 function rowKey(row: FeedRow, i: number) {
   return row.kind === "single" ? row.item.id : `g-${row.reason}-${row.latest}-${i}`;
 }
@@ -1726,11 +1994,13 @@ function FeedRowItem({ row, compact }: { row: FeedRow; compact: boolean }) {
       transition={{ duration: 0.18 }}
       className={cn("flex items-center gap-3", pad)}
     >
-      <div className={cn(
-        "grid place-items-center rounded-xl",
-        iconSize,
-        meta.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
-      )}>
+      <div
+        className={cn(
+          "grid place-items-center rounded-xl",
+          iconSize,
+          meta.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
+        )}
+      >
         <Icon className="h-4 w-4" />
       </div>
       <div className="flex-1 min-w-0">
@@ -1742,11 +2012,14 @@ function FeedRowItem({ row, compact }: { row: FeedRow; compact: boolean }) {
           {timeAgo(when)}
         </p>
       </div>
-      <p className={cn(
-        "font-mono text-sm font-bold tabular-nums",
-        amount >= 0 ? "text-emerald-glow" : "text-destructive",
-      )}>
-        {amount >= 0 ? "+" : ""}{amount} XP
+      <p
+        className={cn(
+          "font-mono text-sm font-bold tabular-nums",
+          amount >= 0 ? "text-emerald-glow" : "text-destructive",
+        )}
+      >
+        {amount >= 0 ? "+" : ""}
+        {amount} XP
       </p>
     </motion.li>
   );
@@ -1764,12 +2037,12 @@ function pluralLabel(label: string) {
   return label;
 }
 
-
 function ReminderSettingsCard({ profile }: { profile: any }) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const fn = useServerFn(updateReminderSettings);
-  const browserTz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
+  const browserTz =
+    typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
   const [mounted, setMounted] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => {
@@ -1782,10 +2055,16 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
   const [time, setTime] = useState<string>(profile?.reminder_time?.slice(0, 5) ?? "09:00");
   const [tz, setTz] = useState<string>(profile?.reminder_timezone ?? browserTz);
   const [enabled, setEnabled] = useState<boolean>(profile?.reminders_enabled ?? true);
-  const [frequency, setFrequency] = useState<"daily" | "once">(profile?.reminder_frequency ?? "daily");
+  const [frequency, setFrequency] = useState<"daily" | "once">(
+    profile?.reminder_frequency ?? "daily",
+  );
   const [expiryDays, setExpiryDays] = useState<number>(profile?.expiry_alert_days ?? 7);
-  const [expiryAlertsEnabled, setExpiryAlertsEnabled] = useState<boolean>(profile?.reward_expiry_alerts_enabled ?? true);
-  const [expiryChannel, setExpiryChannel] = useState<"in_app" | "email" | "push">(profile?.expiry_alert_channel ?? "in_app");
+  const [expiryAlertsEnabled, setExpiryAlertsEnabled] = useState<boolean>(
+    profile?.reward_expiry_alerts_enabled ?? true,
+  );
+  const [expiryChannel, setExpiryChannel] = useState<"in_app" | "email" | "push">(
+    profile?.expiry_alert_channel ?? "in_app",
+  );
   const [prayerOn, setPrayerOn] = useState<boolean>(profile?.prayer_reminders_enabled ?? true);
   const [checkinOn, setCheckinOn] = useState<boolean>(profile?.checkin_reminders_enabled ?? true);
 
@@ -1803,14 +2082,20 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
   }, [profile, browserTz]);
 
   const save = useMutation({
-    mutationFn: () => fn({ data: {
-      reminder_time: time, reminder_timezone: tz, reminders_enabled: enabled,
-      reminder_frequency: frequency, expiry_alert_days: expiryDays,
-      reward_expiry_alerts_enabled: expiryAlertsEnabled,
-      expiry_alert_channel: expiryChannel,
-      prayer_reminders_enabled: prayerOn,
-      checkin_reminders_enabled: checkinOn,
-    } }),
+    mutationFn: () =>
+      fn({
+        data: {
+          reminder_time: time,
+          reminder_timezone: tz,
+          reminders_enabled: enabled,
+          reminder_frequency: frequency,
+          expiry_alert_days: expiryDays,
+          reward_expiry_alerts_enabled: expiryAlertsEnabled,
+          expiry_alert_channel: expiryChannel,
+          prayer_reminders_enabled: prayerOn,
+          checkin_reminders_enabled: checkinOn,
+        },
+      }),
     onSuccess: (r: any) => {
       if (r?.ok === false) {
         showServerFnErrorToast({
@@ -1837,9 +2122,19 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
   // Common timezone shortlist; user can also paste any IANA tz.
   const tzOptions = useMemo(() => {
     const base = [
-      "UTC", "Asia/Kuala_Lumpur", "Asia/Singapore", "Asia/Jakarta", "Asia/Dubai",
-      "Asia/Karachi", "Asia/Riyadh", "Asia/Istanbul", "Europe/London", "Europe/Paris",
-      "America/New_York", "America/Los_Angeles", "Australia/Sydney",
+      "UTC",
+      "Asia/Kuala_Lumpur",
+      "Asia/Singapore",
+      "Asia/Jakarta",
+      "Asia/Dubai",
+      "Asia/Karachi",
+      "Asia/Riyadh",
+      "Asia/Istanbul",
+      "Europe/London",
+      "Europe/Paris",
+      "America/New_York",
+      "America/Los_Angeles",
+      "Australia/Sydney",
     ];
     if (browserTz && !base.includes(browserTz)) base.unshift(browserTz);
     return base;
@@ -1851,35 +2146,58 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
     if (!enabled) return null;
     const m = /^(\d{2}):(\d{2})$/.exec(time);
     if (!m) return null;
-    const targetH = +m[1], targetMin = +m[2];
+    const targetH = +m[1],
+      targetMin = +m[2];
 
     // tz offset (minutes east of UTC) at any instant `ms` for IANA `tz`.
     const tzOffsetMin = (ms: number, zone: string): number | null => {
       try {
         const parts = new Intl.DateTimeFormat("en-GB", {
-          timeZone: zone, hour12: true,
-          year: "numeric", month: "2-digit", day: "2-digit",
-          hour: "2-digit", minute: "2-digit", second: "2-digit",
+          timeZone: zone,
+          hour12: true,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
         }).formatToParts(new Date(ms));
         const get = (t: string) => +(parts.find((p) => p.type === t)?.value ?? "0");
-        const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"),
-                               get("hour"), get("minute"), get("second"));
+        const asUtc = Date.UTC(
+          get("year"),
+          get("month") - 1,
+          get("day"),
+          get("hour"),
+          get("minute"),
+          get("second"),
+        );
         return Math.round((asUtc - ms) / 60000);
-      } catch { return null; }
+      } catch {
+        return null;
+      }
     };
 
     // Today's local date in the selected tz.
     let parts: Intl.DateTimeFormatPart[];
     try {
       parts = new Intl.DateTimeFormat("en-GB", {
-        timeZone: tz, hour12: true,
-        year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit",
+        timeZone: tz,
+        hour12: true,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
       }).formatToParts(new Date(nowTick));
-    } catch { return null; }
+    } catch {
+      return null;
+    }
     const get = (t: string) => +(parts.find((p) => p.type === t)?.value ?? "0");
-    const y = get("year"), mo = get("month"), d = get("day");
-    const h = get("hour"), mi = get("minute");
+    const y = get("year"),
+      mo = get("month"),
+      d = get("day");
+    const h = get("hour"),
+      mi = get("minute");
     const localMins = h * 60 + mi;
     const targetMins = targetH * 60 + targetMin;
 
@@ -1898,27 +2216,39 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
     if (frequency === "once") {
       // ISO weekday in tz (1=Mon..7=Sun) of the trigger date itself.
       const tParts = new Intl.DateTimeFormat("en-GB", {
-        timeZone: tz, weekday: "short",
+        timeZone: tz,
+        weekday: "short",
       }).formatToParts(new Date(triggerMs));
-      const wd = (tParts.find((p) => p.type === "weekday")?.value ?? "Mon");
-      const map: Record<string, number> = { Mon:1, Tue:2, Wed:3, Thu:4, Fri:5, Sat:6, Sun:7 };
+      const wd = tParts.find((p) => p.type === "weekday")?.value ?? "Mon";
+      const map: Record<string, number> = {
+        Mon: 1,
+        Tue: 2,
+        Wed: 3,
+        Thu: 4,
+        Fri: 5,
+        Sat: 6,
+        Sun: 7,
+      };
       const wIdx = map[wd] ?? 1;
-      const daysToMon = wIdx === 1 ? 0 : (8 - wIdx); // 0 if already Monday
+      const daysToMon = wIdx === 1 ? 0 : 8 - wIdx; // 0 if already Monday
       if (daysToMon > 0) triggerMs = buildTrigger((localMins >= targetMins ? 1 : 0) + daysToMon);
     }
 
     const dateStr = new Intl.DateTimeFormat(undefined, {
-      timeZone: tz, weekday: "short", day: "numeric", month: "short",
-      hour: "2-digit", minute: "2-digit",
+      timeZone: tz,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
     }).format(new Date(triggerMs));
     const diffMs = triggerMs - nowTick;
     const totalMins = Math.max(0, Math.round(diffMs / 60_000));
     const days = Math.floor(totalMins / 1440);
     const hrs = Math.floor((totalMins % 1440) / 60);
     const mins = totalMins % 60;
-    const inLabel = days > 0
-      ? `in ${days}d ${hrs}h`
-      : hrs >= 1 ? `in ${hrs}h ${mins}m` : `in ${mins}m`;
+    const inLabel =
+      days > 0 ? `in ${days}d ${hrs}h` : hrs >= 1 ? `in ${hrs}h ${mins}m` : `in ${mins}m`;
     return { dateStr, inLabel, days };
   }, [enabled, time, tz, frequency, nowTick]);
 
@@ -1931,7 +2261,9 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
       <div className="rounded-3xl border border-border bg-card/60 p-4 backdrop-blur-xl">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="font-display text-sm font-semibold text-pearl">Weekly Sport &amp; Deen nudge</p>
+            <p className="font-display text-sm font-semibold text-pearl">
+              Weekly Sport &amp; Deen nudge
+            </p>
             <p className="text-[11px] text-mist">Sent once per day at your local time.</p>
           </div>
           <button
@@ -1943,10 +2275,12 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
             )}
             aria-pressed={enabled}
           >
-            <span className={cn(
-              "absolute top-0.5 h-4 w-4 rounded-full bg-pearl transition-all",
-              enabled ? "left-6" : "left-0.5",
-            )} />
+            <span
+              className={cn(
+                "absolute top-0.5 h-4 w-4 rounded-full bg-pearl transition-all",
+                enabled ? "left-6" : "left-0.5",
+              )}
+            />
           </button>
         </div>
 
@@ -1969,14 +2303,20 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
               onChange={(e) => setTz(e.target.value)}
               className="mt-1 w-full rounded-xl border border-border bg-background/60 px-2 py-2 text-sm text-pearl disabled:opacity-50"
             >
-              {tzOptions.map((z) => <option key={z} value={z}>{z}</option>)}
+              {tzOptions.map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
             </select>
           </label>
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-3">
           <label className="block">
-            <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">Frequency</span>
+            <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">
+              Frequency
+            </span>
             <select
               value={frequency}
               disabled={!enabled}
@@ -1988,10 +2328,14 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
             </select>
           </label>
           <label className="block">
-            <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">Reward expiry alert</span>
+            <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">
+              Reward expiry alert
+            </span>
             <div className="mt-1 flex items-center gap-2">
               <input
-                type="number" min={1} max={60}
+                type="number"
+                min={1}
+                max={60}
                 value={expiryDays}
                 onChange={(e) => setExpiryDays(Math.max(1, Math.min(60, +e.target.value || 1)))}
                 className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-sm text-pearl"
@@ -2006,27 +2350,36 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="font-display text-sm font-semibold text-pearl">Reward expiry alerts</p>
-              <p className="text-[11px] text-mist">In-app heads-up when an unlocked code is about to expire. Independent from weekly reminders.</p>
+              <p className="text-[11px] text-mist">
+                In-app heads-up when an unlocked code is about to expire. Independent from weekly
+                reminders.
+              </p>
             </div>
             <button
               type="button"
               onClick={() => setExpiryAlertsEnabled((e) => !e)}
               className={cn(
                 "relative h-6 w-11 shrink-0 rounded-full border transition",
-                expiryAlertsEnabled ? "border-gold/60 bg-gold/30" : "border-border bg-background/60",
+                expiryAlertsEnabled
+                  ? "border-gold/60 bg-gold/30"
+                  : "border-border bg-background/60",
               )}
               aria-pressed={expiryAlertsEnabled}
               aria-label="Toggle reward expiry alerts"
             >
-              <span className={cn(
-                "absolute top-0.5 h-4 w-4 rounded-full bg-pearl transition-all",
-                expiryAlertsEnabled ? "left-6" : "left-0.5",
-              )} />
+              <span
+                className={cn(
+                  "absolute top-0.5 h-4 w-4 rounded-full bg-pearl transition-all",
+                  expiryAlertsEnabled ? "left-6" : "left-0.5",
+                )}
+              />
             </button>
           </div>
           <div className="mt-3">
             <label className="block">
-              <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">Delivery channel</span>
+              <span className="block text-[10px] uppercase tracking-[0.2em] text-mist">
+                Delivery channel
+              </span>
               <select
                 value={expiryChannel}
                 disabled={!expiryAlertsEnabled}
@@ -2034,7 +2387,6 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
                 className="mt-1 w-full rounded-xl border border-border bg-background/60 px-2 py-2 text-sm text-pearl disabled:opacity-50"
               >
                 <option value="in_app">In-app only</option>
-
               </select>
             </label>
           </div>
@@ -2043,26 +2395,50 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
         {/* Per-channel reminder toggles */}
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {[
-            { key: "prayer", label: "Prayer (Salah) reminders", sub: "Gentle nudge at your reminder time.", value: prayerOn, set: setPrayerOn, Icon: Sparkles, tone: "emerald" as const },
-            { key: "checkin", label: "Session check-in reminders", sub: "Nudge before sessions you joined.", value: checkinOn, set: setCheckinOn, Icon: Calendar, tone: "gold" as const },
+            {
+              key: "prayer",
+              label: "Prayer (Salah) reminders",
+              sub: "Gentle nudge at your reminder time.",
+              value: prayerOn,
+              set: setPrayerOn,
+              Icon: Sparkles,
+              tone: "emerald" as const,
+            },
+            {
+              key: "checkin",
+              label: "Session check-in reminders",
+              sub: "Nudge before sessions you joined.",
+              value: checkinOn,
+              set: setCheckinOn,
+              Icon: Calendar,
+              tone: "gold" as const,
+            },
           ].map((row) => (
             <div
               key={row.key}
               className={cn(
                 "flex items-center gap-3 rounded-2xl border bg-background/40 px-3 py-3",
                 row.value
-                  ? row.tone === "gold" ? "border-gold/40" : "border-emerald-glow/40"
+                  ? row.tone === "gold"
+                    ? "border-gold/40"
+                    : "border-emerald-glow/40"
                   : "border-border",
               )}
             >
-              <div className={cn(
-                "grid h-9 w-9 shrink-0 place-items-center rounded-xl",
-                row.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
-              )}>
+              <div
+                className={cn(
+                  "grid h-9 w-9 shrink-0 place-items-center rounded-xl",
+                  row.tone === "gold"
+                    ? "bg-gold/15 text-gold"
+                    : "bg-emerald-core/15 text-emerald-glow",
+                )}
+              >
                 <row.Icon className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-display text-sm font-semibold text-pearl">{row.label}</p>
+                <p className="truncate font-display text-sm font-semibold text-pearl">
+                  {row.label}
+                </p>
                 <p className="truncate text-[11px] text-mist">{row.sub}</p>
               </div>
               <button
@@ -2080,10 +2456,12 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
                 aria-pressed={row.value}
                 aria-label={`Toggle ${row.label}`}
               >
-                <span className={cn(
-                  "absolute top-0.5 h-4 w-4 rounded-full bg-pearl transition-all",
-                  row.value ? "left-6" : "left-0.5",
-                )} />
+                <span
+                  className={cn(
+                    "absolute top-0.5 h-4 w-4 rounded-full bg-pearl transition-all",
+                    row.value ? "left-6" : "left-0.5",
+                  )}
+                />
               </button>
             </div>
           ))}
@@ -2095,9 +2473,18 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
               <Bell className="h-4 w-4 text-onyx" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] uppercase tracking-[0.22em] text-emerald-glow">Next reminder</p>
+              <p className="text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
+                Next reminder
+              </p>
               <p className="font-display text-sm font-bold text-pearl">{nextReminder.dateStr}</p>
-              <p className="text-[11px] text-mist">{nextReminder.days === 0 ? "Today" : nextReminder.days === 1 ? "Tomorrow" : `In ${nextReminder.days} days`} · {nextReminder.inLabel} · {tz} · {frequency === "once" ? "Weekly" : "Daily"}</p>
+              <p className="text-[11px] text-mist">
+                {nextReminder.days === 0
+                  ? "Today"
+                  : nextReminder.days === 1
+                    ? "Tomorrow"
+                    : `In ${nextReminder.days} days`}{" "}
+                · {nextReminder.inLabel} · {tz} · {frequency === "once" ? "Weekly" : "Daily"}
+              </p>
             </div>
           </div>
         ) : !enabled ? (
@@ -2111,7 +2498,11 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
           disabled={save.isPending}
           className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-emerald px-4 py-2.5 font-display text-xs font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft disabled:opacity-60"
         >
-          {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Bell className="h-3.5 w-3.5" />}
+          {save.isPending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Bell className="h-3.5 w-3.5" />
+          )}
           Save reminder
         </button>
       </div>
@@ -2119,10 +2510,12 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
   );
 }
 
-
-
 function Ring({
-  label, value, suffix, tone, icon: Icon,
+  label,
+  value,
+  suffix,
+  tone,
+  icon: Icon,
 }: {
   label: string;
   value: number;
@@ -2136,9 +2529,22 @@ function Ring({
     <div className="rounded-2xl border border-border/70 bg-background/40 p-3 backdrop-blur-xl">
       <div className="relative mx-auto h-14 w-14">
         <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
-          <circle cx="18" cy="18" r="15.5" fill="none" stroke="color-mix(in oklab, var(--border) 70%, transparent)" strokeWidth="3" />
+          <circle
+            cx="18"
+            cy="18"
+            r="15.5"
+            fill="none"
+            stroke="color-mix(in oklab, var(--border) 70%, transparent)"
+            strokeWidth="3"
+          />
           <motion.circle
-            cx="18" cy="18" r="15.5" fill="none" stroke={c} strokeWidth="3" strokeLinecap="round"
+            cx="18"
+            cy="18"
+            r="15.5"
+            fill="none"
+            stroke={c}
+            strokeWidth="3"
+            strokeLinecap="round"
             strokeDasharray={`${(v / 100) * 97.4} 97.4`}
             initial={{ strokeDasharray: "0 97.4" }}
             animate={{ strokeDasharray: `${(v / 100) * 97.4} 97.4` }}
@@ -2150,8 +2556,14 @@ function Ring({
           <Icon className={cn("h-4 w-4", tone === "gold" ? "text-gold" : "text-emerald-glow")} />
         </div>
       </div>
-      <p className={cn("mt-2 text-center font-display text-base font-bold", tone === "gold" ? "text-gold" : "text-pearl")}>
-        {value}{suffix ?? ""}
+      <p
+        className={cn(
+          "mt-2 text-center font-display text-base font-bold",
+          tone === "gold" ? "text-gold" : "text-pearl",
+        )}
+      >
+        {value}
+        {suffix ?? ""}
       </p>
       <p className="text-center text-[9px] uppercase tracking-[0.22em] text-mist">{label}</p>
     </div>
@@ -2162,8 +2574,11 @@ function formatAcceptedAt(iso: string | null | undefined) {
   if (!iso) return null;
   try {
     return new Date(iso).toLocaleString(undefined, {
-      year: "numeric", month: "short", day: "numeric",
-      hour: "2-digit", minute: "2-digit",
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
   } catch {
     return iso;
@@ -2179,21 +2594,24 @@ function LegalAcceptanceCard({ profile }: { profile: any }) {
   const acceptNow = async () => {
     setBusy(true);
     const now = new Date().toISOString();
-    if (!meId) { setBusy(false); return; }
-    const { error } = await supabase
-      .from("profiles_private")
-      .upsert({
+    if (!meId) {
+      setBusy(false);
+      return;
+    }
+    const { error } = await supabase.from("profiles_private").upsert(
+      {
         id: meId,
         terms_accepted_at: termsAt ?? now,
         privacy_accepted_at: privacyAt ?? now,
-      }, { onConflict: "id" });
+      },
+      { onConflict: "id" },
+    );
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Acceptance recorded.");
     // Soft refresh — the identity query will pick up new values on next focus.
     window.location.reload();
   };
-
 
   const missing = !termsAt || !privacyAt;
   const termsStr = formatAcceptedAt(termsAt);
@@ -2222,7 +2640,13 @@ function LegalAcceptanceCard({ profile }: { profile: any }) {
           <div className="flex-1">
             <p className="text-[12px] font-semibold text-pearl">Terms of Service</p>
             <p className="text-[11px] text-mist">
-              {termsStr ? <>Accepted <span className="text-emerald-glow">{termsStr}</span></> : "Not yet recorded"}
+              {termsStr ? (
+                <>
+                  Accepted <span className="text-emerald-glow">{termsStr}</span>
+                </>
+              ) : (
+                "Not yet recorded"
+              )}
             </p>
           </div>
           <ChevronRight className="h-4 w-4 text-mist" />
@@ -2237,7 +2661,13 @@ function LegalAcceptanceCard({ profile }: { profile: any }) {
           <div className="flex-1">
             <p className="text-[12px] font-semibold text-pearl">Privacy Policy</p>
             <p className="text-[11px] text-mist">
-              {privacyStr ? <>Accepted <span className="text-emerald-glow">{privacyStr}</span></> : "Not yet recorded"}
+              {privacyStr ? (
+                <>
+                  Accepted <span className="text-emerald-glow">{privacyStr}</span>
+                </>
+              ) : (
+                "Not yet recorded"
+              )}
             </p>
           </div>
           <ChevronRight className="h-4 w-4 text-mist" />
@@ -2247,8 +2677,8 @@ function LegalAcceptanceCard({ profile }: { profile: any }) {
       {missing && (
         <div className="border-t border-border bg-amber-500/5 px-4 py-3">
           <p className="text-[11px] leading-relaxed text-mist">
-            We don't have a recorded acceptance for one of these policies — likely because your account
-            predates this feature. Tap below to record it now.
+            We don't have a recorded acceptance for one of these policies — likely because your
+            account predates this feature. Tap below to record it now.
           </p>
           <button
             type="button"
@@ -2269,24 +2699,31 @@ function LegalAcceptanceCard({ profile }: { profile: any }) {
 // Community Builder section — chip, breakdown, copy link, activity timeline
 // ─────────────────────────────────────────────────────────────────────────
 const MOOD_TAG: Record<string, { label: string; tone: "emerald" | "gold" }> = {
-  joined:        { label: "Joined",      tone: "emerald" },
-  squad_needed:  { label: "Squad",       tone: "emerald" },
-  last_spots:    { label: "Last spots",  tone: "gold" },
-  live:          { label: "Live",        tone: "gold" },
-  mvp_completed: { label: "MVP",         tone: "gold" },
+  joined: { label: "Joined", tone: "emerald" },
+  squad_needed: { label: "Squad", tone: "emerald" },
+  last_spots: { label: "Last spots", tone: "gold" },
+  live: { label: "Live", tone: "gold" },
+  mvp_completed: { label: "MVP", tone: "gold" },
 };
 
 function CommunityBuilderSection({
-  builderQ, breakdownQ, timelineQ, latestLinkQ,
+  builderQ,
+  breakdownQ,
+  timelineQ,
+  latestLinkQ,
 }: {
-  builderQ: any; breakdownQ: any; timelineQ: any; latestLinkQ: any;
+  builderQ: any;
+  breakdownQ: any;
+  timelineQ: any;
+  latestLinkQ: any;
 }) {
   const [copied, setCopied] = useState(false);
   const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   const builder = builderQ.data;
   const hasError = builderQ.isError || breakdownQ.isError || timelineQ.isError;
-
 
   const copyLink = async () => {
     const d = latestLinkQ.data;
@@ -2328,16 +2765,15 @@ function CommunityBuilderSection({
                 {!mounted || builderQ.isLoading
                   ? "Loading your impact…"
                   : hasError
-                  ? "Couldn't load stats"
-                  : (builder?.referrals ?? 0) === 0
-                  ? "Share a session to bring brothers in"
-                  : `${builder!.referrals} brothers joined through your shares`}
+                    ? "Couldn't load stats"
+                    : (builder?.referrals ?? 0) === 0
+                      ? "Share a session to bring brothers in"
+                      : `${builder!.referrals} brothers joined through your shares`}
               </p>
-
             </div>
             <div className="text-right">
               <p className="font-display text-base font-bold text-pearl leading-none">
-                {builderQ.isLoading ? "·" : builder?.shares ?? 0}
+                {builderQ.isLoading ? "·" : (builder?.shares ?? 0)}
               </p>
               <p className="text-[9px] uppercase tracking-[0.22em] text-mist">Shares</p>
             </div>
@@ -2355,7 +2791,12 @@ function CommunityBuilderSection({
               <div className="flex-1">
                 <p className="font-semibold">We couldn't load your builder stats.</p>
                 <button
-                  onClick={() => { builderQ.refetch(); breakdownQ.refetch(); timelineQ.refetch(); latestLinkQ.refetch(); }}
+                  onClick={() => {
+                    builderQ.refetch();
+                    breakdownQ.refetch();
+                    timelineQ.refetch();
+                    latestLinkQ.refetch();
+                  }}
                   className="mt-1 inline-flex items-center gap-1 text-rose-100 underline-offset-2 hover:underline"
                 >
                   <RefreshCw className="h-3 w-3" /> Retry
@@ -2366,7 +2807,10 @@ function CommunityBuilderSection({
           {!builderQ.isLoading && !hasError && (builder?.shares ?? 0) === 0 && (
             <div className="relative mt-4 rounded-xl border border-emerald-core/30 bg-emerald-core/5 p-3">
               <p className="text-[11px] font-semibold text-pearl">No shares yet.</p>
-              <p className="mt-0.5 text-[10px] text-mist">Open a session and tap Share to drop your first premium poster. Brothers who join through your link earn you XP.</p>
+              <p className="mt-0.5 text-[10px] text-mist">
+                Open a session and tap Share to drop your first premium poster. Brothers who join
+                through your link earn you XP.
+              </p>
             </div>
           )}
 
@@ -2380,8 +2824,8 @@ function CommunityBuilderSection({
                   {latestLinkQ.isLoading
                     ? "Loading…"
                     : latestLinkQ.data?.token
-                    ? `${buildSessionShareUrl({ id: latestLinkQ.data.sessionId, slug: (latestLinkQ.data as any).slug ?? null })}?r=${encodeURIComponent(latestLinkQ.data.token)}`
-                    : "— share a session to generate one —"}
+                      ? `${buildSessionShareUrl({ id: latestLinkQ.data.sessionId, slug: (latestLinkQ.data as any).slug ?? null })}?r=${encodeURIComponent(latestLinkQ.data.token)}`
+                      : "— share a session to generate one —"}
                 </p>
               </div>
               <button
@@ -2398,7 +2842,9 @@ function CommunityBuilderSection({
           {/* Per-mood breakdown */}
           {!builderQ.isLoading && !hasError && (builder?.shares ?? 0) > 0 && (
             <div id="community-builder-breakdown" className="relative mt-3 scroll-mt-24">
-              <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">By mood</p>
+              <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
+                By mood
+              </p>
               <div className="overflow-hidden rounded-xl border border-border/60">
                 <table className="w-full text-[11px]">
                   <thead className="bg-background/40 text-[9px] uppercase tracking-[0.18em] text-mist">
@@ -2411,35 +2857,55 @@ function CommunityBuilderSection({
                   </thead>
                   <tbody>
                     {breakdownQ.isLoading ? (
-                      <tr><td colSpan={4} className="px-2 py-3 text-center text-mist">
-                        <Loader2 className="mx-auto h-3 w-3 animate-spin" />
-                      </td></tr>
+                      <tr>
+                        <td colSpan={4} className="px-2 py-3 text-center text-mist">
+                          <Loader2 className="mx-auto h-3 w-3 animate-spin" />
+                        </td>
+                      </tr>
                     ) : (
                       (breakdownQ.data?.byMood ?? []).map((row: any) => {
                         const tag = MOOD_TAG[row.mood];
                         return (
                           <tr key={row.mood} className="border-t border-border/40">
                             <td className="px-2 py-1.5">
-                              <span className={cn(
-                                "rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em]",
-                                tag?.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
-                              )}>
+                              <span
+                                className={cn(
+                                  "rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em]",
+                                  tag?.tone === "gold"
+                                    ? "bg-gold/15 text-gold"
+                                    : "bg-emerald-core/15 text-emerald-glow",
+                                )}
+                              >
                                 {tag?.label ?? row.mood}
                               </span>
                             </td>
-                            <td className="px-2 py-1.5 text-right font-mono text-pearl">{row.shares}</td>
-                            <td className="px-2 py-1.5 text-right font-mono text-pearl">{row.referrals}</td>
-                            <td className="px-2 py-1.5 text-right font-mono text-gold">+{row.xp}</td>
+                            <td className="px-2 py-1.5 text-right font-mono text-pearl">
+                              {row.shares}
+                            </td>
+                            <td className="px-2 py-1.5 text-right font-mono text-pearl">
+                              {row.referrals}
+                            </td>
+                            <td className="px-2 py-1.5 text-right font-mono text-gold">
+                              +{row.xp}
+                            </td>
                           </tr>
                         );
                       })
                     )}
                     {breakdownQ.data && (
                       <tr className="border-t border-border bg-background/30">
-                        <td className="px-2 py-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-mist">Total</td>
-                        <td className="px-2 py-1.5 text-right font-mono text-pearl">{breakdownQ.data.totals.shares}</td>
-                        <td className="px-2 py-1.5 text-right font-mono text-pearl">{breakdownQ.data.totals.referrals}</td>
-                        <td className="px-2 py-1.5 text-right font-mono font-bold text-gold">+{breakdownQ.data.totals.xp}</td>
+                        <td className="px-2 py-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-mist">
+                          Total
+                        </td>
+                        <td className="px-2 py-1.5 text-right font-mono text-pearl">
+                          {breakdownQ.data.totals.shares}
+                        </td>
+                        <td className="px-2 py-1.5 text-right font-mono text-pearl">
+                          {breakdownQ.data.totals.referrals}
+                        </td>
+                        <td className="px-2 py-1.5 text-right font-mono font-bold text-gold">
+                          +{breakdownQ.data.totals.xp}
+                        </td>
                       </tr>
                     )}
                   </tbody>
@@ -2479,11 +2945,19 @@ function CommunityBuilderSection({
                 const tag = MOOD_TAG[it.mood];
                 return (
                   <li key={`${it.kind}-${it.id}`} className="flex items-center gap-2.5 px-3 py-2.5">
-                    <div className={cn(
-                      "grid h-7 w-7 shrink-0 place-items-center rounded-lg",
-                      it.kind === "referral" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
-                    )}>
-                      {it.kind === "referral" ? <Users className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
+                    <div
+                      className={cn(
+                        "grid h-7 w-7 shrink-0 place-items-center rounded-lg",
+                        it.kind === "referral"
+                          ? "bg-gold/15 text-gold"
+                          : "bg-emerald-core/15 text-emerald-glow",
+                      )}
+                    >
+                      {it.kind === "referral" ? (
+                        <Users className="h-3.5 w-3.5" />
+                      ) : (
+                        <Share2 className="h-3.5 w-3.5" />
+                      )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[11px] text-pearl">
@@ -2494,10 +2968,14 @@ function CommunityBuilderSection({
                       </p>
                       <div className="mt-0.5 flex items-center gap-1.5">
                         {tag && (
-                          <span className={cn(
-                            "rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.16em]",
-                            tag.tone === "gold" ? "bg-gold/15 text-gold" : "bg-emerald-core/15 text-emerald-glow",
-                          )}>
+                          <span
+                            className={cn(
+                              "rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.16em]",
+                              tag.tone === "gold"
+                                ? "bg-gold/15 text-gold"
+                                : "bg-emerald-core/15 text-emerald-glow",
+                            )}
+                          >
                             {tag.label}
                           </span>
                         )}

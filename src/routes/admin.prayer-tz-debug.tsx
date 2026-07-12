@@ -85,18 +85,31 @@ function parseLocalAsUtcInTz(dateTimeLocal: string, tz: string): Date {
   // Reuse zonedWallToUtcMs semantics by re-implementing inline (same math).
   const m = dateTimeLocal.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
   if (!m) return new Date(NaN);
-  const y = +m[1], mo = +m[2], d = +m[3], hh = +m[4], mm = +m[5];
+  const y = +m[1],
+    mo = +m[2],
+    d = +m[3],
+    hh = +m[4],
+    mm = +m[5];
   const utcGuess = Date.UTC(y, mo - 1, d, hh, mm, 0);
   try {
     const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz, hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      timeZone: tz,
+      hour12: false,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
     }).formatToParts(new Date(utcGuess));
     const g = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
     const asIfLocal = Date.UTC(
-      g("year"), g("month") - 1, g("day"),
-      g("hour") === 24 ? 0 : g("hour"), g("minute"), g("second"),
+      g("year"),
+      g("month") - 1,
+      g("day"),
+      g("hour") === 24 ? 0 : g("hour"),
+      g("minute"),
+      g("second"),
     );
     return new Date(utcGuess - (asIfLocal - utcGuess));
   } catch {
@@ -143,7 +156,8 @@ function PrayerTzDebug() {
       <header className="mb-6">
         <h1 className="font-display text-2xl font-bold">Prayer TZ debug</h1>
         <p className="mt-1 text-xs text-mist">
-          Client-side simulator for the shared next-prayer selection. Same helpers power the map chip and the host prayer-context panel.
+          Client-side simulator for the shared next-prayer selection. Same helpers power the map
+          chip and the host prayer-context panel.
         </p>
       </header>
 
@@ -193,7 +207,9 @@ function PrayerTzDebug() {
           const setter = ci === 0 ? setToday : setPrev;
           return (
             <fieldset key={label} className="col-span-full">
-              <legend className="mb-2 text-[10px] font-bold uppercase tracking-wider text-mist">{label} timings ({tz})</legend>
+              <legend className="mb-2 text-[10px] font-bold uppercase tracking-wider text-mist">
+                {label} timings ({tz})
+              </legend>
               <div className="grid grid-cols-5 gap-2">
                 {PRAYER_ORDER.map((p) => (
                   <label key={p} className="text-xs">
@@ -255,10 +271,16 @@ function PrayerTzDebug() {
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-xs">
-          <h2 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-mist">Reminder window</h2>
+          <h2 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-mist">
+            Reminder window
+          </h2>
           <p className="text-pearl">
             Minutes from now → kickoff:{" "}
-            <span className="tabular-nums">{minsUntil != null ? `${minsUntil}m (${formatMinutesGap(Math.abs(minsUntil))}${minsUntil < 0 ? " ago" : ""})` : "—"}</span>
+            <span className="tabular-nums">
+              {minsUntil != null
+                ? `${minsUntil}m (${formatMinutesGap(Math.abs(minsUntil))}${minsUntil < 0 ? " ago" : ""})`
+                : "—"}
+            </span>
           </p>
           <p className="mt-1 text-pearl">
             matchedReminderWindow():{" "}
@@ -275,7 +297,8 @@ function PrayerTzDebug() {
             {PRAYER_ORDER.map((p) => (
               <li key={p}>
                 <span className="w-16 inline-block">{p}</span>
-                today {today[p] || "—"} → {to12h(today[p])} · prev {prev[p] || "—"} → {to12h(prev[p])}
+                today {today[p] || "—"} → {to12h(today[p])} · prev {prev[p] || "—"} →{" "}
+                {to12h(prev[p])}
               </li>
             ))}
           </ul>

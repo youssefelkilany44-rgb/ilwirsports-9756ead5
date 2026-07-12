@@ -18,10 +18,7 @@ export function AccessBadge({
   const cls = isOpen
     ? "border-emerald-core/30 bg-emerald-core/10 text-emerald-glow"
     : "border-rose-400/30 bg-rose-400/10 text-rose-300";
-  const sz =
-    size === "xs"
-      ? "px-2 py-0.5 text-[10px]"
-      : "px-2.5 py-1 text-[10px]";
+  const sz = size === "xs" ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[10px]";
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full border ${sz} font-bold uppercase tracking-[0.22em] ${cls}`}

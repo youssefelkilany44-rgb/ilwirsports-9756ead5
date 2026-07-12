@@ -39,10 +39,7 @@ function writeResendLog(email: string, log: ResendLog) {
 
 export function getCooldownSeconds(email: string): number {
   const log = readResendLog(email);
-  return Math.max(
-    0,
-    Math.ceil((log.last + RESEND_COOLDOWN_SECONDS * 1000 - Date.now()) / 1000),
-  );
+  return Math.max(0, Math.ceil((log.last + RESEND_COOLDOWN_SECONDS * 1000 - Date.now()) / 1000));
 }
 
 export type ResendResult =

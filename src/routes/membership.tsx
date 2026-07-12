@@ -12,7 +12,17 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getMyEndedMembership } from "@/lib/membership-lifecycle.functions";
 import { toast } from "sonner";
-import { Sparkles, Crown, Zap, Award, Check, ChevronRight, Banknote, ShieldCheck, Heart } from "lucide-react";
+import {
+  Sparkles,
+  Crown,
+  Zap,
+  Award,
+  Check,
+  ChevronRight,
+  Banknote,
+  ShieldCheck,
+  Heart,
+} from "lucide-react";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { useMembership } from "@/hooks/use-membership";
 import { useAuthReady } from "@/hooks/use-user-id";
@@ -71,50 +81,53 @@ type Cycle = "monthly" | "yearly";
 type PerkRow = { key: PerkKey; label: string };
 
 const PERK_CATALOG: PerkRow[] = [
-  { key: "host.unlimited",       label: "Unlimited hosting" },
-  { key: "host.featured",        label: "Featured session badge" },
-  { key: "host.proTools",        label: "Pro host tools (roster, attendance, templates)" },
-  { key: "host.spotlight7d",     label: "7-day Discover spotlight on new sessions" },
-  { key: "history.full",         label: "Full session history (no 30-day cutoff)" },
-  { key: "weather.advanced",     label: "Advanced weather & travel ETA" },
+  { key: "host.unlimited", label: "Unlimited hosting" },
+  { key: "host.featured", label: "Featured session badge" },
+  { key: "host.proTools", label: "Pro host tools (roster, attendance, templates)" },
+  { key: "host.spotlight7d", label: "7-day Discover spotlight on new sessions" },
+  { key: "history.full", label: "Full session history (no 30-day cutoff)" },
+  { key: "weather.advanced", label: "Advanced weather & travel ETA" },
   { key: "missions.membersOnly", label: "Members-only missions" },
-  { key: "streak.freezes2",      label: "Streak freezes ×2 per cycle" },
-  { key: "voices.all",           label: "All coach voices" },
-  { key: "badge.gold",           label: "Gold Player Card" },
+  { key: "streak.freezes2", label: "Streak freezes ×2 per cycle" },
+  { key: "voices.all", label: "All coach voices" },
+  { key: "badge.gold", label: "Gold Player Card" },
   { key: "store.earlyAccess48h", label: "Locker drops 48h early" },
-  { key: "host.topOfSessions",   label: "Top of Sessions placement" },
-  { key: "clubs.three",          label: "Run up to 3 clubs" },
-  { key: "clubs.featured",       label: "Featured clubs in Discover" },
-  { key: "ai.advancedInsights",  label: "Advanced AI insights" },
-  { key: "store.discount5",      label: "5% off the Locker" },
-  { key: "fees.discount10",      label: "10% off platform fees" },
-  { key: "support.priority",     label: "Priority support" },
-  { key: "themes.custom",        label: "Custom themes" },
-  { key: "boost.24hMonthly",     label: "Free 24h XP Boost monthly (2× XP for 24h)" },
-  { key: "host.topOfHome",       label: "Top of Home placement" },
-  { key: "clubs.unlimited",      label: "Unlimited clubs" },
-  { key: "badge.eliteRing",      label: "Animated Elite ring" },
+  { key: "host.topOfSessions", label: "Top of Sessions placement" },
+  { key: "clubs.three", label: "Run up to 3 clubs" },
+  { key: "clubs.featured", label: "Featured clubs in Discover" },
+  { key: "ai.advancedInsights", label: "Advanced AI insights" },
+  { key: "store.discount5", label: "5% off the Locker" },
+  { key: "fees.discount10", label: "10% off platform fees" },
+  { key: "support.priority", label: "Priority support" },
+  { key: "themes.custom", label: "Custom themes" },
+  { key: "boost.24hMonthly", label: "Free 24h XP Boost monthly (2× XP for 24h)" },
+  { key: "host.topOfHome", label: "Top of Home placement" },
+  { key: "clubs.unlimited", label: "Unlimited clubs" },
+  { key: "badge.eliteRing", label: "Animated Elite ring" },
   { key: "store.earlyAccess72h", label: "Locker drops 72h early" },
-  { key: "store.discount10",     label: "10% off the Locker" },
-  { key: "store.freeShipping",   label: "Free shipping on every order" },
-  { key: "fees.discount25",      label: "25% off platform fees" },
-  { key: "fees.prioritySlot",    label: "Priority match slot" },
-  { key: "boost.7dMonthly",      label: "Free 7-day XP Boost monthly (2× XP for a week)" },
-  { key: "barakahFund",          label: "Barakah Fund — 10% of fees fund free sessions for others" },
-  { key: "vip",                  label: "Concierge VIP support" },
+  { key: "store.discount10", label: "10% off the Locker" },
+  { key: "store.freeShipping", label: "Free shipping on every order" },
+  { key: "fees.discount25", label: "25% off platform fees" },
+  { key: "fees.prioritySlot", label: "Priority match slot" },
+  { key: "boost.7dMonthly", label: "Free 7-day XP Boost monthly (2× XP for a week)" },
+  { key: "barakahFund", label: "Barakah Fund — 10% of fees fund free sessions for others" },
+  { key: "vip", label: "Concierge VIP support" },
   // League perks (Step 19)
-  { key: "fees.leagueDiscount10",  label: "10% off league entry" },
-  { key: "leagues.coachTools",     label: "Coach tools (roster, attendance, plans)" },
+  { key: "fees.leagueDiscount10", label: "10% off league entry" },
+  { key: "leagues.coachTools", label: "Coach tools (roster, attendance, plans)" },
   { key: "leagues.advancedStandings", label: "Advanced standings & analytics" },
-  { key: "fees.leagueDiscount25",  label: "25% off league entry" },
-  { key: "team.featuredBadge",     label: "Featured Team badge in league listings" },
-  { key: "entry.prioritySlot",     label: "Priority league slot · auto-confirmed registration" },
+  { key: "fees.leagueDiscount25", label: "25% off league entry" },
+  { key: "team.featuredBadge", label: "Featured Team badge in league listings" },
+  { key: "entry.prioritySlot", label: "Priority league slot · auto-confirmed registration" },
 ];
 
 /** Perks unlocked AT this tier but not the one below — the "plus:" deltas. */
 function deltaPerksFor(tier: MembershipTier): PerkRow[] {
   const lower: Record<MembershipTier, MembershipTier> = {
-    free: "free", plus: "free", pro: "plus", elite: "pro",
+    free: "free",
+    plus: "free",
+    pro: "plus",
+    elite: "pro",
   };
   const below = lower[tier];
   return PERK_CATALOG.filter((p) => hasPerk(tier, p.key) && !hasPerk(below, p.key));
@@ -253,7 +266,8 @@ function MembershipLanding() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const h = window.location.hash.replace("#", "");
-    if (h) document.getElementById(`tier-${h}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (h)
+      document.getElementById(`tier-${h}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, []);
 
   const TIER_RANK: Record<MembershipTier, number> = { free: 0, plus: 1, pro: 2, elite: 3 };
@@ -355,9 +369,7 @@ function MembershipLanding() {
         <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.1]">
           CHOOSE YOUR LEVEL.
         </h1>
-        <p className="mt-3 text-lg md:text-xl text-muted-foreground italic">
-          No Ego. Just ILWIR.
-        </p>
+        <p className="mt-3 text-lg md:text-xl text-muted-foreground italic">No Ego. Just ILWIR.</p>
 
         <div className="mt-8 inline-flex items-center rounded-full border border-border bg-card p-1 shadow-sm">
           {(["monthly", "yearly"] as Cycle[]).map((c) => (
@@ -386,9 +398,7 @@ function MembershipLanding() {
           <span className="flex items-center gap-2">
             <Award className="h-4 w-4" /> Free · I'm here
           </span>
-          <span>
-            {currentTier === "free" ? "Your current plan" : "Always available"}
-          </span>
+          <span>{currentTier === "free" ? "Your current plan" : "Always available"}</span>
         </div>
       </section>
 
@@ -402,11 +412,7 @@ function MembershipLanding() {
             const yearlySave = d.monthly * 12 - d.yearly;
             const isCurrent = currentTier === tier;
             const isLower = TIER_RANK[currentTier] > TIER_RANK[tier];
-            const ctaLabel = isCurrent
-              ? "Current plan"
-              : isLower
-                ? "Manage"
-                : d.cta;
+            const ctaLabel = isCurrent ? "Current plan" : isLower ? "Manage" : d.cta;
             const myDeltas = deltas[tier];
 
             return (
@@ -418,10 +424,7 @@ function MembershipLanding() {
                 <TiltCard
                   intensity={d.popular ? 12 : 8}
                   initialTiltY={d.popular ? -0.2 : 0}
-                  className={cn(
-                    "relative rounded-3xl p-[1.5px] bg-gradient-to-br",
-                    d.border,
-                  )}
+                  className={cn("relative rounded-3xl p-[1.5px] bg-gradient-to-br", d.border)}
                 >
                   <div
                     className={cn(
@@ -463,9 +466,15 @@ function MembershipLanding() {
                           className="text-[11px] font-bold leading-tight text-center break-words [overflow-wrap:anywhere] line-clamp-2"
                           style={{
                             background: TIER_THEME[tier as DisplayTier].textGradient || undefined,
-                            WebkitBackgroundClip: TIER_THEME[tier as DisplayTier].textGradient ? "text" : undefined,
-                            WebkitTextFillColor: TIER_THEME[tier as DisplayTier].textGradient ? "transparent" : undefined,
-                            color: TIER_THEME[tier as DisplayTier].textGradient ? undefined : TIER_THEME[tier as DisplayTier].accentSolid,
+                            WebkitBackgroundClip: TIER_THEME[tier as DisplayTier].textGradient
+                              ? "text"
+                              : undefined,
+                            WebkitTextFillColor: TIER_THEME[tier as DisplayTier].textGradient
+                              ? "transparent"
+                              : undefined,
+                            color: TIER_THEME[tier as DisplayTier].textGradient
+                              ? undefined
+                              : TIER_THEME[tier as DisplayTier].accentSolid,
                           }}
                           title={previewName}
                         >
@@ -478,7 +487,12 @@ function MembershipLanding() {
                     </div>
 
                     {/* Identity tagline */}
-                    <p className={cn("mt-1 text-[11px] font-bold uppercase tracking-[0.22em]", d.accent)}>
+                    <p
+                      className={cn(
+                        "mt-1 text-[11px] font-bold uppercase tracking-[0.22em]",
+                        d.accent,
+                      )}
+                    >
                       {d.identity}
                     </p>
 
@@ -559,9 +573,7 @@ function MembershipLanding() {
                         className="mt-2 w-full text-xs text-muted-foreground hover:text-foreground inline-flex items-center justify-center gap-1.5 py-2 disabled:opacity-50"
                       >
                         <Banknote className="h-3.5 w-3.5" />
-                        {busy === `duitnow-${tier}`
-                          ? "Submitting…"
-                          : "Pay yearly via DuitNow"}
+                        {busy === `duitnow-${tier}` ? "Submitting…" : "Pay yearly via DuitNow"}
                       </button>
                     )}
                   </div>
@@ -588,10 +600,9 @@ function MembershipLanding() {
             Deen is free. Forever.
           </h3>
           <p className="mt-3 text-sm md:text-base leading-relaxed text-amber-100/70">
-            Every Deen feature — prayer times, Qibla, mosques, morning &amp;
-            evening azkar, duas, premium dua audio, prayer-streak insights,
-            prayer-aware scheduling — is free for every tier, on every plan,
-            always. Membership unlocks sport features. Worship is never gated.
+            Every Deen feature — prayer times, Qibla, mosques, morning &amp; evening azkar, duas,
+            premium dua audio, prayer-streak insights, prayer-aware scheduling — is free for every
+            tier, on every plan, always. Membership unlocks sport features. Worship is never gated.
           </p>
         </div>
       </section>
@@ -600,9 +611,7 @@ function MembershipLanding() {
       <section className="px-4 md:px-6 py-12 max-w-5xl mx-auto">
         <Accordion type="single" collapsible>
           <AccordionItem value="perks" className="border-border">
-            <AccordionTrigger className="text-base">
-              Compare all features
-            </AccordionTrigger>
+            <AccordionTrigger className="text-base">Compare all features</AccordionTrigger>
             <AccordionContent>
               <div className="-mx-2 overflow-x-auto">
                 <table className="w-full min-w-[640px] text-xs md:text-sm">
@@ -650,19 +659,17 @@ function MembershipLanding() {
             <AccordionTrigger className="text-base">FAQ</AccordionTrigger>
             <AccordionContent className="space-y-3 text-sm text-muted-foreground">
               <div>
-                <strong className="text-foreground">Cancel anytime?</strong>{" "}
-                Yes — no lock-in. Features remain until the end of your current period.
+                <strong className="text-foreground">Cancel anytime?</strong> Yes — no lock-in.
+                Features remain until the end of your current period.
               </div>
               <div>
-                <strong className="text-foreground">DuitNow yearly?</strong> Upload
-                your receipt and our team activates your tier within 24h.
+                <strong className="text-foreground">DuitNow yearly?</strong> Upload your receipt and
+                our team activates your tier within 24h.
               </div>
               <div>
-                <strong className="text-foreground">
-                  What happens when I move down a tier?
-                </strong>{" "}
-                Higher-tier features hide. Your history, sessions, clubs
-                and achievements are always kept.
+                <strong className="text-foreground">What happens when I move down a tier?</strong>{" "}
+                Higher-tier features hide. Your history, sessions, clubs and achievements are always
+                kept.
               </div>
             </AccordionContent>
           </AccordionItem>

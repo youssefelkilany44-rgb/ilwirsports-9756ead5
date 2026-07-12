@@ -39,7 +39,6 @@ const AuditFilterSchema = z.object({
   offset: z.number().int().min(0).default(0),
 });
 
-
 export const listAiCallAudits = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => AuditFilterSchema.parse(d ?? {}))
@@ -53,10 +52,9 @@ export const listAiCallAudits = createServerFn({ method: "POST" })
 
     let q = supabase
       .from("admin_audit_log")
-      .select(
-        "id,created_at,actor_id,actor_email,action,resource_type,resource_id,metadata",
-        { count: "exact" },
-      )
+      .select("id,created_at,actor_id,actor_email,action,resource_type,resource_id,metadata", {
+        count: "exact",
+      })
       .like("action", "ai_call.%")
       .order("created_at", { ascending: data.sort === "oldest" })
       .range(data.offset, data.offset + data.limit - 1);
@@ -66,13 +64,10 @@ export const listAiCallAudits = createServerFn({ method: "POST" })
     if (data.from_iso) q = q.gte("created_at", data.from_iso);
     if (data.to_iso) q = q.lte("created_at", data.to_iso);
 
-
     // session_id is stored in metadata.session_id and also resource_id when
     // it's a session-level event; user_id only lives in metadata.user_id.
     if (data.session_id) {
-      q = q.or(
-        `resource_id.eq.${data.session_id},metadata->>session_id.eq.${data.session_id}`,
-      );
+      q = q.or(`resource_id.eq.${data.session_id},metadata->>session_id.eq.${data.session_id}`);
     }
     if (data.user_id) q = q.eq("metadata->>user_id", data.user_id);
     if (data.webhook_status) q = q.eq("metadata->>status", data.webhook_status);
@@ -94,9 +89,7 @@ export const listAiCallAudits = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
 
     // Hydrate actor display names.
-    const actorIds = Array.from(
-      new Set((rows ?? []).map((r: any) => r.actor_id).filter(Boolean)),
-    );
+    const actorIds = Array.from(new Set((rows ?? []).map((r: any) => r.actor_id).filter(Boolean)));
     let actorMap = new Map<string, any>();
     if (actorIds.length) {
       const { data: profs } = await supabase
@@ -154,9 +147,17 @@ export const simulateAiConfirm = createServerFn({ method: "POST" })
       let decision: SimDecision;
 
       if (sessionUsed >= MAX_CALLS_PER_SESSION) {
-        decision = { action: "skip", reason: "cap_session", detail: `Session cap (${MAX_CALLS_PER_SESSION}) reached` };
+        decision = {
+          action: "skip",
+          reason: "cap_session",
+          detail: `Session cap (${MAX_CALLS_PER_SESSION}) reached`,
+        };
       } else if (p.prior_tries >= MAX_TRIES_PER_PLAYER) {
-        decision = { action: "skip", reason: "cap_player", detail: `Max ${MAX_TRIES_PER_PLAYER} tries used` };
+        decision = {
+          action: "skip",
+          reason: "cap_player",
+          detail: `Max ${MAX_TRIES_PER_PLAYER} tries used`,
+        };
       } else if (p.allow_ai_calls === false) {
         decision = { action: "skip", reason: "opted_out" };
       } else if (!data.host_has_pro) {
@@ -176,10 +177,7 @@ export const simulateAiConfirm = createServerFn({ method: "POST" })
       }
 
       // Projected RSVP shift after webhook (best-case: answer=yes → "in" reconfirmed).
-      const projected =
-        decision.action === "call"
-          ? "in (after answered + yes)"
-          : p.rsvp_status;
+      const projected = decision.action === "call" ? "in (after answered + yes)" : p.rsvp_status;
 
       decisions.push({ player: p.display_name, decision, projected_rsvp: projected });
     }

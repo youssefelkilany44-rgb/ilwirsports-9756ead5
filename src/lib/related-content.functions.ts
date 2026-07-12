@@ -33,7 +33,10 @@ const SPORT_HUB_PATHS: Record<string, string> = Object.fromEntries(
   SPORTS.map((s) => [s.slug, sportHubPath(s.slug, "my") ?? `/${s.slug}-malaysia`]),
 );
 
-function hubsFor(sportName: string | null | undefined, city: string | null | undefined): RelatedItem[] {
+function hubsFor(
+  sportName: string | null | undefined,
+  city: string | null | undefined,
+): RelatedItem[] {
   const items: RelatedItem[] = [];
   const sportKey = (sportName ?? "").toLowerCase().replace(/\s+/g, "-");
   const sportDef = getSport(sportKey);
@@ -42,7 +45,8 @@ function hubsFor(sportName: string | null | undefined, city: string | null | und
     if (hub) items.push({ href: hub, label: `${sportDef.name} in Malaysia`, meta: "Hub" });
     if (city) {
       const cityHub = sportCityPath(sportDef.slug, city, "my");
-      if (cityHub) items.push({ href: cityHub, label: `${sportDef.name} in ${city}`, meta: "City" });
+      if (cityHub)
+        items.push({ href: cityHub, label: `${sportDef.name} in ${city}`, meta: "City" });
     }
   }
   if (items.length === 0) {
@@ -82,7 +86,11 @@ async function contextForSession(id: string) {
   if (!data) return null;
   let sportName: string | null = null;
   if (data.sport_id) {
-    const r = await supabaseAdmin.from("sports").select("name").eq("id", data.sport_id).maybeSingle();
+    const r = await supabaseAdmin
+      .from("sports")
+      .select("name")
+      .eq("id", data.sport_id)
+      .maybeSingle();
     sportName = (r.data?.name as string | null) ?? null;
   }
   return { sportId: data.sport_id as string | null, sportName, city: data.city as string | null };
@@ -100,7 +108,11 @@ async function contextForClub(idOrSlug: string) {
   if (!data) return null;
   let sportName: string | null = null;
   if (data.sport_id) {
-    const r = await supabaseAdmin.from("sports").select("name").eq("id", data.sport_id).maybeSingle();
+    const r = await supabaseAdmin
+      .from("sports")
+      .select("name")
+      .eq("id", data.sport_id)
+      .maybeSingle();
     sportName = (r.data?.name as string | null) ?? null;
   }
   return {

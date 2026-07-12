@@ -34,11 +34,7 @@ export const getDeenFeed = createServerFn({ method: "POST" })
     const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
     const [todayRes, weekRes, duasRes, cardsRes, bookmarksRes, settingsRes] = await Promise.all([
-      supabase
-        .from("prayer_logs")
-        .select("prayer")
-        .eq("user_id", userId)
-        .eq("prayer_date", today),
+      supabase.from("prayer_logs").select("prayer").eq("user_id", userId).eq("prayer_date", today),
       supabase
         .from("prayer_logs")
         .select("prayer,prayer_date")
@@ -66,7 +62,7 @@ export const getDeenFeed = createServerFn({ method: "POST" })
     }
 
     let streak = 0;
-    let cursor = new Date(today + "T00:00:00");
+    const cursor = new Date(today + "T00:00:00");
     if ((byDate.get(today)?.size ?? 0) === 5) streak += 1;
     cursor.setDate(cursor.getDate() - 1);
     for (let i = 0; i < 30; i++) {
@@ -125,17 +121,17 @@ export const getDeenFeed = createServerFn({ method: "POST" })
 
 export const togglePrayer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) =>
-    z.object({ prayer: z.enum(PRAYERS), done: z.boolean() }).parse(data),
-  )
+  .inputValidator((data) => z.object({ prayer: z.enum(PRAYERS), done: z.boolean() }).parse(data))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
     const today = todayIso();
     if (data.done) {
-      const { error } = await supabase.from("prayer_logs").upsert(
-        { user_id: userId, prayer: data.prayer as PrayerName, prayer_date: today },
-        { onConflict: "user_id,prayer,prayer_date", ignoreDuplicates: true },
-      );
+      const { error } = await supabase
+        .from("prayer_logs")
+        .upsert(
+          { user_id: userId, prayer: data.prayer as PrayerName, prayer_date: today },
+          { onConflict: "user_id,prayer,prayer_date", ignoreDuplicates: true },
+        );
       if (error && !String(error.message).includes("duplicate")) {
         logDbError("togglePrayer.insert", userId, error, { prayer: data.prayer, date: today });
         throwFriendlyDataError("prayer_logs", error);

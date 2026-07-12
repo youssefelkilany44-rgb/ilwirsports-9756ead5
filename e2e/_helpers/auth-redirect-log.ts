@@ -54,7 +54,7 @@ export async function attachRedirectLogOnFailure(
     contentType: "application/json",
   });
   // Also dump to stdout so the chain is visible inline in CI logs.
-  // eslint-disable-next-line no-console
+
   console.log(
     `[auth-redirect-log] ${testInfo.title} (${log.length} entries):\n` +
       JSON.stringify(log, null, 2),

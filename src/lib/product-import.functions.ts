@@ -23,7 +23,9 @@ const STAFF = ["admin", "store_manager"] as const;
 
 async function assertStoreStaff(userId: string) {
   const { data, error } = await supabaseAdmin
-    .from("user_roles").select("role").eq("user_id", userId);
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId);
   if (error) throw new Error(error.message);
   const roles = (data ?? []).map((r: any) => r.role);
   if (!roles.some((r) => (STAFF as readonly string[]).includes(r))) {
@@ -32,8 +34,7 @@ async function assertStoreStaff(userId: string) {
 }
 
 const FETCH_TIMEOUT_MS = 8000;
-const UA =
-  "Mozilla/5.0 (compatible; ILWIRBot/1.0; +https://ilwirsports.app)";
+const UA = "Mozilla/5.0 (compatible; ILWIRBot/1.0; +https://ilwirsports.app)";
 
 async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIMEOUT_MS) {
   const ctrl = new AbortController();
@@ -58,8 +59,12 @@ async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIME
 
 function decodeEntities(s: string) {
   return s
-    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
     .replace(/&nbsp;/g, " ")
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)));
@@ -96,7 +101,9 @@ function extractJsonLd(html: string): any[] {
       if (Array.isArray(parsed)) out.push(...parsed);
       else if (parsed["@graph"] && Array.isArray(parsed["@graph"])) out.push(...parsed["@graph"]);
       else out.push(parsed);
-    } catch { /* skip malformed */ }
+    } catch {
+      /* skip malformed */
+    }
   }
   return out;
 }
@@ -117,7 +124,9 @@ function extractFirstImgs(html: string, baseUrl: string, max = 6): string[] {
     try {
       const abs = new URL(m[1], baseUrl).toString();
       if (/^https?:/.test(abs) && !urls.includes(abs)) urls.push(abs);
-    } catch { /* skip */ }
+    } catch {
+      /* skip */
+    }
   }
   return urls;
 }
@@ -172,7 +181,8 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
       if (typeof product.description === "string") result.description = product.description;
       const img = product.image;
       if (typeof img === "string") result.images.push(img);
-      else if (Array.isArray(img)) result.images.push(...img.filter((x: any) => typeof x === "string"));
+      else if (Array.isArray(img))
+        result.images.push(...img.filter((x: any) => typeof x === "string"));
       else if (img?.url) result.images.push(img.url);
       const brand = typeof product.brand === "string" ? product.brand : product.brand?.name;
       if (brand) result.brand = String(brand);
@@ -198,7 +208,8 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
         extractMeta(html, "name", "description");
     }
     if (result.images.length === 0) {
-      const og = extractMeta(html, "property", "og:image") || extractMeta(html, "name", "twitter:image");
+      const og =
+        extractMeta(html, "property", "og:image") || extractMeta(html, "name", "twitter:image");
       if (og) result.images.push(og);
     }
     if (result.price_cents == null) {
@@ -219,7 +230,11 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
       new Set(
         result.images
           .map((u) => {
-            try { return new URL(u, data.url).toString(); } catch { return null; }
+            try {
+              return new URL(u, data.url).toString();
+            } catch {
+              return null;
+            }
           })
           .filter((u): u is string => !!u),
       ),
@@ -317,7 +332,7 @@ export const polishProductCopy = createServerFn({ method: "POST" })
       "You are the ILWIR Store copywriter. ILWIR is a premium sportswear brand serving a Muslim sports community. " +
       "Voice: confident, sporty, community-minded, values-aware — never preachy. " +
       "Pillars: Iman · Leadership · Workrate · Ikhlas · Respect. " +
-      "House lines you may channel (don't quote verbatim every time): \"No Ego. Just ILWIR.\", \"Built on Iman. Driven by Purpose.\". " +
+      'House lines you may channel (don\'t quote verbatim every time): "No Ego. Just ILWIR.", "Built on Iman. Driven by Purpose.". ' +
       "Rewrite imported supplier copy into clean, branded ILWIR product copy. " +
       "Strip supplier brand names, marketplace boilerplate, shipping/return language, and hype. " +
       "No emojis, no ALL CAPS, no markdown, no religious quoting unless the product is faith-specific. " +
@@ -362,7 +377,9 @@ export const polishProductCopy = createServerFn({ method: "POST" })
         15000,
       );
     } catch (e: any) {
-      throw new Error(e?.name === "AbortError" ? "AI took too long — try again" : "AI gateway unreachable");
+      throw new Error(
+        e?.name === "AbortError" ? "AI took too long — try again" : "AI gateway unreachable",
+      );
     }
 
     if (!res.ok) {
@@ -375,7 +392,11 @@ export const polishProductCopy = createServerFn({ method: "POST" })
     const raw = json?.choices?.[0]?.message?.content;
     if (!raw) throw new Error("AI returned empty response");
     let parsed: unknown;
-    try { parsed = JSON.parse(raw); } catch { throw new Error("AI returned non-JSON content"); }
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new Error("AI returned non-JSON content");
+    }
     return PolishOutput.parse(parsed);
   });
 
@@ -415,7 +436,17 @@ function pickImgs(o: any): string[] {
       else if (typeof v.image === "string") out.push(v.image);
     }
   };
-  for (const k of ["images", "image", "imageUrls", "imageUrl", "media", "photos", "pictures", "gallery", "thumbnails"]) {
+  for (const k of [
+    "images",
+    "image",
+    "imageUrls",
+    "imageUrl",
+    "media",
+    "photos",
+    "pictures",
+    "gallery",
+    "thumbnails",
+  ]) {
     const v = o?.[k];
     if (Array.isArray(v)) v.forEach(push);
     else push(v);
@@ -424,19 +455,37 @@ function pickImgs(o: any): string[] {
 }
 
 function normalizeApifyItem(raw: any, idx: number) {
-  const title = pickStr(raw, [
-    "title", "name", "productName", "product_title", "product.name", "data.title",
-  ]) ?? `Untitled #${idx + 1}`;
+  const title =
+    pickStr(raw, ["title", "name", "productName", "product_title", "product.name", "data.title"]) ??
+    `Untitled #${idx + 1}`;
   const description = pickStr(raw, [
-    "description", "productDescription", "descriptionHtml", "details", "longDescription", "summary",
+    "description",
+    "productDescription",
+    "descriptionHtml",
+    "details",
+    "longDescription",
+    "summary",
   ]);
   const priceUnit = pickNum(raw, [
-    "price", "priceValue", "price.amount", "price.value", "currentPrice", "salePrice",
-    "offers.price", "offers.lowPrice", "pricing.current", "minPrice",
+    "price",
+    "priceValue",
+    "price.amount",
+    "price.value",
+    "currentPrice",
+    "salePrice",
+    "offers.price",
+    "offers.lowPrice",
+    "pricing.current",
+    "minPrice",
   ]);
-  const currency = pickStr(raw, [
-    "currency", "currencyCode", "price.currency", "priceCurrency", "offers.priceCurrency",
-  ]) ?? "MYR";
+  const currency =
+    pickStr(raw, [
+      "currency",
+      "currencyCode",
+      "price.currency",
+      "priceCurrency",
+      "offers.priceCurrency",
+    ]) ?? "MYR";
   const brand = pickStr(raw, ["brand", "brand.name", "manufacturer", "shop.name", "seller.name"]);
   const sourceUrl = pickStr(raw, ["url", "productUrl", "link", "source_url", "permalink"]);
   return {
@@ -459,11 +508,7 @@ export const importProductsFromApify = createServerFn({ method: "POST" })
     let res: Response;
     try {
       await assertSafeUrl(data.url);
-      res = await fetchWithTimeout(
-        data.url,
-        { headers: { Accept: "application/json" } },
-        12000,
-      );
+      res = await fetchWithTimeout(data.url, { headers: { Accept: "application/json" } }, 12000);
     } catch (e: any) {
       if (e instanceof SsrfBlockedError) {
         throw new Error("That dataset URL points to a private/internal address and was blocked.");
@@ -475,14 +520,18 @@ export const importProductsFromApify = createServerFn({ method: "POST" })
     if (!res.ok) throw new Error(`Apify dataset returned ${res.status}`);
 
     let json: any;
-    try { json = await res.json(); } catch { throw new Error("Apify dataset is not valid JSON"); }
+    try {
+      json = await res.json();
+    } catch {
+      throw new Error("Apify dataset is not valid JSON");
+    }
     const arr: any[] = Array.isArray(json)
       ? json
       : Array.isArray(json?.items)
-      ? json.items
-      : Array.isArray(json?.data)
-      ? json.data
-      : [];
+        ? json.items
+        : Array.isArray(json?.data)
+          ? json.data
+          : [];
     if (arr.length === 0) {
       return { items: [], count: 0, message: "Dataset has no items" };
     }
@@ -583,7 +632,9 @@ export const generateProductContent = createServerFn({ method: "POST" })
         20000,
       );
     } catch (e: any) {
-      throw new Error(e?.name === "AbortError" ? "AI took too long — try again" : "AI gateway unreachable");
+      throw new Error(
+        e?.name === "AbortError" ? "AI took too long — try again" : "AI gateway unreachable",
+      );
     }
 
     if (!res.ok) {
@@ -596,7 +647,11 @@ export const generateProductContent = createServerFn({ method: "POST" })
     const raw = json?.choices?.[0]?.message?.content;
     if (!raw) throw new Error("AI returned empty response");
     let parsed: any;
-    try { parsed = JSON.parse(raw); } catch { throw new Error("AI returned non-JSON content"); }
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new Error("AI returned non-JSON content");
+    }
     // Ensure pillars object has all 5 canonical keys (fill missing with empty
     // string so the admin can review/complete — never auto-publish).
     if (parsed?.pillars && typeof parsed.pillars === "object") {

@@ -20,7 +20,6 @@ async function readSessionForAuthz(sessionId: string, columns: string) {
   return data as any;
 }
 
-
 async function attachProfile(supabase: any, part: any) {
   if (!part?.user_id) return part;
   const map = await fetchProfilesByIds(supabase, [part.user_id]);
@@ -64,11 +63,7 @@ async function writeAudit(
  * The scanner IS the host (enforced upstream), so RLS allows self-update.
  * Best-effort: never throws — must not block the scan flow.
  */
-async function tryHostAutoVerify(
-  supabase: any,
-  sessionId: string,
-  hostId: string,
-) {
+async function tryHostAutoVerify(supabase: any, sessionId: string, hostId: string) {
   try {
     const { data: prof } = await supabase
       .from("profiles")
@@ -112,7 +107,9 @@ async function tryHostAutoVerify(
         target_id: hostId,
         metadata: { trigger: "host_confirm", sessionId, attendedCount: count },
       });
-    } catch { /* audit best-effort */ }
+    } catch {
+      /* audit best-effort */
+    }
   } catch {
     /* swallow — auto-verify must never block the scan */
   }
@@ -147,9 +144,7 @@ async function runScan(
   sessionId: string,
   payload: string,
 ): Promise<ScanRunResult> {
-  const m = payload.match(
-    /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?[^\s]*)?/i,
-  );
+  const m = payload.match(/ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?[^\s]*)?/i);
   let scannedSessionId: string;
   let participantId: string;
   if (m) {
@@ -170,10 +165,7 @@ async function runScan(
     };
   }
 
-  const sess = await readSessionForAuthz(
-    sessionId,
-    "host_id, title, start_at, end_at, status",
-  );
+  const sess = await readSessionForAuthz(sessionId, "host_id, title, start_at, end_at, status");
 
   if (!sess || sess.host_id !== userId) {
     return {
@@ -285,7 +277,6 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
     );
     if (!sess) throw new Error("Session not found");
 
-
     const { data: part } = await supabase
       .from("session_participants")
       .select("id, status")
@@ -323,7 +314,7 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
       _session_id: data.session_id,
       _user_id: userId,
     });
-    let unlocked = !!unlockedRpc;
+    const unlocked = !!unlockedRpc;
     let reason:
       | "free"
       | "approved"
@@ -459,10 +450,7 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
       };
     }
 
-    const sess = await readSessionForAuthz(
-      data.session_id,
-      "host_id, status, end_at",
-    );
+    const sess = await readSessionForAuthz(data.session_id, "host_id, status, end_at");
 
     if (!sess || sess.host_id !== userId) {
       return {
@@ -523,8 +511,7 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
       return {
         ok: false as const,
         reason: "not_unlocked" as const,
-        message:
-          "Player still pending payment or waitlist approval.",
+        message: "Player still pending payment or waitlist approval.",
         format,
         participant: part,
       };
@@ -544,22 +531,23 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
  */
 export const logScanAttempt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: {
-    session_id: string;
-    reason: string;
-    source?: string;
-    message?: string;
-    payload_excerpt?: string;
-  }) =>
-    z
-      .object({
-        session_id: z.string().uuid(),
-        reason: z.string().min(1).max(64),
-        source: z.enum(["camera", "manual", "bulk"]).optional(),
-        message: z.string().max(500).optional(),
-        payload_excerpt: z.string().max(120).optional(),
-      })
-      .parse(d),
+  .inputValidator(
+    (d: {
+      session_id: string;
+      reason: string;
+      source?: string;
+      message?: string;
+      payload_excerpt?: string;
+    }) =>
+      z
+        .object({
+          session_id: z.string().uuid(),
+          reason: z.string().min(1).max(64),
+          source: z.enum(["camera", "manual", "bulk"]).optional(),
+          message: z.string().max(500).optional(),
+          payload_excerpt: z.string().max(120).optional(),
+        })
+        .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -585,10 +573,7 @@ export const scanAttendanceBulk = createServerFn({ method: "POST" })
     z
       .object({
         session_id: z.string().uuid(),
-        payloads: z
-          .array(z.string().min(8).max(500))
-          .min(1)
-          .max(200),
+        payloads: z.array(z.string().min(8).max(500)).min(1).max(200),
       })
       .parse(d),
   )
@@ -647,12 +632,8 @@ export const listAttendance = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const sess = await readSessionForAuthz(
-      data.session_id,
-      "host_id, capacity",
-    );
+    const sess = await readSessionForAuthz(data.session_id, "host_id, capacity");
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
-
 
     const { data: parts } = await supabase
       .from("session_participants")
@@ -660,9 +641,7 @@ export const listAttendance = createServerFn({ method: "POST" })
       .eq("session_id", data.session_id);
 
     const list = parts ?? [];
-    const ids = Array.from(
-      new Set(list.map((p: any) => p.user_id).filter(Boolean)),
-    );
+    const ids = Array.from(new Set(list.map((p: any) => p.user_id).filter(Boolean)));
     const profileMap = ids.length
       ? await fetchProfilesByIds(supabase, ids as string[])
       : new Map<string, any>();
@@ -675,8 +654,7 @@ export const listAttendance = createServerFn({ method: "POST" })
       .filter((p: any) => p.status === "attended")
       .sort(
         (a: any, b: any) =>
-          new Date(b.attended_at ?? 0).getTime() -
-          new Date(a.attended_at ?? 0).getTime(),
+          new Date(b.attended_at ?? 0).getTime() - new Date(a.attended_at ?? 0).getTime(),
       );
     const rosterCount = hydrated.filter(
       (p: any) => p.status === "joined" || p.status === "attended",
@@ -699,12 +677,8 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const sess = await readSessionForAuthz(
-      data.session_id,
-      "host_id, title, start_at",
-    );
+    const sess = await readSessionForAuthz(data.session_id, "host_id, title, start_at");
     if (!sess || sess.host_id !== userId) throw new Error("Not the host");
-
 
     const { data: parts } = await supabase
       .from("session_participants")
@@ -713,9 +687,7 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
       .eq("status", "attended");
 
     const list = parts ?? [];
-    const ids = Array.from(
-      new Set(list.map((p: any) => p.user_id).filter(Boolean)),
-    );
+    const ids = Array.from(new Set(list.map((p: any) => p.user_id).filter(Boolean)));
     const profileMap = ids.length
       ? await fetchProfilesByIds(supabase, ids as string[])
       : new Map<string, any>();
@@ -737,8 +709,7 @@ export const exportAttendanceCsv = createServerFn({ method: "POST" })
     const rows = list
       .sort(
         (a: any, b: any) =>
-          new Date(b.attended_at ?? 0).getTime() -
-          new Date(a.attended_at ?? 0).getTime(),
+          new Date(b.attended_at ?? 0).getTime() - new Date(a.attended_at ?? 0).getTime(),
       )
       .map((p: any) => {
         const prof = profileMap.get(p.user_id) ?? {};
@@ -796,11 +767,7 @@ export const listScanAudit = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
 
     const ids = Array.from(
-      new Set(
-        (rows ?? [])
-          .flatMap((r: any) => [r.scanner_id, r.participant_id])
-          .filter(Boolean),
-      ),
+      new Set((rows ?? []).flatMap((r: any) => [r.scanner_id, r.participant_id]).filter(Boolean)),
     );
     // participant_id is session_participants.id, not user_id — skip name
     // hydration for those; just hydrate scanner_id.

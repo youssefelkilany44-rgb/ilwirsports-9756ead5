@@ -115,7 +115,11 @@ test.describe("StaffLens banner — no overlap, correct stacking", () => {
         // Only flag if it sits at the very top of the viewport (i.e. would
         // visually overlap the banner area).
         if (r.top <= 4 && z >= bannerZ && r.height > 0 && r.width > 0) {
-          offenders.push({ tag: el.tagName + (el.dataset.testid ? `#${el.dataset.testid}` : ""), z, top: r.top });
+          offenders.push({
+            tag: el.tagName + (el.dataset.testid ? `#${el.dataset.testid}` : ""),
+            z,
+            top: r.top,
+          });
         }
       });
       return { bannerZ, offenders };

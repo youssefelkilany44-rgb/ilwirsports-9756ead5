@@ -145,13 +145,14 @@ async function scanUrlForAdsense(url: string, pubId: string): Promise<RouteScanR
   }
 }
 
-
-
 export const Route = createFileRoute("/settings/adsense-review")({
   head: () => ({
     meta: [
       { title: "AdSense Review · ILWIR" },
-      { name: "description", content: "Track AdSense approval status, reminders, and crawler diagnostics." },
+      {
+        name: "description",
+        content: "Track AdSense approval status, reminders, and crawler diagnostics.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -202,14 +203,16 @@ function AdsenseReviewPage() {
   const [probing, setProbing] = useState(false);
   const [nudge, setNudge] = useState<string | null>(null);
 
-
   // ads.txt verifier + editor state
   const [pubId, setPubId] = useState<string>(DEFAULT_PUB_ID);
   const [relation, setRelation] = useState<"DIRECT" | "RESELLER">("DIRECT");
   const [verifying, setVerifying] = useState(false);
-  const [verifyResult, setVerifyResult] = useState<
-    null | { ok: boolean; message: string; foundLine?: string; checkedAt: number }
-  >(null);
+  const [verifyResult, setVerifyResult] = useState<null | {
+    ok: boolean;
+    message: string;
+    foundLine?: string;
+    checkedAt: number;
+  }>(null);
   const [editorCopied, setEditorCopied] = useState(false);
 
   useEffect(() => {
@@ -239,7 +242,11 @@ function AdsenseReviewPage() {
     const elapsed = daysBetween(since, now);
     const lastNudge = Number(localStorage.getItem(LS_LAST_NUDGE) ?? 0);
     const dueAgain = now - lastNudge > 1000 * 60 * 60 * 24; // once/day max
-    if ((status === "getting_ready" || status === "requires_review") && elapsed >= reminderDays && dueAgain) {
+    if (
+      (status === "getting_ready" || status === "requires_review") &&
+      elapsed >= reminderDays &&
+      dueAgain
+    ) {
       setNudge(
         `Your AdSense status has been “${STATUS_META[status].label}” for ${elapsed} day(s). Time to check AdSense.`,
       );
@@ -281,7 +288,6 @@ function AdsenseReviewPage() {
     const rq = Number(localStorage.getItem(LS_REVIEW_REQUESTED_AT) ?? 0);
     setReviewRequestedAt(rq > 0 ? rq : null);
   }, []);
-
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -338,7 +344,10 @@ function AdsenseReviewPage() {
   const runHtmlProbes = useCallback(async () => {
     setHtmlProbing(true);
     const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const urls = [`${origin}/`, `${origin}${innerPath.startsWith("/") ? innerPath : `/${innerPath}`}`];
+    const urls = [
+      `${origin}/`,
+      `${origin}${innerPath.startsWith("/") ? innerPath : `/${innerPath}`}`,
+    ];
     const results = await Promise.all(urls.map((u) => probeHtmlForMeta(u, pubId)));
     setHtmlProbes(results);
     setHtmlProbing(false);
@@ -357,7 +366,6 @@ function AdsenseReviewPage() {
     if (typeof window !== "undefined") localStorage.setItem(LS_REMINDER_DAYS, String(n));
   }, []);
 
-
   const runProbes = useCallback(async () => {
     setProbing(true);
     const origin = typeof window !== "undefined" ? window.location.origin : "";
@@ -373,7 +381,10 @@ function AdsenseReviewPage() {
       const origin = typeof window !== "undefined" ? window.location.origin : "";
       const res = await fetch(`${origin}/ads.txt`, { cache: "no-store" });
       const text = await res.text();
-      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
       const needle = `${pubId}, ${relation}`.toLowerCase();
       const found = lines.find(
         (l) => l.toLowerCase().includes("google.com") && l.toLowerCase().includes(needle),
@@ -387,7 +398,8 @@ function AdsenseReviewPage() {
         checkedAt: Date.now(),
       };
       setVerifyResult(result);
-      if (typeof window !== "undefined") localStorage.setItem(LS_LAST_VERIFY, JSON.stringify(result));
+      if (typeof window !== "undefined")
+        localStorage.setItem(LS_LAST_VERIFY, JSON.stringify(result));
     } catch (err) {
       const result = {
         ok: false,
@@ -578,7 +590,9 @@ function AdsenseReviewPage() {
             onChange={(e) => updateReminderDays(Math.max(1, Number(e.target.value) || 1))}
             className="w-32 rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm"
           />
-          <p className="text-xs text-zinc-500">Currently {reminderDays} day(s). Reminders fire at most once per day.</p>
+          <p className="text-xs text-zinc-500">
+            Currently {reminderDays} day(s). Reminders fire at most once per day.
+          </p>
         </section>
 
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
@@ -594,15 +608,23 @@ function AdsenseReviewPage() {
             </button>
           </div>
           <p className="text-xs text-zinc-500">
-            Verifies HTTP status and a preview of <code>/ads.txt</code>, <code>/robots.txt</code>, and{" "}
-            <code>/sitemap.xml</code> from this origin.
+            Verifies HTTP status and a preview of <code>/ads.txt</code>, <code>/robots.txt</code>,
+            and <code>/sitemap.xml</code> from this origin.
           </p>
           <ul className="space-y-2">
             {probes.length === 0 && <li className="text-xs text-zinc-500">No checks run yet.</li>}
             {probes.map((p) => (
-              <li key={p.url} className="rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs space-y-1">
+              <li
+                key={p.url}
+                className="rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs space-y-1"
+              >
                 <div className="flex items-center justify-between gap-2">
-                  <a href={p.url} target="_blank" rel="noopener noreferrer" className="font-mono truncate hover:underline">
+                  <a
+                    href={p.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono truncate hover:underline"
+                  >
                     {p.url}
                   </a>
                   <span
@@ -638,7 +660,11 @@ function AdsenseReviewPage() {
             </button>
           </div>
           <p className="text-xs text-zinc-500">
-            Fetches <code>/ads.txt</code> and confirms <code>{pubId} {relation}</code> is present.
+            Fetches <code>/ads.txt</code> and confirms{" "}
+            <code>
+              {pubId} {relation}
+            </code>{" "}
+            is present.
           </p>
           {verifyResult && (
             <div
@@ -717,8 +743,8 @@ function AdsenseReviewPage() {
             </button>
           </div>
           <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-            Changes to <code>public/ads.txt</code> only go live after a republish — runtime can't write
-            to the repo. Update the file in your project, then publish.
+            Changes to <code>public/ads.txt</code> only go live after a republish — runtime can't
+            write to the repo. Update the file in your project, then publish.
           </div>
         </section>
 
@@ -804,11 +830,7 @@ function AdsenseReviewPage() {
                   </span>
                 </div>
                 {p.error && <div className="text-rose-400">{p.error}</div>}
-                <div
-                  className={`font-medium ${
-                    p.found ? "text-emerald-300" : "text-rose-300"
-                  }`}
-                >
+                <div className={`font-medium ${p.found ? "text-emerald-300" : "text-rose-300"}`}>
                   {p.found
                     ? `✓ Meta tag present (${p.matchedContent})`
                     : p.matchedContent
@@ -828,7 +850,8 @@ function AdsenseReviewPage() {
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
           <h2 className="text-lg font-medium">Re-submit reminder</h2>
           <p className="text-xs text-zinc-500">
-            Nudge me to re-submit AdSense verification after I change the publisher ID for this many days.
+            Nudge me to re-submit AdSense verification after I change the publisher ID for this many
+            days.
           </p>
           <div className="flex items-center gap-3 flex-wrap">
             <input
@@ -856,7 +879,6 @@ function AdsenseReviewPage() {
           </p>
         </section>
 
-
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
           <h2 className="text-lg font-medium">Republish checklist</h2>
           <p className="text-xs text-zinc-500">
@@ -864,16 +886,31 @@ function AdsenseReviewPage() {
             <code>ads.txt</code> only update after this step.
           </p>
           <ol className="space-y-2 text-sm text-zinc-300 list-decimal pl-5">
-            <li>Confirm <code>public/ads.txt</code> matches the editor output above.</li>
-            <li>Open the Lovable editor and click <strong>Publish</strong> (top-right).</li>
+            <li>
+              Confirm <code>public/ads.txt</code> matches the editor output above.
+            </li>
+            <li>
+              Open the Lovable editor and click <strong>Publish</strong> (top-right).
+            </li>
             <li>Wait ~30–60 seconds for the build to deploy to your live domain.</li>
-            <li>Run <strong>Verify now</strong> above to confirm the line is reachable.</li>
-            <li>In AdSense, click <strong>Request review</strong> once verification passes.</li>
+            <li>
+              Run <strong>Verify now</strong> above to confirm the line is reachable.
+            </li>
+            <li>
+              In AdSense, click <strong>Request review</strong> once verification passes.
+            </li>
           </ol>
           <div className="rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs text-zinc-400 space-y-1">
-            <div><strong className="text-zinc-200">Deploy:</strong> ~30–60s after Publish.</div>
-            <div><strong className="text-zinc-200">AdSense recrawl:</strong> typically 24–48 hours, sometimes up to 2 weeks.</div>
-            <div><strong className="text-zinc-200">Full review:</strong> 2–4 weeks for new sites.</div>
+            <div>
+              <strong className="text-zinc-200">Deploy:</strong> ~30–60s after Publish.
+            </div>
+            <div>
+              <strong className="text-zinc-200">AdSense recrawl:</strong> typically 24–48 hours,
+              sometimes up to 2 weeks.
+            </div>
+            <div>
+              <strong className="text-zinc-200">Full review:</strong> 2–4 weeks for new sites.
+            </div>
           </div>
         </section>
 
@@ -902,7 +939,9 @@ function AdsenseReviewPage() {
             className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-xs font-mono"
           />
           <ul className="space-y-2">
-            {routeResults.length === 0 && <li className="text-xs text-zinc-500">No scan run yet.</li>}
+            {routeResults.length === 0 && (
+              <li className="text-xs text-zinc-500">No scan run yet.</li>
+            )}
             {routeResults.map((r) => {
               const both = r.hasMeta && r.hasScript;
               return (
@@ -911,7 +950,12 @@ function AdsenseReviewPage() {
                   className="rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="font-mono truncate hover:underline">
+                    <a
+                      href={r.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono truncate hover:underline"
+                    >
                       {r.url}
                     </a>
                     <span
@@ -956,7 +1000,9 @@ function AdsenseReviewPage() {
             reachable but blocks browser fetches, so retry with the route scanner from each host.
           </p>
           <ul className="space-y-2">
-            {hostResults.length === 0 && <li className="text-xs text-zinc-500">No host check run yet.</li>}
+            {hostResults.length === 0 && (
+              <li className="text-xs text-zinc-500">No host check run yet.</li>
+            )}
             {hostResults.map((r) => {
               const both = r.hasMeta && r.hasScript;
               return (
@@ -1006,7 +1052,7 @@ function AdsenseReviewPage() {
             AdSense if asked.
           </p>
           <pre className="rounded-md border border-zinc-800 bg-zinc-950/70 p-3 text-xs font-mono text-zinc-200 whitespace-pre-wrap break-words">
-{adsenseSnippet}
+            {adsenseSnippet}
           </pre>
         </section>
 
@@ -1042,16 +1088,20 @@ function AdsenseReviewPage() {
               </div>
               <ul className="space-y-1 text-zinc-400">
                 <li className={reviewDaysElapsed >= 1 ? "text-emerald-300" : ""}>
-                  Crawler recheck window: 24–48 hours {reviewDaysElapsed >= 2 ? "✓ passed" : "(in progress)"}
+                  Crawler recheck window: 24–48 hours{" "}
+                  {reviewDaysElapsed >= 2 ? "✓ passed" : "(in progress)"}
                 </li>
                 <li className={reviewDaysElapsed >= 7 ? "text-emerald-300" : ""}>
-                  Typical decision window: 7 days {reviewDaysElapsed >= 7 ? "✓ passed" : "(in progress)"}
+                  Typical decision window: 7 days{" "}
+                  {reviewDaysElapsed >= 7 ? "✓ passed" : "(in progress)"}
                 </li>
                 <li className={reviewDaysElapsed >= 14 ? "text-amber-300" : ""}>
-                  Slow review window: up to 14 days {reviewDaysElapsed >= 14 ? "⚠ exceeded — re-check Policy center" : ""}
+                  Slow review window: up to 14 days{" "}
+                  {reviewDaysElapsed >= 14 ? "⚠ exceeded — re-check Policy center" : ""}
                 </li>
                 <li className={reviewDaysElapsed >= 28 ? "text-rose-300" : ""}>
-                  Maximum stated window: 2–4 weeks {reviewDaysElapsed >= 28 ? "✗ exceeded — request review again" : ""}
+                  Maximum stated window: 2–4 weeks{" "}
+                  {reviewDaysElapsed >= 28 ? "✗ exceeded — request review again" : ""}
                 </li>
               </ul>
             </div>
@@ -1060,8 +1110,6 @@ function AdsenseReviewPage() {
           )}
         </section>
       </div>
-
-
     </main>
   );
 }

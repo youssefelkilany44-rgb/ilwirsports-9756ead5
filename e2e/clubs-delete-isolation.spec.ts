@@ -1,7 +1,8 @@
 import { expect, request, test, type APIRequestContext } from "@playwright/test";
 
 const BACKEND_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
-const PUBLIC_KEY = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const PUBLIC_KEY =
+  process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 type TestUser = { id: string; email: string; password: string };
@@ -66,17 +67,27 @@ test.describe("clubs delete isolation", () => {
       });
 
       const forbidden = await userApiA.delete(`/rest/v1/clubs?id=eq.${bOne.id}`);
-      expect(forbidden.status(), `owner A must not delete owner B club: ${await forbidden.text()}`).toBeGreaterThanOrEqual(400);
+      expect(
+        forbidden.status(),
+        `owner A must not delete owner B club: ${await forbidden.text()}`,
+      ).toBeGreaterThanOrEqual(400);
 
-      const ownDelete = await userApiA.delete(`/rest/v1/clubs?id=eq.${aOne.id}&owner_id=eq.${userA.id}`);
-      expect(ownDelete.status(), `owner A own delete failed: ${await ownDelete.text()}`).toBeLessThan(300);
+      const ownDelete = await userApiA.delete(
+        `/rest/v1/clubs?id=eq.${aOne.id}&owner_id=eq.${userA.id}`,
+      );
+      expect(
+        ownDelete.status(),
+        `owner A own delete failed: ${await ownDelete.text()}`,
+      ).toBeLessThan(300);
 
       const check = await adminApi.get(
         `/rest/v1/clubs?id=in.(${[aOne.id, aTwo.id, bOne.id, bTwo.id].join(",")})&select=id,owner_id,name`,
       );
       expect(check.ok(), `club check failed: ${await check.text()}`).toBeTruthy();
       const remaining = await check.json();
-      expect(remaining.map((c: { id: string }) => c.id).sort()).toEqual([aTwo.id, bOne.id, bTwo.id].sort());
+      expect(remaining.map((c: { id: string }) => c.id).sort()).toEqual(
+        [aTwo.id, bOne.id, bTwo.id].sort(),
+      );
     } finally {
       if (createdClubIds.length) {
         await adminApi.delete(`/rest/v1/clubs?id=in.(${createdClubIds.join(",")})`);

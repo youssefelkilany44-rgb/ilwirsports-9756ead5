@@ -21,9 +21,7 @@ let matrixFingerprint = "unknown";
 try {
   const m = JSON.parse(readFileSync("tests/security/role-matrix.json", "utf8"));
   matrixVersion = m.version ?? matrixVersion;
-  matrixFingerprint = execSync("sha256sum tests/security/role-matrix.json")
-    .toString()
-    .slice(0, 12);
+  matrixFingerprint = execSync("sha256sum tests/security/role-matrix.json").toString().slice(0, 12);
 } catch {}
 
 let existing = "";

@@ -47,8 +47,14 @@ const REWARDS = [
 ];
 
 function levelFromXp(xp: number) {
-  let level = 1, need = 200, acc = 0;
-  while (acc + need <= xp) { acc += need; level += 1; need = Math.round(need * 1.25); }
+  let level = 1,
+    need = 200,
+    acc = 0;
+  while (acc + need <= xp) {
+    acc += need;
+    level += 1;
+    need = Math.round(need * 1.25);
+  }
   return { level, xpIntoLevel: xp - acc, xpForNext: need };
 }
 function tierFromLevel(level: number) {
@@ -60,10 +66,14 @@ function tierFromLevel(level: number) {
 }
 
 const SURFACE_BRIEF: Record<Surface, string> = {
-  profile: "User is viewing their Identity / Profile. Anchor on who they are becoming, tier momentum, and the next level unlock.",
-  store: "User is in the ILWIR Store. Anchor on how their XP unlocks discounts and exclusive jersey drops — connect tier → reward code → wardrobe.",
-  rewards: "User is on the Rewards screen. Anchor on the next discount tier and the gap to unlock it. Make the XP-to-reward bridge feel earned.",
-  sessions: "User is browsing sessions. Anchor on the brotherhood, attendance streak, and squad sharpness.",
+  profile:
+    "User is viewing their Identity / Profile. Anchor on who they are becoming, tier momentum, and the next level unlock.",
+  store:
+    "User is in the ILWIR Store. Anchor on how their XP unlocks discounts and exclusive jersey drops — connect tier → reward code → wardrobe.",
+  rewards:
+    "User is on the Rewards screen. Anchor on the next discount tier and the gap to unlock it. Make the XP-to-reward bridge feel earned.",
+  sessions:
+    "User is browsing sessions. Anchor on the brotherhood, attendance streak, and squad sharpness.",
   home: "User is on Home. Anchor on the day's pulse — prayer + pitch + brotherhood as one ecosystem.",
   clubs: "User is in Clubs. Anchor on loyalty, badge, brotherhood forming around them.",
   deen: "User is in Deen. Anchor on quiet discipline — Iman compounds like XP.",
@@ -75,9 +85,15 @@ const SURFACE_BRIEF: Record<Surface, string> = {
 // emojis, hashtags, and anything off-brand. Returns null if line is safe,
 // otherwise a short reason string.
 const DISALLOWED_PATTERNS: { rx: RegExp; reason: string }[] = [
-  { rx: /\b(f[\W_]*u[\W_]*c[\W_]*k|sh[\W_]*i[\W_]*t|b[\W_]*i[\W_]*t[\W_]*c[\W_]*h|a[\W_]*s[\W_]*s(hole)?|d[\W_]*a[\W_]*m[\W_]*n|c[\W_]*r[\W_]*a[\W_]*p)\b/i, reason: "profanity" },
+  {
+    rx: /\b(f[\W_]*u[\W_]*c[\W_]*k|sh[\W_]*i[\W_]*t|b[\W_]*i[\W_]*t[\W_]*c[\W_]*h|a[\W_]*s[\W_]*s(hole)?|d[\W_]*a[\W_]*m[\W_]*n|c[\W_]*r[\W_]*a[\W_]*p)\b/i,
+    reason: "profanity",
+  },
   { rx: /\b(kill|die|hate|stupid|loser|trash|worthless|suck[s]?)\b/i, reason: "negative_tone" },
-  { rx: /\b(grind(ing)?|hustle|no\s*pain|beast\s*mode|crush\s*it|let'?s\s*go)\b/i, reason: "cliche" },
+  {
+    rx: /\b(grind(ing)?|hustle|no\s*pain|beast\s*mode|crush\s*it|let'?s\s*go)\b/i,
+    reason: "cliche",
+  },
   { rx: /(#[\w]+|@[\w]+)/, reason: "hashtag_or_mention" },
   { rx: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u, reason: "emoji" },
   { rx: /\b(http|www\.)/i, reason: "url" },
@@ -89,11 +105,7 @@ function safetyCheck(line: string): string | null {
   return null;
 }
 
-async function logMotivationEvent(
-  supabase: any,
-  userId: string,
-  props: Record<string, unknown>,
-) {
+async function logMotivationEvent(supabase: any, userId: string, props: Record<string, unknown>) {
   try {
     await supabase.from("analytics_events").insert({
       name: "personal_motivation",
@@ -107,9 +119,12 @@ async function logMotivationEvent(
 
 function fallbackLine(surface: Surface, level: number, tier: string): string {
   const next = REWARDS.find((r) => r.level > level);
-  if (surface === "store" && next) return `${next.percent}% off waits ${next.level - level} levels away — keep earning.`;
-  if (surface === "rewards" && next) return `Lv ${next.level} unlocks ${next.percent}% off ${next.label}. Close the gap.`;
-  if (surface === "profile") return `${tier} tier · Lv ${level}. The next chapter is yours to write.`;
+  if (surface === "store" && next)
+    return `${next.percent}% off waits ${next.level - level} levels away — keep earning.`;
+  if (surface === "rewards" && next)
+    return `Lv ${next.level} unlocks ${next.percent}% off ${next.label}. Close the gap.`;
+  if (surface === "profile")
+    return `${tier} tier · Lv ${level}. The next chapter is yours to write.`;
   return `Stay ready, ${tier}. The ecosystem is leveling up around you.`;
 }
 
@@ -177,7 +192,6 @@ function recordIssueSnapshot(reason: string, detail: Record<string, unknown>) {
     });
 }
 
-
 function requestMeta() {
   let request: Request | undefined;
   try {
@@ -187,9 +201,7 @@ function requestMeta() {
   }
   const url = request?.url ? new URL(request.url) : null;
   const requestId =
-    request?.headers?.get("x-request-id") ??
-    request?.headers?.get("cf-ray") ??
-    crypto.randomUUID();
+    request?.headers?.get("x-request-id") ?? request?.headers?.get("cf-ray") ?? crypto.randomUUID();
 
   const authHeader = request?.headers?.get("authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
@@ -217,12 +229,11 @@ function structuredLog(
   console[level](`[personal-motivation] ${event}`, JSON.stringify(payload));
 }
 
-async function recordMotivationRuntimeIssue(
-  reason: string,
-  detail: Record<string, unknown>,
-) {
+async function recordMotivationRuntimeIssue(reason: string, detail: Record<string, unknown>) {
   const now = Date.now();
-  motivationRuntimeIssues = motivationRuntimeIssues.filter((t) => now - t < MOTIVATION_ALERT_WINDOW_MS);
+  motivationRuntimeIssues = motivationRuntimeIssues.filter(
+    (t) => now - t < MOTIVATION_ALERT_WINDOW_MS,
+  );
   motivationRuntimeIssues.push(now);
 
   recordIssueSnapshot(reason, detail);
@@ -279,9 +290,7 @@ function safeFallback(surface: Surface, code: MotivationFallbackCode, message: s
 }
 
 export const getPersonalMotivation = createServerFn({ method: "POST" })
-  .inputValidator((d: { surface: unknown }) =>
-    z.object({ surface: z.enum(SURFACES) }).parse(d),
-  )
+  .inputValidator((d: { surface: unknown }) => z.object({ surface: z.enum(SURFACES) }).parse(d))
   .handler(async ({ data }) => {
     const surface = data.surface as Surface;
     const { request, meta } = requestMeta();
@@ -294,14 +303,22 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
 
       if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
         await recordMotivationRuntimeIssue("server_config_missing", baseMeta);
-        return safeFallback(surface, "SERVER_CONFIG_MISSING", "Personal motivation is temporarily unavailable.");
+        return safeFallback(
+          surface,
+          "SERVER_CONFIG_MISSING",
+          "Personal motivation is temporarily unavailable.",
+        );
       }
 
       const authHeader = request?.headers?.get("authorization") ?? "";
       const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
       if (!token) {
         await recordMotivationRuntimeIssue("auth_context_missing", baseMeta);
-        return safeFallback(surface, "AUTH_CONTEXT_MISSING", "Sign in to unlock your personalized line.");
+        return safeFallback(
+          surface,
+          "AUTH_CONTEXT_MISSING",
+          "Sign in to unlock your personalized line.",
+        );
       }
 
       const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -320,65 +337,103 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
       }
       activeUserId = userId;
 
-    // Pull user context in parallel. All queries are tolerant — missing
-    // tables/rows just collapse to neutral defaults.
-    const [xpRes, partsRes, profileRes, achRes, rewardsHistRes] = await Promise.all([
-      supabase.from("xp_events").select("amount,reason,created_at")
-        .eq("user_id", userId).order("created_at", { ascending: false }).limit(60),
-      supabase.from("session_participants").select("status, session:session_id(sports(name))")
-        .eq("user_id", userId).limit(80),
-      supabase.from("profiles_private").select("location").eq("id", userId).maybeSingle(),
-      supabase.from("user_achievements").select("code,unlocked_at")
-        .eq("user_id", userId).order("unlocked_at", { ascending: false }).limit(5),
-      supabase.from("reward_unlocks").select("reward_code,level,percent,label")
-        .eq("user_id", userId).order("level", { ascending: false }),
-    ]);
+      // Pull user context in parallel. All queries are tolerant — missing
+      // tables/rows just collapse to neutral defaults.
+      const [xpRes, partsRes, profileRes, achRes, rewardsHistRes] = await Promise.all([
+        supabase
+          .from("xp_events")
+          .select("amount,reason,created_at")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(60),
+        supabase
+          .from("session_participants")
+          .select("status, session:session_id(sports(name))")
+          .eq("user_id", userId)
+          .limit(80),
+        supabase.from("profiles_private").select("location").eq("id", userId).maybeSingle(),
+        supabase
+          .from("user_achievements")
+          .select("code,unlocked_at")
+          .eq("user_id", userId)
+          .order("unlocked_at", { ascending: false })
+          .limit(5),
+        supabase
+          .from("reward_unlocks")
+          .select("reward_code,level,percent,label")
+          .eq("user_id", userId)
+          .order("level", { ascending: false }),
+      ]);
 
-    const xpRows: any[] = xpRes.data ?? [];
-    const xp = xpRows.reduce((a, r) => a + (r.amount ?? 0), 0);
-    const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
-    const tier = tierFromLevel(level);
-    const next = REWARDS.find((r) => r.level > level);
+      const xpRows: any[] = xpRes.data ?? [];
+      const xp = xpRows.reduce((a, r) => a + (r.amount ?? 0), 0);
+      const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
+      const tier = tierFromLevel(level);
+      const next = REWARDS.find((r) => r.level > level);
 
-    // Sport tally + streak signal (distinct days in last 14d).
-    const tally = new Map<string, number>();
-    let attended = 0, hosted = 0;
-    for (const r of (partsRes.data ?? []) as any[]) {
-      const n = r?.session?.sports?.name;
-      if (n) tally.set(n, (tally.get(n) ?? 0) + 1);
-      if (r.status === "attended") attended++;
-    }
-    const recentDays = new Set<string>();
-    const cutoff = Date.now() - 14 * 86400_000;
-    for (const e of xpRows) {
-      if (e.reason === "session_hosted") hosted++;
-      const t = new Date(e.created_at).getTime();
-      if (t >= cutoff) recentDays.add(new Date(e.created_at).toISOString().slice(0, 10));
-    }
-    const topSports = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n);
-    const unlockedRewards = (rewardsHistRes.data ?? []).map((r: any) => `${r.percent}% (${r.reward_code})`);
-    const recentAchievements = (achRes.data ?? []).map((a: any) => a.code);
+      // Sport tally + streak signal (distinct days in last 14d).
+      const tally = new Map<string, number>();
+      let attended = 0,
+        hosted = 0;
+      for (const r of (partsRes.data ?? []) as any[]) {
+        const n = r?.session?.sports?.name;
+        if (n) tally.set(n, (tally.get(n) ?? 0) + 1);
+        if (r.status === "attended") attended++;
+      }
+      const recentDays = new Set<string>();
+      const cutoff = Date.now() - 14 * 86400_000;
+      for (const e of xpRows) {
+        if (e.reason === "session_hosted") hosted++;
+        const t = new Date(e.created_at).getTime();
+        if (t >= cutoff) recentDays.add(new Date(e.created_at).toISOString().slice(0, 10));
+      }
+      const topSports = [...tally.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([n]) => n);
+      const unlockedRewards = (rewardsHistRes.data ?? []).map(
+        (r: any) => `${r.percent}% (${r.reward_code})`,
+      );
+      const recentAchievements = (achRes.data ?? []).map((a: any) => a.code);
 
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) {
-      await logMotivationEvent(supabase, userId, {
-        surface, source: "fallback", reason: "no_api_key", level, tier, xp,
-      });
-      return { message: fallbackLine(surface, level, tier), source: "fallback" as const, level, tier, xp, next };
-    }
+      const apiKey = process.env.LOVABLE_API_KEY;
+      if (!apiKey) {
+        await logMotivationEvent(supabase, userId, {
+          surface,
+          source: "fallback",
+          reason: "no_api_key",
+          level,
+          tier,
+          xp,
+        });
+        return {
+          message: fallbackLine(surface, level, tier),
+          source: "fallback" as const,
+          level,
+          tier,
+          xp,
+          next,
+        };
+      }
 
-    const ctxLines = [
-      `Tier: ${tier} (Lv ${level}, ${xp} XP, ${xpIntoLevel}/${xpForNext} into next)`,
-      next ? `Next reward: Lv ${next.level} → ${next.percent}% off "${next.label}"` : "All discount tiers unlocked.",
-      topSports.length ? `Top sports: ${topSports.join(", ")}` : "Sport identity still forming.",
-      `Sessions attended: ${attended} · hosted: ${hosted}`,
-      `Active days (14d): ${recentDays.size}`,
-      unlockedRewards.length ? `Unlocked discount codes: ${unlockedRewards.join(", ")}` : "No discount codes unlocked yet.",
-      recentAchievements.length ? `Recent achievements: ${recentAchievements.join(", ")}` : "",
-      profileRes.data?.location ? `Region: ${profileRes.data.location}` : "",
-    ].filter(Boolean).join("\n");
+      const ctxLines = [
+        `Tier: ${tier} (Lv ${level}, ${xp} XP, ${xpIntoLevel}/${xpForNext} into next)`,
+        next
+          ? `Next reward: Lv ${next.level} → ${next.percent}% off "${next.label}"`
+          : "All discount tiers unlocked.",
+        topSports.length ? `Top sports: ${topSports.join(", ")}` : "Sport identity still forming.",
+        `Sessions attended: ${attended} · hosted: ${hosted}`,
+        `Active days (14d): ${recentDays.size}`,
+        unlockedRewards.length
+          ? `Unlocked discount codes: ${unlockedRewards.join(", ")}`
+          : "No discount codes unlocked yet.",
+        recentAchievements.length ? `Recent achievements: ${recentAchievements.join(", ")}` : "",
+        profileRes.data?.location ? `Region: ${profileRes.data.location}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
 
-    const prompt = `${SURFACE_BRIEF[surface]}
+      const prompt = `${SURFACE_BRIEF[surface]}
 
 User context:
 ${ctxLines}
@@ -389,53 +444,83 @@ Rules: no emojis, no quotes, no hashtags, no clichés ("keep grinding"), no excl
 Reference at least ONE concrete user-context detail (their tier, next reward, top sport, streak, or unlocked code) so the line feels personal.
 End with a period.`;
 
-    const startedAt = Date.now();
-    let httpStatus: number | null = null;
-    let errorReason: string | null = null;
-    try {
-      const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "google/gemini-3-flash-preview",
-          messages: [
-            { role: "system", content: "You are the ILWIR Sports motivational engine. Output one short cinematic line, plain text only. No emojis, no hashtags, no profanity, no clichés." },
-            { role: "user", content: prompt },
-          ],
-        }),
-      });
-      httpStatus = r.status;
-      if (!r.ok) {
-        errorReason = `http_${r.status}`;
-      } else {
-        const j: any = await r.json();
-        const raw: string = j?.choices?.[0]?.message?.content ?? "";
-        const cleaned = raw.replace(/["“”`]/g, "").replace(/^\s*[-•*]\s*/, "").trim().split("\n")[0]?.slice(0, 200) || "";
-        if (!cleaned) {
-          errorReason = "empty_completion";
+      const startedAt = Date.now();
+      let httpStatus: number | null = null;
+      let errorReason: string | null = null;
+      try {
+        const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "google/gemini-3-flash-preview",
+            messages: [
+              {
+                role: "system",
+                content:
+                  "You are the ILWIR Sports motivational engine. Output one short cinematic line, plain text only. No emojis, no hashtags, no profanity, no clichés.",
+              },
+              { role: "user", content: prompt },
+            ],
+          }),
+        });
+        httpStatus = r.status;
+        if (!r.ok) {
+          errorReason = `http_${r.status}`;
         } else {
-          const unsafe = safetyCheck(cleaned);
-          if (unsafe) {
-            errorReason = `unsafe_${unsafe}`;
+          const j: any = await r.json();
+          const raw: string = j?.choices?.[0]?.message?.content ?? "";
+          const cleaned =
+            raw
+              .replace(/["“”`]/g, "")
+              .replace(/^\s*[-•*]\s*/, "")
+              .trim()
+              .split("\n")[0]
+              ?.slice(0, 200) || "";
+          if (!cleaned) {
+            errorReason = "empty_completion";
           } else {
-            const latencyMs = Date.now() - startedAt;
-            await logMotivationEvent(supabase, userId, {
-              surface, source: "ai", level, tier, xp, latency_ms: latencyMs, http_status: httpStatus,
-            });
-            return { message: cleaned, source: "ai" as const, level, tier, xp, next };
+            const unsafe = safetyCheck(cleaned);
+            if (unsafe) {
+              errorReason = `unsafe_${unsafe}`;
+            } else {
+              const latencyMs = Date.now() - startedAt;
+              await logMotivationEvent(supabase, userId, {
+                surface,
+                source: "ai",
+                level,
+                tier,
+                xp,
+                latency_ms: latencyMs,
+                http_status: httpStatus,
+              });
+              return { message: cleaned, source: "ai" as const, level, tier, xp, next };
+            }
           }
         }
+      } catch (e: any) {
+        errorReason = `exception_${(e?.name ?? "Error").toString().slice(0, 40)}`;
       }
-    } catch (e: any) {
-      errorReason = `exception_${(e?.name ?? "Error").toString().slice(0, 40)}`;
-    }
 
-    const latencyMs = Date.now() - startedAt;
-    await logMotivationEvent(supabase, userId, {
-      surface, source: "fallback", reason: errorReason ?? "unknown",
-      level, tier, xp, latency_ms: latencyMs, http_status: httpStatus,
-    });
-    return { message: fallbackLine(surface, level, tier), source: "fallback" as const, fallback: true as const, level, tier, xp, next };
+      const latencyMs = Date.now() - startedAt;
+      await logMotivationEvent(supabase, userId, {
+        surface,
+        source: "fallback",
+        reason: errorReason ?? "unknown",
+        level,
+        tier,
+        xp,
+        latency_ms: latencyMs,
+        http_status: httpStatus,
+      });
+      return {
+        message: fallbackLine(surface, level, tier),
+        source: "fallback" as const,
+        fallback: true as const,
+        level,
+        tier,
+        xp,
+        next,
+      };
     } catch (error) {
       await recordMotivationRuntimeIssue("service_failed", {
         ...baseMeta,
@@ -470,11 +555,16 @@ export const getRecentPersonalMotivationIssues = createServerFn({ method: "POST"
     // the query fails for any reason.
     const { data: rows, error: readErr } = await supabaseAdmin
       .from("personal_motivation_errors")
-      .select("at, reason, request_id, session_id, user_id, path, method, user_agent, surface, message")
+      .select(
+        "at, reason, request_id, session_id, user_id, path, method, user_agent, surface, message",
+      )
       .order("at", { ascending: false })
       .limit(limit);
     if (readErr) {
-      return { issues: motivationIssueBuffer.slice(0, limit), bufferMax: MOTIVATION_ISSUE_BUFFER_MAX };
+      return {
+        issues: motivationIssueBuffer.slice(0, limit),
+        bufferMax: MOTIVATION_ISSUE_BUFFER_MAX,
+      };
     }
     const issues: MotivationIssueRecord[] = (rows ?? []).map((r: any) => ({
       at: r.at,

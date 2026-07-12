@@ -42,8 +42,7 @@ export const styles = {
     border: "1px solid rgba(16,185,129,0.18)",
     borderRadius: "20px",
     padding: "32px 28px",
-    boxShadow:
-      "0 0 0 1px rgba(16,185,129,0.04), 0 30px 80px -40px rgba(16,185,129,0.35)",
+    boxShadow: "0 0 0 1px rgba(16,185,129,0.04), 0 30px 80px -40px rgba(16,185,129,0.35)",
   } as const,
 
   brandRow: {
@@ -117,8 +116,7 @@ export const styles = {
   buttonPrimary: {
     display: "inline-block",
     backgroundColor: "#10b981",
-    backgroundImage:
-      "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+    backgroundImage: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
     color: "#02110b",
     fontWeight: 700,
     fontSize: "14px",
@@ -168,9 +166,7 @@ export const styles = {
 /** Salaam helper — uses the name when known. */
 export function greet(name?: string | null) {
   const trimmed = (name ?? "").trim();
-  return trimmed
-    ? `As-salāmu \u2018alaykum, ${trimmed}.`
-    : "As-salāmu \u2018alaykum.";
+  return trimmed ? `As-salāmu \u2018alaykum, ${trimmed}.` : "As-salāmu \u2018alaykum.";
 }
 
 /** Build a deep link into ilwirsports.app, never broken. */

@@ -18,10 +18,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { MoonStar } from "lucide-react";
-import {
-  getVenuePrayerContext,
-  type VenuePrayerContext,
-} from "@/lib/rsvp.functions";
+import { getVenuePrayerContext, type VenuePrayerContext } from "@/lib/rsvp.functions";
 
 type Props = {
   sessionId: string;
@@ -77,8 +74,7 @@ export function PrayerAwareCallout({ sessionId, isHost }: Props) {
 
   const hasPrayer = ctx.before_kickoff && ctx.label && ctx.time;
   const minsBefore =
-    typeof ctx.minutes_before_kickoff === "number" &&
-    ctx.minutes_before_kickoff >= 0
+    typeof ctx.minutes_before_kickoff === "number" && ctx.minutes_before_kickoff >= 0
       ? ctx.minutes_before_kickoff
       : null;
 
@@ -108,9 +104,7 @@ export function PrayerAwareCallout({ sessionId, isHost }: Props) {
             <span className="ml-1 text-mist"> · {formatIn(minsBefore)} before kickoff</span>
           </div>
           <p className="mt-0.5 text-mist">{primary}</p>
-          {eveningLine && (
-            <p className="mt-0.5 text-[11.5px] text-mist/85">{eveningLine}</p>
-          )}
+          {eveningLine && <p className="mt-0.5 text-[11.5px] text-mist/85">{eveningLine}</p>}
         </div>
       </div>
     </section>

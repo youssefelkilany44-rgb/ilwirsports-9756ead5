@@ -30,8 +30,18 @@ describe("venue_signals rollup scoring", () => {
   });
 
   it("trending weights recent activity higher than lifetime", () => {
-    const recent = score({ sessions_7d: 5, sessions_30d: 5, sessions_count: 5, favorites_count: 0 });
-    const stale = score({ sessions_7d: 0, sessions_30d: 0, sessions_count: 200, favorites_count: 0 });
+    const recent = score({
+      sessions_7d: 5,
+      sessions_30d: 5,
+      sessions_count: 5,
+      favorites_count: 0,
+    });
+    const stale = score({
+      sessions_7d: 0,
+      sessions_30d: 0,
+      sessions_count: 200,
+      favorites_count: 0,
+    });
     expect(recent.trending_score).toBeGreaterThan(stale.trending_score);
     expect(stale.popular_score).toBeGreaterThan(recent.popular_score);
   });
@@ -44,7 +54,12 @@ describe("venue_signals rollup scoring", () => {
 
   it("popular outranks a venue with only short-term spikes", () => {
     const spike = score({ sessions_7d: 3, sessions_30d: 3, sessions_count: 3, favorites_count: 0 });
-    const popular = score({ sessions_7d: 1, sessions_30d: 4, sessions_count: 50, favorites_count: 20 });
+    const popular = score({
+      sessions_7d: 1,
+      sessions_30d: 4,
+      sessions_count: 50,
+      favorites_count: 20,
+    });
     expect(popular.popular_score).toBeGreaterThan(spike.popular_score);
   });
 });
@@ -223,4 +238,3 @@ describe("preview rerank ordering", () => {
     expect(order).toEqual(["trending", "popular_no_sig"]);
   });
 });
-

@@ -36,15 +36,15 @@ export type ProductSeo = {
 /** Public SEO read for a live product — used by the route loader to emit
  *  fully-populated Product/Offer + FAQPage JSON-LD on initial SSR. No auth. */
 export const getProductSeo = createServerFn({ method: "GET" })
-  .inputValidator((d: { slug: string }) =>
-    z.object({ slug: z.string().min(1).max(120) }).parse(d),
-  )
+  .inputValidator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
   .handler(async ({ data }): Promise<ProductSeo> => {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: row } = await supabaseAdmin
         .from("products")
-        .select("id, slug, title, description, price_cents, compare_at_price_cents, currency, status, metadata, faq, video_url, video_poster_url, video_width, video_height, primary_media, product_images(url, position)")
+        .select(
+          "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, metadata, faq, video_url, video_poster_url, video_width, video_height, primary_media, product_images(url, position)",
+        )
         .eq("slug", data.slug)
         .eq("is_active", true)
         .maybeSingle();
@@ -56,7 +56,10 @@ export const getProductSeo = createServerFn({ method: "GET" })
       const faqRaw = (row as any).faq;
       const faq: Array<{ q: string; a: string }> = Array.isArray(faqRaw)
         ? faqRaw
-            .filter((r: any) => r && typeof r.q === "string" && typeof r.a === "string" && r.q.trim() && r.a.trim())
+            .filter(
+              (r: any) =>
+                r && typeof r.q === "string" && typeof r.a === "string" && r.q.trim() && r.a.trim(),
+            )
             .map((r: any) => ({ q: String(r.q), a: String(r.a) }))
         : [];
       const keywords: string[] = Array.isArray(meta.seo_keywords)
@@ -70,8 +73,8 @@ export const getProductSeo = createServerFn({ method: "GET" })
       // first product image, else null (route head substitutes /og-default.jpg).
       const shareImage =
         primaryMedia === "video"
-          ? videoPoster ?? imgs[0]?.url ?? null
-          : imgs[0]?.url ?? videoPoster ?? null;
+          ? (videoPoster ?? imgs[0]?.url ?? null)
+          : (imgs[0]?.url ?? videoPoster ?? null);
       // Reviews aggregate — REAL data only. Never fake a rating.
       const { data: reviewRows } = await supabaseAdmin
         .from("reviews")
@@ -83,7 +86,9 @@ export const getProductSeo = createServerFn({ method: "GET" })
       const rating_count = reviews.length;
       const rating_average =
         rating_count > 0
-          ? Math.round((reviews.reduce((a, r) => a + (Number(r.rating) || 0), 0) / rating_count) * 10) / 10
+          ? Math.round(
+              (reviews.reduce((a, r) => a + (Number(r.rating) || 0), 0) / rating_count) * 10,
+            ) / 10
           : null;
       const reviews_sample: ProductSeoReview[] = reviews.slice(0, 5).map((r) => ({
         rating: Number(r.rating) || 0,
@@ -119,57 +124,56 @@ export const getProductSeo = createServerFn({ method: "GET" })
     }
   });
 
-export const getLiveStorefrontContent = createServerFn({ method: "GET" })
-  .handler(async () => {
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+export const getLiveStorefrontContent = createServerFn({ method: "GET" }).handler(async () => {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-      // If a version is deployed, prefer its snapshot (frozen published content).
-      const { data: dep } = await supabaseAdmin
-        .from("store_deployment")
-        .select("active_version_id")
+    // If a version is deployed, prefer its snapshot (frozen published content).
+    const { data: dep } = await supabaseAdmin
+      .from("store_deployment")
+      .select("active_version_id")
+      .maybeSingle();
+
+    if (dep?.active_version_id) {
+      const { data: ver } = await supabaseAdmin
+        .from("store_versions")
+        .select("snapshot")
+        .eq("id", dep.active_version_id)
         .maybeSingle();
-
-      if (dep?.active_version_id) {
-        const { data: ver } = await supabaseAdmin
-          .from("store_versions")
-          .select("snapshot")
-          .eq("id", dep.active_version_id)
-          .maybeSingle();
-        const snap: any = ver?.snapshot ?? null;
-        if (snap) {
-          return {
-            sections: (snap.sections ?? []).filter(
-              (s: any) => (s.status ?? "published") === "published",
-            ),
-            collections: (snap.collections ?? []).filter(
-              (c: any) => (c.status ?? "published") === "published",
-            ),
-          };
-        }
+      const snap: any = ver?.snapshot ?? null;
+      if (snap) {
+        return {
+          sections: (snap.sections ?? []).filter(
+            (s: any) => (s.status ?? "published") === "published",
+          ),
+          collections: (snap.collections ?? []).filter(
+            (c: any) => (c.status ?? "published") === "published",
+          ),
+        };
       }
-
-      // Fallback: live published rows.
-      const [sections, collections] = await Promise.all([
-        supabaseAdmin
-          .from("store_homepage_sections")
-          .select("*")
-          .eq("status", "published")
-          .order("sort", { ascending: true }),
-        supabaseAdmin
-          .from("store_collections")
-          .select("*")
-          .eq("status", "published")
-          .order("sort", { ascending: true }),
-      ]);
-
-      return {
-        sections: sections.data ?? [],
-        collections: collections.data ?? [],
-      };
-    } catch (e: any) {
-      console.error("getLiveStorefrontContent:", e?.message ?? e);
-      // Fail silently — never blank the live store.
-      return { sections: [], collections: [] };
     }
-  });
+
+    // Fallback: live published rows.
+    const [sections, collections] = await Promise.all([
+      supabaseAdmin
+        .from("store_homepage_sections")
+        .select("*")
+        .eq("status", "published")
+        .order("sort", { ascending: true }),
+      supabaseAdmin
+        .from("store_collections")
+        .select("*")
+        .eq("status", "published")
+        .order("sort", { ascending: true }),
+    ]);
+
+    return {
+      sections: sections.data ?? [],
+      collections: collections.data ?? [],
+    };
+  } catch (e: any) {
+    console.error("getLiveStorefrontContent:", e?.message ?? e);
+    // Fail silently — never blank the live store.
+    return { sections: [], collections: [] };
+  }
+});

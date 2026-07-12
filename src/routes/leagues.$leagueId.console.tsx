@@ -7,28 +7,42 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Trophy, Crown, Check, Plus, Calendar, CalendarPlus, ExternalLink, AlertTriangle, Gavel } from "lucide-react";
+import {
+  Loader2,
+  Trophy,
+  Crown,
+  Check,
+  Plus,
+  Calendar,
+  CalendarPlus,
+  ExternalLink,
+  AlertTriangle,
+  Gavel,
+} from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  createSeason, listRegistrations, approveRegistration,
-  generateFixtures, enterResult, scheduleFixtureAsSession,
+  createSeason,
+  listRegistrations,
+  approveRegistration,
+  generateFixtures,
+  enterResult,
+  scheduleFixtureAsSession,
 } from "@/lib/leagues.functions";
 import { organizerResolveDispute } from "@/lib/flex-leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
 
-
 export const Route = createFileRoute("/leagues/$leagueId/console")({
   head: () => ({ meta: [{ title: "League Console — ILWIR" }] }),
   validateSearch: (s: Record<string, unknown>) => ({
-    tab: (s.tab === "disputes" || s.tab === "fixtures" || s.tab === "registrations") ? s.tab : undefined,
+    tab:
+      s.tab === "disputes" || s.tab === "fixtures" || s.tab === "registrations" ? s.tab : undefined,
   }),
   component: Console,
 });
-
 
 function Console() {
   const { leagueId } = Route.useParams();
@@ -41,7 +55,9 @@ function Console() {
     queryFn: async () => {
       const { data } = await supabase
         .from("leagues")
-        .select("id, name, sport, organizer_id, review_status, review_note, league_seasons(id, name, status, entry_fee_cents, max_teams)")
+        .select(
+          "id, name, sport, organizer_id, review_status, review_note, league_seasons(id, name, status, entry_fee_cents, max_teams)",
+        )
         .eq("id", leagueId)
         .single();
       return data;
@@ -50,8 +66,9 @@ function Console() {
 
   const search = Route.useSearch();
   const [seasonId, setSeasonId] = useState<string | null>(null);
-  const [tab, setTab] = useState<"registrations" | "fixtures" | "disputes" | "earnings">((search.tab as any) ?? "registrations");
-
+  const [tab, setTab] = useState<"registrations" | "fixtures" | "disputes" | "earnings">(
+    (search.tab as any) ?? "registrations",
+  );
 
   // New season inline form
   const [newName, setNewName] = useState("");
@@ -63,21 +80,29 @@ function Console() {
   if (!uid) {
     return (
       <div className="min-h-screen grid place-items-center p-6 text-center">
-        <Link to="/login" className="text-primary text-sm font-medium">Sign in</Link>
+        <Link to="/login" className="text-primary text-sm font-medium">
+          Sign in
+        </Link>
       </div>
     );
   }
   if (!league) {
-    return <div className="min-h-screen grid place-items-center"><Loader2 className="size-5 animate-spin" /></div>;
-  }
-  if (league.organizer_id !== uid) {
     return (
-      <div className="p-8 text-center text-muted-foreground">
-        Organizers only.
+      <div className="min-h-screen grid place-items-center">
+        <Loader2 className="size-5 animate-spin" />
       </div>
     );
   }
-  const seasons = (league.league_seasons ?? []) as Array<{ id: string; name: string; status: string; entry_fee_cents: number; max_teams: number }>;
+  if (league.organizer_id !== uid) {
+    return <div className="p-8 text-center text-muted-foreground">Organizers only.</div>;
+  }
+  const seasons = (league.league_seasons ?? []) as Array<{
+    id: string;
+    name: string;
+    status: string;
+    entry_fee_cents: number;
+    max_teams: number;
+  }>;
   const activeSeason = seasons.find((s) => s.id === seasonId) ?? seasons[0];
 
   async function addSeason() {
@@ -85,13 +110,24 @@ function Console() {
     setBusy(true);
     try {
       await createSeasonFn({
-        data: { league_id: leagueId, name: newName.trim(), entry_fee_cents: Math.round(newFee * 100), max_teams: newMax, status: "open" },
+        data: {
+          league_id: leagueId,
+          name: newName.trim(),
+          entry_fee_cents: Math.round(newFee * 100),
+          max_teams: newMax,
+          status: "open",
+        },
       });
-      setNewName(""); setNewFee(0); setNewMax(8);
+      setNewName("");
+      setNewFee(0);
+      setNewMax(8);
       qc.invalidateQueries({ queryKey: ["league-console", leagueId] });
       toast.success("Season created");
-    } catch (e) { toast.error((e as Error).message); }
-    finally { setBusy(false); }
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -99,7 +135,9 @@ function Console() {
       <div className="px-4 pt-6 flex items-center gap-3">
         <BackButton fallbackTo="/compete" />
         <div className="flex-1">
-          <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">Organizer console</p>
+          <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">
+            Organizer console
+          </p>
           <h1 className="text-xl font-semibold inline-flex items-center gap-2">
             <Trophy className="size-5 text-primary" /> {league.name}
           </h1>
@@ -118,33 +156,56 @@ function Console() {
 
       {/* Seasons */}
       <div className="px-4 mt-6">
-
         <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Seasons</div>
         <div className="flex flex-wrap gap-2">
           {seasons.map((s) => (
-            <button key={s.id} onClick={() => setSeasonId(s.id)}
-              className={`rounded-full px-3 py-1.5 text-xs border ${(activeSeason?.id === s.id) ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
+            <button
+              key={s.id}
+              onClick={() => setSeasonId(s.id)}
+              className={`rounded-full px-3 py-1.5 text-xs border ${activeSeason?.id === s.id ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
+            >
               {s.name}
             </button>
           ))}
         </div>
 
         <div className="mt-4 rounded-2xl border border-border bg-card/40 p-4 space-y-2">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground inline-flex items-center gap-1.5"><Plus className="size-3.5" /> New season</div>
+          <div className="text-xs uppercase tracking-wider text-muted-foreground inline-flex items-center gap-1.5">
+            <Plus className="size-3.5" /> New season
+          </div>
           <div className="grid grid-cols-3 gap-2">
-            <input className="col-span-3 rounded-xl bg-background border border-border px-3 py-2 text-sm"
-              placeholder="Name (e.g. Season 1)" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <input
+              className="col-span-3 rounded-xl bg-background border border-border px-3 py-2 text-sm"
+              placeholder="Name (e.g. Season 1)"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+            />
             <label className="text-xs text-muted-foreground col-span-1">
               Entry (RM)
-              <input type="number" min={0} className="mt-1 w-full rounded-xl bg-background border border-border px-3 py-2 text-sm"
-                value={newFee} onChange={(e) => setNewFee(Number(e.target.value))} />
+              <input
+                type="number"
+                min={0}
+                className="mt-1 w-full rounded-xl bg-background border border-border px-3 py-2 text-sm"
+                value={newFee}
+                onChange={(e) => setNewFee(Number(e.target.value))}
+              />
             </label>
             <label className="text-xs text-muted-foreground col-span-1">
               Max teams
-              <input type="number" min={2} max={64} className="mt-1 w-full rounded-xl bg-background border border-border px-3 py-2 text-sm"
-                value={newMax} onChange={(e) => setNewMax(Number(e.target.value))} />
+              <input
+                type="number"
+                min={2}
+                max={64}
+                className="mt-1 w-full rounded-xl bg-background border border-border px-3 py-2 text-sm"
+                value={newMax}
+                onChange={(e) => setNewMax(Number(e.target.value))}
+              />
             </label>
-            <button onClick={addSeason} disabled={busy} className="col-span-1 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-1">
+            <button
+              onClick={addSeason}
+              disabled={busy}
+              className="col-span-1 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-1"
+            >
               {busy && <Loader2 className="size-4 animate-spin" />} Create
             </button>
           </div>
@@ -154,20 +215,28 @@ function Console() {
       {activeSeason && (
         <>
           <div className="px-4 mt-6 flex gap-2 flex-wrap">
-            <button onClick={() => setTab("registrations")}
-              className={`rounded-full px-3 py-1.5 text-xs border ${tab === "registrations" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
+            <button
+              onClick={() => setTab("registrations")}
+              className={`rounded-full px-3 py-1.5 text-xs border ${tab === "registrations" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
+            >
               Registrations
             </button>
-            <button onClick={() => setTab("fixtures")}
-              className={`rounded-full px-3 py-1.5 text-xs border ${tab === "fixtures" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
+            <button
+              onClick={() => setTab("fixtures")}
+              className={`rounded-full px-3 py-1.5 text-xs border ${tab === "fixtures" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
+            >
               Fixtures
             </button>
-            <button onClick={() => setTab("disputes")}
-              className={`rounded-full px-3 py-1.5 text-xs border inline-flex items-center gap-1 ${tab === "disputes" ? "border-red-400/60 bg-red-500/10 text-red-300" : "border-border text-muted-foreground"}`}>
+            <button
+              onClick={() => setTab("disputes")}
+              className={`rounded-full px-3 py-1.5 text-xs border inline-flex items-center gap-1 ${tab === "disputes" ? "border-red-400/60 bg-red-500/10 text-red-300" : "border-border text-muted-foreground"}`}
+            >
               <AlertTriangle className="size-3" /> Disputes
             </button>
-            <button onClick={() => setTab("earnings")}
-              className={`rounded-full px-3 py-1.5 text-xs border ${tab === "earnings" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
+            <button
+              onClick={() => setTab("earnings")}
+              className={`rounded-full px-3 py-1.5 text-xs border ${tab === "earnings" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
+            >
               Earnings
             </button>
           </div>
@@ -181,7 +250,6 @@ function Console() {
     </div>
   );
 }
-
 
 function RegistrationsTab({ seasonId }: { seasonId: string }) {
   const qc = useQueryClient();
@@ -198,16 +266,22 @@ function RegistrationsTab({ seasonId }: { seasonId: string }) {
       await approveFn({ data: { team_id: teamId } });
       toast.success("Team confirmed");
       qc.invalidateQueries({ queryKey: ["league-regs", seasonId] });
-    } catch (e) { toast.error((e as Error).message); }
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
   }
 
   if (isLoading) return <div className="px-4 mt-4 text-sm text-muted-foreground">Loading…</div>;
-  if (!data?.length) return <div className="px-4 mt-4 text-sm text-muted-foreground">No registrations yet.</div>;
+  if (!data?.length)
+    return <div className="px-4 mt-4 text-sm text-muted-foreground">No registrations yet.</div>;
 
   return (
     <div className="px-4 mt-4 space-y-2">
       {data.map((t: any) => (
-        <div key={t.id} className="rounded-2xl border border-border bg-card/60 p-3 flex items-center justify-between gap-3">
+        <div
+          key={t.id}
+          className="rounded-2xl border border-border bg-card/60 p-3 flex items-center justify-between gap-3"
+        >
           <div className="min-w-0">
             <div className="font-medium truncate flex items-center gap-2">
               {t.name}
@@ -223,7 +297,10 @@ function RegistrationsTab({ seasonId }: { seasonId: string }) {
             </div>
           </div>
           {t.status === "pending_payment" && (
-            <button onClick={() => approve(t.id)} className="rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1">
+            <button
+              onClick={() => approve(t.id)}
+              className="rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1"
+            >
               <Check className="size-3.5" /> Approve
             </button>
           )}
@@ -244,7 +321,9 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
     queryFn: async () => {
       const { data } = await supabase
         .from("league_fixtures")
-        .select("id, round, status, home_score, away_score, session_id, scheduled_at, home:home_team_id(name), away:away_team_id(name)")
+        .select(
+          "id, round, status, home_score, away_score, session_id, scheduled_at, home:home_team_id(name), away:away_team_id(name)",
+        )
         .eq("season_id", seasonId)
         .order("round", { ascending: true });
       return data ?? [];
@@ -256,7 +335,9 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
       const r = await generateFn({ data: { season_id: seasonId } });
       toast.success(`Generated ${r.count} fixtures`);
       qc.invalidateQueries({ queryKey: ["league-fixtures", seasonId] });
-    } catch (e) { toast.error((e as Error).message); }
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
   }
 
   async function recordResult(fixtureId: string) {
@@ -267,24 +348,33 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
       await enterFn({ data: { fixture_id: fixtureId, home_score: hs, away_score: as } });
       toast.success("Result recorded");
       qc.invalidateQueries({ queryKey: ["league-fixtures", seasonId] });
-    } catch (e) { toast.error((e as Error).message); }
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
   }
 
   async function schedule(fixtureId: string) {
-    const when = prompt("Start (YYYY-MM-DDTHH:MM, local)", new Date(Date.now() + 86400000).toISOString().slice(0, 16));
+    const when = prompt(
+      "Start (YYYY-MM-DDTHH:MM, local)",
+      new Date(Date.now() + 86400000).toISOString().slice(0, 16),
+    );
     if (!when) return;
     try {
       const iso = new Date(when).toISOString();
       await scheduleFn({ data: { fixture_id: fixtureId, starts_at: iso, duration_min: 60 } });
       toast.success("Fixture scheduled as session");
       qc.invalidateQueries({ queryKey: ["league-fixtures", seasonId] });
-    } catch (e) { toast.error((e as Error).message); }
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
   }
 
   return (
     <div className="px-4 mt-4 space-y-3">
-      <button onClick={generate}
-        className="w-full rounded-xl border border-primary/40 bg-primary/10 text-primary py-2.5 text-sm font-semibold inline-flex items-center justify-center gap-2">
+      <button
+        onClick={generate}
+        className="w-full rounded-xl border border-primary/40 bg-primary/10 text-primary py-2.5 text-sm font-semibold inline-flex items-center justify-center gap-2"
+      >
         <Calendar className="size-4" /> Generate fixtures (double round-robin)
       </button>
       {isLoading && <div className="text-sm text-muted-foreground">Loading…</div>}
@@ -294,18 +384,29 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
         </div>
       )}
       {fixtures?.map((f: any) => (
-        <div key={f.id} className="rounded-2xl border border-border bg-card/60 p-3 flex items-center justify-between gap-3">
+        <div
+          key={f.id}
+          className="rounded-2xl border border-border bg-card/60 p-3 flex items-center justify-between gap-3"
+        >
           <div className="text-sm min-w-0">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Round {f.round}</div>
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Round {f.round}
+            </div>
             <div className="font-medium truncate">
-              {f.home?.name ?? "TBD"} <span className="text-muted-foreground">vs</span> {f.away?.name ?? "TBD"}
+              {f.home?.name ?? "TBD"} <span className="text-muted-foreground">vs</span>{" "}
+              {f.away?.name ?? "TBD"}
             </div>
             {f.status === "played" && (
-              <div className="text-xs text-emerald-glow tabular-nums">{f.home_score} — {f.away_score}</div>
+              <div className="text-xs text-emerald-glow tabular-nums">
+                {f.home_score} — {f.away_score}
+              </div>
             )}
             {f.session_id && (
-              <Link to="/sessions/$sessionId" params={{ sessionId: f.session_id }}
-                className="mt-1 inline-flex items-center gap-1 text-[11px] text-primary">
+              <Link
+                to="/sessions/$sessionId"
+                params={{ sessionId: f.session_id }}
+                className="mt-1 inline-flex items-center gap-1 text-[11px] text-primary"
+              >
                 <ExternalLink className="size-3" /> View session
               </Link>
             )}
@@ -316,12 +417,18 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
                 <Check className="size-3" /> Scheduled
               </span>
             ) : (
-              <button onClick={() => schedule(f.id)} className="rounded-full bg-card text-pearl border border-border px-3 py-1.5 text-[11px] font-semibold inline-flex items-center gap-1">
+              <button
+                onClick={() => schedule(f.id)}
+                className="rounded-full bg-card text-pearl border border-border px-3 py-1.5 text-[11px] font-semibold inline-flex items-center gap-1"
+              >
                 <CalendarPlus className="size-3" /> Schedule as session
               </button>
             )}
             {f.status !== "played" && (
-              <button onClick={() => recordResult(f.id)} className="rounded-full bg-primary/10 text-primary border border-primary/40 px-3 py-1.5 text-[11px] font-semibold">
+              <button
+                onClick={() => recordResult(f.id)}
+                className="rounded-full bg-primary/10 text-primary border border-primary/40 px-3 py-1.5 text-[11px] font-semibold"
+              >
                 Enter result
               </button>
             )}
@@ -342,7 +449,9 @@ function DisputesTab({ seasonId }: { seasonId: string }) {
     queryFn: async () => {
       const { data: matches } = await supabase
         .from("flex_matches")
-        .select("id, status, side_a_player_id, side_b_player_id, partner_a_id, partner_b_id, scheduled_at")
+        .select(
+          "id, status, side_a_player_id, side_b_player_id, partner_a_id, partner_b_id, scheduled_at",
+        )
         .eq("season_id", seasonId)
         .eq("status", "disputed")
         .order("scheduled_at", { ascending: false, nullsFirst: false });
@@ -350,9 +459,17 @@ function DisputesTab({ seasonId }: { seasonId: string }) {
       if (!ids.length) return [];
       const { data: results } = await supabase
         .from("flex_match_results")
-        .select("match_id, reported_by, winner_side, sets, counter_winner_side, counter_sets, dispute_note, reported_at")
+        .select(
+          "match_id, reported_by, winner_side, sets, counter_winner_side, counter_sets, dispute_note, reported_at",
+        )
         .in("match_id", ids);
-      const userIds = Array.from(new Set((matches ?? []).flatMap((m: any) => [m.side_a_player_id, m.side_b_player_id]).filter(Boolean)));
+      const userIds = Array.from(
+        new Set(
+          (matches ?? [])
+            .flatMap((m: any) => [m.side_a_player_id, m.side_b_player_id])
+            .filter(Boolean),
+        ),
+      );
       const { data: profiles } = await supabase
         .from("profiles")
         .select("id, display_name")
@@ -368,14 +485,21 @@ function DisputesTab({ seasonId }: { seasonId: string }) {
     },
   });
 
-  async function resolve(matchId: string, winner_side: "a" | "b", sets: Array<{ a: number; b: number }>) {
+  async function resolve(
+    matchId: string,
+    winner_side: "a" | "b",
+    sets: Array<{ a: number; b: number }>,
+  ) {
     setBusyId(matchId);
     try {
       await resolveFn({ data: { match_id: matchId, winner_side, sets } });
       toast.success("Dispute resolved");
       qc.invalidateQueries({ queryKey: ["flex-disputes", seasonId] });
-    } catch (e) { toast.error((e as Error).message); }
-    finally { setBusyId(null); }
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusyId(null);
+    }
   }
 
   if (isLoading) return <div className="px-4 mt-4 text-sm text-muted-foreground">Loading…</div>;
@@ -397,7 +521,10 @@ function DisputesTab({ seasonId }: { seasonId: string }) {
         const originalSets = (r?.sets ?? []) as Array<{ a: number; b: number }>;
         const counterSets = (r?.counter_sets ?? []) as Array<{ a: number; b: number }>;
         return (
-          <div key={m.id} className="rounded-2xl border border-red-400/30 bg-red-500/5 p-3 space-y-3">
+          <div
+            key={m.id}
+            className="rounded-2xl border border-red-400/30 bg-red-500/5 p-3 space-y-3"
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="text-sm font-medium truncate">
                 {m.a_name} <span className="text-muted-foreground">vs</span> {m.b_name}
@@ -408,12 +535,16 @@ function DisputesTab({ seasonId }: { seasonId: string }) {
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="rounded-xl border border-border bg-background/40 p-2">
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Reporter</div>
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Reporter
+                </div>
                 <div className="font-medium">Winner: side {r?.winner_side ?? "?"}</div>
                 <div className="text-muted-foreground tabular-nums">{renderSets(originalSets)}</div>
               </div>
               <div className="rounded-xl border border-border bg-background/40 p-2">
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Counter</div>
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Counter
+                </div>
                 <div className="font-medium">Winner: side {r?.counter_winner_side ?? "?"}</div>
                 <div className="text-muted-foreground tabular-nums">{renderSets(counterSets)}</div>
               </div>
@@ -425,13 +556,17 @@ function DisputesTab({ seasonId }: { seasonId: string }) {
               <button
                 disabled={busyId === m.id || !originalSets.length}
                 onClick={() => resolve(m.id, (r?.winner_side ?? "a") as "a" | "b", originalSets)}
-                className="rounded-full bg-primary/10 text-primary border border-primary/40 px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50">
+                className="rounded-full bg-primary/10 text-primary border border-primary/40 px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+              >
                 <Gavel className="size-3.5" /> Accept reporter
               </button>
               <button
                 disabled={busyId === m.id || !counterSets.length}
-                onClick={() => resolve(m.id, (r?.counter_winner_side ?? "b") as "a" | "b", counterSets)}
-                className="rounded-full bg-primary/10 text-primary border border-primary/40 px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50">
+                onClick={() =>
+                  resolve(m.id, (r?.counter_winner_side ?? "b") as "a" | "b", counterSets)
+                }
+                className="rounded-full bg-primary/10 text-primary border border-primary/40 px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+              >
                 <Gavel className="size-3.5" /> Accept counter
               </button>
               {busyId === m.id && <Loader2 className="size-4 animate-spin text-muted-foreground" />}

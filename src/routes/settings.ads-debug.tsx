@@ -14,7 +14,10 @@ export const Route = createFileRoute("/settings/ads-debug")({
   head: () => ({
     meta: [
       { title: "AdSense Debug · ILWIR" },
-      { name: "description", content: "Diagnose AdSense script status, consent, and crawler verification." },
+      {
+        name: "description",
+        content: "Diagnose AdSense script status, consent, and crawler verification.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -38,7 +41,9 @@ function StatusPill({ status }: { status: AdsStatus }) {
     denied: "bg-zinc-700/40 text-zinc-400",
   };
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${map[status]}`}>
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${map[status]}`}
+    >
       {status}
     </span>
   );
@@ -121,7 +126,7 @@ function AdsDebugPage() {
           ))}
         </ol>
         <pre className="mt-2 overflow-auto rounded-lg bg-black/40 p-3 text-[11px] text-emerald-200">
-{`<script async
+          {`<script async
   src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373"
   crossorigin="anonymous"></script>`}
         </pre>

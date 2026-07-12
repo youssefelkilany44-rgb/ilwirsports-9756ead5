@@ -7,16 +7,11 @@ import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const route = readFileSync(
-  resolve(__dirname, "../routes/_tabs.sessions.tsx"),
-  "utf8",
-);
+const route = readFileSync(resolve(__dirname, "../routes/_tabs.sessions.tsx"), "utf8");
 
 describe("Sessions search debounce", () => {
   it("imports useDebounce", () => {
-    expect(route).toContain(
-      'import { useDebounce } from "@/hooks/use-debounce"',
-    );
+    expect(route).toContain('import { useDebounce } from "@/hooks/use-debounce"');
   });
 
   it("declares a debouncedQuery from the raw query state", () => {
@@ -31,11 +26,7 @@ describe("Sessions search debounce", () => {
   });
 
   it("uses debouncedQuery in the prefetch key and query body", () => {
-    expect(route).toMatch(
-      /query:\s*debouncedQuery,\s*radiusKm/,
-    );
-    expect(route).toMatch(
-      /query:\s*debouncedQuery\s*\|\|\s*null/,
-    );
+    expect(route).toMatch(/query:\s*debouncedQuery,\s*radiusKm/);
+    expect(route).toMatch(/query:\s*debouncedQuery\s*\|\|\s*null/);
   });
 });

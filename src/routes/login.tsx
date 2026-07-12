@@ -26,17 +26,11 @@ import {
 } from "@/lib/legal-versions";
 import { track } from "@/lib/analytics";
 import { authOrigin } from "@/lib/auth-origin";
-import {
-  AuthShell,
-  AuthField,
-  AuthPrimaryButton,
-  AUTH_TOKENS,
-} from "@/components/auth/auth-shell";
+import { AuthShell, AuthField, AuthPrimaryButton, AUTH_TOKENS } from "@/components/auth/auth-shell";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { verifyTurnstile } from "@/lib/turnstile.functions";
 import { PasswordStrength, scorePassword } from "@/components/auth/PasswordStrength";
 import { isSafeInternalPath } from "@/lib/redirect-allowlist";
-
 
 import { resolveNextStep } from "@/lib/next-step";
 import { CompletionScene } from "@/components/ui/ilwir/CompletionScene";
@@ -120,7 +114,6 @@ function LoginPage() {
   const [otpCode, setOtpCode] = useState("");
   const [verifyingOtp, setVerifyingOtp] = useState(false);
 
-
   const verifyCaptcha = useServerFn(verifyTurnstile);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaStatus, setCaptchaStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -131,7 +124,10 @@ function LoginPage() {
     return Number.isFinite(n) ? n : 0;
   });
   const [showDiag, setShowDiag] = useState(false);
-  const [oauthError, setOauthError] = useState<{ provider: "google" | "apple" | "oauth"; message: string } | null>(null);
+  const [oauthError, setOauthError] = useState<{
+    provider: "google" | "apple" | "oauth";
+    message: string;
+  } | null>(null);
 
   // Surface ?oauth_error=... bounces from /auth/callback as inline error.
   useEffect(() => {
@@ -141,13 +137,15 @@ function LoginPage() {
     if (!err) return;
     const desc = params.get("oauth_error_description") || "";
     const lastProvider =
-      (typeof localStorage !== "undefined" && (localStorage.getItem("ilwir:last_oauth_provider") as any)) || "oauth";
+      (typeof localStorage !== "undefined" &&
+        (localStorage.getItem("ilwir:last_oauth_provider") as any)) ||
+      "oauth";
     const friendly =
       err === "access_denied" || /cancel/i.test(desc)
         ? "Sign-in was cancelled. You can try again anytime."
         : err === "no_session"
-        ? "We couldn't establish a session. Please try again."
-        : desc || `Sign-in failed (${err}). Please try again.`;
+          ? "We couldn't establish a session. Please try again."
+          : desc || `Sign-in failed (${err}). Please try again.`;
     setOauthError({ provider: lastProvider, message: friendly });
     track("auth.oauth_error" as any, { provider: lastProvider, code: err });
     // Clean the URL so refreshes don't re-trigger.
@@ -172,10 +170,9 @@ function LoginPage() {
   const [username, setUsername] = useState("");
   const [consents, setConsents] = useState<Consents>(EMPTY_CONSENTS);
 
-  type FieldErrors = Partial<Record<
-    "email" | "password" | "confirmPassword" | "displayName" | "username",
-    string
-  >>;
+  type FieldErrors = Partial<
+    Record<"email" | "password" | "confirmPassword" | "displayName" | "username", string>
+  >;
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const clearFieldError = (k: keyof FieldErrors) =>
     setFieldErrors((p) => (p[k] ? { ...p, [k]: undefined } : p));
@@ -212,11 +209,19 @@ function LoginPage() {
   const bumpFailed = () => {
     const next = failedAttempts + 1;
     setFailedAttempts(next);
-    try { localStorage.setItem("ilwir:auth:failed", String(next)); } catch { /* ignore */ }
+    try {
+      localStorage.setItem("ilwir:auth:failed", String(next));
+    } catch {
+      /* ignore */
+    }
   };
   const resetFailed = () => {
     setFailedAttempts(0);
-    try { localStorage.removeItem("ilwir:auth:failed"); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem("ilwir:auth:failed");
+    } catch {
+      /* ignore */
+    }
   };
 
   // Human-verification CAPTCHA has been removed from signup per product
@@ -224,8 +229,6 @@ function LoginPage() {
   // (sign-in, OAuth) don't need to change.
   const captchaRequired = (_action: string): boolean => false;
   const passCaptcha = async (_action: string): Promise<boolean> => true;
-
-
 
   useEffect(() => {
     if (search.redirect) {
@@ -239,7 +242,8 @@ function LoginPage() {
         setVerification({ state: "verified", email: session.user.email ?? "" });
         const name =
           (session.user.user_metadata?.display_name as string | undefined)?.split(" ")[0] ??
-          (session.user.email?.split("@")[0] ?? "champion");
+          session.user.email?.split("@")[0] ??
+          "champion";
         setSuccessScene({ name });
       }
     });
@@ -294,12 +298,13 @@ function LoginPage() {
     // OAuth response. The intended post-login destination is preserved in the
     // `next` query param and consumed by /auth/callback after the session is
     // established.
-    const safeNext = redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
-      ? redirectTo
-      : "/";
+    const safeNext =
+      redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//") ? redirectTo : "/";
     const callback = new URL("/auth/callback", window.location.origin);
     if (safeNext !== "/") callback.searchParams.set("next", safeNext);
-    try { localStorage.setItem("ilwir:last_oauth_provider", "google"); } catch {}
+    try {
+      localStorage.setItem("ilwir:last_oauth_provider", "google");
+    } catch {}
     setOauthError(null);
     const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: callback.toString(),
@@ -328,12 +333,13 @@ function LoginPage() {
       privacy_version: CURRENT_PRIVACY_VERSION,
       guidelines_version: CURRENT_GUIDELINES_VERSION,
     });
-    const safeNext = redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
-      ? redirectTo
-      : "/";
+    const safeNext =
+      redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//") ? redirectTo : "/";
     const callback = new URL("/auth/callback", window.location.origin);
     if (safeNext !== "/") callback.searchParams.set("next", safeNext);
-    try { localStorage.setItem("ilwir:last_oauth_provider", "apple"); } catch {}
+    try {
+      localStorage.setItem("ilwir:last_oauth_provider", "apple");
+    } catch {}
     setOauthError(null);
     const result = await lovable.auth.signInWithOAuth("apple", {
       redirect_uri: callback.toString(),
@@ -377,11 +383,6 @@ function LoginPage() {
     toast.success(`Verification email resent to ${parsed.data}.`);
   };
 
-
-
-
-
-
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setFieldErrors({});
@@ -404,7 +405,11 @@ function LoginPage() {
     setBusy(false);
     if (error) {
       const msg = error.message?.toLowerCase() ?? "";
-      if (msg.includes("not confirmed") || msg.includes("not verified") || msg.includes("email_not_confirmed")) {
+      if (
+        msg.includes("not confirmed") ||
+        msg.includes("not verified") ||
+        msg.includes("email_not_confirmed")
+      ) {
         setVerification({ state: "unverified", email: parsed.data.email });
         setFieldErrors({ email: "Email not verified — check your inbox." });
         return;
@@ -459,10 +464,14 @@ function LoginPage() {
       return;
     }
     const acceptedAt = new Date().toISOString();
-    const tz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : null;
+    const tz =
+      typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : null;
     const language = typeof navigator !== "undefined" ? navigator.language : null;
-    const device = typeof navigator !== "undefined" ? `${navigator.platform ?? ""} · ${navigator.userAgent ?? ""}`.slice(0, 240) : null;
-    
+    const device =
+      typeof navigator !== "undefined"
+        ? `${navigator.platform ?? ""} · ${navigator.userAgent ?? ""}`.slice(0, 240)
+        : null;
+
     const { data, error } = await supabase.auth.signUp({
       email: parsed.data.email,
       password: parsed.data.password,
@@ -486,7 +495,11 @@ function LoginPage() {
     setBusy(false);
     if (error) {
       const msg = error.message?.toLowerCase() ?? "";
-      if (msg.includes("already registered") || msg.includes("already exists") || msg.includes("user already")) {
+      if (
+        msg.includes("already registered") ||
+        msg.includes("already exists") ||
+        msg.includes("user already")
+      ) {
         setFieldErrors({ email: "An account with this email already exists." });
         toast.error("Try signing in instead.");
         setTab("signin");
@@ -504,7 +517,9 @@ function LoginPage() {
     // returns HTTP 200 with an empty identities array and no error. Detect
     // this so we don't show a fake "verification sent" screen.
     if (!data.user || (Array.isArray(data.user.identities) && data.user.identities.length === 0)) {
-      toast.error("An account with this email already exists. Try signing in, or use Forgot password.");
+      toast.error(
+        "An account with this email already exists. Try signing in, or use Forgot password.",
+      );
       setTab("signin");
       return;
     }
@@ -534,20 +549,21 @@ function LoginPage() {
     toast.success("Email verified. Welcome to ILWIR.");
   };
 
-
   return (
     <AuthShell
       title={
         tab === "signin" ? (
-          <>Welcome <span className="text-gradient-gold">back</span>.</>
+          <>
+            Welcome <span className="text-gradient-gold">back</span>.
+          </>
         ) : (
-          <>Join the <span className="text-gradient-gold">movement</span>.</>
+          <>
+            Join the <span className="text-gradient-gold">movement</span>.
+          </>
         )
       }
       subtitle={
-        tab === "signin"
-          ? "Sign in to continue your journey."
-          : "Create your ILWIR Sports account."
+        tab === "signin" ? "Sign in to continue your journey." : "Create your ILWIR Sports account."
       }
       footer={
         <div className="flex flex-col items-center gap-4">
@@ -557,7 +573,10 @@ function LoginPage() {
             className="group inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.3em] text-mist transition-colors hover:text-gold"
           >
             {tab === "signin" ? (
-              <>Join ILWIR Sports <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></>
+              <>
+                Join ILWIR Sports{" "}
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </>
             ) : (
               <>Already have an account? Sign in</>
             )}
@@ -604,29 +623,107 @@ function LoginPage() {
         >
           {tab === "signin" ? (
             <form onSubmit={handleSignIn} className="space-y-3" noValidate>
-              <AuthField icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={(v) => { setEmail(v); clearFieldError("email"); }} autoComplete="email" error={fieldErrors.email} />
-              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password" value={password} onChange={(v) => { setPassword(v); clearFieldError("password"); }} autoComplete="current-password" error={fieldErrors.password} />
+              <AuthField
+                icon={<Mail className="h-4 w-4" />}
+                type="email"
+                placeholder="Email"
+                value={email}
+                onChange={(v) => {
+                  setEmail(v);
+                  clearFieldError("email");
+                }}
+                autoComplete="email"
+                error={fieldErrors.email}
+              />
+              <AuthField
+                icon={<Lock className="h-4 w-4" />}
+                type="password"
+                placeholder="Password"
+                value={password}
+                onChange={(v) => {
+                  setPassword(v);
+                  clearFieldError("password");
+                }}
+                autoComplete="current-password"
+                error={fieldErrors.password}
+              />
               <div className="flex justify-end">
-                <Link to="/forgot-password" className="text-[11px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-gold">
+                <Link
+                  to="/forgot-password"
+                  className="text-[11px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-gold"
+                >
                   Forgot password?
                 </Link>
               </div>
               <AuthPrimaryButton busy={busy} label={busy ? "Signing in…" : "Sign in"} />
             </form>
-
-
-
           ) : (
             <form onSubmit={handleSignUp} className="space-y-3" noValidate>
-              <AuthField icon={<User className="h-4 w-4" />} placeholder="Full name" value={displayName} onChange={(v) => { setDisplayName(v); clearFieldError("displayName"); }} autoComplete="name" error={fieldErrors.displayName} />
-              <AuthField icon={<AtSign className="h-4 w-4" />} placeholder="Username" value={username} onChange={(v) => { setUsername(v); clearFieldError("username"); }} autoComplete="username" error={fieldErrors.username} />
-              <AuthField icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={(v) => { setEmail(v); clearFieldError("email"); }} autoComplete="email" error={fieldErrors.email} />
-              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password (min 8 chars)" value={password} onChange={(v) => { setPassword(v); clearFieldError("password"); }} autoComplete="new-password" error={fieldErrors.password} />
+              <AuthField
+                icon={<User className="h-4 w-4" />}
+                placeholder="Full name"
+                value={displayName}
+                onChange={(v) => {
+                  setDisplayName(v);
+                  clearFieldError("displayName");
+                }}
+                autoComplete="name"
+                error={fieldErrors.displayName}
+              />
+              <AuthField
+                icon={<AtSign className="h-4 w-4" />}
+                placeholder="Username"
+                value={username}
+                onChange={(v) => {
+                  setUsername(v);
+                  clearFieldError("username");
+                }}
+                autoComplete="username"
+                error={fieldErrors.username}
+              />
+              <AuthField
+                icon={<Mail className="h-4 w-4" />}
+                type="email"
+                placeholder="Email"
+                value={email}
+                onChange={(v) => {
+                  setEmail(v);
+                  clearFieldError("email");
+                }}
+                autoComplete="email"
+                error={fieldErrors.email}
+              />
+              <AuthField
+                icon={<Lock className="h-4 w-4" />}
+                type="password"
+                placeholder="Password (min 8 chars)"
+                value={password}
+                onChange={(v) => {
+                  setPassword(v);
+                  clearFieldError("password");
+                }}
+                autoComplete="new-password"
+                error={fieldErrors.password}
+              />
               <PasswordStrength password={password} />
-              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Confirm password" value={confirmPassword} onChange={(v) => { setConfirmPassword(v); clearFieldError("confirmPassword"); }} autoComplete="new-password" error={fieldErrors.confirmPassword} />
+              <AuthField
+                icon={<Lock className="h-4 w-4" />}
+                type="password"
+                placeholder="Confirm password"
+                value={confirmPassword}
+                onChange={(v) => {
+                  setConfirmPassword(v);
+                  clearFieldError("confirmPassword");
+                }}
+                autoComplete="new-password"
+                error={fieldErrors.confirmPassword}
+              />
 
               <ConsentBlock value={consents} onChange={setConsents} />
-              <AuthPrimaryButton busy={busy} label={busy ? "Creating account…" : "Create account"} />
+              <AuthPrimaryButton
+                busy={busy}
+                label={busy ? "Creating account…" : "Create account"}
+              />
 
               {verification?.state === "pending" && (
                 <div className="mt-4 space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
@@ -660,14 +757,8 @@ function LoginPage() {
               )}
             </form>
           )}
-
         </motion.div>
       </AnimatePresence>
-
-
-
-
-
 
       <div className="my-4 flex items-center gap-3">
         <span className="h-px flex-1 bg-white/10" />
@@ -705,22 +796,17 @@ function LoginPage() {
         </div>
       )}
 
-      <button
-        disabled={busy}
-        onClick={signInGoogle}
-        className={AUTH_TOKENS.ghostBtn}
-      >
+      <button disabled={busy} onClick={signInGoogle} className={AUTH_TOKENS.ghostBtn}>
         <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden>
-          <path fill="#EA4335" d="M12 10v4h5.6c-.3 1.6-2 4.6-5.6 4.6-3.4 0-6.1-2.8-6.1-6.2S8.6 6.2 12 6.2c1.9 0 3.2.8 4 1.5l2.7-2.6C16.9 3.6 14.7 2.6 12 2.6 6.8 2.6 2.6 6.8 2.6 12s4.2 9.4 9.4 9.4c5.4 0 9-3.8 9-9.1 0-.6-.1-1.1-.2-1.5H12z" />
+          <path
+            fill="#EA4335"
+            d="M12 10v4h5.6c-.3 1.6-2 4.6-5.6 4.6-3.4 0-6.1-2.8-6.1-6.2S8.6 6.2 12 6.2c1.9 0 3.2.8 4 1.5l2.7-2.6C16.9 3.6 14.7 2.6 12 2.6 6.8 2.6 2.6 6.8 2.6 12s4.2 9.4 9.4 9.4c5.4 0 9-3.8 9-9.1 0-.6-.1-1.1-.2-1.5H12z"
+          />
         </svg>
         Continue with Google
       </button>
 
-      <button
-        disabled={busy}
-        onClick={signInApple}
-        className={`${AUTH_TOKENS.ghostBtn} mt-2`}
-      >
+      <button disabled={busy} onClick={signInApple} className={`${AUTH_TOKENS.ghostBtn} mt-2`}>
         <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden fill="currentColor">
           <path d="M16.365 1.43c0 1.14-.46 2.23-1.21 3.02-.81.85-2.13 1.51-3.21 1.42-.13-1.11.42-2.27 1.16-3.02.83-.85 2.24-1.49 3.26-1.42zM20.5 17.36c-.55 1.27-.82 1.84-1.53 2.96-.99 1.57-2.39 3.53-4.12 3.55-1.54.02-1.93-1-4.02-.99-2.09.01-2.52 1.01-4.06.99-1.73-.02-3.06-1.79-4.05-3.36C.04 16.99-.27 11.84 1.96 9.1c1.58-1.94 4.07-3.08 6.42-3.08 2.39 0 3.89 1.31 5.86 1.31 1.91 0 3.07-1.31 5.83-1.31 2.09 0 4.31 1.14 5.89 3.11-5.17 2.83-4.33 10.2-5.46 8.23z" />
         </svg>
@@ -827,19 +913,21 @@ function ConsentRow({
 
 function CheckIcon(props: any) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
       <polyline points="20 6 9 17 4 12" />
     </svg>
   );
 }
 
-function ConsentBlock({
-  value,
-  onChange,
-}: {
-  value: Consents;
-  onChange: (v: Consents) => void;
-}) {
+function ConsentBlock({ value, onChange }: { value: Consents; onChange: (v: Consents) => void }) {
   const all = allAgreed(value);
   const toggleAll = () =>
     onChange(all ? EMPTY_CONSENTS : { terms: true, privacy: true, guidelines: true });
@@ -887,14 +975,24 @@ function ConsentBlock({
 
 const BANNER_STYLES: Record<
   VerificationState,
-  { wrap: string; icon: React.ReactNode; accent: string; title: string; body: (e: string) => React.ReactNode }
+  {
+    wrap: string;
+    icon: React.ReactNode;
+    accent: string;
+    title: string;
+    body: (e: string) => React.ReactNode;
+  }
 > = {
   unverified: {
     wrap: "border-amber-500/30 bg-amber-500/5",
     icon: <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />,
     accent: "text-amber-200",
     title: "Email not verified",
-    body: (e) => <>Verify <span className="font-semibold text-amber-200">{e}</span> to sign in.</>,
+    body: (e) => (
+      <>
+        Verify <span className="font-semibold text-amber-200">{e}</span> to sign in.
+      </>
+    ),
   },
   pending: {
     wrap: "border-emerald-500/30 bg-emerald-500/5",
@@ -902,7 +1000,10 @@ const BANNER_STYLES: Record<
     accent: "text-emerald-glow",
     title: "Verification email sent",
     body: (e) => (
-      <>We sent a link to <span className="font-semibold text-emerald-glow">{e}</span>. Open it to activate your account.</>
+      <>
+        We sent a link to <span className="font-semibold text-emerald-glow">{e}</span>. Open it to
+        activate your account.
+      </>
     ),
   },
   verified: {
@@ -910,7 +1011,12 @@ const BANNER_STYLES: Record<
     icon: <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />,
     accent: "text-emerald-glow",
     title: "Email verified",
-    body: (e) => <>You're verified as <span className="font-semibold text-emerald-glow">{e}</span>. Redirecting…</>,
+    body: (e) => (
+      <>
+        You're verified as <span className="font-semibold text-emerald-glow">{e}</span>.
+        Redirecting…
+      </>
+    ),
   },
 };
 
@@ -941,10 +1047,14 @@ function VerificationBanner({
           <div className="flex items-start gap-2.5">
             {BANNER_STYLES[verification.state].icon}
             <div className="flex-1 text-[12px] leading-relaxed text-pearl">
-              <div className={`text-[10px] font-bold uppercase tracking-[0.25em] ${BANNER_STYLES[verification.state].accent}`}>
+              <div
+                className={`text-[10px] font-bold uppercase tracking-[0.25em] ${BANNER_STYLES[verification.state].accent}`}
+              >
                 {BANNER_STYLES[verification.state].title}
               </div>
-              <div className="mt-1">{BANNER_STYLES[verification.state].body(verification.email)}</div>
+              <div className="mt-1">
+                {BANNER_STYLES[verification.state].body(verification.email)}
+              </div>
               {verification.state !== "verified" && (
                 <button
                   type="button"

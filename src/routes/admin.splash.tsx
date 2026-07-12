@@ -146,15 +146,7 @@ function SplashPage() {
   );
 }
 
-function Row({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: ReactNode;
-}) {
+function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="grid gap-2 sm:grid-cols-[200px_1fr] sm:items-center sm:gap-6">
       <div>

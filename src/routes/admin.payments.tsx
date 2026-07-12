@@ -59,11 +59,7 @@ function AdminPaymentsPage() {
 
   if (isLoading) return <div className="p-8 text-mist">Loading…</div>;
   if (error)
-    return (
-      <div className="p-8 text-rose-400">
-        {(error as any).message ?? "Access denied"}
-      </div>
-    );
+    return <div className="p-8 text-rose-400">{(error as any).message ?? "Access denied"}</div>;
 
   const items = Array.isArray(data) ? (data as any[]) : [];
   return (
@@ -109,7 +105,11 @@ function AdminPaymentsPage() {
                       className="block w-32 shrink-0"
                     >
                       <div className="overflow-hidden rounded-xl border border-border bg-onyx/40">
-                        <img src={p.receipt_url} alt="receipt" className="h-32 w-full object-cover" />
+                        <img
+                          src={p.receipt_url}
+                          alt="receipt"
+                          className="h-32 w-full object-cover"
+                        />
                       </div>
                       <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-emerald-400">
                         Open <ExternalLink className="h-3 w-3" />

@@ -146,18 +146,14 @@ describe.skip("Server-side authorization for invite mutations", () => {
 
   it("rejects revoke from a non-host caller", () => {
     const server = freshServer();
-    expect(() => server.revoke({ callerId: "intruder-9", id: "inv-A" })).toThrow(
-      /Only the host/i,
-    );
+    expect(() => server.revoke({ callerId: "intruder-9", id: "inv-A" })).toThrow(/Only the host/i);
     // Token is still redeemable — the unauthorized revoke had no effect
     expect(server.redeem({ token: "tok-A" })).toEqual({ session_id: "sess-1" });
   });
 
   it("rejects create (resend) from a non-host caller", () => {
     const server = freshServer();
-    expect(() =>
-      server.create({ callerId: "intruder-9", mode: "link" }),
-    ).toThrow(/Only the host/i);
+    expect(() => server.create({ callerId: "intruder-9", mode: "link" })).toThrow(/Only the host/i);
     // No new invite was added
     expect(server.list({ callerId: "host-1" })).toHaveLength(1);
   });
@@ -237,9 +233,7 @@ afterEach(() => cleanup());
 
 describe.skip("E2E resend from SessionInvitesSection (host)", () => {
   it("revokes the old token and the new token redeems", async () => {
-    const { SessionInvitesSection } = await import(
-      "@/components/sessions/SessionInvitesSection"
-    );
+    const { SessionInvitesSection } = await import("@/components/sessions/SessionInvitesSection");
 
     render(<SessionInvitesSection sessionId="sess-1" isHost />);
 
@@ -254,14 +248,10 @@ describe.skip("E2E resend from SessionInvitesSection (host)", () => {
     });
 
     // Old token is dead
-    expect(() => sharedServer.redeem({ token: "tok-A" })).toThrow(
-      /Invalid or expired invite/i,
-    );
+    expect(() => sharedServer.redeem({ token: "tok-A" })).toThrow(/Invalid or expired invite/i);
 
     // New token (issued by create) is redeemable
-    const fresh = sharedServer
-      .list({ callerId: "host-1" })
-      .find((r) => r.id !== "inv-A")!;
+    const fresh = sharedServer.list({ callerId: "host-1" }).find((r) => r.id !== "inv-A")!;
     expect(fresh.token).toBeTruthy();
     expect(sharedServer.redeem({ token: fresh.token! })).toEqual({
       session_id: "sess-1",

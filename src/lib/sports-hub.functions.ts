@@ -13,9 +13,28 @@ import { getSport, citySlug } from "@/lib/seo-taxonomy";
 export interface SportHubPayload {
   sport: { slug: string; name: string };
   cities: Array<{ name: string; slug: string; sessions: number; clubs: number }>;
-  recentSessions: Array<{ id: string; slug: string | null; title: string; start_at: string; city: string | null; venue_name: string | null }>;
-  topClubs: Array<{ id: string; slug: string; name: string; city: string | null; member_count: number | null }>;
-  articles: Array<{ slug: string; title: string; excerpt: string | null; published_at: string | null; hero_url: string | null }>;
+  recentSessions: Array<{
+    id: string;
+    slug: string | null;
+    title: string;
+    start_at: string;
+    city: string | null;
+    venue_name: string | null;
+  }>;
+  topClubs: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    city: string | null;
+    member_count: number | null;
+  }>;
+  articles: Array<{
+    slug: string;
+    title: string;
+    excerpt: string | null;
+    published_at: string | null;
+    hero_url: string | null;
+  }>;
   hasContent: boolean;
 }
 
@@ -88,12 +107,14 @@ export const getSportHub = createServerFn({ method: "GET" })
       .slice(0, 18);
 
     const topClubs = clubs.slice(0, 8).map((c: any) => ({
-      id: c.id, slug: c.slug, name: c.name,
-      city: c.city ?? c.region ?? null, member_count: c.member_count ?? null,
+      id: c.id,
+      slug: c.slug,
+      name: c.name,
+      city: c.city ?? c.region ?? null,
+      member_count: c.member_count ?? null,
     }));
 
-    const hasContent =
-      sessions.length > 0 || clubs.length > 0 || articles.length > 0;
+    const hasContent = sessions.length > 0 || clubs.length > 0 || articles.length > 0;
 
     return {
       sport: { slug: sport.slug, name: sport.name },
@@ -101,8 +122,11 @@ export const getSportHub = createServerFn({ method: "GET" })
       recentSessions: sessions.slice(0, 10),
       topClubs,
       articles: articles.map((a: any) => ({
-        slug: a.slug, title: a.title, excerpt: a.excerpt,
-        published_at: a.published_at, hero_url: a.hero_url,
+        slug: a.slug,
+        title: a.title,
+        excerpt: a.excerpt,
+        published_at: a.published_at,
+        hero_url: a.hero_url,
       })),
       hasContent,
     };
@@ -113,9 +137,7 @@ export interface SportCityHubPayload extends SportHubPayload {
 }
 
 export const getSportCityHub = createServerFn({ method: "GET" })
-  .inputValidator((d) =>
-    z.object({ sport: z.string(), city: z.string() }).parse(d),
-  )
+  .inputValidator((d) => z.object({ sport: z.string(), city: z.string() }).parse(d))
   .handler(async ({ data }): Promise<SportCityHubPayload | null> => {
     const sport = getSport(data.sport);
     if (!sport) return null;
@@ -123,40 +145,58 @@ export const getSportCityHub = createServerFn({ method: "GET" })
     if (!wantedCitySlug) return null;
 
     const { data: sportRow } = await supabaseAdmin
-      .from("sports").select("id, name").ilike("name", sport.name).maybeSingle();
+      .from("sports")
+      .select("id, name")
+      .ilike("name", sport.name)
+      .maybeSingle();
     const sportId = (sportRow?.id as string | undefined) ?? null;
     if (!sportId) return null;
 
     // Find the canonical city name by scanning sessions+clubs whose
     // citySlug() matches. Avoids brittle exact-string equality.
     const [sessAll, clubAll, articlesRes] = await Promise.all([
-      supabaseAdmin.from("sessions")
+      supabaseAdmin
+        .from("sessions")
         .select("id, slug, title, start_at, city, venue_name")
-        .eq("visibility", "public").eq("status", "scheduled")
+        .eq("visibility", "public")
+        .eq("status", "scheduled")
         .eq("sport_id", sportId)
         .gte("start_at", new Date().toISOString())
-        .order("start_at", { ascending: true }).limit(200),
-      supabaseAdmin.from("clubs")
+        .order("start_at", { ascending: true })
+        .limit(200),
+      supabaseAdmin
+        .from("clubs")
         .select("id, slug, name, city, region, member_count")
-        .eq("is_public", true).eq("sport_id", sportId)
-        .order("member_count", { ascending: false, nullsFirst: false }).limit(200),
-      supabaseAdmin.from("articles")
+        .eq("is_public", true)
+        .eq("sport_id", sportId)
+        .order("member_count", { ascending: false, nullsFirst: false })
+        .limit(200),
+      supabaseAdmin
+        .from("articles")
         .select("slug, title, excerpt, published_at, hero_url, city")
-        .eq("status", "published").eq("sport_slug", sport.slug)
-        .order("published_at", { ascending: false, nullsFirst: false }).limit(50),
+        .eq("status", "published")
+        .eq("sport_slug", sport.slug)
+        .order("published_at", { ascending: false, nullsFirst: false })
+        .limit(50),
     ]);
 
     const matchCity = (s: string | null) => !!s && citySlug(s) === wantedCitySlug;
     const recentSessions = (sessAll.data ?? []).filter((s) => matchCity(s.city)).slice(0, 20);
-    const clubs = (clubAll.data ?? []).filter((c) => matchCity(c.city) || matchCity(c.region)).slice(0, 20);
-    const articles = (articlesRes.data ?? []).filter((a) => !a.city || matchCity(a.city)).slice(0, 12);
+    const clubs = (clubAll.data ?? [])
+      .filter((c) => matchCity(c.city) || matchCity(c.region))
+      .slice(0, 20);
+    const articles = (articlesRes.data ?? [])
+      .filter((a) => !a.city || matchCity(a.city))
+      .slice(0, 12);
 
     const cityName =
-      recentSessions[0]?.city ?? clubs[0]?.city ?? clubs[0]?.region ??
-      articles.find((a) => a.city)?.city ?? wantedCitySlug.replace(/-/g, " ");
+      recentSessions[0]?.city ??
+      clubs[0]?.city ??
+      clubs[0]?.region ??
+      articles.find((a) => a.city)?.city ??
+      wantedCitySlug.replace(/-/g, " ");
 
-    const hasContent =
-      recentSessions.length > 0 || clubs.length > 0 || articles.length > 0;
+    const hasContent = recentSessions.length > 0 || clubs.length > 0 || articles.length > 0;
 
     return {
       sport: { slug: sport.slug, name: sport.name },
@@ -164,12 +204,18 @@ export const getSportCityHub = createServerFn({ method: "GET" })
       cities: [],
       recentSessions,
       topClubs: clubs.slice(0, 8).map((c: any) => ({
-        id: c.id, slug: c.slug, name: c.name,
-        city: c.city ?? c.region ?? null, member_count: c.member_count ?? null,
+        id: c.id,
+        slug: c.slug,
+        name: c.name,
+        city: c.city ?? c.region ?? null,
+        member_count: c.member_count ?? null,
       })),
       articles: articles.map((a: any) => ({
-        slug: a.slug, title: a.title, excerpt: a.excerpt,
-        published_at: a.published_at, hero_url: a.hero_url,
+        slug: a.slug,
+        title: a.title,
+        excerpt: a.excerpt,
+        published_at: a.published_at,
+        hero_url: a.hero_url,
       })),
       hasContent,
     };
@@ -180,17 +226,27 @@ export const getSportCityHub = createServerFn({ method: "GET" })
  * the (sport, country, city?) tuples that have real content backing them.
  */
 export const listSportHubCoverage = createServerFn({ method: "GET" }).handler(
-  async (): Promise<Array<{ sport: string; city: string | null; cityName: string | null; lastmod: string }>> => {
+  async (): Promise<
+    Array<{ sport: string; city: string | null; cityName: string | null; lastmod: string }>
+  > => {
     const [{ data: sessions }, { data: clubs }, { data: articles }] = await Promise.all([
-      supabaseAdmin.from("sessions")
+      supabaseAdmin
+        .from("sessions")
         .select("city, updated_at, sport_id, sports!inner(name)")
-        .eq("visibility", "public").eq("status", "scheduled")
-        .gte("start_at", new Date().toISOString()).limit(2000),
-      supabaseAdmin.from("clubs")
+        .eq("visibility", "public")
+        .eq("status", "scheduled")
+        .gte("start_at", new Date().toISOString())
+        .limit(2000),
+      supabaseAdmin
+        .from("clubs")
         .select("city, region, updated_at, sport_id, sports!inner(name)")
-        .eq("is_public", true).limit(2000),
-      supabaseAdmin.from("articles")
-        .select("sport_slug, city, updated_at").eq("status", "published").limit(2000),
+        .eq("is_public", true)
+        .limit(2000),
+      supabaseAdmin
+        .from("articles")
+        .select("sport_slug, city, updated_at")
+        .eq("status", "published")
+        .limit(2000),
     ]);
     const map = new Map<string, { lastmod: string; cityName: string | null }>();
     const add = (sportSlug: string | null, city: string | null, updated_at: string) => {

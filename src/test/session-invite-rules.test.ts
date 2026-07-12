@@ -116,9 +116,6 @@ describe("listNearbySessions discovery query (RLS-mirroring filter)", () => {
     expect(allowed).not.toContain("private");
     expect(allowed).not.toContain("unlisted");
 
-    expect(calls.find((c) => c.method === "neq")?.args).toEqual([
-      "status",
-      "cancelled",
-    ]);
+    expect(calls.find((c) => c.method === "neq")?.args).toEqual(["status", "cancelled"]);
   });
 });

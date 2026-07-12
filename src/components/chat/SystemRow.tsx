@@ -20,19 +20,19 @@ function formatStamp(createdAt: string | null | undefined): string | null {
   try {
     return sameDay
       ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: true })
-      : d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+      : d.toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true,
+        });
   } catch {
     return d.toISOString();
   }
 }
 
-export function SystemRow({
-  body,
-  createdAt,
-}: {
-  body: string | null;
-  createdAt?: string | null;
-}) {
+export function SystemRow({ body, createdAt }: { body: string | null; createdAt?: string | null }) {
   const lines = (body ?? "").split("\n");
   const heading = lines[0] ?? "";
   const rest = lines.slice(1).join("\n").trim();

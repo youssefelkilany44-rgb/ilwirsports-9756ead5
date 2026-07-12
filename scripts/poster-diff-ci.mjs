@@ -50,7 +50,8 @@ let status = "running";
 let failedCount = "0";
 let failMoods = "";
 while (Date.now() - start < TIMEOUT_MS) {
-  status = (await page.getByTestId("poster-diff-status").textContent({ timeout: 5_000 })) ?? "running";
+  status =
+    (await page.getByTestId("poster-diff-status").textContent({ timeout: 5_000 })) ?? "running";
   if (status !== "running") break;
   await page.waitForTimeout(1_000);
 }

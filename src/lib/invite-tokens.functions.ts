@@ -20,11 +20,7 @@ import {
   isInviteCode,
   isInviteSignature,
 } from "@/lib/invite-tokens";
-import {
-  hashInviteCode,
-  signInviteCode,
-  verifyInviteSignature,
-} from "@/lib/invite-tokens.server";
+import { hashInviteCode, signInviteCode, verifyInviteSignature } from "@/lib/invite-tokens.server";
 
 const HOUR = 60 * 60 * 1000;
 const DEFAULT_TTL_HOURS = 72;
@@ -222,7 +218,9 @@ export const getInviteTokenAnalytics = createServerFn({ method: "GET" })
 
     const { data: rows, error } = await supabaseAdmin
       .from("invite_short_codes")
-      .select("id, session_id, kind, expires_at, max_uses, uses, revoked_at, created_by, created_at, signature")
+      .select(
+        "id, session_id, kind, expires_at, max_uses, uses, revoked_at, created_by, created_at, signature",
+      )
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(2000);
@@ -230,7 +228,11 @@ export const getInviteTokenAnalytics = createServerFn({ method: "GET" })
 
     const list = rows ?? [];
 
-    let active = 0, expired = 0, exhausted = 0, revoked = 0, redemptions = 0;
+    let active = 0,
+      expired = 0,
+      exhausted = 0,
+      revoked = 0,
+      redemptions = 0;
     const byDay = new Map<string, { created: number; redeemed: number }>();
     const hostCounts = new Map<string, number>();
 
@@ -259,16 +261,18 @@ export const getInviteTokenAnalytics = createServerFn({ method: "GET" })
       .slice(-14)
       .map(([day, v]) => ({ day, ...v }));
 
-    const topHostIds = [...hostCounts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10);
+    const topHostIds = [...hostCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
 
-    let hostProfiles: Record<string, { username: string | null; display_name: string | null }> = {};
+    const hostProfiles: Record<string, { username: string | null; display_name: string | null }> =
+      {};
     if (topHostIds.length) {
       const { data: profs } = await supabaseAdmin
         .from("profiles")
         .select("id, username, display_name")
-        .in("id", topHostIds.map(([id]) => id));
+        .in(
+          "id",
+          topHostIds.map(([id]) => id),
+        );
       for (const p of profs ?? []) {
         hostProfiles[p.id] = { username: p.username ?? null, display_name: p.display_name ?? null };
       }
@@ -278,10 +282,13 @@ export const getInviteTokenAnalytics = createServerFn({ method: "GET" })
     const recent = list.slice(0, 50).map((r) => {
       const isExpired = new Date(r.expires_at).getTime() < now;
       const isExhausted = (r.uses ?? 0) >= (r.max_uses ?? 0);
-      const status: "active" | "expired" | "exhausted" | "revoked" =
-        r.revoked_at ? "revoked" :
-        isExpired ? "expired" :
-        isExhausted ? "exhausted" : "active";
+      const status: "active" | "expired" | "exhausted" | "revoked" = r.revoked_at
+        ? "revoked"
+        : isExpired
+          ? "expired"
+          : isExhausted
+            ? "exhausted"
+            : "active";
       return {
         id: r.id,
         sessionId: r.session_id,

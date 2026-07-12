@@ -24,7 +24,8 @@ export async function computeFocalPoint(file: File | Blob): Promise<FocalPoint> 
         const faces = await detector.detect(bmp).catch(() => []);
         if (faces.length > 0) {
           // Average centers, slight bias upward (athletes are typically upper-frame).
-          let cx = 0, cy = 0;
+          let cx = 0,
+            cy = 0;
           for (const f of faces) {
             cx += f.boundingBox.x + f.boundingBox.width / 2;
             cy += f.boundingBox.y + f.boundingBox.height / 2;
@@ -64,14 +65,16 @@ async function brightnessCentroid(bmp: ImageBitmap): Promise<FocalPoint | null> 
     if (!ctx) return null;
     ctx.drawImage(bmp, 0, 0, W, H);
     const { data } = ctx.getImageData(0, 0, W, H);
-    let sx = 0, sy = 0, sw = 0;
+    let sx = 0,
+      sy = 0,
+      sw = 0;
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const i = (y * W + x) * 4;
         // perceived luminance
         const l = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
         // mild upper-frame bias
-        const weight = l * (1 - y / H * 0.35);
+        const weight = l * (1 - (y / H) * 0.35);
         sx += x * weight;
         sy += y * weight;
         sw += weight;

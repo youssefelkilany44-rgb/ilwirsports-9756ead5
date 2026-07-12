@@ -5,7 +5,8 @@ import { supabaseForUser, errorResult, jsonResult } from "./_admin";
 export default defineTool({
   name: "find_competitions",
   title: "Ask ILWIR: find competitions",
-  description: "Find real leagues and tournaments the player can explore or join, filtered by sport, city, or type.",
+  description:
+    "Find real leagues and tournaments the player can explore or join, filtered by sport, city, or type.",
   inputSchema: {
     sport: z.string().max(60).optional(),
     city: z.string().max(80).optional(),
@@ -21,16 +22,29 @@ export default defineTool({
     const wantTournaments = !type || type === "tournament" || type === "any";
     const [leaguesRes, tournamentsRes] = await Promise.all([
       wantLeagues
-        ? sb.from("leagues").select("id, name, city, status, sport_id, sports(name,slug)").limit(lim)
+        ? sb
+            .from("leagues")
+            .select("id, name, city, status, sport_id, sports(name,slug)")
+            .limit(lim)
         : Promise.resolve({ data: [] as any[] }),
       wantTournaments
-        ? sb.from("tournaments").select("id, name, city, status, sport_id, starts_at, sports(name,slug)").limit(lim)
+        ? sb
+            .from("tournaments")
+            .select("id, name, city, status, sport_id, starts_at, sports(name,slug)")
+            .limit(lim)
         : Promise.resolve({ data: [] as any[] }),
     ]);
     const filter = (rows: any[]) =>
       rows.filter((r) => {
         if (city && !(r.city ?? "").toLowerCase().includes(city.toLowerCase())) return false;
-        if (sport && !(r.sports?.slug === sport.toLowerCase() || r.sports?.name?.toLowerCase().includes(sport.toLowerCase()))) return false;
+        if (
+          sport &&
+          !(
+            r.sports?.slug === sport.toLowerCase() ||
+            r.sports?.name?.toLowerCase().includes(sport.toLowerCase())
+          )
+        )
+          return false;
         return true;
       });
     return jsonResult({

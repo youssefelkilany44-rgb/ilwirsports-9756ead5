@@ -39,23 +39,21 @@ const ITEMS: Item[] = [
   },
   {
     id: "fix-2",
-    title: "FIX 2 — \"clubs\" wording in membership perks",
+    title: 'FIX 2 — "clubs" wording in membership perks',
     to: "/membership",
     expect: [
-      "Pro card perks list shows \"Run up to 3 clubs\" and \"Featured clubs in Discover\".",
-      "Elite card shows \"Unlimited clubs\".",
-      "Footer reads \"Your history, sessions and clubs stay yours.\"",
-      "FAQ reads \"Your history, sessions, clubs and achievements are always kept.\"",
-      "No occurrences of \"communities\" in any perk line.",
+      'Pro card perks list shows "Run up to 3 clubs" and "Featured clubs in Discover".',
+      'Elite card shows "Unlimited clubs".',
+      'Footer reads "Your history, sessions and clubs stay yours."',
+      'FAQ reads "Your history, sessions, clubs and achievements are always kept."',
+      'No occurrences of "communities" in any perk line.',
     ],
   },
   {
     id: "fix-3",
-    title: "FIX 3 — \"Club competitions\" header on Compete",
+    title: 'FIX 3 — "Club competitions" header on Compete',
     to: "/compete",
-    expect: [
-      "Third section header reads \"Club competitions\" (not \"Community competitions\").",
-    ],
+    expect: ['Third section header reads "Club competitions" (not "Community competitions").'],
   },
   {
     id: "fix-4",
@@ -63,7 +61,7 @@ const ITEMS: Item[] = [
     to: "/clubs",
     expect: [
       "Page should show actual club cards / browse UI.",
-      "Must NOT render the LockedExperience \"Brotherhood Clubs Are Preparing\" screen.",
+      'Must NOT render the LockedExperience "Brotherhood Clubs Are Preparing" screen.',
       "Same applies to /tournaments.",
     ],
   },
@@ -113,7 +111,7 @@ const ITEMS: Item[] = [
     expect: [
       "Drill into a league → match.",
       "Match page has sticky top bar with ← back arrow; fallback → /leagues/:leagueId",
-      "Old inline \"Back to league\" link is removed.",
+      'Old inline "Back to league" link is removed.',
     ],
   },
   {
@@ -121,9 +119,9 @@ const ITEMS: Item[] = [
     title: "FIX 6 — Admin league creation: sport + entry fee",
     to: "/admin/leagues",
     expect: [
-      "Click \"New league\" — sheet opens.",
+      'Click "New league" — sheet opens.',
       "Sport field is a <select> with 8 options (tennis, padel, pickleball, badminton, futsal, football, basketball, volleyball).",
-      "\"Entry fee (RM)\" numeric input is present below City/Region.",
+      '"Entry fee (RM)" numeric input is present below City/Region.',
       "Submit wires entry_fee_cents = RM × 100 to createFlexLeague.",
     ],
   },
@@ -133,9 +131,9 @@ const ITEMS: Item[] = [
     to: "/blog",
     expect: [
       "Open any blog article (e.g. /blog/best-futsal-courts-kuala-lumpur).",
-      "Sticky \"← Blog\" header pinned to top.",
-      "Bottom of article shows the gold-bordered \"Find a game tonight.\" CTA → /sessions.",
-      "Old \"← All articles\" link at the very bottom is gone.",
+      'Sticky "← Blog" header pinned to top.',
+      'Bottom of article shows the gold-bordered "Find a game tonight." CTA → /sessions.',
+      'Old "← All articles" link at the very bottom is gone.',
     ],
   },
 ];
@@ -152,27 +150,20 @@ function FixPassQA() {
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
           Internal QA
         </p>
-        <h2 className="mt-1 font-display text-2xl font-bold text-pearl">
-          7-fix audit checklist
-        </h2>
+        <h2 className="mt-1 font-display text-2xl font-bold text-pearl">7-fix audit checklist</h2>
         <p className="mt-2 text-sm text-mist">
-          Tap each row to open the affected route in a new tab and verify the
-          expected text or component. Noindexed; not part of public nav.
+          Tap each row to open the affected route in a new tab and verify the expected text or
+          component. Noindexed; not part of public nav.
         </p>
 
         <ul className="mt-6 space-y-3">
           {ITEMS.map((item) => (
-            <li
-              key={item.id}
-              className="rounded-2xl border border-border/60 bg-card/40 p-4"
-            >
+            <li key={item.id} className="rounded-2xl border border-border/60 bg-card/40 p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="size-4 text-emerald-glow shrink-0" />
-                    <h3 className="font-display text-sm font-bold text-pearl">
-                      {item.title}
-                    </h3>
+                    <h3 className="font-display text-sm font-bold text-pearl">{item.title}</h3>
                   </div>
                   <Link
                     to={item.to as string}
@@ -195,9 +186,9 @@ function FixPassQA() {
         </ul>
 
         <p className="mt-8 text-[11px] text-muted-foreground">
-          Done? Migration <code className="text-pearl">feature_flags</code>{" "}
-          (clubs + tournaments) is already applied via the audit pass. Tier
-          badge reads from <code className="text-pearl">display_tier</code>.
+          Done? Migration <code className="text-pearl">feature_flags</code> (clubs + tournaments) is
+          already applied via the audit pass. Tier badge reads from{" "}
+          <code className="text-pearl">display_tier</code>.
         </p>
       </div>
     </main>

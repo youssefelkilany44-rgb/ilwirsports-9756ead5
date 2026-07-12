@@ -10,14 +10,7 @@
  * src/routes/sessions.$sessionId.payments.tsx (function `act`).
  */
 import { describe, it, expect, beforeEach } from "vitest";
-import {
-  render,
-  screen,
-  fireEvent,
-  waitFor,
-  cleanup,
-  within,
-} from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import React from "react";
 
@@ -83,7 +76,10 @@ function Console({
   );
 }
 
-function renderConsole(rows: Row[], decide: (id: string, d: "approved" | "rejected") => Promise<void>) {
+function renderConsole(
+  rows: Row[],
+  decide: (id: string, d: "approved" | "rejected") => Promise<void>,
+) {
   const qc = makeClient();
   return {
     qc,

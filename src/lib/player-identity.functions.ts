@@ -55,8 +55,8 @@ export type PlayerQuickProfile = {
 function tierNameFromLevel(level: number): string {
   if (level >= 20) return "Legend";
   if (level >= 12) return "Champion";
-  if (level >= 6)  return "Vanguard";
-  if (level >= 3)  return "Rising";
+  if (level >= 6) return "Vanguard";
+  if (level >= 3) return "Rising";
   return "Rookie";
 }
 
@@ -65,7 +65,8 @@ function levelFromTotalXp(xp: number): number {
   // pulling client utils into the server-fn module graph. Single source of
   // truth still lives in xp-utils.ts; if the curve changes, update both.
   const safe = Math.max(0, xp | 0);
-  let level = 1, acc = 0;
+  let level = 1,
+    acc = 0;
   const costForLevel = (l: number): number => {
     if (l < 10) {
       let n = 200;
@@ -76,7 +77,11 @@ function levelFromTotalXp(xp: number): number {
     return 2200;
   };
   let need = costForLevel(1);
-  while (acc + need <= safe) { acc += need; level++; need = costForLevel(level); }
+  while (acc + need <= safe) {
+    acc += need;
+    level++;
+    need = costForLevel(level);
+  }
   return level;
 }
 
@@ -88,72 +93,81 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
     const targetId = data.userId;
     const isSelf = targetId === viewerId;
 
-    const [profileRes, privateRes, sportsRes, clubsRes, joinedRes, hostedRes, friendshipRes, followingRes, followedByRes, presenceRes, lbRes] =
-      await Promise.all([
-        supabase
-          .from("profiles")
-          .select("id, display_name, username, avatar_url, bio, created_at, display_tier, is_verified, can_organize")
-          .eq("id", targetId)
-          .maybeSingle(),
-        // profiles_private might be RLS-blocked for other users — silently skip
-        supabase
-          .from("profiles_private")
-          .select("preferred_city, location")
-          .eq("id", targetId)
-          .maybeSingle(),
-        supabase
-          .from("user_sports")
-          .select("sport_id, skill_level, positions, sports(id, name)")
-          .eq("user_id", targetId),
-        supabase
-          .from("club_members")
-          .select("club_id, clubs(id, name, avatar_url)")
-          .eq("user_id", targetId)
-          .limit(8),
-        supabase
-          .from("session_participants")
-          .select("session_id", { count: "exact", head: true })
-          .eq("user_id", targetId)
-          .in("status", ["joined", "attended"]),
-        supabase
-          .from("sessions")
-          .select("id", { count: "exact", head: true })
-          .eq("host_id", targetId),
-        isSelf
-          ? Promise.resolve({ data: null })
-          : supabase
-              .from("friendships")
-              .select("status, requester_id, addressee_id")
-              .or(
-                `and(requester_id.eq.${viewerId},addressee_id.eq.${targetId}),and(requester_id.eq.${targetId},addressee_id.eq.${viewerId})`,
-              )
-              .maybeSingle(),
-        isSelf
-          ? Promise.resolve({ count: 0 })
-          : supabase
-              .from("follows")
-              .select("follower_id", { head: true, count: "exact" })
-              .eq("follower_id", viewerId)
-              .eq("followee_id", targetId),
-        isSelf
-          ? Promise.resolve({ count: 0 })
-          : supabase
-              .from("follows")
-              .select("follower_id", { head: true, count: "exact" })
-              .eq("follower_id", targetId)
-              .eq("followee_id", viewerId),
-        supabase
-          .from("user_presence")
-          .select("last_seen_at")
-          .eq("user_id", targetId)
-          .maybeSingle(),
-        // Public-safe identity signals (leaderboard_entries RLS = read-all).
-        supabase
-          .from("leaderboard_entries")
-          .select("board_type, period, scope_type, scope_value, score, rank")
-          .eq("user_id", targetId)
-          .limit(64),
-      ]);
+    const [
+      profileRes,
+      privateRes,
+      sportsRes,
+      clubsRes,
+      joinedRes,
+      hostedRes,
+      friendshipRes,
+      followingRes,
+      followedByRes,
+      presenceRes,
+      lbRes,
+    ] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select(
+          "id, display_name, username, avatar_url, bio, created_at, display_tier, is_verified, can_organize",
+        )
+        .eq("id", targetId)
+        .maybeSingle(),
+      // profiles_private might be RLS-blocked for other users — silently skip
+      supabase
+        .from("profiles_private")
+        .select("preferred_city, location")
+        .eq("id", targetId)
+        .maybeSingle(),
+      supabase
+        .from("user_sports")
+        .select("sport_id, skill_level, positions, sports(id, name)")
+        .eq("user_id", targetId),
+      supabase
+        .from("club_members")
+        .select("club_id, clubs(id, name, avatar_url)")
+        .eq("user_id", targetId)
+        .limit(8),
+      supabase
+        .from("session_participants")
+        .select("session_id", { count: "exact", head: true })
+        .eq("user_id", targetId)
+        .in("status", ["joined", "attended"]),
+      supabase
+        .from("sessions")
+        .select("id", { count: "exact", head: true })
+        .eq("host_id", targetId),
+      isSelf
+        ? Promise.resolve({ data: null })
+        : supabase
+            .from("friendships")
+            .select("status, requester_id, addressee_id")
+            .or(
+              `and(requester_id.eq.${viewerId},addressee_id.eq.${targetId}),and(requester_id.eq.${targetId},addressee_id.eq.${viewerId})`,
+            )
+            .maybeSingle(),
+      isSelf
+        ? Promise.resolve({ count: 0 })
+        : supabase
+            .from("follows")
+            .select("follower_id", { head: true, count: "exact" })
+            .eq("follower_id", viewerId)
+            .eq("followee_id", targetId),
+      isSelf
+        ? Promise.resolve({ count: 0 })
+        : supabase
+            .from("follows")
+            .select("follower_id", { head: true, count: "exact" })
+            .eq("follower_id", targetId)
+            .eq("followee_id", viewerId),
+      supabase.from("user_presence").select("last_seen_at").eq("user_id", targetId).maybeSingle(),
+      // Public-safe identity signals (leaderboard_entries RLS = read-all).
+      supabase
+        .from("leaderboard_entries")
+        .select("board_type, period, scope_type, scope_value, score, rank")
+        .eq("user_id", targetId)
+        .limit(64),
+    ]);
 
     if (!profileRes.data) {
       throw new Error("Profile not found");
@@ -207,9 +221,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
           .or(`requester_id.eq.${uid},addressee_id.eq.${uid}`)
           .eq("status", "accepted");
         return new Set<string>(
-          (data ?? []).map((r: any) =>
-            r.requester_id === uid ? r.addressee_id : r.requester_id,
-          ),
+          (data ?? []).map((r: any) => (r.requester_id === uid ? r.addressee_id : r.requester_id)),
         );
       };
       const [a, b] = await Promise.all([accepted(viewerId), accepted(targetId)]);
@@ -240,7 +252,11 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
     // boards for the lowest (best) rank achieved.
     const lbRows: any[] = (lbRes as any)?.data ?? [];
     const xpRow = lbRows.find(
-      (r) => r.board_type === "xp" && r.period === "all_time" && r.scope_type === "global" && r.scope_value === "all",
+      (r) =>
+        r.board_type === "xp" &&
+        r.period === "all_time" &&
+        r.scope_type === "global" &&
+        r.scope_value === "all",
     );
     const totalXp = Number(xpRow?.score ?? 0) | 0;
     const level = levelFromTotalXp(totalXp);

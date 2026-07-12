@@ -11,7 +11,8 @@ import { BackButton } from "@/components/navigation/BackButton";
 export const Route = createFileRoute("/settings/account/sessions")({
   beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Sessions · Settings — ILWIR" }] }),
-  component: SessionsPage });
+  component: SessionsPage,
+});
 
 function parseUA(ua: string): { device: string; icon: "mobile" | "desktop" } {
   if (/iPhone|iPad|Android/i.test(ua)) {
@@ -47,7 +48,8 @@ function SessionsPage() {
         device: parsed.device,
         icon: parsed.icon,
         signedInAt: issuedAt,
-        email: session?.user.email ?? null });
+        email: session?.user.email ?? null,
+      });
     })();
   }, []);
 
@@ -72,7 +74,8 @@ function SessionsPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
+        }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <BackButton fallbackTo="/profile" />

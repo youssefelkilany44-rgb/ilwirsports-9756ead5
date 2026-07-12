@@ -46,7 +46,14 @@ export type ScanMetaRow = {
   last_scan_note: string;
 };
 
-const FindingSort = z.enum(["added_at", "updated_at", "severity", "status", "title", "scanner_name"]);
+const FindingSort = z.enum([
+  "added_at",
+  "updated_at",
+  "severity",
+  "status",
+  "title",
+  "scanner_name",
+]);
 const WarningSort = z.enum(["seen_at", "code", "label", "target"]);
 const SortDir = z.enum(["asc", "desc"]);
 
@@ -115,12 +122,13 @@ export const listSecurityFindings = createServerFn({ method: "POST" })
       findingsPageSize: fSize,
       warningsPage: wPage,
       warningsPageSize: wSize,
-      meta:
-        (meta as ScanMetaRow | null) ??
-        { last_scan_at: null, last_scan_status: "idle", last_scan_note: "" },
+      meta: (meta as ScanMetaRow | null) ?? {
+        last_scan_at: null,
+        last_scan_status: "idle",
+        last_scan_note: "",
+      },
     };
   });
-
 
 export const addSecurityFinding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -251,17 +259,15 @@ export const setSecurityScanMeta = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin((context as any).supabase, (context as any).userId);
-    const { error } = await supabaseAdmin
-      .from("admin_security_scan_meta" as any)
-      .upsert(
-        {
-          id: 1,
-          last_scan_at: new Date().toISOString(),
-          last_scan_status: data.last_scan_status,
-          last_scan_note: data.last_scan_note ?? "",
-        } as never,
-        { onConflict: "id" },
-      );
+    const { error } = await supabaseAdmin.from("admin_security_scan_meta" as any).upsert(
+      {
+        id: 1,
+        last_scan_at: new Date().toISOString(),
+        last_scan_status: data.last_scan_status,
+        last_scan_note: data.last_scan_note ?? "",
+      } as never,
+      { onConflict: "id" },
+    );
     if (error) throw new Error(error.message);
     return { ok: true as const };
   });

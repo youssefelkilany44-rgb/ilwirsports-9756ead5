@@ -139,7 +139,9 @@ export function useSeenObserver(
   const observerRef = useRef<IntersectionObserver | null>(null);
   const seenMaxRef = useRef<string>(""); // ISO created_at of latest acked msg
   const pendingRef = useRef<string>("");
-  const elMetaRef = useRef<WeakMap<Element, { createdAt: string; senderId: string }>>(new WeakMap());
+  const elMetaRef = useRef<WeakMap<Element, { createdAt: string; senderId: string }>>(
+    new WeakMap(),
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;

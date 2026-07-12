@@ -15,7 +15,10 @@ import { toast } from "sonner";
 import { Award, BadgeCheck, Check, Loader2, MessageCircle } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { supabase } from "@/integrations/supabase/client";
-import { submitOrganizerApplication, withdrawOrganizerApplication } from "@/lib/organizer.functions";
+import {
+  submitOrganizerApplication,
+  withdrawOrganizerApplication,
+} from "@/lib/organizer.functions";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
 
 export const Route = createFileRoute("/_authenticated/become-organizer")({
@@ -50,13 +53,20 @@ async function loadEligibility(): Promise<Eligibility | null> {
   if (!userId) return null;
 
   const [profileRes, sessionsRes, sportsRes, appRes] = await Promise.all([
-    supabase.from("profiles").select("created_at, can_organize, city").eq("id", userId).maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("created_at, can_organize, city")
+      .eq("id", userId)
+      .maybeSingle(),
     supabase
       .from("session_participants")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
       .in("status", ["joined", "attended"]),
-    supabase.from("user_sports").select("sport_id", { count: "exact", head: true }).eq("user_id", userId),
+    supabase
+      .from("user_sports")
+      .select("sport_id", { count: "exact", head: true })
+      .eq("user_id", userId),
     supabase
       .from("organizer_applications")
       .select("id,status,support_thread_id")
@@ -149,7 +159,9 @@ function BecomeOrganizerPage() {
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/profile" />
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">Organizer</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
+            Organizer
+          </p>
           <h1 className="font-display text-xl font-bold text-pearl">Become an Organizer</h1>
         </div>
       </header>
@@ -212,7 +224,9 @@ function Row({ ok, label }: { ok: boolean; label: string }) {
     <li className="flex items-center gap-2 text-sm">
       <span
         className={`grid h-5 w-5 place-items-center rounded-full border ${
-          ok ? "border-emerald-glow/60 bg-emerald-glow/10 text-emerald-glow" : "border-mist/40 text-mist"
+          ok
+            ? "border-emerald-glow/60 bg-emerald-glow/10 text-emerald-glow"
+            : "border-mist/40 text-mist"
         }`}
       >
         {ok ? <Check className="h-3 w-3" /> : null}
@@ -227,14 +241,21 @@ function Checklist({ el }: { el: Eligibility }) {
     <section className="rounded-2xl border border-border/60 bg-card/40 p-5">
       <h3 className="text-sm font-semibold uppercase tracking-wider text-mist">Eligibility</h3>
       <ul className="mt-3 space-y-2">
-        <Row ok={el.ageOk} label={`Account at least 14 days old (currently ${el.accountAgeDays}d)`} />
-        <Row ok={el.sessionsOk} label={`Joined at least 5 sessions (currently ${el.sessionsJoined})`} />
+        <Row
+          ok={el.ageOk}
+          label={`Account at least 14 days old (currently ${el.accountAgeDays}d)`}
+        />
+        <Row
+          ok={el.sessionsOk}
+          label={`Joined at least 5 sessions (currently ${el.sessionsJoined})`}
+        />
         <Row ok={el.hasCity} label="City set on your profile (recommended)" />
         <Row ok={el.hasSport} label="At least one sport added to your profile (recommended)" />
       </ul>
       {(!el.ageOk || !el.sessionsOk) && (
         <p className="mt-3 text-[12px] text-mist">
-          Hard requirements must be met before you can submit. Recommended items help us approve faster.
+          Hard requirements must be met before you can submit. Recommended items help us approve
+          faster.
         </p>
       )}
     </section>
@@ -303,7 +324,6 @@ function FormStepper({
   submitting: boolean;
   disabled: boolean;
 }) {
-
   const step1Ok = form.sport.trim() && form.city.trim() && form.whatsapp.trim().length >= 5;
   const step2Ok = form.venuesText.trim().length >= 5 && form.pitchText.trim().length >= 20;
 
@@ -445,8 +465,8 @@ function SuccessScreen({ threadId }: { threadId: string | null }) {
       <BadgeCheck className="mx-auto h-10 w-10 text-emerald-glow" />
       <h3 className="mt-3 font-display text-xl font-bold text-pearl">Application received</h3>
       <p className="mt-2 text-sm text-mist">
-        We've opened a chat thread with our team to help you set up. Reply there with any
-        questions — most decisions land within 7 days.
+        We've opened a chat thread with our team to help you set up. Reply there with any questions
+        — most decisions land within 7 days.
       </p>
       {threadId && (
         <Link

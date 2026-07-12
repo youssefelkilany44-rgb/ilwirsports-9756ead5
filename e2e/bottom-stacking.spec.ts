@@ -26,18 +26,14 @@ async function expectAbovetabs(page: Page, locator: string, label: string) {
   if (!nav) test.skip(true, `no bottom nav present for ${label}`);
   const el = await page.locator(locator).first().boundingBox();
   if (!el) test.skip(true, `${label} not rendered`);
-  expect.soft(el!.y + el!.height, `${label} bottom edge`).toBeLessThanOrEqual(
-    nav!.y - MIN_GAP + 1,
-  );
+  expect.soft(el!.y + el!.height, `${label} bottom edge`).toBeLessThanOrEqual(nav!.y - MIN_GAP + 1);
 }
 
 test.describe("bottom UI never collides with tab bar", () => {
   test("sticky CTA bar (StickyBottomLayout / StickyActionBar) sits above nav", async ({ page }) => {
     await page.goto("/sessions");
     await page.waitForLoadState("networkidle");
-    const candidate = page.locator(
-      "[data-sticky-bottom-layout],[data-sticky-action-bar]",
-    );
+    const candidate = page.locator("[data-sticky-bottom-layout],[data-sticky-action-bar]");
     if ((await candidate.count()) > 0) {
       await expectAbovetabs(
         page,
@@ -59,9 +55,7 @@ test.describe("bottom UI never collides with tab bar", () => {
     const nav = await navBox(page);
     const box = await fab.first().boundingBox();
     if (nav && box) {
-      expect.soft(box.y + box.height, "FAB bottom edge").toBeLessThanOrEqual(
-        nav.y - MIN_GAP + 1,
-      );
+      expect.soft(box.y + box.height, "FAB bottom edge").toBeLessThanOrEqual(nav.y - MIN_GAP + 1);
     }
     await page.screenshot({ path: `test-results/bottom-stacking-fab.png` });
   });

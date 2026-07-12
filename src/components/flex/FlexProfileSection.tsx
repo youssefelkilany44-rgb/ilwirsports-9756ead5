@@ -25,7 +25,10 @@ export function FlexProfileSection({ userId }: { userId: string }) {
     let cancelled = false;
     (async () => {
       const uid = await currentUserId();
-      if (!uid) { if (!cancelled) setViewerTier("free"); return; }
+      if (!uid) {
+        if (!cancelled) setViewerTier("free");
+        return;
+      }
       const { data } = await supabase
         .from("profiles")
         .select("display_tier")
@@ -33,7 +36,9 @@ export function FlexProfileSection({ userId }: { userId: string }) {
         .maybeSingle();
       if (!cancelled) setViewerTier(((data as any)?.display_tier as string) ?? "free");
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const { data, isLoading } = useQuery({
@@ -45,7 +50,8 @@ export function FlexProfileSection({ userId }: { userId: string }) {
         .eq("user_id", userId)
         .order("joined_at", { ascending: false });
       const list = (players ?? []) as FlexPlayerRow[];
-      if (list.length === 0) return { players: [], seasons: [], leagues: [], divisions: [], history: [] };
+      if (list.length === 0)
+        return { players: [], seasons: [], leagues: [], divisions: [], history: [] };
 
       const seasonIds = list.map((p) => p.season_id);
       const divisionIds = list.map((p) => p.division_id).filter(Boolean) as string[];
@@ -70,7 +76,11 @@ export function FlexProfileSection({ userId }: { userId: string }) {
         seasons: (seasons ?? []) as any[],
         leagues: (leagues ?? []) as any[],
         divisions: (divisions ?? []) as any[],
-        history: (history ?? []) as Array<{ rating_after: number; computed_at: string; season_id: string }>,
+        history: (history ?? []) as Array<{
+          rating_after: number;
+          computed_at: string;
+          season_id: string;
+        }>,
       };
     },
   });
@@ -86,7 +96,9 @@ export function FlexProfileSection({ userId }: { userId: string }) {
   }
   if (!data || data.players.length === 0) return null;
 
-  const flexLeagues = data.leagues.filter((l: any) => l.format === "flex_singles" || l.format === "flex_doubles");
+  const flexLeagues = data.leagues.filter(
+    (l: any) => l.format === "flex_singles" || l.format === "flex_doubles",
+  );
   if (flexLeagues.length === 0) return null;
 
   return (
@@ -99,7 +111,8 @@ export function FlexProfileSection({ userId }: { userId: string }) {
           const season = data.seasons.find((s: any) => s.id === p.season_id);
           if (!season) return null;
           const league = data.leagues.find((l: any) => l.id === season.league_id);
-          if (!league || (league.format !== "flex_singles" && league.format !== "flex_doubles")) return null;
+          if (!league || (league.format !== "flex_singles" && league.format !== "flex_doubles"))
+            return null;
           const div = data.divisions.find((d: any) => d.id === p.division_id);
           return (
             <div key={p.id} className="rounded-2xl border border-border bg-card/40 p-3">
@@ -107,12 +120,17 @@ export function FlexProfileSection({ userId }: { userId: string }) {
                 <div className="min-w-0">
                   <div className="text-sm font-semibold truncate">{league.name}</div>
                   <div className="text-[10px] text-muted-foreground mt-0.5">
-                    {league.sport} · {season.name}{div ? ` · Div ${div.code}` : ""}
+                    {league.sport} · {season.name}
+                    {div ? ` · Div ${div.code}` : ""}
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="font-display text-base font-bold text-pearl tabular-nums">{Math.round(p.rating ?? 1500)}</div>
-                  <div className="text-[9px] uppercase tracking-wider text-muted-foreground">Rating</div>
+                  <div className="font-display text-base font-bold text-pearl tabular-nums">
+                    {Math.round(p.rating ?? 1500)}
+                  </div>
+                  <div className="text-[9px] uppercase tracking-wider text-muted-foreground">
+                    Rating
+                  </div>
                 </div>
               </div>
             </div>
@@ -144,9 +162,12 @@ export function FlexProfileSection({ userId }: { userId: string }) {
 function RatingChart({ points }: { points: Array<{ rating_after: number; computed_at: string }> }) {
   const path = useMemo(() => {
     if (points.length < 2) return null;
-    const w = 320, h = 80, pad = 6;
+    const w = 320,
+      h = 80,
+      pad = 6;
     const ys = points.map((p) => p.rating_after);
-    const min = Math.min(...ys), max = Math.max(...ys);
+    const min = Math.min(...ys),
+      max = Math.max(...ys);
     const range = max - min || 1;
     const step = (w - pad * 2) / (points.length - 1);
     return points
@@ -166,11 +187,19 @@ function RatingChart({ points }: { points: Array<{ rating_after: number; compute
     <div>
       <svg viewBox="0 0 320 80" className="w-full h-20">
         {path && (
-          <path d={path} fill="none" stroke="hsl(var(--primary))" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            d={path}
+            fill="none"
+            stroke="hsl(var(--primary))"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         )}
       </svg>
       <div className="text-[10px] text-muted-foreground mt-1">
-        {points.length} confirmed match{points.length === 1 ? "" : "es"} · Latest {Math.round(last.rating_after)}
+        {points.length} confirmed match{points.length === 1 ? "" : "es"} · Latest{" "}
+        {Math.round(last.rating_after)}
       </div>
     </div>
   );
@@ -183,7 +212,8 @@ function ProTeaser({ pointsCount }: { pointsCount: number }) {
       <div className="flex-1">
         <div className="text-[12px] font-semibold text-pearl">Unlock the rating curve</div>
         <div className="text-[10px] text-muted-foreground">
-          {pointsCount} match event{pointsCount === 1 ? "" : "s"} recorded. Pro members see the full history graph and trend analysis.
+          {pointsCount} match event{pointsCount === 1 ? "" : "s"} recorded. Pro members see the full
+          history graph and trend analysis.
         </div>
       </div>
     </div>

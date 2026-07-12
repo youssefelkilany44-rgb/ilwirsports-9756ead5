@@ -6,13 +6,7 @@ import { computeFocalPoint } from "@/lib/focal-point";
 
 const BUCKET = "gallery-media";
 
-export type AlbumType =
-  | "session"
-  | "tournament"
-  | "club"
-  | "brotherhood"
-  | "achievement"
-  | "deen";
+export type AlbumType = "session" | "tournament" | "club" | "brotherhood" | "achievement" | "deen";
 
 export type AlbumVisibility =
   | "private"
@@ -45,8 +39,6 @@ export type Album = {
   purge_after?: string | null;
   item_count?: number;
 };
-
-
 
 export type GalleryItem = {
   id: string;
@@ -86,13 +78,8 @@ export async function listAlbums(): Promise<Album[]> {
   return (data ?? []) as Album[];
 }
 
-
 export async function getAlbum(id: string): Promise<Album> {
-  const { data, error } = await supabase
-    .from("gallery_albums")
-    .select("*")
-    .eq("id", id)
-    .single();
+  const { data, error } = await supabase.from("gallery_albums").select("*").eq("id", id).single();
   if (error) throw new Error(error.message);
   return data as Album;
 }
@@ -110,15 +97,18 @@ export async function createAlbum(input: {
 }): Promise<Album> {
   const userId = await currentUserId();
   if (!userId) throw new Error("Sign in required");
-  let vis: AlbumVisibility =
-    input.visibility ?? (input.is_public === false ? "private" : "public");
+  let vis: AlbumVisibility = input.visibility ?? (input.is_public === false ? "private" : "public");
   if (vis === "session_only" && !input.session_id) vis = "private";
   if (vis === "club_only" && !input.club_id) vis = "private";
   const seed = Math.random().toString(36).slice(2, 10);
 
   let coverUrl: string | null = null;
   if (input.coverFile) {
-    const compressed = await compressImage(input.coverFile, { maxWidth: 1600, maxHeight: 1600, quality: 0.85 });
+    const compressed = await compressImage(input.coverFile, {
+      maxWidth: 1600,
+      maxHeight: 1600,
+      quality: 0.85,
+    });
     const ext = compressed.type.includes("png") ? "png" : "webp";
     const path = `${userId}/covers/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, compressed, {
@@ -164,13 +154,19 @@ export async function setAlbumCoverFromFile(albumId: string, file: File): Promis
   });
   if (upErr) throw new Error(upErr.message);
   const url = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-  const { error } = await supabase.from("gallery_albums").update({ cover_url: url }).eq("id", albumId);
+  const { error } = await supabase
+    .from("gallery_albums")
+    .update({ cover_url: url })
+    .eq("id", albumId);
   if (error) throw new Error(error.message);
   return url;
 }
 
 export async function setAlbumCoverFromUrl(albumId: string, url: string): Promise<void> {
-  const { error } = await supabase.from("gallery_albums").update({ cover_url: url }).eq("id", albumId);
+  const { error } = await supabase
+    .from("gallery_albums")
+    .update({ cover_url: url })
+    .eq("id", albumId);
   if (error) throw new Error(error.message);
 }
 
@@ -182,7 +178,6 @@ export async function clearAlbumCover(albumId: string): Promise<void> {
     .eq("id", albumId);
   if (error) throw new Error(error.message);
 }
-
 
 export async function deleteAlbum(id: string) {
   // Hard delete — kept for admin paths. Prefer softDeleteAlbum for users.
@@ -210,9 +205,14 @@ export async function purgeAlbum(id: string) {
       .eq("album_id", id);
     const paths = (rows ?? []).map((r) => r.storage_path).filter(Boolean) as string[];
     if (paths.length) {
-      await supabase.storage.from(BUCKET).remove(paths).catch(() => {});
+      await supabase.storage
+        .from(BUCKET)
+        .remove(paths)
+        .catch(() => {});
     }
-  } catch { /* non-fatal */ }
+  } catch {
+    /* non-fatal */
+  }
   const { error } = await supabase.from("gallery_albums").delete().eq("id", id);
   if (error) throw new Error(error.message);
 }
@@ -237,7 +237,6 @@ export async function updateAlbum(
   const { error } = await supabase.from("gallery_albums").update(next).eq("id", id);
   if (error) throw new Error(error.message);
 }
-
 
 export async function setAlbumVisibility(id: string, visibility: AlbumVisibility): Promise<void> {
   const { error } = await supabase
@@ -311,7 +310,8 @@ export async function listAlbumsByScopePage(opts: {
     .eq("created_by", userId)
     .limit(limit + 1);
 
-  if (scope === "active") q = q.is("archived_at", null).is("hidden_at", null).is("deleted_at", null);
+  if (scope === "active")
+    q = q.is("archived_at", null).is("hidden_at", null).is("deleted_at", null);
   else if (scope === "archived") q = q.not("archived_at", "is", null).is("deleted_at", null);
   else if (scope === "hidden") q = q.not("hidden_at", "is", null).is("deleted_at", null);
   else if (scope === "deleted") q = q.not("deleted_at", "is", null);
@@ -336,9 +336,8 @@ export async function listAlbumsByScopePage(opts: {
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
   const last = items[items.length - 1];
-  const nextCursor = hasMore && last
-    ? (sort.startsWith("title") ? last.title : last.created_at)
-    : null;
+  const nextCursor =
+    hasMore && last ? (sort.startsWith("title") ? last.title : last.created_at) : null;
   return { items, nextCursor };
 }
 
@@ -359,8 +358,14 @@ export async function bulkPurgeAlbums(ids: string[]): Promise<void> {
       .select("storage_path")
       .in("album_id", ids);
     const paths = (rows ?? []).map((r) => r.storage_path).filter(Boolean) as string[];
-    if (paths.length) await supabase.storage.from(BUCKET).remove(paths).catch(() => {});
-  } catch { /* non-fatal */ }
+    if (paths.length)
+      await supabase.storage
+        .from(BUCKET)
+        .remove(paths)
+        .catch(() => {});
+  } catch {
+    /* non-fatal */
+  }
   const { error } = await supabase.from("gallery_albums").delete().in("id", ids);
   if (error) throw new Error(error.message);
 }
@@ -402,7 +407,6 @@ export async function getAlbumMediaCount(albumId: string): Promise<number> {
   return count ?? 0;
 }
 
-
 export type LinkOption = { id: string; label: string; sport?: string | null };
 
 export async function listMyRecentSessions(): Promise<LinkOption[]> {
@@ -441,7 +445,9 @@ export type AlbumLinkContext = {
   club: { id: string; name: string } | null;
 };
 
-export async function getAlbumLinkContext(album: Pick<Album, "session_id" | "club_id">): Promise<AlbumLinkContext> {
+export async function getAlbumLinkContext(
+  album: Pick<Album, "session_id" | "club_id">,
+): Promise<AlbumLinkContext> {
   const [sess, club] = await Promise.all([
     album.session_id
       ? supabase.from("sessions").select("id, title").eq("id", album.session_id).maybeSingle()
@@ -510,7 +516,6 @@ export async function getSessionMemorySuggestion(sessionId: string): Promise<Mem
   };
 }
 
-
 export async function listItems(albumId: string): Promise<GalleryItem[]> {
   const { data, error } = await supabase
     .from("gallery_items")
@@ -546,7 +551,9 @@ export async function uploadItems(
   let done = 0;
   for (const raw of files) {
     const isVideo = raw.type.startsWith("video/");
-    const file = isVideo ? raw : await compressImage(raw, { maxWidth: 1920, maxHeight: 1920, quality: 0.84 });
+    const file = isVideo
+      ? raw
+      : await compressImage(raw, { maxWidth: 1920, maxHeight: 1920, quality: 0.84 });
     const dims = isVideo ? null : await getImageDimensions(file);
     const focal = isVideo ? null : await computeFocalPoint(file).catch(() => null);
 
@@ -604,7 +611,10 @@ export async function uploadItems(
 
 export async function deleteItem(item: GalleryItem) {
   if (item.storage_path) {
-    await supabase.storage.from(BUCKET).remove([item.storage_path]).catch(() => {});
+    await supabase.storage
+      .from(BUCKET)
+      .remove([item.storage_path])
+      .catch(() => {});
   }
   const { error } = await supabase.from("gallery_items").delete().eq("id", item.id);
   if (error) throw new Error(error.message);
@@ -614,7 +624,13 @@ export async function updateItemTags(itemId: string, tags: string[]) {
   const clean = Array.from(
     new Set(
       tags
-        .map((t) => t.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, 24))
+        .map((t) =>
+          t
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]/g, "-")
+            .slice(0, 24),
+        )
         .filter(Boolean),
     ),
   ).slice(0, 12);
@@ -671,7 +687,9 @@ export async function listComments(itemId: string): Promise<Comment[]> {
     .from("profiles")
     .select("id, display_name, avatar_url")
     .in("id", ids);
-  const map = new Map((profs ?? []).map((p) => [p.id, { display_name: p.display_name, avatar_url: p.avatar_url }]));
+  const map = new Map(
+    (profs ?? []).map((p) => [p.id, { display_name: p.display_name, avatar_url: p.avatar_url }]),
+  );
   return rows.map((r) => ({ ...r, author: map.get(r.user_id) ?? null }));
 }
 
@@ -697,9 +715,17 @@ export async function deleteComment(id: string) {
 export async function getLikeState(itemId: string): Promise<{ count: number; liked: boolean }> {
   const userId = await currentUserId();
   const [{ count }, mine] = await Promise.all([
-    supabase.from("gallery_likes").select("id", { count: "exact", head: true }).eq("item_id", itemId),
+    supabase
+      .from("gallery_likes")
+      .select("id", { count: "exact", head: true })
+      .eq("item_id", itemId),
     userId
-      ? supabase.from("gallery_likes").select("id").eq("item_id", itemId).eq("user_id", userId).maybeSingle()
+      ? supabase
+          .from("gallery_likes")
+          .select("id")
+          .eq("item_id", itemId)
+          .eq("user_id", userId)
+          .maybeSingle()
       : Promise.resolve({ data: null } as { data: null }),
   ]);
   return { count: count ?? 0, liked: Boolean((mine as { data: unknown }).data) };

@@ -60,8 +60,14 @@ async function withE2eFlag(page: Page, path: string) {
 async function signIn(page: Page) {
   await withE2eFlag(page, "/login");
   await page.getByPlaceholder(/email/i).first().fill(USER_EMAIL!);
-  await page.getByPlaceholder(/password/i).first().fill(USER_PASSWORD!);
-  await page.getByRole("button", { name: /sign in|log in/i }).first().click();
+  await page
+    .getByPlaceholder(/password/i)
+    .first()
+    .fill(USER_PASSWORD!);
+  await page
+    .getByRole("button", { name: /sign in|log in/i })
+    .first()
+    .click();
   // Land anywhere off /login (could be /onboarding, /, or a deferred deep link).
   await page.waitForURL((u) => !new URL(u).pathname.startsWith("/login"), {
     timeout: 15_000,
@@ -83,19 +89,16 @@ test.describe("identity smoke — public surfaces (always run)", () => {
     await assertNotBlank(page);
     // Unauthenticated visitor: the page MUST route them to sign in, not crash.
     // Once authBoot resolves, status flips from "checking" to "need-auth".
-    await expect(
-      page.getByRole("link", { name: /sign in to accept/i }),
-    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("link", { name: /sign in to accept/i })).toBeVisible({
+      timeout: 10_000,
+    });
     // Confirm we're still on the invite URL (no redirect loop swallowed it).
     expect(new URL(page.url()).pathname).toBe(`/admin/invite/${INVALID_INVITE}`);
   });
 });
 
 test.describe("identity smoke — authenticated journey", () => {
-  test.skip(
-    !USER_EMAIL || !USER_PASSWORD,
-    "E2E_USER_EMAIL / E2E_USER_PASSWORD env vars not set",
-  );
+  test.skip(!USER_EMAIL || !USER_PASSWORD, "E2E_USER_EMAIL / E2E_USER_PASSWORD env vars not set");
 
   test("sign in → useUserId and getClientUserId resolve the SAME id", async ({ page }) => {
     await signIn(page);
@@ -110,9 +113,7 @@ test.describe("identity smoke — authenticated journey", () => {
     ).toBe(id.clientUserId);
   });
 
-  test("post sign-in landing is a real page, not /login (no redirect loop)", async ({
-    page,
-  }) => {
+  test("post sign-in landing is a real page, not /login (no redirect loop)", async ({ page }) => {
     await signIn(page);
     const path = new URL(page.url()).pathname;
     expect(path).not.toMatch(/^\/login/);
@@ -120,9 +121,7 @@ test.describe("identity smoke — authenticated journey", () => {
     await assertNotBlank(page);
   });
 
-  test("invalid invite while signed in surfaces a categorized error code", async ({
-    page,
-  }) => {
+  test("invalid invite while signed in surfaces a categorized error code", async ({ page }) => {
     await signIn(page);
     await withE2eFlag(page, `/admin/invite/${INVALID_INVITE}`);
     await assertNotBlank(page);
@@ -145,9 +144,7 @@ test.describe("identity smoke — authenticated journey", () => {
     expect(id?.hookUserId).toBe(id?.clientUserId);
   });
 
-  test("navigating to /onboarding keeps identity consistent across tabs", async ({
-    page,
-  }) => {
+  test("navigating to /onboarding keeps identity consistent across tabs", async ({ page }) => {
     await signIn(page);
     const before = await waitForAuthReady(page);
     await withE2eFlag(page, "/onboarding");
@@ -163,10 +160,7 @@ test.describe("identity smoke — authenticated journey", () => {
 });
 
 test.describe("identity smoke — valid invite (opt-in)", () => {
-  test.skip(
-    !USER_EMAIL || !USER_PASSWORD || !VALID_INVITE,
-    "E2E_INVITE_TOKEN not set",
-  );
+  test.skip(!USER_EMAIL || !USER_PASSWORD || !VALID_INVITE, "E2E_INVITE_TOKEN not set");
 
   test("valid invite accepts and lands inside /admin", async ({ page }) => {
     await signIn(page);

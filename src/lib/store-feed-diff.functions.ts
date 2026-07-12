@@ -28,9 +28,7 @@ export const getFeedDiff = createServerFn({ method: "GET" })
     const ids = items.map((i) => i.itemGroupId);
     const { data: products } = await supabaseAdmin
       .from("products")
-      .select(
-        "id, slug, title, description, price_cents, currency, product_variants(stock)",
-      )
+      .select("id, slug, title, description, price_cents, currency, product_variants(stock)")
       .in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
     const byId = new Map<string, any>();
     for (const p of products ?? []) byId.set((p as any).id, p);
@@ -41,10 +39,7 @@ export const getFeedDiff = createServerFn({ method: "GET" })
         ? {
             title: p.title as string,
             price: `${((p.price_cents ?? 0) / 100).toFixed(2)} ${(p.currency ?? "MYR").toUpperCase()}`,
-            stock: (p.product_variants ?? []).reduce(
-              (n: number, v: any) => n + (v.stock ?? 0),
-              0,
-            ),
+            stock: (p.product_variants ?? []).reduce((n: number, v: any) => n + (v.stock ?? 0), 0),
           }
         : null;
       const google = {
@@ -55,27 +50,21 @@ export const getFeedDiff = createServerFn({ method: "GET" })
       const meta = {
         title: it.title,
         price: it.price,
-        availability:
-          it.availability === "in_stock" ? "in stock" : "out of stock",
+        availability: it.availability === "in_stock" ? "in stock" : "out of stock",
       };
       const tiktok = {
         title: it.title,
         price: it.price,
-        availability:
-          it.availability === "in_stock" ? "in stock" : "out of stock",
+        availability: it.availability === "in_stock" ? "in stock" : "out of stock",
       };
       const warnings: string[] = [];
       if (storefront) {
-        if (storefront.title !== it.title)
-          warnings.push("Title differs from storefront");
-        if (storefront.price !== it.price)
-          warnings.push("Price differs from storefront");
+        if (storefront.title !== it.title) warnings.push("Title differs from storefront");
+        if (storefront.price !== it.price) warnings.push("Price differs from storefront");
         const feedInStock = it.availability === "in_stock";
         const storeInStock = (storefront.stock ?? 0) > 0;
-        if (feedInStock !== storeInStock)
-          warnings.push("Availability differs from live stock");
-        if (it.title.length > 150)
-          warnings.push("Title > 150 chars (Google max)");
+        if (feedInStock !== storeInStock) warnings.push("Availability differs from live stock");
+        if (it.title.length > 150) warnings.push("Title > 150 chars (Google max)");
         if (!it.imageLink) warnings.push("Missing image_link");
       }
       return { id: it.id, storefront, google, meta, tiktok, warnings };

@@ -85,14 +85,24 @@ export function useUnreadNotifications() {
         ch
           .on(
             "postgres_changes",
-            { event: "INSERT", schema: "public", table: "notification_history", filter: `user_id=eq.${userId}` },
+            {
+              event: "INSERT",
+              schema: "public",
+              table: "notification_history",
+              filter: `user_id=eq.${userId}`,
+            },
             (payload: any) => {
               if (payload?.new?.opened_at == null) setHistoryCount((c) => c + 1);
             },
           )
           .on(
             "postgres_changes",
-            { event: "UPDATE", schema: "public", table: "notification_history", filter: `user_id=eq.${userId}` },
+            {
+              event: "UPDATE",
+              schema: "public",
+              table: "notification_history",
+              filter: `user_id=eq.${userId}`,
+            },
             (payload: any) => {
               const before = payload?.old?.opened_at;
               const after = payload?.new?.opened_at;
@@ -106,7 +116,13 @@ export function useUnreadNotifications() {
             source: "use-unread-notifications",
             message: `Realtime subscribe status=${status} (notification_history)`,
             stack: err instanceof Error ? err.stack : undefined,
-            context: { action: "subscribe", userId, status, table: "notification_history", critical: false },
+            context: {
+              action: "subscribe",
+              userId,
+              status,
+              table: "notification_history",
+              critical: false,
+            },
           });
         }
       },
@@ -118,14 +134,24 @@ export function useUnreadNotifications() {
         ch
           .on(
             "postgres_changes",
-            { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
+            {
+              event: "INSERT",
+              schema: "public",
+              table: "notifications",
+              filter: `user_id=eq.${userId}`,
+            },
             (payload: any) => {
               if (payload?.new?.read_at == null) setNotifCount((c) => c + 1);
             },
           )
           .on(
             "postgres_changes",
-            { event: "UPDATE", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
+            {
+              event: "UPDATE",
+              schema: "public",
+              table: "notifications",
+              filter: `user_id=eq.${userId}`,
+            },
             (payload: any) => {
               const before = payload?.old?.read_at;
               const after = payload?.new?.read_at;
@@ -135,7 +161,12 @@ export function useUnreadNotifications() {
           )
           .on(
             "postgres_changes",
-            { event: "DELETE", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
+            {
+              event: "DELETE",
+              schema: "public",
+              table: "notifications",
+              filter: `user_id=eq.${userId}`,
+            },
             (payload: any) => {
               if (payload?.old?.read_at == null) setNotifCount((c) => Math.max(0, c - 1));
             },
@@ -146,7 +177,13 @@ export function useUnreadNotifications() {
             source: "use-unread-notifications",
             message: `Realtime subscribe status=${status} (notifications)`,
             stack: err instanceof Error ? err.stack : undefined,
-            context: { action: "subscribe", userId, status, table: "notifications", critical: false },
+            context: {
+              action: "subscribe",
+              userId,
+              status,
+              table: "notifications",
+              critical: false,
+            },
           });
         }
       },

@@ -31,7 +31,9 @@ function fmtDate(iso: string | null) {
   return new Date(iso).toLocaleDateString("en-MY", { dateStyle: "medium" });
 }
 function money(c: number) {
-  return new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format((c ?? 0) / 100);
+  return new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format(
+    (c ?? 0) / 100,
+  );
 }
 
 function AdminMembershipsRoute() {
@@ -142,7 +144,9 @@ function AdminMembershipsRoute() {
           ["Churn 30d", k.cancelled_30d ?? 0],
         ].map(([label, value]) => (
           <div key={label as string} className="rounded-2xl border border-white/10 bg-white/5 p-3">
-            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist">{label as string}</div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist">
+              {label as string}
+            </div>
             <div className="mt-1 font-display text-xl font-bold">{value as any}</div>
           </div>
         ))}
@@ -160,7 +164,9 @@ function AdminMembershipsRoute() {
             (intents.data ?? []).map((row: any) => (
               <div key={row.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
                 <span className="font-mono text-xs text-mist">{row.id.slice(0, 8)}</span>
-                <span className="font-bold">@{row.profile?.username ?? row.user_id.slice(0, 8)}</span>
+                <span className="font-bold">
+                  @{row.profile?.username ?? row.user_id.slice(0, 8)}
+                </span>
                 <span className="uppercase">{row.tier}</span>
                 <span className="text-mist">{row.cycle}</span>
                 <span>{money(row.amount_cents)}</span>
@@ -244,7 +250,9 @@ function AdminMembershipsRoute() {
                 <tr key={r.id} className="hover:bg-white/[0.03]">
                   <td className="px-3 py-2">
                     <div className="font-medium">@{r.username ?? r.user_id.slice(0, 8)}</div>
-                    {r.display_name ? <div className="text-xs text-mist">{r.display_name}</div> : null}
+                    {r.display_name ? (
+                      <div className="text-xs text-mist">{r.display_name}</div>
+                    ) : null}
                   </td>
                   <td className="px-3 py-2 uppercase">{r.tier}</td>
                   <td className="px-3 py-2">
@@ -270,7 +278,12 @@ function AdminMembershipsRoute() {
                         className="rounded-md border border-white/15 px-2 py-1 text-xs hover:bg-white/5"
                         title="Stops future charges. Member keeps features until period_end."
                         onClick={() => {
-                          if (!confirm("Cancel auto-renew? Member keeps features until period_end; no further charges.")) return;
+                          if (
+                            !confirm(
+                              "Cancel auto-renew? Member keeps features until period_end; no further charges.",
+                            )
+                          )
+                            return;
                           revoke.mutate({ user_id: r.user_id, tier: r.tier, hard: false });
                         }}
                       >
@@ -283,7 +296,12 @@ function AdminMembershipsRoute() {
                       className="ml-2 rounded-md border border-amber-400/40 px-2 py-1 text-xs text-amber-200 hover:bg-amber-500/10"
                       title="Immediate hard revoke. Hides features now, keeps data, cancels recurring billing, clears Playbook."
                       onClick={() => {
-                        if (!confirm("Reset this user to Free?\n\n• Features hide immediately\n• Data is kept\n• Recurring billing is cancelled\n• Playbook clears on next page load")) return;
+                        if (
+                          !confirm(
+                            "Reset this user to Free?\n\n• Features hide immediately\n• Data is kept\n• Recurring billing is cancelled\n• Playbook clears on next page load",
+                          )
+                        )
+                          return;
                         reset.mutate(r.user_id);
                       }}
                     >
@@ -330,7 +348,10 @@ function ManualGrant({
       <div className="flex flex-col">
         <input
           value={userId}
-          onChange={(e) => { setUserId(e.target.value); if (error) setError(null); }}
+          onChange={(e) => {
+            setUserId(e.target.value);
+            if (error) setError(null);
+          }}
           placeholder="User UUID"
           aria-invalid={invalid || !!error}
           aria-describedby="manual-grant-user-id-error"

@@ -48,12 +48,7 @@ const SUSPICIOUS_TOKENS = [
   "qr-code-generator",
 ];
 
-const DUITNOW_HOSTS = [
-  "duitnow.com.my",
-  "qr.duitnow.com.my",
-  "paynet.my",
-  "qr.paynet.my",
-];
+const DUITNOW_HOSTS = ["duitnow.com.my", "qr.duitnow.com.my", "paynet.my", "qr.paynet.my"];
 const BANK_HOSTS = [
   "maybank2u.com.my",
   "cimbclicks.com.my",
@@ -106,7 +101,8 @@ export async function validatePaymentQr(file: File): Promise<QrValidationResult>
       return {
         ok: false,
         code: "no_qr_detected",
-        reason: "We couldn't read a QR in that image. Try a sharper, well-lit screenshot of the QR alone.",
+        reason:
+          "We couldn't read a QR in that image. Try a sharper, well-lit screenshot of the QR alone.",
       };
     }
 
@@ -118,7 +114,8 @@ export async function validatePaymentQr(file: File): Promise<QrValidationResult>
       return {
         ok: false,
         code: "unstable_decode",
-        reason: "QR didn't decode consistently across scans — the image may be edited or composited.",
+        reason:
+          "QR didn't decode consistently across scans — the image may be edited or composited.",
       };
     }
 

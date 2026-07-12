@@ -45,7 +45,9 @@ export function DeletedAlbumCard({
   const [confirm, setConfirm] = useState<null | "restore" | "purge">(null);
 
   useEffect(() => {
-    getAlbumMediaCount(album.id).then(setCount).catch(() => setCount(0));
+    getAlbumMediaCount(album.id)
+      .then(setCount)
+      .catch(() => setCount(0));
   }, [album.id]);
 
   const remaining = daysLeft(album.purge_after);
@@ -215,4 +217,3 @@ export function DeletedAlbumCard({
     </motion.div>
   );
 }
-

@@ -93,10 +93,7 @@ export const getVenueAmenitiesFn = createServerFn({ method: "POST" })
         if (typeof lat !== "number" || typeof lng !== "number") continue;
         const d = haversine(data.lat, data.lng, lat, lng);
         const tags = el.tags ?? {};
-        if (
-          tags.amenity === "place_of_worship" &&
-          tags.religion === "muslim"
-        ) {
+        if (tags.amenity === "place_of_worship" && tags.religion === "muslim") {
           if (!bestMosque || d < bestMosque.d) {
             bestMosque = { d, name: tags.name ?? null, lat, lng };
           }

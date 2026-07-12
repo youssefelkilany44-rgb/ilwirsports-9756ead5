@@ -5,9 +5,7 @@ import { ArrowLeft, Beaker, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { simulateOrderStatus } from "@/lib/hitpay-simulator.functions";
 
-export const Route = createFileRoute(
-  "/_authenticated/admin/notifications/hitpay-simulator",
-)({
+export const Route = createFileRoute("/_authenticated/admin/notifications/hitpay-simulator")({
   head: () => ({
     meta: [
       { title: "HitPay Webhook Simulator · ILWIR Admin" },
@@ -29,10 +27,7 @@ function HitpaySimulatorPage() {
     setBusy(true);
     try {
       const r = await simulate({ data: { orderId, status } });
-      setResults((prev) => [
-        { at: new Date().toISOString(), status, ...r },
-        ...prev,
-      ].slice(0, 20));
+      setResults((prev) => [{ at: new Date().toISOString(), status, ...r }, ...prev].slice(0, 20));
       toast.success(
         `Simulated ${status}: history=${r.notify.history}, pushed=${r.notify.pushed}, emailed=${r.notify.emailed}, skipped=${r.notify.skipped}`,
       );
@@ -62,9 +57,9 @@ function HitpaySimulatorPage() {
           </div>
           <p className="mt-2 text-sm text-emerald-100/60">
             Replays an <code className="rounded bg-black/30 px-1">order_paid</code> or
-            <code className="ml-1 rounded bg-black/30 px-1">order_shipped</code> event
-            against any order to verify dedupe and notification fallback. Re-run with
-            the same order &amp; status to confirm dedupe (history rows should NOT grow).
+            <code className="ml-1 rounded bg-black/30 px-1">order_shipped</code> event against any
+            order to verify dedupe and notification fallback. Re-run with the same order &amp;
+            status to confirm dedupe (history rows should NOT grow).
           </p>
         </header>
 
@@ -96,9 +91,7 @@ function HitpaySimulatorPage() {
 
         <section className="mt-6">
           <h2 className="mb-2 text-sm font-semibold text-emerald-50">Recent runs</h2>
-          {results.length === 0 && (
-            <p className="text-xs text-emerald-200/40">No runs yet.</p>
-          )}
+          {results.length === 0 && <p className="text-xs text-emerald-200/40">No runs yet.</p>}
           <ul className="space-y-2">
             {results.map((r, idx) => (
               <li

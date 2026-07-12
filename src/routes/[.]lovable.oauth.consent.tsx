@@ -66,8 +66,7 @@ function Consent() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const clientName =
-    details?.client?.name ?? details?.client?.client_name ?? "an app";
+  const clientName = details?.client?.name ?? details?.client?.client_name ?? "an app";
 
   async function decide(approve: boolean) {
     setBusy(true);
@@ -95,8 +94,8 @@ function Consent() {
       <div className="max-w-md w-full rounded-2xl border border-border bg-card p-6 shadow-lg">
         <h1 className="text-xl font-semibold mb-1">Connect {clientName} to ILWIR</h1>
         <p className="text-sm text-muted-foreground mb-4">
-          {clientName} will be able to call ILWIR&apos;s enabled tools while you are signed in.
-          This does not bypass ILWIR&apos;s permissions or backend policies.
+          {clientName} will be able to call ILWIR&apos;s enabled tools while you are signed in. This
+          does not bypass ILWIR&apos;s permissions or backend policies.
         </p>
         <ul className="text-sm text-muted-foreground space-y-1 mb-6 list-disc list-inside">
           <li>Share your basic profile</li>

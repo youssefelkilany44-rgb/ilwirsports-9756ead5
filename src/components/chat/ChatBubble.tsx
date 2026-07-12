@@ -45,7 +45,12 @@ export type ChatBubbleMsg = {
   media_height: number | null;
   deleted_at: string | null;
   created_at: string;
-  profiles?: { display_name: string | null; avatar_url: string | null; display_tier?: string | null; is_verified?: boolean | null } | null;
+  profiles?: {
+    display_name: string | null;
+    avatar_url: string | null;
+    display_tier?: string | null;
+    is_verified?: boolean | null;
+  } | null;
 };
 
 export type Reader = { display_name: string | null };
@@ -135,7 +140,6 @@ export function ChatBubble({
                   verifiedSize="xs"
                 />
               </p>
-
             )}
 
             <div className={`flex items-center gap-1.5 ${mine ? "flex-row-reverse" : ""}`}>
@@ -146,9 +150,7 @@ export function ChatBubble({
                   </div>
                 ) : msg.kind === "image" && msg.media_url ? (
                   <div
-                    className={`relative overflow-hidden rounded-2xl ${
-                      hasReactions ? "mb-3" : ""
-                    }`}
+                    className={`relative overflow-hidden rounded-2xl ${hasReactions ? "mb-3" : ""}`}
                   >
                     {quoted && (
                       <div className="px-2 pt-2">
@@ -197,9 +199,7 @@ export function ChatBubble({
                         : "border border-border bg-card text-pearl"
                     } ${hasReactions ? "mb-3" : ""}`}
                   >
-                    {quoted && (
-                      <ReplyQuote quote={quoted} mine={mine} onJump={onJumpToQuoted} />
-                    )}
+                    {quoted && <ReplyQuote quote={quoted} mine={mine} onJump={onJumpToQuoted} />}
                     <p className="whitespace-pre-wrap break-words">{msg.body}</p>
                     <ReactionPill
                       reactions={reactions}
@@ -236,7 +236,8 @@ export function ChatBubble({
             >
               {new Date(msg.created_at).toLocaleTimeString(undefined, {
                 hour: "numeric",
-                minute: "2-digit", hour12: true,
+                minute: "2-digit",
+                hour12: true,
               })}
             </p>
 

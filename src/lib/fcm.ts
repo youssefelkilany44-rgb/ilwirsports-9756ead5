@@ -10,12 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { currentSession } from "@/lib/current-user";
 import { isStandalone } from "@/hooks/use-pwa-install";
 
-export type FcmPlatform =
-  | "android-apk"
-  | "android-pwa"
-  | "ios-pwa"
-  | "desktop"
-  | "web";
+export type FcmPlatform = "android-apk" | "android-pwa" | "ios-pwa" | "desktop" | "web";
 
 let cachedConfig: Record<string, string> | null = null;
 let cachedToken: string | null = null;
@@ -27,10 +22,18 @@ type PushStateListener = () => void;
 const pushStateListeners = new Set<PushStateListener>();
 function emitPushStateChange() {
   for (const fn of pushStateListeners) {
-    try { fn(); } catch { /* ignore */ }
+    try {
+      fn();
+    } catch {
+      /* ignore */
+    }
   }
   if (typeof window !== "undefined") {
-    try { window.dispatchEvent(new Event("ilwir:fcm-state")); } catch { /* ignore */ }
+    try {
+      window.dispatchEvent(new Event("ilwir:fcm-state"));
+    } catch {
+      /* ignore */
+    }
   }
 }
 export function subscribePushState(fn: PushStateListener): () => void {
@@ -64,11 +67,7 @@ export function isPushSupported(): boolean {
 function isLovablePreview(): boolean {
   if (typeof window === "undefined") return true;
   const h = window.location.hostname;
-  if (
-    h.includes("lovable.app") ||
-    h.includes("lovableproject.com") ||
-    h.includes("id-preview--")
-  )
+  if (h.includes("lovable.app") || h.includes("lovableproject.com") || h.includes("id-preview--"))
     return true;
   try {
     return window.self !== window.top;
@@ -79,8 +78,9 @@ function isLovablePreview(): boolean {
 
 function isCapacitor(): boolean {
   if (typeof window === "undefined") return false;
-  return !!(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
-    .Capacitor?.isNativePlatform?.();
+  return !!(
+    window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }
+  ).Capacitor?.isNativePlatform?.();
 }
 
 export function detectFcmPlatform(): FcmPlatform {
@@ -137,7 +137,9 @@ async function waitForActiveWorker(
         navigator.serviceWorker.ready,
         new Promise((r) => setTimeout(r, timeoutMs)),
       ]);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return !!reg.active;
   }
   return await new Promise<boolean>((resolve) => {
@@ -160,7 +162,12 @@ async function waitForActiveWorker(
   });
 }
 
-async function logSwFailure(stage: string, errorCode: string | null, errorMessage: string, swState: string | null) {
+async function logSwFailure(
+  stage: string,
+  errorCode: string | null,
+  errorMessage: string,
+  swState: string | null,
+) {
   try {
     const { supabase } = await import("@/integrations/supabase/client");
     const { data } = await supabase.auth.getUser();
@@ -196,7 +203,12 @@ async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null
       lastRegistrationError =
         "Push setup is still starting. Keep this page open for a moment, then retry.";
       emitPushStateChange();
-      void logSwFailure("sw_activation_timeout", "SW_NOT_ACTIVE", "Service worker did not reach active state within 8s", reg.active ? "active" : reg.installing ? "installing" : reg.waiting ? "waiting" : "unknown");
+      void logSwFailure(
+        "sw_activation_timeout",
+        "SW_NOT_ACTIVE",
+        "Service worker did not reach active state within 8s",
+        reg.active ? "active" : reg.installing ? "installing" : reg.waiting ? "waiting" : "unknown",
+      );
       return null;
     }
     return reg;
@@ -232,13 +244,11 @@ export function __resetFcmRetryStateForTests() {
   fcmRetryTimer = null;
   cachedToken = null;
   lastRegistrationError = null;
-    lastRegistrationFailureKind = null;
-    lastRegistrationRetryable = true;
+  lastRegistrationFailureKind = null;
+  lastRegistrationRetryable = true;
   registeringPromise = null;
   emitPushStateChange();
 }
-
-
 
 /**
  * Manual-retry entry used by the toast action. Respects the same toast
@@ -252,8 +262,7 @@ function requestFcmRetry() {
   cachedToken = null;
   registeringPromise = null;
   const now = Date.now();
-  const withinCooldown =
-    fcmLastToastAt > 0 && now - fcmLastToastAt < FCM_TOAST_COOLDOWN_MS;
+  const withinCooldown = fcmLastToastAt > 0 && now - fcmLastToastAt < FCM_TOAST_COOLDOWN_MS;
   if (withinCooldown) {
     if (fcmRetryTimer) return; // already scheduled
     const attempt = Math.max(1, fcmRegistrationAttempts);
@@ -275,9 +284,13 @@ function redactString(s: string): string {
     .replace(/[A-Za-z0-9_-]{40,}/g, "[redacted]");
 }
 function sanitizeFcmError(err: unknown) {
-  const e = err as
-    | { name?: string; code?: string; message?: string; stack?: string; [k: string]: unknown }
-    | null;
+  const e = err as {
+    name?: string;
+    code?: string;
+    message?: string;
+    stack?: string;
+    [k: string]: unknown;
+  } | null;
   const raw = e?.message ?? String(err ?? "");
   const message = redactString(raw).slice(0, 500);
   const stack = e?.stack ? redactString(e.stack).slice(0, 2000) : null;
@@ -320,7 +333,8 @@ function classifyFcmFailure(error: ReturnType<typeof sanitizeFcmError>): {
     return {
       kind: "config",
       retryable: false,
-      displayMessage: "Push provider config is invalid. Update the notification API key, then reload.",
+      displayMessage:
+        "Push provider config is invalid. Update the notification API key, then reload.",
     };
   }
 
@@ -421,7 +435,8 @@ export async function getDeviceToken(): Promise<string | null> {
   if (isLovablePreview()) {
     lastRegistrationFailureKind = "config";
     lastRegistrationRetryable = false;
-    lastRegistrationError = "Push registration is disabled in preview. Use the installed app or custom domain.";
+    lastRegistrationError =
+      "Push registration is disabled in preview. Use the installed app or custom domain.";
     emitPushStateChange();
     return null;
   }
@@ -444,15 +459,11 @@ export async function getDeviceToken(): Promise<string | null> {
         "BCkCgOChVJcgJnJ3N41cRJZnUxpCphLW2_H887EeNLX3K2UclgZqQPuQ6qvEtrvl88rk1TQ9Jwzsjr5LDZDk_bo";
 
       const [{ initializeApp, getApps }, { getMessaging, getToken, onMessage, isSupported }] =
-        await Promise.all([
-          import("firebase/app"),
-          import("firebase/messaging"),
-        ]);
+        await Promise.all([import("firebase/app"), import("firebase/messaging")]);
 
       if (!(await isSupported())) return null;
 
-      const app =
-        getApps().length > 0 ? getApps()[0] : initializeApp(cfg as never);
+      const app = getApps().length > 0 ? getApps()[0] : initializeApp(cfg as never);
       const messaging = getMessaging(app);
       const swReg = await registerServiceWorker();
       if (!swReg) return null;
@@ -527,18 +538,16 @@ async function persistToken(token: string): Promise<void> {
     if (!uid) return;
     const platform = detectFcmPlatform();
     const ua = typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null;
-    const { error } = await supabase
-      .from("fcm_tokens")
-      .upsert(
-        {
-          user_id: uid,
-          token,
-          platform,
-          user_agent: ua,
-          last_seen_at: new Date().toISOString(),
-        } as never,
-        { onConflict: "token" },
-      );
+    const { error } = await supabase.from("fcm_tokens").upsert(
+      {
+        user_id: uid,
+        token,
+        platform,
+        user_agent: ua,
+        last_seen_at: new Date().toISOString(),
+      } as never,
+      { onConflict: "token" },
+    );
     if (error) throw error;
   } catch (err) {
     const message = (err as Error)?.message ?? String(err);

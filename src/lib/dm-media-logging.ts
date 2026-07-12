@@ -11,7 +11,10 @@ type DmMediaFailureArgs = {
 };
 
 export async function reportDmMediaFailure(args: DmMediaFailureArgs): Promise<void> {
-  const message = args.error instanceof Error ? args.error.message : String(args.error ?? "Unknown dm-media failure");
+  const message =
+    args.error instanceof Error
+      ? args.error.message
+      : String(args.error ?? "Unknown dm-media failure");
   const parsed = parseDmMediaPath(args.path);
   await reportClientError({
     source: "dm-media-storage",

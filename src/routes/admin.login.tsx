@@ -11,11 +11,14 @@ import { toast } from "sonner";
 import { Shield } from "lucide-react";
 
 export const Route = createFileRoute("/admin/login")({
-  head: () => ({ meta: [{ title: "Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [{ title: "Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
+  }),
   validateSearch: (search: Record<string, unknown>) => ({
-    redirect: typeof search.redirect === "string" && search.redirect.startsWith("/admin/")
-      ? search.redirect
-      : undefined,
+    redirect:
+      typeof search.redirect === "string" && search.redirect.startsWith("/admin/")
+        ? search.redirect
+        : undefined,
   }),
   component: AdminLoginPage,
 });
@@ -47,7 +50,13 @@ function AdminLoginPage() {
         throw new Error("Access denied");
       }
       await recordAttempt({
-        data: { outcome: "success", method, isStaff: true, roles: res.roles ?? [], redirectedTo: redirectTo },
+        data: {
+          outcome: "success",
+          method,
+          isStaff: true,
+          roles: res.roles ?? [],
+          redirectedTo: redirectTo,
+        },
       }).catch(() => {});
       navigate({ to: redirectTo as any });
     } catch (e: any) {
@@ -76,7 +85,9 @@ function AdminLoginPage() {
     try {
       await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}/admin/login?return=1${search.redirect ? `&redirect=${encodeURIComponent(search.redirect)}` : ""}` },
+        options: {
+          redirectTo: `${window.location.origin}/admin/login?return=1${search.redirect ? `&redirect=${encodeURIComponent(search.redirect)}` : ""}`,
+        },
       });
     } catch (e: any) {
       toast.error(e.message ?? "Google sign-in failed");
@@ -96,12 +107,23 @@ function AdminLoginPage() {
         if (cancelled) return;
         if (res?.isStaff) {
           await recordAttempt({
-            data: { outcome: "success", method: "google", isStaff: true, roles: res.roles ?? [], redirectedTo: redirectTo },
+            data: {
+              outcome: "success",
+              method: "google",
+              isStaff: true,
+              roles: res.roles ?? [],
+              redirectedTo: redirectTo,
+            },
           }).catch(() => {});
           navigate({ to: redirectTo as any });
         } else {
           await recordAttempt({
-            data: { outcome: "access_denied", method: "google", isStaff: false, roles: res.roles ?? [] },
+            data: {
+              outcome: "access_denied",
+              method: "google",
+              isStaff: false,
+              roles: res.roles ?? [],
+            },
           }).catch(() => {});
           await supabase.auth.signOut();
           toast.error("Access denied");

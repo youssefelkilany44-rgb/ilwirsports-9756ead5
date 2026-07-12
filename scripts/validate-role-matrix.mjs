@@ -31,7 +31,9 @@ const roleNames = new Set(Object.keys(matrix.roles ?? {}));
 for (const [fn, def] of Object.entries(matrix.functions ?? {})) {
   for (const role of def.callableBy ?? []) {
     if (!roleNames.has(role)) {
-      errors.push(`✗ functions.${fn}.callableBy references unknown role "${role}". Add it under roles.${role}.`);
+      errors.push(
+        `✗ functions.${fn}.callableBy references unknown role "${role}". Add it under roles.${role}.`,
+      );
     }
   }
 }
@@ -51,4 +53,6 @@ if (errors.length) {
   process.exit(1);
 }
 
-console.log(`OK — role-matrix valid (${roleNames.size} roles, ${Object.keys(matrix.functions).length} functions, ${matrix.errorMappings.length} mappings).`);
+console.log(
+  `OK — role-matrix valid (${roleNames.size} roles, ${Object.keys(matrix.functions).length} functions, ${matrix.errorMappings.length} mappings).`,
+);

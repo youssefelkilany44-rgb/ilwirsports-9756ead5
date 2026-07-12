@@ -6,7 +6,8 @@ import { maskEmail, maskPhone } from "./_mask";
 export default defineTool({
   name: "admin_get_user_profile_support_view",
   title: "Admin: user profile (support view)",
-  description: "Admin-only. Returns a support-safe profile view: identity, tier, verified, onboarding, joined sessions count, plus MASKED email + phone. Never returns full contact values.",
+  description:
+    "Admin-only. Returns a support-safe profile view: identity, tier, verified, onboarding, joined sessions count, plus MASKED email + phone. Never returns full contact values.",
   inputSchema: {
     user_id: z.string().uuid().optional(),
     username: z.string().trim().min(1).optional(),
@@ -18,7 +19,11 @@ export default defineTool({
     if (!user_id && !username) return errorResult("Provide user_id or username.", "missing_input");
 
     const admin = supabaseServiceRole();
-    let query = admin.from("profiles").select("id, username, display_name, city, gender, phone, phone_verified_at, display_tier, is_verified, onboarded, created_at");
+    let query = admin
+      .from("profiles")
+      .select(
+        "id, username, display_name, city, gender, phone, phone_verified_at, display_tier, is_verified, onboarded, created_at",
+      );
     query = user_id ? query.eq("id", user_id) : query.eq("username", username as string);
     const { data: p, error } = await query.maybeSingle();
     if (error) return errorResult("Could not load user profile.", "profile_read_failed");
@@ -29,14 +34,21 @@ export default defineTool({
     try {
       const { data: au } = await admin.auth.admin.getUserById((p as any).id);
       email = au?.user?.email ?? null;
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
 
     // Joined sessions count (best effort)
     let joined = 0;
     try {
-      const { count } = await admin.from("session_participants").select("id", { count: "exact", head: true }).eq("user_id", (p as any).id);
+      const { count } = await admin
+        .from("session_participants")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", (p as any).id);
       joined = count ?? 0;
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
 
     return jsonResult({
       profile: {

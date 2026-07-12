@@ -19,10 +19,8 @@ import {
   resolveAdminRoute,
 } from "@/lib/admin-operations-registry";
 
-
 export const Route = createFileRoute("/admin/operations-coverage")({
-  beforeLoad: ({ location }) =>
-    requireAdminSession("admin.operations-coverage", location.pathname),
+  beforeLoad: ({ location }) => requireAdminSession("admin.operations-coverage", location.pathname),
   head: () => ({
     meta: [
       { title: "Admin Operations Coverage · ILWIR" },
@@ -35,7 +33,9 @@ export const Route = createFileRoute("/admin/operations-coverage")({
 function OperationsCoveragePage() {
   const router = useRouter();
   const reachable = useMemo(() => {
-    const flat = (router as unknown as { flatRoutes?: Array<{ fullPath?: string; id?: string }> }).flatRoutes ?? [];
+    const flat =
+      (router as unknown as { flatRoutes?: Array<{ fullPath?: string; id?: string }> })
+        .flatRoutes ?? [];
     const paths = flat
       .map((r) => r.fullPath ?? r.id ?? "")
       .filter((p) => typeof p === "string" && p.startsWith("/admin"))
@@ -62,7 +62,6 @@ function OperationsCoveragePage() {
       <AdminSurfaceGuide routePattern="/admin/operations-coverage" />
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-
         <Stat label="Reachable /admin routes" value={reachable.length} />
         <Stat label="Registry entries" value={report.registryCount} />
         <Stat
@@ -80,14 +79,38 @@ function OperationsCoveragePage() {
       <Gap title="Reachable routes not in registry" items={unregisteredReachable} />
       <Gap title="Sidebar links with no registry match" items={report.sidebarWithoutRegistry} />
       <Gap title="Sidebar links whose route is unreachable" items={report.sidebarUnresolvedRoute} />
-      <Gap title="Quick actions with no reachable route" items={report.quickActionUnresolvedRoute} />
-      <Gap title="Quick actions pointing at a redirect entry" items={report.quickActionRedirectDuplicated} />
+      <Gap
+        title="Quick actions with no reachable route"
+        items={report.quickActionUnresolvedRoute}
+      />
+      <Gap
+        title="Quick actions pointing at a redirect entry"
+        items={report.quickActionRedirectDuplicated}
+      />
       <Gap title="Duplicate canonical route mappings" items={report.duplicateCanonical} />
-      <Gap title="Contextual children with no valid parent" items={report.contextualChildrenWithoutParent} />
-      <Gap title="Redirect entries with no canonical destination" items={report.redirectsWithoutCanonical} />
-      <Gap title="Registry entries with unverified source" items={report.unverifiedSource} tone="info" />
-      <Gap title="Registry entries with unverified action trace" items={report.unverifiedActionTrace} tone="info" />
-      <Gap title="Registry entries with guide status not_started" items={report.guideNotStarted} tone="info" />
+      <Gap
+        title="Contextual children with no valid parent"
+        items={report.contextualChildrenWithoutParent}
+      />
+      <Gap
+        title="Redirect entries with no canonical destination"
+        items={report.redirectsWithoutCanonical}
+      />
+      <Gap
+        title="Registry entries with unverified source"
+        items={report.unverifiedSource}
+        tone="info"
+      />
+      <Gap
+        title="Registry entries with unverified action trace"
+        items={report.unverifiedActionTrace}
+        tone="info"
+      />
+      <Gap
+        title="Registry entries with guide status not_started"
+        items={report.guideNotStarted}
+        tone="info"
+      />
 
       <section className="mt-8">
         <h2 className="font-display text-lg font-bold">By classification</h2>
@@ -144,13 +167,28 @@ function OperationsCoveragePage() {
                   </td>
                   <td className="px-2 py-1">{e.title}</td>
                   <td className="px-2 py-1 text-mist">{e.classification}</td>
-                  <td className={"px-2 py-1 " + (e.sourceCategory === "unverified" ? "text-amber-400" : "text-mist")}>
+                  <td
+                    className={
+                      "px-2 py-1 " +
+                      (e.sourceCategory === "unverified" ? "text-amber-400" : "text-mist")
+                    }
+                  >
                     {e.sourceCategory}
                   </td>
-                  <td className={"px-2 py-1 " + (e.actionTrace === "unverified" ? "text-amber-400" : "text-mist")}>
+                  <td
+                    className={
+                      "px-2 py-1 " +
+                      (e.actionTrace === "unverified" ? "text-amber-400" : "text-mist")
+                    }
+                  >
                     {e.actionTrace}
                   </td>
-                  <td className={"px-2 py-1 " + (e.guideStatus === "not_started" ? "text-amber-400" : "text-mist")}>
+                  <td
+                    className={
+                      "px-2 py-1 " +
+                      (e.guideStatus === "not_started" ? "text-amber-400" : "text-mist")
+                    }
+                  >
                     {e.guideStatus}
                   </td>
                   <td className="px-2 py-1 text-mist">{String(e.batch)}</td>
@@ -174,8 +212,8 @@ function OperationsCoveragePage() {
         <p className="mt-1 text-xs text-sky-200/80">
           Separate from /admin totals. Host-side session tools under{" "}
           <code className="font-mono">sessions_.$sessionId.*</code>. Entries are honest —{" "}
-          <code className="font-mono">needs_live_proof</code> stays amber until each surface
-          is audited against session_participants / attendance_audit_log / participant_payments.
+          <code className="font-mono">needs_live_proof</code> stays amber until each surface is
+          audited against session_participants / attendance_audit_log / participant_payments.
         </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
           <Stat label="Host entries" value={report.hostOperations.registryCount} />
@@ -214,16 +252,36 @@ function OperationsCoveragePage() {
                   <td className="px-2 py-1 font-mono text-pearl">{e.routePattern}</td>
                   <td className="px-2 py-1">{e.title}</td>
                   <td className="px-2 py-1 text-mist">{e.hostClassification}</td>
-                  <td className={"px-2 py-1 " + (e.sourceCategory === "unverified" ? "text-amber-400" : "text-mist")}>
+                  <td
+                    className={
+                      "px-2 py-1 " +
+                      (e.sourceCategory === "unverified" ? "text-amber-400" : "text-mist")
+                    }
+                  >
                     {e.sourceCategory}
                   </td>
-                  <td className={"px-2 py-1 " + (e.actionTrace === "unverified" ? "text-amber-400" : "text-mist")}>
+                  <td
+                    className={
+                      "px-2 py-1 " +
+                      (e.actionTrace === "unverified" ? "text-amber-400" : "text-mist")
+                    }
+                  >
                     {e.actionTrace}
                   </td>
-                  <td className={"px-2 py-1 " + (e.guideStatus === "not_started" ? "text-amber-400" : "text-mist")}>
+                  <td
+                    className={
+                      "px-2 py-1 " +
+                      (e.guideStatus === "not_started" ? "text-amber-400" : "text-mist")
+                    }
+                  >
                     {e.guideStatus}
                   </td>
-                  <td className={"px-2 py-1 " + (e.evidenceStatus === "needs_live_proof" ? "text-amber-400" : "text-mist")}>
+                  <td
+                    className={
+                      "px-2 py-1 " +
+                      (e.evidenceStatus === "needs_live_proof" ? "text-amber-400" : "text-mist")
+                    }
+                  >
                     {e.evidenceStatus}
                   </td>
                 </tr>
@@ -236,10 +294,17 @@ function OperationsCoveragePage() {
   );
 }
 
-
-
-function Stat({ label, value, tone = "info" }: { label: string; value: number; tone?: "ok" | "amber" | "info" }) {
-  const color = tone === "amber" ? "text-amber-400" : tone === "ok" ? "text-emerald-glow" : "text-pearl";
+function Stat({
+  label,
+  value,
+  tone = "info",
+}: {
+  label: string;
+  value: number;
+  tone?: "ok" | "amber" | "info";
+}) {
+  const color =
+    tone === "amber" ? "text-amber-400" : tone === "ok" ? "text-emerald-glow" : "text-pearl";
   return (
     <div className="rounded-lg border border-border/60 bg-card/30 p-3">
       <div className="font-mono text-[10px] uppercase tracking-widest text-mist">{label}</div>
@@ -248,7 +313,15 @@ function Stat({ label, value, tone = "info" }: { label: string; value: number; t
   );
 }
 
-function Gap({ title, items, tone = "amber" }: { title: string; items: string[]; tone?: "amber" | "info" }) {
+function Gap({
+  title,
+  items,
+  tone = "amber",
+}: {
+  title: string;
+  items: string[];
+  tone?: "amber" | "info";
+}) {
   const empty = items.length === 0;
   const Icon = empty ? CheckCircle2 : tone === "info" ? Info : AlertTriangle;
   const color = empty ? "text-emerald-glow" : tone === "info" ? "text-sky-400" : "text-amber-400";

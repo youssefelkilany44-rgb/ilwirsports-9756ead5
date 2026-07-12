@@ -2,7 +2,20 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Gift, Lock, Check, Copy, Sparkles, Trophy, History, Clock, AlertTriangle, ArrowUpDown, RefreshCw } from "lucide-react";
+import {
+  ArrowLeft,
+  Gift,
+  Lock,
+  Check,
+  Copy,
+  Sparkles,
+  Trophy,
+  History,
+  Clock,
+  AlertTriangle,
+  ArrowUpDown,
+  RefreshCw,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -21,7 +34,6 @@ import { LockTile } from "@/components/rewards/LockTile";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { BackButton } from "@/components/navigation/BackButton";
 
-
 function useNowTick(intervalMs = 30_000): [number, () => void] {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -33,7 +45,11 @@ function useNowTick(intervalMs = 30_000): [number, () => void] {
 }
 
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export const Route = createFileRoute("/rewards")({
@@ -81,7 +97,13 @@ function RewardsPage() {
   const seenExpiredRef = useRef<Set<string>>(new Set());
   const [announcement, setAnnouncement] = useState<string>("");
   useEffect(() => {
-    const items: Array<{ code: string; label: string; percent: number; expiresAt?: string | null; unlocked: boolean }> = data?.rewards ?? [];
+    const items: Array<{
+      code: string;
+      label: string;
+      percent: number;
+      expiresAt?: string | null;
+      unlocked: boolean;
+    }> = data?.rewards ?? [];
     const newlyExpired: string[] = [];
     for (const r of items) {
       if (!r.unlocked || !r.expiresAt) continue;
@@ -129,7 +151,9 @@ function RewardsPage() {
         }
       }
       window.localStorage.setItem(flagKey, "1");
-    } catch { /* ignore quota */ }
+    } catch {
+      /* ignore quota */
+    }
   }, [data]);
 
   const reducedMotion = useReducedMotion();
@@ -149,9 +173,7 @@ function RewardsPage() {
 
   const pct = data ? Math.min(100, Math.round((data.xpIntoLevel / data.xpForNext) * 100)) : 0;
   const next = data?.next;
-  const xpToNextReward = next && data
-    ? Math.max(0, estimateXpToLevel(next.level) - data.xp)
-    : 0;
+  const xpToNextReward = next && data ? Math.max(0, estimateXpToLevel(next.level) - data.xp) : 0;
 
   return (
     <div
@@ -165,7 +187,6 @@ function RewardsPage() {
         subtitle="Climb faster · Protect your streak · Members-only missions"
       />
 
-
       <div className="mb-4 flex items-center gap-3">
         <BackButton fallbackTo="/profile" />
         <div>
@@ -176,19 +197,32 @@ function RewardsPage() {
 
       {/* Hero */}
       <motion.div
-        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
         className="relative overflow-hidden rounded-[28px] border border-border/70 bg-card/70 p-5 backdrop-blur-md shadow-depth-2"
       >
-        <div aria-hidden className="pointer-events-none absolute -inset-1 opacity-25"
-          style={{ background: "conic-gradient(from 0deg, transparent 0deg, color-mix(in oklab, var(--gold) 45%, transparent) 60deg, transparent 140deg)" }}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -inset-1 opacity-25"
+          style={{
+            background:
+              "conic-gradient(from 0deg, transparent 0deg, color-mix(in oklab, var(--gold) 45%, transparent) 60deg, transparent 140deg)",
+          }}
         />
         <div className="relative flex items-start justify-between">
           <div>
             <p className="text-[10px] uppercase tracking-[0.3em] text-mist">Your tier</p>
-            <p className={cn("mt-1 bg-gradient-to-r bg-clip-text font-display text-3xl font-bold text-transparent", data?.tier.grad ?? "from-emerald-400 to-emerald-300")}>
+            <p
+              className={cn(
+                "mt-1 bg-gradient-to-r bg-clip-text font-display text-3xl font-bold text-transparent",
+                data?.tier.grad ?? "from-emerald-400 to-emerald-300",
+              )}
+            >
               {data?.tier.name ?? "—"}
             </p>
-            <p className="mt-1 text-[11px] text-mist">Level {data?.level ?? "—"} · {data?.xp ?? 0} XP earned</p>
+            <p className="mt-1 text-[11px] text-mist">
+              Level {data?.level ?? "—"} · {data?.xp ?? 0} XP earned
+            </p>
           </div>
           <div className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-gold shadow-elegant">
             <Trophy className="h-6 w-6 text-onyx" />
@@ -197,18 +231,29 @@ function RewardsPage() {
 
         <div className="relative mt-4">
           <div className="h-3 overflow-hidden rounded-full border border-border/60 bg-background/60">
-            <motion.div className="h-full rounded-full"
-              style={{ background: "linear-gradient(90deg, var(--emerald-core), var(--emerald-glow), var(--gold))" }}
-              initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 1, ease: [0.22,1,0.36,1] }}
+            <motion.div
+              className="h-full rounded-full"
+              style={{
+                background:
+                  "linear-gradient(90deg, var(--emerald-core), var(--emerald-glow), var(--gold))",
+              }}
+              initial={{ width: 0 }}
+              animate={{ width: `${pct}%` }}
+              transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
             />
           </div>
           {next && (
             <p className="mt-2 text-[11px] text-mist">
-              <span className="text-emerald-glow font-semibold">{xpToNextReward} XP</span> to unlock <span className="text-pearl font-semibold">{next.percent}% off — {next.label}</span>
+              <span className="text-emerald-glow font-semibold">{xpToNextReward} XP</span> to unlock{" "}
+              <span className="text-pearl font-semibold">
+                {next.percent}% off — {next.label}
+              </span>
             </p>
           )}
           {!next && data && (
-            <p className="mt-2 text-[11px] text-gold">All rewards unlocked. Legend status confirmed.</p>
+            <p className="mt-2 text-[11px] text-gold">
+              All rewards unlocked. Legend status confirmed.
+            </p>
           )}
         </div>
       </motion.div>
@@ -221,7 +266,6 @@ function RewardsPage() {
       <EtaToastSettings />
       <MotionPreferenceSettings />
 
-
       {/* aria-live region announces newly-expired rewards to screen readers. */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
@@ -231,12 +275,17 @@ function RewardsPage() {
       <div className="mt-6 flex items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-bold text-pearl">Discount unlocks</h2>
-          <p className="mt-1 text-[12px] text-mist">Apply at checkout in the ILWIR Store. Tap a code to jump to history.</p>
+          <p className="mt-1 text-[12px] text-mist">
+            Apply at checkout in the ILWIR Store. Tap a code to jump to history.
+          </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={() => { refreshNow(); toast.success("Countdowns refreshed"); }}
+            onClick={() => {
+              refreshNow();
+              toast.success("Countdowns refreshed");
+            }}
             className="flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist transition hover:text-pearl"
             aria-label="Refresh countdowns now"
             title="Force-refresh all reward countdowns"
@@ -262,7 +311,9 @@ function RewardsPage() {
       </div>
 
       <div className="mt-3 space-y-3">
-        {isLoading && <div className="h-24 animate-pulse rounded-2xl border border-border bg-card/50" />}
+        {isLoading && (
+          <div className="h-24 animate-pulse rounded-2xl border border-border bg-card/50" />
+        )}
         {sortedRewards.map((r) => (
           <RewardRow key={r.code} reward={r} now={now} onJump={jumpToHistory} />
         ))}
@@ -279,7 +330,12 @@ function RewardsPage() {
             No tiers unlocked yet — earn XP to activate your first discount.
           </div>
         ) : (
-          <HistoryList items={data?.history ?? []} highlightCode={highlightCode} now={now} reducedMotion={!!reducedMotion} />
+          <HistoryList
+            items={data?.history ?? []}
+            highlightCode={highlightCode}
+            now={now}
+            reducedMotion={!!reducedMotion}
+          />
         )}
       </div>
 
@@ -295,17 +351,37 @@ function RewardsPage() {
       >
         Open Play Hub
       </Link>
-
     </div>
   );
 }
 
-function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: number; label: string; level: number; unlocked: boolean; levelsAway: number; expiresAt?: string | null; expired?: boolean }; now: number; onJump?: (code: string) => void }) {
+function RewardRow({
+  reward,
+  now,
+  onJump,
+}: {
+  reward: {
+    code: string;
+    percent: number;
+    label: string;
+    level: number;
+    unlocked: boolean;
+    levelsAway: number;
+    expiresAt?: string | null;
+    expired?: boolean;
+  };
+  now: number;
+  onJump?: (code: string) => void;
+}) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(reward.code);
       milestoneHaptic([8, 30, 14, 30, 18]);
-      track("rewards_coupon_redeem", { code: reward.code, percent: reward.percent, level: reward.level });
+      track("rewards_coupon_redeem", {
+        code: reward.code,
+        percent: reward.percent,
+        level: reward.level,
+      });
       toast.success(`${reward.code} copied to clipboard`);
     } catch {
       haptic([20, 40, 20]);
@@ -318,28 +394,41 @@ function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: n
   const { msLeft, expiringSoon } = computeCountdown(reward.expiresAt, now);
   const expired = !!reward.expired || (exp ? msLeft <= 0 : false);
   return (
-    <div className={cn(
-      "relative overflow-hidden rounded-2xl border p-4 backdrop-blur-xl transition",
-      reward.unlocked && !expired
-        ? expiringSoon
-          ? "border-destructive/60 bg-card/70 shadow-[0_0_24px_-6px_var(--destructive)]"
-          : "border-[var(--border-active-gold)] bg-card/70 glow-gold-sm"
-        : "border-border bg-card/40 opacity-80",
-    )}>
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-2xl border p-4 backdrop-blur-xl transition",
+        reward.unlocked && !expired
+          ? expiringSoon
+            ? "border-destructive/60 bg-card/70 shadow-[0_0_24px_-6px_var(--destructive)]"
+            : "border-[var(--border-active-gold)] bg-card/70 glow-gold-sm"
+          : "border-border bg-card/40 opacity-80",
+      )}
+    >
       {expiringSoon && (
         <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full border border-destructive/50 bg-destructive/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-destructive animate-pulse">
           <AlertTriangle className="h-3 w-3" /> Expiring soon
         </div>
       )}
       <div className="flex items-center gap-3">
-        <div className={cn(
-          "grid h-12 w-12 place-items-center rounded-xl",
-          reward.unlocked && !expired ? "bg-gradient-gold" : "bg-card border border-border",
-        )}>
-          {reward.unlocked ? <Gift className={cn("h-5 w-5", expired ? "text-mist" : "text-onyx")} /> : <Lock className="h-4 w-4 text-mist" />}
+        <div
+          className={cn(
+            "grid h-12 w-12 place-items-center rounded-xl",
+            reward.unlocked && !expired ? "bg-gradient-gold" : "bg-card border border-border",
+          )}
+        >
+          {reward.unlocked ? (
+            <Gift className={cn("h-5 w-5", expired ? "text-mist" : "text-onyx")} />
+          ) : (
+            <Lock className="h-4 w-4 text-mist" />
+          )}
         </div>
         <div className="flex-1 min-w-0">
-          <p className={cn("font-display text-base font-bold", reward.unlocked && !expired ? "text-pearl" : "text-mist")}>
+          <p
+            className={cn(
+              "font-display text-base font-bold",
+              reward.unlocked && !expired ? "text-pearl" : "text-mist",
+            )}
+          >
             {reward.percent}% off · {reward.label}
           </p>
           <p className="text-[11px] text-mist">
@@ -352,7 +441,10 @@ function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: n
           <ScratchReveal code={reward.code} label={reward.label}>
             <button
               type="button"
-              onClick={() => { copy(); onJump?.(reward.code); }}
+              onClick={() => {
+                copy();
+                onJump?.(reward.code);
+              }}
               disabled={expired}
               aria-label={`Copy code ${reward.code} and jump to history`}
               title="Copy code · jump to history"
@@ -372,18 +464,28 @@ function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: n
       </div>
       {reward.unlocked && exp && (
         <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/40 px-3 py-2">
-          <span className={cn(
-            "flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em]",
-            expired ? "text-destructive" : expiringSoon ? "text-destructive" : "text-emerald-glow",
-          )}>
+          <span
+            className={cn(
+              "flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em]",
+              expired
+                ? "text-destructive"
+                : expiringSoon
+                  ? "text-destructive"
+                  : "text-emerald-glow",
+            )}
+          >
             <Clock className="h-3 w-3" />
             {expired ? "Expired" : "Time left"}
           </span>
-          <span className={cn(
-            "font-mono text-sm font-bold tabular-nums",
-            expired ? "text-mist line-through" : expiringSoon ? "text-destructive" : "text-pearl",
-          )}>
-            {expired ? exp.toLocaleDateString(undefined, { day: "numeric", month: "short" }) : formatCountdown(msLeft)}
+          <span
+            className={cn(
+              "font-mono text-sm font-bold tabular-nums",
+              expired ? "text-mist line-through" : expiringSoon ? "text-destructive" : "text-pearl",
+            )}
+          >
+            {expired
+              ? exp.toLocaleDateString(undefined, { day: "numeric", month: "short" })
+              : formatCountdown(msLeft)}
           </span>
         </div>
       )}
@@ -404,14 +506,27 @@ function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: n
   );
 }
 
-
 function estimateXpToLevel(target: number): number {
-  let need = 200, acc = 0;
-  for (let i = 1; i < target; i++) { acc += need; need = Math.round(need * 1.25); }
+  let need = 200,
+    acc = 0;
+  for (let i = 1; i < target; i++) {
+    acc += need;
+    need = Math.round(need * 1.25);
+  }
   return acc;
 }
 
-function HistoryList({ items, highlightCode, now, reducedMotion }: { items: any[]; highlightCode?: string | null; now: number; reducedMotion?: boolean }) {
+function HistoryList({
+  items,
+  highlightCode,
+  now,
+  reducedMotion,
+}: {
+  items: any[];
+  highlightCode?: string | null;
+  now: number;
+  reducedMotion?: boolean;
+}) {
   return (
     <ol className="relative divide-y divide-border/60">
       {items.map((h: any) => {
@@ -425,15 +540,19 @@ function HistoryList({ items, highlightCode, now, reducedMotion }: { items: any[
             className={cn(
               "flex items-center gap-3 px-4 py-3.5 transition",
               expiringSoon && "bg-destructive/5",
-              isHighlighted && (reducedMotion
-                // Non-animated alternative: solid ring + bg so the focus is still obvious.
-                ? "bg-gold/10 ring-2 ring-gold/70"
-                : "flash-highlight"),
-            )}>
-            <div className={cn(
-              "grid h-10 w-10 place-items-center rounded-xl text-onyx",
-              expired ? "bg-card border border-border" : "bg-gradient-gold",
-            )}>
+              isHighlighted &&
+                (reducedMotion
+                  ? // Non-animated alternative: solid ring + bg so the focus is still obvious.
+                    "bg-gold/10 ring-2 ring-gold/70"
+                  : "flash-highlight"),
+            )}
+          >
+            <div
+              className={cn(
+                "grid h-10 w-10 place-items-center rounded-xl text-onyx",
+                expired ? "bg-card border border-border" : "bg-gradient-gold",
+              )}
+            >
               <Gift className={cn("h-4 w-4", expired && "text-mist")} />
             </div>
             <div className="flex-1 min-w-0">
@@ -443,8 +562,20 @@ function HistoryList({ items, highlightCode, now, reducedMotion }: { items: any[
               <p className="text-[11px] text-mist">
                 Unlocked at Lv {h.level} · {fmtDate(h.unlocked_at)}
                 {h.expires_at && (
-                  <span className={cn("ml-1 font-mono tabular-nums", expired ? "text-destructive" : expiringSoon ? "text-destructive font-bold" : "text-mist")}>
-                    · {expired ? `Expired ${fmtDate(h.expires_at)}` : `${formatCountdown(msLeft)} left`}
+                  <span
+                    className={cn(
+                      "ml-1 font-mono tabular-nums",
+                      expired
+                        ? "text-destructive"
+                        : expiringSoon
+                          ? "text-destructive font-bold"
+                          : "text-mist",
+                    )}
+                  >
+                    ·{" "}
+                    {expired
+                      ? `Expired ${fmtDate(h.expires_at)}`
+                      : `${formatCountdown(msLeft)} left`}
                   </span>
                 )}
               </p>
@@ -454,10 +585,16 @@ function HistoryList({ items, highlightCode, now, reducedMotion }: { items: any[
                 <AlertTriangle className="h-3 w-3" /> Soon
               </span>
             )}
-            <span className={cn(
-              "rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest",
-              expired ? "border-border text-mist line-through" : expiringSoon ? "border-destructive/50 bg-destructive/10 text-destructive" : "border-gold/40 bg-gold/10 text-gold",
-            )}>
+            <span
+              className={cn(
+                "rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest",
+                expired
+                  ? "border-border text-mist line-through"
+                  : expiringSoon
+                    ? "border-destructive/50 bg-destructive/10 text-destructive"
+                    : "border-gold/40 bg-gold/10 text-gold",
+              )}
+            >
               {h.reward_code}
             </span>
           </li>

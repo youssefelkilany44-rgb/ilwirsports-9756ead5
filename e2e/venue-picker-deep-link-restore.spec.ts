@@ -29,9 +29,7 @@ async function seedLocalStorageCategory(page: Page, cat: string) {
 }
 
 async function readEvents(page: Page) {
-  return page.evaluate(
-    () => (window as any).__events as Array<{ name: string; props: any }>,
-  );
+  return page.evaluate(() => (window as any).__events as Array<{ name: string; props: any }>);
 }
 
 async function gotoOrSkip(page: Page, path: string) {
@@ -86,9 +84,10 @@ test.describe("Venue picker — deep link & restore", () => {
     await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
     if (page.url().includes("/login")) test.skip(true, "Auth required after reload");
     const sheet2 = await openPicker(page);
-    await expect(
-      sheet2.locator('[data-testid="venue-picker-cat-trending"]'),
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(sheet2.locator('[data-testid="venue-picker-cat-trending"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   test("localStorage-only restore fires category_restored with source=local_storage", async ({
@@ -113,9 +112,7 @@ test.describe("Venue picker — deep link & restore", () => {
     expect(restored!.props).toHaveProperty("sport_id");
 
     // category_change must NOT fire purely from restoring state.
-    const changes = events.filter(
-      (e) => e.name === "venue_picker_category_change",
-    );
+    const changes = events.filter((e) => e.name === "venue_picker_category_change");
     expect(changes).toEqual([]);
   });
 });

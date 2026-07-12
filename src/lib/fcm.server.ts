@@ -6,7 +6,6 @@
  * speak FCM HTTP v1 + IID directly with `fetch`.
  */
 
-
 type ServiceAccount = {
   client_email: string;
   private_key: string;
@@ -250,17 +249,14 @@ export async function sendFcmMessage(input: FcmSendInput): Promise<FcmSendResult
     },
   };
 
-  const res = await fetch(
-    `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ message }),
+  const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "content-type": "application/json",
     },
-  );
+    body: JSON.stringify({ message }),
+  });
 
   if (res.ok) {
     const data = (await res.json()) as { name?: string };
@@ -299,7 +295,7 @@ async function iidBatch(
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "content-type": "application/json",
-      "access_token_auth": "true",
+      access_token_auth: "true",
     },
     body: JSON.stringify({ to: `/topics/${topic}`, registration_tokens: tokens }),
   });

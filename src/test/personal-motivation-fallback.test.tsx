@@ -42,7 +42,8 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to, ...rest }: any) => React.createElement("a", { href: to, ...rest }, children),
+  Link: ({ children, to, ...rest }: any) =>
+    React.createElement("a", { href: to, ...rest }, children),
   useNavigate: () => navigateMock,
 }));
 
@@ -82,7 +83,11 @@ describe("personal motivation fallback safety", () => {
     expect(result.error.code).toBe("AUTH_CONTEXT_MISSING");
     expect(result.message).toContain("Stay ready");
     expect(createClientMock).not.toHaveBeenCalled();
-    expect(warn.mock.calls.some((call) => String(call[0]).includes("[personal-motivation] runtime_issue"))).toBe(true);
+    expect(
+      warn.mock.calls.some((call) =>
+        String(call[0]).includes("[personal-motivation] runtime_issue"),
+      ),
+    ).toBe(true);
     expect(warn.mock.calls.some((call) => String(call[1]).includes("req-no-auth"))).toBe(true);
     warn.mockRestore();
   });
@@ -109,7 +114,11 @@ describe("personal motivation fallback safety", () => {
     const { PersonalMotivation } = await import("@/components/PersonalMotivation");
     render(<PersonalMotivation surface="home" />);
 
-    expect((await screen.findByTestId("personal-motivation-fallback")).textContent).toContain("recovery mode");
-    expect(screen.getByRole("alert").textContent).toContain("Personal motivation is in recovery mode.");
+    expect((await screen.findByTestId("personal-motivation-fallback")).textContent).toContain(
+      "recovery mode",
+    );
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Personal motivation is in recovery mode.",
+    );
   });
 });

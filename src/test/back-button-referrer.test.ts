@@ -18,10 +18,7 @@ vi.mock("@tanstack/react-router", () => ({
   useLocation: () => ({ state: mockLocationState }),
 }));
 
-import {
-  useBackNavigation,
-  plantBackReferrer,
-} from "@/components/navigation/BackButton";
+import { useBackNavigation, plantBackReferrer } from "@/components/navigation/BackButton";
 
 const REFERRER_KEY = "ilwir.back.referrer";
 

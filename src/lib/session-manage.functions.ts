@@ -11,7 +11,6 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { LOCK_REASONS } from "@/lib/session-lock-copy";
 
-
 const HOST_SESSION_SELECT =
   "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_id, venue_name, venue_address, venue_type, lat, lng, description, min_skill, joins_locked, status, game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access";
 
@@ -36,7 +35,12 @@ async function getSessionAdminClient() {
   return supabaseAdmin as any;
 }
 
-async function assertHost(_supabase: any, userId: string, sessionId: string, correlationId?: string) {
+async function assertHost(
+  _supabase: any,
+  userId: string,
+  sessionId: string,
+  correlationId?: string,
+) {
   const supabaseAdmin = await getSessionAdminClient();
   const { data: row, error } = await supabaseAdmin
     .from("sessions")
@@ -96,12 +100,7 @@ function fmtMoney(cents: number, currency: string) {
   return `${currency} ${amt}`;
 }
 
-async function postSystemMessage(
-  supabase: any,
-  sessionId: string,
-  userId: string,
-  body: string,
-) {
+async function postSystemMessage(supabase: any, sessionId: string, userId: string, body: string) {
   await supabase.from("session_chat_messages").insert({
     session_id: sessionId,
     user_id: userId,
@@ -153,51 +152,45 @@ const PRIORITY_NUMERIC: Record<Priority, number> = {
 // ============================================================================
 // Edit fields — diffs against current session and dispatches accordingly.
 // ============================================================================
-const EditInput = z
-  .object({
-    session_id: z.string().uuid(),
-    patch: z
-      .object({
-        title: z.string().trim().min(3).max(120).optional(),
-        description: z.string().trim().max(2000).nullable().optional(),
-        start_at: z.string().optional(),
-        end_at: z.string().nullable().optional(),
-        venue_id: z.string().uuid().nullable().optional(),
-        venue_name: z.string().trim().max(200).nullable().optional(),
-        venue_address: z.string().trim().max(500).nullable().optional(),
-        venue_city: z.string().trim().max(120).nullable().optional(),
-        venue_type: z.enum(["indoor", "outdoor"]).optional(),
-        lat: z.number().min(-90).max(90).nullable().optional(),
-        lng: z.number().min(-180).max(180).nullable().optional(),
-        capacity: z.number().int().min(2).max(200).optional(),
-        // Server clamps + validates fee amounts; client value is never trusted.
-        fee_cents: z.number().int().min(0).max(100000).optional(),
-        min_skill: z
-          .enum(["beginner", "intermediate", "advanced", "pro"])
-          .nullable()
-          .optional(),
-        // Format group
-        game_template: z
-          .enum(["casual", "king_stay", "league", "mini_playoff"])
-          .nullable()
-          .optional(),
-        play_format: z
-          .string()
-          .trim()
-          .regex(/^[0-9]{1,2}v[0-9]{1,2}$/i, "Invalid play format")
-          .nullable()
-          .optional(),
-        min_games_per_team: z.number().int().min(1).max(50).nullable().optional(),
-        include_host: z.boolean().optional(),
-        // Community group
-        gender: z.enum(["any", "male", "female", "mixed", "men", "women"]).optional(),
-        photographer: z.boolean().optional(),
-        recurrence_rule: z.string().trim().max(200).nullable().optional(),
-      })
-      .refine((p) => Object.keys(p).length > 0, "No fields to update"),
-  });
-
-
+const EditInput = z.object({
+  session_id: z.string().uuid(),
+  patch: z
+    .object({
+      title: z.string().trim().min(3).max(120).optional(),
+      description: z.string().trim().max(2000).nullable().optional(),
+      start_at: z.string().optional(),
+      end_at: z.string().nullable().optional(),
+      venue_id: z.string().uuid().nullable().optional(),
+      venue_name: z.string().trim().max(200).nullable().optional(),
+      venue_address: z.string().trim().max(500).nullable().optional(),
+      venue_city: z.string().trim().max(120).nullable().optional(),
+      venue_type: z.enum(["indoor", "outdoor"]).optional(),
+      lat: z.number().min(-90).max(90).nullable().optional(),
+      lng: z.number().min(-180).max(180).nullable().optional(),
+      capacity: z.number().int().min(2).max(200).optional(),
+      // Server clamps + validates fee amounts; client value is never trusted.
+      fee_cents: z.number().int().min(0).max(100000).optional(),
+      min_skill: z.enum(["beginner", "intermediate", "advanced", "pro"]).nullable().optional(),
+      // Format group
+      game_template: z
+        .enum(["casual", "king_stay", "league", "mini_playoff"])
+        .nullable()
+        .optional(),
+      play_format: z
+        .string()
+        .trim()
+        .regex(/^[0-9]{1,2}v[0-9]{1,2}$/i, "Invalid play format")
+        .nullable()
+        .optional(),
+      min_games_per_team: z.number().int().min(1).max(50).nullable().optional(),
+      include_host: z.boolean().optional(),
+      // Community group
+      gender: z.enum(["any", "male", "female", "mixed", "men", "women"]).optional(),
+      photographer: z.boolean().optional(),
+      recurrence_rule: z.string().trim().max(200).nullable().optional(),
+    })
+    .refine((p) => Object.keys(p).length > 0, "No fields to update"),
+});
 
 export const updateSessionFields = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -224,10 +217,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       });
     }
     // Description — silent cosmetic update
-    if (
-      p.description !== undefined &&
-      (p.description ?? "") !== (current.description ?? "")
-    ) {
+    if (p.description !== undefined && (p.description ?? "") !== (current.description ?? "")) {
       changes.push({
         field: "description",
         prev: current.description,
@@ -251,17 +241,12 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         priority: "high",
       });
     }
-    if (
-      p.end_at !== undefined &&
-      (p.end_at ?? null) !== (current.end_at ?? null)
-    ) {
+    if (p.end_at !== undefined && (p.end_at ?? null) !== (current.end_at ?? null)) {
       changes.push({
         field: "end_at",
         prev: current.end_at,
         next: p.end_at,
-        summary: p.end_at
-          ? `End time updated to ${fmtTime(p.end_at)}.`
-          : "End time cleared.",
+        summary: p.end_at ? `End time updated to ${fmtTime(p.end_at)}.` : "End time cleared.",
         priority: "low",
       });
     }
@@ -274,17 +259,12 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         : nextName
       : nextCity || "the new venue";
 
-    if (
-      p.venue_name !== undefined &&
-      (p.venue_name ?? "") !== (current.venue_name ?? "")
-    ) {
+    if (p.venue_name !== undefined && (p.venue_name ?? "") !== (current.venue_name ?? "")) {
       changes.push({
         field: "venue_name",
         prev: current.venue_name,
         next: p.venue_name,
-        summary: p.venue_name
-          ? `📍 Venue updated to ${locationLabel}.`
-          : "Venue name removed.",
+        summary: p.venue_name ? `📍 Venue updated to ${locationLabel}.` : "Venue name removed.",
         // Silent on its own — the paired venue_id / venue_pin change drives
         // the participant notification so we don't spam multiple pings for
         // one venue swap.
@@ -299,9 +279,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         field: "venue_address",
         prev: current.venue_address,
         next: p.venue_address,
-        summary: nextName
-          ? `Address updated for ${locationLabel}.`
-          : "Venue address updated.",
+        summary: nextName ? `Address updated for ${locationLabel}.` : "Venue address updated.",
         priority: "low",
       });
     }
@@ -317,10 +295,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         priority: "medium",
       });
     }
-    if (
-      p.venue_id !== undefined &&
-      (p.venue_id ?? null) !== ((current as any).venue_id ?? null)
-    ) {
+    if (p.venue_id !== undefined && (p.venue_id ?? null) !== ((current as any).venue_id ?? null)) {
       changes.push({
         field: "venue_id",
         prev: (current as any).venue_id ?? null,
@@ -337,9 +312,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         field: "venue_city",
         prev: (current as any).venue_city ?? null,
         next: p.venue_city,
-        summary: p.venue_city
-          ? `City updated to ${p.venue_city}.`
-          : "City cleared.",
+        summary: p.venue_city ? `City updated to ${p.venue_city}.` : "City cleared.",
         priority: "low",
       });
     }
@@ -382,10 +355,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       });
     }
     // Skill
-    if (
-      p.min_skill !== undefined &&
-      (p.min_skill ?? null) !== (current.min_skill ?? null)
-    ) {
+    if (p.min_skill !== undefined && (p.min_skill ?? null) !== (current.min_skill ?? null)) {
       changes.push({
         field: "min_skill",
         prev: current.min_skill,
@@ -440,10 +410,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         priority: "low",
       });
     }
-    if (
-      p.include_host !== undefined &&
-      p.include_host !== (current as any).include_host
-    ) {
+    if (p.include_host !== undefined && p.include_host !== (current as any).include_host) {
       changes.push({
         field: "include_host",
         prev: String((current as any).include_host),
@@ -455,10 +422,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       });
     }
     // ===== Community group =====
-    if (
-      p.gender !== undefined &&
-      (p.gender ?? null) !== ((current as any).gender ?? null)
-    ) {
+    if (p.gender !== undefined && (p.gender ?? null) !== ((current as any).gender ?? null)) {
       changes.push({
         field: "gender",
         prev: (current as any).gender ?? null,
@@ -467,10 +431,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         priority: "medium",
       });
     }
-    if (
-      p.photographer !== undefined &&
-      !!p.photographer !== !!(current as any).photographer
-    ) {
+    if (p.photographer !== undefined && !!p.photographer !== !!(current as any).photographer) {
       changes.push({
         field: "photographer",
         prev: String(!!(current as any).photographer),
@@ -489,14 +450,10 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         field: "recurrence_rule",
         prev: (current as any).recurrence_rule ?? null,
         next: p.recurrence_rule,
-        summary: p.recurrence_rule
-          ? "Recurrence rule updated."
-          : "Recurrence rule cleared.",
+        summary: p.recurrence_rule ? "Recurrence rule updated." : "Recurrence rule cleared.",
         priority: "low",
       });
     }
-
-
 
     if (!changes.length) {
       return { ok: true, changes: 0 };
@@ -551,12 +508,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         : maxPriority === "medium"
           ? "Session details updated"
           : "Note from host";
-    await postSystemMessage(
-      supabaseAdmin,
-      data.session_id,
-      userId,
-      `${heading}\n${summaryLines}`,
-    );
+    await postSystemMessage(supabaseAdmin, data.session_id, userId, `${heading}\n${summaryLines}`);
 
     // Append to change log
     const logRows = changes.map((c) => ({
@@ -573,13 +525,9 @@ export const updateSessionFields = createServerFn({ method: "POST" })
     // Notifications — only for medium/high
     if (maxPriority !== "low") {
       const headline =
-        changes.find((c) => c.priority === maxPriority)?.summary ??
-        "Session details were updated.";
+        changes.find((c) => c.priority === maxPriority)?.summary ?? "Session details were updated.";
       await notifyParticipants(supabaseAdmin, data.session_id, userId, {
-        type:
-          maxPriority === "high"
-            ? "session_rescheduled"
-            : "session_updated",
+        type: maxPriority === "high" ? "session_rescheduled" : "session_updated",
         title: `${current.title} updated`,
         body: headline,
         priority: PRIORITY_NUMERIC[maxPriority],
@@ -596,12 +544,19 @@ export const updateSessionFields = createServerFn({ method: "POST" })
     try {
       const timeChange = changes.find((c) => c.field === "start_at" || c.field === "end_at");
       const venueChange = changes.find((c) =>
-        ["venue_id", "venue_name", "venue_address", "venue_city", "lat", "lng", "venue_type"].includes(c.field),
+        [
+          "venue_id",
+          "venue_name",
+          "venue_address",
+          "venue_city",
+          "lat",
+          "lng",
+          "venue_type",
+        ].includes(c.field),
       );
       if (timeChange || venueChange) {
-        const { autoEmailSessionParticipants } = await import(
-          "@/lib/email/session-auto-email.server"
-        );
+        const { autoEmailSessionParticipants } =
+          await import("@/lib/email/session-auto-email.server");
         const minuteBucket = Math.floor(Date.now() / 60_000);
         if (timeChange) {
           const oldT = fmtTime((timeChange.prev as string) ?? current.start_at);
@@ -618,10 +573,12 @@ export const updateSessionFields = createServerFn({ method: "POST" })
           });
         }
         if (venueChange) {
-          const oldV =
-            (current.venue_name ?? current.venue_address ?? "previous venue") as string;
-          const newV =
-            (p.venue_name ?? current.venue_name ?? p.venue_address ?? current.venue_address ?? "the new venue") as string;
+          const oldV = (current.venue_name ?? current.venue_address ?? "previous venue") as string;
+          const newV = (p.venue_name ??
+            current.venue_name ??
+            p.venue_address ??
+            current.venue_address ??
+            "the new venue") as string;
           await autoEmailSessionParticipants({
             sessionId: data.session_id,
             hostId: userId,
@@ -641,7 +598,6 @@ export const updateSessionFields = createServerFn({ method: "POST" })
 
     return { ok: true, changes: changes.length, priority: maxPriority };
   });
-
 
 // ============================================================================
 // Cancel session — high priority broadcast + freeze chat.
@@ -706,9 +662,8 @@ export const cancelSessionWithBroadcast = createServerFn({ method: "POST" })
     // Auto-email participants (CHANGE 1) — critical, bypasses caps + opt-outs.
     // Wrapped so a failed email NEVER breaks the cancel (CHANGE 4).
     try {
-      const { autoEmailSessionParticipants } = await import(
-        "@/lib/email/session-auto-email.server"
-      );
+      const { autoEmailSessionParticipants } =
+        await import("@/lib/email/session-auto-email.server");
       await autoEmailSessionParticipants({
         sessionId: data.session_id,
         hostId: userId,
@@ -724,7 +679,6 @@ export const cancelSessionWithBroadcast = createServerFn({ method: "POST" })
     }
 
     return { ok: true };
-
   });
 
 // ============================================================================
@@ -751,14 +705,22 @@ export const toggleSessionJoinLock = createServerFn({ method: "POST" })
       const message = hostGuardMessage(error);
       return {
         ok: false,
-        error: message === "This session is no longer available." ? "SESSION_NOT_FOUND" : "HOST_GUARD_FAILED",
+        error:
+          message === "This session is no longer available."
+            ? "SESSION_NOT_FOUND"
+            : "HOST_GUARD_FAILED",
         message,
         locked: null as boolean | null,
         correlation_id: correlationId,
       };
     }
     if (current.joins_locked === data.locked) {
-      return { ok: true, unchanged: true, locked: current.joins_locked as boolean, correlation_id: correlationId };
+      return {
+        ok: true,
+        unchanged: true,
+        locked: current.joins_locked as boolean,
+        correlation_id: correlationId,
+      };
     }
     const { error } = await supabaseAdmin
       .from("sessions")
@@ -786,12 +748,7 @@ export const toggleSessionJoinLock = createServerFn({ method: "POST" })
       : "New spots just opened.";
     const heading = data.locked ? "SQUAD LOCKED" : "JOINS REOPENED";
     try {
-      await postSystemMessage(
-        supabaseAdmin,
-        data.session_id,
-        userId,
-        `${heading}\n${summary}`,
-      );
+      await postSystemMessage(supabaseAdmin, data.session_id, userId, `${heading}\n${summary}`);
 
       await supabaseAdmin.from("session_change_log").insert({
         session_id: data.session_id,
@@ -818,10 +775,7 @@ export const toggleSessionJoinLock = createServerFn({ method: "POST" })
         sessionId: data.session_id,
         userId,
         locked: data.locked,
-        error:
-          sideEffectError instanceof Error
-            ? sideEffectError.message
-            : String(sideEffectError),
+        error: sideEffectError instanceof Error ? sideEffectError.message : String(sideEffectError),
       });
     }
 
@@ -856,7 +810,7 @@ export const getSessionChangeHistory = createServerFn({ method: "POST" })
     const actorIds = Array.from(
       new Set(entries.map((r: any) => r.actor_id).filter(Boolean)),
     ) as string[];
-    let nameById: Record<string, string> = {};
+    const nameById: Record<string, string> = {};
     if (actorIds.length) {
       const { data: profs } = await supabase
         .from("profiles")
@@ -869,7 +823,7 @@ export const getSessionChangeHistory = createServerFn({ method: "POST" })
     return {
       entries: entries.map((r: any) => ({
         ...r,
-        actor_name: r.actor_id ? nameById[r.actor_id] ?? null : null,
+        actor_name: r.actor_id ? (nameById[r.actor_id] ?? null) : null,
       })),
     };
   });
@@ -889,9 +843,7 @@ const PlayerUpdateInput = z.object({
 
 export const sendSessionPlayerUpdate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: z.input<typeof PlayerUpdateInput>) =>
-    PlayerUpdateInput.parse(d),
-  )
+  .inputValidator((d: z.input<typeof PlayerUpdateInput>) => PlayerUpdateInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const supabaseAdmin = await getSessionAdminClient();
@@ -928,7 +880,11 @@ export const sendSessionPlayerUpdate = createServerFn({ method: "POST" })
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      row = { update_id: existingUpdate.id, chat_message_id: existingChat?.id ?? null, idempotent: true };
+      row = {
+        update_id: existingUpdate.id,
+        chat_message_id: existingChat?.id ?? null,
+        idempotent: true,
+      };
     } else {
       const { data: insertedUpdate, error: insertUpdateErr } = await supabaseAdmin
         .from("session_change_log")
@@ -1046,12 +1002,7 @@ export const updateSessionAccess = createServerFn({ method: "POST" })
         ? "Session is now approval-only. New requests need host approval."
         : "Session is now open — anyone can join instantly.";
     const heading = data.access === "private" ? "ACCESS PRIVATE" : "ACCESS OPEN";
-    await postSystemMessage(
-      supabaseAdmin,
-      data.session_id,
-      userId,
-      `${heading}\n${summary}`,
-    );
+    await postSystemMessage(supabaseAdmin, data.session_id, userId, `${heading}\n${summary}`);
 
     await supabaseAdmin.from("session_change_log").insert({
       session_id: data.session_id,
@@ -1138,7 +1089,19 @@ export const getHostPostableClubs = createServerFn({ method: "GET" })
 // signed URL for the private `manual-payments` bucket. Host-only.
 // ============================================================================
 const ALLOWED_CURRENCIES = new Set([
-  "MYR", "SGD", "USD", "EUR", "GBP", "IDR", "THB", "AUD", "INR", "PHP", "VND", "JPY", "KRW",
+  "MYR",
+  "SGD",
+  "USD",
+  "EUR",
+  "GBP",
+  "IDR",
+  "THB",
+  "AUD",
+  "INR",
+  "PHP",
+  "VND",
+  "JPY",
+  "KRW",
 ]);
 
 const PaymentQrInput = z.object({
@@ -1175,7 +1138,12 @@ export const updateSessionPaymentQr = createServerFn({ method: "POST" })
     const prev = (cur ?? {}) as any;
 
     const patch: Record<string, unknown> = {};
-    const audits: Array<{ field: string; prev: string | null; next: string | null; summary: string }> = [];
+    const audits: Array<{
+      field: string;
+      prev: string | null;
+      next: string | null;
+      summary: string;
+    }> = [];
 
     if (data.payment_qr_url !== undefined) {
       if (data.payment_qr_url && !isManualPaymentsUrl(data.payment_qr_url)) {

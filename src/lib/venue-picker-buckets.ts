@@ -4,13 +4,7 @@
 // from prior buckets so a venue appears in at most one curated section.
 import type { VenueRow } from "@/lib/venues-utils";
 
-export type BucketKey =
-  | "nearby"
-  | "trending"
-  | "community"
-  | "featured"
-  | "host"
-  | "popular";
+export type BucketKey = "nearby" | "trending" | "community" | "featured" | "host" | "popular";
 
 export type BucketResult = {
   nearby: VenueRow[];
@@ -38,7 +32,6 @@ export type BucketOptions = {
   ensureFilled?: boolean;
 };
 
-
 /**
  * Compute curated venue buckets from a ranked venue list.
  *
@@ -50,36 +43,23 @@ export type BucketOptions = {
  *  - host     → repeat_host_count desc, then session_count desc
  *  - popular  → session_count desc, then popularity_score desc
  */
-export function computeVenueBuckets(
-  rankedAll: VenueRow[],
-  opts: BucketOptions = {},
-): BucketResult {
+export function computeVenueBuckets(rankedAll: VenueRow[], opts: BucketOptions = {}): BucketResult {
   const excludedIds = opts.excludedIds ?? new Set<string>();
   const geo = opts.geo ?? false;
   const limit = opts.limit ?? 4;
 
   const nearby = geo
     ? rankedAll
-        .filter(
-          (v) =>
-            v.distance_km != null &&
-            v.distance_km <= 25 &&
-            !excludedIds.has(v.id),
-        )
+        .filter((v) => v.distance_km != null && v.distance_km <= 25 && !excludedIds.has(v.id))
         .slice(0, 5)
     : [];
   const nearbyIds = new Set(nearby.map((v) => v.id));
 
   const trending = rankedAll
     .filter(
-      (v) =>
-        (v.recent_session_count ?? 0) >= 1 &&
-        !excludedIds.has(v.id) &&
-        !nearbyIds.has(v.id),
+      (v) => (v.recent_session_count ?? 0) >= 1 && !excludedIds.has(v.id) && !nearbyIds.has(v.id),
     )
-    .sort(
-      (a, b) => (b.recent_session_count ?? 0) - (a.recent_session_count ?? 0),
-    )
+    .sort((a, b) => (b.recent_session_count ?? 0) - (a.recent_session_count ?? 0))
     .slice(0, limit);
   const trendingIds = new Set(trending.map((v) => v.id));
 
@@ -166,9 +146,7 @@ export function computeVenueBuckets(
     ...hostIds,
     ...popular.map((v) => v.id),
   ]);
-  const pool = rankedAll.filter(
-    (v) => !excludedIds.has(v.id) && !claimed.has(v.id),
-  );
+  const pool = rankedAll.filter((v) => !excludedIds.has(v.id) && !claimed.has(v.id));
   const take = (n: number): VenueRow[] => {
     const out: VenueRow[] = [];
     while (out.length < n && pool.length > 0) {
@@ -194,4 +172,3 @@ export function computeVenueBuckets(
     popular: popularOut,
   };
 }
-

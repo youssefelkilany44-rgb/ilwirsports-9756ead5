@@ -10,17 +10,22 @@ import { recordAdminAudit, recordAdminAuditWithResult } from "@/lib/admin-audit.
 
 async function assertAdmin(userId: string) {
   const { data, error } = await supabaseAdmin
-    .from("user_roles").select("role").eq("user_id", userId);
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId);
   if (error) throw new Error(error.message);
-  if (!(data ?? []).some((r: any) => r.role === "admin"))
-    throw new Error("Admin access required");
+  if (!(data ?? []).some((r: any) => r.role === "admin")) throw new Error("Admin access required");
 }
 
 const FaqItem = z.object({ q: z.string().min(1).max(300), a: z.string().min(1).max(2000) });
 
 const ArticleInput = z.object({
   id: z.string().uuid().optional(),
-  slug: z.string().min(1).max(160).regex(/^[a-z0-9-]+$/, "lowercase + dashes only"),
+  slug: z
+    .string()
+    .min(1)
+    .max(160)
+    .regex(/^[a-z0-9-]+$/, "lowercase + dashes only"),
   title: z.string().min(1).max(200),
   excerpt: z.string().max(500).optional().nullable(),
   body_md: z.string().default(""),
@@ -74,7 +79,9 @@ export const listArticles = createServerFn({ method: "GET" })
     await assertAdmin((context as any).userId);
     const { data, error } = await supabaseAdmin
       .from("articles")
-      .select("id, slug, title, status, sport_slug, country_code, city, published_at, updated_at, featured")
+      .select(
+        "id, slug, title, status, sport_slug, country_code, city, published_at, updated_at, featured",
+      )
       .order("featured", { ascending: false })
       .order("updated_at", { ascending: false })
       .limit(500);
@@ -84,13 +91,21 @@ export const listArticles = createServerFn({ method: "GET" })
 
 export const logCreateFirstArticleAuthFailure = createServerFn({ method: "POST" })
   .inputValidator((d) =>
-    z.object({
-      clientAttemptId: z.string().uuid(),
-      requestedFrom: z.string().max(255),
-      reason: z.enum(["session-timeout", "no-session", "back-navigation", "network-error", "cors-error"]),
-      statusCode: z.number().int().nullable().optional(),
-      errorMessage: z.string().max(2000).nullable().optional(),
-    }).parse(d),
+    z
+      .object({
+        clientAttemptId: z.string().uuid(),
+        requestedFrom: z.string().max(255),
+        reason: z.enum([
+          "session-timeout",
+          "no-session",
+          "back-navigation",
+          "network-error",
+          "cors-error",
+        ]),
+        statusCode: z.number().int().nullable().optional(),
+        errorMessage: z.string().max(2000).nullable().optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data }) => {
     const audit = await recordAdminAuditWithResult({
@@ -165,7 +180,12 @@ export const createFirstArticle = createServerFn({ method: "POST" })
     try {
       await assertAdmin((context as any).userId);
       const payload = firstArticlePayload(data.clientAttemptId);
-      const { data: row, error, status, statusText } = await supabaseAdmin
+      const {
+        data: row,
+        error,
+        status,
+        statusText,
+      } = await supabaseAdmin
         .from("articles")
         .insert(payload)
         .select("id, slug, title, status, created_at")
@@ -190,7 +210,11 @@ export const createFirstArticle = createServerFn({ method: "POST" })
           response_status: status ?? 201,
           response_status_text: statusText ?? "Created",
           outcome: "success",
-          credit_deduction: { attempted: false, deducted: false, reason: "create-first-article-does-not-use-ai-credits" },
+          credit_deduction: {
+            attempted: false,
+            deducted: false,
+            reason: "create-first-article-does-not-use-ai-credits",
+          },
           trace_id: traceId,
         },
       });
@@ -201,15 +225,29 @@ export const createFirstArticle = createServerFn({ method: "POST" })
         statusCode: status ?? 201,
         traceId,
         article: row,
-        creditDeduction: { attempted: false, deducted: false, reason: "create-first-article-does-not-use-ai-credits" },
+        creditDeduction: {
+          attempted: false,
+          deducted: false,
+          reason: "create-first-article-does-not-use-ai-credits",
+        },
         auditLogged: audit.ok,
         auditError: audit.ok ? null : audit.error,
       };
     } catch (error) {
       const payload = serializeError(error);
       const message = payload.message.toLowerCase();
-      const transient = message.includes("timeout") || message.includes("network") || message.includes("fetch") || message.includes("temporar");
-      const statusCode = transient ? 503 : payload.code === "23505" ? 409 : payload.message.includes("Admin access required") ? 403 : 500;
+      const transient =
+        message.includes("timeout") ||
+        message.includes("network") ||
+        message.includes("fetch") ||
+        message.includes("temporar");
+      const statusCode = transient
+        ? 503
+        : payload.code === "23505"
+          ? 409
+          : payload.message.includes("Admin access required")
+            ? 403
+            : 500;
       const audit = await recordAdminAuditWithResult({
         actorId: (context as any).userId,
         actorEmail: (context as any).claims?.email ?? null,
@@ -247,7 +285,10 @@ export const getArticle = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     await assertAdmin((context as any).userId);
     const { data: row, error } = await supabaseAdmin
-      .from("articles").select("*").eq("id", data.id).maybeSingle();
+      .from("articles")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     if (error) throw new Error(error.message);
     return row;
   });
@@ -317,18 +358,31 @@ async function buildReadinessReport(p: ReadinessInput) {
 
   // ── Knowledge graph: Sport → Country → City → Club → Session → Article → Author
   const sportId = p.sport_slug
-    ? (await supabaseAdmin.from("sports").select("id, name").eq("slug", p.sport_slug).maybeSingle()).data?.id ?? null
+    ? ((
+        await supabaseAdmin.from("sports").select("id, name").eq("slug", p.sport_slug).maybeSingle()
+      ).data?.id ?? null)
     : null;
 
   checks.push({
-    key: "sport", label: "Sport linked", category: "graph", weight: 6,
+    key: "sport",
+    label: "Sport linked",
+    category: "graph",
+    weight: 6,
     ok: !!sportId,
-    detail: sportId ? `Linked to ${p.sport_slug}` : (p.sport_slug ? `Sport "${p.sport_slug}" not found in sports table` : "No sport selected"),
+    detail: sportId
+      ? `Linked to ${p.sport_slug}`
+      : p.sport_slug
+        ? `Sport "${p.sport_slug}" not found in sports table`
+        : "No sport selected",
     fixHint: "Editor → Sport dropdown",
   });
   checks.push({
-    key: "country", label: "Country linked", category: "graph", weight: 5,
-    ok: !!p.country_code, detail: p.country_code ? `Country: ${p.country_code}` : "No country selected",
+    key: "country",
+    label: "Country linked",
+    category: "graph",
+    weight: 5,
+    ok: !!p.country_code,
+    detail: p.country_code ? `Country: ${p.country_code}` : "No country selected",
     fixHint: "Editor → Country dropdown",
   });
 
@@ -336,42 +390,71 @@ async function buildReadinessReport(p: ReadinessInput) {
   let countrySportActive = false;
   if (p.sport_slug && p.country_code) {
     const { data: cs } = await supabaseAdmin
-      .from("country_sports").select("top_sports").eq("country", p.country_code).maybeSingle();
+      .from("country_sports")
+      .select("top_sports")
+      .eq("country", p.country_code)
+      .maybeSingle();
     countrySportActive = Array.isArray(cs?.top_sports) && cs!.top_sports.includes(p.sport_slug);
   }
   checks.push({
-    key: "country_sport", label: "Sport active in country", category: "graph", weight: 4,
+    key: "country_sport",
+    label: "Sport active in country",
+    category: "graph",
+    weight: 4,
     ok: countrySportActive,
-    detail: countrySportActive ? `${p.sport_slug} is active in ${p.country_code}` : "Sport/country pair missing from country_sports",
+    detail: countrySportActive
+      ? `${p.sport_slug} is active in ${p.country_code}`
+      : "Sport/country pair missing from country_sports",
     fixHint: "Activate this sport for the country in the admin sports tab",
   });
 
   checks.push({
-    key: "city", label: "City linked", category: "graph", weight: 5,
-    ok: !!p.city, detail: p.city ? `City: ${p.city}` : "No city set",
+    key: "city",
+    label: "City linked",
+    category: "graph",
+    weight: 5,
+    ok: !!p.city,
+    detail: p.city ? `City: ${p.city}` : "No city set",
     fixHint: "Editor → City field",
   });
 
   // City → Club → Session edges
-  let sCount = 0, cCount = 0;
+  let sCount = 0,
+    cCount = 0;
   if (p.city) {
-    let sQ = supabaseAdmin.from("sessions").select("id", { count: "exact", head: true }).ilike("city", p.city);
+    let sQ = supabaseAdmin
+      .from("sessions")
+      .select("id", { count: "exact", head: true })
+      .ilike("city", p.city);
     if (sportId) sQ = sQ.eq("sport_id", sportId);
     sCount = (await sQ).count ?? 0;
-    let cQ = supabaseAdmin.from("clubs").select("id", { count: "exact", head: true }).ilike("city", p.city);
+    let cQ = supabaseAdmin
+      .from("clubs")
+      .select("id", { count: "exact", head: true })
+      .ilike("city", p.city);
     if (sportId) cQ = cQ.eq("sport_id", sportId);
     cCount = (await cQ).count ?? 0;
   }
   checks.push({
-    key: "clubs", label: "Club exists (City → Club)", category: "graph", weight: 8,
+    key: "clubs",
+    label: "Club exists (City → Club)",
+    category: "graph",
+    weight: 8,
     ok: cCount > 0,
-    detail: p.city ? `${cCount} club(s) in ${p.city}${p.sport_slug ? ` for ${p.sport_slug}` : ""}` : "Set a city first",
+    detail: p.city
+      ? `${cCount} club(s) in ${p.city}${p.sport_slug ? ` for ${p.sport_slug}` : ""}`
+      : "Set a city first",
     fixHint: "Create a club in this city before publishing",
   });
   checks.push({
-    key: "sessions", label: "Session exists (Club → Session)", category: "graph", weight: 8,
+    key: "sessions",
+    label: "Session exists (Club → Session)",
+    category: "graph",
+    weight: 8,
     ok: sCount > 0,
-    detail: p.city ? `${sCount} session(s) in ${p.city}${p.sport_slug ? ` for ${p.sport_slug}` : ""}` : "Set a city first",
+    detail: p.city
+      ? `${sCount} session(s) in ${p.city}${p.sport_slug ? ` for ${p.sport_slug}` : ""}`
+      : "Set a city first",
     fixHint: "Host a session in this city before publishing",
   });
 
@@ -389,16 +472,23 @@ async function buildReadinessReport(p: ReadinessInput) {
     }
   }
   checks.push({
-    key: "author_profile", label: "Author profile page (Article → Author)", category: "graph", weight: 8,
-    ok: authorProfileOk, detail: authorDetail,
-    fixHint: "Set Author to \"ILWIR Editorial\" or create /authors/{slug} with bio + expertise",
+    key: "author_profile",
+    label: "Author profile page (Article → Author)",
+    category: "graph",
+    weight: 8,
+    ok: authorProfileOk,
+    detail: authorDetail,
+    fixHint: 'Set Author to "ILWIR Editorial" or create /authors/{slug} with bio + expertise',
   });
 
   // ── Internal links
   const internalLinkRe = /\]\((\/(?:blog|clubs|sessions|sports|venues|authors)\/[^\s)]+)/g;
-  const internalLinks = [...((p.body_md ?? "").matchAll(internalLinkRe))];
+  const internalLinks = [...(p.body_md ?? "").matchAll(internalLinkRe)];
   checks.push({
-    key: "internal_links", label: "Internal links (≥ 2)", category: "links", weight: 6,
+    key: "internal_links",
+    label: "Internal links (≥ 2)",
+    category: "links",
+    weight: 6,
     ok: internalLinks.length >= 2,
     detail: `${internalLinks.length} internal link(s) found in body`,
     fixHint: "Add markdown links like [Clubs in {city}](/clubs?city={city}) to the body",
@@ -407,30 +497,46 @@ async function buildReadinessReport(p: ReadinessInput) {
   // Related articles for sport (Article ↔ Article edge)
   let relCount = 0;
   if (p.sport_slug) {
-    let rQ = supabaseAdmin.from("articles").select("id", { count: "exact", head: true })
-      .eq("sport_slug", p.sport_slug).in("status", ["published", "scheduled"]);
+    let rQ = supabaseAdmin
+      .from("articles")
+      .select("id", { count: "exact", head: true })
+      .eq("sport_slug", p.sport_slug)
+      .in("status", ["published", "scheduled"]);
     if (p.id) rQ = rQ.neq("id", p.id);
     relCount = (await rQ).count ?? 0;
   }
   checks.push({
-    key: "related", label: "Related articles for sport", category: "links", weight: 4,
+    key: "related",
+    label: "Related articles for sport",
+    category: "links",
+    weight: 4,
     ok: relCount > 0,
-    detail: p.sport_slug ? `${relCount} other published article(s) for ${p.sport_slug}` : "Set a sport first",
+    detail: p.sport_slug
+      ? `${relCount} other published article(s) for ${p.sport_slug}`
+      : "Set a sport first",
     fixHint: "Publish another article for this sport, or pick a sport that already has content",
   });
 
   // ── Content quality
   const words = (p.body_md ?? "").trim().split(/\s+/).filter(Boolean).length;
   checks.push({
-    key: "body_length", label: "Body length (≥ 600 words)", category: "content", weight: 8,
-    ok: words >= 600, detail: `${words} word(s)`,
+    key: "body_length",
+    label: "Body length (≥ 600 words)",
+    category: "content",
+    weight: 8,
+    ok: words >= 600,
+    detail: `${words} word(s)`,
     fixHint: "Expand the body — use AI draft, then enrich with local detail",
   });
 
   const faq = (p.faq ?? []).filter((f) => f.q?.trim() && f.a?.trim());
   checks.push({
-    key: "faq", label: "FAQ entries (≥ 3)", category: "content", weight: 6,
-    ok: faq.length >= 3, detail: `${faq.length} FAQ entries`,
+    key: "faq",
+    label: "FAQ entries (≥ 3)",
+    category: "content",
+    weight: 6,
+    ok: faq.length >= 3,
+    detail: `${faq.length} FAQ entries`,
     fixHint: "Editor → FAQ section",
   });
 
@@ -446,8 +552,14 @@ async function buildReadinessReport(p: ReadinessInput) {
     dup = (dRows ?? []).length > 0;
   }
   checks.push({
-    key: "duplicate_exact", label: "No duplicate slug/title", category: "content", weight: 6,
-    ok: !dup, detail: dup ? "Another published article shares this slug or title" : "Slug and title are unique",
+    key: "duplicate_exact",
+    label: "No duplicate slug/title",
+    category: "content",
+    weight: 6,
+    ok: !dup,
+    detail: dup
+      ? "Another published article shares this slug or title"
+      : "Slug and title are unique",
     fixHint: "Change the slug or title in the editor",
   });
 
@@ -457,36 +569,54 @@ async function buildReadinessReport(p: ReadinessInput) {
   const norm = normalizeBody(p.body_md ?? "");
   if (norm.split(" ").length >= 80) {
     const draftShingles = shingleSet(norm);
-    let nq = supabaseAdmin.from("articles").select("slug, body_md")
+    let nq = supabaseAdmin
+      .from("articles")
+      .select("slug, body_md")
       .in("status", ["published", "scheduled"])
-      .order("updated_at", { ascending: false }).limit(40);
+      .order("updated_at", { ascending: false })
+      .limit(40);
     if (p.id) nq = nq.neq("id", p.id);
     if (p.sport_slug) nq = nq.eq("sport_slug", p.sport_slug);
     const { data: pool } = await nq;
     for (const row of pool ?? []) {
       const sim = jaccard(draftShingles, shingleSet(normalizeBody((row as any).body_md ?? "")));
-      if (sim > bestSim) { bestSim = sim; bestSlug = (row as any).slug; }
+      if (sim > bestSim) {
+        bestSim = sim;
+        bestSlug = (row as any).slug;
+      }
     }
   }
   const simPct = Math.round(bestSim * 100);
   checks.push({
-    key: "duplicate_near", label: "No near-duplicate body (< 35% similar)", category: "content", weight: 6,
+    key: "duplicate_near",
+    label: "No near-duplicate body (< 35% similar)",
+    category: "content",
+    weight: 6,
     ok: bestSim < 0.35,
-    detail: bestSlug ? `Highest similarity: ${simPct}% vs /blog/${bestSlug}` : "No similar article body found",
+    detail: bestSlug
+      ? `Highest similarity: ${simPct}% vs /blog/${bestSlug}`
+      : "No similar article body found",
     fixHint: "Rewrite sections with city/club specifics — avoid templated copy across cities",
   });
 
   // ── Authority
   checks.push({
-    key: "hero", label: "Hero image attached", category: "authority", weight: 6,
-    ok: !!(p.hero_url && p.hero_url.trim()), detail: p.hero_url ? "Hero present" : "Missing hero",
-    fixHint: "Click \"AI hero\" in the editor",
+    key: "hero",
+    label: "Hero image attached",
+    category: "authority",
+    weight: 6,
+    ok: !!(p.hero_url && p.hero_url.trim()),
+    detail: p.hero_url ? "Hero present" : "Missing hero",
+    fixHint: 'Click "AI hero" in the editor',
   });
   checks.push({
-    key: "author_set", label: "Author name set", category: "authority", weight: 4,
+    key: "author_set",
+    label: "Author name set",
+    category: "authority",
+    weight: 4,
     ok: !!authorName,
     detail: authorName || "Defaults to ILWIR Editorial — set explicitly for stronger signals",
-    fixHint: "Editor → Author name (use \"ILWIR Editorial\")",
+    fixHint: 'Editor → Author name (use "ILWIR Editorial")',
   });
 
   const total = checks.reduce((s, c) => s + c.weight, 0);
@@ -508,8 +638,17 @@ async function buildReadinessReport(p: ReadinessInput) {
   ];
 
   return {
-    score, verdict, checks, chain,
-    blockers: blockers.map((b) => ({ key: b.key, label: b.label, category: b.category, reason: b.detail, fixHint: b.fixHint })),
+    score,
+    verdict,
+    checks,
+    chain,
+    blockers: blockers.map((b) => ({
+      key: b.key,
+      label: b.label,
+      category: b.category,
+      reason: b.detail,
+      fixHint: b.fixHint,
+    })),
     ok: checks.filter((c) => c.ok).map((c) => c.label),
     issues: blockers.map((b) => ({ field: b.key, label: b.label, reason: b.detail })),
     valid: verdict !== "block",
@@ -518,18 +657,25 @@ async function buildReadinessReport(p: ReadinessInput) {
 
 export const validateArticleLinks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({
-    id: z.string().uuid().nullable().optional(),
-    slug: z.string().nullable().optional(),
-    title: z.string().nullable().optional(),
-    body_md: z.string().nullable().optional(),
-    hero_url: z.string().nullable().optional(),
-    author_name: z.string().nullable().optional(),
-    faq: z.array(z.object({ q: z.string(), a: z.string() })).nullable().optional(),
-    sport_slug: z.string().nullable().optional(),
-    country_code: z.string().nullable().optional(),
-    city: z.string().nullable().optional(),
-  }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        id: z.string().uuid().nullable().optional(),
+        slug: z.string().nullable().optional(),
+        title: z.string().nullable().optional(),
+        body_md: z.string().nullable().optional(),
+        hero_url: z.string().nullable().optional(),
+        author_name: z.string().nullable().optional(),
+        faq: z
+          .array(z.object({ q: z.string(), a: z.string() }))
+          .nullable()
+          .optional(),
+        sport_slug: z.string().nullable().optional(),
+        country_code: z.string().nullable().optional(),
+        city: z.string().nullable().optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     await assertAdmin((context as any).userId);
     return await buildReadinessReport(data);
@@ -546,7 +692,9 @@ export const upsertArticle = createServerFn({ method: "POST" })
       if (report.verdict === "block") {
         const verb = payload.status === "scheduled" ? "schedule" : "publish";
         const detail = report.blockers.map((b) => `• ${b.label}: ${b.reason}`).join("\n");
-        const err: any = new Error(`Cannot ${verb} — SEO Readiness score ${report.score}/100 (need ≥ 60):\n${detail}`);
+        const err: any = new Error(
+          `Cannot ${verb} — SEO Readiness score ${report.score}/100 (need ≥ 60):\n${detail}`,
+        );
         err.readinessReport = report;
         throw err;
       }
@@ -560,15 +708,19 @@ export const upsertArticle = createServerFn({ method: "POST" })
       ? await supabaseAdmin.from("articles").select("*").eq("id", beforeId).maybeSingle()
       : { data: null as any };
     const { data: row, error } = await supabaseAdmin
-      .from("articles").upsert(payload, { onConflict: "id" })
-      .select("*").maybeSingle();
+      .from("articles")
+      .upsert(payload, { onConflict: "id" })
+      .select("*")
+      .maybeSingle();
     if (error) throw new Error(error.message);
     try {
       const { writeAdminAudit } = await import("@/lib/admin-audit.server");
       const action =
-        before?.status !== "published" && row?.status === "published" ? "article.publish"
-        : before?.status === "published" && row?.status !== "published" ? "article.unpublish"
-        : `article.${row?.status ?? payload.status}`;
+        before?.status !== "published" && row?.status === "published"
+          ? "article.publish"
+          : before?.status === "published" && row?.status !== "published"
+            ? "article.unpublish"
+            : `article.${row?.status ?? payload.status}`;
       await writeAdminAudit({
         actorUserId: (context as any).userId,
         actorEmail: (context as any).claims?.email ?? null,
@@ -584,7 +736,9 @@ export const upsertArticle = createServerFn({ method: "POST" })
           published_at: payload.published_at ?? null,
         },
       });
-    } catch (e) { console.warn("[admin-articles.audit] failed", e); }
+    } catch (e) {
+      console.warn("[admin-articles.audit] failed", e);
+    }
     return row;
   });
 
@@ -593,7 +747,11 @@ export const deleteArticle = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin((context as any).userId);
-    const { data: before } = await supabaseAdmin.from("articles").select("*").eq("id", data.id).maybeSingle();
+    const { data: before } = await supabaseAdmin
+      .from("articles")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await supabaseAdmin.from("articles").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     try {
@@ -607,7 +765,9 @@ export const deleteArticle = createServerFn({ method: "POST" })
         before,
         after: null,
       });
-    } catch (e) { console.warn("[admin-articles.audit] failed", e); }
+    } catch (e) {
+      console.warn("[admin-articles.audit] failed", e);
+    }
     return { ok: true };
   });
 
@@ -617,7 +777,9 @@ export const getPublicArticle = createServerFn({ method: "GET" })
     const nowIso = new Date().toISOString();
     const { data: row } = await supabaseAdmin
       .from("articles")
-      .select("id, slug, title, excerpt, body_md, hero_url, author_name, sport_slug, country_code, city, published_at, updated_at, seo_title, meta_description, faq, featured")
+      .select(
+        "id, slug, title, excerpt, body_md, hero_url, author_name, sport_slug, country_code, city, published_at, updated_at, seo_title, meta_description, faq, featured",
+      )
       .eq("slug", data.slug)
       .in("status", ["published", "scheduled"])
       .lte("published_at", nowIso)
@@ -626,12 +788,16 @@ export const getPublicArticle = createServerFn({ method: "GET" })
   });
 
 export const getRelatedArticles = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({
-    slug: z.string().min(1),
-    sport_slug: z.string().nullable().optional(),
-    country_code: z.string().nullable().optional(),
-    limit: z.number().int().min(1).max(12).default(6),
-  }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        slug: z.string().min(1),
+        sport_slug: z.string().nullable().optional(),
+        country_code: z.string().nullable().optional(),
+        limit: z.number().int().min(1).max(12).default(6),
+      })
+      .parse(d),
+  )
   .handler(async ({ data }) => {
     const nowIso = new Date().toISOString();
     let q = supabaseAdmin

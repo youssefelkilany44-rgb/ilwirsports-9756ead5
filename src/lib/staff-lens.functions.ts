@@ -89,9 +89,8 @@ export const getMyStaffStatus = createServerFn({ method: "GET" })
     const isStaff = isAdmin || isModerator;
     // Default ON when the row doesn't exist or read errors (fail-open is fine
     // because the flag is a kill-switch, and admins can always disable it).
-    const killSwitchEnabled = killRes.error || !killRes.data
-      ? true
-      : (killRes.data as any).enabled !== false;
+    const killSwitchEnabled =
+      killRes.error || !killRes.data ? true : (killRes.data as any).enabled !== false;
 
     const permissions = derivePermissions(isAdmin, isModerator);
 
@@ -155,21 +154,19 @@ export const setStaffLensKillSwitch = createServerFn({ method: "POST" })
       .eq("key", "staff_lens_enabled")
       .maybeSingle();
 
-    const { error } = await supabaseAdmin
-      .from("feature_flags")
-      .upsert(
-        {
-          key: "staff_lens_enabled",
-          enabled: data.enabled,
-          status: "ok",
-          title: "Staff Lens master switch",
-          message:
-            "When off, the in-app staff overlay is disabled for all staff users regardless of their local preference.",
-          updated_by: userId,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "key" },
-      );
+    const { error } = await supabaseAdmin.from("feature_flags").upsert(
+      {
+        key: "staff_lens_enabled",
+        enabled: data.enabled,
+        status: "ok",
+        title: "Staff Lens master switch",
+        message:
+          "When off, the in-app staff overlay is disabled for all staff users regardless of their local preference.",
+        updated_by: userId,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "key" },
+    );
     if (error) throw error;
 
     const { data: after } = await supabaseAdmin

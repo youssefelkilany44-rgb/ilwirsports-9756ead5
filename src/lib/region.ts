@@ -12,9 +12,30 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export const REGIONS = [
-  "MY", "ID", "SG", "BN", "TH", "PH", "VN",
-  "SA", "AE", "EG", "QA", "KW", "BH", "OM", "JO", "MA", "TR", "PK",
-  "GB", "US", "FR", "DE", "AU", "CA",
+  "MY",
+  "ID",
+  "SG",
+  "BN",
+  "TH",
+  "PH",
+  "VN",
+  "SA",
+  "AE",
+  "EG",
+  "QA",
+  "KW",
+  "BH",
+  "OM",
+  "JO",
+  "MA",
+  "TR",
+  "PK",
+  "GB",
+  "US",
+  "FR",
+  "DE",
+  "AU",
+  "CA",
 ] as const;
 export type Region = (typeof REGIONS)[number];
 
@@ -22,14 +43,50 @@ export const REGION_META: Record<
   Region,
   { name: string; native: string; flag: string; currency: string; tz: string[] }
 > = {
-  MY: { name: "Malaysia", native: "Malaysia", flag: "🇲🇾", currency: "MYR", tz: ["Asia/Kuala_Lumpur", "Asia/Kuching"] },
-  ID: { name: "Indonesia", native: "Indonesia", flag: "🇮🇩", currency: "IDR", tz: ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"] },
-  SG: { name: "Singapore", native: "Singapore", flag: "🇸🇬", currency: "SGD", tz: ["Asia/Singapore"] },
+  MY: {
+    name: "Malaysia",
+    native: "Malaysia",
+    flag: "🇲🇾",
+    currency: "MYR",
+    tz: ["Asia/Kuala_Lumpur", "Asia/Kuching"],
+  },
+  ID: {
+    name: "Indonesia",
+    native: "Indonesia",
+    flag: "🇮🇩",
+    currency: "IDR",
+    tz: ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"],
+  },
+  SG: {
+    name: "Singapore",
+    native: "Singapore",
+    flag: "🇸🇬",
+    currency: "SGD",
+    tz: ["Asia/Singapore"],
+  },
   BN: { name: "Brunei", native: "Brunei", flag: "🇧🇳", currency: "BND", tz: ["Asia/Brunei"] },
   TH: { name: "Thailand", native: "ประเทศไทย", flag: "🇹🇭", currency: "THB", tz: ["Asia/Bangkok"] },
-  PH: { name: "Philippines", native: "Pilipinas", flag: "🇵🇭", currency: "PHP", tz: ["Asia/Manila"] },
-  VN: { name: "Vietnam", native: "Việt Nam", flag: "🇻🇳", currency: "VND", tz: ["Asia/Ho_Chi_Minh"] },
-  SA: { name: "Saudi Arabia", native: "السعودية", flag: "🇸🇦", currency: "SAR", tz: ["Asia/Riyadh"] },
+  PH: {
+    name: "Philippines",
+    native: "Pilipinas",
+    flag: "🇵🇭",
+    currency: "PHP",
+    tz: ["Asia/Manila"],
+  },
+  VN: {
+    name: "Vietnam",
+    native: "Việt Nam",
+    flag: "🇻🇳",
+    currency: "VND",
+    tz: ["Asia/Ho_Chi_Minh"],
+  },
+  SA: {
+    name: "Saudi Arabia",
+    native: "السعودية",
+    flag: "🇸🇦",
+    currency: "SAR",
+    tz: ["Asia/Riyadh"],
+  },
   AE: { name: "UAE", native: "الإمارات", flag: "🇦🇪", currency: "AED", tz: ["Asia/Dubai"] },
   EG: { name: "Egypt", native: "مصر", flag: "🇪🇬", currency: "EGP", tz: ["Africa/Cairo"] },
   QA: { name: "Qatar", native: "قطر", flag: "🇶🇦", currency: "QAR", tz: ["Asia/Qatar"] },
@@ -40,19 +97,51 @@ export const REGION_META: Record<
   MA: { name: "Morocco", native: "المغرب", flag: "🇲🇦", currency: "MAD", tz: ["Africa/Casablanca"] },
   TR: { name: "Türkiye", native: "Türkiye", flag: "🇹🇷", currency: "TRY", tz: ["Europe/Istanbul"] },
   PK: { name: "Pakistan", native: "پاکستان", flag: "🇵🇰", currency: "PKR", tz: ["Asia/Karachi"] },
-  GB: { name: "United Kingdom", native: "United Kingdom", flag: "🇬🇧", currency: "GBP", tz: ["Europe/London"] },
-  US: { name: "United States", native: "United States", flag: "🇺🇸", currency: "USD", tz: ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles"] },
+  GB: {
+    name: "United Kingdom",
+    native: "United Kingdom",
+    flag: "🇬🇧",
+    currency: "GBP",
+    tz: ["Europe/London"],
+  },
+  US: {
+    name: "United States",
+    native: "United States",
+    flag: "🇺🇸",
+    currency: "USD",
+    tz: ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles"],
+  },
   FR: { name: "France", native: "France", flag: "🇫🇷", currency: "EUR", tz: ["Europe/Paris"] },
-  DE: { name: "Germany", native: "Deutschland", flag: "🇩🇪", currency: "EUR", tz: ["Europe/Berlin"] },
-  AU: { name: "Australia", native: "Australia", flag: "🇦🇺", currency: "AUD", tz: ["Australia/Sydney", "Australia/Melbourne", "Australia/Perth"] },
-  CA: { name: "Canada", native: "Canada", flag: "🇨🇦", currency: "CAD", tz: ["America/Toronto", "America/Vancouver"] },
+  DE: {
+    name: "Germany",
+    native: "Deutschland",
+    flag: "🇩🇪",
+    currency: "EUR",
+    tz: ["Europe/Berlin"],
+  },
+  AU: {
+    name: "Australia",
+    native: "Australia",
+    flag: "🇦🇺",
+    currency: "AUD",
+    tz: ["Australia/Sydney", "Australia/Melbourne", "Australia/Perth"],
+  },
+  CA: {
+    name: "Canada",
+    native: "Canada",
+    flag: "🇨🇦",
+    currency: "CAD",
+    tz: ["America/Toronto", "America/Vancouver"],
+  },
 };
 
 // Reverse: timezone → region.
 const TZ_TO_REGION: Record<string, Region> = (() => {
   const out: Record<string, Region> = {};
   (Object.keys(REGION_META) as Region[]).forEach((r) => {
-    REGION_META[r].tz.forEach((tz) => { out[tz] = r; });
+    REGION_META[r].tz.forEach((tz) => {
+      out[tz] = r;
+    });
   });
   return out;
 })();
@@ -81,8 +170,10 @@ function regionFromTimezone(): Region | null {
  * Never touches the network. Used immediately on mount.
  */
 export function inferRegionSync(navLang?: string | null): Region | null {
-  return regionFromLocale(navLang ?? (typeof navigator !== "undefined" ? navigator.language : null))
-    ?? regionFromTimezone();
+  return (
+    regionFromLocale(navLang ?? (typeof navigator !== "undefined" ? navigator.language : null)) ??
+    regionFromTimezone()
+  );
 }
 
 /**
@@ -100,7 +191,11 @@ export async function inferRegionFromIp(): Promise<Region | null> {
     clearTimeout(t);
     if (!res.ok) return null;
     const text = await res.text();
-    const loc = text.split("\n").find((l) => l.startsWith("loc="))?.slice(4)?.toUpperCase();
+    const loc = text
+      .split("\n")
+      .find((l) => l.startsWith("loc="))
+      ?.slice(4)
+      ?.toUpperCase();
     if (loc && (REGIONS as readonly string[]).includes(loc)) return loc as Region;
     return null;
   } catch {

@@ -61,12 +61,15 @@ export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
         return;
       }
 
-
       let tid = threadIdProp ?? null;
       let t: Thread | null = null;
 
       if (tid) {
-        const { data } = await supabase.from("support_threads").select("*").eq("id", tid).maybeSingle();
+        const { data } = await supabase
+          .from("support_threads")
+          .select("*")
+          .eq("id", tid)
+          .maybeSingle();
         t = (data as Thread) ?? null;
       } else {
         const { data: existing } = await supabase
@@ -122,12 +125,20 @@ export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
       .channel(`support:${thread.id}`)
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "support_messages", filter: `thread_id=eq.${thread.id}` },
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "support_messages",
+          filter: `thread_id=eq.${thread.id}`,
+        },
         (payload) => {
           const m = payload.new as Msg;
           setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
           // mark read on incoming counterparty msg
-          if ((asRole === "user" && m.sender_role === "admin") || (asRole === "admin" && m.sender_role === "user")) {
+          if (
+            (asRole === "user" && m.sender_role === "admin") ||
+            (asRole === "admin" && m.sender_role === "user")
+          ) {
             supabase
               .from("support_threads")
               .update(asRole === "user" ? { user_unread_count: 0 } : { admin_unread_count: 0 })
@@ -137,7 +148,12 @@ export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
       )
       .on(
         "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "support_threads", filter: `id=eq.${thread.id}` },
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "support_threads",
+          filter: `id=eq.${thread.id}`,
+        },
         (payload) => setThread(payload.new as Thread),
       );
     safeSubscribe(ch);
@@ -161,7 +177,10 @@ export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
   const pingTyping = () => {
     if (!thread) return;
     if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-    const field = asRole === "user" ? { user_typing_at: new Date().toISOString() } : { admin_typing_at: new Date().toISOString() };
+    const field =
+      asRole === "user"
+        ? { user_typing_at: new Date().toISOString() }
+        : { admin_typing_at: new Date().toISOString() };
     supabase.from("support_threads").update(field).eq("id", thread.id);
     typingTimerRef.current = setTimeout(() => {}, 3000);
   };
@@ -203,7 +222,11 @@ export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
     );
   }
   if (error && !thread) {
-    return <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">{error}</div>;
+    return (
+      <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
+        {error}
+      </div>
+    );
   }
 
   return (
@@ -227,7 +250,9 @@ export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
       <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto px-4 py-3">
         {messages.length === 0 && (
           <p className="py-12 text-center text-sm text-mist">
-            {asRole === "user" ? "Send your first message — we're here to help." : "No messages yet."}
+            {asRole === "user"
+              ? "Send your first message — we're here to help."
+              : "No messages yet."}
           </p>
         )}
         <AnimatePresence initial={false}>
@@ -257,7 +282,11 @@ export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
         </AnimatePresence>
       </div>
 
-      {error && <div className="border-t border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">{error}</div>}
+      {error && (
+        <div className="border-t border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">
+          {error}
+        </div>
+      )}
 
       <div className="flex items-end gap-2 border-t border-border/60 bg-black/30 p-3">
         <textarea

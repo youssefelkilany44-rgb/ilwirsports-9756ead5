@@ -20,10 +20,11 @@ import { SPORTS, COUNTRIES, citySlug } from "@/lib/seo-taxonomy";
 
 async function assertAdmin(userId: string) {
   const { data, error } = await supabaseAdmin
-    .from("user_roles").select("role").eq("user_id", userId);
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId);
   if (error) throw new Error(error.message);
-  if (!(data ?? []).some((r: any) => r.role === "admin"))
-    throw new Error("Admin access required");
+  if (!(data ?? []).some((r: any) => r.role === "admin")) throw new Error("Admin access required");
 }
 
 function inferCountryCode(city: string | null | undefined): string | null {
@@ -57,7 +58,10 @@ export const listSessionsForBackfill = createServerFn({ method: "POST" })
       .limit(data.limit);
     if (data.sport_slug) {
       const { data: sport } = await supabaseAdmin
-        .from("sports").select("id").eq("slug", data.sport_slug).maybeSingle();
+        .from("sports")
+        .select("id")
+        .eq("slug", data.sport_slug)
+        .maybeSingle();
       if (sport) q = q.eq("sport_id", sport.id);
     }
     if (data.missing === "city") q = q.is("city", null);
@@ -83,7 +87,8 @@ export const bulkUpdateSessions = createServerFn({ method: "POST" })
     if (data.venue_name) patch.venue_name = data.venue_name.trim();
     if (Object.keys(patch).length === 0) throw new Error("No fields to update");
     const { error, count } = await supabaseAdmin
-      .from("sessions").update(patch, { count: "exact" })
+      .from("sessions")
+      .update(patch, { count: "exact" })
       .in("id", data.session_ids);
     if (error) throw new Error(error.message);
     return { updated: count ?? data.session_ids.length };
@@ -94,12 +99,21 @@ export const bulkUpdateSessions = createServerFn({ method: "POST" })
 /* ------------------------------------------------------------------ */
 
 const SEED_SPORTS = [
-  "football", "futsal", "badminton", "basketball",
-  "running", "cycling", "volleyball", "swimming",
+  "football",
+  "futsal",
+  "badminton",
+  "basketball",
+  "running",
+  "cycling",
+  "volleyball",
+  "swimming",
 ] as const;
 
 const QUICK_PRESETS: { country: string; cities: string[] }[] = [
-  { country: "Malaysia", cities: ["Kuala Lumpur", "Petaling Jaya", "Shah Alam", "Johor Bahru", "Penang"] },
+  {
+    country: "Malaysia",
+    cities: ["Kuala Lumpur", "Petaling Jaya", "Shah Alam", "Johor Bahru", "Penang"],
+  },
   { country: "Singapore", cities: ["Singapore"] },
   { country: "Indonesia", cities: ["Jakarta"] },
   { country: "United Arab Emirates", cities: ["Dubai"] },
@@ -111,16 +125,22 @@ const QUICK_PRESETS: { country: string; cities: string[] }[] = [
 ];
 
 export const listQuickSeedPresets = createServerFn({ method: "GET" }).handler(async () => ({
-  presets: QUICK_PRESETS, sports: SEED_SPORTS,
+  presets: QUICK_PRESETS,
+  sports: SEED_SPORTS,
 }));
 
 const CreateClubsInput = z.object({
-  clubs: z.array(z.object({
-    sport_slug: z.string(),
-    city: z.string().min(1),
-    name: z.string().min(2),
-    description: z.string().optional(),
-  })).min(1).max(200),
+  clubs: z
+    .array(
+      z.object({
+        sport_slug: z.string(),
+        city: z.string().min(1),
+        name: z.string().min(2),
+        description: z.string().optional(),
+      }),
+    )
+    .min(1)
+    .max(200),
 });
 
 async function insertClubs(
@@ -130,14 +150,18 @@ async function insertClubs(
   // Resolve sport ids in one round-trip
   const slugs = [...new Set(items.map((i) => i.sport_slug))];
   const { data: sports, error: sErr } = await supabaseAdmin
-    .from("sports").select("id, slug").in("slug", slugs);
+    .from("sports")
+    .select("id, slug")
+    .in("slug", slugs);
   if (sErr) throw new Error(sErr.message);
   const sportMap = new Map((sports ?? []).map((s: any) => [s.slug, s.id]));
 
   // Pre-fetch existing slugs so we skip duplicates
   const desiredSlugs = items.map((i) => `${citySlug(i.city)}-${i.sport_slug}-club`);
   const { data: existing } = await supabaseAdmin
-    .from("clubs").select("slug").in("slug", desiredSlugs);
+    .from("clubs")
+    .select("slug")
+    .in("slug", desiredSlugs);
   const existingSet = new Set((existing ?? []).map((r: any) => r.slug));
 
   const created: string[] = [];
@@ -145,15 +169,29 @@ async function insertClubs(
 
   for (const it of items) {
     const sport_id = sportMap.get(it.sport_slug);
-    if (!sport_id) { skipped.push({ slug: it.sport_slug, reason: "unknown_sport" }); continue; }
+    if (!sport_id) {
+      skipped.push({ slug: it.sport_slug, reason: "unknown_sport" });
+      continue;
+    }
     const slug = `${citySlug(it.city)}-${it.sport_slug}-club`;
-    if (existingSet.has(slug)) { skipped.push({ slug, reason: "duplicate" }); continue; }
+    if (existingSet.has(slug)) {
+      skipped.push({ slug, reason: "duplicate" });
+      continue;
+    }
     const { error } = await supabaseAdmin.from("clubs").insert({
-      slug, name: it.name, description: it.description ?? null,
-      sport_id, city: it.city.trim(), owner_id: owner,
-      is_public: true, is_recruiting: true,
+      slug,
+      name: it.name,
+      description: it.description ?? null,
+      sport_id,
+      city: it.city.trim(),
+      owner_id: owner,
+      is_public: true,
+      is_recruiting: true,
     });
-    if (error) { skipped.push({ slug, reason: error.message }); continue; }
+    if (error) {
+      skipped.push({ slug, reason: error.message });
+      continue;
+    }
     created.push(slug);
     existingSet.add(slug);
   }
@@ -180,7 +218,9 @@ export const quickSeedClubs = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const userId = (context as any).userId as string;
     await assertAdmin(userId);
-    const preset = QUICK_PRESETS.find((p) => p.country.toLowerCase() === data.country.toLowerCase());
+    const preset = QUICK_PRESETS.find(
+      (p) => p.country.toLowerCase() === data.country.toLowerCase(),
+    );
     if (!preset) throw new Error(`Unknown preset: ${data.country}`);
     const sports = data.sports?.length ? data.sports : [...SEED_SPORTS];
     const items: { sport_slug: string; city: string; name: string }[] = [];
@@ -189,7 +229,8 @@ export const quickSeedClubs = createServerFn({ method: "POST" })
         const sport = SPORTS.find((s) => s.slug === slug);
         if (!sport) continue;
         items.push({
-          sport_slug: slug, city,
+          sport_slug: slug,
+          city,
           name: `${city} ${sport.name} Club`,
         });
       }
@@ -207,7 +248,9 @@ export const getReadinessReport = createServerFn({ method: "GET" })
     await assertAdmin((context as any).userId);
 
     const { data: sports } = await supabaseAdmin
-      .from("sports").select("id, slug, name").in("slug", [...SEED_SPORTS]);
+      .from("sports")
+      .select("id, slug, name")
+      .in("slug", [...SEED_SPORTS]);
 
     const rows: any[] = [];
     for (const sport of sports ?? []) {
@@ -217,15 +260,19 @@ export const getReadinessReport = createServerFn({ method: "GET" })
       ]);
       const byCity = new Map<string, { sessions: number; clubs: number }>();
       const bump = (c: any, k: "sessions" | "clubs") => {
-        const v = (c ?? "").trim(); if (!v) return;
+        const v = (c ?? "").trim();
+        if (!v) return;
         const cur = byCity.get(v) ?? { sessions: 0, clubs: 0 };
-        cur[k] += 1; byCity.set(v, cur);
+        cur[k] += 1;
+        byCity.set(v, cur);
       };
       (sess ?? []).forEach((r: any) => bump(r.city, "sessions"));
       (clubs ?? []).forEach((r: any) => bump(r.city, "clubs"));
 
       const readyCities = [...byCity.entries()].filter(([, v]) => v.sessions >= 3 || v.clubs >= 2);
-      const countries = new Set(readyCities.map(([city]) => inferCountryCode(city)).filter(Boolean));
+      const countries = new Set(
+        readyCities.map(([city]) => inferCountryCode(city)).filter(Boolean),
+      );
 
       rows.push({
         sport_slug: sport.slug,
@@ -236,7 +283,11 @@ export const getReadinessReport = createServerFn({ method: "GET" })
         cities_ready: readyCities.length,
         countries: countries.size,
         article_ready: readyCities.length > 0,
-        ready_cities: readyCities.map(([city, v]) => ({ city, ...v, country_code: inferCountryCode(city) })),
+        ready_cities: readyCities.map(([city, v]) => ({
+          city,
+          ...v,
+          country_code: inferCountryCode(city),
+        })),
       });
     }
 

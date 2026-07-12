@@ -40,7 +40,9 @@ export function extractGalleryPath(input: string | null | undefined): string | n
     //  /storage/v1/object/sign/gallery-media/<path>
     //  /storage/v1/object/authenticated/gallery-media/<path>
     //  /storage/v1/render/image/{public|sign|authenticated}/gallery-media/<path>
-    const m = u.pathname.match(/\/storage\/v1\/(?:object|render\/image)\/(?:public|sign|authenticated)\/gallery-media\/(.+)$/);
+    const m = u.pathname.match(
+      /\/storage\/v1\/(?:object|render\/image)\/(?:public|sign|authenticated)\/gallery-media\/(.+)$/,
+    );
     return m ? decodeURIComponent(m[1]) : null;
   } catch {
     return null;
@@ -57,9 +59,7 @@ export async function getSignedGalleryUrl(pathOrUrl: string): Promise<string> {
   if (cached?.inflight) return cached.inflight;
 
   const inflight = (async () => {
-    const { data, error } = await supabase.storage
-      .from(BUCKET)
-      .createSignedUrl(path, TTL_SECONDS);
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, TTL_SECONDS);
     if (error || !data?.signedUrl) {
       // Fall back to original input so the caller doesn't crash; the image
       // will simply 403 if the user can't read it.

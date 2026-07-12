@@ -7,12 +7,7 @@ import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { PublicTournamentPage } from "@/components/seo/PublicTournamentPage";
 import { getPublicTournament } from "@/lib/seo-public.functions";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
-import {
-  parseLocale,
-  DEFAULT_LOCALE,
-  ALL_LOCALES,
-  type Locale,
-} from "@/lib/locales";
+import { parseLocale, DEFAULT_LOCALE, ALL_LOCALES, type Locale } from "@/lib/locales";
 import { localizedPath } from "@/lib/seo-i18n";
 
 function hreflangLinks(id: string) {
@@ -46,7 +41,8 @@ export const Route = createFileRoute("/$locale/tournament/$id")({
     const url = `${APP_ORIGIN}${localizedPath.tournament(locale, params.id)}`;
     const name = t?.name ?? "Tournament";
     const title = `${name} — ${APP_BRAND}`;
-    const description = t?.description ?? `${name} — register, fixtures and updates on ${APP_BRAND}.`;
+    const description =
+      t?.description ?? `${name} — register, fixtures and updates on ${APP_BRAND}.`;
     return {
       meta: [
         { title },
@@ -58,28 +54,39 @@ export const Route = createFileRoute("/$locale/tournament/$id")({
         { property: "og:type", content: "website" },
         ...(t?.banner_url ? [{ property: "og:image", content: t.banner_url }] : []),
       ],
-      links: [
-        { rel: "canonical", href: url },
-        ...hreflangLinks(params.id),
-      ],
+      links: [{ rel: "canonical", href: url }, ...hreflangLinks(params.id)],
       scripts: t
-        ? [{
-            type: "application/ld+json",
-            children: JSON.stringify({
-              "@context": "https://schema.org",
-              "@type": "SportsEvent",
-              name: t.name,
-              ...(t.description ? { description: t.description } : {}),
-              ...(t.starts_at ? { startDate: t.starts_at } : {}),
-              ...(t.ends_at ? { endDate: t.ends_at } : {}),
-              ...(t.city ? { location: { "@type": "Place", name: t.city, address: { "@type": "PostalAddress", addressLocality: t.city, addressCountry: locale.country } } } : {}),
-              ...(t.banner_url ? { image: t.banner_url } : {}),
-              url,
-              inLanguage: locale.code,
-              eventStatus: "https://schema.org/EventScheduled",
-              eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-            }),
-          }]
+        ? [
+            {
+              type: "application/ld+json",
+              children: JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "SportsEvent",
+                name: t.name,
+                ...(t.description ? { description: t.description } : {}),
+                ...(t.starts_at ? { startDate: t.starts_at } : {}),
+                ...(t.ends_at ? { endDate: t.ends_at } : {}),
+                ...(t.city
+                  ? {
+                      location: {
+                        "@type": "Place",
+                        name: t.city,
+                        address: {
+                          "@type": "PostalAddress",
+                          addressLocality: t.city,
+                          addressCountry: locale.country,
+                        },
+                      },
+                    }
+                  : {}),
+                ...(t.banner_url ? { image: t.banner_url } : {}),
+                url,
+                inLanguage: locale.code,
+                eventStatus: "https://schema.org/EventScheduled",
+                eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+              }),
+            },
+          ]
         : undefined,
     };
   },

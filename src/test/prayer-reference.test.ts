@@ -57,7 +57,6 @@ describe("resolveJakimZone — coordinate boxes", () => {
     expect(resolveJakimZone(5.9804, 116.0735)?.code).toBe("SBH07");
   });
   it("in-state Pahang coord OUTSIDE metro tiles → null (state fallback removed)", () => {
-
     // Post-correction: broad state/country fallback boxes were removed
     // because a state-level box does NOT prove a specific JAKIM gazetted
     // zone. Unmapped coordinates now return null and the composer falls
@@ -165,7 +164,11 @@ describe("extractMuisRow — defensive shape parsing", () => {
   it("handles English key names + 24h", () => {
     const row = { Fajr: "05:44", Dhuhr: "13:12", Asr: "16:37", Maghrib: "19:12", Isha: "20:25" };
     expect(extractMuisRow(row)).toEqual({
-      Fajr: "05:44", Dhuhr: "13:12", Asr: "16:37", Maghrib: "19:12", Isha: "20:25",
+      Fajr: "05:44",
+      Dhuhr: "13:12",
+      Asr: "16:37",
+      Maghrib: "19:12",
+      Isha: "20:25",
     });
   });
   it("returns null when a field is missing", () => {
@@ -174,11 +177,18 @@ describe("extractMuisRow — defensive shape parsing", () => {
   });
   it("normalizes 12 AM → 00, 12 PM → 12", () => {
     const row = {
-      Fajr: "12:05 AM", Dhuhr: "12:00 PM", Asr: "03:00 PM",
-      Maghrib: "07:00 PM", Isha: "08:00 PM",
+      Fajr: "12:05 AM",
+      Dhuhr: "12:00 PM",
+      Asr: "03:00 PM",
+      Maghrib: "07:00 PM",
+      Isha: "08:00 PM",
     };
     expect(extractMuisRow(row)).toEqual({
-      Fajr: "00:05", Dhuhr: "12:00", Asr: "15:00", Maghrib: "19:00", Isha: "20:00",
+      Fajr: "00:05",
+      Dhuhr: "12:00",
+      Asr: "15:00",
+      Maghrib: "19:00",
+      Isha: "20:00",
     });
   });
 });
@@ -260,24 +270,55 @@ describe("Diyanet row parsing", () => {
   });
   it("selects a Diyanet row by target date", () => {
     const rows = [
-      { MiladiTarihKisa: "14.06.2025", Imsak: "03:23", Ogle: "13:12", Ikindi: "17:12", Aksam: "20:39", Yatsi: "22:33" },
-      { MiladiTarihKisa: "15.06.2025", Imsak: "03:23", Ogle: "13:13", Ikindi: "17:12", Aksam: "20:40", Yatsi: "22:34" },
+      {
+        MiladiTarihKisa: "14.06.2025",
+        Imsak: "03:23",
+        Ogle: "13:12",
+        Ikindi: "17:12",
+        Aksam: "20:39",
+        Yatsi: "22:33",
+      },
+      {
+        MiladiTarihKisa: "15.06.2025",
+        Imsak: "03:23",
+        Ogle: "13:13",
+        Ikindi: "17:12",
+        Aksam: "20:40",
+        Yatsi: "22:34",
+      },
     ];
     const picked = selectDiyanetRowForDate(rows, "2025-06-15");
     expect(picked?.Ogle).toBe("13:13");
   });
   it("returns null when target date is outside the returned window", () => {
-    const rows = [{ MiladiTarihKisa: "14.06.2025", Imsak: "03:23", Ogle: "13:12", Ikindi: "17:12", Aksam: "20:39", Yatsi: "22:33" }];
+    const rows = [
+      {
+        MiladiTarihKisa: "14.06.2025",
+        Imsak: "03:23",
+        Ogle: "13:12",
+        Ikindi: "17:12",
+        Aksam: "20:39",
+        Yatsi: "22:33",
+      },
+    ];
     expect(selectDiyanetRowForDate(rows, "2025-12-01")).toBeNull();
     expect(selectDiyanetRowForDate(null, "2025-06-14")).toBeNull();
   });
   it("extracts and normalizes a valid Diyanet row", () => {
     const row = {
       MiladiTarihKisa: "15.06.2025",
-      Imsak: "03:23", Ogle: "13:12", Ikindi: "17:12", Aksam: "20:39", Yatsi: "22:33",
+      Imsak: "03:23",
+      Ogle: "13:12",
+      Ikindi: "17:12",
+      Aksam: "20:39",
+      Yatsi: "22:33",
     };
     expect(extractDiyanetRow(row)).toEqual({
-      Fajr: "03:23", Dhuhr: "13:12", Asr: "17:12", Maghrib: "20:39", Isha: "22:33",
+      Fajr: "03:23",
+      Dhuhr: "13:12",
+      Asr: "17:12",
+      Maghrib: "20:39",
+      Isha: "22:33",
     });
   });
   it("returns null when any field is missing (never guesses)", () => {
@@ -288,26 +329,30 @@ describe("Diyanet row parsing", () => {
 
 describe("official-vs-calculated route selection (coordinate-only)", () => {
   it("KL → JAKIM zone resolved, MUIS/Diyanet not", () => {
-    const lat = 3.139, lng = 101.6869;
+    const lat = 3.139,
+      lng = 101.6869;
     expect(resolveJakimZone(lat, lng)?.code).toBe("WLY01");
     expect(isLikelySingapore(lat, lng)).toBe(false);
     expect(resolveDiyanetDistrict(lat, lng)).toBeNull();
   });
   it("Singapore → MUIS resolved, JAKIM/Diyanet not", () => {
-    const lat = 1.3521, lng = 103.8198;
+    const lat = 1.3521,
+      lng = 103.8198;
     expect(resolveJakimZone(lat, lng)).toBeNull();
     expect(isLikelySingapore(lat, lng)).toBe(true);
     expect(resolveDiyanetDistrict(lat, lng)).toBeNull();
   });
   it("Istanbul → Diyanet resolved, JAKIM/MUIS not", () => {
-    const lat = 41.0082, lng = 28.9784;
+    const lat = 41.0082,
+      lng = 28.9784;
     expect(resolveJakimZone(lat, lng)).toBeNull();
     expect(isLikelySingapore(lat, lng)).toBe(false);
     expect(resolveDiyanetDistrict(lat, lng)?.id).toBe("9541");
   });
   it("unmapped coord → calculated fallback only", () => {
     // Middle of the Atlantic — no authority, no zone.
-    const lat = -30, lng = -20;
+    const lat = -30,
+      lng = -20;
     expect(resolveJakimZone(lat, lng)).toBeNull();
     expect(isLikelySingapore(lat, lng)).toBe(false);
     expect(resolveDiyanetDistrict(lat, lng)).toBeNull();

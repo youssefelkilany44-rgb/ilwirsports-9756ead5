@@ -28,7 +28,9 @@ async function payloadQuery(data: unknown) {
   return encode({ payload: JSON.stringify(await toJSONAsync({ data })) });
 }
 
-test("getFriendsLeaderboard dispatcher resolves (no 500, accepted-friends UNION intact)", async ({ baseURL }) => {
+test("getFriendsLeaderboard dispatcher resolves (no 500, accepted-friends UNION intact)", async ({
+  baseURL,
+}) => {
   const ctx = await request.newContext({ baseURL });
   const fnId = encodeFnId(FILE, EXPORT);
   const query = await payloadQuery({

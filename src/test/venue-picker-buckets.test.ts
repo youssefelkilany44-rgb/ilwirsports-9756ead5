@@ -105,10 +105,7 @@ describe("computeVenueBuckets — distinct ordering contract", () => {
   });
 
   it("nearby fills only when geo=true and within 25km", () => {
-    const rows = [
-      v("near-a", { distance_km: 2 }),
-      v("near-b", { distance_km: 30 }),
-    ];
+    const rows = [v("near-a", { distance_km: 2 }), v("near-b", { distance_km: 30 })];
     expect(computeVenueBuckets(rows, { geo: false }).nearby).toEqual([]);
     const withGeo = computeVenueBuckets(rows, { geo: true });
     expect(withGeo.nearby.map((x) => x.id)).toEqual(["near-a"]);

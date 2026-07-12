@@ -31,9 +31,7 @@ afterEach(() => cleanup());
 describe("WalkthroughView", () => {
   it.each(WALKTHROUGH_IDS)("renders the '%s' guide title + destination", (id) => {
     const g = getGuide(id, "en")!;
-    render(
-      React.createElement(WalkthroughView, { id, locale: "en", onNavigate: () => {} }),
-    );
+    render(React.createElement(WalkthroughView, { id, locale: "en", onNavigate: () => {} }));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(g.title);
     const cta = screen.getByTestId("walkthrough-cta") as HTMLAnchorElement;
     expect(cta.getAttribute("href")).toBe(g.destination.to);

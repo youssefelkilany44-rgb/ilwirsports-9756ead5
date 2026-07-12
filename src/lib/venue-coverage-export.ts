@@ -38,7 +38,7 @@ export function exportVenueCoverageCsv(report: VenueCoverageReport, filters: Fil
   lines.push(`# Generated: ${report.generated_at}`);
   lines.push(`# Filters: ${filtersLabel(filters)}`);
   lines.push(
-    `# Totals: venues=${report.totals.venues}, cities_covered=${report.totals.cities_covered}, countries_covered=${report.totals.countries_covered}, countries_in_target=${report.totals.countries_in_target_market}, zero_countries=${report.totals.countries_with_zero_coverage}, zero_cities=${report.totals.cities_with_zero_coverage}`
+    `# Totals: venues=${report.totals.venues}, cities_covered=${report.totals.cities_covered}, countries_covered=${report.totals.countries_covered}, countries_in_target=${report.totals.countries_in_target_market}, zero_countries=${report.totals.countries_with_zero_coverage}, zero_cities=${report.totals.cities_with_zero_coverage}`,
   );
   lines.push("");
   lines.push(["section", "ecosystem", "country", "state", "city", "venue_count"].join(","));
@@ -47,17 +47,15 @@ export function exportVenueCoverageCsv(report: VenueCoverageReport, filters: Fil
     lines.push(
       ["coverage", r.ecosystem ?? "", r.country, r.state ?? "", r.city ?? "", r.venue_count]
         .map(csvEscape)
-        .join(",")
+        .join(","),
     );
   }
   for (const c of report.empty_countries) {
-    lines.push(
-      ["empty_country", c.ecosystem ?? "", c.country, "", "", 0].map(csvEscape).join(",")
-    );
+    lines.push(["empty_country", c.ecosystem ?? "", c.country, "", "", 0].map(csvEscape).join(","));
   }
   for (const c of report.empty_cities) {
     lines.push(
-      ["empty_city", c.ecosystem ?? "", c.country, "", c.city, 0].map(csvEscape).join(",")
+      ["empty_city", c.ecosystem ?? "", c.country, "", c.city, 0].map(csvEscape).join(","),
     );
   }
   // Always emit explicit zero markers if the audit returned no rows so importers can verify empty-state.
@@ -83,14 +81,20 @@ export function exportVenueCoveragePdf(report: VenueCoverageReport, filters: Fil
   doc.text(
     `Venues: ${t.venues}  ·  Cities covered: ${t.cities_covered}  ·  Countries covered: ${t.countries_covered}  ·  Zero-coverage countries: ${t.countries_with_zero_coverage}  ·  Zero-coverage cities: ${t.cities_with_zero_coverage}`,
     40,
-    88
+    88,
   );
 
   autoTable(doc, {
     startY: 110,
     head: [["Ecosystem", "Country", "State", "City", "Venues"]],
     body: report.rows.length
-      ? report.rows.map((r) => [r.ecosystem ?? "—", r.country, r.state ?? "—", r.city ?? "—", r.venue_count])
+      ? report.rows.map((r) => [
+          r.ecosystem ?? "—",
+          r.country,
+          r.state ?? "—",
+          r.city ?? "—",
+          r.venue_count,
+        ])
       : [["—", "—", "—", "—", "No venues for selected filters"]],
     styles: { fontSize: 9 },
     headStyles: { fillColor: [30, 30, 30] },

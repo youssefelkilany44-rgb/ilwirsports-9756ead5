@@ -37,7 +37,8 @@ for (const vp of VIEWPORTS) {
 
         // Stabilize: hide any caret/blink, then snapshot the card only.
         await page.addStyleTag({
-          content: "*{caret-color:transparent!important;transition:none!important;animation:none!important}",
+          content:
+            "*{caret-color:transparent!important;transition:none!important;animation:none!important}",
         });
         await expect(card).toHaveScreenshot(`${v.intent}-${vp.name}.png`, {
           maxDiffPixelRatio: 0.01,

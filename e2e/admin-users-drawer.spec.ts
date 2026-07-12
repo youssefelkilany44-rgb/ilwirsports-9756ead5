@@ -14,10 +14,7 @@ import { test, expect, type Page } from "@playwright/test";
 const ADMIN_EMAIL = process.env.ADMIN_E2E_EMAIL;
 const ADMIN_PASSWORD = process.env.ADMIN_E2E_PASSWORD;
 
-test.skip(
-  !ADMIN_EMAIL || !ADMIN_PASSWORD,
-  "ADMIN_E2E_EMAIL / ADMIN_E2E_PASSWORD env vars not set",
-);
+test.skip(!ADMIN_EMAIL || !ADMIN_PASSWORD, "ADMIN_E2E_EMAIL / ADMIN_E2E_PASSWORD env vars not set");
 
 async function signIn(page: Page) {
   await page.goto("/admin/login", { waitUntil: "domcontentloaded" });
@@ -41,9 +38,7 @@ async function searchAndOpen(page: Page, handle: string) {
 test.describe("admin-users drawer — fixture assertions", () => {
   test.beforeEach(async ({ page }) => signIn(page));
 
-  test("complete-data fixture shows profile + non-zero counts", async ({
-    page,
-  }) => {
+  test("complete-data fixture shows profile + non-zero counts", async ({ page }) => {
     await searchAndOpen(page, "ilwir_e2e_complete");
     await expect(page.getByText("E2E Complete User")).toBeVisible();
     await expect(page.getByText(/@ilwir_e2e_complete/)).toBeVisible();
@@ -72,21 +67,13 @@ test.describe("admin-users drawer — fixture assertions", () => {
     }
   });
 
-  test("suspended fixture shows Suspended badge + lift control", async ({
-    page,
-  }) => {
+  test("suspended fixture shows Suspended badge + lift control", async ({ page }) => {
     await searchAndOpen(page, "ilwir_e2e_suspended");
-    await expect(
-      page.getByText(/Currently suspended/i),
-    ).toBeVisible({ timeout: 5000 });
-    await expect(
-      page.getByRole("button", { name: /Lift suspension/i }),
-    ).toBeVisible();
+    await expect(page.getByText(/Currently suspended/i)).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole("button", { name: /Lift suspension/i })).toBeVisible();
   });
 
-  test('"Suspended only" filter surfaces the suspended fixture', async ({
-    page,
-  }) => {
+  test('"Suspended only" filter surfaces the suspended fixture', async ({ page }) => {
     await page.goto("/admin/users", { waitUntil: "domcontentloaded" });
     await page.getByLabel(/Suspended only/i).check();
     await expect(

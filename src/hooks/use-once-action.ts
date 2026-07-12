@@ -27,8 +27,7 @@ export function useOnceAction<TArgs extends unknown[]>(
 
   return React.useCallback(
     (...args: TArgs) => {
-      const now =
-        typeof performance !== "undefined" ? performance.now() : Date.now();
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
       if (now < lockedUntil.current) return;
       lockedUntil.current = now + cooldownMs;
       try {
@@ -38,10 +37,7 @@ export function useOnceAction<TArgs extends unknown[]>(
         // cooldown (but never before the cooldown, to absorb double-taps).
         if (result && typeof (result as Promise<unknown>).then === "function") {
           void (result as Promise<unknown>).finally(() => {
-            const t =
-              typeof performance !== "undefined"
-                ? performance.now()
-                : Date.now();
+            const t = typeof performance !== "undefined" ? performance.now() : Date.now();
             if (t > lockedUntil.current) lockedUntil.current = 0;
           });
         }

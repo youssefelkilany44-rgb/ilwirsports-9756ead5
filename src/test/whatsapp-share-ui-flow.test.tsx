@@ -3,14 +3,25 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 
 const { toastMessage, openWhatsAppShare } = vi.hoisted(() => ({
   toastMessage: vi.fn(),
-  openWhatsAppShare: vi.fn((_text: string, _opts?: object) => ({ ok: true, method: "window_open" as const })),
+  openWhatsAppShare: vi.fn((_text: string, _opts?: object) => ({
+    ok: true,
+    method: "window_open" as const,
+  })),
 }));
 
 vi.mock("sonner", () => ({
   toast: { message: toastMessage, error: vi.fn(), success: vi.fn() },
 }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) } } }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+  },
+}));
 vi.mock("@/lib/external-open", () => ({ openWhatsAppShare }));
 
 import { toast } from "sonner";
@@ -31,7 +42,11 @@ function ShareHarness({ posterDelay = 20 }: { posterDelay?: number }) {
     toast.message("Opening WhatsApp ⚡");
   }
   return (
-    <button onClick={handleWhatsApp} data-testid="send-btn" data-poster-generated={posterGenerated.mock.calls.length}>
+    <button
+      onClick={handleWhatsApp}
+      data-testid="send-btn"
+      data-poster-generated={posterGenerated.mock.calls.length}
+    >
       Send to brotherhood
     </button>
   );

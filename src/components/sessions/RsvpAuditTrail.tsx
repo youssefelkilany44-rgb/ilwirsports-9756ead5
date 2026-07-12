@@ -10,10 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ChevronDown, Download, History, Loader2 } from "lucide-react";
-import {
-  getRsvpAuditTrail,
-  type RsvpAuditEntry,
-} from "@/lib/session-attendance.functions";
+import { getRsvpAuditTrail, type RsvpAuditEntry } from "@/lib/session-attendance.functions";
 
 function relTime(iso: string): string {
   const t = new Date(iso).getTime();
@@ -169,10 +166,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
     "rounded-lg border border-border bg-background px-2 py-1 text-[11px] text-pearl focus:border-emerald-glow focus:outline-none";
 
   return (
-    <section
-      aria-label="RSVP audit trail"
-      className="rounded-3xl border border-border bg-card"
-    >
+    <section aria-label="RSVP audit trail" className="rounded-3xl border border-border bg-card">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -182,9 +176,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
       >
         <span className="flex items-center gap-2">
           <History className="h-4 w-4 text-mist" aria-hidden />
-          <span className="font-display text-sm font-bold text-pearl">
-            RSVP audit trail
-          </span>
+          <span className="font-display text-sm font-bold text-pearl">RSVP audit trail</span>
         </span>
         <ChevronDown
           className={`h-4 w-4 text-mist transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
@@ -252,7 +244,10 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
 
           {loading && (
             <div className="flex items-center gap-2 py-4 text-xs text-mist">
-              <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:[animation:none]" aria-hidden />
+              <Loader2
+                className="h-3.5 w-3.5 animate-spin motion-reduce:[animation:none]"
+                aria-hidden
+              />
               Loading history…
             </div>
           )}
@@ -263,18 +258,13 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
           )}
           {!loading && !error && rows && filtered.length === 0 && (
             <p className="py-3 text-xs text-mist">
-              {rows.length === 0
-                ? "No RSVP activity yet."
-                : "No entries match these filters."}
+              {rows.length === 0 ? "No RSVP activity yet." : "No entries match these filters."}
             </p>
           )}
           {!loading && !error && filtered.length > 0 && (
             <ol className="divide-y divide-border">
               {filtered.map((r) => (
-                <li
-                  key={r.id}
-                  className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0"
-                >
+                <li key={r.id} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
                   {r.actor_avatar ? (
                     <img
                       src={r.actor_avatar}
@@ -282,10 +272,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
                       className="h-7 w-7 shrink-0 rounded-full object-cover"
                     />
                   ) : (
-                    <div
-                      aria-hidden
-                      className="h-7 w-7 shrink-0 rounded-full bg-border"
-                    />
+                    <div aria-hidden className="h-7 w-7 shrink-0 rounded-full bg-border" />
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-medium text-pearl">
@@ -313,10 +300,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
                       )}
                     </p>
                   </div>
-                  <time
-                    dateTime={r.created_at}
-                    className="shrink-0 text-[10px] text-mist"
-                  >
+                  <time dateTime={r.created_at} className="shrink-0 text-[10px] text-mist">
                     {relTime(r.created_at)}
                   </time>
                 </li>

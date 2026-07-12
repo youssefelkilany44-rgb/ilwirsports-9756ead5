@@ -2,7 +2,19 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { Crown, Medal, Trophy, Users, Flame, Star, ArrowUp, ArrowDown, Minus, Target, Sparkles } from "lucide-react";
+import {
+  Crown,
+  Medal,
+  Trophy,
+  Users,
+  Flame,
+  Star,
+  ArrowUp,
+  ArrowDown,
+  Minus,
+  Target,
+  Sparkles,
+} from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useAuth } from "@/lib/auth";
 import {
@@ -111,11 +123,13 @@ function IlwirQuoteStrip() {
 const BOARD_EMPTY: Record<string, { title: string; description: string }> = {
   xp: {
     title: "No public XP yet",
-    description: "Earn XP by joining, attending, hosting or keeping a streak — and make your profile public in Settings to appear here.",
+    description:
+      "Earn XP by joining, attending, hosting or keeping a streak — and make your profile public in Settings to appear here.",
   },
   sessions_hosted: {
     title: "No public hosts yet",
-    description: "Host a session and set your profile to public — you'll be the first on this board.",
+    description:
+      "Host a session and set your profile to public — you'll be the first on this board.",
   },
   attendance: {
     title: "No public attendance yet",
@@ -123,7 +137,8 @@ const BOARD_EMPTY: Record<string, { title: string; description: string }> = {
   },
   mvp: {
     title: "No public awards yet",
-    description: "Win MVP or any of the 6 awards in a finalized session — public profiles climb here.",
+    description:
+      "Win MVP or any of the 6 awards in a finalized session — public profiles climb here.",
   },
   top_scorers: {
     title: "No public scorers yet",
@@ -143,21 +158,24 @@ const BOARD_EMPTY: Record<string, { title: string; description: string }> = {
   },
   streak: {
     title: "No public streaks yet",
-    description: "Show up daily — 3, 7, 14, 30 days. Public profiles with active streaks rank here.",
+    description:
+      "Show up daily — 3, 7, 14, 30 days. Public profiles with active streaks rank here.",
   },
   club: {
     title: "No public club entries yet",
-    description: "Recruit, host and attend with your club. Members with public profiles drive the points.",
+    description:
+      "Recruit, host and attend with your club. Members with public profiles drive the points.",
   },
 };
-
-
 
 export const Route = createFileRoute("/leaderboards")({
   head: () => ({
     meta: [
       { title: "Leaderboards — ILWIR" },
-      { name: "description", content: "See top players across XP, hosting, attendance, MVPs, streaks and clubs." },
+      {
+        name: "description",
+        content: "See top players across XP, hosting, attendance, MVPs, streaks and clubs.",
+      },
     ],
   }),
   component: LeaderboardsPage,
@@ -168,10 +186,30 @@ const BOARDS: { id: BoardType; label: string; icon: any; hint: string }[] = [
   { id: "sessions_hosted", label: "Hosted", icon: Crown, hint: "Sessions hosted" },
   { id: "attendance", label: "Attended", icon: Users, hint: "Sessions attended" },
   { id: "mvp", label: "MVPs", icon: Trophy, hint: "MVP awards won" },
-  { id: "top_scorers", label: "Top Scorers", icon: Target, hint: "Goals, points & tries across sports — filter by sport" },
-  { id: "top_assists", label: "Top Assists", icon: Sparkles, hint: "Most assists across sessions — filter by sport" },
-  { id: "top_run_scorers", label: "Top Run Scorers", icon: Target, hint: "Cricket — most runs scored" },
-  { id: "top_wicket_takers", label: "Top Wicket Takers", icon: Trophy, hint: "Cricket — most wickets taken" },
+  {
+    id: "top_scorers",
+    label: "Top Scorers",
+    icon: Target,
+    hint: "Goals, points & tries across sports — filter by sport",
+  },
+  {
+    id: "top_assists",
+    label: "Top Assists",
+    icon: Sparkles,
+    hint: "Most assists across sessions — filter by sport",
+  },
+  {
+    id: "top_run_scorers",
+    label: "Top Run Scorers",
+    icon: Target,
+    hint: "Cricket — most runs scored",
+  },
+  {
+    id: "top_wicket_takers",
+    label: "Top Wicket Takers",
+    icon: Trophy,
+    hint: "Cricket — most wickets taken",
+  },
   { id: "streak", label: "Streak", icon: Flame, hint: "Current streak" },
   { id: "club", label: "Club", icon: Medal, hint: "Your club rankings" },
 ];
@@ -182,21 +220,29 @@ const PERIODS: { id: Period; label: string }[] = [
   { id: "all_time", label: "All-time" },
 ];
 
-
 function Movement({ rank, prev }: { rank: number; prev: number | null }) {
   if (prev == null) return <Minus className="size-3 text-muted-foreground" aria-label="new" />;
-  if (prev === rank) return <Minus className="size-3 text-muted-foreground" aria-label="no change" />;
+  if (prev === rank)
+    return <Minus className="size-3 text-muted-foreground" aria-label="no change" />;
   const diff = prev - rank;
   if (diff > 0) {
     return (
-      <span className="inline-flex items-center gap-0.5 text-emerald-500 text-[10px] tabular-nums" aria-label={`up ${diff}`}>
-        <ArrowUp className="size-3" />{diff}
+      <span
+        className="inline-flex items-center gap-0.5 text-emerald-500 text-[10px] tabular-nums"
+        aria-label={`up ${diff}`}
+      >
+        <ArrowUp className="size-3" />
+        {diff}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-0.5 text-rose-500 text-[10px] tabular-nums" aria-label={`down ${-diff}`}>
-      <ArrowDown className="size-3" />{-diff}
+    <span
+      className="inline-flex items-center gap-0.5 text-rose-500 text-[10px] tabular-nums"
+      aria-label={`down ${-diff}`}
+    >
+      <ArrowDown className="size-3" />
+      {-diff}
     </span>
   );
 }
@@ -208,16 +254,31 @@ function rankBadge(rank: number) {
   return "text-muted-foreground";
 }
 
-function Row({ r, board, softFlag }: { r: LeaderboardRow; board: BoardType; softFlag?: { note?: string } | null }) {
+function Row({
+  r,
+  board,
+  softFlag,
+}: {
+  r: LeaderboardRow;
+  board: BoardType;
+  softFlag?: { note?: string } | null;
+}) {
   const unit =
-    board === "xp" ? "XP"
-    : board === "streak" ? "d"
-    : board === "mvp" ? "MVP"
-    : board === "goals" || board === "top_scorers" ? "pts"
-    : board === "assists" || board === "top_assists" ? "A"
-    : board === "top_run_scorers" ? "R"
-    : board === "top_wicket_takers" ? "W"
-    : "";
+    board === "xp"
+      ? "XP"
+      : board === "streak"
+        ? "d"
+        : board === "mvp"
+          ? "MVP"
+          : board === "goals" || board === "top_scorers"
+            ? "pts"
+            : board === "assists" || board === "top_assists"
+              ? "A"
+              : board === "top_run_scorers"
+                ? "R"
+                : board === "top_wicket_takers"
+                  ? "W"
+                  : "";
 
   return (
     <div
@@ -244,7 +305,9 @@ function Row({ r, board, softFlag }: { r: LeaderboardRow; board: BoardType; soft
           ILWIR Organizer
         </span>
       )}
-      {r.is_self && <span className="text-[10px] uppercase tracking-wider text-primary shrink-0">You</span>}
+      {r.is_self && (
+        <span className="text-[10px] uppercase tracking-wider text-primary shrink-0">You</span>
+      )}
       {softFlag && (
         <span
           title={softFlag.note ?? "Soft-flag recorded"}
@@ -255,18 +318,28 @@ function Row({ r, board, softFlag }: { r: LeaderboardRow; board: BoardType; soft
         </span>
       )}
       <div className="text-sm tabular-nums font-semibold">
-        {Math.round(r.score).toLocaleString()} <span className="text-muted-foreground font-normal">{unit}</span>
+        {Math.round(r.score).toLocaleString()}{" "}
+        <span className="text-muted-foreground font-normal">{unit}</span>
       </div>
-
     </div>
   );
 }
 
 const LB_PREFS_KEY = "ilwir:leaderboards-prefs:v1";
-type LbPrefs = { board: BoardType; period: Period; scopeType: ScopeType; scopeValue: string; friendsView: boolean };
+type LbPrefs = {
+  board: BoardType;
+  period: Period;
+  scopeType: ScopeType;
+  scopeValue: string;
+  friendsView: boolean;
+};
 function loadLbPrefs(): Partial<LbPrefs> {
   if (typeof window === "undefined") return {};
-  try { return JSON.parse(window.localStorage.getItem(LB_PREFS_KEY) ?? "{}"); } catch { return {}; }
+  try {
+    return JSON.parse(window.localStorage.getItem(LB_PREFS_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
 }
 
 function LeaderboardsPage() {
@@ -286,7 +359,9 @@ function LeaderboardsPage() {
         LB_PREFS_KEY,
         JSON.stringify({ board, period, scopeType, scopeValue, friendsView }),
       );
-    } catch { /* quota — ignore */ }
+    } catch {
+      /* quota — ignore */
+    }
   }, [board, period, scopeType, scopeValue, friendsView]);
 
   const optsFn = useServerFn(getLeaderboardFilterOptions);
@@ -310,7 +385,15 @@ function LeaderboardsPage() {
   }, [board, scopeType, scopeValue, opts]);
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["leaderboard", board, period, effectiveScope.scopeType, effectiveScope.scopeValue, friendsView, user?.id],
+    queryKey: [
+      "leaderboard",
+      board,
+      period,
+      effectiveScope.scopeType,
+      effectiveScope.scopeValue,
+      friendsView,
+      user?.id,
+    ],
     queryFn: () =>
       friendsView
         ? friendsFn({
@@ -339,9 +422,7 @@ function LeaderboardsPage() {
   const rows: LeaderboardRow[] = useMemo(() => {
     const base = data?.rows ?? [];
     if (board !== "xp" || !user) return base;
-    return base.map((r) =>
-      r.is_self ? { ...r, score: Math.max(r.score, liveSelfXp) } : r,
-    );
+    return base.map((r) => (r.is_self ? { ...r, score: Math.max(r.score, liveSelfXp) } : r));
   }, [data?.rows, board, user, liveSelfXp]);
   const liveSelfRow: LeaderboardRow | null = useMemo(() => {
     if (!data?.selfRow) return null;
@@ -352,7 +433,11 @@ function LeaderboardsPage() {
   const showSelfPin = liveSelfRow && !visible.some((r) => r.is_self);
 
   const flagsFn = useServerFn(getLeaderboardSoftFlags);
-  const isScorerBoard = board === "top_scorers" || board === "top_assists" || board === "top_run_scorers" || board === "top_wicket_takers";
+  const isScorerBoard =
+    board === "top_scorers" ||
+    board === "top_assists" ||
+    board === "top_run_scorers" ||
+    board === "top_wicket_takers";
   const { data: flagsData } = useQuery({
     queryKey: ["lb-soft-flags", scopeType === "sport" ? scopeValue : null],
     queryFn: () => flagsFn({ data: { sport: scopeType === "sport" ? scopeValue : null } }),
@@ -360,7 +445,6 @@ function LeaderboardsPage() {
     staleTime: 5 * 60_000,
   });
   const flagMap: Record<string, any> = flagsData?.detail ?? {};
-
 
   // Hide Club board entirely if user has no clubs
   const boardList = useMemo(
@@ -385,7 +469,6 @@ function LeaderboardsPage() {
         <XpGuidanceCard storageId="leaderboards" variant="inline" />
         <BoardGuide board={board} />
         {/* Board picker */}
-
 
         <div className="flex gap-2 overflow-x-auto -mx-4 px-4 scrollbar-hide">
           {boardList.map((b) => {
@@ -419,7 +502,9 @@ function LeaderboardsPage() {
             onClick={() => setFriendsView(false)}
             className={cn(
               "rounded-full px-3 py-1 text-xs font-medium",
-              !friendsView ? "bg-primary text-primary-foreground" : "bg-card border border-border text-muted-foreground",
+              !friendsView
+                ? "bg-primary text-primary-foreground"
+                : "bg-card border border-border text-muted-foreground",
             )}
           >
             Global
@@ -428,7 +513,9 @@ function LeaderboardsPage() {
             onClick={() => setFriendsView(true)}
             className={cn(
               "rounded-full px-3 py-1 text-xs font-medium",
-              friendsView ? "bg-primary text-primary-foreground" : "bg-card border border-border text-muted-foreground",
+              friendsView
+                ? "bg-primary text-primary-foreground"
+                : "bg-card border border-border text-muted-foreground",
             )}
           >
             Friends
@@ -456,12 +543,25 @@ function LeaderboardsPage() {
             </div>
             <div className="flex gap-2">
               <select
-                value={scopeType === "city" ? `city:${scopeValue}` : scopeType === "sport" ? `sport:${scopeValue}` : "global"}
+                value={
+                  scopeType === "city"
+                    ? `city:${scopeValue}`
+                    : scopeType === "sport"
+                      ? `sport:${scopeValue}`
+                      : "global"
+                }
                 onChange={(e) => {
                   const v = e.target.value;
-                  if (v === "global") { setScopeType("global"); setScopeValue("all"); }
-                  else if (v.startsWith("city:")) { setScopeType("city"); setScopeValue(v.slice(5)); }
-                  else if (v.startsWith("sport:")) { setScopeType("sport"); setScopeValue(v.slice(6)); }
+                  if (v === "global") {
+                    setScopeType("global");
+                    setScopeValue("all");
+                  } else if (v.startsWith("city:")) {
+                    setScopeType("city");
+                    setScopeValue(v.slice(5));
+                  } else if (v.startsWith("sport:")) {
+                    setScopeType("sport");
+                    setScopeValue(v.slice(6));
+                  }
                 }}
                 className="flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm"
               >
@@ -469,14 +569,18 @@ function LeaderboardsPage() {
                 {opts?.cities && opts.cities.length > 0 && (
                   <optgroup label="City">
                     {opts.cities.map((c) => (
-                      <option key={c} value={`city:${c}`}>{c}</option>
+                      <option key={c} value={`city:${c}`}>
+                        {c}
+                      </option>
                     ))}
                   </optgroup>
                 )}
                 {opts?.sports && opts.sports.length > 0 && (
                   <optgroup label="Sport">
                     {opts.sports.map((s) => (
-                      <option key={s.id} value={`sport:${s.id}`}>{s.name}</option>
+                      <option key={s.id} value={`sport:${s.id}`}>
+                        {s.name}
+                      </option>
                     ))}
                   </optgroup>
                 )}
@@ -530,10 +634,21 @@ function LeaderboardsPage() {
             <EmptyState
               icon={Trophy}
               title={BOARD_EMPTY[board]?.title ?? "No entries yet"}
-              description={BOARD_EMPTY[board]?.description ?? "Be the first on this board — play a session to get on the ladder."}
+              description={
+                BOARD_EMPTY[board]?.description ??
+                "Be the first on this board — play a session to get on the ladder."
+              }
             />
           )}
-          {!isError && visible.map((r) => <Row key={r.user_id} r={r} board={board} softFlag={isScorerBoard ? flagMap[r.user_id] : null} />)}
+          {!isError &&
+            visible.map((r) => (
+              <Row
+                key={r.user_id}
+                r={r}
+                board={board}
+                softFlag={isScorerBoard ? flagMap[r.user_id] : null}
+              />
+            ))}
 
           {rows.length > visibleCount && (
             <button
@@ -546,16 +661,19 @@ function LeaderboardsPage() {
         </div>
 
         {/* XP-tab Loop mount — distinct storageId so dismiss is independent */}
-        {board === "xp" && (
-          <XpGuidanceCard storageId="xp-board-loop" variant="inline" />
-        )}
-
+        {board === "xp" && <XpGuidanceCard storageId="xp-board-loop" variant="inline" />}
 
         {/* Self pin */}
         {showSelfPin && liveSelfRow && (
           <div className="sticky bottom-20 z-20 pt-2">
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 px-1">Your rank</div>
-            <Row r={liveSelfRow} board={board} softFlag={isScorerBoard ? flagMap[liveSelfRow.user_id] : null} />
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 px-1">
+              Your rank
+            </div>
+            <Row
+              r={liveSelfRow}
+              board={board}
+              softFlag={isScorerBoard ? flagMap[liveSelfRow.user_id] : null}
+            />
           </div>
         )}
       </main>

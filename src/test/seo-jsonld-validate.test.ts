@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildCitySeoHead,
-  buildClubSeoHead,
-  buildTournamentSeoHead,
-} from "@/lib/seo-public-meta";
+import { buildCitySeoHead, buildClubSeoHead, buildTournamentSeoHead } from "@/lib/seo-public-meta";
 import { validateJsonLd } from "@/lib/seo-jsonld-validate";
 
 function extractGraph(head: { scripts?: Array<{ children: string }> }) {

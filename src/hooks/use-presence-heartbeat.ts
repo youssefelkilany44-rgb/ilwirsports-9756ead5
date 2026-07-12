@@ -46,8 +46,7 @@ export function usePresenceHeartbeat() {
       // Gate: never fire unless auth has hydrated AND we have a signed-in user.
       // Prevents [object Response] from server fn during cold-load / signed-out.
       if (!authGateRef.current.isReady || !authGateRef.current.userId) return;
-      if (typeof document !== "undefined" && document.visibilityState === "hidden")
-        return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       const now = Date.now();
       if (now - lastRef.current < HEARTBEAT_MS) return;
       let session: Awaited<ReturnType<typeof currentSession>> = null;
@@ -82,8 +81,7 @@ export function usePresenceHeartbeat() {
 
         if (!reportedSessionIdsRef.current.has(sessionId)) {
           reportedSessionIdsRef.current.add(sessionId);
-          const message =
-            err instanceof Error ? err.message : "Heartbeat upsert failed";
+          const message = err instanceof Error ? err.message : "Heartbeat upsert failed";
           const dedupeKey = `presence-heartbeat:${sessionId}:${message.slice(0, 80)}`;
           void reportClientError({
             source: "presence-heartbeat",

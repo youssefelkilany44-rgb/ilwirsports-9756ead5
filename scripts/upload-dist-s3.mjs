@@ -20,12 +20,7 @@ function numberFromEnv(name, fallback, min) {
 }
 
 function findBuildOutputDir() {
-  const candidates = [
-    process.env.DIST_UPLOAD_SOURCE,
-    "dist",
-    ".output",
-    "build",
-  ].filter(Boolean);
+  const candidates = [process.env.DIST_UPLOAD_SOURCE, "dist", ".output", "build"].filter(Boolean);
   return candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isDirectory());
 }
 
@@ -34,14 +29,20 @@ function createArchiveIfNeeded() {
 
   const outputDir = findBuildOutputDir();
   if (!outputDir) {
-    throw new Error("No build output directory found. Set DIST_UPLOAD_SOURCE or run the build first.");
+    throw new Error(
+      "No build output directory found. Set DIST_UPLOAD_SOURCE or run the build first.",
+    );
   }
 
   const sourcePath = resolve(outputDir);
   console.log(`[deploy] Creating ${basename(ARCHIVE_PATH)} from ${outputDir}`);
-  const result = spawnSync("tar", ["-czf", ARCHIVE_PATH, "-C", dirname(sourcePath), basename(sourcePath)], {
-    stdio: "inherit",
-  });
+  const result = spawnSync(
+    "tar",
+    ["-czf", ARCHIVE_PATH, "-C", dirname(sourcePath), basename(sourcePath)],
+    {
+      stdio: "inherit",
+    },
+  );
 
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`tar exited with status ${result.status}`);
@@ -59,7 +60,16 @@ function isUploadPartServiceUnavailable(error) {
   return status === 503 || /ServiceUnavailable|UploadPart|SlowDown|temporar/i.test(text);
 }
 
-function printDiagnostics({ bucket, key, status, error, partSizeMb, queueSize, attempt, maxAttempts }) {
+function printDiagnostics({
+  bucket,
+  key,
+  status,
+  error,
+  partSizeMb,
+  queueSize,
+  attempt,
+  maxAttempts,
+}) {
   const requestId = error?.$metadata?.requestId || error?.$metadata?.extendedRequestId || "unknown";
   console.error("::group::Deploy diagnostics — S3 multipart upload");
   console.error(`Failing step: ${STEP_NAME}`);
@@ -106,14 +116,19 @@ async function uploadOnce({ client, bucket, key, partSizeBytes, queueSize }) {
 async function main() {
   const bucket = process.env.S3_BUCKET || process.env.AWS_S3_BUCKET;
   if (!bucket) {
-    console.log("[deploy] S3 upload skipped: set S3_BUCKET or AWS_S3_BUCKET to enable dist.tar.gz upload.");
+    console.log(
+      "[deploy] S3 upload skipped: set S3_BUCKET or AWS_S3_BUCKET to enable dist.tar.gz upload.",
+    );
     return;
   }
 
   createArchiveIfNeeded();
 
   const region = process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || "us-east-1";
-  const key = process.env.S3_KEY || process.env.AWS_S3_KEY || `deployments/${process.env.GITHUB_SHA || "local"}/dist.tar.gz`;
+  const key =
+    process.env.S3_KEY ||
+    process.env.AWS_S3_KEY ||
+    `deployments/${process.env.GITHUB_SHA || "local"}/dist.tar.gz`;
   const partSizeMb = numberFromEnv("S3_UPLOAD_PART_SIZE_MB", DEFAULT_PART_SIZE_MB, 5);
   const queueSize = numberFromEnv("S3_UPLOAD_QUEUE_SIZE", DEFAULT_QUEUE_SIZE, 1);
   const maxAttempts = numberFromEnv("S3_UPLOAD_MAX_ATTEMPTS", DEFAULT_MAX_ATTEMPTS, 1);
@@ -130,7 +145,9 @@ async function main() {
   console.log(`[deploy] ${STEP_NAME}`);
   console.log(`[deploy] archive=${ARCHIVE_PATH} size=${archiveSize} bytes`);
   console.log(`[deploy] s3://${bucket}/${key}`);
-  console.log(`[deploy] multipart concurrency=${queueSize} partSize=${partSizeMb}MiB maxAttempts=${maxAttempts}`);
+  console.log(
+    `[deploy] multipart concurrency=${queueSize} partSize=${partSizeMb}MiB maxAttempts=${maxAttempts}`,
+  );
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
@@ -145,8 +162,11 @@ async function main() {
         throw error;
       }
 
-      const backoffMs = Math.min(30_000, 1_000 * 2 ** (attempt - 1)) + Math.floor(Math.random() * 500);
-      console.error(`[deploy] UploadPart returned a transient failure; retrying in ${backoffMs}ms...`);
+      const backoffMs =
+        Math.min(30_000, 1_000 * 2 ** (attempt - 1)) + Math.floor(Math.random() * 500);
+      console.error(
+        `[deploy] UploadPart returned a transient failure; retrying in ${backoffMs}ms...`,
+      );
       await delay(backoffMs);
     }
   }

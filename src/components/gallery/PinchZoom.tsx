@@ -80,9 +80,7 @@ export function PinchZoom({ children, resetKey, className }: Props) {
       if (pointers.current.size === 0) {
         const now = Date.now();
         if (now - lastTap.current < 280) {
-          setState((s) =>
-            s.scale > 1.05 ? { scale: 1, x: 0, y: 0 } : { scale: 2.5, x: 0, y: 0 },
-          );
+          setState((s) => (s.scale > 1.05 ? { scale: 1, x: 0, y: 0 } : { scale: 2.5, x: 0, y: 0 }));
           lastTap.current = 0;
         } else {
           lastTap.current = now;
@@ -113,7 +111,9 @@ export function PinchZoom({ children, resetKey, className }: Props) {
       <div
         style={{
           transform: `translate3d(${state.x}px, ${state.y}px, 0) scale(${state.scale})`,
-          transition: pointers.current.size ? "none" : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+          transition: pointers.current.size
+            ? "none"
+            : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
           willChange: "transform",
         }}
         className="grid h-full w-full place-items-center"

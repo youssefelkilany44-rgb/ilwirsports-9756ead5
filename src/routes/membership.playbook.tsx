@@ -16,31 +16,19 @@ import { CheckCircle2, Circle, Sparkles, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { APP_ORIGIN } from "@/lib/routes";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
-import {
-  CompletionScene,
-  PremiumButton,
-  type CompletionTone,
-} from "@/components/ui/ilwir";
+import { CompletionScene, PremiumButton, type CompletionTone } from "@/components/ui/ilwir";
 import { useMembership } from "@/hooks/use-membership";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
 import { PlayerCardExportSheet } from "@/components/identity/PlayerCardExportSheet";
-import {
-  PLAYBOOK,
-  usePlaybookStore,
-  playbookProgress,
-  type PlayId,
-} from "@/lib/playbook-store";
+import { PLAYBOOK, usePlaybookStore, playbookProgress, type PlayId } from "@/lib/playbook-store";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 
 export const Route = createFileRoute("/membership/playbook")({
   head: () => ({
-    meta: [
-      { title: "Your Playbook · ILWIR" },
-      { name: "robots", content: "noindex,nofollow" },
-    ],
+    meta: [{ title: "Your Playbook · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   component: PlaybookPage,
 });
@@ -60,12 +48,30 @@ const FINALE: Record<
     title: "Your full ILWIR+.",
     subtitle: "Here's everything that's live on your account. Use it.",
     overview: [
-      { title: "Gold player card", desc: "Your card now wears the Gold finish. Open it from your profile and share it anywhere." },
-      { title: "48h early drops", desc: "New Store drops show up on your account 48 hours before everyone else." },
-      { title: "Unlimited hosting + Featured", desc: "Host as many sessions as you want. Yours carry a Featured badge for 7 days." },
-      { title: "Full session history", desc: "Every session you join or host stays in your timeline forever." },
-      { title: "Advanced weather & ETA", desc: "Every session card shows precise weather + travel time before you commit." },
-      { title: "Members-only missions", desc: "Extra monthly challenges, plus 2 streak freezes a month." },
+      {
+        title: "Gold player card",
+        desc: "Your card now wears the Gold finish. Open it from your profile and share it anywhere.",
+      },
+      {
+        title: "48h early drops",
+        desc: "New Store drops show up on your account 48 hours before everyone else.",
+      },
+      {
+        title: "Unlimited hosting + Featured",
+        desc: "Host as many sessions as you want. Yours carry a Featured badge for 7 days.",
+      },
+      {
+        title: "Full session history",
+        desc: "Every session you join or host stays in your timeline forever.",
+      },
+      {
+        title: "Advanced weather & ETA",
+        desc: "Every session card shows precise weather + travel time before you commit.",
+      },
+      {
+        title: "Members-only missions",
+        desc: "Extra monthly challenges, plus 2 streak freezes a month.",
+      },
     ],
   },
   pro: {
@@ -73,12 +79,30 @@ const FINALE: Record<
     title: "Your full ILWIR Pro.",
     subtitle: "Here's everything that's live on your account. Use it.",
     overview: [
-      { title: "Holographic Pro card", desc: "Your card wears the Holo finish. Open it from your profile and share it anywhere." },
-      { title: "5% off in the Store", desc: "Your member price is auto-applied at checkout on every item — no code needed." },
-      { title: "Top-of-list sessions", desc: "Your hosted sessions ride the top of the Sessions list so more players see them." },
-      { title: "Free XP Boost", desc: "Your free XP Boost — earn double XP for 24 hours, once a month." },
-      { title: "Advanced AI insights", desc: "Deeper breakdowns of your game on your Profile and after each session." },
-      { title: "10% off platform fees + priority support", desc: "Lower fees on bookings and a faster line to the team." },
+      {
+        title: "Holographic Pro card",
+        desc: "Your card wears the Holo finish. Open it from your profile and share it anywhere.",
+      },
+      {
+        title: "5% off in the Store",
+        desc: "Your member price is auto-applied at checkout on every item — no code needed.",
+      },
+      {
+        title: "Top-of-list sessions",
+        desc: "Your hosted sessions ride the top of the Sessions list so more players see them.",
+      },
+      {
+        title: "Free XP Boost",
+        desc: "Your free XP Boost — earn double XP for 24 hours, once a month.",
+      },
+      {
+        title: "Advanced AI insights",
+        desc: "Deeper breakdowns of your game on your Profile and after each session.",
+      },
+      {
+        title: "10% off platform fees + priority support",
+        desc: "Lower fees on bookings and a faster line to the team.",
+      },
     ],
   },
   elite: {
@@ -86,12 +110,27 @@ const FINALE: Record<
     title: "Your full ILWIR Elite.",
     subtitle: "Here's everything that's live on your account. Use it.",
     overview: [
-      { title: "Elite Crown card", desc: "Your card wears the Crown finish + Elite ring. Open it from your profile and share it anywhere." },
-      { title: "10% off + free shipping", desc: "Your member price + free shipping is auto-applied at checkout in the Store." },
+      {
+        title: "Elite Crown card",
+        desc: "Your card wears the Crown finish + Elite ring. Open it from your profile and share it anywhere.",
+      },
+      {
+        title: "10% off + free shipping",
+        desc: "Your member price + free shipping is auto-applied at checkout in the Store.",
+      },
       { title: "Top of Home", desc: "Your hosted sessions sit on the very top of the Home feed." },
-      { title: "Free XP Boost", desc: "Your free XP Boost — earn double XP for 7 days, once a month." },
-      { title: "72h early drops + priority slot", desc: "First in line for every Store drop and for priority match slots." },
-      { title: "Barakah Fund + VIP support", desc: "10% of your fees fund free sessions for others, with a live giving counter and VIP support." },
+      {
+        title: "Free XP Boost",
+        desc: "Your free XP Boost — earn double XP for 7 days, once a month.",
+      },
+      {
+        title: "72h early drops + priority slot",
+        desc: "First in line for every Store drop and for priority match slots.",
+      },
+      {
+        title: "Barakah Fund + VIP support",
+        desc: "10% of your fees fund free sessions for others, with a live giving counter and VIP support.",
+      },
     ],
   },
 };
@@ -135,7 +174,9 @@ function PlaybookPage() {
     sync();
     if (typeof window === "undefined") return;
     const onFocus = () => sync();
-    const onVisible = () => { if (document.visibilityState === "visible") sync(); };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") sync();
+    };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
@@ -144,9 +185,10 @@ function PlaybookPage() {
     };
   }, [sync, pathname]);
 
-  const tier = (storeTier ?? (liveTier !== "free" ? liveTier : null)) as
-    | Exclude<MembershipTier, "free">
-    | null;
+  const tier = (storeTier ?? (liveTier !== "free" ? liveTier : null)) as Exclude<
+    MembershipTier,
+    "free"
+  > | null;
 
   const plays = useMemo(() => (tier ? PLAYBOOK[tier] : []), [tier]);
   const progress = playbookProgress(tier, done);
@@ -202,7 +244,9 @@ function PlaybookPage() {
       return;
     }
     if (id === "store.early") {
-      try { window.sessionStorage.setItem("ilwir.drops.celebrate", "1"); } catch {}
+      try {
+        window.sessionStorage.setItem("ilwir.drops.celebrate", "1");
+      } catch {}
     }
     // Small delay so users see the tick fire before navigation
     setTimeout(() => nav({ to }), wasNew ? 280 : 0);
@@ -244,8 +288,14 @@ function PlaybookPage() {
                     <motion.span
                       key="done"
                       initial={reduced ? false : { scale: 0.5, opacity: 0, rotate: -20 }}
-                      animate={reduced ? { scale: 1, opacity: 1, rotate: 0 } : { scale: 1, opacity: 1, rotate: 0 }}
-                      transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 18 }}
+                      animate={
+                        reduced
+                          ? { scale: 1, opacity: 1, rotate: 0 }
+                          : { scale: 1, opacity: 1, rotate: 0 }
+                      }
+                      transition={
+                        reduced ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 18 }
+                      }
                       className="absolute inset-0"
                     >
                       <CheckCircle2 className="h-5 w-5 text-emerald-300" />
@@ -262,9 +312,7 @@ function PlaybookPage() {
                     </motion.span>
                   )}
                 </AnimatePresence>
-                {celebrateId === p.id && !reduced && (
-                  <Confetti />
-                )}
+                {celebrateId === p.id && !reduced && <Confetti />}
               </div>
               <div className="flex-1">
                 <p className="font-display text-[14px] font-bold text-pearl">{p.title}</p>

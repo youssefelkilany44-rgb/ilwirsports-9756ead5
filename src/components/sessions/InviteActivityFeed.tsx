@@ -48,13 +48,7 @@ type Row = {
   tone: "emerald" | "gold" | "rose" | "mist";
 };
 
-export function InviteActivityFeed({
-  invite,
-  now,
-}: {
-  invite: InviteLike;
-  now: number;
-}) {
+export function InviteActivityFeed({ invite, now }: { invite: InviteLike; now: number }) {
   const expMs = invite.expires_at ? new Date(invite.expires_at).getTime() - now : null;
   const isExpired = expMs != null && expMs <= 0 && !invite.revoked_at;
 
@@ -124,19 +118,14 @@ export function InviteActivityFeed({
       {rows.map((r, i) => {
         const Icon = r.icon;
         return (
-          <li
-            key={i}
-            className="flex items-start gap-2 text-[10px] leading-snug"
-          >
+          <li key={i} className="flex items-start gap-2 text-[10px] leading-snug">
             <span
               className={`mt-[1px] grid h-5 w-5 shrink-0 place-items-center rounded-md border ${toneCls[r.tone]}`}
             >
               <Icon className="h-2.5 w-2.5" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-bold uppercase tracking-[0.14em] text-pearl">
-                {r.label}
-              </p>
+              <p className="font-bold uppercase tracking-[0.14em] text-pearl">{r.label}</p>
               <p className="truncate text-mist">
                 {fmt(r.ts)}
                 {r.detail ? ` · ${r.detail}` : ""}

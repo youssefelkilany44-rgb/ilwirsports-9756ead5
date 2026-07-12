@@ -14,16 +14,19 @@ const ADMIN = {
   password: process.env.ADMIN_E2E_PASSWORD,
 };
 
-const ANALYTICS_FN_PATHS = [
-  /\/_serverFn\/.*getAdminAnalytics/i,
-  /\/_serverFn\/.*Analytics/i,
-];
+const ANALYTICS_FN_PATHS = [/\/_serverFn\/.*getAdminAnalytics/i, /\/_serverFn\/.*Analytics/i];
 
 async function adminLogin(page: import("@playwright/test").Page) {
   await page.goto("/admin/login");
   await page.getByLabel(/email/i).first().fill(ADMIN.email!);
-  await page.getByLabel(/password/i).first().fill(ADMIN.password!);
-  await page.getByRole("button", { name: /sign in|log in/i }).first().click();
+  await page
+    .getByLabel(/password/i)
+    .first()
+    .fill(ADMIN.password!);
+  await page
+    .getByRole("button", { name: /sign in|log in/i })
+    .first()
+    .click();
   await page.waitForURL(/\/admin(\/|$)/, { timeout: 15_000 });
 }
 
@@ -41,9 +44,14 @@ test.describe("admin analytics cards", () => {
 
     // Cards should render with at least one numeric value.
     const cards = page.locator('[data-testid^="analytics-card-"], [data-card="analytics"]');
-    if (await cards.count() === 0) {
+    if ((await cards.count()) === 0) {
       // Fallback: any KPI-looking element on the dashboard.
-      await expect(page.locator("h1, h2").filter({ hasText: /admin|dashboard/i }).first()).toBeVisible();
+      await expect(
+        page
+          .locator("h1, h2")
+          .filter({ hasText: /admin|dashboard/i })
+          .first(),
+      ).toBeVisible();
     } else {
       await expect(cards.first()).toBeVisible();
     }

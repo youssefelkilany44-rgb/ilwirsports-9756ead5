@@ -18,7 +18,10 @@ export const Route = createFileRoute("/ref/$handle")({
       { title: `Invited by @${params.handle} — ${APP_BRAND}` },
       { name: "description", content: `Join ${APP_BRAND} on @${params.handle}'s invite.` },
       { property: "og:title", content: `@${params.handle} invited you to ${APP_BRAND}` },
-      { property: "og:description", content: "A premium, prayer-aware sports community. No Ego. Just ILWIR." },
+      {
+        property: "og:description",
+        content: "A premium, prayer-aware sports community. No Ego. Just ILWIR.",
+      },
       { property: "og:url", content: shareUrl.ref(params.handle) },
     ],
     links: [{ rel: "canonical", href: shareUrl.ref(params.handle) }],
@@ -30,12 +33,11 @@ function ReferralCapture() {
   const { handle } = Route.useParams();
   useEffect(() => {
     try {
-      localStorage.setItem(
-        "ilwir.ref",
-        JSON.stringify({ handle, capturedAt: Date.now() }),
-      );
+      localStorage.setItem("ilwir.ref", JSON.stringify({ handle, capturedAt: Date.now() }));
       track("ref.captured", { handle });
-    } catch { /* private mode — ignore */ }
+    } catch {
+      /* private mode — ignore */
+    }
   }, [handle]);
   return <Navigate to="/" />;
 }

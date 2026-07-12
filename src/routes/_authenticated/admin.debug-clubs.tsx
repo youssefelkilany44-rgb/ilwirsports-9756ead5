@@ -24,8 +24,8 @@ function DebugClubsPage() {
       <header>
         <h1 className="text-2xl font-semibold">Debug · Clubs by user_id</h1>
         <p className="text-sm text-muted-foreground">
-          Admin only. Lists raw club_members rows for a user_id and shows every
-          tab/component that consumes that data.
+          Admin only. Lists raw club_members rows for a user_id and shows every tab/component that
+          consumes that data.
         </p>
       </header>
 
@@ -51,17 +51,15 @@ function DebugClubsPage() {
       </form>
 
       {q.isLoading && <p className="text-sm">Loading…</p>}
-      {q.isError && (
-        <p className="text-sm text-destructive">{(q.error as Error).message}</p>
-      )}
+      {q.isError && <p className="text-sm text-destructive">{(q.error as Error).message}</p>}
       {q.data && (
         <>
           <section className="rounded-xl border p-4">
             <h2 className="font-semibold">Memberships ({q.data.count})</h2>
             {q.data.count === 0 ? (
               <p className="text-sm text-muted-foreground mt-2">
-                No club_members rows. Every "Clubs" stat in the app must
-                render <strong>0</strong> for this user.
+                No club_members rows. Every "Clubs" stat in the app must render <strong>0</strong>{" "}
+                for this user.
               </p>
             ) : (
               <ul className="mt-2 space-y-1 text-sm">
@@ -81,9 +79,7 @@ function DebugClubsPage() {
               {q.data.consumers.map((c: any) => (
                 <li key={c.tab}>
                   <strong>{c.tab}</strong> — {c.surface}
-                  <div className="text-xs font-mono text-muted-foreground">
-                    {c.source}
-                  </div>
+                  <div className="text-xs font-mono text-muted-foreground">{c.source}</div>
                 </li>
               ))}
             </ul>

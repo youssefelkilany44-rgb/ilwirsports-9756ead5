@@ -17,7 +17,11 @@ const MAX_SINGLE_MB = Number(process.env.BUNDLE_MAX_SINGLE_MB ?? 2);
 const REPORT_PATH = process.env.BUNDLE_REPORT_PATH ?? "bundle-report.json";
 
 const ROOTS = ["dist", ".output", "build"].filter((p) => {
-  try { return statSync(p).isDirectory(); } catch { return false; }
+  try {
+    return statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
 });
 
 if (ROOTS.length === 0) {
@@ -54,7 +58,12 @@ if (chunks > MAX_CHUNKS) {
 for (const f of files) {
   const mb = f.bytes / 1024 / 1024;
   if (mb > MAX_SINGLE_MB) {
-    violations.push({ kind: "single_chunk_mb", path: f.path, actual: +mb.toFixed(3), limit: MAX_SINGLE_MB });
+    violations.push({
+      kind: "single_chunk_mb",
+      path: f.path,
+      actual: +mb.toFixed(3),
+      limit: MAX_SINGLE_MB,
+    });
   }
 }
 

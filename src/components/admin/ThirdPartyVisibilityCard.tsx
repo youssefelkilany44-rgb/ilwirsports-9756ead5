@@ -3,10 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
-import {
-  getThirdPartyVisibility,
-  setThirdPartyVisibility,
-} from "@/lib/visibility.functions";
+import { getThirdPartyVisibility, setThirdPartyVisibility } from "@/lib/visibility.functions";
 
 /**
  * Admin-only card mirroring the StaffLensKillSwitchCard pattern.
@@ -33,9 +30,7 @@ export function ThirdPartyVisibilityCard() {
       qc.invalidateQueries({ queryKey: ["admin", "third-party-visibility"] });
       setReason("");
       toast.success(
-        next
-          ? "Community competitions are now VISIBLE"
-          : "Community competitions are now HIDDEN",
+        next ? "Community competitions are now VISIBLE" : "Community competitions are now HIDDEN",
       );
     },
     onError: (e: any) => toast.error(e?.message ?? "Failed to update visibility"),
@@ -44,7 +39,11 @@ export function ThirdPartyVisibilityCard() {
   return (
     <div className="rounded-2xl border border-emerald-glow/25 bg-black/60 p-4 shadow-[0_0_0_1px_oklch(0.72_0.16_160/0.15)]">
       <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-glow">
-        {visible ? <Eye className="h-3.5 w-3.5" aria-hidden /> : <EyeOff className="h-3.5 w-3.5" aria-hidden />}
+        {visible ? (
+          <Eye className="h-3.5 w-3.5" aria-hidden />
+        ) : (
+          <EyeOff className="h-3.5 w-3.5" aria-hidden />
+        )}
         Community competitions visibility
         <span
           className={`ml-auto rounded-full px-2 py-0.5 text-[10px] tracking-widest ${

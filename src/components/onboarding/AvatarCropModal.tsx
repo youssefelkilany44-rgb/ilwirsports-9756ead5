@@ -73,7 +73,12 @@ export function AvatarCropModal({
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [busy, setBusy] = useState(false);
   const [showOriginal, setShowOriginal] = useState(false);
-  const draggingRef = useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(null);
+  const draggingRef = useRef<{
+    startX: number;
+    startY: number;
+    baseX: number;
+    baseY: number;
+  } | null>(null);
   const VIEWPORT = 280;
 
   useEffect(() => {
@@ -117,7 +122,9 @@ export function AvatarCropModal({
   const onPointerMove = (e: React.PointerEvent) => {
     const d = draggingRef.current;
     if (!d) return;
-    setPos(clamp({ x: d.baseX + (e.clientX - d.startX), y: d.baseY + (e.clientY - d.startY) }, zoom));
+    setPos(
+      clamp({ x: d.baseX + (e.clientX - d.startX), y: d.baseY + (e.clientY - d.startY) }, zoom),
+    );
   };
   const onPointerUp = () => {
     draggingRef.current = null;
@@ -137,12 +144,25 @@ export function AvatarCropModal({
   // Keyboard nudging (arrows) + zoom (+/-)
   const onKeyDown = (e: React.KeyboardEvent) => {
     const STEP = e.shiftKey ? 20 : 6;
-    if (e.key === "ArrowLeft") { setPos((p) => clamp({ x: p.x - STEP, y: p.y }, zoom)); e.preventDefault(); }
-    else if (e.key === "ArrowRight") { setPos((p) => clamp({ x: p.x + STEP, y: p.y }, zoom)); e.preventDefault(); }
-    else if (e.key === "ArrowUp") { setPos((p) => clamp({ x: p.x, y: p.y - STEP }, zoom)); e.preventDefault(); }
-    else if (e.key === "ArrowDown") { setPos((p) => clamp({ x: p.x, y: p.y + STEP }, zoom)); e.preventDefault(); }
-    else if (e.key === "+" || e.key === "=") { setZoomClamped(zoom * 1.15); e.preventDefault(); }
-    else if (e.key === "-" || e.key === "_") { setZoomClamped(zoom * 0.87); e.preventDefault(); }
+    if (e.key === "ArrowLeft") {
+      setPos((p) => clamp({ x: p.x - STEP, y: p.y }, zoom));
+      e.preventDefault();
+    } else if (e.key === "ArrowRight") {
+      setPos((p) => clamp({ x: p.x + STEP, y: p.y }, zoom));
+      e.preventDefault();
+    } else if (e.key === "ArrowUp") {
+      setPos((p) => clamp({ x: p.x, y: p.y - STEP }, zoom));
+      e.preventDefault();
+    } else if (e.key === "ArrowDown") {
+      setPos((p) => clamp({ x: p.x, y: p.y + STEP }, zoom));
+      e.preventDefault();
+    } else if (e.key === "+" || e.key === "=") {
+      setZoomClamped(zoom * 1.15);
+      e.preventDefault();
+    } else if (e.key === "-" || e.key === "_") {
+      setZoomClamped(zoom * 0.87);
+      e.preventDefault();
+    }
   };
 
   const validation = useMemo(() => validateUpload(file, imgSize), [file, imgSize]);
@@ -170,8 +190,8 @@ export function AvatarCropModal({
       const dispH = imgSize.h * zoom;
       const imgTopLeftX = VIEWPORT / 2 - dispW / 2 + pos.x;
       const imgTopLeftY = VIEWPORT / 2 - dispH / 2 + pos.y;
-      const srcX = (-imgTopLeftX) / zoom;
-      const srcY = (-imgTopLeftY) / zoom;
+      const srcX = -imgTopLeftX / zoom;
+      const srcY = -imgTopLeftY / zoom;
       const srcSize = VIEWPORT / zoom;
 
       ctx.fillStyle = "#0a0a0a";
@@ -219,7 +239,10 @@ export function AvatarCropModal({
             className="relative max-h-[92vh] w-[min(380px,94vw)] overflow-y-auto rounded-3xl border border-border bg-card p-5 shadow-2xl"
           >
             <div className="mb-3 flex items-center justify-between">
-              <p id="avatar-crop-title" className="font-display text-xs font-bold uppercase tracking-[0.22em] text-emerald-glow">
+              <p
+                id="avatar-crop-title"
+                className="font-display text-xs font-bold uppercase tracking-[0.22em] text-emerald-glow"
+              >
                 Frame your avatar
               </p>
               <button
@@ -370,7 +393,13 @@ export function AvatarCropModal({
                 min={1}
                 max={400}
                 disabled={showOriginal}
-                value={imgSize ? Math.round((zoom / Math.max(VIEWPORT / imgSize.w, VIEWPORT / imgSize.h)) * 100) : 100}
+                value={
+                  imgSize
+                    ? Math.round(
+                        (zoom / Math.max(VIEWPORT / imgSize.w, VIEWPORT / imgSize.h)) * 100,
+                      )
+                    : 100
+                }
                 onChange={(e) => {
                   if (!imgSize) return;
                   const cover = Math.max(VIEWPORT / imgSize.w, VIEWPORT / imgSize.h);
@@ -389,9 +418,15 @@ export function AvatarCropModal({
               </button>
             </div>
 
-            <p id="avatar-crop-desc" className="mt-2 text-center text-[11px] leading-relaxed text-mist">
-              Only the <span className="font-semibold text-emerald-glow">bright circle</span> becomes your avatar.
-              <span className="mt-0.5 block text-mist/70">Drag · slider to zoom · arrow keys to nudge · + / − to zoom</span>
+            <p
+              id="avatar-crop-desc"
+              className="mt-2 text-center text-[11px] leading-relaxed text-mist"
+            >
+              Only the <span className="font-semibold text-emerald-glow">bright circle</span>{" "}
+              becomes your avatar.
+              <span className="mt-0.5 block text-mist/70">
+                Drag · slider to zoom · arrow keys to nudge · + / − to zoom
+              </span>
             </p>
 
             {/* Live preview row — every real render size */}
@@ -441,7 +476,8 @@ export function AvatarCropModal({
                 className={cn(
                   "mt-3 flex items-start gap-2 rounded-xl border px-3 py-2 text-[11px] leading-relaxed",
                   validation.level === "error" && "border-red-500/40 bg-red-500/10 text-red-200",
-                  validation.level === "warn" && "border-amber-500/40 bg-amber-500/10 text-amber-100",
+                  validation.level === "warn" &&
+                    "border-amber-500/40 bg-amber-500/10 text-amber-100",
                   validation.level === "ok" && "border-emerald-glow/30 bg-emerald-500/5 text-mist",
                 )}
               >
@@ -457,7 +493,9 @@ export function AvatarCropModal({
                 )}
                 <span className="min-w-0">
                   <span className="block font-semibold">{validation.message}</span>
-                  {validation.detail && <span className="block text-[10.5px] opacity-80">{validation.detail}</span>}
+                  {validation.detail && (
+                    <span className="block text-[10.5px] opacity-80">{validation.detail}</span>
+                  )}
                   {validation.level === "ok" && file && (
                     <span className="block text-[10.5px] opacity-70">
                       {(file.size / 1024).toFixed(0)} KB
@@ -486,7 +524,11 @@ export function AvatarCropModal({
                   !canConfirm && "opacity-60",
                 )}
               >
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                {busy ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
                 Use photo
               </button>
             </div>

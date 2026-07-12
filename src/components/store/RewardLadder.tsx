@@ -28,7 +28,10 @@ export function RewardLadder({ source }: { source: StorefrontSource }) {
         <div className="mb-3 h-4 w-40 animate-pulse rounded bg-card/60" />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl border border-border bg-card/60" />
+            <div
+              key={i}
+              className="aspect-[4/5] animate-pulse rounded-2xl border border-border bg-card/60"
+            />
           ))}
         </div>
       </section>
@@ -42,9 +45,7 @@ export function RewardLadder({ source }: { source: StorefrontSource }) {
           <p className="mt-2 font-display text-sm font-bold text-pearl">
             Couldn't load your reward locker
           </p>
-          <p className="mt-1 text-xs text-mist">
-            Check your connection and try again.
-          </p>
+          <p className="mt-1 text-xs text-mist">Check your connection and try again.</p>
           <button
             type="button"
             onClick={() => refetch()}
@@ -66,9 +67,7 @@ export function RewardLadder({ source }: { source: StorefrontSource }) {
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold/90">
             Reward Locker
           </p>
-          <h3 className="mt-1 font-display text-lg font-bold text-pearl">
-            Unlock as you level up
-          </h3>
+          <h3 className="mt-1 font-display text-lg font-bold text-pearl">Unlock as you level up</h3>
         </div>
         {data ? (
           <span className="rounded-full border border-gold/30 bg-card/60 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gold">
@@ -80,9 +79,7 @@ export function RewardLadder({ source }: { source: StorefrontSource }) {
       {tiles.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card/40 p-6 text-center">
           <Sparkles className="mx-auto h-6 w-6 text-gold/70" />
-          <p className="mt-2 font-display text-sm font-bold text-pearl">
-            Reward drops coming soon
-          </p>
+          <p className="mt-2 font-display text-sm font-bold text-pearl">Reward drops coming soon</p>
           <p className="mt-1 text-xs text-mist">
             Level-gated pieces will appear here as they launch.
           </p>

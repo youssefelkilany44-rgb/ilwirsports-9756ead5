@@ -71,33 +71,60 @@ export const Route = createFileRoute("/_tabs/")({
   head: () => ({
     meta: [
       { title: "ILWIR Sports — Malaysia's #1 Muslim Sports Community App" },
-      { name: "description", content: "Find futsal, badminton, padel & pickleball sessions across KL, PJ, Subang, Penang & JB. Prayer-aware. No Ego. Join free today." },
+      {
+        name: "description",
+        content:
+          "Find futsal, badminton, padel & pickleball sessions across KL, PJ, Subang, Penang & JB. Prayer-aware. No Ego. Join free today.",
+      },
       { property: "og:title", content: "ILWIR Sports — Play with the Ummah" },
-      { property: "og:description", content: "Malaysia's premium Muslim sports community. Find brotherhood sessions, join clubs, and compete in leagues. Prayer-first. Respect always." },
+      {
+        property: "og:description",
+        content:
+          "Malaysia's premium Muslim sports community. Find brotherhood sessions, join clubs, and compete in leagues. Prayer-first. Respect always.",
+      },
       { property: "og:image", content: "https://ilwirsports.app/og-default.jpg?v=3" },
       { property: "og:url", content: "https://ilwirsports.app/" },
-      { name: "keywords", content: "futsal malaysia, badminton malaysia, padel malaysia, muslim sports app, sports community malaysia, ILWIR sports, football malaysia, pickleball malaysia" },
+      {
+        name: "keywords",
+        content:
+          "futsal malaysia, badminton malaysia, padel malaysia, muslim sports app, sports community malaysia, ILWIR sports, football malaysia, pickleball malaysia",
+      },
       { name: "geo.region", content: "MY" },
       { name: "geo.placename", content: "Kuala Lumpur, Malaysia" },
     ],
     links: [{ rel: "canonical", href: "https://ilwirsports.app/" }],
-    scripts: [{
-      type: "application/ld+json",
-      children: JSON.stringify({
-        "@context": "https://schema.org",
-        "@type": "SportsOrganization",
-        name: "ILWIR Sports",
-        description: "Malaysia's premier Muslim sports community app for prayer-aware sessions, brotherhood clubs, and competitive leagues.",
-        url: "https://ilwirsports.app",
-        areaServed: { "@type": "Country", name: "Malaysia" },
-        sport: ["Football", "Futsal", "Badminton", "Padel", "Pickleball", "Basketball", "Volleyball"],
-        foundingDate: "2024",
-        slogan: "No Ego. Just ILWIR.",
-      }),
-    }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "SportsOrganization",
+          name: "ILWIR Sports",
+          description:
+            "Malaysia's premier Muslim sports community app for prayer-aware sessions, brotherhood clubs, and competitive leagues.",
+          url: "https://ilwirsports.app",
+          areaServed: { "@type": "Country", name: "Malaysia" },
+          sport: [
+            "Football",
+            "Futsal",
+            "Badminton",
+            "Padel",
+            "Pickleball",
+            "Basketball",
+            "Volleyball",
+          ],
+          foundingDate: "2024",
+          slogan: "No Ego. Just ILWIR.",
+        }),
+      },
+    ],
   }),
 
-  component: () => (<FeatureGate feature="home"><HomeRoute /></FeatureGate>),
+  component: () => (
+    <FeatureGate feature="home">
+      <HomeRoute />
+    </FeatureGate>
+  ),
 });
 
 function HomeRoute() {
@@ -229,8 +256,12 @@ function HomeFallback({
         <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-muted">
           <AlertTriangle className="h-5 w-5 text-gold" />
         </div>
-        <h2 className="mt-3 font-display text-lg font-bold text-pearl">We hit a snag loading your feed</h2>
-        <p className="mt-1 text-[12px] text-mist">The error has been reported. You can retry below.</p>
+        <h2 className="mt-3 font-display text-lg font-bold text-pearl">
+          We hit a snag loading your feed
+        </h2>
+        <p className="mt-1 text-[12px] text-mist">
+          The error has been reported. You can retry below.
+        </p>
         <pre className="mt-3 max-h-24 overflow-auto rounded-xl border border-border bg-graphite/60 p-2 text-left text-[10px] text-mist">
           {reactInfo.decodedMessage ?? error.message}
         </pre>
@@ -273,7 +304,10 @@ function HomeFallback({
               </button>
             </div>
           </DialogHeader>
-          <div ref={dialogScrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 text-[12px]">
+          <div
+            ref={dialogScrollRef}
+            className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 text-[12px]"
+          >
             <div ref={messageSectionRef}>
               <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Message</p>
               <p className="mt-1 break-words font-mono text-pearl">{error.message}</p>
@@ -295,7 +329,8 @@ function HomeFallback({
               )}
               {isDev && (
                 <p className="mt-2 text-[10px] text-mist">
-                  Dev build · open the browser console for the non-minified error and React warnings.
+                  Dev build · open the browser console for the non-minified error and React
+                  warnings.
                 </p>
               )}
             </div>
@@ -313,7 +348,8 @@ function HomeFallback({
                 </pre>
                 {ctx.componentName && (
                   <p className="mt-1 text-[10px] text-mist">
-                    Likely culprit: <span className="font-mono text-pearl">{ctx.componentName}</span>
+                    Likely culprit:{" "}
+                    <span className="font-mono text-pearl">{ctx.componentName}</span>
                   </p>
                 )}
               </div>
@@ -338,7 +374,10 @@ function HomeFallback({
 // (skips anonymous + framework frames like Suspense/ErrorBoundary).
 function extractComponentName(componentStack: string | null): string | null {
   if (!componentStack) return null;
-  const lines = componentStack.split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = componentStack
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
   for (const line of lines) {
     const match = line.match(/^(?:in\s+)?([A-Z][A-Za-z0-9_]+)/);
     if (!match) continue;
@@ -367,7 +406,6 @@ function extractHookStack(componentStack: string | null): string[] {
     .filter(Boolean)
     .slice(0, 6);
 }
-
 
 /**
  * AboveFoldReveal — gentle staggered fade+rise for the first screenful.
@@ -417,7 +455,6 @@ function AboveFoldReveal({ children }: { children: React.ReactNode }) {
   );
 }
 
-
 function HomeSkeleton() {
   // Mirrors the REAL above-the-fold order in HomePage:
   //   hero greeting → GlobalProofTiles (3-col grid) → LiveNearYou card →
@@ -451,10 +488,7 @@ function HomeSkeleton() {
       {/* GlobalProofTiles — 3-col grid */}
       <section className="mx-5 mt-6 grid grid-cols-3 gap-2.5">
         {[0, 1, 2].map((i) => (
-          <div
-            key={i}
-            className="h-[72px] rounded-2xl border border-border bg-card"
-          />
+          <div key={i} className="h-[72px] rounded-2xl border border-border bg-card" />
         ))}
       </section>
 
@@ -477,7 +511,6 @@ function HomeSkeleton() {
     </div>
   );
 }
-
 
 function HomePage() {
   const fetchFeed = useServerFn(getHomeFeed);
@@ -513,9 +546,7 @@ function HomePage() {
         degradedRef.current = "error";
         return null;
       });
-      const timeout = new Promise<null>((resolve) =>
-        setTimeout(() => resolve(null), 7000)
-      );
+      const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 7000));
       const result = await Promise.race([feedPromise, timeout]);
       if (result == null) {
         if (degradedRef.current == null) {
@@ -543,14 +574,11 @@ function HomePage() {
     setDegraded(next);
     if (next && !toastedDegradedRef.current) {
       toastedDegradedRef.current = true;
-      toast.error(
-        next === "timeout" ? "Your feed is taking too long" : "Couldn't load your feed",
-        {
-          description: "Showing a limited view. Tap Retry to try again.",
-          action: { label: "Retry", onClick: () => refetch() },
-          duration: 8_000,
-        },
-      );
+      toast.error(next === "timeout" ? "Your feed is taking too long" : "Couldn't load your feed", {
+        description: "Showing a limited view. Tap Retry to try again.",
+        action: { label: "Retry", onClick: () => refetch() },
+        duration: 8_000,
+      });
     }
     if (!next) toastedDegradedRef.current = false;
   }, [data, isFetching, refetch]);
@@ -563,12 +591,19 @@ function HomePage() {
   // the guard redirects), still show a static skeleton instead of crashing.
   if (!isAuthenticated && authLoading) return <HomeSkeleton />;
 
-
-
-
   const feed: HomeFeed = normalizeHomeFeed(data);
   const greetingName = feed.profile?.display_name?.split(" ")[0] ?? "akhi";
-  const { sessions, joinedCounts, preferredDistanceKm, liveCount, liveSessionId, clubs, products, whatsapp, stats } = feed;
+  const {
+    sessions,
+    joinedCounts,
+    preferredDistanceKm,
+    liveCount,
+    liveSessionId,
+    clubs,
+    products,
+    whatsapp,
+    stats,
+  } = feed;
   const isDegraded = degraded !== null;
 
   return (
@@ -599,159 +634,159 @@ function HomePage() {
       ) : null}
       {/* Hero greeting — cinematic aurora */}
       <AboveFoldReveal>
-      <section className="relative px-5 pt-6 overflow-hidden">
-        {/* AURORA BACKDROP */}
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 h-[360px] -z-10">
-          {/* Base deep radial */}
+        <section className="relative px-5 pt-6 overflow-hidden">
+          {/* AURORA BACKDROP */}
           <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "radial-gradient(70% 80% at 30% 0%, oklch(0.45 0.16 160 / 0.32), transparent 65%), radial-gradient(60% 70% at 90% 10%, oklch(0.55 0.14 180 / 0.18), transparent 70%)",
-            }}
-          />
-          {/* Gold accent streak */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "radial-gradient(40% 50% at 75% 30%, oklch(0.78 0.15 92 / 0.18), transparent 75%)",
-            }}
-          />
-          {/* Islamic 8-point star lattice */}
-          <svg
             aria-hidden
-            className="absolute inset-0 h-full w-full opacity-[0.07]"
-            xmlns="http://www.w3.org/2000/svg"
+            className="pointer-events-none absolute inset-x-0 -top-10 h-[360px] -z-10"
           >
-            <defs>
-              <pattern id="ilwir-star-lattice" x="0" y="0" width="44" height="44" patternUnits="userSpaceOnUse">
-                <path
-                  d="M22 4 L26 14 L36 14 L28 21 L31 31 L22 25 L13 31 L16 21 L8 14 L18 14 Z"
-                  fill="none"
-                  stroke="oklch(0.85 0.12 92)"
-                  strokeWidth="0.6"
-                />
-                <circle cx="22" cy="22" r="1" fill="oklch(0.85 0.12 92)" />
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#ilwir-star-lattice)" />
-          </svg>
-          {/* Floating orbs */}
-          <div
-            className="absolute h-32 w-32 rounded-full blur-3xl"
-            style={{
-              top: "10%",
-              left: "8%",
-              background: "radial-gradient(circle, oklch(0.55 0.18 160 / 0.45), transparent 70%)",
-              animation: "float-orb-1 9s ease-in-out infinite",
-            }}
-          />
-          <div
-            className="absolute h-24 w-24 rounded-full blur-3xl"
-            style={{
-              top: "30%",
-              right: "12%",
-              background: "radial-gradient(circle, oklch(0.78 0.15 92 / 0.35), transparent 70%)",
-              animation: "float-orb-2 11s ease-in-out infinite",
-            }}
-          />
-          <style>{`
+            {/* Base deep radial */}
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(70% 80% at 30% 0%, oklch(0.45 0.16 160 / 0.32), transparent 65%), radial-gradient(60% 70% at 90% 10%, oklch(0.55 0.14 180 / 0.18), transparent 70%)",
+              }}
+            />
+            {/* Gold accent streak */}
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(40% 50% at 75% 30%, oklch(0.78 0.15 92 / 0.18), transparent 75%)",
+              }}
+            />
+            {/* Islamic 8-point star lattice */}
+            <svg
+              aria-hidden
+              className="absolute inset-0 h-full w-full opacity-[0.07]"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <defs>
+                <pattern
+                  id="ilwir-star-lattice"
+                  x="0"
+                  y="0"
+                  width="44"
+                  height="44"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <path
+                    d="M22 4 L26 14 L36 14 L28 21 L31 31 L22 25 L13 31 L16 21 L8 14 L18 14 Z"
+                    fill="none"
+                    stroke="oklch(0.85 0.12 92)"
+                    strokeWidth="0.6"
+                  />
+                  <circle cx="22" cy="22" r="1" fill="oklch(0.85 0.12 92)" />
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill="url(#ilwir-star-lattice)" />
+            </svg>
+            {/* Floating orbs */}
+            <div
+              className="absolute h-32 w-32 rounded-full blur-3xl"
+              style={{
+                top: "10%",
+                left: "8%",
+                background: "radial-gradient(circle, oklch(0.55 0.18 160 / 0.45), transparent 70%)",
+                animation: "float-orb-1 9s ease-in-out infinite",
+              }}
+            />
+            <div
+              className="absolute h-24 w-24 rounded-full blur-3xl"
+              style={{
+                top: "30%",
+                right: "12%",
+                background: "radial-gradient(circle, oklch(0.78 0.15 92 / 0.35), transparent 70%)",
+                animation: "float-orb-2 11s ease-in-out infinite",
+              }}
+            />
+            <style>{`
             @keyframes float-orb-1 { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-18px) scale(1.08)} }
             @keyframes float-orb-2 { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-12px) scale(0.94)} }
           `}</style>
-        </div>
+          </div>
 
-        <div className="relative flex items-start justify-between gap-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
-            As-salāmu ʿalaykum, {greetingName}
-          </p>
-          <RegionPicker />
-        </div>
-        <h1 className="relative mt-1 font-display text-[28px] font-bold leading-[1.05] text-pearl">
-          Your{" "}
+          <div className="relative flex items-start justify-between gap-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
+              As-salāmu ʿalaykum, {greetingName}
+            </p>
+            <RegionPicker />
+          </div>
+          <h1 className="relative mt-1 font-display text-[28px] font-bold leading-[1.05] text-pearl">
+            Your{" "}
+            <span
+              style={{
+                backgroundImage:
+                  "linear-gradient(135deg, oklch(0.68 0.18 160), oklch(0.88 0.12 160) 40%, oklch(0.78 0.15 92) 70%, oklch(0.68 0.18 160))",
+                WebkitBackgroundClip: "text",
+                backgroundClip: "text",
+                color: "transparent",
+              }}
+            >
+              sports ecosystem
+            </span>{" "}
+            for prayer-aware sessions, brotherhood, and venues.
+          </h1>
           <span
-            style={{
-              backgroundImage:
-                "linear-gradient(135deg, oklch(0.68 0.18 160), oklch(0.88 0.12 160) 40%, oklch(0.78 0.15 92) 70%, oklch(0.68 0.18 160))",
-              WebkitBackgroundClip: "text",
-              backgroundClip: "text",
-              color: "transparent",
-            }}
-          >
-            sports ecosystem
-          </span>{" "}
-          for prayer-aware sessions, brotherhood, and venues.
-        </h1>
-        <span aria-hidden className="relative mt-3 block h-px w-16 rounded-full bg-gradient-emerald" />
-        <div className="relative mt-4 flex flex-wrap items-center gap-2">
-          <Link
-            to="/sessions/map"
-            aria-label="Open Discovery Map"
-            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx transition hover:scale-[1.03] active:scale-[0.97]"
-            style={{
-              boxShadow:
-                "0 8px 32px -8px oklch(0.45 0.16 160 / 0.55), inset 0 0 0 1px oklch(0.55 0.18 160 / 0.3)",
-            }}
-          >
-            <Radar className="h-3.5 w-3.5 text-onyx" />
-            Open Discovery Map
-          </Link>
-          <Link
-            to="/discover"
-            aria-label="Discover trending sports, cities, sessions and clubs"
-            className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold backdrop-blur-md transition hover:bg-gold/10 hover:border-gold/50 active:scale-[0.97]"
-          >
-            <Radar className="h-3.5 w-3.5" />
-            Discover ILWIR
-          </Link>
-        </div>
-      </section>
+            aria-hidden
+            className="relative mt-3 block h-px w-16 rounded-full bg-gradient-emerald"
+          />
+          <div className="relative mt-4 flex flex-wrap items-center gap-2">
+            <Link
+              to="/sessions/map"
+              aria-label="Open Discovery Map"
+              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx transition hover:scale-[1.03] active:scale-[0.97]"
+              style={{
+                boxShadow:
+                  "0 8px 32px -8px oklch(0.45 0.16 160 / 0.55), inset 0 0 0 1px oklch(0.55 0.18 160 / 0.3)",
+              }}
+            >
+              <Radar className="h-3.5 w-3.5 text-onyx" />
+              Open Discovery Map
+            </Link>
+            <Link
+              to="/discover"
+              aria-label="Discover trending sports, cities, sessions and clubs"
+              className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold backdrop-blur-md transition hover:bg-gold/10 hover:border-gold/50 active:scale-[0.97]"
+            >
+              <Radar className="h-3.5 w-3.5" />
+              Discover ILWIR
+            </Link>
+          </div>
+        </section>
 
-      <LocationConfirmPrompt className="mx-5 mt-4" />
-      <SmartRegionSuggestion className="mx-5 mt-4" />
-      <LocationBenefitCard className="mx-5 mt-4" />
+        <LocationConfirmPrompt className="mx-5 mt-4" />
+        <SmartRegionSuggestion className="mx-5 mt-4" />
+        <LocationBenefitCard className="mx-5 mt-4" />
 
-      <LiveNearYou
-        sessions={sessions as any}
-        joinedCounts={joinedCounts}
-        preferredDistanceKm={preferredDistanceKm ?? 15}
-        locationStatus={geoStatus}
-        liveSessionId={liveSessionId ?? undefined}
-      />
+        <LiveNearYou
+          sessions={sessions as any}
+          joinedCounts={joinedCounts}
+          preferredDistanceKm={preferredDistanceKm ?? 15}
+          locationStatus={geoStatus}
+          liveSessionId={liveSessionId ?? undefined}
+        />
 
-      {/* ── GLOBAL PROOF TILES ── */}
-      <GlobalProofTiles
-        sessions={stats?.sessions}
-        clubs={stats?.clubs}
-        mvps={stats?.mvps}
-      />
+        {/* ── GLOBAL PROOF TILES ── */}
+        <GlobalProofTiles sessions={stats?.sessions} clubs={stats?.clubs} mvps={stats?.mvps} />
 
+        {/* Home → Leaderboards entry card (Part 2) */}
+        <HomeLeaderboardCard />
 
-      {/* Home → Leaderboards entry card (Part 2) */}
-      <HomeLeaderboardCard />
+        {/* Compete · Flex Leagues entry */}
+        <HomeCompeteCard />
 
-      {/* Compete · Flex Leagues entry */}
-      <HomeCompeteCard />
-
-      {/* Weekly Top Movers — players climbing the XP board fastest */}
-      <HomeTopMoversRail />
+        {/* Weekly Top Movers — players climbing the XP board fastest */}
+        <HomeTopMoversRail />
       </AboveFoldReveal>
 
-
       {isDebugSurfaceVisible() ? <HomeFeedDiagnosticsPanel /> : null}
-
-
-
-
 
       {/* Smart Discovery rails */}
       <DiscoveryFeed />
 
       <FriendActivityRail />
-
-
-
 
       {/* Staff-only: launch the standalone ILWIR Arena (session-independent) */}
       <StaffOnly>
@@ -761,18 +796,22 @@ function HomePage() {
           aria-label="Open ILWIR Arena — staff standalone timer and scoreboard"
         >
           <div className="min-w-0">
-            <div className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-200/80">Staff · Standalone</div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-200/80">
+              Staff · Standalone
+            </div>
             <div className="mt-0.5 text-base font-black text-white">ILWIR Arena (Staff)</div>
-            <div className="mt-0.5 text-xs text-white/70">Timer + scoreboard · no session · works offline</div>
+            <div className="mt-0.5 text-xs text-white/70">
+              Timer + scoreboard · no session · works offline
+            </div>
           </div>
-          <div className="shrink-0 rounded-full bg-emerald-400 px-4 py-2 text-xs font-black uppercase tracking-[0.24em] text-black">Open</div>
+          <div className="shrink-0 rounded-full bg-emerald-400 px-4 py-2 text-xs font-black uppercase tracking-[0.24em] text-black">
+            Open
+          </div>
         </Link>
       </StaffOnly>
 
       {/* Membership spotlight (free users only, flag-gated) */}
       <MembershipHomeSpotlight />
-
-
 
       {/* WhatsApp Communities */}
       {whatsapp.length > 0 && (
@@ -780,7 +819,10 @@ function HomePage() {
           <SectionHeader eyebrow="Verified" title="WhatsApp communities" />
           <div className="space-y-2 px-5">
             {whatsapp.map((w: any) => (
-              <div key={w.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
+              <div
+                key={w.id}
+                className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4"
+              >
                 <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-core/15">
                   <MessagesSquare className="h-5 w-5 text-emerald-glow" />
                 </div>
@@ -844,7 +886,7 @@ function HomePage() {
             <div className="grid grid-cols-2 gap-3 px-5">
               {products.slice(0, 4).map((p: any) => {
                 const img = (p.product_images ?? []).sort(
-                  (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0)
+                  (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0),
                 )[0]?.url;
                 return (
                   <Link
@@ -854,7 +896,11 @@ function HomePage() {
                   >
                     <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
                       {img ? (
-                        <img {...imgProps(img, { width: 240, quality: 70 })} alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+                        <img
+                          {...imgProps(img, { width: 240, quality: 70 })}
+                          alt=""
+                          className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                        />
                       ) : (
                         <div className="grid h-full w-full place-items-center text-mist">
                           <ShoppingBag className="h-8 w-8" />
@@ -863,7 +909,9 @@ function HomePage() {
                     </div>
                     <div className="flex items-end justify-between gap-2 p-3">
                       <div className="min-w-0">
-                        <p className="truncate font-display text-[13px] font-semibold text-pearl">{p.title}</p>
+                        <p className="truncate font-display text-[13px] font-semibold text-pearl">
+                          {p.title}
+                        </p>
                         <p className="text-[11px] text-mist">
                           {p.currency ?? "MYR"} {(p.price_cents / 100).toFixed(0)}
                         </p>
@@ -883,7 +931,8 @@ function HomePage() {
               </div>
               <p className="font-display text-[14px] font-semibold text-pearl">No drops live yet</p>
               <p className="mx-auto mt-1 max-w-xs text-[12px] leading-relaxed text-mist">
-                Our team is curating the next jersey drop. New gear lands here the moment it's published — pull to refresh or tap below.
+                Our team is curating the next jersey drop. New gear lands here the moment it's
+                published — pull to refresh or tap below.
               </p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 <button
@@ -908,10 +957,6 @@ function HomePage() {
           )}
         </>
       )}
-
-
-
-
 
       {/* Explore clubs — compact module */}
       {clubs.length > 0 && (
@@ -944,7 +989,11 @@ function HomePage() {
                   <div className="lux-marquee-track lux-marquee-ltr">
                     {Array.from({ length: 4 }).map((_, i) => (
                       <span key={`a${i}`} className="lux-marquee-item">
-                        Iman <span className="text-emerald-glow/60">·</span> Leadership <span className="text-emerald-glow/60">·</span> Workrate <span className="text-emerald-glow/60">·</span> Ikhlas <span className="text-emerald-glow/60">·</span> Respect <span className="text-emerald-glow/60">·</span>
+                        Iman <span className="text-emerald-glow/60">·</span> Leadership{" "}
+                        <span className="text-emerald-glow/60">·</span> Workrate{" "}
+                        <span className="text-emerald-glow/60">·</span> Ikhlas{" "}
+                        <span className="text-emerald-glow/60">·</span> Respect{" "}
+                        <span className="text-emerald-glow/60">·</span>
                       </span>
                     ))}
                   </div>
@@ -953,7 +1002,11 @@ function HomePage() {
                   <div className="lux-marquee-track lux-marquee-rtl">
                     {Array.from({ length: 4 }).map((_, i) => (
                       <span key={`b${i}`} className="lux-marquee-item lux-marquee-item--gold">
-                        Respect <span className="text-gold/60">·</span> Ikhlas <span className="text-gold/60">·</span> Workrate <span className="text-gold/60">·</span> Leadership <span className="text-gold/60">·</span> Iman <span className="text-gold/60">·</span>
+                        Respect <span className="text-gold/60">·</span> Ikhlas{" "}
+                        <span className="text-gold/60">·</span> Workrate{" "}
+                        <span className="text-gold/60">·</span> Leadership{" "}
+                        <span className="text-gold/60">·</span> Iman{" "}
+                        <span className="text-gold/60">·</span>
                       </span>
                     ))}
                   </div>
@@ -1085,9 +1138,7 @@ function DiscoveryFeed() {
       setInitialReset(false);
     }
   };
-  const openSheetForField = (
-    f: import("@/components/home/DiscoveryPrefsSheet").PrefsField,
-  ) => {
+  const openSheetForField = (f: import("@/components/home/DiscoveryPrefsSheet").PrefsField) => {
     setFocusField(f);
     setInitialReset(false);
     setPrefsOpen(true);
@@ -1154,7 +1205,7 @@ function DiscoveryFeed() {
     placeholderData: (prev) => prev,
   });
 
-  const sessionsRaw = ((data?.sessions ?? []) as DiscoverySession[]);
+  const sessionsRaw = (data?.sessions ?? []) as DiscoverySession[];
   const geo = data?.geo ?? null;
   const joinedCounts = (data?.joinedCounts ?? {}) as Record<string, number>;
   const friendsJoined = (data?.friendsJoined ?? {}) as Record<string, number>;
@@ -1228,9 +1279,10 @@ function DiscoveryFeed() {
 
   if (!data) return null;
   if (sessions.length === 0) {
-    const noResultsCopy = sessionsRaw.length > 0
-      ? "No sessions match your tuned filters yet."
-      : "No upcoming sessions yet — be the first to host.";
+    const noResultsCopy =
+      sessionsRaw.length > 0
+        ? "No sessions match your tuned filters yet."
+        : "No upcoming sessions yet — be the first to host.";
     return (
       <>
         <TunedFiltersChips
@@ -1260,7 +1312,12 @@ function DiscoveryFeed() {
             </Link>
           </div>
         </div>
-        <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} focusField={focusField} initialReset={initialReset} />
+        <DiscoveryPrefsSheet
+          open={prefsOpen}
+          onOpenChange={setPrefsOpen}
+          focusField={focusField}
+          initialReset={initialReset}
+        />
       </>
     );
   }
@@ -1324,7 +1381,11 @@ function DiscoveryFeed() {
           disabled={savingPrefs}
           className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-glow transition-colors hover:border-emerald-core hover:bg-emerald-core/15 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {savingPrefs ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sliders className="h-3.5 w-3.5" />}
+          {savingPrefs ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Sliders className="h-3.5 w-3.5" />
+          )}
           {savingPrefs ? "Updating…" : "Your Play Style"}
         </button>
       </div>
@@ -1364,7 +1425,12 @@ function DiscoveryFeed() {
           ))}
         </div>
       </div>
-      <DiscoveryPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} focusField={focusField} initialReset={initialReset} />
+      <DiscoveryPrefsSheet
+        open={prefsOpen}
+        onOpenChange={setPrefsOpen}
+        focusField={focusField}
+        initialReset={initialReset}
+      />
       {isDebugSurfaceVisible() ? (
         <StaffOnly>
           <DevGpsSimulator />

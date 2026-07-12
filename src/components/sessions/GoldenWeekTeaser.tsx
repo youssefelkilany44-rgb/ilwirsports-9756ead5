@@ -28,10 +28,7 @@ export function GoldenWeekTeaser({
   );
 
   return (
-    <section
-      aria-labelledby="golden-week-title"
-      className={cn("px-4 pt-3 sm:px-5", className)}
-    >
+    <section aria-labelledby="golden-week-title" className={cn("px-4 pt-3 sm:px-5", className)}>
       <div
         className="relative overflow-hidden rounded-3xl border border-gold/40 p-4"
         style={{
@@ -79,8 +76,8 @@ export function GoldenWeekTeaser({
 
         {golden.length === 0 ? (
           <p className="relative mt-3 text-[12px] leading-snug text-pearl/85">
-            No golden sessions live right now — the weekly auto-pick runs
-            once per city. Check back after the next drop.
+            No golden sessions live right now — the weekly auto-pick runs once per city. Check back
+            after the next drop.
           </p>
         ) : (
           <ul className="relative mt-3 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

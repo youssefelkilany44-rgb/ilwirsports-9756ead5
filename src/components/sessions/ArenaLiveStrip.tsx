@@ -50,18 +50,16 @@ export function ArenaLiveStrip({ sessionId }: { sessionId: string }) {
       setState((data as any) ?? null);
     };
     load();
-    const ch = supabase
-      .channel(`arena-strip:${sessionId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "session_match_state",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        () => load(),
-      );
+    const ch = supabase.channel(`arena-strip:${sessionId}`).on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "session_match_state",
+        filter: `session_id=eq.${sessionId}`,
+      },
+      () => load(),
+    );
     safeSubscribe(ch);
     return () => {
       active = false;
@@ -90,8 +88,7 @@ export function ArenaLiveStrip({ sessionId }: { sessionId: string }) {
     if (state.status === "paused") {
       return Math.max(
         0,
-        state.duration_seconds -
-          Math.floor(Number(state.accumulated_paused_ms ?? 0) / 1000),
+        state.duration_seconds - Math.floor(Number(state.accumulated_paused_ms ?? 0) / 1000),
       );
     }
     // running — see comment in session-arena.functions.ts
@@ -113,11 +110,15 @@ export function ArenaLiveStrip({ sessionId }: { sessionId: string }) {
         <Radio className="h-3 w-3 animate-pulse" aria-hidden /> LIVE
       </span>
       <div className="flex-1 flex items-center justify-center gap-3 font-display text-base font-bold text-pearl tabular-nums">
-        <span style={{ color: state.left_color }} className="truncate max-w-[28%]">{state.left_label}</span>
+        <span style={{ color: state.left_color }} className="truncate max-w-[28%]">
+          {state.left_label}
+        </span>
         <span>{state.left_score}</span>
         <span className="text-mist">—</span>
         <span>{state.right_score}</span>
-        <span style={{ color: state.right_color }} className="truncate max-w-[28%]">{state.right_label}</span>
+        <span style={{ color: state.right_color }} className="truncate max-w-[28%]">
+          {state.right_label}
+        </span>
       </div>
       <span className="font-mono text-sm font-bold tabular-nums text-gold">{fmt(remaining)}</span>
       <ArrowRight className="h-4 w-4 text-emerald-glow" aria-hidden />

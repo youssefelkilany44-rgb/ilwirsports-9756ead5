@@ -15,7 +15,9 @@ const DAY = 24 * HOUR;
 function withTZ<T>(tz: string, fn: () => T): T {
   const original = process.env.TZ;
   process.env.TZ = tz;
-  try { return fn(); } finally {
+  try {
+    return fn();
+  } finally {
     if (original === undefined) delete process.env.TZ;
     else process.env.TZ = original;
   }
@@ -43,12 +45,12 @@ describe("computeCountdown — timezone & DST invariance", () => {
 
   it.each([
     "UTC",
-    "Asia/Kuala_Lumpur",      // UTC+8 (no DST)
-    "America/New_York",       // observes DST
-    "Europe/London",          // observes DST
-    "Australia/Sydney",       // observes DST in opposite direction
-    "Pacific/Kiritimati",     // UTC+14
-    "Pacific/Pago_Pago",      // UTC-11
+    "Asia/Kuala_Lumpur", // UTC+8 (no DST)
+    "America/New_York", // observes DST
+    "Europe/London", // observes DST
+    "Australia/Sydney", // observes DST in opposite direction
+    "Pacific/Kiritimati", // UTC+14
+    "Pacific/Pago_Pago", // UTC-11
   ])("returns identical msLeft regardless of host TZ (%s)", (tz) => {
     const result = withTZ(tz, () => computeCountdown(expiresAt, nowMs));
     expect(result.msLeft).toBe(2 * DAY);
@@ -122,8 +124,12 @@ describe("computeCountdown — manual time edits", () => {
 });
 
 describe("computeCountdown — fake-timer page session", () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it("matches a 30s tick cadence over a simulated rewards page session", () => {
     const start = Date.UTC(2026, 4, 30, 12, 0, 0);

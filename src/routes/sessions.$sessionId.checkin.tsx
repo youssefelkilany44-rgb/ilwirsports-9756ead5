@@ -113,11 +113,7 @@ function CheckinPage() {
                 className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-emerald-core/20 ring-2 ring-emerald-glow/60"
                 initial={reduced ? { opacity: 0 } : { scale: 0, opacity: 0 }}
                 animate={reduced ? { opacity: 1 } : { scale: 1, opacity: 1 }}
-                transition={
-                  reduced
-                    ? { duration: 0.15 }
-                    : { ...transitions.spring, duration: 0.7 }
-                }
+                transition={reduced ? { duration: 0.15 } : { ...transitions.spring, duration: 0.7 }}
               >
                 <CheckCircle2 className="h-12 w-12 text-emerald-glow" />
               </motion.div>
@@ -168,89 +164,92 @@ function CheckinPage() {
           )}
         </AnimatePresence>
 
-        {state === "error" && (() => {
-          const already = /already|attend/i.test(msg);
-          const invalid = /invalid|token|expired|window/i.test(msg);
-          const headline = already
-            ? "Already checked in"
-            : invalid
-              ? "This QR won't work"
-              : "Check-in failed";
-          const help = already
-            ? "You're already marked attended for this session — no action needed."
-            : invalid
-              ? "This code is invalid or the check-in window has closed. Ask the host to show a fresh QR."
-              : msg || "Something went wrong. Try again in a moment.";
-          const tone = already ? "emerald" : "rose";
-          return (
-            <motion.div
-              key="checkin-error"
-              className="relative mx-auto max-w-sm text-center"
-              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
-              animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
-              transition={reduced ? { duration: 0.15 } : { duration: 0.42 }}
-              aria-live="assertive"
-              role="alert"
-            >
-              {!reduced && (
-                <motion.div
-                  aria-hidden
-                  className="pointer-events-none absolute left-1/2 top-8 -z-10 h-[280px] w-[280px] -translate-x-1/2 rounded-full blur-3xl"
-                  style={{
-                    background:
-                      tone === "emerald"
-                        ? "radial-gradient(circle, rgba(16,185,129,0.28) 0%, rgba(212,175,55,0.12) 45%, transparent 70%)"
-                        : "radial-gradient(circle, rgba(244,63,94,0.28) 0%, rgba(212,175,55,0.10) 45%, transparent 70%)",
-                  }}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 0.6 }}
-                  transition={{ duration: 0.5 }}
-                />
-              )}
+        {state === "error" &&
+          (() => {
+            const already = /already|attend/i.test(msg);
+            const invalid = /invalid|token|expired|window/i.test(msg);
+            const headline = already
+              ? "Already checked in"
+              : invalid
+                ? "This QR won't work"
+                : "Check-in failed";
+            const help = already
+              ? "You're already marked attended for this session — no action needed."
+              : invalid
+                ? "This code is invalid or the check-in window has closed. Ask the host to show a fresh QR."
+                : msg || "Something went wrong. Try again in a moment.";
+            const tone = already ? "emerald" : "rose";
+            return (
               <motion.div
-                className={`mx-auto grid h-20 w-20 place-items-center rounded-full ring-2 ${tone === "emerald" ? "bg-emerald-core/20 ring-emerald-glow/60" : "bg-rose-500/15 ring-rose-400/60"}`}
-                initial={reduced ? { opacity: 0 } : { scale: 0.6, opacity: 0 }}
-                animate={reduced ? { opacity: 1 } : { scale: 1, opacity: 1 }}
-                transition={reduced ? { duration: 0.15 } : { ...transitions.spring, duration: 0.65 }}
+                key="checkin-error"
+                className="relative mx-auto max-w-sm text-center"
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                transition={reduced ? { duration: 0.15 } : { duration: 0.42 }}
+                aria-live="assertive"
+                role="alert"
               >
-                {tone === "emerald" ? (
-                  <CheckCircle2 className="h-10 w-10 text-emerald-glow" />
-                ) : (
-                  <AlertTriangle className="h-10 w-10 text-rose-300" />
+                {!reduced && (
+                  <motion.div
+                    aria-hidden
+                    className="pointer-events-none absolute left-1/2 top-8 -z-10 h-[280px] w-[280px] -translate-x-1/2 rounded-full blur-3xl"
+                    style={{
+                      background:
+                        tone === "emerald"
+                          ? "radial-gradient(circle, rgba(16,185,129,0.28) 0%, rgba(212,175,55,0.12) 45%, transparent 70%)"
+                          : "radial-gradient(circle, rgba(244,63,94,0.28) 0%, rgba(212,175,55,0.10) 45%, transparent 70%)",
+                    }}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 0.6 }}
+                    transition={{ duration: 0.5 }}
+                  />
                 )}
-              </motion.div>
-              <motion.h2
-                className="mt-5 font-display text-2xl font-bold tracking-tight text-pearl"
-                initial={reduced ? { opacity: 0 } : { y: 6, opacity: 0 }}
-                animate={reduced ? { opacity: 1 } : { y: 0, opacity: 1 }}
-                transition={{ delay: reduced ? 0 : 0.15, duration: reduced ? 0.15 : 0.3 }}
-              >
-                {headline}
-              </motion.h2>
-              <motion.p
-                className="mt-2 text-sm leading-relaxed text-mist"
-                initial={reduced ? { opacity: 0 } : { y: 6, opacity: 0 }}
-                animate={reduced ? { opacity: 1 } : { y: 0, opacity: 1 }}
-                transition={{ delay: reduced ? 0 : 0.22, duration: reduced ? 0.15 : 0.3 }}
-              >
-                {help}
-              </motion.p>
-              <motion.div
-                initial={reduced ? { opacity: 0 } : { y: 6, opacity: 0 }}
-                animate={reduced ? { opacity: 1 } : { y: 0, opacity: 1 }}
-                transition={{ delay: reduced ? 0 : 0.32, duration: reduced ? 0.15 : 0.3 }}
-              >
-                <Link
-                  to="/sessions/$sessionId"
-                  params={{ sessionId }}
-                  className="mt-6 inline-flex rounded-full border border-border bg-card px-5 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist transition active:scale-[0.97]"
+                <motion.div
+                  className={`mx-auto grid h-20 w-20 place-items-center rounded-full ring-2 ${tone === "emerald" ? "bg-emerald-core/20 ring-emerald-glow/60" : "bg-rose-500/15 ring-rose-400/60"}`}
+                  initial={reduced ? { opacity: 0 } : { scale: 0.6, opacity: 0 }}
+                  animate={reduced ? { opacity: 1 } : { scale: 1, opacity: 1 }}
+                  transition={
+                    reduced ? { duration: 0.15 } : { ...transitions.spring, duration: 0.65 }
+                  }
                 >
-                  Back to session
-                </Link>
+                  {tone === "emerald" ? (
+                    <CheckCircle2 className="h-10 w-10 text-emerald-glow" />
+                  ) : (
+                    <AlertTriangle className="h-10 w-10 text-rose-300" />
+                  )}
+                </motion.div>
+                <motion.h2
+                  className="mt-5 font-display text-2xl font-bold tracking-tight text-pearl"
+                  initial={reduced ? { opacity: 0 } : { y: 6, opacity: 0 }}
+                  animate={reduced ? { opacity: 1 } : { y: 0, opacity: 1 }}
+                  transition={{ delay: reduced ? 0 : 0.15, duration: reduced ? 0.15 : 0.3 }}
+                >
+                  {headline}
+                </motion.h2>
+                <motion.p
+                  className="mt-2 text-sm leading-relaxed text-mist"
+                  initial={reduced ? { opacity: 0 } : { y: 6, opacity: 0 }}
+                  animate={reduced ? { opacity: 1 } : { y: 0, opacity: 1 }}
+                  transition={{ delay: reduced ? 0 : 0.22, duration: reduced ? 0.15 : 0.3 }}
+                >
+                  {help}
+                </motion.p>
+                <motion.div
+                  initial={reduced ? { opacity: 0 } : { y: 6, opacity: 0 }}
+                  animate={reduced ? { opacity: 1 } : { y: 0, opacity: 1 }}
+                  transition={{ delay: reduced ? 0 : 0.32, duration: reduced ? 0.15 : 0.3 }}
+                >
+                  <Link
+                    to="/sessions/$sessionId"
+                    params={{ sessionId }}
+                    className="mt-6 inline-flex rounded-full border border-border bg-card px-5 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-mist transition active:scale-[0.97]"
+                  >
+                    Back to session
+                  </Link>
+                </motion.div>
               </motion.div>
-            </motion.div>
-          );
-        })()}
+            );
+          })()}
       </div>
     </div>
   );

@@ -46,7 +46,14 @@ test.describe("/admin/seo-dispatch — TEST SEO DISPATCH button", () => {
             dispatchOk: true,
             allowedInputs: ["only"],
             inputSchema: [
-              { name: "only", type: "string", required: false, description: "comma allowlist", default: "", options: null },
+              {
+                name: "only",
+                type: "string",
+                required: false,
+                description: "comma allowlist",
+                default: "",
+                options: null,
+              },
             ],
             csrfToken: "test-token",
             throttle: { limit: 5, windowMs: 60000 },
@@ -102,7 +109,14 @@ test.describe("/admin/seo-dispatch — TEST SEO DISPATCH button", () => {
             dispatchOk: true,
             allowedInputs: ["only"],
             inputSchema: [
-              { name: "only", type: "string", required: false, description: null, default: "", options: null },
+              {
+                name: "only",
+                type: "string",
+                required: false,
+                description: null,
+                default: "",
+                options: null,
+              },
             ],
             csrfToken: "test-token",
             throttle: { limit: 5, windowMs: 60000 },

@@ -23,8 +23,7 @@ const DEFAULT_UPDATE_CFG: UpdateCfg = {
   update_prompt_enabled: true,
   update_check_interval_seconds: 900,
   update_title: "New ILWIR SPORTS Experience Available",
-  update_subtitle:
-    "Refresh to get the latest premium features and performance.",
+  update_subtitle: "Refresh to get the latest premium features and performance.",
 };
 
 const DISMISS_KEY = "ilwir.pwa.update.dismissed_for";
@@ -32,11 +31,7 @@ const DISMISS_KEY = "ilwir.pwa.update.dismissed_for";
 function isPreviewOrNative(): boolean {
   if (typeof window === "undefined") return true;
   const h = window.location.hostname;
-  if (
-    h.includes("lovable.app") ||
-    h.includes("lovableproject.com") ||
-    h.includes("id-preview--")
-  )
+  if (h.includes("lovable.app") || h.includes("lovableproject.com") || h.includes("id-preview--"))
     return true;
   if ((window as any).Capacitor?.isNativePlatform?.()) return true;
   try {
@@ -57,8 +52,7 @@ async function fetchEntryHash(): Promise<string | null> {
     const html = await res.text();
     // First hashed JS module preload or script src is the entry chunk.
     const match =
-      html.match(/href="(\/assets\/[^"]+\.js)"/) ||
-      html.match(/src="(\/assets\/[^"]+\.js)"/);
+      html.match(/href="(\/assets\/[^"]+\.js)"/) || html.match(/src="(\/assets\/[^"]+\.js)"/);
     return match?.[1] ?? null;
   } catch {
     return null;
@@ -76,9 +70,7 @@ export function usePwaUpdate() {
     queryFn: async (): Promise<UpdateCfg> => {
       const { data } = await supabase
         .from("pwa_install_config")
-        .select(
-          "update_prompt_enabled,update_check_interval_seconds,update_title,update_subtitle",
-        )
+        .select("update_prompt_enabled,update_check_interval_seconds,update_title,update_subtitle")
         .maybeSingle();
       return { ...DEFAULT_UPDATE_CFG, ...((data ?? {}) as Partial<UpdateCfg>) };
     },
@@ -115,10 +107,7 @@ export function usePwaUpdate() {
 
     // First check after a short delay so we don't compete with hydration.
     const startDelay = window.setTimeout(check, 8000);
-    timer = window.setInterval(
-      check,
-      Math.max(60, config.update_check_interval_seconds) * 1000,
-    );
+    timer = window.setInterval(check, Math.max(60, config.update_check_interval_seconds) * 1000);
 
     const onVisible = () => {
       if (document.visibilityState === "visible") check();

@@ -39,15 +39,18 @@ export function getTanstackRuntimePreflight(): TanstackRuntimePreflight {
     expectedVersion,
     versions,
     mismatches,
-    message: mismatches.length === 0
-      ? `TanStack runtime packages are aligned at ${expectedVersion}.`
-      : `TanStack runtime package mismatch: expected every critical runtime package to match @tanstack/react-start ${expectedVersion}.`,
+    message:
+      mismatches.length === 0
+        ? `TanStack runtime packages are aligned at ${expectedVersion}.`
+        : `TanStack runtime package mismatch: expected every critical runtime package to match @tanstack/react-start ${expectedVersion}.`,
   };
 }
 
 export function getTanstackMinorMismatch(): string[] | null {
   const minors = new Set(
-    Object.values(versions).map(minor).filter((m): m is string => !!m),
+    Object.values(versions)
+      .map(minor)
+      .filter((m): m is string => !!m),
   );
   return minors.size > 1 ? Array.from(minors) : null;
 }
@@ -69,7 +72,6 @@ export function checkTanstackVersionsOnce(): void {
         .filter((m): m is string => !!m),
     );
     if (minors.size > 1) {
-      // eslint-disable-next-line no-console
       console.warn(
         "[tanstack-version-check] minor-version mismatch across @tanstack/* packages — " +
           "this commonly breaks server-fn payload parsing (Seroval Error step 3). " +
@@ -79,7 +81,6 @@ export function checkTanstackVersionsOnce(): void {
     }
     const preflight = getTanstackRuntimePreflight();
     if (!preflight.ok) {
-      // eslint-disable-next-line no-console
       console.error("[tanstack-version-check] runtime preflight failed", preflight);
     }
   } catch {

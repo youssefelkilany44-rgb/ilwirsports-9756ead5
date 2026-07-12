@@ -26,17 +26,21 @@ export const Route = createFileRoute("/api/public/og/user/$handle")({
   server: {
     handlers: {
       GET: async ({ params }) =>
-        withOgFallback(async () => {
-          const handle = params.handle.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 32);
-          let displayName = handle;
-          const { data: p } = await supabaseAdmin
-            .from("profiles")
-            .select("display_name, username")
-            .eq("username", handle)
-            .maybeSingle();
-          if (p) displayName = clip(p.display_name ?? p.username ?? handle, 40);
+        withOgFallback(
+          async () => {
+            const handle = params.handle
+              .toLowerCase()
+              .replace(/[^a-z0-9_]/g, "")
+              .slice(0, 32);
+            let displayName = handle;
+            const { data: p } = await supabaseAdmin
+              .from("profiles")
+              .select("display_name, username")
+              .eq("username", handle)
+              .maybeSingle();
+            if (p) displayName = clip(p.display_name ?? p.username ?? handle, 40);
 
-          return `<?xml version="1.0" encoding="UTF-8"?>
+            return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -57,7 +61,9 @@ export const Route = createFileRoute("/api/public/og/user/$handle")({
     <text x="600" y="600" font-size="16" letter-spacing="4" fill="#7fc8a9" font-weight="700">ILWIRSPORTS.APP</text>
   </g>
 </svg>`;
-        }, { cacheControl: "public, max-age=600, s-maxage=1800" }),
+          },
+          { cacheControl: "public, max-age=600, s-maxage=1800" },
+        ),
     },
   },
 });

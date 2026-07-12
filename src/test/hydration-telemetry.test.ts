@@ -28,16 +28,10 @@ describe("hydration-delay telemetry", () => {
     __resetHydrationTelemetryForTests();
     getSession.mockReset();
     events = [];
-    window.addEventListener(
-      "ilwir:server-fn-hydration-delay",
-      listener as EventListener,
-    );
+    window.addEventListener("ilwir:server-fn-hydration-delay", listener as EventListener);
   });
   afterEach(() => {
-    window.removeEventListener(
-      "ilwir:server-fn-hydration-delay",
-      listener as EventListener,
-    );
+    window.removeEventListener("ilwir:server-fn-hydration-delay", listener as EventListener);
   });
 
   it("fires exactly once with attempts + waitedMs across multiple delayed calls", async () => {

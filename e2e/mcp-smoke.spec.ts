@@ -49,9 +49,9 @@ test.describe("Navigation links (mosque / nearby)", () => {
   test("mosque links use OpenStreetMap, not the blocked Google Maps embed", async ({ page }) => {
     await page.goto("/");
     // Collect every visible href on the landing surface.
-    const hrefs = await page.locator("a[href]").evaluateAll((els) =>
-      (els as HTMLAnchorElement[]).map((a) => a.href),
-    );
+    const hrefs = await page
+      .locator("a[href]")
+      .evaluateAll((els) => (els as HTMLAnchorElement[]).map((a) => a.href));
     const googleEmbed = hrefs.filter((h) => h.includes("google.com/maps/embed"));
     expect(
       googleEmbed,

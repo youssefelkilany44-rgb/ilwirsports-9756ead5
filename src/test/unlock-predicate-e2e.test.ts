@@ -57,22 +57,46 @@ type Scenario = { v: string; status: string; pay?: string; expected: boolean; la
 function buildExtendedMatrix(): Scenario[] {
   return [
     // Free
-    { v: "fj",  status: "joined",   expected: true,  label: "free_joined" },
-    { v: "fa",  status: "attended", expected: true,  label: "free_attended" },
-    { v: "fw",  status: "waitlist", expected: false, label: "free_waitlist" },
-    { v: "fl",  status: "left",     expected: false, label: "free_left" },
-    { v: "fk",  status: "kicked",   expected: false, label: "free_kicked" },
+    { v: "fj", status: "joined", expected: true, label: "free_joined" },
+    { v: "fa", status: "attended", expected: true, label: "free_attended" },
+    { v: "fw", status: "waitlist", expected: false, label: "free_waitlist" },
+    { v: "fl", status: "left", expected: false, label: "free_left" },
+    { v: "fk", status: "kicked", expected: false, label: "free_kicked" },
     // Paid – every payment status × confirmed-participant status
-    { v: "pjN", status: "joined",   expected: false, label: "paid_joined_nopay" },
-    { v: "pjP", status: "joined",   pay: "pending",  expected: false, label: "paid_joined_pending" },
-    { v: "pjR", status: "joined",   pay: "rejected", expected: false, label: "paid_joined_rejected" },
-    { v: "pjA", status: "joined",   pay: "approved", expected: true,  label: "paid_joined_approved" },
+    { v: "pjN", status: "joined", expected: false, label: "paid_joined_nopay" },
+    { v: "pjP", status: "joined", pay: "pending", expected: false, label: "paid_joined_pending" },
+    { v: "pjR", status: "joined", pay: "rejected", expected: false, label: "paid_joined_rejected" },
+    { v: "pjA", status: "joined", pay: "approved", expected: true, label: "paid_joined_approved" },
     { v: "paN", status: "attended", expected: false, label: "paid_attended_nopay" },
-    { v: "paP", status: "attended", pay: "pending",  expected: false, label: "paid_attended_pending" },
-    { v: "paR", status: "attended", pay: "rejected", expected: false, label: "paid_attended_rejected" },
-    { v: "paA", status: "attended", pay: "approved", expected: true,  label: "paid_attended_approved" },
+    {
+      v: "paP",
+      status: "attended",
+      pay: "pending",
+      expected: false,
+      label: "paid_attended_pending",
+    },
+    {
+      v: "paR",
+      status: "attended",
+      pay: "rejected",
+      expected: false,
+      label: "paid_attended_rejected",
+    },
+    {
+      v: "paA",
+      status: "attended",
+      pay: "approved",
+      expected: true,
+      label: "paid_attended_approved",
+    },
     // Paid waitlist with approved payment must STILL stay locked (status guard wins)
-    { v: "pwA", status: "waitlist", pay: "approved", expected: false, label: "paid_waitlist_approved" },
+    {
+      v: "pwA",
+      status: "waitlist",
+      pay: "approved",
+      expected: false,
+      label: "paid_waitlist_approved",
+    },
   ];
 }
 
@@ -85,16 +109,11 @@ function seedSql(host: string, participant: string, scenarios: Scenario[]): stri
     )
     .join(",\n    ");
   const parts = scenarios
-    .map(
-      (s) => `(s_${s.v}, pid, '${s.status}'::public.participant_status)`,
-    )
+    .map((s) => `(s_${s.v}, pid, '${s.status}'::public.participant_status)`)
     .join(",\n    ");
   const pays = scenarios
     .filter((s) => s.pay)
-    .map(
-      (s) =>
-        `(s_${s.v}, pid, 'upload', '${s.pay}'::public.payment_review_status)`,
-    )
+    .map((s) => `(s_${s.v}, pid, 'upload', '${s.pay}'::public.payment_review_status)`)
     .join(",\n    ");
   return `
 BEGIN;
@@ -319,10 +338,7 @@ d("[3] scanAttendance unlock vs chat unlock parity", () => {
       if (p.label.endsWith("attended") || p.label.includes("_attended")) {
         expect(p.scan_ok, `attended carve-out: ${p.label}`).toBe(true);
       } else {
-        expect(
-          p.scan_ok,
-          `${p.label} scan_ok=${p.scan_ok} chat_ok=${p.chat_ok}`,
-        ).toBe(p.chat_ok);
+        expect(p.scan_ok, `${p.label} scan_ok=${p.scan_ok} chat_ok=${p.chat_ok}`).toBe(p.chat_ok);
       }
     }
   });
@@ -350,8 +366,10 @@ d("[4] extended matrix — repeated unlock attempts stay consistent", () => {
   const RESAMPLES = 5;
   const raises = scenarios
     .flatMap((s) =>
-      Array.from({ length: RESAMPLES }, (_, k) =>
-        `RAISE NOTICE 'REP=${s.label}|${k}|%|%',
+      Array.from(
+        { length: RESAMPLES },
+        (_, k) =>
+          `RAISE NOTICE 'REP=${s.label}|${k}|%|%',
           public.is_session_unlocked(s_${s.v}, pid),
           public.can_access_session_chat(s_${s.v}, pid);`,
       ),

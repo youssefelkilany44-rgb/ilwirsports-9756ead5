@@ -119,11 +119,7 @@ export type NotifyCategory =
   | "referrals"
   | "general";
 
-const CRITICAL_CATEGORIES = new Set<NotifyCategory>([
-  "messages",
-  "mentions",
-  "sessions",
-]);
+const CRITICAL_CATEGORIES = new Set<NotifyCategory>(["messages", "mentions", "sessions"]);
 
 type NotifyArgs = {
   userIds: string[];
@@ -271,9 +267,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
     prefsByUser = new Map();
   }
 
-  const eligibleIds = uniqueIds.filter((id) =>
-    allowsCategory(prefsByUser.get(id), args.category),
-  );
+  const eligibleIds = uniqueIds.filter((id) => allowsCategory(prefsByUser.get(id), args.category));
   result.skipped = uniqueIds.length - eligibleIds.length;
   if (eligibleIds.length === 0) {
     result.ok = true;
@@ -282,7 +276,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
   }
 
   // -------- Step 2: history rows (idempotent on dedupe_key) --------------
-  let historyByUser = new Map<string, string>();
+  const historyByUser = new Map<string, string>();
   try {
     const rows = eligibleIds.map((uid) => ({
       user_id: uid,
@@ -416,7 +410,6 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
     return result;
   }
 
-
   // -------- Step 4: FCM send (batched, never throws) ---------------------
   const dropTokens: string[] = [];
   const failedHistoryIds: string[] = [];
@@ -471,7 +464,10 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
       await supabaseAdmin
         .from("push_dispatch_attempts")
         .insert(attemptRows as never)
-        .then(() => undefined, () => undefined);
+        .then(
+          () => undefined,
+          () => undefined,
+        );
     }
   }
 
@@ -480,14 +476,20 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
       .from("notification_history")
       .update({ status: "failed" } as never)
       .in("id", failedHistoryIds)
-      .then(() => undefined, () => undefined);
+      .then(
+        () => undefined,
+        () => undefined,
+      );
   }
   if (dropTokens.length > 0) {
     await supabaseAdmin
       .from("fcm_tokens")
       .delete()
       .in("token", dropTokens)
-      .then(() => undefined, () => undefined);
+      .then(
+        () => undefined,
+        () => undefined,
+      );
   }
 
   result.steps.push({

@@ -68,11 +68,7 @@ function SessionSettingsEdit() {
     if (!data) return;
     const existing = (data as any).sport_settings ?? {};
     const sanitized = sanitizeSportSettings(sportName, existing);
-    setValue(
-      Object.keys(sanitized).length
-        ? sanitized
-        : getDefaultSportSettings(sportName),
-    );
+    setValue(Object.keys(sanitized).length ? sanitized : getDefaultSportSettings(sportName));
   }, [data, sportName]);
 
   async function onSave() {
@@ -115,15 +111,10 @@ function SessionSettingsEdit() {
           </div>
         ) : !sportName ? (
           <p className="rounded-2xl border border-border bg-card p-4 text-[12px] text-mist">
-            This session has no sport assigned, so there are no sport-specific
-            settings to edit.
+            This session has no sport assigned, so there are no sport-specific settings to edit.
           </p>
         ) : (
-          <SportSettingsPanel
-            sportName={sportName}
-            value={value}
-            onChange={setValue}
-          />
+          <SportSettingsPanel sportName={sportName} value={value} onChange={setValue} />
         )}
       </main>
 

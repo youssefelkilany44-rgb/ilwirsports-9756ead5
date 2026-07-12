@@ -26,11 +26,18 @@ const REPORT_DIR = "playwright-report";
 const THRESHOLD = Number(process.env.SEVEN_TABS_FLAKY_TIMEOUT_THRESHOLD ?? "2");
 
 let failed = false;
-const fail = (msg) => { console.error(`✗ ${msg}`); failed = true; };
+const fail = (msg) => {
+  console.error(`✗ ${msg}`);
+  failed = true;
+};
 const ok = (msg) => console.log(`✓ ${msg}`);
 
 // 1. Schema validation
-const schemaResult = spawnSync(process.execPath, ["scripts/validate-backend-errors-json.mjs", ERR_FILE], { stdio: "inherit" });
+const schemaResult = spawnSync(
+  process.execPath,
+  ["scripts/validate-backend-errors-json.mjs", ERR_FILE],
+  { stdio: "inherit" },
+);
 if (schemaResult.status !== 0) fail("backend-errors.json failed schema validation");
 else ok("backend-errors.json passed schema validation");
 
@@ -48,11 +55,23 @@ if (existsSync(ERR_FILE)) {
   for (const k of Object.keys(byStep)) {
     byStep[k].timeoutRate = byStep[k].attempts ? byStep[k].timeouts / byStep[k].attempts : 0;
   }
-  const flaky = Object.entries(byStep).filter(([, s]) => s.timeouts >= THRESHOLD).map(([k]) => k);
-  writeFileSync(STATS_FILE, JSON.stringify({
-    threshold: THRESHOLD, byStep, flaky,
-    generatedAt: new Date().toISOString(), runId: null,
-  }, null, 2));
+  const flaky = Object.entries(byStep)
+    .filter(([, s]) => s.timeouts >= THRESHOLD)
+    .map(([k]) => k);
+  writeFileSync(
+    STATS_FILE,
+    JSON.stringify(
+      {
+        threshold: THRESHOLD,
+        byStep,
+        flaky,
+        generatedAt: new Date().toISOString(),
+        runId: null,
+      },
+      null,
+      2,
+    ),
+  );
   ok(`wrote ${STATS_FILE} (${Object.keys(byStep).length} steps, ${flaky.length} flagged flaky)`);
   if (flaky.length) console.warn(`! flaky steps: ${flaky.join(", ")}`);
 }
@@ -71,7 +90,8 @@ function findAny(root, exts) {
   }
   return false;
 }
-if (!findAny("test-results", [".zip", ".webm", ".png"])) fail("no trace/video/screenshot under test-results/");
+if (!findAny("test-results", [".zip", ".webm", ".png"]))
+  fail("no trace/video/screenshot under test-results/");
 else ok("trace/video/screenshot present");
 
 process.exit(failed ? 1 : 0);

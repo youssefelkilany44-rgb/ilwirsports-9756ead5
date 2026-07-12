@@ -44,10 +44,22 @@ export const Route = createFileRoute("/badminton-petaling-jaya")({
           "Open badminton sessions across SS2, Damansara, Kelana Jaya, Bandar Utama and Sunway. Join or host — skill-matched, prayer-aware.",
       }}
       highlights={[
-        { title: "PJ halls on the map", body: "Setia City, KGPA, MBPJ Arena, Pickle Social — filter by neighborhood, time and skill." },
-        { title: "Skill-matched", body: "Casual, intermediate, advanced tags so you don't get smashed (or bored)." },
-        { title: "Host in two taps", body: "Book a court, post the session, collect RSVPs and payments through ILWIR." },
-        { title: "No ego, no flakers", body: "Verified players, reputation scores, and check-ins reduce no-shows." },
+        {
+          title: "PJ halls on the map",
+          body: "Setia City, KGPA, MBPJ Arena, Pickle Social — filter by neighborhood, time and skill.",
+        },
+        {
+          title: "Skill-matched",
+          body: "Casual, intermediate, advanced tags so you don't get smashed (or bored).",
+        },
+        {
+          title: "Host in two taps",
+          body: "Book a court, post the session, collect RSVPs and payments through ILWIR.",
+        },
+        {
+          title: "No ego, no flakers",
+          body: "Verified players, reputation scores, and check-ins reduce no-shows.",
+        },
       ]}
       cities={[
         "SS2",

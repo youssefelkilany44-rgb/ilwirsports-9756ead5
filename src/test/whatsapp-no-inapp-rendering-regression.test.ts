@@ -27,7 +27,10 @@ describe("project-wide WhatsApp embedding regression", () => {
   const FORBIDDEN_RENDER_PATTERNS: Array<{ name: string; re: RegExp }> = [
     { name: "<iframe src=… whatsapp", re: /<iframe[^>]*src\s*=\s*[^>]*whatsapp/i },
     { name: "iframe.src = whatsapp", re: /iframe[^=\n]*\.src\s*=\s*[^;]*whatsapp/i },
-    { name: "router.push/navigate to whatsapp", re: /(?:router\.(?:push|navigate)|navigate)\s*\(\s*[^)]*whatsapp/i },
+    {
+      name: "router.push/navigate to whatsapp",
+      re: /(?:router\.(?:push|navigate)|navigate)\s*\(\s*[^)]*whatsapp/i,
+    },
     { name: "Link to= whatsapp", re: /<Link[^>]*to\s*=\s*[^>]*whatsapp/i },
   ];
 
@@ -39,7 +42,8 @@ describe("project-wide WhatsApp embedding regression", () => {
       const code = src.replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
       if (/api\.whatsapp\.com/.test(code)) offenders.push(`${rel}: references api.whatsapp.com`);
       if (/web\.whatsapp\.com/.test(code)) offenders.push(`${rel}: references web.whatsapp.com`);
-      if (/wa\.me/.test(code)) offenders.push(`${rel}: references wa.me, which can redirect to api.whatsapp.com`);
+      if (/wa\.me/.test(code))
+        offenders.push(`${rel}: references wa.me, which can redirect to api.whatsapp.com`);
     }
     expect(offenders, offenders.join("\n")).toEqual([]);
   });

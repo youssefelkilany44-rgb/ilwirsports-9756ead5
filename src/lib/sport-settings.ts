@@ -72,22 +72,34 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
       "Every session starts with niyyah.",
     ],
     groups: [
-      { id: "pitch", label: "Pitch surface", kind: "single", options: [
-        { v: "grass", l: "Grass" }, { v: "turf", l: "Turf" }, { v: "indoor", l: "Indoor" },
-      ]},
+      {
+        id: "pitch",
+        label: "Pitch surface",
+        kind: "single",
+        options: [
+          { v: "grass", l: "Grass" },
+          { v: "turf", l: "Turf" },
+          { v: "indoor", l: "Indoor" },
+        ],
+      },
       { id: "intensity", label: "Competitive intensity", kind: "single", options: INTENSITY },
-      { id: "extras", label: "Match extras", kind: "multi", options: [
-        { v: "referee", l: "Referee" },
-        { v: "bibs", l: "Bibs provided" },
-        { v: "gk_required", l: "GK required" },
-        { v: "recording", l: "Match recording" },
-        { v: "tactical", l: "Tactical session" },
-        { v: "mvp", l: "MVP enabled" },
-        { v: "team_balance", l: "AI team balance" },
-        { v: "skill_balance", l: "Skill balancing" },
-        { v: "late_join", l: "Late join allowed" },
-        { v: "rain_backup", l: "Rain backup" },
-      ]},
+      {
+        id: "extras",
+        label: "Match extras",
+        kind: "multi",
+        options: [
+          { v: "referee", l: "Referee" },
+          { v: "bibs", l: "Bibs provided" },
+          { v: "gk_required", l: "GK required" },
+          { v: "recording", l: "Match recording" },
+          { v: "tactical", l: "Tactical session" },
+          { v: "mvp", l: "MVP enabled" },
+          { v: "team_balance", l: "AI team balance" },
+          { v: "skill_balance", l: "Skill balancing" },
+          { v: "late_join", l: "Late join allowed" },
+          { v: "rain_backup", l: "Rain backup" },
+        ],
+      },
     ],
   },
 
@@ -99,45 +111,86 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
       "Every touch counts — every du'a too.",
     ],
     groups: [
-      { id: "surface", label: "Court surface", kind: "single", options: [
-        { v: "wood", l: "Wood" }, { v: "rubber", l: "Rubber" }, { v: "turf", l: "Turf" },
-      ]},
-      { id: "tempo", label: "Match tempo", kind: "single", options: [
-        { v: "slow", l: "Slow" }, { v: "medium", l: "Medium" }, { v: "fast", l: "Fast" },
-      ]},
+      {
+        id: "surface",
+        label: "Court surface",
+        kind: "single",
+        options: [
+          { v: "wood", l: "Wood" },
+          { v: "rubber", l: "Rubber" },
+          { v: "turf", l: "Turf" },
+        ],
+      },
+      {
+        id: "tempo",
+        label: "Match tempo",
+        kind: "single",
+        options: [
+          { v: "slow", l: "Slow" },
+          { v: "medium", l: "Medium" },
+          { v: "fast", l: "Fast" },
+        ],
+      },
       { id: "intensity", label: "Competitive intensity", kind: "single", options: INTENSITY },
-      { id: "extras", label: "Match extras", kind: "multi", options: [
-        { v: "fly_keeper", l: "Fly keeper allowed" },
-        { v: "rotation", l: "Team rotation system" },
-        { v: "press", l: "Pressing style" },
-        { v: "official_goals", l: "Official goals" },
-        { v: "recording", l: "Court recording" },
-        { v: "shoes_req", l: "Court shoes required" },
-        { v: "team_balance", l: "AI team balance" },
-        { v: "ladder", l: "Competitive ladder" },
-      ]},
+      {
+        id: "extras",
+        label: "Match extras",
+        kind: "multi",
+        options: [
+          { v: "fly_keeper", l: "Fly keeper allowed" },
+          { v: "rotation", l: "Team rotation system" },
+          { v: "press", l: "Pressing style" },
+          { v: "official_goals", l: "Official goals" },
+          { v: "recording", l: "Court recording" },
+          { v: "shoes_req", l: "Court shoes required" },
+          { v: "team_balance", l: "AI team balance" },
+          { v: "ladder", l: "Competitive ladder" },
+        ],
+      },
     ],
   },
 
   Badminton: {
     aiHint: "Precision over power. Rotation queues keep play smooth.",
-    encouragement: ["Precision over power.", "Consistency builds greatness.", "Footwork is faith in motion."],
+    encouragement: [
+      "Precision over power.",
+      "Consistency builds greatness.",
+      "Footwork is faith in motion.",
+    ],
     groups: [
       { id: "format", label: "Format", kind: "single", options: SINGLES_DOUBLES },
-      { id: "shuttle", label: "Shuttle type", kind: "single", options: [
-        { v: "feather", l: "Feather" }, { v: "nylon", l: "Nylon" },
-      ]},
-      { id: "scoring", label: "Scoring", kind: "single", options: [
-        { v: "21", l: "21-pt rally" }, { v: "15", l: "15-pt" }, { v: "11", l: "11-pt quick" },
-      ]},
+      {
+        id: "shuttle",
+        label: "Shuttle type",
+        kind: "single",
+        options: [
+          { v: "feather", l: "Feather" },
+          { v: "nylon", l: "Nylon" },
+        ],
+      },
+      {
+        id: "scoring",
+        label: "Scoring",
+        kind: "single",
+        options: [
+          { v: "21", l: "21-pt rally" },
+          { v: "15", l: "15-pt" },
+          { v: "11", l: "11-pt quick" },
+        ],
+      },
       { id: "intensity", label: "Intensity", kind: "single", options: INTENSITY },
-      { id: "extras", label: "Setup", kind: "multi", options: [
-        { v: "rotation", l: "Rotation queue" },
-        { v: "skill_balance", l: "Skill balancing" },
-        { v: "coaching", l: "Coaching allowed" },
-        { v: "ladder", l: "Tournament ladder" },
-        { v: "ventilation", l: "Well-ventilated" },
-      ]},
+      {
+        id: "extras",
+        label: "Setup",
+        kind: "multi",
+        options: [
+          { v: "rotation", l: "Rotation queue" },
+          { v: "skill_balance", l: "Skill balancing" },
+          { v: "coaching", l: "Coaching allowed" },
+          { v: "ladder", l: "Tournament ladder" },
+          { v: "ventilation", l: "Well-ventilated" },
+        ],
+      },
     ],
   },
 
@@ -145,25 +198,49 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
     aiHint: "Streetball or league? Half-court doubles your run rate.",
     encouragement: ["Run it back.", "Defense is humility.", "Buckets with barakah."],
     groups: [
-      { id: "court", label: "Court", kind: "single", options: [
-        { v: "full", l: "Full court" }, { v: "half", l: "Half court" },
-      ]},
-      { id: "format", label: "Format", kind: "single", options: [
-        { v: "3v3", l: "3v3" }, { v: "4v4", l: "4v4" }, { v: "5v5", l: "5v5" },
-      ]},
+      {
+        id: "court",
+        label: "Court",
+        kind: "single",
+        options: [
+          { v: "full", l: "Full court" },
+          { v: "half", l: "Half court" },
+        ],
+      },
+      {
+        id: "format",
+        label: "Format",
+        kind: "single",
+        options: [
+          { v: "3v3", l: "3v3" },
+          { v: "4v4", l: "4v4" },
+          { v: "5v5", l: "5v5" },
+        ],
+      },
       { id: "venue", label: "Venue type", kind: "single", options: INDOOR_OUTDOOR },
-      { id: "style", label: "Style", kind: "single", options: [
-        { v: "streetball", l: "Streetball" }, { v: "league", l: "League" },
-      ]},
+      {
+        id: "style",
+        label: "Style",
+        kind: "single",
+        options: [
+          { v: "streetball", l: "Streetball" },
+          { v: "league", l: "League" },
+        ],
+      },
       { id: "intensity", label: "Intensity", kind: "single", options: INTENSITY },
-      { id: "extras", label: "Match extras", kind: "multi", options: [
-        { v: "shot_clock", l: "Shot clock" },
-        { v: "referee", l: "Referee" },
-        { v: "team_balance", l: "Team balancing" },
-        { v: "stats", l: "Stat tracking" },
-        { v: "dunk_friendly", l: "Dunk-friendly rim" },
-        { v: "win_streak", l: "Win-streak XP" },
-      ]},
+      {
+        id: "extras",
+        label: "Match extras",
+        kind: "multi",
+        options: [
+          { v: "shot_clock", l: "Shot clock" },
+          { v: "referee", l: "Referee" },
+          { v: "team_balance", l: "Team balancing" },
+          { v: "stats", l: "Stat tracking" },
+          { v: "dunk_friendly", l: "Dunk-friendly rim" },
+          { v: "win_streak", l: "Win-streak XP" },
+        ],
+      },
     ],
   },
 
@@ -171,23 +248,55 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
     aiHint: "Pick your format — T10 burns 90 mins, T20 fills an evening.",
     encouragement: ["Patience at the crease.", "Respect every over.", "Discipline wins matches."],
     groups: [
-      { id: "format", label: "Format", kind: "single", options: [
-        { v: "t10", l: "T10" }, { v: "t20", l: "T20" }, { v: "friendly", l: "Friendly" },
-      ]},
-      { id: "venue", label: "Setting", kind: "single", options: [
-        { v: "nets", l: "Indoor nets" }, { v: "field", l: "Outdoor field" },
-      ]},
-      { id: "ball", label: "Ball", kind: "single", options: [
-        { v: "leather", l: "Leather" }, { v: "tape", l: "Tape ball" }, { v: "tennis", l: "Tennis ball" },
-      ]},
-      { id: "pitch", label: "Pitch", kind: "single", options: [
-        { v: "matting", l: "Matting" }, { v: "turf", l: "Turf" }, { v: "concrete", l: "Concrete" },
-      ]},
-      { id: "extras", label: "Match extras", kind: "multi", options: [
-        { v: "umpire", l: "Umpire" },
-        { v: "rotation", l: "Bowling rotation" },
-        { v: "order", l: "Batting order setup" },
-      ]},
+      {
+        id: "format",
+        label: "Format",
+        kind: "single",
+        options: [
+          { v: "t10", l: "T10" },
+          { v: "t20", l: "T20" },
+          { v: "friendly", l: "Friendly" },
+        ],
+      },
+      {
+        id: "venue",
+        label: "Setting",
+        kind: "single",
+        options: [
+          { v: "nets", l: "Indoor nets" },
+          { v: "field", l: "Outdoor field" },
+        ],
+      },
+      {
+        id: "ball",
+        label: "Ball",
+        kind: "single",
+        options: [
+          { v: "leather", l: "Leather" },
+          { v: "tape", l: "Tape ball" },
+          { v: "tennis", l: "Tennis ball" },
+        ],
+      },
+      {
+        id: "pitch",
+        label: "Pitch",
+        kind: "single",
+        options: [
+          { v: "matting", l: "Matting" },
+          { v: "turf", l: "Turf" },
+          { v: "concrete", l: "Concrete" },
+        ],
+      },
+      {
+        id: "extras",
+        label: "Match extras",
+        kind: "multi",
+        options: [
+          { v: "umpire", l: "Umpire" },
+          { v: "rotation", l: "Bowling rotation" },
+          { v: "order", l: "Batting order setup" },
+        ],
+      },
       { id: "intensity", label: "Intensity", kind: "single", options: INTENSITY },
     ],
   },
@@ -196,24 +305,57 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
     aiHint: "Hydrate, regroup, and ride with niyyah.",
     encouragement: ["Spin with intention.", "Climb together.", "No rider left behind."],
     groups: [
-      { id: "type", label: "Ride type", kind: "single", options: [
-        { v: "casual", l: "Casual" }, { v: "training", l: "Training" }, { v: "long", l: "Long ride" },
-      ]},
-      { id: "terrain", label: "Terrain", kind: "single", options: [
-        { v: "road", l: "Road" }, { v: "trail", l: "Trail" }, { v: "mixed", l: "Mixed" },
-      ]},
-      { id: "pace", label: "Pace group", kind: "single", options: [
-        { v: "easy", l: "Easy" }, { v: "moderate", l: "Moderate" }, { v: "fast", l: "Fast" },
-      ]},
-      { id: "time", label: "Time of day", kind: "single", options: [
-        { v: "sunrise", l: "Sunrise" }, { v: "day", l: "Daytime" }, { v: "night", l: "Night" },
-      ]},
-      { id: "extras", label: "Safety & extras", kind: "multi", options: [
-        { v: "helmet_req", l: "Helmet required" },
-        { v: "water_stops", l: "Water stops" },
-        { v: "ai_route", l: "AI route suggestion" },
-        { v: "lights_req", l: "Lights required" },
-      ]},
+      {
+        id: "type",
+        label: "Ride type",
+        kind: "single",
+        options: [
+          { v: "casual", l: "Casual" },
+          { v: "training", l: "Training" },
+          { v: "long", l: "Long ride" },
+        ],
+      },
+      {
+        id: "terrain",
+        label: "Terrain",
+        kind: "single",
+        options: [
+          { v: "road", l: "Road" },
+          { v: "trail", l: "Trail" },
+          { v: "mixed", l: "Mixed" },
+        ],
+      },
+      {
+        id: "pace",
+        label: "Pace group",
+        kind: "single",
+        options: [
+          { v: "easy", l: "Easy" },
+          { v: "moderate", l: "Moderate" },
+          { v: "fast", l: "Fast" },
+        ],
+      },
+      {
+        id: "time",
+        label: "Time of day",
+        kind: "single",
+        options: [
+          { v: "sunrise", l: "Sunrise" },
+          { v: "day", l: "Daytime" },
+          { v: "night", l: "Night" },
+        ],
+      },
+      {
+        id: "extras",
+        label: "Safety & extras",
+        kind: "multi",
+        options: [
+          { v: "helmet_req", l: "Helmet required" },
+          { v: "water_stops", l: "Water stops" },
+          { v: "ai_route", l: "AI route suggestion" },
+          { v: "lights_req", l: "Lights required" },
+        ],
+      },
     ],
   },
 
@@ -221,24 +363,58 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
     aiHint: "Pick a pace your slowest brother can sustain.",
     encouragement: ["Trail with patience.", "Nature is a sign.", "Walk slow, finish strong."],
     groups: [
-      { id: "difficulty", label: "Difficulty", kind: "single", options: [
-        { v: "easy", l: "Easy" }, { v: "moderate", l: "Moderate" }, { v: "hard", l: "Hard" },
-      ]},
-      { id: "trail", label: "Trail type", kind: "single", options: [
-        { v: "loop", l: "Loop" }, { v: "out_back", l: "Out & back" }, { v: "summit", l: "Summit" }, { v: "waterfall", l: "Waterfall" },
-      ]},
-      { id: "time", label: "Time of day", kind: "single", options: [
-        { v: "sunrise", l: "Sunrise" }, { v: "day", l: "Daytime" }, { v: "sunset", l: "Sunset" },
-      ]},
-      { id: "pace", label: "Group pace", kind: "single", options: [
-        { v: "easy", l: "Easy" }, { v: "moderate", l: "Moderate" }, { v: "brisk", l: "Brisk" },
-      ]},
-      { id: "extras", label: "Safety", kind: "multi", options: [
-        { v: "family", l: "Family friendly" },
-        { v: "guided", l: "Guided hike" },
-        { v: "checkins", l: "Safety check-ins" },
-        { v: "emergency", l: "Emergency contact on" },
-      ]},
+      {
+        id: "difficulty",
+        label: "Difficulty",
+        kind: "single",
+        options: [
+          { v: "easy", l: "Easy" },
+          { v: "moderate", l: "Moderate" },
+          { v: "hard", l: "Hard" },
+        ],
+      },
+      {
+        id: "trail",
+        label: "Trail type",
+        kind: "single",
+        options: [
+          { v: "loop", l: "Loop" },
+          { v: "out_back", l: "Out & back" },
+          { v: "summit", l: "Summit" },
+          { v: "waterfall", l: "Waterfall" },
+        ],
+      },
+      {
+        id: "time",
+        label: "Time of day",
+        kind: "single",
+        options: [
+          { v: "sunrise", l: "Sunrise" },
+          { v: "day", l: "Daytime" },
+          { v: "sunset", l: "Sunset" },
+        ],
+      },
+      {
+        id: "pace",
+        label: "Group pace",
+        kind: "single",
+        options: [
+          { v: "easy", l: "Easy" },
+          { v: "moderate", l: "Moderate" },
+          { v: "brisk", l: "Brisk" },
+        ],
+      },
+      {
+        id: "extras",
+        label: "Safety",
+        kind: "multi",
+        options: [
+          { v: "family", l: "Family friendly" },
+          { v: "guided", l: "Guided hike" },
+          { v: "checkins", l: "Safety check-ins" },
+          { v: "emergency", l: "Emergency contact on" },
+        ],
+      },
     ],
   },
 
@@ -246,19 +422,37 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
     aiHint: "Centre pass-ready — rotations and balanced bibs.",
     encouragement: ["Pass with adab.", "Defend with grace.", "Lift each other."],
     groups: [
-      { id: "style", label: "Style", kind: "single", options: [
-        { v: "casual", l: "Casual" }, { v: "league", l: "League" },
-      ]},
+      {
+        id: "style",
+        label: "Style",
+        kind: "single",
+        options: [
+          { v: "casual", l: "Casual" },
+          { v: "league", l: "League" },
+        ],
+      },
       { id: "venue", label: "Venue", kind: "single", options: INDOOR_OUTDOOR },
-      { id: "duration", label: "Match length", kind: "single", options: [
-        { v: "short", l: "30 min" }, { v: "standard", l: "45 min" }, { v: "long", l: "60 min" },
-      ]},
+      {
+        id: "duration",
+        label: "Match length",
+        kind: "single",
+        options: [
+          { v: "short", l: "30 min" },
+          { v: "standard", l: "45 min" },
+          { v: "long", l: "60 min" },
+        ],
+      },
       { id: "intensity", label: "Intensity", kind: "single", options: INTENSITY },
-      { id: "extras", label: "Setup", kind: "multi", options: [
-        { v: "team_balance", l: "Team balancing" },
-        { v: "rotation", l: "Rotation system" },
-        { v: "coach", l: "Coach available" },
-      ]},
+      {
+        id: "extras",
+        label: "Setup",
+        kind: "multi",
+        options: [
+          { v: "team_balance", l: "Team balancing" },
+          { v: "rotation", l: "Rotation system" },
+          { v: "coach", l: "Coach available" },
+        ],
+      },
     ],
   },
 
@@ -266,22 +460,47 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
     aiHint: "Glass courts reward patience and net pressure.",
     encouragement: ["Patience wins points.", "Move as a pair.", "Glass court, sharp focus."],
     groups: [
-      { id: "format", label: "Format", kind: "single", options: [
-        { v: "doubles", l: "Doubles" }, { v: "casual", l: "Casual mix" },
-      ]},
+      {
+        id: "format",
+        label: "Format",
+        kind: "single",
+        options: [
+          { v: "doubles", l: "Doubles" },
+          { v: "casual", l: "Casual mix" },
+        ],
+      },
       { id: "venue", label: "Venue", kind: "single", options: INDOOR_OUTDOOR },
-      { id: "court", label: "Glass court", kind: "single", options: [
-        { v: "panoramic", l: "Panoramic" }, { v: "standard", l: "Standard" }, { v: "single", l: "Single" },
-      ]},
-      { id: "match", label: "Match format", kind: "single", options: [
-        { v: "best_of_3", l: "Best of 3" }, { v: "americano", l: "Americano" }, { v: "mexicano", l: "Mexicano" },
-      ]},
+      {
+        id: "court",
+        label: "Glass court",
+        kind: "single",
+        options: [
+          { v: "panoramic", l: "Panoramic" },
+          { v: "standard", l: "Standard" },
+          { v: "single", l: "Single" },
+        ],
+      },
+      {
+        id: "match",
+        label: "Match format",
+        kind: "single",
+        options: [
+          { v: "best_of_3", l: "Best of 3" },
+          { v: "americano", l: "Americano" },
+          { v: "mexicano", l: "Mexicano" },
+        ],
+      },
       { id: "intensity", label: "Intensity", kind: "single", options: INTENSITY },
-      { id: "extras", label: "Setup", kind: "multi", options: [
-        { v: "rotation", l: "Rotation queue" },
-        { v: "court_share", l: "Court sharing" },
-        { v: "coaching", l: "Coaching mode" },
-      ]},
+      {
+        id: "extras",
+        label: "Setup",
+        kind: "multi",
+        options: [
+          { v: "rotation", l: "Rotation queue" },
+          { v: "court_share", l: "Court sharing" },
+          { v: "coaching", l: "Coaching mode" },
+        ],
+      },
     ],
   },
 
@@ -291,42 +510,95 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
     groups: [
       { id: "format", label: "Format", kind: "single", options: SINGLES_DOUBLES },
       { id: "venue", label: "Venue", kind: "single", options: INDOOR_OUTDOOR },
-      { id: "paddle", label: "Paddle level", kind: "single", options: [
-        { v: "beginner", l: "Beginner" }, { v: "intermediate", l: "Intermediate" }, { v: "advanced", l: "Advanced" },
-      ]},
-      { id: "play", label: "Play style", kind: "single", options: [
-        { v: "casual", l: "Casual" }, { v: "ranked", l: "Ranked" },
-      ]},
-      { id: "extras", label: "Setup", kind: "multi", options: [
-        { v: "open_queue", l: "Open play queue" },
-        { v: "rotation", l: "Match rotation" },
-        { v: "beginner_friendly", l: "Beginner friendly" },
-      ]},
+      {
+        id: "paddle",
+        label: "Paddle level",
+        kind: "single",
+        options: [
+          { v: "beginner", l: "Beginner" },
+          { v: "intermediate", l: "Intermediate" },
+          { v: "advanced", l: "Advanced" },
+        ],
+      },
+      {
+        id: "play",
+        label: "Play style",
+        kind: "single",
+        options: [
+          { v: "casual", l: "Casual" },
+          { v: "ranked", l: "Ranked" },
+        ],
+      },
+      {
+        id: "extras",
+        label: "Setup",
+        kind: "multi",
+        options: [
+          { v: "open_queue", l: "Open play queue" },
+          { v: "rotation", l: "Match rotation" },
+          { v: "beginner_friendly", l: "Beginner friendly" },
+        ],
+      },
     ],
   },
 
   Rugby: {
     aiHint: "Touch keeps it sharp; contact builds the warriors.",
-    encouragement: ["Forward together.", "Discipline before contact.", "Brotherhood under pressure."],
+    encouragement: [
+      "Forward together.",
+      "Discipline before contact.",
+      "Brotherhood under pressure.",
+    ],
     groups: [
-      { id: "style", label: "Style", kind: "single", options: [
-        { v: "touch", l: "Touch rugby" }, { v: "contact", l: "Contact" },
-      ]},
-      { id: "size", label: "Team size", kind: "single", options: [
-        { v: "7s", l: "7s" }, { v: "10s", l: "10s" }, { v: "15s", l: "15s" },
-      ]},
-      { id: "session", label: "Session type", kind: "single", options: [
-        { v: "training", l: "Training" }, { v: "matchday", l: "Matchday" },
-      ]},
-      { id: "pitch", label: "Pitch condition", kind: "single", options: [
-        { v: "dry", l: "Dry" }, { v: "wet", l: "Wet" }, { v: "muddy", l: "Muddy" },
-      ]},
+      {
+        id: "style",
+        label: "Style",
+        kind: "single",
+        options: [
+          { v: "touch", l: "Touch rugby" },
+          { v: "contact", l: "Contact" },
+        ],
+      },
+      {
+        id: "size",
+        label: "Team size",
+        kind: "single",
+        options: [
+          { v: "7s", l: "7s" },
+          { v: "10s", l: "10s" },
+          { v: "15s", l: "15s" },
+        ],
+      },
+      {
+        id: "session",
+        label: "Session type",
+        kind: "single",
+        options: [
+          { v: "training", l: "Training" },
+          { v: "matchday", l: "Matchday" },
+        ],
+      },
+      {
+        id: "pitch",
+        label: "Pitch condition",
+        kind: "single",
+        options: [
+          { v: "dry", l: "Dry" },
+          { v: "wet", l: "Wet" },
+          { v: "muddy", l: "Muddy" },
+        ],
+      },
       { id: "intensity", label: "Intensity", kind: "single", options: INTENSITY },
-      { id: "extras", label: "Setup", kind: "multi", options: [
-        { v: "tactical", l: "Tactical drills" },
-        { v: "scrum", l: "Scrum practice" },
-        { v: "coach", l: "Coach mode" },
-      ]},
+      {
+        id: "extras",
+        label: "Setup",
+        kind: "multi",
+        options: [
+          { v: "tactical", l: "Tactical drills" },
+          { v: "scrum", l: "Scrum practice" },
+          { v: "coach", l: "Coach mode" },
+        ],
+      },
     ],
   },
 
@@ -334,23 +606,58 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
     aiHint: "Pick a pace you can finish strong on.",
     encouragement: ["One step at a time.", "Run with niyyah.", "Pace is patience."],
     groups: [
-      { id: "type", label: "Run type", kind: "single", options: [
-        { v: "casual", l: "Casual" }, { v: "tempo", l: "Tempo" }, { v: "long", l: "Long run" }, { v: "marathon_prep", l: "Marathon prep" },
-      ]},
-      { id: "terrain", label: "Terrain", kind: "single", options: [
-        { v: "road", l: "Road" }, { v: "trail", l: "Trail" }, { v: "track", l: "Track" },
-      ]},
-      { id: "distance", label: "Distance target", kind: "single", options: [
-        { v: "5k", l: "5K" }, { v: "10k", l: "10K" }, { v: "half", l: "Half" }, { v: "open", l: "Open" },
-      ]},
-      { id: "time", label: "Time of day", kind: "single", options: [
-        { v: "sunrise", l: "Sunrise" }, { v: "day", l: "Day" }, { v: "night", l: "Night" },
-      ]},
-      { id: "extras", label: "Extras", kind: "multi", options: [
-        { v: "warmup", l: "Warmup mode" },
-        { v: "recovery", l: "Recovery pace" },
-        { v: "ai_pacing", l: "AI pacing" },
-      ]},
+      {
+        id: "type",
+        label: "Run type",
+        kind: "single",
+        options: [
+          { v: "casual", l: "Casual" },
+          { v: "tempo", l: "Tempo" },
+          { v: "long", l: "Long run" },
+          { v: "marathon_prep", l: "Marathon prep" },
+        ],
+      },
+      {
+        id: "terrain",
+        label: "Terrain",
+        kind: "single",
+        options: [
+          { v: "road", l: "Road" },
+          { v: "trail", l: "Trail" },
+          { v: "track", l: "Track" },
+        ],
+      },
+      {
+        id: "distance",
+        label: "Distance target",
+        kind: "single",
+        options: [
+          { v: "5k", l: "5K" },
+          { v: "10k", l: "10K" },
+          { v: "half", l: "Half" },
+          { v: "open", l: "Open" },
+        ],
+      },
+      {
+        id: "time",
+        label: "Time of day",
+        kind: "single",
+        options: [
+          { v: "sunrise", l: "Sunrise" },
+          { v: "day", l: "Day" },
+          { v: "night", l: "Night" },
+        ],
+      },
+      {
+        id: "extras",
+        label: "Extras",
+        kind: "multi",
+        options: [
+          { v: "warmup", l: "Warmup mode" },
+          { v: "recovery", l: "Recovery pace" },
+          { v: "ai_pacing", l: "AI pacing" },
+        ],
+      },
     ],
   },
 
@@ -360,14 +667,25 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
     groups: [
       { id: "venue", label: "Court", kind: "single", options: INDOOR_OUTDOOR },
       { id: "intensity", label: "Intensity", kind: "single", options: INTENSITY },
-      { id: "net", label: "Net height", kind: "single", options: [
-        { v: "regulation", l: "Regulation" }, { v: "lowered", l: "Lowered" },
-      ]},
-      { id: "extras", label: "Setup", kind: "multi", options: [
-        { v: "rotation", l: "Team rotation" },
-        { v: "tournament", l: "Tournament style" },
-        { v: "skill_balance", l: "Skill balancing" },
-      ]},
+      {
+        id: "net",
+        label: "Net height",
+        kind: "single",
+        options: [
+          { v: "regulation", l: "Regulation" },
+          { v: "lowered", l: "Lowered" },
+        ],
+      },
+      {
+        id: "extras",
+        label: "Setup",
+        kind: "multi",
+        options: [
+          { v: "rotation", l: "Team rotation" },
+          { v: "tournament", l: "Tournament style" },
+          { v: "skill_balance", l: "Skill balancing" },
+        ],
+      },
     ],
   },
 
@@ -376,19 +694,43 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
     encouragement: ["Read the spin.", "Stay light.", "Patience between points."],
     groups: [
       { id: "format", label: "Format", kind: "single", options: SINGLES_DOUBLES },
-      { id: "spin", label: "Spin intensity", kind: "single", options: [
-        { v: "light", l: "Light" }, { v: "medium", l: "Medium" }, { v: "heavy", l: "Heavy" },
-      ]},
-      { id: "scoring", label: "Score format", kind: "single", options: [
-        { v: "best_of_5", l: "Best of 5" }, { v: "best_of_7", l: "Best of 7" }, { v: "single", l: "Single game" },
-      ]},
-      { id: "paddle", label: "Paddle level", kind: "single", options: [
-        { v: "beginner", l: "Beginner" }, { v: "intermediate", l: "Intermediate" }, { v: "advanced", l: "Advanced" },
-      ]},
+      {
+        id: "spin",
+        label: "Spin intensity",
+        kind: "single",
+        options: [
+          { v: "light", l: "Light" },
+          { v: "medium", l: "Medium" },
+          { v: "heavy", l: "Heavy" },
+        ],
+      },
+      {
+        id: "scoring",
+        label: "Score format",
+        kind: "single",
+        options: [
+          { v: "best_of_5", l: "Best of 5" },
+          { v: "best_of_7", l: "Best of 7" },
+          { v: "single", l: "Single game" },
+        ],
+      },
+      {
+        id: "paddle",
+        label: "Paddle level",
+        kind: "single",
+        options: [
+          { v: "beginner", l: "Beginner" },
+          { v: "intermediate", l: "Intermediate" },
+          { v: "advanced", l: "Advanced" },
+        ],
+      },
       { id: "intensity", label: "Intensity", kind: "single", options: INTENSITY },
-      { id: "extras", label: "Setup", kind: "multi", options: [
-        { v: "rotation", l: "Rotation queue" },
-      ]},
+      {
+        id: "extras",
+        label: "Setup",
+        kind: "multi",
+        options: [{ v: "rotation", l: "Rotation queue" }],
+      },
     ],
   },
 
@@ -397,19 +739,38 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
     encouragement: ["First serve, first niyyah.", "Stay long in rallies.", "Footwork is fitness."],
     groups: [
       { id: "format", label: "Format", kind: "single", options: SINGLES_DOUBLES },
-      { id: "surface", label: "Surface", kind: "single", options: [
-        { v: "hard", l: "Hard" }, { v: "clay", l: "Clay" }, { v: "grass", l: "Grass" },
-      ]},
+      {
+        id: "surface",
+        label: "Surface",
+        kind: "single",
+        options: [
+          { v: "hard", l: "Hard" },
+          { v: "clay", l: "Clay" },
+          { v: "grass", l: "Grass" },
+        ],
+      },
       { id: "venue", label: "Venue", kind: "single", options: INDOOR_OUTDOOR },
-      { id: "match", label: "Match", kind: "single", options: [
-        { v: "one_set", l: "1 set" }, { v: "best_of_3", l: "Best of 3" }, { v: "pro_set", l: "Pro set" },
-      ]},
+      {
+        id: "match",
+        label: "Match",
+        kind: "single",
+        options: [
+          { v: "one_set", l: "1 set" },
+          { v: "best_of_3", l: "Best of 3" },
+          { v: "pro_set", l: "Pro set" },
+        ],
+      },
       { id: "intensity", label: "Intensity", kind: "single", options: INTENSITY },
-      { id: "extras", label: "Setup", kind: "multi", options: [
-        { v: "tiebreak", l: "Tie-break mode" },
-        { v: "coaching", l: "Coaching mode" },
-        { v: "ladder", l: "Competitive ladder" },
-      ]},
+      {
+        id: "extras",
+        label: "Setup",
+        kind: "multi",
+        options: [
+          { v: "tiebreak", l: "Tie-break mode" },
+          { v: "coaching", l: "Coaching mode" },
+          { v: "ladder", l: "Competitive ladder" },
+        ],
+      },
     ],
   },
 
@@ -417,37 +778,79 @@ export const SPORT_SETTINGS: Record<string, SportSettingsSchema> = {
     aiHint: "Beach or indoor sets the whole vibe.",
     encouragement: ["Set with care.", "Spike with respect.", "Cover for your brother."],
     groups: [
-      { id: "venue", label: "Venue", kind: "single", options: [
-        { v: "indoor", l: "Indoor" }, { v: "beach", l: "Beach" },
-      ]},
-      { id: "format", label: "Match format", kind: "single", options: [
-        { v: "best_of_3", l: "Best of 3" }, { v: "best_of_5", l: "Best of 5" }, { v: "single", l: "Single set" },
-      ]},
+      {
+        id: "venue",
+        label: "Venue",
+        kind: "single",
+        options: [
+          { v: "indoor", l: "Indoor" },
+          { v: "beach", l: "Beach" },
+        ],
+      },
+      {
+        id: "format",
+        label: "Match format",
+        kind: "single",
+        options: [
+          { v: "best_of_3", l: "Best of 3" },
+          { v: "best_of_5", l: "Best of 5" },
+          { v: "single", l: "Single set" },
+        ],
+      },
       { id: "intensity", label: "Intensity", kind: "single", options: INTENSITY },
-      { id: "spike", label: "Spike intensity", kind: "single", options: [
-        { v: "controlled", l: "Controlled" }, { v: "competitive", l: "Competitive" }, { v: "powerful", l: "Powerful" },
-      ]},
-      { id: "extras", label: "Setup", kind: "multi", options: [
-        { v: "rotation", l: "Rotation enabled" },
-        { v: "team_balance", l: "Team balancing" },
-        { v: "referee", l: "Referee" },
-      ]},
+      {
+        id: "spike",
+        label: "Spike intensity",
+        kind: "single",
+        options: [
+          { v: "controlled", l: "Controlled" },
+          { v: "competitive", l: "Competitive" },
+          { v: "powerful", l: "Powerful" },
+        ],
+      },
+      {
+        id: "extras",
+        label: "Setup",
+        kind: "multi",
+        options: [
+          { v: "rotation", l: "Rotation enabled" },
+          { v: "team_balance", l: "Team balancing" },
+          { v: "referee", l: "Referee" },
+        ],
+      },
     ],
   },
 
   "Gym/Fitness": {
     aiHint: "Pick a focus — HIIT, lifting, mobility.",
-    encouragement: ["Strength with humility.", "Every rep is dhikr.", "Show up. That's half the work."],
+    encouragement: [
+      "Strength with humility.",
+      "Every rep is dhikr.",
+      "Show up. That's half the work.",
+    ],
     groups: [
-      { id: "focus", label: "Focus", kind: "single", options: [
-        { v: "hiit", l: "HIIT" }, { v: "lifting", l: "Lifting" }, { v: "mobility", l: "Mobility" }, { v: "circuit", l: "Circuit" },
-      ]},
+      {
+        id: "focus",
+        label: "Focus",
+        kind: "single",
+        options: [
+          { v: "hiit", l: "HIIT" },
+          { v: "lifting", l: "Lifting" },
+          { v: "mobility", l: "Mobility" },
+          { v: "circuit", l: "Circuit" },
+        ],
+      },
       { id: "intensity", label: "Intensity", kind: "single", options: INTENSITY },
-      { id: "extras", label: "Setup", kind: "multi", options: [
-        { v: "coach", l: "Coach led" },
-        { v: "warmup", l: "Warmup included" },
-        { v: "cooldown", l: "Cooldown included" },
-      ]},
+      {
+        id: "extras",
+        label: "Setup",
+        kind: "multi",
+        options: [
+          { v: "coach", l: "Coach led" },
+          { v: "warmup", l: "Warmup included" },
+          { v: "cooldown", l: "Cooldown included" },
+        ],
+      },
     ],
   },
 };
@@ -470,9 +873,7 @@ export function getSportSchema(sportName?: string | null): SportSettingsSchema |
  * - toggle: false.
  * Stable & pure so client + server agree.
  */
-export function getDefaultSportSettings(
-  sportName?: string | null,
-): SportSettingsValue {
+export function getDefaultSportSettings(sportName?: string | null): SportSettingsValue {
   const schema = getSportSchema(sportName);
   if (!schema) return {};
   const out: SportSettingsValue = {};
@@ -516,9 +917,7 @@ export function sanitizeSportSettings(
       if (!Array.isArray(raw)) continue;
       const valid = new Set(group.options?.map((o) => o.v) ?? []);
       const cleaned = Array.from(
-        new Set(
-          raw.filter((v): v is string => typeof v === "string" && valid.has(v)),
-        ),
+        new Set(raw.filter((v): v is string => typeof v === "string" && valid.has(v))),
       ).slice(0, 16);
       if (cleaned.length) out[group.id] = cleaned;
     }
@@ -548,10 +947,7 @@ export function validateSportSettings(
   if (!sportName) return errors;
   const schema = getSportSchema(sportName);
   if (!schema) return errors;
-  const src =
-    input && typeof input === "object"
-      ? (input as Record<string, unknown>)
-      : {};
+  const src = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
 
   // Generic schema validation
   for (const group of schema.groups) {
@@ -568,9 +964,7 @@ export function validateSportSettings(
         errors[group.id] = `${group.label}: expected a list`;
       } else {
         const valid = new Set(group.options?.map((o) => o.v) ?? []);
-        const bad = raw.filter(
-          (v) => typeof v !== "string" || !valid.has(v as string),
-        );
+        const bad = raw.filter((v) => typeof v !== "string" || !valid.has(v as string));
         if (bad.length) errors[group.id] = `${group.label}: invalid option(s)`;
         if (raw.length > 16) errors[group.id] = `${group.label}: too many selected (max 16)`;
       }
@@ -581,7 +975,9 @@ export function validateSportSettings(
 
   // Sport-specific cross-field rules
   const arr = (k: string) =>
-    Array.isArray(src[k]) ? (src[k] as unknown[]).filter((v) => typeof v === "string") as string[] : [];
+    Array.isArray(src[k])
+      ? ((src[k] as unknown[]).filter((v) => typeof v === "string") as string[])
+      : [];
   const str = (k: string) => (typeof src[k] === "string" ? (src[k] as string) : null);
 
   if (sportName === "Football") {

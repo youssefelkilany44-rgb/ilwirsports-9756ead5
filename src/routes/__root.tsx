@@ -62,8 +62,6 @@ import { VerificationCelebrationHost } from "@/components/identity/VerificationC
 import { StaffLensBanner } from "@/components/staff/StaffLensBanner";
 import { AdSenseLoader } from "@/components/ads/AdSenseLoader";
 
-
-
 function RealtimeNotifications() {
   useRealtimeNotifications();
   useKeyboardInset();
@@ -108,16 +106,24 @@ function extractErrorDetails(error: unknown): { headline: string; detail: string
 
   if (Number.isFinite(status)) {
     const reason =
-      status === 401 ? "You're signed out. Please sign in again."
-      : status === 403 ? "You don't have permission to view this."
-      : status === 404 ? "We couldn't find what you were looking for."
-      : status === 429 ? "Too many requests — please slow down and retry."
-      : status >= 500 ? "Our server hit an error. Please try again in a moment."
-      : "Request failed.";
+      status === 401
+        ? "You're signed out. Please sign in again."
+        : status === 403
+          ? "You don't have permission to view this."
+          : status === 404
+            ? "We couldn't find what you were looking for."
+            : status === 429
+              ? "Too many requests — please slow down and retry."
+              : status >= 500
+                ? "Our server hit an error. Please try again in a moment."
+                : "Request failed.";
     return { headline: `Request failed (HTTP ${status})`, detail: reason };
   }
   if (isResponseShaped) {
-    return { headline: "Server returned an error", detail: "The server couldn't complete this request. Please try again." };
+    return {
+      headline: "Server returned an error",
+      detail: "The server couldn't complete this request. Please try again.",
+    };
   }
   return { headline: "This page didn't load", detail: raw ? raw.slice(0, 240) : null };
 }
@@ -134,14 +140,19 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
   const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
   const { headline, detail } = isOffline
-    ? { headline: "No connection", detail: "You appear to be offline. Check your connection and try again." }
+    ? {
+        headline: "No connection",
+        detail: "You appear to be offline. Check your connection and try again.",
+      }
     : extractErrorDetails(error);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full border border-border bg-card text-mist">
-          <span aria-hidden className="text-lg">!</span>
+          <span aria-hidden className="text-lg">
+            !
+          </span>
         </div>
         <h1 className="text-xl font-semibold tracking-tight text-foreground">{headline}</h1>
         {detail && <p className="mt-2 text-sm text-muted-foreground">{detail}</p>}
@@ -167,12 +178,14 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   );
 }
 
-
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" },
+      {
+        name: "viewport",
+        content: "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover",
+      },
       { name: "theme-color", content: "#0A0A0A" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "ILWIR SPORTS" },
@@ -183,10 +196,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "google-adsense-account", content: "ca-pub-8601180242474373" },
       { name: "p:domain_verify", content: "7a80bedd3fdc919eb63dad3913c37498" },
       { title: "ILWIR Sports — No Ego. Just ILWIR." },
-      { name: "description", content: "ILWIR Sports — Malaysia's premium sports community. Find futsal, badminton, padel, pickleball & more in KL, PJ, Penang & JB. Free to join, prayer-aware." },
+      {
+        name: "description",
+        content:
+          "ILWIR Sports — Malaysia's premium sports community. Find futsal, badminton, padel, pickleball & more in KL, PJ, Penang & JB. Free to join, prayer-aware.",
+      },
       { property: "og:site_name", content: "ILWIR SPORTS" },
       { property: "og:title", content: "ILWIR Sports — No Ego. Just ILWIR." },
-      { property: "og:description", content: "ILWIR Sports — Malaysia's premium sports community. Find futsal, badminton, padel, pickleball & more in KL, PJ, Penang & JB. Free to join, prayer-aware." },
+      {
+        property: "og:description",
+        content:
+          "ILWIR Sports — Malaysia's premium sports community. Find futsal, badminton, padel, pickleball & more in KL, PJ, Penang & JB. Free to join, prayer-aware.",
+      },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "https://ilwirsports.app/og-default.jpg?v=3" },
       { property: "og:image:secure_url", content: "https://ilwirsports.app/og-default.jpg?v=3" },
@@ -197,12 +218,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:image", content: "https://ilwirsports.app/og-default.jpg?v=3" },
       { name: "twitter:title", content: "ILWIR Sports — No Ego. Just ILWIR." },
-      { name: "twitter:description", content: "ILWIR Sports — Malaysia's premium sports community. Find futsal, badminton, padel, pickleball & more in KL, PJ, Penang & JB. Free to join, prayer-aware." },
+      {
+        name: "twitter:description",
+        content:
+          "ILWIR Sports — Malaysia's premium sports community. Find futsal, badminton, padel, pickleball & more in KL, PJ, Penang & JB. Free to join, prayer-aware.",
+      },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap",
+      },
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", type: "image/x-icon", href: "/favicon.ico?v=1780500000" },
@@ -211,8 +239,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32.png?v=1780500000" },
       { rel: "icon", type: "image/png", sizes: "48x48", href: "/favicon-48x48.png?v=1780500000" },
       { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png?v=1780500000" },
-      { rel: "icon", type: "image/png", sizes: "192x192", href: "/android-chrome-192x192.png?v=1780500000" },
-      { rel: "icon", type: "image/png", sizes: "512x512", href: "/android-chrome-512x512.png?v=1780500000" },
+      {
+        rel: "icon",
+        type: "image/png",
+        sizes: "192x192",
+        href: "/android-chrome-192x192.png?v=1780500000",
+      },
+      {
+        rel: "icon",
+        type: "image/png",
+        sizes: "512x512",
+        href: "/android-chrome-512x512.png?v=1780500000",
+      },
     ],
     scripts: [
       {
@@ -228,8 +266,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         crossOrigin: "anonymous",
       },
 
-
-
       {
         children:
           "window.dataLayer = window.dataLayer || [];function gtag(){dataLayer.push(arguments);}gtag('js', new Date());gtag('config', 'G-275K6EML37');",
@@ -243,7 +279,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           alternateName: "ILWIR",
           url: "https://ilwirsports.app",
           logo: "https://ilwirsports.app/icon-512.png",
-          description: "Malaysia's premium faith-first sports community app. Find futsal, badminton, padel and pickleball sessions. Prayer-aware scheduling, clubs, tournaments.",
+          description:
+            "Malaysia's premium faith-first sports community app. Find futsal, badminton, padel and pickleball sessions. Prayer-aware scheduling, clubs, tournaments.",
           foundingDate: "2026",
           foundingLocation: "Kuala Lumpur, Malaysia",
           legalName: "KILANY (M) SDN BHD",
@@ -265,7 +302,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         }),
       },
     ],
-
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -296,8 +332,14 @@ function RootComponent() {
       try {
         const url = new URL(window.location.href);
         url.searchParams.delete("notice");
-        window.history.replaceState({}, "", url.pathname + (url.search ? url.search : "") + url.hash);
-      } catch { /* ignore */ }
+        window.history.replaceState(
+          {},
+          "",
+          url.pathname + (url.search ? url.search : "") + url.hash,
+        );
+      } catch {
+        /* ignore */
+      }
     }
   }, [pathname]);
 
@@ -305,7 +347,9 @@ function RootComponent() {
   // whenever it changes. SSR renders night by default; the .light class is
   // added on the client after hydration if the user picked day mode.
   const themeMode = useThemePrefsStore((s) => s.mode);
-  useEffect(() => { applyThemeMode(themeMode); }, [themeMode]);
+  useEffect(() => {
+    applyThemeMode(themeMode);
+  }, [themeMode]);
 
   // Stability policy: the ONLY service worker we keep registered is the
   // Firebase Cloud Messaging worker (`/firebase-messaging-sw.js`). Any other
@@ -355,29 +399,28 @@ function RootComponent() {
       m.bootFcmAfterAuth().catch(() => {});
     });
     let unsub: (() => void) | null = null;
-    safeClientImport(() => import("@/integrations/supabase/client"), "supabase-auth-listener").then((mod) => {
-      if (!mod) return;
-      const { supabase } = mod;
-      if (cancelled) return;
-      const { data } = supabase.auth.onAuthStateChange((event) => {
-        if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-          safeClientImport(() => import("@/lib/fcm"), "fcm-auth-refresh").then((m) =>
-            m?.bootFcmAfterAuth().catch(() => {}),
-          );
-        }
-        if (event === "SIGNED_IN") {
-          // Replay any pending card-share referral once the user is signed in.
-          // Server enforces self-referral block + single-credit idempotency.
-          Promise.all([
-            import("@/lib/card-referral"),
-            import("@/lib/player-share.functions"),
-          ])
-            .then(([ref, fns]) => ref.claimPendingCardRef((args) => fns.recordCardReferral(args)))
-            .catch(() => {});
-        }
-      });
-      unsub = () => data.subscription.unsubscribe();
-    });
+    safeClientImport(() => import("@/integrations/supabase/client"), "supabase-auth-listener").then(
+      (mod) => {
+        if (!mod) return;
+        const { supabase } = mod;
+        if (cancelled) return;
+        const { data } = supabase.auth.onAuthStateChange((event) => {
+          if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+            safeClientImport(() => import("@/lib/fcm"), "fcm-auth-refresh").then((m) =>
+              m?.bootFcmAfterAuth().catch(() => {}),
+            );
+          }
+          if (event === "SIGNED_IN") {
+            // Replay any pending card-share referral once the user is signed in.
+            // Server enforces self-referral block + single-credit idempotency.
+            Promise.all([import("@/lib/card-referral"), import("@/lib/player-share.functions")])
+              .then(([ref, fns]) => ref.claimPendingCardRef((args) => fns.recordCardReferral(args)))
+              .catch(() => {});
+          }
+        });
+        unsub = () => data.subscription.unsubscribe();
+      },
+    );
     return () => {
       cancelled = true;
       if (unsub) unsub();
@@ -429,7 +472,10 @@ function RootComponent() {
           () => import("@/integrations/supabase/client"),
           "auth-lapse-supabase",
         );
-        const authLapseMod = await safeClientImport(() => import("@/lib/auth-lapse"), "auth-lapse-utils");
+        const authLapseMod = await safeClientImport(
+          () => import("@/lib/auth-lapse"),
+          "auth-lapse-utils",
+        );
         if (!supabaseMod || !authLapseMod) return;
         const { supabase } = supabaseMod;
         const { clearAuthLapse } = authLapseMod;
@@ -448,7 +494,10 @@ function RootComponent() {
           // Admin surfaces have their own sign-in page — hard redirect there
           // because the inline sheet doesn't cover admin role gating.
           if (path.startsWith("/admin")) {
-            const redirectTrace = await safeClientImport(() => import("@/lib/redirect-trace"), "redirect-trace");
+            const redirectTrace = await safeClientImport(
+              () => import("@/lib/redirect-trace"),
+              "redirect-trace",
+            );
             if (redirectTrace) {
               redirectTrace.traceRedirect("__root.auth-lapse", "/admin/login", { pathname: path });
             }
@@ -505,109 +554,113 @@ function RootComponent() {
   // can never leak a Google ad into Arena.
   const hideAdSlot = hideBottomNav || isArena;
 
-
   return (
     <QueryClientProvider client={queryClient}>
       <FeatureFlagsProvider>
         <RegionProvider>
-        <PlayerIdentityProvider>
-        <MembershipHydrator />
-        <StaffLensBanner />
-        <AdSenseLoader />
+          <PlayerIdentityProvider>
+            <MembershipHydrator />
+            <StaffLensBanner />
+            <AdSenseLoader />
 
-        <MembershipBanner />
-        <ReportingErrorBoundary
-          source="root-react-boundary"
-          fallback={({ error, reset }) => {
-            const { headline, detail } = extractErrorDetails(error);
-            return (
-              <div className="flex min-h-screen items-center justify-center bg-background px-4">
-                <div className="max-w-md text-center">
-                  <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full border border-border bg-card text-mist">
-                    <span aria-hidden className="text-lg">!</span>
+            <MembershipBanner />
+            <ReportingErrorBoundary
+              source="root-react-boundary"
+              fallback={({ error, reset }) => {
+                const { headline, detail } = extractErrorDetails(error);
+                return (
+                  <div className="flex min-h-screen items-center justify-center bg-background px-4">
+                    <div className="max-w-md text-center">
+                      <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full border border-border bg-card text-mist">
+                        <span aria-hidden className="text-lg">
+                          !
+                        </span>
+                      </div>
+                      <h1 className="text-xl font-semibold text-foreground">{headline}</h1>
+                      {detail && <p className="mt-2 text-sm text-muted-foreground">{detail}</p>}
+                      <div className="mt-6 flex flex-wrap justify-center gap-2">
+                        <button
+                          onClick={() => {
+                            router.invalidate();
+                            reset();
+                          }}
+                          className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                        >
+                          Try again
+                        </button>
+                        <a
+                          href="/"
+                          className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-accent"
+                        >
+                          Go home
+                        </a>
+                      </div>
+                    </div>
                   </div>
-                  <h1 className="text-xl font-semibold text-foreground">{headline}</h1>
-                  {detail && <p className="mt-2 text-sm text-muted-foreground">{detail}</p>}
-                  <div className="mt-6 flex flex-wrap justify-center gap-2">
-                    <button
-                      onClick={() => { router.invalidate(); reset(); }}
-                      className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-                    >
-                      Try again
-                    </button>
-                    <a
-                      href="/"
-                      className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-accent"
-                    >
-                      Go home
-                    </a>
-                  </div>
-                </div>
-              </div>
-            );
-          }}
-        >
-        <QueryErrorBoundary
-          fallback={(reset, error) => {
-            const msg = (error as any)?.message?.toLowerCase?.() ?? "";
-            const isAuth =
-              msg.includes("unauthorized") ||
-              msg.includes("[object response]") ||
-              msg.includes("not authenticated");
-            if (isAuth) {
-              return (
-                <div className="min-h-screen bg-background">
-                  <AuthLapseEmpty />
-                </div>
-              );
-            }
-            return (
-              <div className="mx-auto max-w-md p-8 text-center">
-                <p className="text-sm text-mist">Something went wrong loading this view.</p>
-                <button
-                  onClick={reset}
-                  className="mt-4 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-                >
-                  Try again
-                </button>
-              </div>
-            );
-          }}
-        >
-          <main id="main-content"><Outlet /></main>
-          {!hideAdSlot && <AdSlot />}
-          <SiteFooterLinks />
+                );
+              }}
+            >
+              <QueryErrorBoundary
+                fallback={(reset, error) => {
+                  const msg = (error as any)?.message?.toLowerCase?.() ?? "";
+                  const isAuth =
+                    msg.includes("unauthorized") ||
+                    msg.includes("[object response]") ||
+                    msg.includes("not authenticated");
+                  if (isAuth) {
+                    return (
+                      <div className="min-h-screen bg-background">
+                        <AuthLapseEmpty />
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="mx-auto max-w-md p-8 text-center">
+                      <p className="text-sm text-mist">Something went wrong loading this view.</p>
+                      <button
+                        onClick={reset}
+                        className="mt-4 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                      >
+                        Try again
+                      </button>
+                    </div>
+                  );
+                }}
+              >
+                <main id="main-content">
+                  <Outlet />
+                </main>
+                {!hideAdSlot && <AdSlot />}
+                <SiteFooterLinks />
+              </QueryErrorBoundary>
+            </ReportingErrorBoundary>
+            {!hideBottomNav && <BottomNav />}
+            <Toaster theme="dark" position="top-center" richColors />
+            <PlaybookPill />
+            <PlaybookCelebrationBridge />
+            <NetworkStatusIndicator />
+            <AnalyticsDebugOverlay />
+            <SeoDiagnosticsPanel />
+            <PerfLoggerOverlay />
+            <BackendErrorsOverlay />
+            <SessionExpiredSheet />
+            <IntroSplash />
+            <RealtimeNotifications />
+            <XpRealtimeWatcher />
+            <XpRevealHud />
+            <FlexCelebrationsHost />
+            <LeagueSeasonCelebrationsHost />
+            <TournamentCelebrationsHost />
+            <VerificationCelebrationHost />
 
-
-        </QueryErrorBoundary>
-        </ReportingErrorBoundary>
-        {!hideBottomNav && <BottomNav />}
-        <Toaster theme="dark" position="top-center" richColors />
-        <PlaybookPill />
-        <PlaybookCelebrationBridge />
-        <NetworkStatusIndicator />
-        <AnalyticsDebugOverlay />
-        <SeoDiagnosticsPanel />
-        <PerfLoggerOverlay />
-        <BackendErrorsOverlay />
-        <SessionExpiredSheet />
-        <IntroSplash />
-        <RealtimeNotifications />
-        <XpRealtimeWatcher />
-        <XpRevealHud />
-        <FlexCelebrationsHost />
-        <LeagueSeasonCelebrationsHost />
-        <TournamentCelebrationsHost />
-        <VerificationCelebrationHost />
-
-        <AuthIdentityBridge />
-        <I18nDirEffect />
-        <LegalConsentGate />
-        <BarakahAmbience />
-        <PwaInstallSheet />
-        <PwaUnsupportedSheet />
-        <PwaUpdateSheet />
-        </PlayerIdentityProvider>
+            <AuthIdentityBridge />
+            <I18nDirEffect />
+            <LegalConsentGate />
+            <BarakahAmbience />
+            <PwaInstallSheet />
+            <PwaUnsupportedSheet />
+            <PwaUpdateSheet />
+          </PlayerIdentityProvider>
         </RegionProvider>
       </FeatureFlagsProvider>
     </QueryClientProvider>
@@ -627,7 +680,7 @@ function SiteFooterLinks() {
     { label: "All tournaments", href: "/tournaments" },
     { label: "Sports guides", href: "/blog" },
     { label: "Ask ILWIR setup", href: "/connect" },
-    
+
     { label: "Sports in Malaysia", href: "/sports-malaysia" },
     { label: "Futsal in Kuala Lumpur", href: "/futsal-kuala-lumpur" },
     { label: "Badminton in Petaling Jaya", href: "/badminton-petaling-jaya" },
@@ -658,4 +711,3 @@ function SiteFooterLinks() {
     </footer>
   );
 }
-

@@ -15,7 +15,12 @@ import {
 const SENDER_DOMAIN = "system.ilwirsports.app";
 
 export const Route = createFileRoute("/admin/email-health")({
-  head: () => ({ meta: [{ title: "Email Health · Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [
+      { title: "Email Health · Admin · ILWIR" },
+      { name: "robots", content: "noindex,nofollow" },
+    ],
+  }),
   component: EmailHealthPage,
 });
 
@@ -127,15 +132,10 @@ function EmailHealthPage() {
         { event: "INSERT", schema: "public", table: "email_send_log" },
         (payload) => {
           const row: any = payload.new;
-          if (
-            row?.status === "failed" ||
-            row?.status === "dlq" ||
-            row?.status === "bounced"
-          ) {
-            toast.error(
-              `Email ${row.status}: ${row.template_name ?? "unknown"}`,
-              { description: row.error_message ?? row.recipient_email ?? "" },
-            );
+          if (row?.status === "failed" || row?.status === "dlq" || row?.status === "bounced") {
+            toast.error(`Email ${row.status}: ${row.template_name ?? "unknown"}`, {
+              description: row.error_message ?? row.recipient_email ?? "",
+            });
             loadFailures();
           }
         },
@@ -181,7 +181,9 @@ function EmailHealthPage() {
   async function ackAlert(id: string) {
     try {
       await acknowledgeEmailAlert({ data: { id } });
-      setAlerts((cur) => cur.map((a) => (a.id === id ? { ...a, acknowledged_at: new Date().toISOString() } : a)));
+      setAlerts((cur) =>
+        cur.map((a) => (a.id === id ? { ...a, acknowledged_at: new Date().toISOString() } : a)),
+      );
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to acknowledge");
     }
@@ -228,14 +230,9 @@ function EmailHealthPage() {
       {/* KPIs */}
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         {(["sent", "queued", "skipped", "failed"] as const).map((k) => (
-          <div
-            key={k}
-            className="rounded-xl border border-emerald-900/30 bg-black/40 p-4"
-          >
+          <div key={k} className="rounded-xl border border-emerald-900/30 bg-black/40 p-4">
             <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/40">{k}</p>
-            <p className="mt-1 text-3xl font-bold text-emerald-50">
-              {data?.counts?.[k] ?? 0}
-            </p>
+            <p className="mt-1 text-3xl font-bold text-emerald-50">{data?.counts?.[k] ?? 0}</p>
           </div>
         ))}
       </div>
@@ -248,9 +245,10 @@ function EmailHealthPage() {
             <p className="mt-1 font-mono text-xs text-emerald-200/70">{SENDER_DOMAIN}</p>
             <p className="mt-2 text-xs text-emerald-200/60">
               DNS verification status, SPF / DKIM records, and bounce stats are managed by Lovable
-              Emails. Open <span className="font-semibold text-emerald-100">Cloud → Emails</span>{" "}
-              to confirm the domain has reached <span className="font-semibold text-emerald-100">Active</span>{" "}
-              before testing password reset.
+              Emails. Open <span className="font-semibold text-emerald-100">Cloud → Emails</span> to
+              confirm the domain has reached{" "}
+              <span className="font-semibold text-emerald-100">Active</span> before testing password
+              reset.
             </p>
             <ol className="mt-2 list-decimal pl-5 text-[11px] text-emerald-200/50 space-y-0.5">
               <li>Pending — domain added, awaiting NS delegation</li>
@@ -303,13 +301,20 @@ function EmailHealthPage() {
           <div>
             <h2 className="text-sm font-semibold text-rose-100">Recent email send failures</h2>
             <p className="mt-0.5 text-[11px] text-emerald-200/50">
-              Latest failed / dlq / bounced rows from <code>email_send_log</code> (last 24h, deduped by message).
+              Latest failed / dlq / bounced rows from <code>email_send_log</code> (last 24h, deduped
+              by message).
             </p>
           </div>
           <div className="flex items-center gap-2 text-[11px] text-emerald-200/60">
-            <span>failed: <b className="text-rose-300">{sendCounts.failed ?? 0}</b></span>
-            <span>dlq: <b className="text-rose-300">{sendCounts.dlq ?? 0}</b></span>
-            <span>bounced: <b className="text-amber-300">{sendCounts.bounced ?? 0}</b></span>
+            <span>
+              failed: <b className="text-rose-300">{sendCounts.failed ?? 0}</b>
+            </span>
+            <span>
+              dlq: <b className="text-rose-300">{sendCounts.dlq ?? 0}</b>
+            </span>
+            <span>
+              bounced: <b className="text-amber-300">{sendCounts.bounced ?? 0}</b>
+            </span>
             <button
               onClick={loadFailures}
               className="ml-2 rounded-md bg-emerald-500/20 px-2 py-1 text-[10px] font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
@@ -331,10 +336,18 @@ function EmailHealthPage() {
             </thead>
             <tbody className="divide-y divide-rose-500/10 text-rose-100/90">
               {failuresLoading && (
-                <tr><td colSpan={5} className="px-2 py-4 text-center text-emerald-200/50">Loading…</td></tr>
+                <tr>
+                  <td colSpan={5} className="px-2 py-4 text-center text-emerald-200/50">
+                    Loading…
+                  </td>
+                </tr>
               )}
               {!failuresLoading && failures.length === 0 && (
-                <tr><td colSpan={5} className="px-2 py-4 text-center text-emerald-200/40">No failures in the last 24h.</td></tr>
+                <tr>
+                  <td colSpan={5} className="px-2 py-4 text-center text-emerald-200/40">
+                    No failures in the last 24h.
+                  </td>
+                </tr>
               )}
               {failures.map((f) => (
                 <tr key={(f.message_id ?? "") + f.created_at}>
@@ -348,7 +361,9 @@ function EmailHealthPage() {
                   </td>
                   <td className="px-2 py-1 font-mono text-[11px]">{f.template_name ?? "—"}</td>
                   <td className="px-2 py-1 font-mono text-[11px]">{f.recipient_email ?? "—"}</td>
-                  <td className="px-2 py-1 text-[11px] text-rose-200/80">{f.error_message ?? "—"}</td>
+                  <td className="px-2 py-1 text-[11px] text-rose-200/80">
+                    {f.error_message ?? "—"}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -360,8 +375,8 @@ function EmailHealthPage() {
       <section className="mb-6 rounded-xl border border-emerald-900/30 bg-black/40 p-4">
         <h2 className="text-sm font-semibold text-emerald-100">Simulate cron window</h2>
         <p className="mt-1 text-xs text-emerald-200/50">
-          Fires the 24h prep / 3h arrival pipeline end-to-end. If you set a target email,
-          only that address receives the test (otherwise: host + active participants).
+          Fires the 24h prep / 3h arrival pipeline end-to-end. If you set a target email, only that
+          address receives the test (otherwise: host + active participants).
         </p>
         <div className="mt-3 grid gap-2 md:grid-cols-4">
           <input
@@ -420,7 +435,9 @@ function EmailHealthPage() {
         >
           <option value="">All templates</option>
           {data?.templates.map((t) => (
-            <option key={t} value={t}>{t}</option>
+            <option key={t} value={t}>
+              {t}
+            </option>
           ))}
         </select>
         <input
@@ -473,10 +490,18 @@ function EmailHealthPage() {
           </thead>
           <tbody className="divide-y divide-emerald-900/20 text-emerald-100/90">
             {loading && (
-              <tr><td colSpan={9} className="px-3 py-6 text-center text-emerald-200/50">Loading…</td></tr>
+              <tr>
+                <td colSpan={9} className="px-3 py-6 text-center text-emerald-200/50">
+                  Loading…
+                </td>
+              </tr>
             )}
             {!loading && (data?.rows.length ?? 0) === 0 && (
-              <tr><td colSpan={9} className="px-3 py-6 text-center text-emerald-200/40">No dispatches in this window.</td></tr>
+              <tr>
+                <td colSpan={9} className="px-3 py-6 text-center text-emerald-200/40">
+                  No dispatches in this window.
+                </td>
+              </tr>
             )}
             {data?.rows.map((r) => (
               <tr key={r.id} className="hover:bg-emerald-500/5">
@@ -484,7 +509,9 @@ function EmailHealthPage() {
                   {new Date(r.created_at).toLocaleString()}
                 </td>
                 <td className="px-3 py-2">
-                  <span className={`rounded px-1.5 py-0.5 text-[10px] ring-1 ring-inset ${STATUS_COLOR[r.status] ?? ""}`}>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] ring-1 ring-inset ${STATUS_COLOR[r.status] ?? ""}`}
+                  >
                     {r.status}
                   </span>
                   {r.is_test && (

@@ -42,16 +42,11 @@ function isAdDebug(): boolean {
 
 function debugLog(where: string, payload: Record<string, unknown>) {
   if (!isAdDebug()) return;
-  // eslint-disable-next-line no-console
+
   console.log(`[Adsterra:${where}]`, payload);
 }
 
-export function AdsterraNativeBanner({
-  scriptUrl,
-  containerId,
-  enabled,
-  paddingX = 24,
-}: Props) {
+export function AdsterraNativeBanner({ scriptUrl, containerId, enabled, paddingX = 24 }: Props) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [state, setState] = useState<State>("idle");
   const [lastError, setLastError] = useState<string>("");
@@ -63,7 +58,11 @@ export function AdsterraNativeBanner({
   useEffect(() => {
     if (!configured) {
       setState("idle");
-      debugLog("skip", { reason: !enabled ? "disabled" : "missing-config", scriptUrl, containerId });
+      debugLog("skip", {
+        reason: !enabled ? "disabled" : "missing-config",
+        scriptUrl,
+        containerId,
+      });
       return;
     }
     const host = hostRef.current;

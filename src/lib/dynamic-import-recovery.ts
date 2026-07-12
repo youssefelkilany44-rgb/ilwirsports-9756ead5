@@ -34,7 +34,10 @@ const SENSITIVE_QUERY_KEYS = [
 export function sanitizeUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;
   try {
-    const u = new URL(raw, typeof window !== "undefined" ? window.location.origin : "http://localhost");
+    const u = new URL(
+      raw,
+      typeof window !== "undefined" ? window.location.origin : "http://localhost",
+    );
     u.hash = "";
     for (const key of Array.from(u.searchParams.keys())) {
       const lower = key.toLowerCase();
@@ -53,7 +56,9 @@ export function sanitizeUrl(raw: string | null | undefined): string | null {
     }
     return u.toString().slice(0, 500);
   } catch {
-    return String(raw).replace(/[?#].*$/, "").slice(0, 500);
+    return String(raw)
+      .replace(/[?#].*$/, "")
+      .slice(0, 500);
   }
 }
 
@@ -86,9 +91,7 @@ export function getReloadLoopCount(): number {
 }
 
 function trackChunkAnalytics(name: string, props: Record<string, unknown>) {
-  void import("@/lib/analytics")
-    .then(({ track }) => track(name, props))
-    .catch(() => {});
+  void import("@/lib/analytics").then(({ track }) => track(name, props)).catch(() => {});
 }
 
 export function isDynamicImportFailure(error: unknown): boolean {
@@ -117,9 +120,7 @@ function showManualRefreshScreen(opts: { offline?: boolean } = {}) {
   if (existing) return;
 
   const offline = !!opts.offline;
-  const title = offline
-    ? "You appear to be offline"
-    : "A new version is available";
+  const title = offline ? "You appear to be offline" : "A new version is available";
   const body = offline
     ? "We couldn't reach the network to load the latest update. Please check your connection, then try again."
     : "We couldn't load the latest update automatically. Please refresh the page to continue.";
@@ -181,8 +182,7 @@ function showManualRefreshScreen(opts: { offline?: boolean } = {}) {
     const msg = document.getElementById("ilwir-manual-refresh-msg");
     if (!msg) return;
     if (navigator.onLine === false) {
-      msg.textContent =
-        "You appear to be offline. Please check your connection, then try again.";
+      msg.textContent = "You appear to be offline. Please check your connection, then try again.";
     }
   };
   window.addEventListener("offline", updateForConn);
@@ -190,11 +190,8 @@ function showManualRefreshScreen(opts: { offline?: boolean } = {}) {
 }
 
 function reportChunkLoadError(error: unknown, source: string, reloadCount: number) {
-  const safeUrl = sanitizeUrl(
-    typeof window !== "undefined" ? window.location.href : null,
-  );
-  const route =
-    typeof window !== "undefined" ? window.location.pathname : null;
+  const safeUrl = sanitizeUrl(typeof window !== "undefined" ? window.location.href : null);
+  const route = typeof window !== "undefined" ? window.location.pathname : null;
   const offline = isOffline();
 
   // Mirror to analytics for per-route ChunkLoadError frequency dashboards.
@@ -220,7 +217,7 @@ function reportChunkLoadError(error: unknown, source: string, reloadCount: numbe
         message: `ChunkLoadError on route ${route ?? "unknown"}: ${
           error instanceof Error ? error.message : String(error)
         }`,
-        stack: error instanceof Error ? error.stack ?? null : null,
+        stack: error instanceof Error ? (error.stack ?? null) : null,
         route,
         context: {
           recoverySource: source,
@@ -308,7 +305,10 @@ export function recoverFromDynamicImportFailure(error: unknown, source = "unknow
   return true;
 }
 
-export async function safeClientImport<T>(loader: ImportLoader<T>, source: string): Promise<T | null> {
+export async function safeClientImport<T>(
+  loader: ImportLoader<T>,
+  source: string,
+): Promise<T | null> {
   try {
     const mod = await loader();
     // Successful import → clear the reload counter so a future stale-chunk

@@ -19,7 +19,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
 const tables = readFileSync("rls_enabled.txt", "utf8")
-  .split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+  .split("\n")
+  .map((l) => l.trim())
+  .filter((l) => l && !l.startsWith("#"));
 
 function rg(pattern, paths, extraGlobs = []) {
   const args = ["-l", "--no-ignore-vcs", "-g", "!node_modules", "-g", "!dist", "-g", "!*.gen.ts"];
@@ -32,13 +34,21 @@ function rg(pattern, paths, extraGlobs = []) {
 function classify(t) {
   const pat = `(from\\(['\"]${t}['\"]\\)|public\\.${t}\\b|\\.rpc\\([^)]*${t})`;
 
-  const allFiles      = rg(pat, ["src", "supabase/migrations"]);
-  const adminFiles    = allFiles.filter((f) => /\/admin/i.test(f));
-  const serverFiles   = allFiles.filter((f) => /\.server\.[tj]sx?$/.test(f) || f.endsWith("client.server.ts"));
-  const apiFiles      = allFiles.filter((f) => /\.functions\.[tj]sx?$/.test(f) || f.startsWith("src/routes/api/"));
-  const migrationFiles= allFiles.filter((f) => f.startsWith("supabase/migrations/"));
-  const frontendFiles = allFiles.filter((f) =>
-    f.startsWith("src/") && !adminFiles.includes(f) && !serverFiles.includes(f) && !apiFiles.includes(f),
+  const allFiles = rg(pat, ["src", "supabase/migrations"]);
+  const adminFiles = allFiles.filter((f) => /\/admin/i.test(f));
+  const serverFiles = allFiles.filter(
+    (f) => /\.server\.[tj]sx?$/.test(f) || f.endsWith("client.server.ts"),
+  );
+  const apiFiles = allFiles.filter(
+    (f) => /\.functions\.[tj]sx?$/.test(f) || f.startsWith("src/routes/api/"),
+  );
+  const migrationFiles = allFiles.filter((f) => f.startsWith("supabase/migrations/"));
+  const frontendFiles = allFiles.filter(
+    (f) =>
+      f.startsWith("src/") &&
+      !adminFiles.includes(f) &&
+      !serverFiles.includes(f) &&
+      !apiFiles.includes(f),
   );
 
   // Strip false positives from substring matches by requiring the table name
@@ -46,10 +56,10 @@ function classify(t) {
   const truly = (files) => files.length;
 
   if (truly(frontendFiles)) return { class: "FRONTEND_USED", files: frontendFiles.slice(0, 5) };
-  if (truly(apiFiles))      return { class: "API_USED",       files: apiFiles.slice(0, 5) };
-  if (truly(adminFiles))    return { class: "ADMIN_ONLY",     files: adminFiles.slice(0, 5) };
-  if (truly(serverFiles))   return { class: "SERVICE_ROLE_ONLY", files: serverFiles.slice(0, 5) };
-  if (truly(migrationFiles)) return { class: "RPC_ONLY",      files: migrationFiles.slice(0, 3) };
+  if (truly(apiFiles)) return { class: "API_USED", files: apiFiles.slice(0, 5) };
+  if (truly(adminFiles)) return { class: "ADMIN_ONLY", files: adminFiles.slice(0, 5) };
+  if (truly(serverFiles)) return { class: "SERVICE_ROLE_ONLY", files: serverFiles.slice(0, 5) };
+  if (truly(migrationFiles)) return { class: "RPC_ONLY", files: migrationFiles.slice(0, 3) };
   return { class: "DEPRECATED", files: [] };
 }
 
@@ -68,7 +78,14 @@ const summary = {
 
 writeFileSync("/tmp/rls-usage-inventory.json", JSON.stringify(summary, null, 2));
 
-const order = ["FRONTEND_USED", "API_USED", "ADMIN_ONLY", "SERVICE_ROLE_ONLY", "RPC_ONLY", "DEPRECATED"];
+const order = [
+  "FRONTEND_USED",
+  "API_USED",
+  "ADMIN_ONLY",
+  "SERVICE_ROLE_ONLY",
+  "RPC_ONLY",
+  "DEPRECATED",
+];
 const md = [
   "# RLS usage inventory (zero-policy tables)",
   `Generated: ${summary.generatedAt}`,

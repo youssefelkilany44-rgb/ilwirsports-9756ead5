@@ -51,9 +51,7 @@ export function VerificationCelebration({
         <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-[#1DA1F2]/15 ring-2 ring-[#1DA1F2]/40">
           <VerifiedTick size="lg" />
         </div>
-        <h2 className="text-xl font-bold tracking-tight text-pearl">
-          You&apos;re Verified
-        </h2>
+        <h2 className="text-xl font-bold tracking-tight text-pearl">You&apos;re Verified</h2>
         <p className="mt-1.5 text-sm text-mist">{COPY[trigger]}</p>
         <p className="mt-3 text-[11px] uppercase tracking-[0.18em] text-[#1DA1F2]">
           ILWIR Blue Tick

@@ -21,9 +21,7 @@ describe("session info sticky action bars", () => {
   const src = readRoute("sessions_.$sessionId.info.tsx");
 
   it("never pins a sticky CTA at raw bottom-0 (would hide behind keyboard / home indicator)", () => {
-    expect(src).not.toMatch(
-      /className="fixed inset-x-0 bottom-0 [^"]*backdrop-blur-2xl"/,
-    );
+    expect(src).not.toMatch(/className="fixed inset-x-0 bottom-0 [^"]*backdrop-blur-2xl"/);
   });
 
   it("uses --kb-inset so the bar lifts above the on-screen keyboard", () => {

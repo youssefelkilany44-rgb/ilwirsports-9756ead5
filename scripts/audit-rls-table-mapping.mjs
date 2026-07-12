@@ -12,7 +12,8 @@ import { spawnSync } from "node:child_process";
 const args = new Set(process.argv.slice(2));
 const outDir = process.argv.find((arg) => arg.startsWith("--out="))?.slice(6) ?? "db-audit-results";
 const failOnZeroPolicies = !args.has("--no-fail");
-const tableListPath = process.argv.find((arg) => arg.startsWith("--tables-file="))?.slice(14) ?? "rls_enabled.txt";
+const tableListPath =
+  process.argv.find((arg) => arg.startsWith("--tables-file="))?.slice(14) ?? "rls_enabled.txt";
 
 const tables = readFileSync(tableListPath, "utf8")
   .split(/\r?\n/)
@@ -128,12 +129,15 @@ const md = [
   "",
   "| Table | Policies | Key columns | Client/server write model |",
   "| --- | ---: | --- | --- |",
-  ...rows.map((row) =>
-    `| ${row.table} | ${row.policy_count} | ${(row.key_columns ?? []).join(", ") || "—"} | ${row.client_vs_server} |`,
+  ...rows.map(
+    (row) =>
+      `| ${row.table} | ${row.policy_count} | ${(row.key_columns ?? []).join(", ") || "—"} | ${row.client_vs_server} |`,
   ),
   "",
 ].join("\n");
 writeFileSync(join(outDir, "rls-table-mapping.md"), md);
 
-console.log(JSON.stringify({ generatedAt, zeroPolicyTables: summary.rlsEnabledZeroPolicyTables }, null, 2));
+console.log(
+  JSON.stringify({ generatedAt, zeroPolicyTables: summary.rlsEnabledZeroPolicyTables }, null, 2),
+);
 if (failOnZeroPolicies && zeroPolicy.length) process.exit(1);

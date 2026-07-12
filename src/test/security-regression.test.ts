@@ -11,7 +11,10 @@ let allSql = "";
 
 beforeAll(() => {
   const dir = path.join(process.cwd(), "supabase", "migrations");
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
   allSql = files.map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n\n");
 });
 

@@ -32,7 +32,14 @@ const defaultRing = "ring-white/10";
 describe("PlayerAvatar premium ring — surface coverage", () => {
   it("admin users table row (elite) → gold ring", () => {
     const { container } = wrap(
-      <PlayerAvatar userId="u1" displayName="Yusuf" avatarUrl={null} size={32} tier="elite" noOpen />,
+      <PlayerAvatar
+        userId="u1"
+        displayName="Yusuf"
+        avatarUrl={null}
+        size={32}
+        tier="elite"
+        noOpen
+      />,
     );
     expect(container.querySelector(`.${goldRing.replace("/", "\\/")}`)).toBeTruthy();
   });
@@ -53,7 +60,14 @@ describe("PlayerAvatar premium ring — surface coverage", () => {
 
   it("public city hosts (elite) → gold ring", () => {
     const { container } = wrap(
-      <PlayerAvatar userId={null} displayName="hostname" avatarUrl={null} size={20} tier="elite" noOpen />,
+      <PlayerAvatar
+        userId={null}
+        displayName="hostname"
+        avatarUrl={null}
+        size={20}
+        tier="elite"
+        noOpen
+      />,
     );
     expect(container.innerHTML).toContain(goldRing);
   });

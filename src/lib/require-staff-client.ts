@@ -14,15 +14,15 @@ export async function requireStaffClient() {
   await authBoot.ready();
   const user = authBoot.getState().user;
   if (!user) {
-    throw redirect({ to: "/login" as "/login" });
+    throw redirect({ to: "/login" as const });
   }
   try {
     const diag = await getStaffDiagnostics();
     if (!diag?.isStaff && !diag?.isAdmin) {
-      throw redirect({ to: "/" as "/" });
+      throw redirect({ to: "/" as const });
     }
   } catch (e) {
     if ((e as any)?.isRedirect) throw e;
-    throw redirect({ to: "/" as "/" });
+    throw redirect({ to: "/" as const });
   }
 }

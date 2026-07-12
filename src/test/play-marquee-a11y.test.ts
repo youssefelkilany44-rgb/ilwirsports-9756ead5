@@ -14,10 +14,7 @@ import { resolve } from "node:path";
  *
  * Plus: the FPS instrumentation hook is wired into the page.
  */
-const playSrc = readFileSync(
-  resolve(__dirname, "..", "routes", "play.tsx"),
-  "utf8",
-);
+const playSrc = readFileSync(resolve(__dirname, "..", "routes", "play.tsx"), "utf8");
 
 describe("/play marquee accessibility contract", () => {
   it("pauses on hover", () => {

@@ -28,10 +28,10 @@ export async function reportServerError(p: ServerReportPayload): Promise<void> {
     recent.set(dedupeKey, now);
 
     // Always log structured to Server Logs even if RPC fails.
-    console.error(
-      `[server-error] source=${p.source} route=${p.route ?? "-"} msg=${p.message}`,
-      { stack_norm: normalizeStack(p.stack), context: p.context },
-    );
+    console.error(`[server-error] source=${p.source} route=${p.route ?? "-"} msg=${p.message}`, {
+      stack_norm: normalizeStack(p.stack),
+      context: p.context,
+    });
 
     // Lazy import so this module is safe to load in any context.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -53,5 +53,9 @@ export async function reportServerError(p: ServerReportPayload): Promise<void> {
 export function toReport(error: unknown): { message: string; stack?: string } {
   if (error instanceof Error) return { message: error.message, stack: error.stack };
   if (typeof error === "string") return { message: error };
-  try { return { message: JSON.stringify(error) }; } catch { return { message: String(error) }; }
+  try {
+    return { message: JSON.stringify(error) };
+  } catch {
+    return { message: String(error) };
+  }
 }

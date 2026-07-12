@@ -20,14 +20,7 @@
  * Usage:
  *   node scripts/aggregate-auth-redirect-logs.mjs [results-dir]
  */
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const root = process.argv[2] ?? "test-results";
@@ -63,10 +56,7 @@ for (const f of files) {
 const summary = {
   generatedAt: new Date().toISOString(),
   totalFailedTests: reports.length,
-  totalEntries: reports.reduce(
-    (n, r) => n + (Array.isArray(r.entries) ? r.entries.length : 0),
-    0,
-  ),
+  totalEntries: reports.reduce((n, r) => n + (Array.isArray(r.entries) ? r.entries.length : 0), 0),
   reports,
 };
 
@@ -82,7 +72,10 @@ const esc = (s) =>
 
 // Sanitize a path / source string into a valid Mermaid node id.
 const mmid = (s) =>
-  "n_" + String(s ?? "").replace(/[^a-zA-Z0-9]/g, "_").slice(0, 40);
+  "n_" +
+  String(s ?? "")
+    .replace(/[^a-zA-Z0-9]/g, "_")
+    .slice(0, 40);
 
 function mermaidFor(entries) {
   if (!Array.isArray(entries) || entries.length === 0) return "graph LR\n  empty[No entries]";
@@ -172,9 +165,10 @@ writeFileSync(htmlPath, html);
 // HTML aggregate via #test-<index> anchor. The annotation `file` field
 // points at the report so clicking it opens the right section.
 if (process.env.GITHUB_ACTIONS === "true") {
-  const repoUrl = process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY && process.env.GITHUB_RUN_ID
-    ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}#artifacts`
-    : null;
+  const repoUrl =
+    process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY && process.env.GITHUB_RUN_ID
+      ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}#artifacts`
+      : null;
   reports.forEach((r, i) => {
     const anchor = `${htmlPath}#test-${i}`;
     const chain = Array.isArray(r.entries)

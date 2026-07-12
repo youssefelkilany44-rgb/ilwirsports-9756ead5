@@ -8,10 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, X, UserPlus2 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  listIncomingFriendRequests,
-  type FriendRequestRow,
-} from "@/lib/social-extras.functions";
+import { listIncomingFriendRequests, type FriendRequestRow } from "@/lib/social-extras.functions";
 import { respondFriend } from "@/lib/social.functions";
 import { PlayerChip } from "@/components/identity/PlayerChip";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
@@ -29,22 +26,17 @@ export function FriendRequestsCard() {
   });
 
   const respondMut = useMutation({
-    mutationFn: (vars: { userId: string; accept: boolean }) =>
-      respondFn({ data: vars }),
+    mutationFn: (vars: { userId: string; accept: boolean }) => respondFn({ data: vars }),
     onMutate: async (vars) => {
       await qc.cancelQueries({ queryKey: ["friend-requests-incoming"] });
-      const prev = qc.getQueryData<FriendRequestRow[]>([
-        "friend-requests-incoming",
-      ]);
-      qc.setQueryData<FriendRequestRow[]>(
-        ["friend-requests-incoming"],
-        (old) => (old ?? []).filter((r) => r.user_id !== vars.userId),
+      const prev = qc.getQueryData<FriendRequestRow[]>(["friend-requests-incoming"]);
+      qc.setQueryData<FriendRequestRow[]>(["friend-requests-incoming"], (old) =>
+        (old ?? []).filter((r) => r.user_id !== vars.userId),
       );
       return { prev };
     },
     onError: (_e, _v, ctx) => {
-      if (ctx?.prev)
-        qc.setQueryData(["friend-requests-incoming"], ctx.prev);
+      if (ctx?.prev) qc.setQueryData(["friend-requests-incoming"], ctx.prev);
       toast.error("Couldn't update request");
     },
     onSuccess: (_d, vars) => {
@@ -94,7 +86,15 @@ export function FriendRequestsCard() {
               className="min-w-0 flex-1 text-left"
             >
               <p className="truncate text-[14px]">
-                <PlayerChip slot="name" size="sm" userId={r.user_id} displayName={r.display_name ?? r.username ?? "Player"} tier={r.display_tier} verified={r.is_verified} noOpen />
+                <PlayerChip
+                  slot="name"
+                  size="sm"
+                  userId={r.user_id}
+                  displayName={r.display_name ?? r.username ?? "Player"}
+                  tier={r.display_tier}
+                  verified={r.is_verified}
+                  noOpen
+                />
               </p>
               <p className="truncate text-[11px] text-emerald-300/60">
                 {r.username ? `@${r.username}` : "wants to connect"}
@@ -103,9 +103,7 @@ export function FriendRequestsCard() {
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() =>
-                  respondMut.mutate({ userId: r.user_id, accept: false })
-                }
+                onClick={() => respondMut.mutate({ userId: r.user_id, accept: false })}
                 aria-label="Decline"
                 disabled={respondMut.isPending}
                 className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-mist hover:text-rose-300 disabled:opacity-50"
@@ -114,9 +112,7 @@ export function FriendRequestsCard() {
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  respondMut.mutate({ userId: r.user_id, accept: true })
-                }
+                onClick={() => respondMut.mutate({ userId: r.user_id, accept: true })}
                 aria-label="Accept"
                 disabled={respondMut.isPending}
                 className="grid h-9 min-w-9 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-500 px-3 text-onyx shadow-emerald-soft disabled:opacity-50"

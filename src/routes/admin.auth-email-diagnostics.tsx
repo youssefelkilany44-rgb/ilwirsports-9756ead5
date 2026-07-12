@@ -62,8 +62,8 @@ function AuthEmailDiagnosticsPage() {
           <h1 className="font-display text-2xl">Auth Email Diagnostics</h1>
           <p className="mt-1 text-sm text-pearl/70">
             OTP and password-reset emails (template{" "}
-            <span className="font-mono text-xs">auth_emails</span>) — enqueued vs
-            sent in the selected window.
+            <span className="font-mono text-xs">auth_emails</span>) — enqueued vs sent in the
+            selected window.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -98,11 +98,7 @@ function AuthEmailDiagnosticsPage() {
         <StatCard label="Pending" value={data?.counts.pending ?? 0} tone="sky" />
         <StatCard label="Failed" value={data?.counts.failed ?? 0} tone="rose" />
         <StatCard label="DLQ" value={data?.counts.dlq ?? 0} tone="rose" />
-        <StatCard
-          label="Suppressed"
-          value={data?.counts.suppressed ?? 0}
-          tone="amber"
-        />
+        <StatCard label="Suppressed" value={data?.counts.suppressed ?? 0} tone="amber" />
       </div>
 
       <div className="mt-8 overflow-hidden rounded-2xl border border-white/10">
@@ -124,19 +120,14 @@ function AuthEmailDiagnosticsPage() {
                 <td className="px-3 py-2">
                   <span
                     className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${
-                      STATUS_COLOR[r.status] ??
-                      "bg-white/10 text-pearl ring-white/20"
+                      STATUS_COLOR[r.status] ?? "bg-white/10 text-pearl ring-white/20"
                     }`}
                   >
                     {r.status}
                   </span>
                 </td>
-                <td className="px-3 py-2 font-mono text-[12px]">
-                  {r.recipient_email ?? "—"}
-                </td>
-                <td className="px-3 py-2 text-[12px] text-pearl/70">
-                  {r.error_message ?? "—"}
-                </td>
+                <td className="px-3 py-2 font-mono text-[12px]">{r.recipient_email ?? "—"}</td>
+                <td className="px-3 py-2 text-[12px] text-pearl/70">{r.error_message ?? "—"}</td>
                 <td className="px-3 py-2 text-[12px] text-pearl/60">
                   {new Date(r.created_at).toLocaleString()}
                 </td>
@@ -144,10 +135,7 @@ function AuthEmailDiagnosticsPage() {
             ))}
             {!loading && (data?.recent ?? []).length === 0 && (
               <tr>
-                <td
-                  colSpan={4}
-                  className="px-3 py-8 text-center text-sm text-pearl/50"
-                >
+                <td colSpan={4} className="px-3 py-8 text-center text-sm text-pearl/50">
                   No auth emails in the selected window.
                 </td>
               </tr>
@@ -180,9 +168,7 @@ function StatCard({
             : "text-pearl";
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-      <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-pearl/50">
-        {label}
-      </div>
+      <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-pearl/50">{label}</div>
       <div className={`mt-1 font-display text-2xl ${toneCls}`}>{value}</div>
     </div>
   );

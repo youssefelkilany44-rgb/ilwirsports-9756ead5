@@ -36,7 +36,11 @@ export default defineTool({
       action: "draft_restored",
       entity: "product",
       entity_id: (source as any).product_id,
-      after: { restored_from: id, new_draft_id: (inserted as any).id, at: new Date().toISOString() },
+      after: {
+        restored_from: id,
+        new_draft_id: (inserted as any).id,
+        at: new Date().toISOString(),
+      },
     } as any);
     return jsonResult({ restored: inserted, source_id: id }, "result");
   },

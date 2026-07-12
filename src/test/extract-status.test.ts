@@ -7,7 +7,9 @@ import { describe, expect, it } from "vitest";
 import { extractStatus, isAuthError } from "@/lib/query-client";
 
 describe("extractStatus — non-auth status codes", () => {
-  for (const status of [301, 302, 304, 307, 308, 400, 404, 408, 409, 422, 429, 500, 502, 503, 504]) {
+  for (const status of [
+    301, 302, 304, 307, 308, 400, 404, 408, 409, 422, 429, 500, 502, 503, 504,
+  ]) {
     it(`reads ${status} from a Response and isAuthError === false`, () => {
       const res = new Response("", { status });
       expect(extractStatus(res)).toBe(status);

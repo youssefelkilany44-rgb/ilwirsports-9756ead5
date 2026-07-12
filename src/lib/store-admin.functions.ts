@@ -71,7 +71,11 @@ const STATUS = z.enum(["draft", "scheduled", "published", "archived"]);
 
 const collectionSchema = z.object({
   id: z.string().uuid().optional(),
-  slug: z.string().min(1).max(80).regex(/^[a-z0-9-]+$/),
+  slug: z
+    .string()
+    .min(1)
+    .max(80)
+    .regex(/^[a-z0-9-]+$/),
   title: z.string().min(1).max(120),
   subtitle: z.string().max(240).nullable().optional(),
   hero_url: z.string().url().nullable().optional(),
@@ -130,7 +134,10 @@ export const deleteCollection = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "edit");
     const { data: before } = await supabaseAdmin
-      .from("store_collections").select("*").eq("id", data.id).maybeSingle();
+      .from("store_collections")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await supabaseAdmin.from("store_collections").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     await auditSafe({
@@ -190,7 +197,11 @@ export const upsertHomepageSection = createServerFn({ method: "POST" })
     if (!payload.id) delete payload.id;
     const beforeId = payload.id as string | undefined;
     const { data: before } = beforeId
-      ? await supabaseAdmin.from("store_homepage_sections").select("*").eq("id", beforeId).maybeSingle()
+      ? await supabaseAdmin
+          .from("store_homepage_sections")
+          .select("*")
+          .eq("id", beforeId)
+          .maybeSingle()
       : { data: null as any };
     const { data: row, error } = await supabaseAdmin
       .from("store_homepage_sections")
@@ -216,8 +227,14 @@ export const deleteHomepageSection = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "edit");
     const { data: before } = await supabaseAdmin
-      .from("store_homepage_sections").select("*").eq("id", data.id).maybeSingle();
-    const { error } = await supabaseAdmin.from("store_homepage_sections").delete().eq("id", data.id);
+      .from("store_homepage_sections")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
+    const { error } = await supabaseAdmin
+      .from("store_homepage_sections")
+      .delete()
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     await auditSafe({
       actorUserId: userId,
@@ -331,7 +348,10 @@ export const previewRollbackVersion = createServerFn({ method: "POST" })
     const snap: any = (row as any).snapshot ?? {};
     const count = (k: string) => (Array.isArray(snap?.[k]) ? snap[k].length : 0);
     const [liveP, liveC, liveH] = await Promise.all([
-      supabaseAdmin.from("products").select("id", { count: "exact", head: true }).eq("is_active", true),
+      supabaseAdmin
+        .from("products")
+        .select("id", { count: "exact", head: true })
+        .eq("is_active", true),
       supabaseAdmin.from("store_collections").select("id", { count: "exact", head: true }),
       supabaseAdmin.from("store_homepage_sections").select("id", { count: "exact", head: true }),
     ]);
@@ -383,10 +403,7 @@ export const getScheduleInfo = createServerFn({ method: "GET" })
       ...(products.data ?? []).map((r: any) => ({ entity: "product", ...r })),
       ...(collections.data ?? []).map((r: any) => ({ entity: "collection", ...r })),
       ...(sections.data ?? []).map((r: any) => ({ entity: "section", ...r })),
-    ].sort(
-      (a: any, b: any) =>
-        new Date(a.publish_at).getTime() - new Date(b.publish_at).getTime(),
-    );
+    ].sort((a: any, b: any) => new Date(a.publish_at).getTime() - new Date(b.publish_at).getTime());
     const due = all.filter((r: any) => new Date(r.publish_at).getTime() <= Date.now()).length;
     return { upcoming: all.slice(0, 10), next: all[0] ?? null, total: all.length, due };
   });
@@ -483,10 +500,12 @@ export const retryScheduledPublishes = createServerFn({ method: "POST" })
 export const getVersionDiff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: any) =>
-    z.object({
-      version_id: z.string().uuid(),
-      compare_to: z.string().uuid().nullable().optional(),
-    }).parse(d),
+    z
+      .object({
+        version_id: z.string().uuid(),
+        compare_to: z.string().uuid().nullable().optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
@@ -534,15 +553,28 @@ export const getVersionDiff = createServerFn({ method: "POST" })
 
     // Field-level entity-id diff (added / removed) per collection
     const idsOf = (arr: any[]) => new Set((arr ?? []).map((r: any) => r.id).filter(Boolean));
-    const sets = ["products", "variants", "images", "collections", "sections", "xp_rules", "discounts"] as const;
+    const sets = [
+      "products",
+      "variants",
+      "images",
+      "collections",
+      "sections",
+      "xp_rules",
+      "discounts",
+    ] as const;
     const changes: Record<string, { added: number; removed: number }> = {};
     if (baseRow) {
       for (const k of sets) {
         const a = idsOf((targetRow?.snapshot as any)?.[k]);
         const b = idsOf((baseRow?.snapshot as any)?.[k]);
-        let added = 0, removed = 0;
-        a.forEach((x) => { if (!b.has(x)) added++; });
-        b.forEach((x) => { if (!a.has(x)) removed++; });
+        let added = 0,
+          removed = 0;
+        a.forEach((x) => {
+          if (!b.has(x)) added++;
+        });
+        b.forEach((x) => {
+          if (!a.has(x)) removed++;
+        });
         changes[k] = { added, removed };
       }
     }
@@ -584,7 +616,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       "payment_failure",
     ];
 
-    let q = supabaseAdmin
+    const q = supabaseAdmin
       .from("analytics_events")
       .select("name, props, created_at")
       .in("name", eventNames)
@@ -594,11 +626,22 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
 
     const buckets: Record<string, { live: number; preview: number }> = {};
     for (const n of eventNames) buckets[n] = { live: 0, preview: 0 };
-    type ModeCounts = { cart_add: number; checkout_start: number; payment_success: number; payment_failure: number };
+    type ModeCounts = {
+      cart_add: number;
+      checkout_start: number;
+      payment_success: number;
+      payment_failure: number;
+    };
     type VFRow = { label?: string; live: ModeCounts; preview: ModeCounts };
-    const emptyCounts = (): ModeCounts => ({ cart_add: 0, checkout_start: 0, payment_success: 0, payment_failure: 0 });
+    const emptyCounts = (): ModeCounts => ({
+      cart_add: 0,
+      checkout_start: 0,
+      payment_success: 0,
+      payment_failure: 0,
+    });
     const versionFunnel: Record<string, VFRow> = {};
-    const ensureVF = (k: string): VFRow => (versionFunnel[k] ??= { live: emptyCounts(), preview: emptyCounts() });
+    const ensureVF = (k: string): VFRow =>
+      (versionFunnel[k] ??= { live: emptyCounts(), preview: emptyCounts() });
 
     // Directional (client-side) events from analytics_events — views + cart_add only.
     // Money-path counts are overwritten below from store_events (server-decisive).
@@ -735,7 +778,10 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
             id,
             label: v.label,
             live: { ...v.live, conversion_pct: conv(v.live.payment_success, v.live.cart_add) },
-            preview: { ...v.preview, conversion_pct: conv(v.preview.payment_success, v.preview.cart_add) },
+            preview: {
+              ...v.preview,
+              conversion_pct: conv(v.preview.payment_success, v.preview.cart_add),
+            },
             ...combined,
             conversion_pct: conv(combined.payment_success, combined.cart_add),
           };

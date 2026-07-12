@@ -42,8 +42,16 @@ export function GoldenHeroStrip({
     if (reduced) return;
     // Safe runtime checks — if the helpers were tree-shaken or replaced with
     // no-ops, we degrade silently to a visual-only golden reveal.
-    try { if (typeof playPop === "function") playPop(); } catch { /* noop */ }
-    try { if (typeof haptic === "function") haptic([10, 30, 14]); } catch { /* noop */ }
+    try {
+      if (typeof playPop === "function") playPop();
+    } catch {
+      /* noop */
+    }
+    try {
+      if (typeof haptic === "function") haptic([10, 30, 14]);
+    } catch {
+      /* noop */
+    }
   }, [reduced]);
 
   const sourceLine =
@@ -103,9 +111,7 @@ export function GoldenHeroStrip({
                 aria-label={`Golden source: ${goldenSource ?? "auto"}`}
               >
                 <Sparkles className="h-2.5 w-2.5" aria-hidden />
-                {goldenSource === "admin" || goldenSource === "staff"
-                  ? "Staff pick"
-                  : "Auto pick"}
+                {goldenSource === "admin" || goldenSource === "staff" ? "Staff pick" : "Auto pick"}
               </span>
             </div>
             <p className="mt-1 text-[12.5px] leading-snug text-pearl/90">{sourceLine}</p>

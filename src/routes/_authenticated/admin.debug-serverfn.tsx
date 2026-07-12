@@ -46,15 +46,21 @@ function DebugServerFnPage() {
         <section className="rounded-xl border border-emerald-900/30 bg-black/40 p-5">
           <h2 className="font-semibold">No server-fn failures captured</h2>
           <p className="mt-2 text-sm text-emerald-200/60">
-            Reload the affected page, then refresh this view if a blank-screen server-fn issue appears.
+            Reload the affected page, then refresh this view if a blank-screen server-fn issue
+            appears.
           </p>
         </section>
       )}
 
       {failure && (
         <>
-          <section className="rounded-xl border border-emerald-900/30 bg-black/40 p-5" data-testid="serverfn-last-failure">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">Last failure</h2>
+          <section
+            className="rounded-xl border border-emerald-900/30 bg-black/40 p-5"
+            data-testid="serverfn-last-failure"
+          >
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">
+              Last failure
+            </h2>
             <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
               <Row k="Captured" v={failure.at} />
               <Row k="Source" v={failure.source} />
@@ -67,8 +73,13 @@ function DebugServerFnPage() {
             </dl>
           </section>
 
-          <section className="rounded-xl border border-emerald-900/30 bg-black/40 p-5" data-testid="serverfn-query-debug">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">Underlying database query</h2>
+          <section
+            className="rounded-xl border border-emerald-900/30 bg-black/40 p-5"
+            data-testid="serverfn-query-debug"
+          >
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">
+              Underlying database query
+            </h2>
             {failure.supabaseQuery ? (
               <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 <Row k="Table" v={failure.supabaseQuery.table} />
@@ -79,25 +90,41 @@ function DebugServerFnPage() {
               </dl>
             ) : (
               <p className="mt-2 text-sm text-emerald-200/60">
-                No query map is known for this handler. The failure likely happened before the handler reached database code.
+                No query map is known for this handler. The failure likely happened before the
+                handler reached database code.
               </p>
             )}
           </section>
 
           <section className="rounded-xl border border-emerald-900/30 bg-black/40 p-5">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">Decoded payload</h2>
-            <pre className="mt-4 max-h-72 overflow-auto rounded-lg bg-black/50 p-3 text-xs text-emerald-100" data-testid="serverfn-payload">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">
+              Decoded payload
+            </h2>
+            <pre
+              className="mt-4 max-h-72 overflow-auto rounded-lg bg-black/50 p-3 text-xs text-emerald-100"
+              data-testid="serverfn-payload"
+            >
               {failure.decodedPayloadPreview ?? "No decoded payload"}
             </pre>
-            <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-emerald-300/60">Raw dispatcher payload</h3>
-            <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-black/50 p-3 text-xs text-emerald-100" data-testid="serverfn-raw-payload">
+            <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-emerald-300/60">
+              Raw dispatcher payload
+            </h3>
+            <pre
+              className="mt-2 max-h-48 overflow-auto rounded-lg bg-black/50 p-3 text-xs text-emerald-100"
+              data-testid="serverfn-raw-payload"
+            >
               {failure.payloadPreview ?? "No payload"}
             </pre>
           </section>
 
           <section className="rounded-xl border border-emerald-900/30 bg-black/40 p-5">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">Stack trace</h2>
-            <pre className="mt-4 max-h-96 overflow-auto rounded-lg bg-black/50 p-3 text-xs text-emerald-100" data-testid="serverfn-stack">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">
+              Stack trace
+            </h2>
+            <pre
+              className="mt-4 max-h-96 overflow-auto rounded-lg bg-black/50 p-3 text-xs text-emerald-100"
+              data-testid="serverfn-stack"
+            >
               {failure.stack ?? "No stack captured"}
             </pre>
           </section>
@@ -106,10 +133,15 @@ function DebugServerFnPage() {
 
       {q.data?.consumers && (
         <section className="rounded-xl border border-emerald-900/30 bg-black/40 p-5">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">Consumers</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">
+            Consumers
+          </h2>
           <ul className="mt-3 space-y-2 text-sm text-emerald-100">
             {q.data.consumers.map((c) => (
-              <li key={c.surface} className="rounded-lg border border-emerald-900/30 bg-black/30 p-3">
+              <li
+                key={c.surface}
+                className="rounded-lg border border-emerald-900/30 bg-black/30 p-3"
+              >
                 <strong>{c.surface}</strong> · <span className="font-mono text-xs">{c.route}</span>
                 <div className="mt-1 text-xs text-emerald-200/60">{c.serverFns.join(", ")}</div>
               </li>

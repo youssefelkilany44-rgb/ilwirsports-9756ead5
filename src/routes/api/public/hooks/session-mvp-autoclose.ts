@@ -26,10 +26,10 @@ export const Route = createFileRoute("/api/public/hooks/session-mvp-autoclose")(
           .lte("mvp_voting_closes_at", nowIso)
           .limit(200);
         if (error) {
-          return new Response(
-            JSON.stringify({ ok: false, error: error.message }),
-            { status: 500, headers: { "Content-Type": "application/json" } },
-          );
+          return new Response(JSON.stringify({ ok: false, error: error.message }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          });
         }
 
         let resolved = 0;

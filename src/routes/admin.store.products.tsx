@@ -32,14 +32,32 @@ import {
 } from "@/lib/product-import.functions";
 import { brandImageForStore } from "@/lib/brand-image.functions";
 import { listCollections } from "@/lib/store-admin.functions";
-import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Sparkles, Image as ImageIcon, Loader2, History as HistoryIcon, RotateCcw } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  ChevronDown,
+  ChevronRight,
+  Star,
+  ArrowLeft,
+  ArrowRight,
+  Download,
+  Sparkles,
+  Image as ImageIcon,
+  Loader2,
+  History as HistoryIcon,
+  RotateCcw,
+} from "lucide-react";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
 import { ProductVideo } from "@/components/store/ProductVideo";
 import { validateJsonLd } from "@/lib/seo-jsonld-validate";
-import { saveProductAiDraft, listProductAiDrafts, deleteProductAiDraft, logProductDraftEvent } from "@/lib/product-drafts.functions";
+import {
+  saveProductAiDraft,
+  listProductAiDrafts,
+  deleteProductAiDraft,
+  logProductDraftEvent,
+} from "@/lib/product-drafts.functions";
 import { getProductFeedDiff } from "@/lib/product-feed-diff.functions";
-
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
 
@@ -87,55 +105,119 @@ function ProductsPage() {
   });
 
   const rawProducts = (data ?? []) as any[];
-  const filtered = filter === "pending" ? rawProducts.filter((p) => draftSet.has(p.id)) : rawProducts;
+  const filtered =
+    filter === "pending" ? rawProducts.filter((p) => draftSet.has(p.id)) : rawProducts;
 
   function toggleSelected(id: string) {
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }
 
   async function exportAudit(format: "csv" | "json") {
-    if (selected.size === 0) { toast.error("Select at least one product first."); return; }
+    if (selected.size === 0) {
+      toast.error("Select at least one product first.");
+      return;
+    }
     setExporting(true);
     try {
-      const rows: Array<{ product_id: string; title: string; slug: string; ok: boolean; errors: number; warnings: number; issues: Array<{ field: string; severity: string; message: string }> }> = [];
+      const rows: Array<{
+        product_id: string;
+        title: string;
+        slug: string;
+        ok: boolean;
+        errors: number;
+        warnings: number;
+        issues: Array<{ field: string; severity: string; message: string }>;
+      }> = [];
       for (const id of selected) {
         const p = rawProducts.find((x) => x.id === id);
         try {
           const r: any = await auditFn({ data: { id } });
-          rows.push({ product_id: id, title: p?.title ?? "", slug: p?.slug ?? "", ok: r.ok, errors: r.counts.errors, warnings: r.counts.warnings, issues: r.issues });
+          rows.push({
+            product_id: id,
+            title: p?.title ?? "",
+            slug: p?.slug ?? "",
+            ok: r.ok,
+            errors: r.counts.errors,
+            warnings: r.counts.warnings,
+            issues: r.issues,
+          });
         } catch (e: any) {
-          rows.push({ product_id: id, title: p?.title ?? "", slug: p?.slug ?? "", ok: false, errors: 1, warnings: 0, issues: [{ field: "audit", severity: "error", message: e?.message ?? "Audit failed" }] });
+          rows.push({
+            product_id: id,
+            title: p?.title ?? "",
+            slug: p?.slug ?? "",
+            ok: false,
+            errors: 1,
+            warnings: 0,
+            issues: [{ field: "audit", severity: "error", message: e?.message ?? "Audit failed" }],
+          });
         }
       }
-      let blob: Blob; let filename: string;
+      let blob: Blob;
+      let filename: string;
       if (format === "json") {
         blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
         filename = `ilwir-seo-audit-${new Date().toISOString().slice(0, 10)}.json`;
       } else {
         const esc = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-        const header = ["product_id","title","slug","ok","errors","warnings","field","severity","message"].join(",");
+        const header = [
+          "product_id",
+          "title",
+          "slug",
+          "ok",
+          "errors",
+          "warnings",
+          "field",
+          "severity",
+          "message",
+        ].join(",");
         const lines = [header];
         for (const r of rows) {
-          if (r.issues.length === 0) lines.push([r.product_id, r.title, r.slug, r.ok, r.errors, r.warnings, "", "", ""].map(esc).join(","));
-          else for (const iss of r.issues) lines.push([r.product_id, r.title, r.slug, r.ok, r.errors, r.warnings, iss.field, iss.severity, iss.message].map(esc).join(","));
+          if (r.issues.length === 0)
+            lines.push(
+              [r.product_id, r.title, r.slug, r.ok, r.errors, r.warnings, "", "", ""]
+                .map(esc)
+                .join(","),
+            );
+          else
+            for (const iss of r.issues)
+              lines.push(
+                [
+                  r.product_id,
+                  r.title,
+                  r.slug,
+                  r.ok,
+                  r.errors,
+                  r.warnings,
+                  iss.field,
+                  iss.severity,
+                  iss.message,
+                ]
+                  .map(esc)
+                  .join(","),
+              );
         }
         blob = new Blob([lines.join("\n")], { type: "text/csv" });
         filename = `ilwir-seo-audit-${new Date().toISOString().slice(0, 10)}.csv`;
       }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url; a.download = filename; a.click();
+      a.href = url;
+      a.download = filename;
+      a.click();
       URL.revokeObjectURL(url);
-      toast.success(`Exported ${rows.length} product${rows.length === 1 ? "" : "s"} (${format.toUpperCase()})`);
-    } finally { setExporting(false); }
+      toast.success(
+        `Exported ${rows.length} product${rows.length === 1 ? "" : "s"} (${format.toUpperCase()})`,
+      );
+    } finally {
+      setExporting(false);
+    }
   }
-
-
-
 
   return (
     <div className="p-6 md:p-10">
@@ -161,7 +243,9 @@ function ProductsPage() {
         </button>
       </div>
 
-      <ImportSourcesPanel onCreated={() => qc.invalidateQueries({ queryKey: ["admin-products"] })} />
+      <ImportSourcesPanel
+        onCreated={() => qc.invalidateQueries({ queryKey: ["admin-products"] })}
+      />
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {(["all", "pending"] as const).map((f) => (
@@ -195,11 +279,11 @@ function ProductsPage() {
       <ReadyChecklist products={rawProducts} pendingCount={draftSet.size} />
 
       <div className="mt-4 space-y-3">
-
         {isLoading && <p className="text-emerald-200/70">Loading your products…</p>}
         {filter === "pending" && filtered.length === 0 && !isLoading && (
           <p className="rounded-2xl border border-emerald-900/40 bg-black/30 p-4 text-sm text-emerald-200/70">
-            You're all caught up — every product's SEO draft is already live. Nothing to review here.
+            You're all caught up — every product's SEO draft is already live. Nothing to review
+            here.
           </p>
         )}
 
@@ -234,8 +318,8 @@ function ProductsPage() {
                           p.status === "published"
                             ? "text-emerald-300"
                             : p.status === "draft"
-                            ? "text-amber-300"
-                            : "text-emerald-200/40"
+                              ? "text-amber-300"
+                              : "text-emerald-200/40"
                         }
                       >
                         {p.status ?? (p.is_active ? "active" : "inactive")}
@@ -256,7 +340,10 @@ function ProductsPage() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <span
-                    onClick={(e) => { e.stopPropagation(); setAuditFor({ id: p.id, title: p.title }); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setAuditFor({ id: p.id, title: p.title });
+                    }}
                     className="cursor-pointer rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
                     title="Audit SEO fields, FAQ, pillars, images"
                   >
@@ -264,7 +351,10 @@ function ProductsPage() {
                   </span>
                   {draftSet.has(p.id) && (
                     <span
-                      onClick={(e) => { e.stopPropagation(); setDiffFor({ id: p.id, title: p.title }); }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDiffFor({ id: p.id, title: p.title });
+                      }}
                       className="cursor-pointer rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
                       title="Review draft vs live before publishing"
                     >
@@ -272,7 +362,10 @@ function ProductsPage() {
                     </span>
                   )}
                   <span
-                    onClick={(e) => { e.stopPropagation(); setEditing(p); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditing(p);
+                    }}
                     className="cursor-pointer rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
                   >
                     Edit
@@ -315,11 +408,12 @@ function ProductsPage() {
               qc.invalidateQueries({ queryKey: ["admin-products"] });
               qc.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
               setDiffFor(null);
-            } catch (err: any) { toast.error(err?.message ?? "Publish failed"); }
+            } catch (err: any) {
+              toast.error(err?.message ?? "Publish failed");
+            }
           }}
         />
       )}
-
 
       {editing && (
         <ProductDialog
@@ -334,7 +428,6 @@ function ProductsPage() {
           error={(save.error as any)?.message}
         />
       )}
-
     </div>
   );
 }
@@ -371,7 +464,10 @@ function ProductDialog({
   const [jsonLdErrors, setJsonLdErrors] = useState<string[]>([]);
   const [warningsAcked, setWarningsAcked] = useState(false);
   const [feedDiffReport, setFeedDiffReport] = useState<{
-    channels: Record<string, { title?: string; price?: string; availability?: string; warnings: string[] }>;
+    channels: Record<
+      string,
+      { title?: string; price?: string; availability?: string; warnings: string[] }
+    >;
     storefront?: { title?: string; price?: string; stock?: number } | null;
     totalWarnings: number;
   } | null>(null);
@@ -382,7 +478,8 @@ function ProductDialog({
   const qcInner = useQueryClient();
   const { data: historyRows, refetch: refetchHistory } = useQuery({
     queryKey: ["product-ai-drafts", editing.id ?? "new"],
-    queryFn: () => (editing.id ? listHistory({ data: { product_id: editing.id } }) : Promise.resolve([])),
+    queryFn: () =>
+      editing.id ? listHistory({ data: { product_id: editing.id } }) : Promise.resolve([]),
     enabled: !!editing.id && historyOpen,
   });
   const { data: collections } = useQuery({
@@ -395,16 +492,24 @@ function ProductDialog({
   const getDraft = useServerFn(getProductDraftContent);
   const { data: draftRow } = useQuery({
     queryKey: ["product-draft", editing.id ?? "new"],
-    queryFn: () => (editing.id ? getDraft({ data: { product_id: editing.id } }) : Promise.resolve(null)),
+    queryFn: () =>
+      editing.id ? getDraft({ data: { product_id: editing.id } }) : Promise.resolve(null),
     enabled: !!editing.id,
   });
   const meta = editing.metadata ?? {};
-  const draftPillars = draftRow?.pillars && typeof draftRow.pillars === "object" ? draftRow.pillars : null;
+  const draftPillars =
+    draftRow?.pillars && typeof draftRow.pillars === "object" ? draftRow.pillars : null;
   const draftFaq: any = Array.isArray(draftRow?.faq) ? draftRow.faq : null;
-  const initialPillars = draftPillars ?? (editing.pillars as any) ?? {
-    iman: "", leadership: "", workrate: "", ikhlas: "", respect: "",
-  };
-  const initialFaq: Array<{ q: string; a: string }> = draftFaq ?? (Array.isArray(editing.faq) ? editing.faq : []);
+  const initialPillars = draftPillars ??
+    (editing.pillars as any) ?? {
+      iman: "",
+      leadership: "",
+      workrate: "",
+      ikhlas: "",
+      respect: "",
+    };
+  const initialFaq: Array<{ q: string; a: string }> =
+    draftFaq ?? (Array.isArray(editing.faq) ? editing.faq : []);
   const initialKeywords: string[] = Array.isArray(meta.seo_keywords) ? meta.seo_keywords : [];
   const hasPendingDraft = !!draftRow;
 
@@ -448,9 +553,10 @@ function ProductDialog({
             .filter((r) => r && typeof r.q === "string" && typeof r.a === "string")
             .map((r) => ({ q: String(r.q), a: String(r.a) }))
         : prev.faq,
-      pillars: (draftRow as any).pillars && typeof (draftRow as any).pillars === "object"
-        ? { ...prev.pillars, ...((draftRow as any).pillars as any) }
-        : prev.pillars,
+      pillars:
+        (draftRow as any).pillars && typeof (draftRow as any).pillars === "object"
+          ? { ...prev.pillars, ...((draftRow as any).pillars as any) }
+          : prev.pillars,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftRow?.updated_at]);
@@ -472,7 +578,10 @@ function ProductDialog({
     }
     setGenerating(true);
     try {
-      const benefits = v.benefits_text.split(",").map((s: string) => s.trim()).filter(Boolean);
+      const benefits = v.benefits_text
+        .split(",")
+        .map((s: string) => s.trim())
+        .filter(Boolean);
       const out: any = await genFn({
         data: { title: v.title, description: v.description, benefits },
       });
@@ -480,7 +589,9 @@ function ProductDialog({
         ...prev,
         seo_title: out.seo_title || prev.seo_title,
         seo_description: out.seo_description || prev.seo_description,
-        seo_keywords_text: Array.isArray(out.keywords) ? out.keywords.join(", ") : prev.seo_keywords_text,
+        seo_keywords_text: Array.isArray(out.keywords)
+          ? out.keywords.join(", ")
+          : prev.seo_keywords_text,
         faq: Array.isArray(out.faq) ? out.faq : prev.faq,
         pillars: {
           iman: out.pillars?.iman || prev.pillars.iman,
@@ -499,8 +610,13 @@ function ProductDialog({
   }
 
   function slugify(s: string) {
-    return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+    return s
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 80);
   }
 
   async function runImport() {
@@ -546,9 +662,10 @@ function ProductDialog({
         description: out.description || prev.description,
         seo_title: out.seo_title || prev.seo_title,
         seo_description: out.seo_description || prev.seo_description,
-        benefits_text: Array.isArray(out.benefits) && out.benefits.length
-          ? out.benefits.join(", ")
-          : prev.benefits_text,
+        benefits_text:
+          Array.isArray(out.benefits) && out.benefits.length
+            ? out.benefits.join(", ")
+            : prev.benefits_text,
       }));
       toast.success("Polished — review before saving");
     } catch (e: any) {
@@ -561,7 +678,6 @@ function ProductDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4">
       <div className="max-h-[95dvh] w-full max-w-2xl overflow-y-auto overflow-x-hidden rounded-3xl border border-emerald-900/50 bg-[#02080a] p-4 sm:p-6 [&_input]:min-w-0 [&_textarea]:min-w-0 [&_select]:min-w-0">
-
         <h2 className="font-display text-xl font-bold text-emerald-50">
           {v.id ? "Edit product" : "New product"}
         </h2>
@@ -587,7 +703,9 @@ function ProductDialog({
                     : "bg-black/30 text-emerald-200/60 ring-emerald-800/60"
                 }`}
               >
-                <span className={`grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold ${done ? "bg-emerald-400/30" : "bg-emerald-900/60"}`}>
+                <span
+                  className={`grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold ${done ? "bg-emerald-400/30" : "bg-emerald-900/60"}`}
+                >
                   {done ? "✓" : n}
                 </span>
                 {label}
@@ -643,11 +761,15 @@ function ProductDialog({
           {importedImages.length > 0 && (
             <div className="mt-3">
               <p className="text-[10px] uppercase tracking-widest text-amber-200/60">
-                {importedImages.length} imported image{importedImages.length === 1 ? "" : "s"} — rehosted to store on save
+                {importedImages.length} imported image{importedImages.length === 1 ? "" : "s"} —
+                rehosted to store on save
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {importedImages.map((u, i) => (
-                  <div key={u} className="group relative h-14 w-14 overflow-hidden rounded ring-1 ring-amber-400/30">
+                  <div
+                    key={u}
+                    className="group relative h-14 w-14 overflow-hidden rounded ring-1 ring-amber-400/30"
+                  >
                     <img src={u} alt="" className="h-full w-full object-cover" loading="lazy" />
                     <button
                       type="button"
@@ -665,17 +787,30 @@ function ProductDialog({
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">Title</span>
-            <input value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} className={inputCls} />
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+              Title
+            </span>
+            <input
+              value={v.title}
+              onChange={(e) => setV({ ...v, title: e.target.value })}
+              className={inputCls}
+            />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">Slug</span>
-            <input value={v.slug} onChange={(e) => setV({ ...v, slug: e.target.value })} className={inputCls} />
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+              Slug
+            </span>
+            <input
+              value={v.slug}
+              onChange={(e) => setV({ ...v, slug: e.target.value })}
+              className={inputCls}
+            />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">Price (cents)</span>
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+              Price (cents)
+            </span>
             <input
               type="number"
               value={v.price_cents}
@@ -684,7 +819,9 @@ function ProductDialog({
             />
           </label>
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">Description</span>
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+              Description
+            </span>
             <textarea
               rows={4}
               value={v.description}
@@ -694,7 +831,9 @@ function ProductDialog({
           </label>
 
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">Collection</span>
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+              Collection
+            </span>
             <select
               value={v.collection_id || ""}
               onChange={(e) => setV({ ...v, collection_id: e.target.value })}
@@ -741,7 +880,9 @@ function ProductDialog({
           </label>
 
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">SEO meta title</span>
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+              SEO meta title
+            </span>
             <input
               value={v.seo_title}
               onChange={(e) => setV({ ...v, seo_title: e.target.value })}
@@ -750,7 +891,9 @@ function ProductDialog({
             />
           </label>
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">SEO meta description</span>
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+              SEO meta description
+            </span>
             <textarea
               rows={2}
               value={v.seo_description}
@@ -760,7 +903,9 @@ function ProductDialog({
             />
           </label>
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">SEO keywords (comma-separated)</span>
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+              SEO keywords (comma-separated)
+            </span>
             <input
               value={v.seo_keywords_text}
               onChange={(e) => setV({ ...v, seo_keywords_text: e.target.value })}
@@ -785,14 +930,14 @@ function ProductDialog({
             {v.faq.length === 0 && (
               <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-100">
                 <b>No FAQ authored.</b> The public product page will hide the FAQ block and
-                <b> no FAQPage JSON-LD</b> will be emitted (Google policy — never fake Q&A).
-                Click <i>Generate with AI</i> above, then edit the drafts before saving.
+                <b> no FAQPage JSON-LD</b> will be emitted (Google policy — never fake Q&A). Click{" "}
+                <i>Generate with AI</i> above, then edit the drafts before saving.
               </div>
             )}
             {v.faq.length > 0 && v.faq.some((r) => !r.q.trim() || !r.a.trim()) && (
               <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-2.5 text-[11px] leading-relaxed text-rose-100">
-                Some FAQ rows are missing a question or answer. Empty rows are dropped on save
-                and won't appear in JSON-LD.
+                Some FAQ rows are missing a question or answer. Empty rows are dropped on save and
+                won't appear in JSON-LD.
               </div>
             )}
 
@@ -839,9 +984,11 @@ function ProductDialog({
             <div className="mb-2 text-[11px] uppercase tracking-widest text-amber-300/80">
               ILWIR pillars · canonical 5 (Iman · Leadership · Workrate · Ikhlas · Respect)
             </div>
-            {(["iman","leadership","workrate","ikhlas","respect"] as const).map((k) => (
+            {(["iman", "leadership", "workrate", "ikhlas", "respect"] as const).map((k) => (
               <label key={k} className="mb-2 block">
-                <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">{k}</span>
+                <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+                  {k}
+                </span>
                 <textarea
                   rows={2}
                   value={v.pillars[k]}
@@ -852,7 +999,6 @@ function ProductDialog({
               </label>
             ))}
           </div>
-
 
           <div className="sm:col-span-2">
             <button
@@ -876,7 +1022,10 @@ function ProductDialog({
             </p>
           </div>
         </div>
-        <SeoPreviewPanel v={v} hasImage={(editing.product_images?.length ?? 0) > 0 || importedImages.length > 0} />
+        <SeoPreviewPanel
+          v={v}
+          hasImage={(editing.product_images?.length ?? 0) > 0 || importedImages.length > 0}
+        />
         {/* Save validation: block Save until Draft → Polish → FAQ + required
              fields are ready, and run a client-side JSON-LD validator so
              admins see honesty warnings before shipping to the storefront. */}
@@ -887,11 +1036,12 @@ function ProductDialog({
           if (!(v.price_cents > 0)) missing.push("price > 0");
           if (!v.description || v.description.trim().length < 40)
             missing.push("description (≥40 chars)");
-          const hasImage =
-            (editing.product_images?.length ?? 0) > 0 || importedImages.length > 0;
+          const hasImage = (editing.product_images?.length ?? 0) > 0 || importedImages.length > 0;
           if (!hasImage) missing.push("at least 1 image");
           const faqAuthored = (v.faq ?? []).filter((r: any) => r.q?.trim() && r.a?.trim());
-          const faqIncomplete = (v.faq ?? []).some((r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()));
+          const faqIncomplete = (v.faq ?? []).some(
+            (r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()),
+          );
           if (faqIncomplete) missing.push("finish every FAQ row (both Q + A)");
           if (missing.length || jsonLdErrors.length || jsonLdWarnings.length || feedDiffReport) {
             return (
@@ -905,7 +1055,9 @@ function ProductDialog({
                   <div className="rounded-2xl border border-rose-500/50 bg-rose-500/10 p-3 text-rose-100">
                     <b>JSON-LD errors — publishing blocked:</b>
                     <ul className="mt-1 list-disc pl-5">
-                      {jsonLdErrors.map((w, i) => <li key={i}>{w}</li>)}
+                      {jsonLdErrors.map((w, i) => (
+                        <li key={i}>{w}</li>
+                      ))}
                     </ul>
                   </div>
                 )}
@@ -914,29 +1066,50 @@ function ProductDialog({
                     <div className="flex items-center justify-between gap-2">
                       <b>Honesty warnings (won't block save):</b>
                       <label className="inline-flex items-center gap-1 text-[11px] text-amber-200">
-                        <input type="checkbox" checked={warningsAcked} onChange={(e) => setWarningsAcked(e.target.checked)} />
+                        <input
+                          type="checkbox"
+                          checked={warningsAcked}
+                          onChange={(e) => setWarningsAcked(e.target.checked)}
+                        />
                         I've reviewed these
                       </label>
                     </div>
                     <ul className="mt-1 list-disc pl-5">
-                      {jsonLdWarnings.map((w, i) => <li key={i}>{w}</li>)}
+                      {jsonLdWarnings.map((w, i) => (
+                        <li key={i}>{w}</li>
+                      ))}
                     </ul>
                   </div>
                 )}
                 {feedDiffReport && feedDiffReport.totalWarnings > 0 && (
                   <div className="rounded-2xl border border-rose-500/50 bg-rose-500/10 p-3 text-rose-100">
-                    <b>Feed mapping mismatches — publish blocked ({feedDiffReport.totalWarnings}):</b>
+                    <b>
+                      Feed mapping mismatches — publish blocked ({feedDiffReport.totalWarnings}):
+                    </b>
                     <div className="mt-2 grid gap-2 sm:grid-cols-3">
                       {(["google", "meta", "tiktok"] as const).map((ch) => {
                         const c = feedDiffReport.channels[ch] ?? { warnings: [] as string[] };
                         const s = feedDiffReport.storefront ?? {};
                         const w = c.warnings ?? [];
-                        const Row = ({ label, expected, actual }: { label: string; expected?: any; actual?: any }) => {
+                        const Row = ({
+                          label,
+                          expected,
+                          actual,
+                        }: {
+                          label: string;
+                          expected?: any;
+                          actual?: any;
+                        }) => {
                           const mismatch = String(expected ?? "") !== String(actual ?? "");
                           return (
                             <div className="mt-1 text-[10px] leading-tight">
-                              <div className="uppercase tracking-wider text-rose-200/60">{label}</div>
-                              <div className="text-emerald-100/80"><span className="opacity-60">expected:</span> {String(expected ?? "—")}</div>
+                              <div className="uppercase tracking-wider text-rose-200/60">
+                                {label}
+                              </div>
+                              <div className="text-emerald-100/80">
+                                <span className="opacity-60">expected:</span>{" "}
+                                {String(expected ?? "—")}
+                              </div>
                               <div className={mismatch ? "text-rose-100" : "text-emerald-100/80"}>
                                 <span className="opacity-60">{ch}:</span> {String(actual ?? "—")}
                               </div>
@@ -944,13 +1117,20 @@ function ProductDialog({
                           );
                         };
                         return (
-                          <div key={ch} className="rounded-lg border border-rose-500/30 bg-black/30 p-2">
-                            <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-rose-200/80">{ch}</div>
+                          <div
+                            key={ch}
+                            className="rounded-lg border border-rose-500/30 bg-black/30 p-2"
+                          >
+                            <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-rose-200/80">
+                              {ch}
+                            </div>
                             {w.length === 0 ? (
                               <div className="text-[11px] text-emerald-200/70">✓ No issues</div>
                             ) : (
                               <ul className="list-disc pl-4 text-[11px]">
-                                {w.map((msg, i) => <li key={i}>{msg}</li>)}
+                                {w.map((msg, i) => (
+                                  <li key={i}>{msg}</li>
+                                ))}
                               </ul>
                             )}
                             <Row label="title" expected={s.title} actual={c.title} />
@@ -978,7 +1158,10 @@ function ProductDialog({
           {editing.id && (
             <button
               type="button"
-              onClick={() => { setHistoryOpen(true); refetchHistory(); }}
+              onClick={() => {
+                setHistoryOpen(true);
+                refetchHistory();
+              }}
               className="inline-flex items-center gap-1.5 rounded-full bg-black/40 px-4 py-2 text-sm text-emerald-100 ring-1 ring-emerald-800/60 hover:bg-black/60"
               title="View timestamped AI draft snapshots and restore any of them"
             >
@@ -1012,9 +1195,13 @@ function ProductDialog({
                     const jr = validateJsonLd(faqNode);
                     const errs: string[] = [];
                     const warns: string[] = [];
-                    if (!jr.ok) jr.errors.forEach((e) => errs.push(`${e.type}: missing ${e.missing.join(", ")}`));
+                    if (!jr.ok)
+                      jr.errors.forEach((e) =>
+                        errs.push(`${e.type}: missing ${e.missing.join(", ")}`),
+                      );
                     const suspicious = cleanFaq.filter((r: any) => r.a.length < 20);
-                    if (suspicious.length) warns.push(`${suspicious.length} FAQ answer(s) look too short (<20 chars).`);
+                    if (suspicious.length)
+                      warns.push(`${suspicious.length} FAQ answer(s) look too short (<20 chars).`);
                     setJsonLdErrors(errs);
                     setJsonLdWarnings(warns);
                     if (errs.length) {
@@ -1033,7 +1220,9 @@ function ProductDialog({
                       storefront: report.storefront ?? null,
                       totalWarnings: report.totalWarnings,
                     });
-                    toast.error(`Feed mapping mismatches (${report.totalWarnings}) — publish blocked.`);
+                    toast.error(
+                      `Feed mapping mismatches (${report.totalWarnings}) — publish blocked.`,
+                    );
                     return;
                   }
                   toast.success("All validations passed — safe to publish.");
@@ -1054,15 +1243,30 @@ function ProductDialog({
               key={mode}
               onClick={async () => {
                 const frames = v.spin_frames_text
-                  .split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+                  .split(/\r?\n/)
+                  .map((s) => s.trim())
+                  .filter(Boolean);
                 const benefits = v.benefits_text
-                  .split(",").map((s: string) => s.trim()).filter(Boolean);
+                  .split(",")
+                  .map((s: string) => s.trim())
+                  .filter(Boolean);
                 const {
-                  spin_frames_text, benefits_text, limited, seo_title, seo_description,
-                  seo_keywords_text, faq: faqDraft, pillars: pillarsDraft,
-                  showSpinAdvanced, collection_id, ...rest
+                  spin_frames_text,
+                  benefits_text,
+                  limited,
+                  seo_title,
+                  seo_description,
+                  seo_keywords_text,
+                  faq: faqDraft,
+                  pillars: pillarsDraft,
+                  showSpinAdvanced,
+                  collection_id,
+                  ...rest
                 } = v;
-                const keywords = seo_keywords_text.split(",").map((s: string) => s.trim()).filter(Boolean);
+                const keywords = seo_keywords_text
+                  .split(",")
+                  .map((s: string) => s.trim())
+                  .filter(Boolean);
                 const cleanFaq = (faqDraft ?? [])
                   .map((r) => ({ q: (r.q ?? "").trim(), a: (r.a ?? "").trim() }))
                   .filter((r) => r.q && r.a);
@@ -1117,7 +1321,9 @@ function ProductDialog({
                   }
                   const suspicious = cleanFaq.filter((r) => r.a.length < 20);
                   if (suspicious.length)
-                    warnings.push(`${suspicious.length} FAQ answer(s) look too short (<20 chars) — consider writing longer answers.`);
+                    warnings.push(
+                      `${suspicious.length} FAQ answer(s) look too short (<20 chars) — consider writing longer answers.`,
+                    );
                 }
                 // Pre-publish feed mapping re-check: mirror the rules in
                 // store-feed-diff so we block on the same issues the ad
@@ -1125,12 +1331,18 @@ function ProductDialog({
                 if (mode === "publish") {
                   const titleLen = (v.title ?? "").trim().length;
                   if (titleLen > 150)
-                    errors.push(`Feed rule: title is ${titleLen} chars — Google Merchant hard-caps at 150.`);
+                    errors.push(
+                      `Feed rule: title is ${titleLen} chars — Google Merchant hard-caps at 150.`,
+                    );
                   if (titleLen < 10)
-                    warnings.push("Feed rule: title is very short (<10 chars) — ad channels prefer 20–70.");
+                    warnings.push(
+                      "Feed rule: title is very short (<10 chars) — ad channels prefer 20–70.",
+                    );
                   const imageCount = (editing.product_images?.length ?? 0) + importedImages.length;
                   if (imageCount === 0)
-                    errors.push("Feed rule: at least one product image is required for Meta/Google/TikTok feeds.");
+                    errors.push(
+                      "Feed rule: at least one product image is required for Meta/Google/TikTok feeds.",
+                    );
                   if (!(v.price_cents > 0))
                     errors.push("Feed rule: price must be greater than 0 for paid channels.");
                   if (!v.description || v.description.trim().length < 40)
@@ -1170,19 +1382,23 @@ function ProductDialog({
                 const productId = saved?.id ?? rest.id;
                 // Snapshot to draft history (best-effort, non-blocking).
                 if (productId) {
-                  saveHistory({ data: {
-                    product_id: productId,
-                    snapshot: { ...payload, faq: cleanFaq, pillars: cleanPillars, mode },
-                    label: mode === "publish" ? "Publish snapshot" : "Draft snapshot",
-                  }}).catch(() => {});
+                  saveHistory({
+                    data: {
+                      product_id: productId,
+                      snapshot: { ...payload, faq: cleanFaq, pillars: cleanPillars, mode },
+                      label: mode === "publish" ? "Publish snapshot" : "Draft snapshot",
+                    },
+                  }).catch(() => {});
                 }
                 if (mode === "draft" && productId) {
                   try {
-                    await upsertDraft({ data: {
-                      product_id: productId,
-                      faq: cleanFaq.length > 0 ? cleanFaq : null,
-                      pillars: hasAnyPillar ? (cleanPillars as any) : null,
-                    }});
+                    await upsertDraft({
+                      data: {
+                        product_id: productId,
+                        faq: cleanFaq.length > 0 ? cleanFaq : null,
+                        pillars: hasAnyPillar ? (cleanPillars as any) : null,
+                      },
+                    });
                     qcInner.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
                     qcInner.invalidateQueries({ queryKey: ["product-draft", productId] });
                   } catch (e: any) {
@@ -1190,12 +1406,24 @@ function ProductDialog({
                   }
                 } else if (mode === "publish" && productId) {
                   // Clear any lingering draft so the pending badge disappears.
-                  await upsertDraft({ data: { product_id: productId, faq: null, pillars: null } }).catch(() => {});
+                  await upsertDraft({
+                    data: { product_id: productId, faq: null, pillars: null },
+                  }).catch(() => {});
                   qcInner.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
                 }
-                toast.success(mode === "publish" ? "Published — live on storefront" : "Draft saved (invisible to shoppers)");
+                toast.success(
+                  mode === "publish"
+                    ? "Published — live on storefront"
+                    : "Draft saved (invisible to shoppers)",
+                );
                 if (mode === "publish" && productId) {
-                  logDraftEvent({ data: { product_id: productId, action: "product_published", details: { title: v.title } } }).catch(() => {});
+                  logDraftEvent({
+                    data: {
+                      product_id: productId,
+                      action: "product_published",
+                      details: { title: v.title },
+                    },
+                  }).catch(() => {});
                 }
                 if (productId && importedImages.length > 0) {
                   let pos = (editing.product_images?.length ?? 0) + 1;
@@ -1207,18 +1435,40 @@ function ProductDialog({
                       try {
                         const check: any = await validateImg({ data: { url: b.plainUrl } });
                         if (check.errors?.length) toast.error(`Image issue: ${check.errors[0]}`);
-                        else if (check.warnings?.length) toast.warning(`Image warning: ${check.warnings[0]}`);
-                      } catch { /* validation failure never blocks save */ }
-                      await addImg({ data: { product_id: productId, url: b.plainUrl, position: pos++, alt: "original" } });
+                        else if (check.warnings?.length)
+                          toast.warning(`Image warning: ${check.warnings[0]}`);
+                      } catch {
+                        /* validation failure never blocks save */
+                      }
+                      await addImg({
+                        data: {
+                          product_id: productId,
+                          url: b.plainUrl,
+                          position: pos++,
+                          alt: "original",
+                        },
+                      });
                       if (b.brandedUrl) {
-                        await addImg({ data: { product_id: productId, url: b.brandedUrl, position: pos++, alt: "branded" } });
+                        await addImg({
+                          data: {
+                            product_id: productId,
+                            url: b.brandedUrl,
+                            position: pos++,
+                            alt: "branded",
+                          },
+                        });
                       }
                       ok++;
                     } catch (e: any) {
-                      toast.error(`Couldn't rehost ${url.slice(0, 40)}… — ${e?.message ?? "failed"}`);
+                      toast.error(
+                        `Couldn't rehost ${url.slice(0, 40)}… — ${e?.message ?? "failed"}`,
+                      );
                     }
                   }
-                  if (ok > 0) toast.success(`Imported ${ok} image${ok === 1 ? "" : "s"} (plain + ILWIR-branded)`);
+                  if (ok > 0)
+                    toast.success(
+                      `Imported ${ok} image${ok === 1 ? "" : "s"} (plain + ILWIR-branded)`,
+                    );
                 }
               }}
               disabled={
@@ -1228,15 +1478,21 @@ function ProductDialog({
                 !(v.price_cents > 0) ||
                 !v.description ||
                 v.description.trim().length < 40 ||
-                ((editing.product_images?.length ?? 0) + importedImages.length) === 0 ||
-                (v.faq ?? []).some((r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()))
+                (editing.product_images?.length ?? 0) + importedImages.length === 0 ||
+                (v.faq ?? []).some(
+                  (r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()),
+                )
               }
               className={
                 mode === "publish"
                   ? "rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
                   : "rounded-full bg-emerald-500/15 px-5 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25 disabled:opacity-50"
               }
-              title={mode === "publish" ? "Write FAQ + pillars into live columns" : "Save FAQ + pillars as draft in metadata (invisible to shoppers)"}
+              title={
+                mode === "publish"
+                  ? "Write FAQ + pillars into live columns"
+                  : "Save FAQ + pillars as draft in metadata (invisible to shoppers)"
+              }
             >
               {saving ? "Saving…" : mode === "publish" ? "Save & publish content" : "Save draft"}
             </button>
@@ -1250,15 +1506,28 @@ function ProductDialog({
         {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
       </div>
       {historyOpen && (
-        <div className="fixed inset-0 z-50 flex items-stretch justify-end bg-black/70 p-0 sm:p-4" onClick={() => setHistoryOpen(false)}>
-          <div className="ml-auto flex h-full w-full max-w-md flex-col overflow-hidden rounded-none border border-emerald-800/40 bg-[#0a1512] sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="fixed inset-0 z-50 flex items-stretch justify-end bg-black/70 p-0 sm:p-4"
+          onClick={() => setHistoryOpen(false)}
+        >
+          <div
+            className="ml-auto flex h-full w-full max-w-md flex-col overflow-hidden rounded-none border border-emerald-800/40 bg-[#0a1512] sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-emerald-900/40 p-4">
               <h4 className="text-sm font-semibold text-emerald-100">Draft history</h4>
-              <button onClick={() => setHistoryOpen(false)} className="text-xs text-emerald-200/60 hover:text-emerald-100">Close</button>
+              <button
+                onClick={() => setHistoryOpen(false)}
+                className="text-xs text-emerald-200/60 hover:text-emerald-100"
+              >
+                Close
+              </button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 text-xs text-emerald-100/80">
               {!historyRows || historyRows.length === 0 ? (
-                <p className="text-emerald-200/50">No draft snapshots yet — each save records a timestamped version here.</p>
+                <p className="text-emerald-200/50">
+                  No draft snapshots yet — each save records a timestamped version here.
+                </p>
               ) : (
                 <>
                   <div className="mb-3 rounded-lg border border-emerald-900/40 bg-black/30 p-2 text-[11px] text-emerald-200/70">
@@ -1269,7 +1538,10 @@ function ProductDialog({
                       const [aId, bId] = compareIds;
                       const checked = aId === row.id || bId === row.id;
                       return (
-                        <li key={row.id} className="rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+                        <li
+                          key={row.id}
+                          className="rounded-xl border border-emerald-900/40 bg-black/30 p-3"
+                        >
                           <div className="flex items-center justify-between gap-2">
                             <label className="flex flex-1 items-start gap-2 cursor-pointer">
                               <input
@@ -1281,14 +1553,19 @@ function ProductDialog({
                                     else if (!bId) setCompareIds([aId, row.id]);
                                     else setCompareIds([bId, row.id]);
                                   } else {
-                                    setCompareIds([aId === row.id ? null : aId, bId === row.id ? null : bId]);
+                                    setCompareIds([
+                                      aId === row.id ? null : aId,
+                                      bId === row.id ? null : bId,
+                                    ]);
                                   }
                                 }}
                                 className="mt-1"
                               />
                               <div>
                                 <div className="text-emerald-100">{row.label ?? "Snapshot"}</div>
-                                <div className="text-[10px] text-emerald-200/50">{new Date(row.created_at).toLocaleString()}</div>
+                                <div className="text-[10px] text-emerald-200/50">
+                                  {new Date(row.created_at).toLocaleString()}
+                                </div>
                               </div>
                             </label>
                             <div className="flex gap-1.5">
@@ -1315,36 +1592,51 @@ function ProductDialog({
                       );
                     })}
                   </ul>
-                  {compareIds[0] && compareIds[1] && (() => {
-                    const a = historyRows.find((r: any) => r.id === compareIds[0]);
-                    const b = historyRows.find((r: any) => r.id === compareIds[1]);
-                    if (!a || !b) return null;
-                    const keys = ["title", "description", "price_cents", "faq", "pillars"];
-                    const diffs = keys.filter((k) => JSON.stringify((a.snapshot as any)?.[k]) !== JSON.stringify((b.snapshot as any)?.[k]));
-                    return (
-                      <div className="mt-4 rounded-xl border border-emerald-800/40 bg-black/50 p-3">
-                        <div className="mb-2 text-[11px] font-semibold text-emerald-200">Diff: {new Date(a.created_at).toLocaleString()} → {new Date(b.created_at).toLocaleString()}</div>
-                        {diffs.length === 0 ? (
-                          <div className="text-[11px] text-emerald-300">No differences in tracked fields.</div>
-                        ) : (
-                          <div className="space-y-2">
-                            {diffs.map((k) => (
-                              <div key={k} className="grid grid-cols-2 gap-2 text-[11px]">
-                                <div className="rounded bg-rose-500/10 p-2 ring-1 ring-rose-500/30">
-                                  <div className="mb-1 text-rose-200/80">{k} — before</div>
-                                  <pre className="whitespace-pre-wrap break-words text-rose-100/90">{JSON.stringify((a.snapshot as any)?.[k] ?? null, null, 2)}</pre>
-                                </div>
-                                <div className="rounded bg-emerald-500/10 p-2 ring-1 ring-emerald-500/30">
-                                  <div className="mb-1 text-emerald-200/80">{k} — after</div>
-                                  <pre className="whitespace-pre-wrap break-words text-emerald-100/90">{JSON.stringify((b.snapshot as any)?.[k] ?? null, null, 2)}</pre>
-                                </div>
-                              </div>
-                            ))}
+                  {compareIds[0] &&
+                    compareIds[1] &&
+                    (() => {
+                      const a = historyRows.find((r: any) => r.id === compareIds[0]);
+                      const b = historyRows.find((r: any) => r.id === compareIds[1]);
+                      if (!a || !b) return null;
+                      const keys = ["title", "description", "price_cents", "faq", "pillars"];
+                      const diffs = keys.filter(
+                        (k) =>
+                          JSON.stringify((a.snapshot as any)?.[k]) !==
+                          JSON.stringify((b.snapshot as any)?.[k]),
+                      );
+                      return (
+                        <div className="mt-4 rounded-xl border border-emerald-800/40 bg-black/50 p-3">
+                          <div className="mb-2 text-[11px] font-semibold text-emerald-200">
+                            Diff: {new Date(a.created_at).toLocaleString()} →{" "}
+                            {new Date(b.created_at).toLocaleString()}
                           </div>
-                        )}
-                      </div>
-                    );
-                  })()}
+                          {diffs.length === 0 ? (
+                            <div className="text-[11px] text-emerald-300">
+                              No differences in tracked fields.
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              {diffs.map((k) => (
+                                <div key={k} className="grid grid-cols-2 gap-2 text-[11px]">
+                                  <div className="rounded bg-rose-500/10 p-2 ring-1 ring-rose-500/30">
+                                    <div className="mb-1 text-rose-200/80">{k} — before</div>
+                                    <pre className="whitespace-pre-wrap break-words text-rose-100/90">
+                                      {JSON.stringify((a.snapshot as any)?.[k] ?? null, null, 2)}
+                                    </pre>
+                                  </div>
+                                  <div className="rounded bg-emerald-500/10 p-2 ring-1 ring-emerald-500/30">
+                                    <div className="mb-1 text-emerald-200/80">{k} — after</div>
+                                    <pre className="whitespace-pre-wrap break-words text-emerald-100/90">
+                                      {JSON.stringify((b.snapshot as any)?.[k] ?? null, null, 2)}
+                                    </pre>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                 </>
               )}
             </div>
@@ -1352,7 +1644,11 @@ function ProductDialog({
               <div className="border-t border-emerald-900/40 bg-emerald-950/60 p-3 text-[11px] text-emerald-100">
                 Restored a previous snapshot.{" "}
                 <button
-                  onClick={() => { setV(preRestoreV); setPreRestoreV(null); toast.success("Reverted to your previous edits"); }}
+                  onClick={() => {
+                    setV(preRestoreV);
+                    setPreRestoreV(null);
+                    toast.success("Reverted to your previous edits");
+                  }}
                   className="ml-1 rounded-full bg-emerald-500/25 px-2 py-0.5 ring-1 ring-emerald-400/30 hover:bg-emerald-500/35"
                 >
                   Undo restore
@@ -1363,15 +1659,30 @@ function ProductDialog({
         </div>
       )}
       {restoreConfirm && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4" onClick={() => setRestoreConfirm(null)}>
-          <div className="w-full max-w-sm rounded-2xl border border-emerald-800/40 bg-[#0a1512] p-5 text-sm text-emerald-100" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4"
+          onClick={() => setRestoreConfirm(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-emerald-800/40 bg-[#0a1512] p-5 text-sm text-emerald-100"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="mb-2 text-base font-semibold">Restore this snapshot?</div>
             <div className="mb-4 text-xs text-emerald-200/70">
-              This will replace your current edits (title, description, price, FAQ, pillars) with the snapshot from{" "}
-              <span className="text-emerald-100">{new Date(restoreConfirm.created_at).toLocaleString()}</span>. You can undo right after.
+              This will replace your current edits (title, description, price, FAQ, pillars) with
+              the snapshot from{" "}
+              <span className="text-emerald-100">
+                {new Date(restoreConfirm.created_at).toLocaleString()}
+              </span>
+              . You can undo right after.
             </div>
             <div className="flex justify-end gap-2">
-              <button onClick={() => setRestoreConfirm(null)} className="rounded-full px-3 py-1.5 text-xs text-emerald-200/70 hover:text-emerald-100">Cancel</button>
+              <button
+                onClick={() => setRestoreConfirm(null)}
+                className="rounded-full px-3 py-1.5 text-xs text-emerald-200/70 hover:text-emerald-100"
+              >
+                Cancel
+              </button>
               <button
                 onClick={() => {
                   const s = restoreConfirm.snapshot ?? {};
@@ -1386,7 +1697,16 @@ function ProductDialog({
                   }));
                   toast.success("Restored — review then Save to persist");
                   if (editing?.id) {
-                    logDraftEvent({ data: { product_id: editing.id, action: "draft_restored", details: { snapshot_id: restoreConfirm.id, snapshot_at: restoreConfirm.created_at } } }).catch(() => {});
+                    logDraftEvent({
+                      data: {
+                        product_id: editing.id,
+                        action: "draft_restored",
+                        details: {
+                          snapshot_id: restoreConfirm.id,
+                          snapshot_at: restoreConfirm.created_at,
+                        },
+                      },
+                    }).catch(() => {});
                   }
                   setRestoreConfirm(null);
                 }}
@@ -1459,9 +1779,7 @@ function ProductDetails({ product }: { product: any }) {
     const others = sortedImages.filter((i: any) => i.id !== imgId);
     await Promise.all([
       updImg({ data: { id: imgId, position: 0 } }),
-      ...others.map((img: any, idx: number) =>
-        updImg({ data: { id: img.id, position: idx + 1 } }),
-      ),
+      ...others.map((img: any, idx: number) => updImg({ data: { id: img.id, position: idx + 1 } })),
     ]);
     refresh();
   }
@@ -1517,11 +1835,12 @@ function ProductDetails({ product }: { product: any }) {
           is_active: product.is_active,
           video_url: "video_url" in patch ? patch.video_url : (product.video_url ?? null),
           video_poster_url:
-            "video_poster_url" in patch ? patch.video_poster_url : (product.video_poster_url ?? null),
+            "video_poster_url" in patch
+              ? patch.video_poster_url
+              : (product.video_poster_url ?? null),
           video_aspect:
             "video_aspect" in patch ? patch.video_aspect : (product.video_aspect ?? null),
-          video_width:
-            "video_width" in patch ? patch.video_width : (product.video_width ?? null),
+          video_width: "video_width" in patch ? patch.video_width : (product.video_width ?? null),
           video_height:
             "video_height" in patch ? patch.video_height : (product.video_height ?? null),
           primary_media:
@@ -1594,7 +1913,11 @@ function ProductDetails({ product }: { product: any }) {
         };
         v.onloadedmetadata = () => {
           const seekTo = Math.min(1.0, isFinite(v.duration) ? v.duration / 10 : 0.5);
-          try { v.currentTime = seekTo; } catch { done(null); }
+          try {
+            v.currentTime = seekTo;
+          } catch {
+            done(null);
+          }
         };
         v.onseeked = () => {
           try {
@@ -1610,7 +1933,9 @@ function ProductDetails({ product }: { product: any }) {
             if (!ctx) return done(null);
             ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
             canvas.toBlob((b) => done(b), "image/jpeg", 0.85);
-          } catch { done(null); }
+          } catch {
+            done(null);
+          }
         };
         v.onerror = () => done(null);
         setTimeout(() => done(null), 8000);
@@ -1636,13 +1961,18 @@ function ProductDetails({ product }: { product: any }) {
   async function getProductSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
     return await getUpload({ data: { ext, ...(opts ?? {}) } as any });
   }
-  async function getProductVideoSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
+  async function getProductVideoSignedUrl(
+    ext: string,
+    opts?: { contentType?: string; size?: number },
+  ) {
     return await getStoreAsset({ data: { folder: "products-video", ext, ...(opts ?? {}) } });
   }
-  async function getProductPosterSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
+  async function getProductPosterSignedUrl(
+    ext: string,
+    opts?: { contentType?: string; size?: number },
+  ) {
     return await getStoreAsset({ data: { folder: "products-video-poster", ext, ...(opts ?? {}) } });
   }
-
 
   return (
     <div className="space-y-6 border-t border-emerald-900/30 p-4">
@@ -1652,11 +1982,15 @@ function ProductDetails({ product }: { product: any }) {
         </h3>
         <div className="mt-3 space-y-2">
           {(product.product_variants ?? []).map((v: any) => (
-            <div key={v.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-emerald-950/30 p-2 text-xs">
+            <div
+              key={v.id}
+              className="flex flex-wrap items-center gap-2 rounded-lg bg-emerald-950/30 p-2 text-xs"
+            >
               <input
                 defaultValue={v.size ?? ""}
                 onBlur={(e) =>
-                  e.target.value !== (v.size ?? "") && saveVariant.mutate({ ...v, size: e.target.value })
+                  e.target.value !== (v.size ?? "") &&
+                  saveVariant.mutate({ ...v, size: e.target.value })
                 }
                 placeholder="size"
                 className={`${inputCls} max-w-[80px]`}
@@ -1664,7 +1998,8 @@ function ProductDetails({ product }: { product: any }) {
               <input
                 defaultValue={v.color ?? ""}
                 onBlur={(e) =>
-                  e.target.value !== (v.color ?? "") && saveVariant.mutate({ ...v, color: e.target.value })
+                  e.target.value !== (v.color ?? "") &&
+                  saveVariant.mutate({ ...v, color: e.target.value })
                 }
                 placeholder="color"
                 className={`${inputCls} max-w-[100px]`}
@@ -1672,7 +2007,8 @@ function ProductDetails({ product }: { product: any }) {
               <input
                 defaultValue={v.sku ?? ""}
                 onBlur={(e) =>
-                  e.target.value !== (v.sku ?? "") && saveVariant.mutate({ ...v, sku: e.target.value })
+                  e.target.value !== (v.sku ?? "") &&
+                  saveVariant.mutate({ ...v, sku: e.target.value })
                 }
                 placeholder="sku"
                 className={`${inputCls} max-w-[120px]`}
@@ -1706,11 +2042,38 @@ function ProductDetails({ product }: { product: any }) {
             </div>
           ))}
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-emerald-900/40 p-2">
-            <input value={nv.size} onChange={(e) => setNv({ ...nv, size: e.target.value })} placeholder="size" className={`${inputCls} max-w-[80px]`} />
-            <input value={nv.color} onChange={(e) => setNv({ ...nv, color: e.target.value })} placeholder="color" className={`${inputCls} max-w-[100px]`} />
-            <input value={nv.sku} onChange={(e) => setNv({ ...nv, sku: e.target.value })} placeholder="sku" className={`${inputCls} max-w-[120px]`} />
-            <input type="number" value={nv.stock} onChange={(e) => setNv({ ...nv, stock: Number(e.target.value) || 0 })} placeholder="stock" className={`${inputCls} max-w-[80px]`} />
-            <input type="number" value={nv.price_cents} onChange={(e) => setNv({ ...nv, price_cents: e.target.value })} placeholder="price¢" className={`${inputCls} max-w-[100px]`} />
+            <input
+              value={nv.size}
+              onChange={(e) => setNv({ ...nv, size: e.target.value })}
+              placeholder="size"
+              className={`${inputCls} max-w-[80px]`}
+            />
+            <input
+              value={nv.color}
+              onChange={(e) => setNv({ ...nv, color: e.target.value })}
+              placeholder="color"
+              className={`${inputCls} max-w-[100px]`}
+            />
+            <input
+              value={nv.sku}
+              onChange={(e) => setNv({ ...nv, sku: e.target.value })}
+              placeholder="sku"
+              className={`${inputCls} max-w-[120px]`}
+            />
+            <input
+              type="number"
+              value={nv.stock}
+              onChange={(e) => setNv({ ...nv, stock: Number(e.target.value) || 0 })}
+              placeholder="stock"
+              className={`${inputCls} max-w-[80px]`}
+            />
+            <input
+              type="number"
+              value={nv.price_cents}
+              onChange={(e) => setNv({ ...nv, price_cents: e.target.value })}
+              placeholder="price¢"
+              className={`${inputCls} max-w-[100px]`}
+            />
             <button
               onClick={() => saveVariant.mutate(nv)}
               disabled={saveVariant.isPending}
@@ -1723,8 +2086,12 @@ function ProductDetails({ product }: { product: any }) {
       </section>
 
       <section>
-        <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">Gallery images</h3>
-        <p className="mt-1 text-[10px] text-emerald-200/40">First image is the primary — used as cover.</p>
+        <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">
+          Gallery images
+        </h3>
+        <p className="mt-1 text-[10px] text-emerald-200/40">
+          First image is the primary — used as cover.
+        </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {sortedImages.map((img: any, idx: number) => (
             <div
@@ -1747,7 +2114,11 @@ function ProductDetails({ product }: { product: any }) {
                   <ArrowLeft className="h-3 w-3" />
                 </button>
                 {idx !== 0 && (
-                  <button onClick={() => setPrimary(img.id)} className="text-amber-300" title="Set primary">
+                  <button
+                    onClick={() => setPrimary(img.id)}
+                    className="text-amber-300"
+                    title="Set primary"
+                  >
                     <Star className="h-3 w-3" />
                   </button>
                 )}
@@ -1827,8 +2198,13 @@ function ProductDetails({ product }: { product: any }) {
                 />
                 <button
                   onClick={() => {
-                    if (typeof window !== "undefined" &&
-                        !window.confirm("Remove the product video and poster? The storefront will immediately fall back to the spin/image gallery.")) return;
+                    if (
+                      typeof window !== "undefined" &&
+                      !window.confirm(
+                        "Remove the product video and poster? The storefront will immediately fall back to the spin/image gallery.",
+                      )
+                    )
+                      return;
                     // Clear both + revert cover to image so the storefront hero
                     // never renders a stale poster after the video URL is gone.
                     saveMedia.mutate({
@@ -1852,7 +2228,9 @@ function ProductDetails({ product }: { product: any }) {
                 <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-emerald-950/40 px-3 py-2 text-[11px]">
                   <div className="min-w-0">
                     <p className="font-medium text-emerald-100">
-                      {product.primary_media === "video" ? "Video is the cover" : "Set video as cover"}
+                      {product.primary_media === "video"
+                        ? "Video is the cover"
+                        : "Set video as cover"}
                     </p>
                     <p className="text-[10px] text-emerald-200/60">
                       Shows the looping video on the storefront card + PDP hero.
@@ -1904,15 +2282,17 @@ function ProductDetails({ product }: { product: any }) {
                     }
                   }
                   if (shouldCapturePoster && !capturedPoster && !serverFallbackPoster) {
-                    toast.message("Couldn't auto-generate a poster frame — upload one below before publishing.");
+                    toast.message(
+                      "Couldn't auto-generate a poster frame — upload one below before publishing.",
+                    );
                   }
                   saveMedia.mutate({
                     video_url: publicUrl,
                     ...(capturedPoster
                       ? { video_poster_url: capturedPoster }
                       : serverFallbackPoster
-                      ? { video_poster_url: serverFallbackPoster }
-                      : {}),
+                        ? { video_poster_url: serverFallbackPoster }
+                        : {}),
                     ...(dims
                       ? {
                           video_width: dims.width,
@@ -1931,11 +2311,20 @@ function ProductDetails({ product }: { product: any }) {
             </p>
             {product.video_poster_url ? (
               <div className="relative h-40 w-full overflow-hidden rounded-xl ring-1 ring-emerald-900/40">
-                <img src={product.video_poster_url} alt="poster" className="h-full w-full object-cover" />
+                <img
+                  src={product.video_poster_url}
+                  alt="poster"
+                  className="h-full w-full object-cover"
+                />
                 <button
                   onClick={() => {
-                    if (typeof window !== "undefined" &&
-                        !window.confirm("Remove the poster frame? The video will fall back to its first frame.")) return;
+                    if (
+                      typeof window !== "undefined" &&
+                      !window.confirm(
+                        "Remove the poster frame? The video will fall back to its first frame.",
+                      )
+                    )
+                      return;
                     saveMedia.mutate({ video_poster_url: null });
                   }}
                   disabled={saveMedia.isPending}
@@ -1950,9 +2339,7 @@ function ProductDetails({ product }: { product: any }) {
                 multiple={false}
                 label="Drop poster image"
                 getSignedUrl={getProductSignedUrl}
-                onUploaded={({ publicUrl }) =>
-                  saveMedia.mutate({ video_poster_url: publicUrl })
-                }
+                onUploaded={({ publicUrl }) => saveMedia.mutate({ video_poster_url: publicUrl })}
               />
             )}
           </div>
@@ -1973,12 +2360,14 @@ function ProductDetails({ product }: { product: any }) {
             Video cover preview — mobile & desktop
           </h3>
           <p className="mt-1 text-[10px] text-emerald-200/40">
-            Exactly what shoppers see: 375px iPhone width and a full desktop card. Poster fallback shown for
-            reduced-motion users; tap the toggle to hear sound.
+            Exactly what shoppers see: 375px iPhone width and a full desktop card. Poster fallback
+            shown for reduced-motion users; tap the toggle to hear sound.
           </p>
           <div className="mt-3 grid gap-4 md:grid-cols-[375px_1fr]">
             <div>
-              <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/40">Mobile · 375px</p>
+              <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/40">
+                Mobile · 375px
+              </p>
               <div className="w-[375px] max-w-full overflow-hidden rounded-2xl ring-1 ring-emerald-900/40">
                 <ProductVideo
                   src={product.video_url}
@@ -1990,7 +2379,9 @@ function ProductDetails({ product }: { product: any }) {
               </div>
             </div>
             <div>
-              <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/40">Desktop</p>
+              <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/40">
+                Desktop
+              </p>
               <div className="w-full overflow-hidden rounded-2xl ring-1 ring-emerald-900/40">
                 <ProductVideo
                   src={product.video_url}
@@ -2011,7 +2402,8 @@ function ProductDetails({ product }: { product: any }) {
               <div className="min-w-0">
                 <p className="text-[11px] font-medium text-emerald-100">Refresh social preview</p>
                 <p className="text-[10px] text-emerald-200/50">
-                  Forces Facebook to re-scrape the poster/OG tags; opens the Twitter Card Validator (X has no public API).
+                  Forces Facebook to re-scrape the poster/OG tags; opens the Twitter Card Validator
+                  (X has no public API).
                 </p>
               </div>
               <button
@@ -2025,10 +2417,13 @@ function ProductDetails({ product }: { product: any }) {
                     const res = await pingScrapers({ data: { url } });
                     setRescrapeState({
                       status: "done",
-                      fb: res.facebook.ok ? "Facebook cache refreshed ✓" : `Facebook: ${res.facebook.message ?? res.facebook.status}`,
+                      fb: res.facebook.ok
+                        ? "Facebook cache refreshed ✓"
+                        : `Facebook: ${res.facebook.message ?? res.facebook.status}`,
                       twitter: res.twitterValidator,
                     });
-                    if (typeof window !== "undefined") window.open(res.twitterValidator, "_blank", "noopener");
+                    if (typeof window !== "undefined")
+                      window.open(res.twitterValidator, "_blank", "noopener");
                     toast.success("Requested social preview refresh");
                   } catch (e) {
                     setRescrapeState({ status: "idle" });
@@ -2049,12 +2444,6 @@ function ProductDetails({ product }: { product: any }) {
         </section>
       )}
 
-
-
-
-
-
-
       <section>
         <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">
           360° Spin frames ({spinFrames.length})
@@ -2064,7 +2453,10 @@ function ProductDetails({ product }: { product: any }) {
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {spinFrames.map((url, idx) => (
-            <div key={`${url}-${idx}`} className="relative h-16 w-16 overflow-hidden rounded ring-1 ring-emerald-900/40">
+            <div
+              key={`${url}-${idx}`}
+              className="relative h-16 w-16 overflow-hidden rounded ring-1 ring-emerald-900/40"
+            >
               <img src={url} alt={`frame ${idx + 1}`} className="h-full w-full object-cover" />
               <span className="absolute left-0 top-0 bg-black/60 px-1 text-[9px] text-emerald-100">
                 {idx + 1}
@@ -2129,15 +2521,27 @@ function AutoplayDiagnostics() {
     setFlags(snapshot);
     if (import.meta.env.DEV) {
       // Dev-only diagnostic — check the console for autoplay behavior per browser.
-      // eslint-disable-next-line no-console
+
       console.info("[ILWIR video autoplay]", snapshot);
     }
   }, []);
   const items: Array<{ label: string; ok: boolean; hint?: string }> = flags
     ? [
-        { label: "IntersectionObserver (viewport autoplay)", ok: flags.io, hint: flags.io ? "Plays only when in view" : "Falls back to unconditional autoplay" },
-        { label: "prefers-reduced-motion honored", ok: true, hint: flags.reduced ? "User prefers no motion — poster only" : "Motion allowed" },
-        { label: "playsinline supported (iOS)", ok: flags.inlineVideo, hint: flags.inlineVideo ? "Video stays inline on iOS" : "Older iOS may fullscreen" },
+        {
+          label: "IntersectionObserver (viewport autoplay)",
+          ok: flags.io,
+          hint: flags.io ? "Plays only when in view" : "Falls back to unconditional autoplay",
+        },
+        {
+          label: "prefers-reduced-motion honored",
+          ok: true,
+          hint: flags.reduced ? "User prefers no motion — poster only" : "Motion allowed",
+        },
+        {
+          label: "playsinline supported (iOS)",
+          ok: flags.inlineVideo,
+          hint: flags.inlineVideo ? "Video stays inline on iOS" : "Older iOS may fullscreen",
+        },
       ]
     : [];
   return (
@@ -2189,8 +2593,15 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
   const [singleLoading, setSingleLoading] = useState(false);
 
   function slugify(s: string) {
-    return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || `p-${Date.now()}`;
+    return (
+      s
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 80) || `p-${Date.now()}`
+    );
   }
 
   async function fetchApify() {
@@ -2214,7 +2625,9 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
   async function createSelected() {
     if (!items || picked.size === 0) return;
     setCreating(true);
-    const chosen = Array.from(picked).map((i) => items[i]).filter(Boolean);
+    const chosen = Array.from(picked)
+      .map((i) => items[i])
+      .filter(Boolean);
     setProgress({ done: 0, total: chosen.length });
     let ok = 0;
     for (const it of chosen) {
@@ -2229,7 +2642,11 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
         if (autoPolish) {
           try {
             const p: any = await polishFn({
-              data: { title: it.title || "", description: it.description || "", brand: it.brand || "" },
+              data: {
+                title: it.title || "",
+                description: it.description || "",
+                brand: it.brand || "",
+              },
             });
             copy = {
               title: p.title || copy.title,
@@ -2238,7 +2655,9 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
               seo_description: p.seo_description || null,
               benefits: Array.isArray(p.benefits) ? p.benefits : [],
             };
-          } catch { /* fail-soft: keep raw */ }
+          } catch {
+            /* fail-soft: keep raw */
+          }
         }
         const saved: any = await upsertFn({
           data: {
@@ -2263,18 +2682,24 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
           for (const url of it.images.slice(0, 6)) {
             try {
               const b: any = await brandFn({ data: { url } });
-              await addImg({ data: { product_id: pid, url: b.plainUrl, position: pos++, alt: "original" } });
+              await addImg({
+                data: { product_id: pid, url: b.plainUrl, position: pos++, alt: "original" },
+              });
               if (b.brandedUrl) {
-                await addImg({ data: { product_id: pid, url: b.brandedUrl, position: pos++, alt: "branded" } });
+                await addImg({
+                  data: { product_id: pid, url: b.brandedUrl, position: pos++, alt: "branded" },
+                });
               }
-            } catch { /* fail-soft per image */ }
+            } catch {
+              /* fail-soft per image */
+            }
           }
         }
         ok++;
       } catch (e: any) {
         toast.error(`Failed: ${it.title?.slice(0, 40)} — ${e?.message ?? "error"}`);
       }
-      setProgress((prev) => prev ? { ...prev, done: prev.done + 1 } : prev);
+      setProgress((prev) => (prev ? { ...prev, done: prev.done + 1 } : prev));
     }
     setCreating(false);
     setProgress(null);
@@ -2290,12 +2715,18 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
     setSingleLoading(true);
     try {
       const r: any = await importUrlFn({ data: { url: singleUrl } });
-      if (!r.title && !r.description && !(r.images?.length)) {
+      if (!r.title && !r.description && !r.images?.length) {
         toast.warning(r.message || "Couldn't import — fill manually");
         return;
       }
       // Auto-polish for ILWIR voice
-      let copy: any = { title: r.title, description: r.description, seo_title: null, seo_description: null, benefits: [] };
+      let copy: any = {
+        title: r.title,
+        description: r.description,
+        seo_title: null,
+        seo_description: null,
+        benefits: [],
+      };
       try {
         const p: any = await polishFn({
           data: { title: r.title || "", description: r.description || "", brand: r.brand || "" },
@@ -2307,7 +2738,9 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
           seo_description: p.seo_description || null,
           benefits: Array.isArray(p.benefits) ? p.benefits : [],
         };
-      } catch { /* fail-soft */ }
+      } catch {
+        /* fail-soft */
+      }
       const saved: any = await upsertFn({
         data: {
           title: copy.title || "Untitled",
@@ -2331,11 +2764,17 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
         for (const url of r.images.slice(0, 6)) {
           try {
             const b: any = await brandFn({ data: { url } });
-            await addImg({ data: { product_id: pid, url: b.plainUrl, position: pos++, alt: "original" } });
+            await addImg({
+              data: { product_id: pid, url: b.plainUrl, position: pos++, alt: "original" },
+            });
             if (b.brandedUrl) {
-              await addImg({ data: { product_id: pid, url: b.brandedUrl, position: pos++, alt: "branded" } });
+              await addImg({
+                data: { product_id: pid, url: b.brandedUrl, position: pos++, alt: "branded" },
+              });
             }
-          } catch { /* fail-soft */ }
+          } catch {
+            /* fail-soft */
+          }
         }
       }
       onCreated();
@@ -2379,28 +2818,42 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
           <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-amber-500/20 bg-black/30 p-2">
             {items.length === 0 && <p className="p-2 text-xs text-amber-200/60">No items.</p>}
             {items.map((it: any, i: number) => (
-              <label key={i} className="flex cursor-pointer items-start gap-2 rounded-lg p-2 hover:bg-amber-500/5">
+              <label
+                key={i}
+                className="flex cursor-pointer items-start gap-2 rounded-lg p-2 hover:bg-amber-500/5"
+              >
                 <input
                   type="checkbox"
                   checked={picked.has(i)}
                   onChange={(e) => {
                     setPicked((prev) => {
                       const next = new Set(prev);
-                      if (e.target.checked) next.add(i); else next.delete(i);
+                      if (e.target.checked) next.add(i);
+                      else next.delete(i);
                       return next;
                     });
                   }}
                   className="mt-1 accent-amber-400"
                 />
                 {it.images?.[0] ? (
-                  <img src={it.images[0]} alt="" className="h-10 w-10 rounded object-cover" loading="lazy" />
+                  <img
+                    src={it.images[0]}
+                    alt=""
+                    className="h-10 w-10 rounded object-cover"
+                    loading="lazy"
+                  />
                 ) : (
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded bg-amber-500/10 text-[9px] text-amber-200/60">no img</div>
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded bg-amber-500/10 text-[9px] text-amber-200/60">
+                    no img
+                  </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs text-amber-50">{it.title || <span className="text-amber-300">Untitled</span>}</p>
+                  <p className="truncate text-xs text-amber-50">
+                    {it.title || <span className="text-amber-300">Untitled</span>}
+                  </p>
                   <p className="text-[10px] text-amber-200/50">
-                    {it.currency} {((it.price_cents ?? 0) / 100).toFixed(2)} · {it.images?.length ?? 0} img
+                    {it.currency} {((it.price_cents ?? 0) / 100).toFixed(2)} ·{" "}
+                    {it.images?.length ?? 0} img
                   </p>
                   {(() => {
                     const missing: string[] = [];
@@ -2409,9 +2862,13 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                     if (!it.price_cents) missing.push("price");
                     if (!it.images?.length) missing.push("images");
                     return missing.length ? (
-                      <p className="mt-0.5 text-[10px] text-amber-300/80">Missing: {missing.join(" · ")}</p>
+                      <p className="mt-0.5 text-[10px] text-amber-300/80">
+                        Missing: {missing.join(" · ")}
+                      </p>
                     ) : (
-                      <p className="mt-0.5 text-[10px] text-emerald-300/70">All fields ok — saves as draft</p>
+                      <p className="mt-0.5 text-[10px] text-emerald-300/70">
+                        All fields ok — saves as draft
+                      </p>
                     );
                   })()}
                 </div>
@@ -2423,7 +2880,12 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
         {items && items.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5 text-[11px] text-amber-200/80">
-              <input type="checkbox" checked={autoPolish} onChange={(e) => setAutoPolish(e.target.checked)} className="accent-amber-400" />
+              <input
+                type="checkbox"
+                checked={autoPolish}
+                onChange={(e) => setAutoPolish(e.target.checked)}
+                className="accent-amber-400"
+              />
               <Sparkles className="h-3 w-3" /> Auto-polish with ILWIR voice
             </label>
             <button
@@ -2482,27 +2944,36 @@ function SeoPreviewPanel({ v, hasImage }: { v: any; hasImage: boolean }) {
     (v.description ?? "").trim().slice(0, 158) ||
     "Shop premium ILWIR sports gear — curated by players, hosts, and clubs.";
   const price = ((Number(v.price_cents) || 0) / 100).toFixed(2);
-  const keywords = v.seo_keywords_text.split(",").map((s: string) => s.trim()).filter(Boolean);
+  const keywords = v.seo_keywords_text
+    .split(",")
+    .map((s: string) => s.trim())
+    .filter(Boolean);
   const cleanFaq = (v.faq ?? []).filter((r: any) => r.q?.trim() && r.a?.trim());
   const graph = {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Product", "@id": `${url}#product`,
-        name: v.title || "Untitled", url,
+        "@type": "Product",
+        "@id": `${url}#product`,
+        name: v.title || "Untitled",
+        url,
         description: v.description || undefined,
         sku: v.slug,
         brand: { "@type": "Brand", name: "ILWIR" },
         offers: {
-          "@type": "Offer", url,
+          "@type": "Offer",
+          url,
           priceCurrency: v.currency || "MYR",
-          price, availability: "https://schema.org/InStock",
+          price,
+          availability: "https://schema.org/InStock",
         },
       },
       cleanFaq.length > 0 && {
-        "@type": "FAQPage", "@id": `${url}#faq`,
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
         mainEntity: cleanFaq.map((f: any) => ({
-          "@type": "Question", name: f.q,
+          "@type": "Question",
+          name: f.q,
           acceptedAnswer: { "@type": "Answer", text: f.a },
         })),
       },
@@ -2517,17 +2988,28 @@ function SeoPreviewPanel({ v, hasImage }: { v: any; hasImage: boolean }) {
       </div>
       {!hasImage && (
         <div className="mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] text-amber-100">
-          ⚠ No product image — social previews will fall back to the ILWIR site logo. Add a hero image below.
+          ⚠ No product image — social previews will fall back to the ILWIR site logo. Add a hero
+          image below.
         </div>
       )}
       <div className="rounded-lg bg-black/40 p-3">
         <p className="text-[11px] text-emerald-200/50">Google result</p>
-        <p className="mt-1 truncate text-sm text-sky-300">{metaTitle}
-          <span className={`ml-2 text-[10px] ${titleLen > 60 ? "text-rose-300" : "text-emerald-300/60"}`}>{titleLen}/60</span>
+        <p className="mt-1 truncate text-sm text-sky-300">
+          {metaTitle}
+          <span
+            className={`ml-2 text-[10px] ${titleLen > 60 ? "text-rose-300" : "text-emerald-300/60"}`}
+          >
+            {titleLen}/60
+          </span>
         </p>
         <p className="text-[11px] text-emerald-200/40">{url}</p>
-        <p className="mt-1 text-xs text-emerald-100/80">{metaDesc}
-          <span className={`ml-2 text-[10px] ${descLen > 160 ? "text-rose-300" : "text-emerald-300/60"}`}>{descLen}/160</span>
+        <p className="mt-1 text-xs text-emerald-100/80">
+          {metaDesc}
+          <span
+            className={`ml-2 text-[10px] ${descLen > 160 ? "text-rose-300" : "text-emerald-300/60"}`}
+          >
+            {descLen}/160
+          </span>
         </p>
         {keywords.length > 0 && (
           <p className="mt-1 text-[10px] text-emerald-200/50">keywords: {keywords.join(", ")}</p>
@@ -2538,7 +3020,7 @@ function SeoPreviewPanel({ v, hasImage }: { v: any; hasImage: boolean }) {
           View JSON-LD (Product{cleanFaq.length > 0 ? " + FAQPage" : ""})
         </summary>
         <pre className="mt-1 max-h-56 overflow-auto rounded-lg bg-black/60 p-2 text-[10px] text-emerald-100/70">
-{JSON.stringify(graph, null, 2)}
+          {JSON.stringify(graph, null, 2)}
         </pre>
       </details>
     </div>
@@ -2547,31 +3029,56 @@ function SeoPreviewPanel({ v, hasImage }: { v: any; hasImage: boolean }) {
 
 /** One-click SEO audit modal — invokes the server-side auditor and lists
  *  every specific issue to fix (SEO title/desc, keywords, FAQ, pillars, image). */
-function AuditModal({ productId, productTitle, onClose }: { productId: string; productTitle: string; onClose: () => void }) {
+function AuditModal({
+  productId,
+  productTitle,
+  onClose,
+}: {
+  productId: string;
+  productTitle: string;
+  onClose: () => void;
+}) {
   const auditFn = useServerFn(auditProductSeo);
   const { data, isLoading, error } = useQuery({
     queryKey: ["seo-audit", productId],
     queryFn: () => auditFn({ data: { id: productId } }),
   });
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="max-h-[95dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-emerald-900/50 bg-[#02080a] p-4 sm:p-6">
-
-        <h3 className="font-display text-lg font-bold text-emerald-50">SEO audit — {productTitle}</h3>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[95dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-emerald-900/50 bg-[#02080a] p-4 sm:p-6"
+      >
+        <h3 className="font-display text-lg font-bold text-emerald-50">
+          SEO audit — {productTitle}
+        </h3>
         {isLoading && <p className="mt-3 text-xs text-emerald-200/60">Auditing…</p>}
-        {error && <p className="mt-3 text-xs text-rose-300">{(error as any)?.message ?? "Audit failed"}</p>}
+        {error && (
+          <p className="mt-3 text-xs text-rose-300">{(error as any)?.message ?? "Audit failed"}</p>
+        )}
         {data && (
           <>
             <p className="mt-2 text-[11px] text-emerald-200/70">
-              {data.counts.errors} error{data.counts.errors === 1 ? "" : "s"} · {data.counts.warnings} warning{data.counts.warnings === 1 ? "" : "s"}
+              {data.counts.errors} error{data.counts.errors === 1 ? "" : "s"} ·{" "}
+              {data.counts.warnings} warning{data.counts.warnings === 1 ? "" : "s"}
             </p>
             {data.issues.length === 0 ? (
-              <p className="mt-3 rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-100">✓ All checks passed — this product is SEO-ready.</p>
+              <p className="mt-3 rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-100">
+                ✓ All checks passed — this product is SEO-ready.
+              </p>
             ) : (
               <ul className="mt-3 max-h-[60vh] space-y-2 overflow-auto">
                 {data.issues.map((iss, i) => (
-                  <li key={i} className={`rounded-lg border p-2 text-xs ${iss.severity === "error" ? "border-rose-500/40 bg-rose-500/5 text-rose-100" : "border-amber-500/40 bg-amber-500/5 text-amber-100"}`}>
-                    <span className="font-mono text-[10px] uppercase opacity-70">{iss.severity} · {iss.field}</span>
+                  <li
+                    key={i}
+                    className={`rounded-lg border p-2 text-xs ${iss.severity === "error" ? "border-rose-500/40 bg-rose-500/5 text-rose-100" : "border-amber-500/40 bg-amber-500/5 text-amber-100"}`}
+                  >
+                    <span className="font-mono text-[10px] uppercase opacity-70">
+                      {iss.severity} · {iss.field}
+                    </span>
                     <p className="mt-0.5">{iss.message}</p>
                   </li>
                 ))}
@@ -2580,7 +3087,12 @@ function AuditModal({ productId, productTitle, onClose }: { productId: string; p
           </>
         )}
         <div className="mt-4 flex justify-end">
-          <button onClick={onClose} className="rounded-full bg-emerald-500/20 px-4 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30">Close</button>
+          <button
+            onClick={onClose}
+            className="rounded-full bg-emerald-500/20 px-4 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30"
+          >
+            Close
+          </button>
         </div>
       </div>
     </div>
@@ -2610,54 +3122,101 @@ function PublishDiffModal({
     queryFn: () => getDraft({ data: { product_id: productId } }),
   });
   const [publishing, setPublishing] = useState(false);
-  const liveFaq: Array<{ q: string; a: string }> = Array.isArray(liveProduct?.faq) ? liveProduct.faq : [];
+  const liveFaq: Array<{ q: string; a: string }> = Array.isArray(liveProduct?.faq)
+    ? liveProduct.faq
+    : [];
   const draftFaq: Array<{ q: string; a: string }> = Array.isArray(draft?.faq) ? draft.faq : [];
   const livePillars: any = liveProduct?.pillars ?? {};
   const draftPillars: any = draft?.pillars ?? {};
-  const pillarKeys = ["iman","leadership","workrate","ikhlas","respect"] as const;
+  const pillarKeys = ["iman", "leadership", "workrate", "ikhlas", "respect"] as const;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="max-h-[95dvh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-amber-500/40 bg-[#02080a] p-4 sm:p-6">
-
-        <h3 className="font-display text-lg font-bold text-amber-100">Review before publishing — {productTitle}</h3>
-        <p className="mt-1 text-[11px] text-amber-200/70">Confirm the diff below. Publish rewrites the live storefront copy.</p>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[95dvh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-amber-500/40 bg-[#02080a] p-4 sm:p-6"
+      >
+        <h3 className="font-display text-lg font-bold text-amber-100">
+          Review before publishing — {productTitle}
+        </h3>
+        <p className="mt-1 text-[11px] text-amber-200/70">
+          Confirm the diff below. Publish rewrites the live storefront copy.
+        </p>
         {isLoading && <p className="mt-4 text-sm text-emerald-200/60">Loading draft…</p>}
-        {!isLoading && !draft && <p className="mt-4 text-sm text-rose-300">No draft found — close and refresh.</p>}
+        {!isLoading && !draft && (
+          <p className="mt-4 text-sm text-rose-300">No draft found — close and refresh.</p>
+        )}
         {draft && (
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-3">
-              <p className="text-[10px] uppercase tracking-widest text-emerald-200/60">Live (current public page)</p>
-              <p className="mt-2 text-[11px] font-semibold text-emerald-200">FAQ ({liveFaq.length})</p>
-              {liveFaq.length === 0 ? <p className="text-[11px] text-emerald-200/40">— none —</p> :
+              <p className="text-[10px] uppercase tracking-widest text-emerald-200/60">
+                Live (current public page)
+              </p>
+              <p className="mt-2 text-[11px] font-semibold text-emerald-200">
+                FAQ ({liveFaq.length})
+              </p>
+              {liveFaq.length === 0 ? (
+                <p className="text-[11px] text-emerald-200/40">— none —</p>
+              ) : (
                 <ul className="mt-1 space-y-1.5 text-[11px] text-emerald-100/80">
-                  {liveFaq.map((f, i) => <li key={i}><b className="text-emerald-200">Q:</b> {f.q}<br /><b className="text-emerald-200">A:</b> {f.a}</li>)}
-                </ul>}
+                  {liveFaq.map((f, i) => (
+                    <li key={i}>
+                      <b className="text-emerald-200">Q:</b> {f.q}
+                      <br />
+                      <b className="text-emerald-200">A:</b> {f.a}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <p className="mt-3 text-[11px] font-semibold text-emerald-200">Pillars</p>
               {pillarKeys.map((k) => (
                 <p key={k} className="mt-1 text-[11px] text-emerald-100/80">
-                  <b className="uppercase text-emerald-200/70">{k}:</b> {(livePillars as any)?.[k] || <span className="italic text-emerald-200/40">— empty —</span>}
+                  <b className="uppercase text-emerald-200/70">{k}:</b>{" "}
+                  {(livePillars as any)?.[k] || (
+                    <span className="italic text-emerald-200/40">— empty —</span>
+                  )}
                 </p>
               ))}
             </div>
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/5 p-3">
-              <p className="text-[10px] uppercase tracking-widest text-amber-200/80">Draft (will replace live)</p>
-              <p className="mt-2 text-[11px] font-semibold text-amber-100">FAQ ({draftFaq.length})</p>
-              {draftFaq.length === 0 ? <p className="text-[11px] text-amber-100/40">— none —</p> :
+              <p className="text-[10px] uppercase tracking-widest text-amber-200/80">
+                Draft (will replace live)
+              </p>
+              <p className="mt-2 text-[11px] font-semibold text-amber-100">
+                FAQ ({draftFaq.length})
+              </p>
+              {draftFaq.length === 0 ? (
+                <p className="text-[11px] text-amber-100/40">— none —</p>
+              ) : (
                 <ul className="mt-1 space-y-1.5 text-[11px] text-amber-100/90">
                   {draftFaq.map((f, i) => {
                     const same = liveFaq[i]?.q === f.q && liveFaq[i]?.a === f.a;
-                    return <li key={i} className={same ? "opacity-60" : ""}>
-                      <b>Q:</b> {f.q}<br /><b>A:</b> {f.a}
-                      {!same && <span className="ml-1 text-[9px] text-amber-300">● changed</span>}
-                    </li>;
+                    return (
+                      <li key={i} className={same ? "opacity-60" : ""}>
+                        <b>Q:</b> {f.q}
+                        <br />
+                        <b>A:</b> {f.a}
+                        {!same && <span className="ml-1 text-[9px] text-amber-300">● changed</span>}
+                      </li>
+                    );
                   })}
-                </ul>}
+                </ul>
+              )}
               <p className="mt-3 text-[11px] font-semibold text-amber-100">Pillars</p>
               {pillarKeys.map((k) => {
-                const same = ((livePillars as any)?.[k] ?? "") === ((draftPillars as any)?.[k] ?? "");
+                const same =
+                  ((livePillars as any)?.[k] ?? "") === ((draftPillars as any)?.[k] ?? "");
                 return (
-                  <p key={k} className={`mt-1 text-[11px] ${same ? "text-amber-100/60" : "text-amber-50"}`}>
-                    <b className="uppercase">{k}:</b> {(draftPillars as any)?.[k] || <span className="italic opacity-50">— empty —</span>}
+                  <p
+                    key={k}
+                    className={`mt-1 text-[11px] ${same ? "text-amber-100/60" : "text-amber-50"}`}
+                  >
+                    <b className="uppercase">{k}:</b>{" "}
+                    {(draftPillars as any)?.[k] || (
+                      <span className="italic opacity-50">— empty —</span>
+                    )}
                     {!same && <span className="ml-1 text-[9px] text-amber-300">● changed</span>}
                   </p>
                 );
@@ -2666,10 +3225,19 @@ function PublishDiffModal({
           </div>
         )}
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-full px-4 py-2 text-xs text-emerald-200/60">Cancel</button>
+          <button onClick={onClose} className="rounded-full px-4 py-2 text-xs text-emerald-200/60">
+            Cancel
+          </button>
           <button
             disabled={!draft || publishing}
-            onClick={async () => { setPublishing(true); try { await onPublish(); } finally { setPublishing(false); } }}
+            onClick={async () => {
+              setPublishing(true);
+              try {
+                await onPublish();
+              } finally {
+                setPublishing(false);
+              }
+            }}
             className="rounded-full bg-amber-500 px-5 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-400 disabled:opacity-50"
           >
             {publishing ? "Publishing…" : "Confirm & publish"}
@@ -2680,13 +3248,12 @@ function PublishDiffModal({
   );
 }
 
-
 function ReadyChecklist({ products, pendingCount }: { products: any[]; pendingCount: number }) {
   const total = products.length;
   const active = products.filter((p) => p.is_active).length;
   const missingDesc = products.filter((p) => !(p.description ?? "").trim()).length;
   const missingMedia = products.filter(
-    (p) => !p.image_url && !p.video_url && !(p.images?.length),
+    (p) => !p.image_url && !p.video_url && !p.images?.length,
   ).length;
   const missingPrice = products.filter((p) => !p.price_cents || p.price_cents <= 0).length;
 
@@ -2703,22 +3270,34 @@ function ReadyChecklist({ products, pendingCount }: { products: any[]; pendingCo
     },
     {
       ok: missingDesc === 0 && total > 0,
-      label: missingDesc === 0 ? "Every product has a description" : `${missingDesc} missing a description`,
+      label:
+        missingDesc === 0
+          ? "Every product has a description"
+          : `${missingDesc} missing a description`,
       hint: missingDesc > 0 ? "Shoppers skip cards without a short pitch." : "",
     },
     {
       ok: missingMedia === 0 && total > 0,
-      label: missingMedia === 0 ? "Every product has an image or video" : `${missingMedia} missing media`,
+      label:
+        missingMedia === 0
+          ? "Every product has an image or video"
+          : `${missingMedia} missing media`,
       hint: missingMedia > 0 ? "Add a photo or short video so the card looks premium." : "",
     },
     {
       ok: missingPrice === 0 && total > 0,
       label: missingPrice === 0 ? "Every product has a price" : `${missingPrice} missing a price`,
-      hint: missingPrice > 0 ? "Set a price before publishing — free items still need 0 confirmed." : "",
+      hint:
+        missingPrice > 0
+          ? "Set a price before publishing — free items still need 0 confirmed."
+          : "",
     },
     {
       ok: pendingCount === 0,
-      label: pendingCount === 0 ? "All SEO drafts are live" : `${pendingCount} SEO draft${pendingCount === 1 ? "" : "s"} waiting for review`,
+      label:
+        pendingCount === 0
+          ? "All SEO drafts are live"
+          : `${pendingCount} SEO draft${pendingCount === 1 ? "" : "s"} waiting for review`,
       hint: pendingCount > 0 ? "Open Pending drafts to publish or discard them." : "",
     },
   ];
@@ -2763,4 +3342,3 @@ function ReadyChecklist({ products, pendingCount }: { products: any[]; pendingCo
     </section>
   );
 }
-

@@ -17,9 +17,7 @@ export const Route = createFileRoute("/api/public/seed-smoke")({
     handlers: {
       GET: async () => {
         try {
-          const { supabaseAdmin } = await import(
-            "@/integrations/supabase/client.server"
-          );
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data, error, count } = await supabaseAdmin
             .from("sports")
             .select("slug,name", { count: "exact" })

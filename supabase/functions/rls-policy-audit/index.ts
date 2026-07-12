@@ -26,14 +26,16 @@ Deno.serve(async (req) => {
   const expected = Deno.env.get("RLS_AUDIT_TOKEN");
   if (!expected) {
     return new Response(JSON.stringify({ error: "RLS_AUDIT_TOKEN not configured" }), {
-      status: 500, headers: { ...CORS, "content-type": "application/json" },
+      status: 500,
+      headers: { ...CORS, "content-type": "application/json" },
     });
   }
   const provided = req.headers.get("x-audit-token") ?? "";
   const [a, b] = await Promise.all([sha256(provided), sha256(expected)]);
   if (!timingSafeEqual(a, b)) {
     return new Response(JSON.stringify({ error: "unauthorized" }), {
-      status: 401, headers: { ...CORS, "content-type": "application/json" },
+      status: 401,
+      headers: { ...CORS, "content-type": "application/json" },
     });
   }
 
@@ -44,11 +46,16 @@ Deno.serve(async (req) => {
   const { data, error } = await sb.rpc("audit_zero_policy_tables");
   if (error) {
     return new Response(JSON.stringify({ error: error.message }), {
-      status: 500, headers: { ...CORS, "content-type": "application/json" },
+      status: 500,
+      headers: { ...CORS, "content-type": "application/json" },
     });
   }
 
-  const rows = (data ?? []) as Array<{ relname: string; policy_count: number; rls_enabled: boolean }>;
+  const rows = (data ?? []) as Array<{
+    relname: string;
+    policy_count: number;
+    rls_enabled: boolean;
+  }>;
   return new Response(
     JSON.stringify({ generatedAt: new Date().toISOString(), totalRlsTables: rows.length, rows }),
     { status: 200, headers: { ...CORS, "content-type": "application/json" } },

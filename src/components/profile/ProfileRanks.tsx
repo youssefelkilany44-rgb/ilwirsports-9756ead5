@@ -56,9 +56,7 @@ function RankCard({ r }: { r: MyRank }) {
   const label = LABELS[r.board_type] ?? r.board_type;
   const unit = UNIT[r.board_type] ?? "";
   const gap =
-    r.next_score != null && r.next_score > r.score
-      ? Math.round(r.next_score - r.score)
-      : null;
+    r.next_score != null && r.next_score > r.score ? Math.round(r.next_score - r.score) : null;
 
   return (
     <Link
@@ -67,9 +65,7 @@ function RankCard({ r }: { r: MyRank }) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold">
-            {label}
-          </p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold">{label}</p>
           <p className="font-display text-2xl font-black leading-none tabular-nums text-pearl">
             #{r.rank}
           </p>
@@ -123,16 +119,12 @@ export function ProfileRanks() {
 
       {ranks.length === 0 ? (
         <div className="rounded-2xl border border-border bg-card/60 p-4 text-[12px] text-mist">
-          Play a session, host one, or earn an MVP — your ranks appear here once
-          the boards refresh.
+          Play a session, host one, or earn an MVP — your ranks appear here once the boards refresh.
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2.5">
           {ranks.map((r) => (
-            <RankCard
-              key={`${r.board_type}-${r.period}-${r.scope_type}-${r.scope_value}`}
-              r={r}
-            />
+            <RankCard key={`${r.board_type}-${r.period}-${r.scope_type}-${r.scope_value}`} r={r} />
           ))}
         </div>
       )}

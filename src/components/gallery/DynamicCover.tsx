@@ -94,18 +94,15 @@ export const DynamicCover = memo(function DynamicCover({
       </div>
       {/* title bar */}
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-3">
-        <p
-          className="text-[9px] uppercase tracking-[0.22em]"
-          style={{ color: tone.accent }}
-        >
+        <p className="text-[9px] uppercase tracking-[0.22em]" style={{ color: tone.accent }}>
           {albumType}
         </p>
-        <h3 className="mt-0.5 line-clamp-1 font-display text-sm font-bold text-pearl">
-          {title}
-        </h3>
+        <h3 className="mt-0.5 line-clamp-1 font-display text-sm font-bold text-pearl">{title}</h3>
         {typeof itemCount === "number" && (
           <p className="mt-0.5 text-[9px] uppercase tracking-[0.18em] text-mist/80">
-            {itemCount === 0 ? "No media yet" : `${itemCount} memor${itemCount === 1 ? "y" : "ies"}`}
+            {itemCount === 0
+              ? "No media yet"
+              : `${itemCount} memor${itemCount === 1 ? "y" : "ies"}`}
           </p>
         )}
       </div>

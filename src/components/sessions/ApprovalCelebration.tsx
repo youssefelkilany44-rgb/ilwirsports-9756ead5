@@ -112,9 +112,7 @@ export function ApprovalCelebration({ open, onClose, xpPreview }: Props) {
                     <Sparkles className="h-3 w-3 text-emerald-300" />
                     {x.label}
                   </span>
-                  <span className="font-mono font-semibold text-emerald-300">
-                    +{x.amount} XP
-                  </span>
+                  <span className="font-mono font-semibold text-emerald-300">+{x.amount} XP</span>
                 </motion.li>
               ))}
             </motion.ul>

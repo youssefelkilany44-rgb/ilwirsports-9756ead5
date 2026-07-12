@@ -3,7 +3,17 @@
  * Includes a magic link so guests can log in and track the order.
  */
 import * as React from "react";
-import { Body, Container, Head, Heading, Html, Link, Preview, Section, Text } from "@react-email/components";
+import {
+  Body,
+  Container,
+  Head,
+  Heading,
+  Html,
+  Link,
+  Preview,
+  Section,
+  Text,
+} from "@react-email/components";
 import { BRAND, styles as s, deepLink } from "./_styles";
 import type { TemplateEntry } from "./registry";
 
@@ -31,7 +41,9 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
   return (
     <Html lang="en" dir="ltr">
       <Head />
-      <Preview>Bismillah — order {shortRef} confirmed · {totalFormatted}</Preview>
+      <Preview>
+        Bismillah — order {shortRef} confirmed · {totalFormatted}
+      </Preview>
       <Body style={s.body}>
         <Container style={s.container}>
           <Text style={s.eyebrow}>Order confirmed</Text>
@@ -39,8 +51,8 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
             Alhamdulillah, {shippingName}.
           </Heading>
           <Text style={s.text}>
-            Your ILWIR order <b style={{ color: "#f7d774" }}>#{shortRef}</b> is in.
-            We'll ship it soon and email you tracking as soon as it moves.
+            Your ILWIR order <b style={{ color: "#f7d774" }}>#{shortRef}</b> is in. We'll ship it
+            soon and email you tracking as soon as it moves.
           </Text>
 
           <Section style={s.card}>
@@ -54,19 +66,25 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
           {isGuest && magicLink ? (
             <Section style={{ marginTop: 24 }}>
               <Text style={s.text}>
-                We've set up an ILWIR account for you so you can track this order.
-                Tap the button below — no password required.
+                We've set up an ILWIR account for you so you can track this order. Tap the button
+                below — no password required.
               </Text>
-              <Link href={trackHref} style={s.buttonPrimary}>Track my order</Link>
+              <Link href={trackHref} style={s.buttonPrimary}>
+                Track my order
+              </Link>
             </Section>
           ) : (
             <Section style={{ marginTop: 24 }}>
-              <Link href={trackHref} style={s.buttonPrimary}>View order</Link>
+              <Link href={trackHref} style={s.buttonPrimary}>
+                View order
+              </Link>
             </Section>
           )}
 
           <Text style={s.footer}>{BRAND.signature}</Text>
-          <Text style={s.motto}>{BRAND.motto} · {BRAND.url}</Text>
+          <Text style={s.motto}>
+            {BRAND.motto} · {BRAND.url}
+          </Text>
         </Container>
       </Body>
     </Html>
@@ -76,7 +94,9 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
 export const template = {
   component: OrderReceipt,
   subject: (d: Record<string, any>) =>
-    `ILWIR order #${String(d?.orderId ?? "").slice(0, 8).toUpperCase()} confirmed`,
+    `ILWIR order #${String(d?.orderId ?? "")
+      .slice(0, 8)
+      .toUpperCase()} confirmed`,
   displayName: "Order receipt",
   previewData: {
     orderId: "00000000-0000-0000-0000-000000000000",

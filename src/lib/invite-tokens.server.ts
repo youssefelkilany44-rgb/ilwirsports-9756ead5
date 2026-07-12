@@ -49,10 +49,7 @@ export async function signInviteCode(code: string): Promise<string> {
 }
 
 /** Constant-time signature verification. */
-export async function verifyInviteSignature(
-  code: string,
-  signature: string,
-): Promise<boolean> {
+export async function verifyInviteSignature(code: string, signature: string): Promise<boolean> {
   const expected = await signInviteCode(code);
   if (expected.length !== signature.length) return false;
   let mismatch = 0;

@@ -12,8 +12,12 @@ import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 
 type Author = {
-  slug: string; name: string; bio: string;
-  expertise: string[]; sports: string[]; avatar?: string;
+  slug: string;
+  name: string;
+  bio: string;
+  expertise: string[];
+  sports: string[];
+  avatar?: string;
 };
 
 const AUTHORS: Record<string, Author> = {
@@ -104,11 +108,13 @@ export const Route = createFileRoute("/authors/$slug")({
       links: [{ rel: "canonical", href: url }],
       scripts: [
         jsonLdScript(profileJsonLd),
-        jsonLdScript(buildBreadcrumbJsonLd([
-          { name: "Home", url: APP_ORIGIN },
-          { name: "Authors", url: `${APP_ORIGIN}/authors` },
-          { name: a.name, url },
-        ])),
+        jsonLdScript(
+          buildBreadcrumbJsonLd([
+            { name: "Home", url: APP_ORIGIN },
+            { name: "Authors", url: `${APP_ORIGIN}/authors` },
+            { name: a.name, url },
+          ]),
+        ),
         jsonLdScript(itemList),
       ],
     };
@@ -120,29 +126,49 @@ function AuthorPage() {
   const { author, articles, rails } = Route.useLoaderData();
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 text-foreground">
-      <nav className="text-xs text-muted-foreground"><Link to="/">Home</Link> / Authors</nav>
+      <nav className="text-xs text-muted-foreground">
+        <Link to="/">Home</Link> / Authors
+      </nav>
       <h1 className="mt-4 font-display text-4xl font-bold">{author.name}</h1>
       <p className="mt-4 text-lg text-muted-foreground">{author.bio}</p>
       <section className="mt-8 grid gap-4 sm:grid-cols-2">
         <div className="rounded-xl border border-border bg-card/40 p-4">
           <h2 className="text-xs uppercase text-muted-foreground">Expertise</h2>
-          <ul className="mt-2 space-y-1 text-sm">{author.expertise.map((e: string) => <li key={e}>· {e}</li>)}</ul>
+          <ul className="mt-2 space-y-1 text-sm">
+            {author.expertise.map((e: string) => (
+              <li key={e}>· {e}</li>
+            ))}
+          </ul>
         </div>
         <div className="rounded-xl border border-border bg-card/40 p-4">
           <h2 className="text-xs uppercase text-muted-foreground">Sports covered</h2>
-          <ul className="mt-2 space-y-1 text-sm">{author.sports.map((s: string) => <li key={s}>· {s}</li>)}</ul>
+          <ul className="mt-2 space-y-1 text-sm">
+            {author.sports.map((s: string) => (
+              <li key={s}>· {s}</li>
+            ))}
+          </ul>
         </div>
       </section>
       <section className="mt-10">
-        <h2 className="font-display text-xl font-semibold">Published articles ({articles.length})</h2>
+        <h2 className="font-display text-xl font-semibold">
+          Published articles ({articles.length})
+        </h2>
         {articles.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">No articles yet — check back soon.</p>
         ) : (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {articles.map((r: any) => (
               <li key={r.slug} className="rounded-lg border border-border bg-card/40 p-3">
-                <Link to="/blog/$slug" params={{ slug: r.slug }} className="font-medium underline-offset-4 hover:underline">{r.title}</Link>
-                {r.excerpt && <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{r.excerpt}</p>}
+                <Link
+                  to="/blog/$slug"
+                  params={{ slug: r.slug }}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {r.title}
+                </Link>
+                {r.excerpt && (
+                  <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{r.excerpt}</p>
+                )}
               </li>
             ))}
           </ul>

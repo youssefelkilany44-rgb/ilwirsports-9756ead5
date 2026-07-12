@@ -5,7 +5,14 @@ import { reportContent } from "@/lib/reports.functions";
 import { Flag } from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 
-type TargetType = "user" | "club" | "session" | "tournament" | "product" | "message" | "gallery_item";
+type TargetType =
+  | "user"
+  | "club"
+  | "session"
+  | "tournament"
+  | "product"
+  | "message"
+  | "gallery_item";
 
 export function ReportButton({
   targetType,
@@ -32,7 +39,12 @@ export function ReportButton({
     setBusy(true);
     try {
       await submit({
-        data: { target_type: targetType, target_id: targetId, reason, details: details || undefined },
+        data: {
+          target_type: targetType,
+          target_id: targetId,
+          reason,
+          details: details || undefined,
+        },
       });
       toast.success("Report received. Jazakum Allahu khairan.");
       setOpen(false);
@@ -67,13 +79,20 @@ export function ReportButton({
         open={open}
         onClose={() => setOpen(false)}
         tone="emerald"
-        eyebrow={<><Flag className="h-3.5 w-3.5" />Report {targetType.replace("_", " ")}</>}
+        eyebrow={
+          <>
+            <Flag className="h-3.5 w-3.5" />
+            Report {targetType.replace("_", " ")}
+          </>
+        }
         title="Help keep ILWIR clean"
       >
         <p className="text-xs text-mist">Reports go to moderators. Jazakum Allahu khairan.</p>
 
         <label className="mt-4 block">
-          <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">Reason</span>
+          <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+            Reason
+          </span>
           <select
             value={reason}
             onChange={(e) => setReason(e.target.value)}
@@ -91,7 +110,9 @@ export function ReportButton({
         </label>
 
         <label className="mt-3 block">
-          <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">Details (optional)</span>
+          <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+            Details (optional)
+          </span>
           <textarea
             rows={3}
             maxLength={2000}
@@ -105,7 +126,13 @@ export function ReportButton({
           <PremiumButton variant="ghost" size="sm" onClick={() => setOpen(false)}>
             Cancel
           </PremiumButton>
-          <PremiumButton variant="primary" size="sm" onClick={send} loading={busy} disabled={busy || !reason}>
+          <PremiumButton
+            variant="primary"
+            size="sm"
+            onClick={send}
+            loading={busy}
+            disabled={busy || !reason}
+          >
             Submit report
           </PremiumButton>
         </div>

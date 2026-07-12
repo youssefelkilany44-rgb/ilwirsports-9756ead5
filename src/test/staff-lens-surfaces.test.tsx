@@ -27,7 +27,11 @@ vi.mock("@/hooks/use-staff-lens", () => ({
 
 // TanStack Link → plain anchor for test
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, children, ...rest }: any) => <a href={to} {...rest}>{children}</a>,
+  Link: ({ to, children, ...rest }: any) => (
+    <a href={to} {...rest}>
+      {children}
+    </a>
+  ),
 }));
 
 // Avoid pulling RQ + server-fn machinery for the kill-switch card
@@ -60,16 +64,27 @@ function reset() {
 }
 
 describe("Staff Lens surfaces — visibility gates", () => {
-  beforeEach(() => { cleanup(); reset(); });
+  beforeEach(() => {
+    cleanup();
+    reset();
+  });
 
   it("StaffOnly hides children when lens is disabled", () => {
-    const { container } = render(<StaffOnly><span>secret</span></StaffOnly>);
+    const { container } = render(
+      <StaffOnly>
+        <span>secret</span>
+      </StaffOnly>,
+    );
     expect(container.textContent).toBe("");
   });
 
   it("StaffOnly renders children when lens is enabled", () => {
     lensState.enabled = true;
-    render(<StaffOnly><span>secret</span></StaffOnly>);
+    render(
+      <StaffOnly>
+        <span>secret</span>
+      </StaffOnly>,
+    );
     expect(screen.queryByText("secret")).not.toBeNull();
   });
 

@@ -47,8 +47,7 @@ export const simulateOrderStatus = createServerFn({ method: "POST" })
     if (!order) throw new Error("Order not found");
 
     const event = data.status === "paid" ? "order_paid" : "order_shipped";
-    const title =
-      data.status === "paid" ? "Payment received ✅" : "📦 Your order has shipped";
+    const title = data.status === "paid" ? "Payment received ✅" : "📦 Your order has shipped";
 
     const result = await notifyUsers({
       userIds: [order.user_id as string],

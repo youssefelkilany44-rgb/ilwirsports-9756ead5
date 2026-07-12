@@ -37,7 +37,10 @@ function money(cents: number, currency: string) {
 
 function stripHtml(s: string | null | undefined): string {
   if (!s) return "";
-  return s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return s
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export async function loadFeedItems(): Promise<{
@@ -57,13 +60,19 @@ export async function loadFeedItems(): Promise<{
     .limit(5000);
 
   const items: FeedItem[] = [];
-  const skipped: Array<{ id: string; slug: string | null; title: string | null; reason: string }> = [];
+  const skipped: Array<{ id: string; slug: string | null; title: string | null; reason: string }> =
+    [];
   if (error || !data) return { items, skipped };
 
   const now = Date.now();
   for (const p of data as any[]) {
     if (!p.slug || !p.title) {
-      skipped.push({ id: p.id, slug: p.slug ?? null, title: p.title ?? null, reason: "missing slug/title" });
+      skipped.push({
+        id: p.id,
+        slug: p.slug ?? null,
+        title: p.title ?? null,
+        reason: "missing slug/title",
+      });
       continue;
     }
     // Align with public storefront truth: storefront lists on is_active=true only.
@@ -91,7 +100,10 @@ export async function loadFeedItems(): Promise<{
     const link = productUrl(p.slug);
     const description = stripHtml(p.description) || p.title;
     const productType =
-      (p.metadata && typeof p.metadata === "object" && (p.metadata.product_type || p.metadata.category)) || undefined;
+      (p.metadata &&
+        typeof p.metadata === "object" &&
+        (p.metadata.product_type || p.metadata.category)) ||
+      undefined;
     const variants = (p.product_variants ?? []) as Array<{
       id: string;
       sku: string | null;
@@ -317,7 +329,10 @@ function fnv1a(s: string): string {
  * Weak ETag so intermediaries may vary transfer encoding (gzip) without
  * breaking `If-None-Match`.
  */
-export function feedMeta(items: FeedItem[], variant: string): {
+export function feedMeta(
+  items: FeedItem[],
+  variant: string,
+): {
   etag: string;
   lastModified: string;
 } {
@@ -361,10 +376,7 @@ export function notModifiedResponse(
         headers: { ETag: etag, "Last-Modified": lastModified, ...FEED_CACHE_HEADERS },
       });
     }
-    if (isDev)
-      console.log(
-        `${tag} ETag mismatch: client=${inm.trim()} server=${etag}`,
-      );
+    if (isDev) console.log(`${tag} ETag mismatch: client=${inm.trim()} server=${etag}`);
   }
   const ims = request.headers.get("if-modified-since");
   if (ims) {
@@ -378,11 +390,8 @@ export function notModifiedResponse(
       });
     }
     if (isDev)
-      console.log(
-        `${tag} Last-Modified mismatch: since=${ims} lastModified=${lastModified}`,
-      );
+      console.log(`${tag} Last-Modified mismatch: since=${ims} lastModified=${lastModified}`);
   }
   if (isDev) console.log(`${tag} 200 (fresh body) etag=${etag}`);
   return null;
 }
-

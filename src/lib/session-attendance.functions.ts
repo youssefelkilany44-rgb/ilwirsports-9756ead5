@@ -21,9 +21,7 @@ const UpdateSettingsInput = z.object({
 
 export const updateSessionAttendanceSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: z.infer<typeof UpdateSettingsInput>) =>
-    UpdateSettingsInput.parse(d),
-  )
+  .inputValidator((d: z.infer<typeof UpdateSettingsInput>) => UpdateSettingsInput.parse(d))
   .handler(async ({ data, context }) => {
     const { userId, supabase } = context as any;
 
@@ -68,10 +66,7 @@ export const updateSessionAttendanceSettings = createServerFn({ method: "POST" }
           priority: "low",
         });
       }
-      if (
-        Boolean(sess.auto_release_unconfirmed) !==
-        Boolean(data.auto_release_unconfirmed)
-      ) {
+      if (Boolean(sess.auto_release_unconfirmed) !== Boolean(data.auto_release_unconfirmed)) {
         rows.push({
           session_id: data.session_id,
           actor_id: userId,
@@ -137,11 +132,7 @@ export const getRsvpAuditTrail = createServerFn({ method: "GET" })
       .from("session_change_log")
       .select("id, actor_id, field, prev_value, new_value, summary, created_at")
       .eq("session_id", data.session_id)
-      .in("field", [
-        "rsvp",
-        "min_confirmed",
-        "auto_release_unconfirmed",
-      ])
+      .in("field", ["rsvp", "min_confirmed", "auto_release_unconfirmed"])
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
@@ -204,10 +195,7 @@ export const getRosterReliability = createServerFn({ method: "POST" })
       .gte("joined_at", since)
       .limit(5000);
 
-    const byUser = new Map<
-      string,
-      { joined: number; attended: number; noShows: number }
-    >();
+    const byUser = new Map<string, { joined: number; attended: number; noShows: number }>();
     for (const id of data.user_ids) byUser.set(id, { joined: 0, attended: 0, noShows: 0 });
     for (const p of (parts ?? []) as any[]) {
       const row = byUser.get(p.user_id);

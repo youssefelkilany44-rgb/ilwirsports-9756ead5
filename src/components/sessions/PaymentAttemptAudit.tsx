@@ -95,15 +95,12 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleString();
 }
 
-function buildEntries(
-  events: any[],
-  decisions: any[],
-): Entry[] {
+function buildEntries(events: any[], decisions: any[]): Entry[] {
   const fromEvents: Entry[] = (events ?? []).map((e) => {
-    const meta = (KIND_LABELS[e.kind] ?? {
+    const meta = KIND_LABELS[e.kind] ?? {
       title: e.kind.replace(/_/g, " "),
       tone: e.severity as Entry["severity"],
-    });
+    };
     return {
       id: `e_${e.id}`,
       at: e.created_at,
@@ -213,8 +210,8 @@ export function PaymentAttemptAudit({ paymentId }: { paymentId: string }) {
               )}
               {!isLoading && !error && entries.length === 0 && (
                 <p className="text-[12px] text-mist">
-                  No verification events recorded yet. They'll appear here as
-                  the AI scan and host review progress.
+                  No verification events recorded yet. They'll appear here as the AI scan and host
+                  review progress.
                 </p>
               )}
               <ol className="space-y-2">
@@ -230,17 +227,11 @@ export function PaymentAttemptAudit({ paymentId }: { paymentId: string }) {
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-[12px] font-semibold text-pearl">
-                            {e.title}
-                          </p>
-                          <span className="text-[10px] text-mist">
-                            {timeAgo(e.at)}
-                          </span>
+                          <p className="text-[12px] font-semibold text-pearl">{e.title}</p>
+                          <span className="text-[10px] text-mist">{timeAgo(e.at)}</span>
                         </div>
                         {e.detail && (
-                          <p className="mt-0.5 text-[11px] leading-snug text-mist">
-                            {e.detail}
-                          </p>
+                          <p className="mt-0.5 text-[11px] leading-snug text-mist">{e.detail}</p>
                         )}
                         {e.meta && e.kind === "ocr_done" && (
                           <p className="mt-1 text-[10px] text-mist/80">

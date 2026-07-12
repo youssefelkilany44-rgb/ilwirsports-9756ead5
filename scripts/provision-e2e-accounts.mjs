@@ -62,7 +62,10 @@ async function ensureUser({ label, email, password, isAdmin }) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
     if (error) throw new Error(`[${label}] listUsers failed: ${error.message}`);
     const hit = data.users.find((u) => (u.email || "").toLowerCase() === email.toLowerCase());
-    if (hit) { userId = hit.id; break; }
+    if (hit) {
+      userId = hit.id;
+      break;
+    }
     if (data.users.length < 200) break;
   }
 
@@ -78,7 +81,10 @@ async function ensureUser({ label, email, password, isAdmin }) {
     console.log(`  ✓ created ${label} (${email})`);
   } else {
     // Reset password to the one we know, so the verifier can sign in.
-    const { error } = await admin.auth.admin.updateUserById(userId, { password, email_confirm: true });
+    const { error } = await admin.auth.admin.updateUserById(userId, {
+      password,
+      email_confirm: true,
+    });
     if (error) throw new Error(`[${label}] updateUser failed: ${error.message}`);
     console.log(`  ✓ reused ${label} (${email}) and reset password`);
   }
@@ -114,9 +120,10 @@ async function ensureUser({ label, email, password, isAdmin }) {
 // Deterministic reset: wipe per-user prerequisite data before reseeding so the
 // smoke test always starts from a known-empty state. Enabled by default in CI
 // and via --reset / RESET_E2E_DATA=1. Use --no-reset to skip.
-const RESET = process.argv.includes("--reset")
-  || process.env.RESET_E2E_DATA === "1"
-  || (!!process.env.CI && !process.argv.includes("--no-reset"));
+const RESET =
+  process.argv.includes("--reset") ||
+  process.env.RESET_E2E_DATA === "1" ||
+  (!!process.env.CI && !process.argv.includes("--no-reset"));
 
 const RESET_TABLES = [
   "session_participants",

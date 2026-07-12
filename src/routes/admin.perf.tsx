@@ -195,7 +195,11 @@ function AdminPerfPage() {
         </div>
       </header>
 
-      {err && <div className="rounded-xl border border-rose-500/30 bg-rose-950/30 p-3 text-sm text-rose-200">{err}</div>}
+      {err && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-950/30 p-3 text-sm text-rose-200">
+          {err}
+        </div>
+      )}
 
       {!rows ? (
         <div className="flex items-center gap-2 text-emerald-200/60">
@@ -214,15 +218,29 @@ function AdminPerfPage() {
               columns={[
                 { key: "surface", label: "Surface", className: "text-emerald-50" },
                 { key: "count", label: "n", numeric: true },
-                { key: "p50", label: "p50 ms", numeric: true, bar: { max: maxOf(buckets.imageRows, "p95") } },
-                { key: "p95", label: "p95 ms", numeric: true, bar: { max: maxOf(buckets.imageRows, "p95"), color: "amber" } },
+                {
+                  key: "p50",
+                  label: "p50 ms",
+                  numeric: true,
+                  bar: { max: maxOf(buckets.imageRows, "p95") },
+                },
+                {
+                  key: "p95",
+                  label: "p95 ms",
+                  numeric: true,
+                  bar: { max: maxOf(buckets.imageRows, "p95"), color: "amber" },
+                },
                 {
                   key: "cacheRate",
                   label: "Cache",
                   numeric: true,
                   format: (v: number) => `${Math.round(v * 100)}%`,
                 },
-                { key: "formats", label: "Format mix", className: "text-emerald-200/60 text-[11px]" },
+                {
+                  key: "formats",
+                  label: "Format mix",
+                  className: "text-emerald-200/60 text-[11px]",
+                },
               ]}
             />
           </Section>
@@ -274,7 +292,12 @@ function AdminPerfPage() {
               columns={[
                 { key: "route", label: "Route", className: "text-emerald-50" },
                 { key: "count", label: "n", numeric: true },
-                { key: "p50", label: "p50 ms", numeric: true, bar: { max: maxOf(buckets.tabRows, "p95") } },
+                {
+                  key: "p50",
+                  label: "p50 ms",
+                  numeric: true,
+                  bar: { max: maxOf(buckets.tabRows, "p95") },
+                },
                 {
                   key: "p95",
                   label: "p95 ms",
@@ -327,15 +350,7 @@ type Column = {
   bar?: { max: number; color?: "emerald" | "amber" };
 };
 
-function BarTable({
-  rows,
-  columns,
-  empty,
-}: {
-  rows: any[];
-  columns: Column[];
-  empty: string;
-}) {
+function BarTable({ rows, columns, empty }: { rows: any[]; columns: Column[]; empty: string }) {
   if (!rows.length) {
     return (
       <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-4 text-center text-sm text-emerald-200/40">
@@ -351,9 +366,7 @@ function BarTable({
             {columns.map((c) => (
               <th
                 key={c.key}
-                className={
-                  "px-3 py-2 font-medium " + (c.numeric ? "text-right" : "text-left")
-                }
+                className={"px-3 py-2 font-medium " + (c.numeric ? "text-right" : "text-left")}
               >
                 {c.label}
               </th>

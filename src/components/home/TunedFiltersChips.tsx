@@ -68,7 +68,8 @@ export function TunedFiltersChips({
 
   // Short summary line — sport, time bands (used as date/time range), difficulty.
   const sportSummary = sportNames.length
-    ? sportNames.slice(0, 2).join(", ") + (sportNames.length > 2 ? ` +${sportNames.length - 2}` : "")
+    ? sportNames.slice(0, 2).join(", ") +
+      (sportNames.length > 2 ? ` +${sportNames.length - 2}` : "")
     : "Any sport";
   const timeSummary = bands.length ? bands.join(", ") : "Any time";
   const skillSummary =

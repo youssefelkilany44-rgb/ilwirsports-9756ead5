@@ -24,9 +24,9 @@ describe("resolveNextStep", () => {
   });
 
   it("resumes a pending invite when no explicit redirect", () => {
-    expect(
-      resolveNextStep({ pendingInviteToken: "abc123", onboardingComplete: true }),
-    ).toBe("/admin/invite/abc123");
+    expect(resolveNextStep({ pendingInviteToken: "abc123", onboardingComplete: true })).toBe(
+      "/admin/invite/abc123",
+    );
   });
 
   it("encodes invite token to prevent path injection", () => {
@@ -39,9 +39,7 @@ describe("resolveNextStep", () => {
   });
 
   it("prefers /admin landing for onboarded staff", () => {
-    expect(
-      resolveNextStep({ onboardingComplete: true, isStaff: true }),
-    ).toBe("/admin");
+    expect(resolveNextStep({ onboardingComplete: true, isStaff: true })).toBe("/admin");
   });
 
   it("falls back to / for the default onboarded user", () => {

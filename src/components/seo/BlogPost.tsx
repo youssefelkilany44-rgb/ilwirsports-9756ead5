@@ -32,12 +32,8 @@ export function BlogPost({ eyebrow, title, intro, sections, cta }: BlogPostProps
         }}
       />
       <main className="relative z-10 mx-auto max-w-2xl px-6 pb-24 pt-16">
-        <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">
-          {eyebrow}
-        </p>
-        <h1 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl">
-          {title}
-        </h1>
+        <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">{eyebrow}</p>
+        <h1 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl">{title}</h1>
         <p className="mt-5 text-base leading-relaxed text-mist">{intro}</p>
 
         <article className="mt-12 space-y-10">
@@ -71,9 +67,13 @@ export function BlogPost({ eyebrow, title, intro, sections, cta }: BlogPostProps
         )}
 
         <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">
-          <p className="font-display text-xs font-bold uppercase tracking-[0.3em] text-gold">ILWIR SPORTS</p>
+          <p className="font-display text-xs font-bold uppercase tracking-[0.3em] text-gold">
+            ILWIR SPORTS
+          </p>
           <h2 className="mt-2 font-display text-xl font-bold text-pearl">Find a game tonight.</h2>
-          <p className="mt-2 text-sm text-mist">Premium, prayer-aware, no ego. Real players near you — right now.</p>
+          <p className="mt-2 text-sm text-mist">
+            Premium, prayer-aware, no ego. Real players near you — right now.
+          </p>
           <a
             href="/sessions"
             className="mt-5 inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 text-sm font-semibold text-background transition hover:opacity-90"

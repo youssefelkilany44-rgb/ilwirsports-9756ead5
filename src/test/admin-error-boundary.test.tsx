@@ -79,10 +79,7 @@ describe("Admin ReportingErrorBoundary around ActivityTimeline", () => {
   it("reports the caught error to the central error reporter", async () => {
     const { reportClientError } = await import("@/lib/error-reporter");
     render(
-      <ReportingErrorBoundary
-        source="admin-activity-timeline"
-        fallback={() => <p>fallback</p>}
-      >
+      <ReportingErrorBoundary source="admin-activity-timeline" fallback={() => <p>fallback</p>}>
         <Boom />
       </ReportingErrorBoundary>,
     );

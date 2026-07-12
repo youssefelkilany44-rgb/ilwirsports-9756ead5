@@ -18,20 +18,18 @@ const SIZE_PX: Record<VerifiedTickSize, number> = {
   lg: 20,
 };
 
-const VARIANT_STYLE: Record<
-  VerifiedTickVariant,
-  { color: string; title: string; ring?: string }
-> = {
-  blue: {
-    color: "#1DA1F2",
-    title: "Verified by ILWIR",
-  },
-  gold: {
-    color: "#EFB23E",
-    title: "ILWIR Official",
-    ring: "drop-shadow(0 0 2px rgba(239,178,62,0.55))",
-  },
-};
+const VARIANT_STYLE: Record<VerifiedTickVariant, { color: string; title: string; ring?: string }> =
+  {
+    blue: {
+      color: "#1DA1F2",
+      title: "Verified by ILWIR",
+    },
+    gold: {
+      color: "#EFB23E",
+      title: "ILWIR Official",
+      ring: "drop-shadow(0 0 2px rgba(239,178,62,0.55))",
+    },
+  };
 
 export function VerifiedTick({
   size = "sm",
@@ -72,18 +70,19 @@ export function VerifiedTick({
  *
  * Returns `null` when no tick should render.
  */
-export function getVerifiedVariant(p: {
-  is_verified?: boolean | null;
-  is_admin?: boolean | null;
-  is_official?: boolean | null;
-  role?: string | null;
-} | null | undefined): VerifiedTickVariant | null {
+export function getVerifiedVariant(
+  p:
+    | {
+        is_verified?: boolean | null;
+        is_admin?: boolean | null;
+        is_official?: boolean | null;
+        role?: string | null;
+      }
+    | null
+    | undefined,
+): VerifiedTickVariant | null {
   if (!p) return null;
-  const official =
-    !!p.is_official ||
-    !!p.is_admin ||
-    p.role === "admin" ||
-    p.role === "support";
+  const official = !!p.is_official || !!p.is_admin || p.role === "admin" || p.role === "support";
   if (official) return "gold";
   if (p.is_verified) return "blue";
   return null;

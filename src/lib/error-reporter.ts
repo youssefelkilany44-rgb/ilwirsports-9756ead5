@@ -23,7 +23,9 @@ function getBrowserInstanceHash(): string | null {
   try {
     let h = localStorage.getItem(BROWSER_INSTANCE_KEY);
     if (!h) {
-      h = (crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)).replace(/-/g, "").slice(0, 24);
+      h = (crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2))
+        .replace(/-/g, "")
+        .slice(0, 24);
       localStorage.setItem(BROWSER_INSTANCE_KEY, h);
     }
     return h;
@@ -34,7 +36,10 @@ function getBrowserInstanceHash(): string | null {
 
 export function normalizeStack(stack?: string | null): string {
   if (!stack) return "";
-  const lines = stack.split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = stack
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
   const frames = lines[0]?.match(/^[A-Z][\w]*Error/) ? lines.slice(1) : lines;
   return frames
     .slice(0, 5)
@@ -55,7 +60,11 @@ export function buildDedupeKey(source: string, message: string, stack?: string |
   return `${source}::${msg}::${norm}`;
 }
 
-async function postFallback(p: ReportPayload, dedupeKey: string, hash: string | null): Promise<void> {
+async function postFallback(
+  p: ReportPayload,
+  dedupeKey: string,
+  hash: string | null,
+): Promise<void> {
   try {
     await fetch("/api/public/log-error", {
       method: "POST",
@@ -112,7 +121,10 @@ export async function reportClientError(p: ReportPayload): Promise<void> {
       _context: { ...(p.context ?? {}), lastServerFnBreadcrumb: breadcrumb } as any,
       _dedupe_key: dedupeKey,
     };
-    const { error } = await supabase.rpc("report_client_occurrence", { ...args, _browser_instance_hash: hash } as any);
+    const { error } = await supabase.rpc("report_client_occurrence", {
+      ...args,
+      _browser_instance_hash: hash,
+    } as any);
     if (error) {
       await supabase.rpc("report_client_error", args as any);
     }

@@ -58,9 +58,7 @@ export function ProfileTopAchievements() {
             <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
               Top Badges
             </p>
-            <p className="mt-1 text-[12px] text-mist">
-              Badges couldn't load right now.
-            </p>
+            <p className="mt-1 text-[12px] text-mist">Badges couldn't load right now.</p>
           </div>
           <button
             type="button"
@@ -81,9 +79,7 @@ export function ProfileTopAchievements() {
   return (
     <section className="mx-5 mt-4">
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-          Top Badges
-        </p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">Top Badges</p>
         <Link
           to="/rewards/achievements"
           className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-glow"
@@ -103,9 +99,7 @@ export function ProfileTopAchievements() {
                 <Sparkles className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <p className="truncate font-display text-[12px] font-bold text-pearl">
-                  {a.title}
-                </p>
+                <p className="truncate font-display text-[12px] font-bold text-pearl">{a.title}</p>
                 {a.tier && (
                   <p className="text-[8px] font-bold uppercase tracking-[0.22em] text-gold">
                     {a.tier}

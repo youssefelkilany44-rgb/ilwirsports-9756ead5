@@ -7,7 +7,8 @@
 import { expect, request, test, type APIRequestContext } from "@playwright/test";
 
 const BACKEND_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
-const PUBLIC_KEY = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const PUBLIC_KEY =
+  process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const APP_URL = process.env.E2E_APP_URL ?? "http://localhost:8080";
 

@@ -22,7 +22,10 @@ let allSql = "";
 
 beforeAll(() => {
   const dir = path.join(process.cwd(), "supabase", "migrations");
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
   allSql = files.map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n\n");
 });
 
@@ -40,19 +43,16 @@ describe("RLS regression: user_roles", () => {
 
   it("any SELECT policy is scoped to self or is_staff(), never USING (true)", () => {
     const selectPolicies = [
-      ...allSql.matchAll(
-        /CREATE\s+POLICY[^;]*ON\s+public\.user_roles[^;]*FOR\s+SELECT[^;]*;/gi,
-      ),
+      ...allSql.matchAll(/CREATE\s+POLICY[^;]*ON\s+public\.user_roles[^;]*FOR\s+SELECT[^;]*;/gi),
     ].map((m) => m[0]);
 
     for (const p of selectPolicies) {
       expect(p, `Permissive USING(true) policy detected: ${p}`).not.toMatch(
         /USING\s*\(\s*true\s*\)/i,
       );
-      expect(
-        p,
-        `SELECT policy must scope to auth.uid() or is_staff(): ${p}`,
-      ).toMatch(/auth\.uid\(\)|is_staff\s*\(/i);
+      expect(p, `SELECT policy must scope to auth.uid() or is_staff(): ${p}`).toMatch(
+        /auth\.uid\(\)|is_staff\s*\(/i,
+      );
     }
   });
 

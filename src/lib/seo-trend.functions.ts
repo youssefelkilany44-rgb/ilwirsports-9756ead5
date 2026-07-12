@@ -6,7 +6,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-export interface TrendPoint { day: string; impressions: number; clicks: number; ctr: number; position: number; }
+export interface TrendPoint {
+  day: string;
+  impressions: number;
+  clicks: number;
+  ctr: number;
+  position: number;
+}
 export interface TrendSummary {
   range: 7 | 28 | 90;
   totals: { impressions: number; clicks: number };
@@ -16,7 +22,9 @@ export interface TrendSummary {
 }
 
 export const getGscTrend = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ range: z.union([z.literal(7), z.literal(28), z.literal(90)]) }).parse(d))
+  .inputValidator((d) =>
+    z.object({ range: z.union([z.literal(7), z.literal(28), z.literal(90)]) }).parse(d),
+  )
   .handler(async ({ data }): Promise<TrendSummary> => {
     const start = new Date(Date.now() - data.range * 86400000).toISOString().slice(0, 10);
     const { data: rows } = await supabaseAdmin
@@ -25,7 +33,11 @@ export const getGscTrend = createServerFn({ method: "GET" })
       .gte("captured_for", start)
       .order("captured_for", { ascending: true });
     const list = (rows ?? []) as unknown as Array<{
-      captured_for: string; impressions: number; clicks: number; ctr: number; position: number;
+      captured_for: string;
+      impressions: number;
+      clicks: number;
+      ctr: number;
+      position: number;
     }>;
     const series = list.map((r) => ({
       day: r.captured_for,

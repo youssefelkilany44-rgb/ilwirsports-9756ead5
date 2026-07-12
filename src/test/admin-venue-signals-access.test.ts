@@ -29,9 +29,7 @@ vi.mock("@tanstack/react-start", () => {
         return chain;
       },
       handler: (fn: any) => (args: any) => {
-        const parsed = chain._validator
-          ? chain._validator(args?.data ?? {})
-          : args?.data;
+        const parsed = chain._validator ? chain._validator(args?.data ?? {}) : args?.data;
         return fn({ ...args, data: parsed });
       },
     };
@@ -67,7 +65,6 @@ beforeEach(() => {
     return q;
   });
 });
-
 
 describe("admin venue-signals access control", () => {
   it("non-admin is blocked from refreshVenueSignalsFn", async () => {

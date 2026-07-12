@@ -37,8 +37,12 @@ function makeFakeSupabase(initial: Store) {
         rows = rows.filter((r) => r[col] >= val);
         return api;
       },
-      order() { return api; },
-      limit() { return api; },
+      order() {
+        return api;
+      },
+      limit() {
+        return api;
+      },
       maybeSingle() {
         return Promise.resolve({ data: rows[0] ?? null, error: null });
       },
@@ -67,26 +71,30 @@ const USER_ID = "11111111-1111-1111-1111-111111111111";
 
 function seed(privateOverrides: Row = {}): Store {
   return {
-    profiles: [{
-      id: USER_ID,
-      display_name: "Yusuf",
-      username: "yusuf",
-      avatar_url: null,
-      bio: "Athlete",
-    }],
-    profiles_private: [{
-      id: USER_ID,
-      location: "Kuala Lumpur",
-      jersey_size: "L",
-      reminder_time: "09:00",
-      reminder_timezone: "Asia/Kuala_Lumpur",
-      reminders_enabled: true,
-      reminder_frequency: "daily",
-      expiry_alert_days: 7,
-      reward_expiry_alerts_enabled: true,
-      expiry_alert_channel: "in_app",
-      ...privateOverrides,
-    }],
+    profiles: [
+      {
+        id: USER_ID,
+        display_name: "Yusuf",
+        username: "yusuf",
+        avatar_url: null,
+        bio: "Athlete",
+      },
+    ],
+    profiles_private: [
+      {
+        id: USER_ID,
+        location: "Kuala Lumpur",
+        jersey_size: "L",
+        reminder_time: "09:00",
+        reminder_timezone: "Asia/Kuala_Lumpur",
+        reminders_enabled: true,
+        reminder_frequency: "daily",
+        expiry_alert_days: 7,
+        reward_expiry_alerts_enabled: true,
+        expiry_alert_channel: "in_app",
+        ...privateOverrides,
+      },
+    ],
     session_participants: [],
     sessions: [],
     tournament_matches: [],

@@ -14,12 +14,7 @@ import {
   slugToCityName,
   slugToSportName,
 } from "@/lib/seo-public.functions";
-import {
-  parseLocale,
-  localesForCountry,
-  DEFAULT_LOCALE,
-  type Locale,
-} from "@/lib/locales";
+import { parseLocale, localesForCountry, DEFAULT_LOCALE, type Locale } from "@/lib/locales";
 import {
   t,
   localizedSportName,
@@ -31,12 +26,18 @@ import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
 function buildLocalizedFaqs(locale: Locale, sport: string, city: string, country: string) {
   return [
-    { q: t(locale.lang, "faqWhere", { sport, city, country, currency: locale.currency }),
-      a: t(locale.lang, "faqWhereA", { sport, city, country, currency: locale.currency }) },
-    { q: t(locale.lang, "faqCost", { sport, city, country, currency: locale.currency }),
-      a: t(locale.lang, "faqCostA", { sport, city, country, currency: locale.currency }) },
-    { q: t(locale.lang, "faqHost", { sport, city, country, currency: locale.currency }),
-      a: t(locale.lang, "faqHostA", { sport, city, country, currency: locale.currency }) },
+    {
+      q: t(locale.lang, "faqWhere", { sport, city, country, currency: locale.currency }),
+      a: t(locale.lang, "faqWhereA", { sport, city, country, currency: locale.currency }),
+    },
+    {
+      q: t(locale.lang, "faqCost", { sport, city, country, currency: locale.currency }),
+      a: t(locale.lang, "faqCostA", { sport, city, country, currency: locale.currency }),
+    },
+    {
+      q: t(locale.lang, "faqHost", { sport, city, country, currency: locale.currency }),
+      a: t(locale.lang, "faqHostA", { sport, city, country, currency: locale.currency }),
+    },
   ];
 }
 
@@ -52,7 +53,12 @@ function buildLocalizedHead(opts: {
   const path = localizedPath.sportCity(locale, sportSlug, citySlug);
   const url = `${APP_ORIGIN}${path}`;
   const title = t(locale.lang, "cityTitle", { sport, city, country, currency: locale.currency });
-  const description = t(locale.lang, "cityDescription", { sport, city, country, currency: locale.currency });
+  const description = t(locale.lang, "cityDescription", {
+    sport,
+    city,
+    country,
+    currency: locale.currency,
+  });
 
   // hreflang alternates — every locale supported in this country plus x-default
   const alternates = localesForCountry(locale.country).map((alt) => ({
@@ -80,7 +86,10 @@ function buildLocalizedHead(opts: {
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "keywords", content: `${sport.toLowerCase()} ${city.toLowerCase()}, ${sport.toLowerCase()} ${country.toLowerCase()}, sports ${country.toLowerCase()}` },
+      {
+        name: "keywords",
+        content: `${sport.toLowerCase()} ${city.toLowerCase()}, ${sport.toLowerCase()} ${country.toLowerCase()}, sports ${country.toLowerCase()}`,
+      },
     ],
     links: [
       { rel: "canonical", href: url },
@@ -103,7 +112,12 @@ function buildLocalizedHead(opts: {
             {
               "@type": "BreadcrumbList",
               itemListElement: [
-                { "@type": "ListItem", position: 1, name: country, item: `${APP_ORIGIN}${localizedPath.marketHome(locale)}` },
+                {
+                  "@type": "ListItem",
+                  position: 1,
+                  name: country,
+                  item: `${APP_ORIGIN}${localizedPath.marketHome(locale)}`,
+                },
                 { "@type": "ListItem", position: 2, name: sport, item: url },
                 { "@type": "ListItem", position: 3, name: city, item: url },
               ],
@@ -127,7 +141,11 @@ function buildLocalizedHead(opts: {
 export const Route = createFileRoute("/$locale/$sportCity")({
   loader: async ({ params }) => {
     const locale = parseLocale(params.locale);
-    if (!locale) throw redirect({ to: "/$locale/$sportCity", params: { locale: DEFAULT_LOCALE.code.toLowerCase(), sportCity: params.sportCity } });
+    if (!locale)
+      throw redirect({
+        to: "/$locale/$sportCity",
+        params: { locale: DEFAULT_LOCALE.code.toLowerCase(), sportCity: params.sportCity },
+      });
     const parsed = parseSportCitySlug(params.sportCity);
     if (!parsed) throw notFound();
     const data = await getCitySeoData({ data: parsed });
@@ -140,9 +158,10 @@ export const Route = createFileRoute("/$locale/$sportCity")({
     const sport = loaderData?.sport
       ? localizedSportName(parsed.sportSlug, locale.lang)
       : localizedSportName(parsed.sportSlug, locale.lang);
-    const city = localizedCityName(parsed.citySlug, locale.lang)
-      || loaderData?.city
-      || slugToCityName(parsed.citySlug);
+    const city =
+      localizedCityName(parsed.citySlug, locale.lang) ||
+      loaderData?.city ||
+      slugToCityName(parsed.citySlug);
     return buildLocalizedHead({
       locale,
       sport,
@@ -157,7 +176,10 @@ export const Route = createFileRoute("/$locale/$sportCity")({
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">ILWIR SPORTS</p>
         <h1 className="mt-3 font-display text-3xl font-bold text-pearl">Page not found</h1>
         <p className="mt-2 text-sm text-mist">This city or sport isn't on ILWIR yet.</p>
-        <a href="/" className="mt-6 inline-block rounded-full bg-gold px-6 py-3 text-xs font-bold uppercase tracking-[0.2em] text-background">
+        <a
+          href="/"
+          className="mt-6 inline-block rounded-full bg-gold px-6 py-3 text-xs font-bold uppercase tracking-[0.2em] text-background"
+        >
           Back home
         </a>
       </div>

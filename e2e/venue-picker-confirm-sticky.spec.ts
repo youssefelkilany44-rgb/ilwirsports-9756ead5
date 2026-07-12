@@ -41,7 +41,9 @@ test("sticky hero + always-visible Confirm CTA after web venue selection", async
 
   // Open picker
   const sportChip = page
-    .getByRole("button", { name: /football|badminton|basketball|tennis|futsal|cricket|pickleball/i })
+    .getByRole("button", {
+      name: /football|badminton|basketball|tennis|futsal|cricket|pickleball/i,
+    })
     .first();
   if (await sportChip.count()) await sportChip.click().catch(() => {});
   const trigger = page

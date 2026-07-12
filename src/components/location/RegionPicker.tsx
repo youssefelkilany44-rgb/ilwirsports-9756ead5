@@ -118,7 +118,9 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
               data-source={region.source}
               data-confidence={region.confidence}
             >
-              <span aria-hidden className="text-base leading-none">{flagEmoji(region.country)}</span>
+              <span aria-hidden className="text-base leading-none">
+                {flagEmoji(region.country)}
+              </span>
               <span className="text-[11px] font-bold tracking-wide">{region.country}</span>
               {manualOverride && (
                 <span className="ml-0.5 inline-flex items-center gap-1 rounded-full border border-emerald/40 bg-emerald/15 px-1.5 py-[1px] text-[8px] font-bold uppercase tracking-[0.2em] text-emerald">
@@ -137,10 +139,12 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
               Source: <span className="text-pearl">{SOURCE_LABEL[region.source]}</span>
             </p>
             <p className="text-mist">
-              Confidence: <span className={confidenceTone(region.confidence)}>{region.confidence}</span>
+              Confidence:{" "}
+              <span className={confidenceTone(region.confidence)}>{region.confidence}</span>
             </p>
             <p className="mt-1 text-mist">
-              Tap to change ecosystem. <span className="text-emerald">Live nearby map uses GPS separately.</span>
+              Tap to change ecosystem.{" "}
+              <span className="text-emerald">Live nearby map uses GPS separately.</span>
             </p>
           </TooltipContent>
         </Tooltip>
@@ -162,7 +166,6 @@ export function RegionPicker({ onChange }: { onChange?: (r: Region) => void }) {
     </>
   );
 }
-
 
 function RegionPickerSheet({
   open,
@@ -206,25 +209,32 @@ function RegionPickerSheet({
   }, [all]);
 
   const list = all.filter((c) =>
-    q ? c.name.toLowerCase().includes(q.toLowerCase()) || c.country.toLowerCase().includes(q.toLowerCase()) : true,
+    q
+      ? c.name.toLowerCase().includes(q.toLowerCase()) ||
+        c.country.toLowerCase().includes(q.toLowerCase())
+      : true,
   );
 
   const savedRows = saved
-    .map((cc) => byCode.get(cc) ?? ({
-      country: cc,
-      name: COUNTRY_NAMES[cc] ?? cc,
-      currency: COUNTRY_CURRENCY[cc] ?? "USD",
-      default_city: null,
-      top_sports: null,
-    } as CountryRow))
+    .map(
+      (cc) =>
+        byCode.get(cc) ??
+        ({
+          country: cc,
+          name: COUNTRY_NAMES[cc] ?? cc,
+          currency: COUNTRY_CURRENCY[cc] ?? "USD",
+          default_city: null,
+          top_sports: null,
+        } as CountryRow),
+    )
     .filter(Boolean);
 
   // Curated popular ecosystems — always rendered immediately on first open
   // so the sheet feels populated even before the user has any saved regions.
   const POPULAR_CC = ["MY", "ID", "SG", "AE", "GB", "US", "IN", "AU"];
-  const popularRows = POPULAR_CC
-    .map((cc) => byCode.get(cc))
-    .filter((c): c is CountryRow => Boolean(c));
+  const popularRows = POPULAR_CC.map((cc) => byCode.get(cc)).filter((c): c is CountryRow =>
+    Boolean(c),
+  );
 
   const clearSaved = useCallback(() => {
     try {
@@ -252,7 +262,8 @@ function RegionPickerSheet({
           <div className="mt-1 inline-flex items-start gap-1.5 rounded-lg border border-emerald/20 bg-emerald/[0.06] px-2.5 py-1.5 text-[10.5px] leading-snug text-pearl/85">
             <Info className="mt-[1px] h-3 w-3 shrink-0 text-emerald" />
             <span>
-              <strong className="font-semibold text-emerald">Independent system.</strong> Your live nearby map and GPS-based discovery stay exactly as they are.
+              <strong className="font-semibold text-emerald">Independent system.</strong> Your live
+              nearby map and GPS-based discovery stay exactly as they are.
             </span>
           </div>
         </SheetHeader>
@@ -298,9 +309,13 @@ function RegionPickerSheet({
                         : "border-border bg-card text-pearl hover:bg-card/70")
                     }
                   >
-                    <span aria-hidden className="text-sm leading-none">{flagEmoji(c.country)}</span>
+                    <span aria-hidden className="text-sm leading-none">
+                      {flagEmoji(c.country)}
+                    </span>
                     <span className="truncate max-w-[110px]">{c.name}</span>
-                    <span className="text-[9px] font-mono uppercase tracking-[0.18em] text-mist">{c.currency}</span>
+                    <span className="text-[9px] font-mono uppercase tracking-[0.18em] text-mist">
+                      {c.currency}
+                    </span>
                     {active && <Check className="h-3 w-3 text-emerald" />}
                   </button>
                 );
@@ -330,9 +345,13 @@ function RegionPickerSheet({
                         : "border-border bg-card text-pearl hover:bg-card/70")
                     }
                   >
-                    <span aria-hidden className="text-sm leading-none">{flagEmoji(c.country)}</span>
+                    <span aria-hidden className="text-sm leading-none">
+                      {flagEmoji(c.country)}
+                    </span>
                     <span className="truncate max-w-[110px]">{c.name}</span>
-                    <span className="text-[9px] font-mono uppercase tracking-[0.18em] text-mist">{c.currency}</span>
+                    <span className="text-[9px] font-mono uppercase tracking-[0.18em] text-mist">
+                      {c.currency}
+                    </span>
                     {active && <Check className="h-3 w-3 text-emerald" />}
                   </button>
                 );
@@ -340,7 +359,6 @@ function RegionPickerSheet({
             </div>
           </div>
         )}
-
 
         <div className="mt-3 -mx-2 max-h-[52vh] overflow-y-auto px-2 pb-24">
           <AnimatePresence initial={false}>
@@ -388,18 +406,12 @@ function RegionPickerSheet({
                 </motion.button>
               );
             })}
-            {list.length === 0 && (
-              <p className="mt-6 text-center text-xs text-mist">No matches.</p>
-            )}
+            {list.length === 0 && <p className="mt-6 text-center text-xs text-mist">No matches.</p>}
           </AnimatePresence>
         </div>
 
         <div className="absolute inset-x-0 bottom-0 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-xl">
-          <Button
-            variant="secondary"
-            className="w-full"
-            onClick={() => onOpenChange(false)}
-          >
+          <Button variant="secondary" className="w-full" onClick={() => onOpenChange(false)}>
             Close
           </Button>
         </div>

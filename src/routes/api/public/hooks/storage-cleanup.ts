@@ -17,9 +17,7 @@ export const Route = createFileRoute("/api/public/hooks/storage-cleanup")({
         const started = Date.now();
 
         // 1. Collect new candidates.
-        const { error: collectErr } = await supabaseAdmin.rpc(
-          "storage_collect_orphans",
-        );
+        const { error: collectErr } = await supabaseAdmin.rpc("storage_collect_orphans");
         if (collectErr) {
           return Response.json(
             { ok: false, stage: "collect", error: collectErr.message },
@@ -28,15 +26,11 @@ export const Route = createFileRoute("/api/public/hooks/storage-cleanup")({
         }
 
         // 2. Fetch due-for-purge rows.
-        const { data: due, error: dueErr } = await supabaseAdmin.rpc(
-          "storage_due_for_purge",
-          { _limit: MAX_DELETES_PER_RUN },
-        );
+        const { data: due, error: dueErr } = await supabaseAdmin.rpc("storage_due_for_purge", {
+          _limit: MAX_DELETES_PER_RUN,
+        });
         if (dueErr) {
-          return Response.json(
-            { ok: false, stage: "due", error: dueErr.message },
-            { status: 500 },
-          );
+          return Response.json({ ok: false, stage: "due", error: dueErr.message }, { status: 500 });
         }
 
         const rows = (due ?? []) as Array<{
@@ -58,9 +52,7 @@ export const Route = createFileRoute("/api/public/hooks/storage-cleanup")({
         let failed = 0;
 
         for (const [bucket, slot] of byBucket) {
-          const { error: rmErr } = await supabaseAdmin.storage
-            .from(bucket)
-            .remove(slot.paths);
+          const { error: rmErr } = await supabaseAdmin.storage.from(bucket).remove(slot.paths);
           if (rmErr) {
             // Mark each row with the error so it's retried next run.
             for (const id of slot.ids) {

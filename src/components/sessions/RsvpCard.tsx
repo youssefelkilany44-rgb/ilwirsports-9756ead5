@@ -117,8 +117,7 @@ export function RsvpCard({
 
     params.delete("rsvp");
     const qs = params.toString();
-    const next =
-      window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash;
+    const next = window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash;
     window.history.replaceState(null, "", next);
 
     const v = raw.trim().toLowerCase();
@@ -132,8 +131,7 @@ export function RsvpCard({
     }
 
     // Compute reconfirm-window eligibility from current props.
-    const mins =
-      startAt != null ? (new Date(startAt).getTime() - Date.now()) / 60_000 : null;
+    const mins = startAt != null ? (new Date(startAt).getTime() - Date.now()) / 60_000 : null;
     const inWindow = mins != null && mins <= RECONFIRM_WINDOW_MIN && mins >= -10;
     const alreadyConfirmed = myStatus === "in" || myStatus === "late";
 
@@ -229,13 +227,10 @@ export function RsvpCard({
       if (!res?.ok) throw new Error(res?.error ?? "RSVP_FAILED");
       setCollapsed(true);
       if (status === "in") toast.success("You're in — see you there.");
-      else if (status === "late")
-        toast.success(`Got it — running ~${etaMin ?? "?"} min late.`);
+      else if (status === "late") toast.success(`Got it — running ~${etaMin ?? "?"} min late.`);
       else
         toast.success(
-          res.promotedUserId
-            ? "Spot released — the next waitlister is in."
-            : "Spot released.",
+          res.promotedUserId ? "Spot released — the next waitlister is in." : "Spot released.",
         );
       loadSummary();
     } catch (err: any) {
@@ -305,8 +300,8 @@ export function RsvpCard({
             <span className="font-bold text-indigo-50">
               {prayer.label} {prayer.time}
             </span>{" "}
-            {prayer.venue_name ? `at ${prayer.venue_name}` : "at the venue"} — pray
-            before kickoff. The game waits; the prayer doesn't.
+            {prayer.venue_name ? `at ${prayer.venue_name}` : "at the venue"} — pray before kickoff.
+            The game waits; the prayer doesn't.
           </p>
         </div>
       )}
@@ -339,7 +334,9 @@ export function RsvpCard({
 
       {/* Collapsed pill */}
       {collapsed && (
-        <div className={`mt-3 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${statusTone}`}>
+        <div
+          className={`mt-3 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${statusTone}`}
+        >
           {localStatus === "in" && <Check className="h-3.5 w-3.5" aria-hidden />}
           {localStatus === "late" && <Clock className="h-3.5 w-3.5" aria-hidden />}
           {localStatus === "out" && <XIcon className="h-3.5 w-3.5" aria-hidden />}
@@ -414,7 +411,10 @@ export function RsvpCard({
                 className="flex h-14 items-center justify-center gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-sm font-bold text-amber-200 transition hover:border-amber-300 active:scale-[0.98] disabled:opacity-60 motion-reduce:active:scale-100"
               >
                 {busy === "late" ? (
-                  <Loader2 className="h-4 w-4 animate-spin motion-reduce:[animation:none]" aria-hidden />
+                  <Loader2
+                    className="h-4 w-4 animate-spin motion-reduce:[animation:none]"
+                    aria-hidden
+                  />
                 ) : null}
                 ~{m} min
               </button>
@@ -459,9 +459,7 @@ export function RsvpCard({
             )}
           </div>
           <p className="min-w-0 text-xs text-mist">
-            <span className="font-bold text-emerald-glow">
-              🟢 {enRouteCount} on their way
-            </span>
+            <span className="font-bold text-emerald-glow">🟢 {enRouteCount} on their way</span>
             <span className="text-mist/80"> · ✅ {confirmed} confirmed</span>
             {summary.counts.pending > 0 && (
               <span className="text-mist/70"> · {summary.counts.pending} still to reply</span>

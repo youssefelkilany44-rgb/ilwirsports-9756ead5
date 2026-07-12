@@ -11,11 +11,19 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 const Input = z.object({ userId: z.string().uuid() });
 
 const CONSUMERS = [
-  { tab: "Home", surface: "Quick Stats → Clubs tile", source: "src/lib/home.functions.ts (stats.clubs)" },
+  {
+    tab: "Home",
+    surface: "Quick Stats → Clubs tile",
+    source: "src/lib/home.functions.ts (stats.clubs)",
+  },
   { tab: "Profile", surface: "My Clubs grid", source: "src/lib/profile.functions.ts (data.clubs)" },
   { tab: "Clubs", surface: "My Clubs list", source: "src/lib/clubs.functions.ts → listMyClubs" },
   { tab: "Chats", surface: "Club chat list", source: "src/routes/_tabs.chats.tsx" },
-  { tab: "Profile (public)", surface: "Mutual clubs", source: "src/lib/mutual-context.functions.ts" },
+  {
+    tab: "Profile (public)",
+    surface: "Mutual clubs",
+    source: "src/lib/mutual-context.functions.ts",
+  },
 ];
 
 export const debugClubMembersForUser = createServerFn({ method: "POST" })

@@ -37,9 +37,7 @@ export const notifyDmRecipient = createServerFn({ method: "POST" })
       .maybeSingle();
     if (tErr || !thread) return { ok: false, reason: "thread_not_found" } as const;
     const recipient =
-      (thread.user_a as string) === userId
-        ? (thread.user_b as string)
-        : (thread.user_a as string);
+      (thread.user_a as string) === userId ? (thread.user_b as string) : (thread.user_a as string);
     if (!recipient || recipient === userId) {
       return { ok: false, reason: "no_recipient" } as const;
     }
@@ -65,8 +63,7 @@ export const notifyDmRecipient = createServerFn({ method: "POST" })
       .select("display_name, username")
       .eq("id", userId)
       .maybeSingle();
-    const senderName =
-      (sender as any)?.display_name ?? (sender as any)?.username ?? "New message";
+    const senderName = (sender as any)?.display_name ?? (sender as any)?.username ?? "New message";
 
     const { notifyUsers } = await import("@/lib/notify.server");
     const result = await notifyUsers({
@@ -76,9 +73,7 @@ export const notifyDmRecipient = createServerFn({ method: "POST" })
       body: (data.preview ?? "Sent you a message").slice(0, 200),
       url: `/dm/${userId}`,
       source: "dm.notifyDmRecipient",
-      dedupeKey: data.message_id
-        ? `dm:${data.thread_id}:${data.message_id}`
-        : null,
+      dedupeKey: data.message_id ? `dm:${data.thread_id}:${data.message_id}` : null,
     });
     return { ok: result.ok, pushed: result.pushed, history: result.history } as const;
   });

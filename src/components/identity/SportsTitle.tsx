@@ -23,7 +23,8 @@ export function pickSportsTitle({
   level = 1,
 }: TitleInput): string {
   const s = (sport ?? "").toLowerCase();
-  if (hosted >= 8) return s.includes("foot") || s.includes("soccer") ? "Squad General" : "Court Architect";
+  if (hosted >= 8)
+    return s.includes("foot") || s.includes("soccer") ? "Squad General" : "Court Architect";
   if (hosted >= 3) return "Brotherhood Builder";
   if ((attendanceRate ?? 0) >= 90 && joined >= 10) return "Iron Midfielder";
   if ((streak ?? 0) >= 7) return "Night Runner";

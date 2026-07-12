@@ -26,10 +26,9 @@ function PrivacyPage() {
       title: "Information We Collect",
       body: (
         <p>
-          Account info (name, email), profile details you choose to share,
-          sessions and clubs you join, payment metadata (we never store full
-          card numbers), device and usage analytics, and approximate location
-          when you use map features.
+          Account info (name, email), profile details you choose to share, sessions and clubs you
+          join, payment metadata (we never store full card numbers), device and usage analytics, and
+          approximate location when you use map features.
         </p>
       ),
     },
@@ -38,9 +37,9 @@ function PrivacyPage() {
       title: "How We Use Information",
       body: (
         <p>
-          To operate the Service, match you with relevant sessions and clubs,
-          process payments, prevent fraud and abuse, and improve product
-          quality. {COMPANY.legalName} never sells your personal data.
+          To operate the Service, match you with relevant sessions and clubs, process payments,
+          prevent fraud and abuse, and improve product quality. {COMPANY.legalName} never sells your
+          personal data.
         </p>
       ),
     },
@@ -49,9 +48,8 @@ function PrivacyPage() {
       title: "Sharing",
       body: (
         <p>
-          With other users (only what you make visible on your profile), with
-          payment processors, with service providers under strict
-          confidentiality, and where legally required.
+          With other users (only what you make visible on your profile), with payment processors,
+          with service providers under strict confidentiality, and where legally required.
         </p>
       ),
     },
@@ -60,9 +58,8 @@ function PrivacyPage() {
       title: "Data Retention",
       body: (
         <p>
-          We keep account data while your account is active. You can request
-          deletion at any time from Settings or by emailing us. After deletion
-          there is a 30-day grace recovery window.
+          We keep account data while your account is active. You can request deletion at any time
+          from Settings or by emailing us. After deletion there is a 30-day grace recovery window.
         </p>
       ),
     },
@@ -71,9 +68,8 @@ function PrivacyPage() {
       title: "Security",
       body: (
         <p>
-          We use industry-standard encryption in transit and at rest. No system
-          is 100% secure — please use a strong, unique password and enable
-          two-factor authentication when available.
+          We use industry-standard encryption in transit and at rest. No system is 100% secure —
+          please use a strong, unique password and enable two-factor authentication when available.
         </p>
       ),
     },
@@ -82,9 +78,8 @@ function PrivacyPage() {
       title: "Your Rights",
       body: (
         <p>
-          Depending on your jurisdiction (including Malaysia PDPA and EU/UK
-          GDPR), you may have rights to access, correct, export, or delete your
-          data. Contact us to exercise them.
+          Depending on your jurisdiction (including Malaysia PDPA and EU/UK GDPR), you may have
+          rights to access, correct, export, or delete your data. Contact us to exercise them.
         </p>
       ),
     },
@@ -93,9 +88,9 @@ function PrivacyPage() {
       title: "AI Personalization & Moderation",
       body: (
         <p>
-          We use AI to surface relevant sessions, generate recommendations, and
-          assist with content moderation. AI decisions are reviewable; you can
-          adjust AI personalization in Settings → Data & Security.
+          We use AI to surface relevant sessions, generate recommendations, and assist with content
+          moderation. AI decisions are reviewable; you can adjust AI personalization in Settings →
+          Data & Security.
         </p>
       ),
     },
@@ -104,9 +99,8 @@ function PrivacyPage() {
       title: "Cookies & Tracking",
       body: (
         <p>
-          We use essential cookies for authentication and limited analytics to
-          understand usage. You can control non-essential tracking from your
-          device settings.
+          We use essential cookies for authentication and limited analytics to understand usage. You
+          can control non-essential tracking from your device settings.
         </p>
       ),
     },
@@ -115,8 +109,7 @@ function PrivacyPage() {
       title: "Children",
       body: (
         <p>
-          The Service is not directed to children under 13. We do not knowingly
-          collect their data.
+          The Service is not directed to children under 13. We do not knowingly collect their data.
         </p>
       ),
     },
@@ -125,18 +118,15 @@ function PrivacyPage() {
       title: "International Data Transfers",
       body: (
         <p>
-          Data may be processed outside your country, including in Malaysia
-          where {COMPANY.legalName} is registered. We use contractual safeguards
-          where required by law.
+          Data may be processed outside your country, including in Malaysia where{" "}
+          {COMPANY.legalName} is registered. We use contractual safeguards where required by law.
         </p>
       ),
     },
     {
       id: "changes",
       title: "Changes",
-      body: (
-        <p>We will notify you of material changes via the app or email.</p>
-      ),
+      body: <p>We will notify you of material changes via the app or email.</p>,
     },
     {
       id: "contact",
@@ -144,10 +134,7 @@ function PrivacyPage() {
       body: (
         <p>
           Privacy questions? Email{" "}
-          <a
-            href={`mailto:${COMPANY.emails.privacy}`}
-            className="text-emerald-glow underline"
-          >
+          <a href={`mailto:${COMPANY.emails.privacy}`} className="text-emerald-glow underline">
             {COMPANY.emails.privacy}
           </a>
           .
@@ -165,8 +152,8 @@ function PrivacyPage() {
       docKey="privacy"
       intro={
         <p>
-          {COMPANY.ownership} This policy explains what personal data we
-          collect, why we collect it, and the choices you have.
+          {COMPANY.ownership} This policy explains what personal data we collect, why we collect it,
+          and the choices you have.
         </p>
       }
       sections={sections}

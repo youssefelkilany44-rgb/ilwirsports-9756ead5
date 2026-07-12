@@ -22,10 +22,7 @@ let serverSrc = "";
 let migrationsSql = "";
 
 beforeAll(() => {
-  serverSrc = fs.readFileSync(
-    path.join(process.cwd(), "src/lib/profile.functions.ts"),
-    "utf8",
-  );
+  serverSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/profile.functions.ts"), "utf8");
   const dir = path.join(process.cwd(), "supabase", "migrations");
   migrationsSql = fs
     .readdirSync(dir)
@@ -56,7 +53,9 @@ describe("Weekly Mission Engine — XP clamping", () => {
   it("clamps mission XP to 15..25 on the server", () => {
     expect(serverSrc).toMatch(/MISSION_XP_MIN\s*=\s*15\b/);
     expect(serverSrc).toMatch(/MISSION_XP_MAX\s*=\s*25\b/);
-    expect(serverSrc).toMatch(/z\.number\(\)\.int\(\)\.min\(MISSION_XP_MIN\)\.max\(MISSION_XP_MAX\)/);
+    expect(serverSrc).toMatch(
+      /z\.number\(\)\.int\(\)\.min\(MISSION_XP_MIN\)\.max\(MISSION_XP_MAX\)/,
+    );
   });
 
   it("clampXp() rejects out-of-range AI output", () => {
@@ -92,9 +91,7 @@ describe("Weekly Mission Engine — locked completions (anti-exploit)", () => {
   it("the final state has no DELETE policy on plan_item_completions", () => {
     // A historical migration created "plan_completions delete own"; phase-1
     // drops it. Guard: the most recent action on that policy name must be a DROP.
-    const lastCreate = migrationsSql.lastIndexOf(
-      'CREATE POLICY "plan_completions delete own"',
-    );
+    const lastCreate = migrationsSql.lastIndexOf('CREATE POLICY "plan_completions delete own"');
     const lastDrop = migrationsSql.lastIndexOf(
       'DROP POLICY IF EXISTS "plan_completions delete own"',
     );
@@ -104,16 +101,15 @@ describe("Weekly Mission Engine — locked completions (anti-exploit)", () => {
   it("completeMission short-circuits on duplicate and does NOT award XP again", () => {
     // The "already done" branch is gated by a 23505 / duplicate key check;
     // the subsequent award_xp call must be inside `if (!alreadyDone)`.
-    expect(serverSrc).toMatch(/alreadyDone\s*=\s*!inserted\s*&&\s*\(insErr\?\.code\s*===\s*["']23505["']/);
+    expect(serverSrc).toMatch(
+      /alreadyDone\s*=\s*!inserted\s*&&\s*\(insErr\?\.code\s*===\s*["']23505["']/,
+    );
     const idx = serverSrc.indexOf("if (!alreadyDone) {");
     expect(idx).toBeGreaterThan(0);
     const block = serverSrc.slice(idx, idx + 1200);
     expect(block).toMatch(/award_xp/);
     // The early-return path before this block must NOT call award_xp.
-    const earlyReturn = serverSrc.slice(
-      serverSrc.indexOf("const alreadyDone"),
-      idx,
-    );
+    const earlyReturn = serverSrc.slice(serverSrc.indexOf("const alreadyDone"), idx);
     expect(earlyReturn).not.toMatch(/award_xp/);
   });
 

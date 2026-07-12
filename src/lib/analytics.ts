@@ -7,11 +7,7 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
-import {
-  validateEvent,
-  type EventProps,
-  type KnownEventName,
-} from "@/lib/analytics-registry";
+import { validateEvent, type EventProps, type KnownEventName } from "@/lib/analytics-registry";
 
 export type AnalyticsEvent = {
   name: string;
@@ -32,8 +28,7 @@ function getSessionId() {
     let s = sessionStorage.getItem(k);
     if (!s) {
       s =
-        (crypto.randomUUID?.() as string) ??
-        `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        (crypto.randomUUID?.() as string) ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       sessionStorage.setItem(k, s);
     }
     sessionId = s;
@@ -88,9 +83,7 @@ function isRecentDuplicate(key: string, windowMs: number): boolean {
 // so legacy / ad-hoc calls keep working without a hard breakage.
 export function track<K extends KnownEventName>(
   name: K,
-  ...args: keyof EventProps[K] extends never
-    ? [props?: EventProps[K]]
-    : [props: EventProps[K]]
+  ...args: keyof EventProps[K] extends never ? [props?: EventProps[K]] : [props: EventProps[K]]
 ): void;
 export function track(name: string, props?: Record<string, unknown>): void;
 export function track(name: string, props?: Record<string, unknown>) {
@@ -108,7 +101,8 @@ export function track(name: string, props?: Record<string, unknown>) {
   let cleanProps = props;
   if (props && ("__dedupe_key" in props || "__dedupe_ms" in props)) {
     const { __dedupe_key, __dedupe_ms, ...rest } = props as any;
-    void __dedupe_key; void __dedupe_ms;
+    void __dedupe_key;
+    void __dedupe_ms;
     cleanProps = rest;
   }
   const event: AnalyticsEvent = { name, props: cleanProps, ts: Date.now() };
@@ -122,11 +116,9 @@ export function track(name: string, props?: Record<string, unknown>) {
       // ignore
     }
     if (import.meta.env?.DEV) {
-      // eslint-disable-next-line no-console
       console.debug("[analytics]", name, cleanProps ?? {});
       const missing = validateEvent(name, cleanProps as Record<string, unknown> | undefined);
       if (missing.length) {
-        // eslint-disable-next-line no-console
         console.warn(`[analytics] "${name}" missing required props:`, missing);
       }
     }
@@ -140,11 +132,7 @@ export function track(name: string, props?: Record<string, unknown>) {
  * Track an event at most once per browser, keyed by `key`.
  * Returns true if the event was tracked, false if it was a duplicate.
  */
-export function trackOnce(
-  key: string,
-  name: string,
-  props?: Record<string, unknown>,
-): boolean {
+export function trackOnce(key: string, name: string, props?: Record<string, unknown>): boolean {
   if (persistedOnce(key)) return false;
   track(name, props);
   return true;

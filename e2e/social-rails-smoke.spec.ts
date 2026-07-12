@@ -10,11 +10,7 @@
  */
 import { test, expect, type ConsoleMessage } from "@playwright/test";
 
-const RAIL_NAMES = [
-  "FriendActivityRail",
-  "FriendRequestsCard",
-  "PeopleYouMightKnowRail",
-];
+const RAIL_NAMES = ["FriendActivityRail", "FriendRequestsCard", "PeopleYouMightKnowRail"];
 
 function attachRailErrorListener(errors: string[]) {
   return (msg: ConsoleMessage) => {
@@ -27,9 +23,7 @@ function attachRailErrorListener(errors: string[]) {
 }
 
 test.describe("social rails — null-contract smoke", () => {
-  test("home tab mounts without rail errors (FriendActivityRail)", async ({
-    page,
-  }) => {
+  test("home tab mounts without rail errors (FriendActivityRail)", async ({ page }) => {
     const railErrors: string[] = [];
     page.on("console", attachRailErrorListener(railErrors));
     const pageErrors: Error[] = [];
@@ -45,9 +39,7 @@ test.describe("social rails — null-contract smoke", () => {
     ).toEqual([]);
   });
 
-  test("notifications mounts without rail errors (FriendRequestsCard)", async ({
-    page,
-  }) => {
+  test("notifications mounts without rail errors (FriendRequestsCard)", async ({ page }) => {
     const railErrors: string[] = [];
     page.on("console", attachRailErrorListener(railErrors));
     const pageErrors: Error[] = [];
@@ -61,9 +53,7 @@ test.describe("social rails — null-contract smoke", () => {
     expect(pageErrors.map((e) => e.message)).toEqual([]);
   });
 
-  test("chats tab mounts without rail errors (PeopleYouMightKnowRail)", async ({
-    page,
-  }) => {
+  test("chats tab mounts without rail errors (PeopleYouMightKnowRail)", async ({ page }) => {
     const railErrors: string[] = [];
     page.on("console", attachRailErrorListener(railErrors));
     const pageErrors: Error[] = [];

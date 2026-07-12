@@ -17,17 +17,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-type EnqueueFn = typeof import("@/lib/notify.server")["enqueueNotification"];
+type EnqueueFn = (typeof import("@/lib/notify.server"))["enqueueNotification"];
 let _enqueue: EnqueueFn | null = null;
 async function enqueueNotification(...args: Parameters<EnqueueFn>): ReturnType<EnqueueFn> {
   if (!_enqueue) _enqueue = (await import("@/lib/notify.server")).enqueueNotification;
   return _enqueue(...args);
 }
-import {
-  fetchVenueForecast,
-  getWeatherCopy,
-  type RainTone,
-} from "@/lib/weather";
+import { fetchVenueForecast, getWeatherCopy, type RainTone } from "@/lib/weather";
 
 const LOOKAHEAD_HOURS = 24;
 const ACTIONABLE: RainTone[] = ["medium", "high", "storm"];
@@ -56,10 +52,10 @@ export const Route = createFileRoute("/api/public/hooks/weather-check")({
   server: {
     handlers: {
       POST: async (ctx: { request: Request }) => {
-          const r = await requireCronAuth(ctx.request);
-          if (r) return r;
-          return handler();
-        },
+        const r = await requireCronAuth(ctx.request);
+        if (r) return r;
+        return handler();
+      },
     },
   },
 });
@@ -143,9 +139,7 @@ async function handler() {
     const badge = badgeFor(tone);
     const body = getWeatherCopy({ tone });
     const titleVisible =
-      tone === "storm"
-        ? `⚡ Weather alert · ${s.title}`
-        : `🌦 Weather note · ${s.title}`;
+      tone === "storm" ? `⚡ Weather alert · ${s.title}` : `🌦 Weather note · ${s.title}`;
     const dedup = `weather:${s.id}:${tone}`;
     const link = `/sessions/${s.id}`;
 

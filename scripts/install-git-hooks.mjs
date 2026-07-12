@@ -17,20 +17,30 @@ import { spawnSync } from "node:child_process";
 
 const uninstall = process.argv.includes("--uninstall");
 
-function fail(msg) { console.error(`✗ ${msg}`); process.exit(1); }
-function ok(msg) { console.log(`✓ ${msg}`); }
+function fail(msg) {
+  console.error(`✗ ${msg}`);
+  process.exit(1);
+}
+function ok(msg) {
+  console.log(`✓ ${msg}`);
+}
 
 // Detect git presence + repo
 const git = spawnSync("git", ["rev-parse", "--git-dir"], { encoding: "utf8" });
 if (git.status !== 0) {
-  fail("`git` is not available or this directory is not a git repo. Install git or run inside a clone, then retry.");
+  fail(
+    "`git` is not available or this directory is not a git repo. Install git or run inside a clone, then retry.",
+  );
 }
 const gitDir = git.stdout.trim();
 const hooksDir = join(gitDir, "hooks");
 const hookPath = join(hooksDir, "pre-push");
 
 if (uninstall) {
-  if (!existsSync(hookPath)) { ok(`No hook found at ${hookPath} — nothing to uninstall.`); process.exit(0); }
+  if (!existsSync(hookPath)) {
+    ok(`No hook found at ${hookPath} — nothing to uninstall.`);
+    process.exit(0);
+  }
   rmSync(hookPath);
   ok(`Removed ${hookPath}`);
   process.exit(0);
@@ -39,11 +49,16 @@ if (uninstall) {
 // Detect npm (the hook shells out to `npm run prepush`)
 const npm = spawnSync("npm", ["--version"], { encoding: "utf8" });
 if (npm.status !== 0) {
-  fail("`npm` is not available on PATH. The pre-push hook calls `npm run prepush`, so install Node/npm and retry.");
+  fail(
+    "`npm` is not available on PATH. The pre-push hook calls `npm run prepush`, so install Node/npm and retry.",
+  );
 }
 
-try { if (!existsSync(hooksDir)) mkdirSync(hooksDir, { recursive: true }); }
-catch (e) { fail(`Cannot create ${hooksDir}: ${e.message}`); }
+try {
+  if (!existsSync(hooksDir)) mkdirSync(hooksDir, { recursive: true });
+} catch (e) {
+  fail(`Cannot create ${hooksDir}: ${e.message}`);
+}
 
 const script = `#!/bin/sh
 # Auto-installed by scripts/install-git-hooks.mjs

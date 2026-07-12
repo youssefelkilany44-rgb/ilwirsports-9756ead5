@@ -68,11 +68,15 @@ async function fetchRows() {
         WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relrowsecurity
         GROUP BY c.relname, c.relrowsecurity
       ) t;`;
-    const res = spawnSync("psql", ["-X", "-Atq", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+    const res = spawnSync("psql", ["-X", "-Atq", "-v", "ON_ERROR_STOP=1", "-c", sql], {
+      encoding: "utf8",
+    });
     if (res.status !== 0) throw new Error(res.stderr || res.stdout);
     return JSON.parse(res.stdout.trim() || "[]");
   }
-  throw new Error("Provide AUDIT_FN_URL + RLS_AUDIT_TOKEN (Lovable Cloud) or PGHOST/DATABASE_URL (user-owned Supabase).");
+  throw new Error(
+    "Provide AUDIT_FN_URL + RLS_AUDIT_TOKEN (Lovable Cloud) or PGHOST/DATABASE_URL (user-owned Supabase).",
+  );
 }
 
 const rows = await fetchRows();
@@ -114,7 +118,9 @@ writeFileSync(`${OUT}/zero-policy-snapshot.json`, JSON.stringify(snapshot, null,
 const csvLines = ["relname,policy_count,rls_enabled,allowlisted,allowlist_reason"];
 for (const r of rows) {
   const reason = (allowMap.get(r.relname) ?? "").replace(/"/g, '""');
-  csvLines.push(`${r.relname},${r.policy_count},${r.rls_enabled},${allowMap.has(r.relname)},"${reason}"`);
+  csvLines.push(
+    `${r.relname},${r.policy_count},${r.rls_enabled},${allowMap.has(r.relname)},"${reason}"`,
+  );
 }
 writeFileSync(`${OUT}/zero-policy-snapshot.csv`, csvLines.join("\n") + "\n");
 
@@ -146,7 +152,10 @@ historyRows.push({
   newRegressions: newRegressions.length,
   resolvedRegressions: resolvedRegressions.length,
 });
-writeFileSync(`${OUT}/zero-policy-history.jsonl`, historyRows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+writeFileSync(
+  `${OUT}/zero-policy-history.jsonl`,
+  historyRows.map((r) => JSON.stringify(r)).join("\n") + "\n",
+);
 
 // Trend chart (self-contained HTML — opens in any browser, no deps)
 const trendLabels = historyRows.map((r) => r.generatedAt);
@@ -215,7 +224,13 @@ lines.push(
   `| --- | ---: | --- |`,
   ...rows.map((r) => `| ${r.relname} | ${r.policy_count} | ${allowMap.get(r.relname) ?? ""} |`),
 );
-writeFileSync(`${OUT}/zero-policy-snapshot.md`, lines.filter((l) => l !== "").concat([""]).join("\n"));
+writeFileSync(
+  `${OUT}/zero-policy-snapshot.md`,
+  lines
+    .filter((l) => l !== "")
+    .concat([""])
+    .join("\n"),
+);
 
 // Slack notification (only when diff is non-trivial)
 if (SLACK_WEBHOOK && (newRegressions.length || resolvedRegressions.length)) {
@@ -228,7 +243,9 @@ if (SLACK_WEBHOOK && (newRegressions.length || resolvedRegressions.length)) {
         })
         .join("\n")
     : "_none_";
-  const resolvedList = resolvedRegressions.length ? resolvedRegressions.map((t) => `• \`${t}\``).join("\n") : "_none_";
+  const resolvedList = resolvedRegressions.length
+    ? resolvedRegressions.map((t) => `• \`${t}\``).join("\n")
+    : "_none_";
   const text =
     `${emoji} *RLS zero-policy diff*\n` +
     `Newly regressed (${newRegressions.length}):\n${newList}\n` +
@@ -247,11 +264,14 @@ if (SLACK_WEBHOOK && (newRegressions.length || resolvedRegressions.length)) {
 }
 
 console.log(`zero-policy regressions: ${zero.length} (threshold ${THRESHOLD})`);
-if (baseline) console.log(`newly regressed: ${newRegressions.length}, resolved: ${resolvedRegressions.length}`);
+if (baseline)
+  console.log(`newly regressed: ${newRegressions.length}, resolved: ${resolvedRegressions.length}`);
 console.log(`mode: ${FAIL ? "ENFORCING" : "REPORT-ONLY"}`);
 
 if (FAIL && zero.length > THRESHOLD) {
-  console.error(`::error::zero-policy regressions (${zero.length}) exceed threshold (${THRESHOLD})`);
+  console.error(
+    `::error::zero-policy regressions (${zero.length}) exceed threshold (${THRESHOLD})`,
+  );
   process.exit(1);
 }
 process.exit(0);

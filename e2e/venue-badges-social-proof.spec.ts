@@ -118,7 +118,10 @@ test.describe("Venue badges + social proof", () => {
         contentType: "image/png",
       });
     }
-    expect(visible, `Details ${page.url()} shows no badge, social proof, or no-venue fallback`).toBeTruthy();
+    expect(
+      visible,
+      `Details ${page.url()} shows no badge, social proof, or no-venue fallback`,
+    ).toBeTruthy();
 
     if (await detailsBadge.isVisible().catch(() => false)) {
       const aria = (await detailsBadge.getAttribute("aria-label")) ?? "";
@@ -133,7 +136,10 @@ test.describe("Venue badges + social proof", () => {
     const trust = page.getByTestId("session-detail-trust-line").first();
     if (await trust.isVisible().catch(() => false)) {
       const txt = (await trust.innerText()).trim();
-      expect(/\d+\s+session(s)?\s+hosted here/i.test(txt), `Trust line copy off: "${txt}"`).toBeTruthy();
+      expect(
+        /\d+\s+session(s)?\s+hosted here/i.test(txt),
+        `Trust line copy off: "${txt}"`,
+      ).toBeTruthy();
       assertPluralisationOk(txt, "details trust line");
     }
     const radius = page.getByTestId("session-detail-radius-notice").first();
@@ -188,8 +194,6 @@ test.describe("Venue badges + social proof", () => {
     }
   });
 
-
-
   test("social-proof empty contract: strip is absent when no signal is present", async ({
     page,
   }) => {
@@ -220,7 +224,12 @@ test.describe("Venue badges + social proof", () => {
     const picker = page.locator(
       '[data-testid="venue-picker-sheet"], [aria-label*="venue" i][role="dialog"]',
     );
-    if (!(await picker.first().isVisible().catch(() => false))) {
+    if (
+      !(await picker
+        .first()
+        .isVisible()
+        .catch(() => false))
+    ) {
       test.skip(true, "Venue picker not reachable in this env; covered by unit + render tests.");
     }
 
@@ -273,7 +282,10 @@ test.describe("Venue Coverage Audit (admin)", () => {
     const totalVenues = page.getByTestId("venue-coverage-total-venues");
     await expect(totalVenues).toBeVisible();
     const totalsText = (await totalVenues.innerText()).trim();
-    expect(/\d+/.test(totalsText), `Totals card missing numeric value: "${totalsText}"`).toBeTruthy();
+    expect(
+      /\d+/.test(totalsText),
+      `Totals card missing numeric value: "${totalsText}"`,
+    ).toBeTruthy();
 
     // Empty-country panel always renders the header + either rows OR a fallback.
     const emptyCountries = page.getByTestId("venue-coverage-empty-countries");
@@ -294,7 +306,6 @@ test.describe("Venue Coverage Audit (admin)", () => {
     }
   });
 });
-
 
 /**
  * Coverage Reports & Seeding Progress (admin).
@@ -325,7 +336,6 @@ test.describe("Coverage Reports & Seeding Progress (admin)", () => {
     }
   });
 });
-
 
 /**
  * Venue profile route (/venues/$slug) — verifies the same badge + social
@@ -373,4 +383,3 @@ test.describe("Venue profile page", () => {
     }
   });
 });
-

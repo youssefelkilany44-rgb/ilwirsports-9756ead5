@@ -38,8 +38,14 @@ function attachServerFnRecorder(page: Page) {
 async function signIn(page: Page) {
   await page.goto("/login", { waitUntil: "domcontentloaded" });
   await page.getByPlaceholder(/email/i).first().fill(USER_EMAIL!);
-  await page.getByPlaceholder(/password/i).first().fill(USER_PASSWORD!);
-  await page.getByRole("button", { name: /sign in|log in/i }).first().click();
+  await page
+    .getByPlaceholder(/password/i)
+    .first()
+    .fill(USER_PASSWORD!);
+  await page
+    .getByRole("button", { name: /sign in|log in/i })
+    .first()
+    .click();
   await page.waitForURL((u) => !new URL(u).pathname.startsWith("/login"), { timeout: 15_000 });
 }
 
@@ -58,7 +64,10 @@ test.describe("/profile server-fn smoke", () => {
     ).toBe(true);
 
     // Even when redirecting, no /_serverFn the page kicked off may 500.
-    expect(failures, `Unauthenticated /_serverFn 500s: ${JSON.stringify(failures, null, 2)}`).toEqual([]);
+    expect(
+      failures,
+      `Unauthenticated /_serverFn 500s: ${JSON.stringify(failures, null, 2)}`,
+    ).toEqual([]);
     await expect(page.locator("vite-error-overlay")).toHaveCount(0);
   });
 
@@ -78,9 +87,17 @@ test.describe("/profile server-fn smoke", () => {
     expect(bodyText.length, "/profile rendered blank").toBeGreaterThan(40);
     await expect(page.locator("vite-error-overlay")).toHaveCount(0);
     await expect(
-      page.getByText(/server returned an error|this page didn't load|something went wrong loading this view/i),
+      page.getByText(
+        /server returned an error|this page didn't load|something went wrong loading this view/i,
+      ),
     ).toHaveCount(0);
-    expect(calls.length, "Expected /profile to call at least one GET /_serverFn endpoint").toBeGreaterThan(0);
-    expect(failures, `GET /_serverFn non-200 failures: ${JSON.stringify(failures, null, 2)}`).toEqual([]);
+    expect(
+      calls.length,
+      "Expected /profile to call at least one GET /_serverFn endpoint",
+    ).toBeGreaterThan(0);
+    expect(
+      failures,
+      `GET /_serverFn non-200 failures: ${JSON.stringify(failures, null, 2)}`,
+    ).toEqual([]);
   });
 });

@@ -81,7 +81,12 @@ export function SessionVenueField({
   sportId: string | null;
   sportSlug: string | null;
   sportLabel: string | null;
-  onValidityChange?: (state: { valid: boolean; ready: boolean; error: string | null; issues: VenueFieldIssue[] }) => void;
+  onValidityChange?: (state: {
+    valid: boolean;
+    ready: boolean;
+    error: string | null;
+    issues: VenueFieldIssue[];
+  }) => void;
   showError?: boolean;
   /** Manage Session passes the last server-persisted venue snapshot so the
    *  confirmation card can surface "Unsaved venue change" honestly. Create
@@ -89,7 +94,7 @@ export function SessionVenueField({
   persistedBaseline?: VenueDraftSnapshot | null;
 }) {
   const barakah = useApp((s) => s.barakah);
-  const sportEmoji = getSportMeta(sportLabel ?? undefined as any)?.emoji ?? null;
+  const sportEmoji = getSportMeta(sportLabel ?? (undefined as any))?.emoji ?? null;
 
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -222,10 +227,15 @@ export function SessionVenueField({
       )}
 
       <div>
-        <span className={`mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] ${hasIssue("venue_type") ? "text-destructive" : "text-mist"}`}>
-          Venue environment {hasIssue("venue_type") && <span className="ml-1 normal-case">— pick one</span>}
+        <span
+          className={`mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] ${hasIssue("venue_type") ? "text-destructive" : "text-mist"}`}
+        >
+          Venue environment{" "}
+          {hasIssue("venue_type") && <span className="ml-1 normal-case">— pick one</span>}
         </span>
-        <div className={`grid grid-cols-2 gap-2 ${hasIssue("venue_type") ? "rounded-2xl ring-2 ring-destructive/60 p-1" : ""}`}>
+        <div
+          className={`grid grid-cols-2 gap-2 ${hasIssue("venue_type") ? "rounded-2xl ring-2 ring-destructive/60 p-1" : ""}`}
+        >
           {(["indoor", "outdoor"] as const).map((opt) => {
             const active = value.venue_type === opt;
             return (
@@ -243,9 +253,7 @@ export function SessionVenueField({
                   {opt === "indoor" ? "Indoor" : "Outdoor"}
                 </p>
                 <p className="mt-0.5 text-xs leading-snug">
-                  {opt === "indoor"
-                    ? "Covered court or hall"
-                    : "Open-air pitch or park"}
+                  {opt === "indoor" ? "Covered court or hall" : "Open-air pitch or park"}
                 </p>
               </button>
             );

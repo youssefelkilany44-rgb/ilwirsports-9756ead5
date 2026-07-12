@@ -2,11 +2,14 @@ import * as React from "react";
 import { Activity, Users, Flame } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type VenueSocial = {
-  session_count?: number | null;
-  favorite_count?: number | null;
-  recent_session_count?: number | null;
-} | null | undefined;
+export type VenueSocial =
+  | {
+      session_count?: number | null;
+      favorite_count?: number | null;
+      recent_session_count?: number | null;
+    }
+  | null
+  | undefined;
 
 /**
  * Compact social-proof strip rendered beneath the venue line on session cards

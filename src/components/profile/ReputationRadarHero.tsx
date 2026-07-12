@@ -13,16 +13,17 @@
 import { memo, useMemo, useState } from "react";
 import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { InlineStatExplainer, type InlineStat } from "@/components/profile/InlineStatExplainer";
-import {
-  enrichStats,
-  statTone,
-  type RatedStat,
-  type StatKey,
-} from "@/lib/stat-meta";
+import { enrichStats, statTone, type RatedStat, type StatKey } from "@/lib/stat-meta";
 import type { StatBlock } from "@/lib/athlete-stats.functions";
 import { cn } from "@/lib/utils";
 
-type InputStat = { key: StatKey | string; value: number; label?: string; tip?: string; how?: string };
+type InputStat = {
+  key: StatKey | string;
+  value: number;
+  label?: string;
+  tip?: string;
+  how?: string;
+};
 
 type Props = {
   stats: InputStat[];
@@ -93,15 +94,13 @@ function ReputationRadarHeroInner({
     const missing = expected.filter((k) => !got.has(k));
     const extra = stats.map((s) => s.key).filter((k) => !expected.includes(k as StatKey));
     if (missing.length || extra.length) {
-      // eslint-disable-next-line no-console
       console.warn("[ReputationRadar] OVR input shape drift", { missing, extra });
     }
   }, [stats]);
   const [active, setActive] = useState<RatedStat | null>(null);
   const [ovrOpen, setOvrOpen] = useState(false);
-  const toggleStat = (stat: RatedStat) => setActive((prev) => (prev?.key === stat.key ? null : stat));
-
-
+  const toggleStat = (stat: RatedStat) =>
+    setActive((prev) => (prev?.key === stat.key ? null : stat));
 
   return (
     <div
@@ -142,7 +141,6 @@ function ReputationRadarHeroInner({
           </div>
         </div>
 
-
         {/* OVR + tier badge */}
         <div className="flex min-w-0 flex-col items-center sm:items-end">
           <button
@@ -153,7 +151,9 @@ function ReputationRadarHeroInner({
             className="group flex flex-col items-center sm:items-end focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 rounded-xl px-1"
             aria-label={`Overall rating ${ovr}. Tap to see how it is calculated.`}
           >
-            <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-mist">OVR · tap for breakdown</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-mist">
+              OVR · tap for breakdown
+            </p>
             <p
               className="font-display text-[56px] font-black leading-none text-gold sm:text-[80px]"
               style={{ textShadow: "0 0 28px oklch(0.78 0.17 156 / 0.45)" }}
@@ -175,8 +175,6 @@ function ReputationRadarHeroInner({
 
       {ovrOpen && <OvrBreakdownPanel stats={stats} ovr={ovr} />}
 
-
-
       {/* Stat pills with numeric values */}
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {stats.map((s) => {
@@ -196,7 +194,9 @@ function ReputationRadarHeroInner({
               aria-label={`${s.label} ${s.value}. Tap to learn how it grows.`}
             >
               <div className="min-w-0">
-                <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">{s.key}</p>
+                <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">
+                  {s.key}
+                </p>
                 <p className="truncate font-display text-[12px] font-bold uppercase tracking-[0.08em] text-pearl">
                   {s.label}
                 </p>
@@ -270,13 +270,16 @@ function OvrBreakdownPanel({ stats, ovr }: { stats: RatedStat[]; ovr: number }) 
         How OVR = {ovr} is calculated
       </p>
       <p className="mt-1 text-[11px] leading-relaxed text-mist">
-        Weighted average of the six axes. Attack counts a touch more (×1.1),
-        Engagement a touch less (×0.9), the rest equal (×1.0).
+        Weighted average of the six axes. Attack counts a touch more (×1.1), Engagement a touch less
+        (×0.9), the rest equal (×1.0).
       </p>
       <ul className="mt-2 space-y-1.5" aria-label="Axis contributions to OVR">
         {rows.map((r) => (
           <li key={r.key} className="flex items-center gap-2">
-            <span className="w-10 font-mono text-[10px] uppercase tracking-[0.18em] text-mist" aria-hidden>
+            <span
+              className="w-10 font-mono text-[10px] uppercase tracking-[0.18em] text-mist"
+              aria-hidden
+            >
               {r.key}
             </span>
             <div
@@ -295,7 +298,10 @@ function OvrBreakdownPanel({ stats, ovr }: { stats: RatedStat[]; ovr: number }) 
             <span className="w-12 text-right font-mono text-[10px] text-mist" aria-hidden>
               {r.value} ×{r.weight}
             </span>
-            <span className="w-10 text-right font-display text-[11px] font-bold text-pearl" aria-hidden>
+            <span
+              className="w-10 text-right font-display text-[11px] font-bold text-pearl"
+              aria-hidden
+            >
               +{r.contribution.toFixed(1)}
             </span>
           </li>
@@ -308,8 +314,6 @@ function OvrBreakdownPanel({ stats, ovr }: { stats: RatedStat[]; ovr: number }) 
     </div>
   );
 }
-
-
 
 // ── Dev-only verification overlay. Opt-in via `?repdebug=1` in the URL or
 // `localStorage.repdebug = "1"`. Never shown to normal users. Surfaces the
@@ -353,9 +357,13 @@ function ReputationDebugOverlay({
   return (
     <div className="mt-3 rounded-2xl border border-dashed border-gold/40 bg-onyx/70 p-3 font-mono text-[10px] leading-relaxed text-mist">
       <p className="mb-1 font-bold uppercase tracking-[0.22em] text-gold">repdebug</p>
-      <p>ovr={ovr} · tier={tier.label} (thresholds 55/70/85)</p>
+      <p>
+        ovr={ovr} · tier={tier.label} (thresholds 55/70/85)
+      </p>
       <p>weakest={weakest ? `${weakest.key}=${weakest.value}` : "—"}</p>
-      <p>DIS={dis?.value ?? "—"} · attended-ratio bucket: {bucket}</p>
+      <p>
+        DIS={dis?.value ?? "—"} · attended-ratio bucket: {bucket}
+      </p>
       <p>
         stats=
         {stats.map((s) => `${s.key}:${s.value}`).join(" ")}
@@ -363,7 +371,6 @@ function ReputationDebugOverlay({
     </div>
   );
 }
-
 
 // ── OVR explainer: weighting, distance-to-next-tier, weakest-axis next action,
 // and the hidden Discipline penalty. Static (reduced-motion safe).
@@ -415,8 +422,8 @@ function OvrExplainer({
     <div className="mt-4 space-y-2">
       {next && (
         <div className="rounded-2xl border border-gold/25 bg-gold/[0.05] px-3 py-2 text-[12px] text-pearl">
-          <span className="font-display font-bold text-gold">{next.min - ovr} pts</span>
-          {" "}from <span className="font-bold">{next.label}</span>.
+          <span className="font-display font-bold text-gold">{next.min - ovr} pts</span> from{" "}
+          <span className="font-bold">{next.label}</span>.
         </div>
       )}
       {weakest && (
@@ -433,17 +440,20 @@ function OvrExplainer({
       )}
       {disBand === "weak" && dis && (
         <div className="rounded-2xl border border-rose-500/40 bg-rose-500/[0.08] px-3 py-2 text-[11px] text-pearl">
-          {owner} Discipline is {dis.value}. Every no-show costs −4. {isSelf ? "Attend what you join" : `${name} can attend joined sessions`} to recover fast.
+          {owner} Discipline is {dis.value}. Every no-show costs −4.{" "}
+          {isSelf ? "Attend what you join" : `${name} can attend joined sessions`} to recover fast.
         </div>
       )}
       {disBand === "ok" && dis && (
         <div className="rounded-2xl border border-rose-500/25 bg-rose-500/[0.05] px-3 py-2 text-[11px] text-pearl">
-          {owner} Discipline is {dis.value}. Heads up — joining without attending costs −4 each time.
+          {owner} Discipline is {dis.value}. Heads up — joining without attending costs −4 each
+          time.
         </div>
       )}
       {disBand === "strong" && dis && (
         <div className="rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.05] px-3 py-2 text-[11px] text-pearl">
-          {owner} Discipline is {dis.value} — {ownerLower} attended ratio is strong. {isSelf ? "Keep showing up." : `${name} keeps showing up.`}
+          {owner} Discipline is {dis.value} — {ownerLower} attended ratio is strong.{" "}
+          {isSelf ? "Keep showing up." : `${name} keeps showing up.`}
         </div>
       )}
       <button
@@ -452,16 +462,20 @@ function OvrExplainer({
         aria-expanded={open}
         className="w-full rounded-2xl border border-border bg-card/30 px-3 py-2 text-left text-[11px] text-mist hover:text-pearl"
       >
-        {open ? "Hide" : isSelf ? "How your rating works" : `How ${possessiveName(playerName)} rating works`}
+        {open
+          ? "Hide"
+          : isSelf
+            ? "How your rating works"
+            : `How ${possessiveName(playerName)} rating works`}
       </button>
       {open && (
         <div className="rounded-2xl border border-border bg-card/30 px-3 py-2 text-[11px] leading-relaxed text-mist">
-          {owner} OVR is a weighted average of the six axes. Attack counts a touch
-          more (×1.1), Engagement a touch less (×0.9), the rest equal (×1.0).
-          Tiers: <span className="text-mist">&lt;55 Developing</span> ·
-          {" "}<span className="text-emerald-glow">55–69 Rising</span> ·
-          {" "}<span className="text-gold">70–84 Strong</span> ·
-          {" "}<span className="text-gold">≥85 Elite</span>.
+          {owner} OVR is a weighted average of the six axes. Attack counts a touch more (×1.1),
+          Engagement a touch less (×0.9), the rest equal (×1.0). Tiers:{" "}
+          <span className="text-mist">&lt;55 Developing</span> ·{" "}
+          <span className="text-emerald-glow">55–69 Rising</span> ·{" "}
+          <span className="text-gold">70–84 Strong</span> ·{" "}
+          <span className="text-gold">≥85 Elite</span>.
         </div>
       )}
     </div>

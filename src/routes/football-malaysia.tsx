@@ -44,12 +44,35 @@ export const Route = createFileRoute("/football-malaysia")({
           "Find open football and 7-a-side sessions across KL, Selangor and Johor — or host your own pitch in two taps.",
       }}
       highlights={[
-        { title: "Sessions near you", body: "Browse public football games on the discover map. Filter by time, skill and fee." },
-        { title: "Host in two taps", body: "Set the pitch, fee and capacity. ILWIR handles RSVPs, check-ins and payment QR." },
-        { title: "Prayer-aware", body: "Sessions never collide with maghrib or jumu'ah windows by default." },
-        { title: "Real community", body: "Club pages, leaderboards, and verified hosts — built for serious players." },
+        {
+          title: "Sessions near you",
+          body: "Browse public football games on the discover map. Filter by time, skill and fee.",
+        },
+        {
+          title: "Host in two taps",
+          body: "Set the pitch, fee and capacity. ILWIR handles RSVPs, check-ins and payment QR.",
+        },
+        {
+          title: "Prayer-aware",
+          body: "Sessions never collide with maghrib or jumu'ah windows by default.",
+        },
+        {
+          title: "Real community",
+          body: "Club pages, leaderboards, and verified hosts — built for serious players.",
+        },
       ]}
-      cities={["Kuala Lumpur", "Petaling Jaya", "Shah Alam", "Subang Jaya", "Klang", "Johor Bahru", "George Town", "Ipoh", "Kota Kinabalu", "Seremban"]}
+      cities={[
+        "Kuala Lumpur",
+        "Petaling Jaya",
+        "Shah Alam",
+        "Subang Jaya",
+        "Klang",
+        "Johor Bahru",
+        "George Town",
+        "Ipoh",
+        "Kota Kinabalu",
+        "Seremban",
+      ]}
       faqs={FAQS}
     />
   ),

@@ -5,28 +5,21 @@
  * intentionally updated.
  */
 import { describe, it, expect } from "vitest";
-import {
-  WALKTHROUGH_IDS,
-  getGuide,
-} from "@/lib/ask-ilwir/walkthrough-guides";
+import { WALKTHROUGH_IDS, getGuide } from "@/lib/ask-ilwir/walkthrough-guides";
 
 const LOCALES = ["en", "ms", "ar", "id", "tr", "ur", "fr"] as const;
 
 describe("walkthrough guide snapshots", () => {
   for (const locale of LOCALES) {
     it(`matches snapshot for locale ${locale}`, () => {
-      const dump = Object.fromEntries(
-        WALKTHROUGH_IDS.map((id) => [id, getGuide(id, locale)]),
-      );
+      const dump = Object.fromEntries(WALKTHROUGH_IDS.map((id) => [id, getGuide(id, locale)]));
       expect(dump).toMatchSnapshot();
     });
   }
 
   it("alias ids resolve to the same guide shape as canonical ids (EN)", () => {
     const aliases = ["sessions", "profile", "deen", "store"] as const;
-    const snapshot = Object.fromEntries(
-      aliases.map((a) => [a, getGuide(a, "en")]),
-    );
+    const snapshot = Object.fromEntries(aliases.map((a) => [a, getGuide(a, "en")]));
     expect(snapshot).toMatchSnapshot();
   });
 

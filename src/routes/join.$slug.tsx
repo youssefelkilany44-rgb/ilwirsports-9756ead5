@@ -30,7 +30,10 @@ export const Route = createFileRoute("/join/$slug")({
         { title: `Join on ${APP_BRAND}` },
         { name: "description", content: "You've been invited to an ILWIR session." },
         { property: "og:title", content: `You're invited — ${APP_BRAND}` },
-        { property: "og:description", content: "A premium, prayer-aware sports community is waiting." },
+        {
+          property: "og:description",
+          content: "A premium, prayer-aware sports community is waiting.",
+        },
         { property: "og:url", content: shareUrl.join(params.slug) },
         { property: "og:image", content: ogImage },
         { property: "og:image:secure_url", content: ogImage },
@@ -41,7 +44,10 @@ export const Route = createFileRoute("/join/$slug")({
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: `You're invited — ${APP_BRAND}` },
-        { name: "twitter:description", content: "A premium, prayer-aware sports community is waiting." },
+        {
+          name: "twitter:description",
+          content: "A premium, prayer-aware sports community is waiting.",
+        },
         { name: "twitter:image", content: ogImage },
       ],
       links: [{ rel: "canonical", href: shareUrl.join(params.slug) }],
@@ -85,9 +91,15 @@ function JoinSlugPage() {
     return (
       <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">{APP_BRAND}</p>
-          <h1 className="mt-3 font-display text-3xl font-bold text-pearl">This invite has expired</h1>
-          <p className="mt-2 text-sm text-mist">Ask your host for a fresh link, or discover other sessions nearby.</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
+            {APP_BRAND}
+          </p>
+          <h1 className="mt-3 font-display text-3xl font-bold text-pearl">
+            This invite has expired
+          </h1>
+          <p className="mt-2 text-sm text-mist">
+            Ask your host for a fresh link, or discover other sessions nearby.
+          </p>
           <Link
             to="/sessions/map"
             className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"

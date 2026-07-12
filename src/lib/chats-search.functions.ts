@@ -66,38 +66,35 @@ export const searchChatsUniverse = createServerFn({ method: "POST" })
     const handle = raw.replace(/^@/, "");
     const handleLike = `%${handle.replace(/[%_]/g, (m) => `\\${m}`)}%`;
 
-    const [playersRes, clubsRes, sessionsRes, myClubsRes, myFriendsRes] =
-      await Promise.all([
-        supabase
-          .from("profiles")
-          .select("id, display_name, username, avatar_url, display_tier")
-          .or(`display_name.ilike.${like},username.ilike.${handleLike}`)
-          .neq("id", userId)
-          .limit(PLAYER_LIMIT),
-        supabase
-          .from("clubs")
-          .select("id, name, slug, logo_url, member_count")
-          .ilike("name", like)
-          .limit(CLUB_LIMIT),
-        supabase
-          .from("sessions")
-          .select("id, title, venue_name, start_at, status, visibility")
-          .ilike("title", like)
-          .eq("visibility", "public")
-          .neq("status", "cancelled")
-          .order("start_at", { ascending: false })
-          .limit(SESSION_LIMIT),
-        supabase.from("club_members").select("club_id").eq("user_id", userId),
-        supabase
-          .from("friendships")
-          .select("requester_id, addressee_id, status")
-          .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)
-          .eq("status", "accepted"),
-      ]);
+    const [playersRes, clubsRes, sessionsRes, myClubsRes, myFriendsRes] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, display_name, username, avatar_url, display_tier")
+        .or(`display_name.ilike.${like},username.ilike.${handleLike}`)
+        .neq("id", userId)
+        .limit(PLAYER_LIMIT),
+      supabase
+        .from("clubs")
+        .select("id, name, slug, logo_url, member_count")
+        .ilike("name", like)
+        .limit(CLUB_LIMIT),
+      supabase
+        .from("sessions")
+        .select("id, title, venue_name, start_at, status, visibility")
+        .ilike("title", like)
+        .eq("visibility", "public")
+        .neq("status", "cancelled")
+        .order("start_at", { ascending: false })
+        .limit(SESSION_LIMIT),
+      supabase.from("club_members").select("club_id").eq("user_id", userId),
+      supabase
+        .from("friendships")
+        .select("requester_id, addressee_id, status")
+        .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)
+        .eq("status", "accepted"),
+    ]);
 
-    const myClubIds = new Set<string>(
-      (myClubsRes.data ?? []).map((r: any) => r.club_id),
-    );
+    const myClubIds = new Set<string>((myClubsRes.data ?? []).map((r: any) => r.club_id));
     const friendIds = new Set<string>(
       (myFriendsRes.data ?? []).map((f: any) =>
         f.requester_id === userId ? f.addressee_id : f.requester_id,
@@ -108,51 +105,48 @@ export const searchChatsUniverse = createServerFn({ method: "POST" })
     const sessionIds = (sessionsRes.data ?? []).map((s: any) => s.id);
 
     // Mutual context for player rows: shared clubs + sessions together
-    const [mutualClubsRes, mySessionsRes, theirSessionsRes, myParticipantRes] =
-      playerIds.length
-        ? await Promise.all([
-            supabase
-              .from("club_members")
-              .select("user_id, club_id")
-              .in("user_id", playerIds)
-              .in(
-                "club_id",
-                myClubIds.size ? Array.from(myClubIds) : ["00000000-0000-0000-0000-000000000000"],
-              ),
-            supabase
-              .from("session_participants")
-              .select("session_id")
-              .eq("user_id", userId)
-              .in("status", ["joined", "attended"]),
-            supabase
-              .from("session_participants")
-              .select("user_id, session_id")
-              .in("user_id", playerIds)
-              .in("status", ["joined", "attended"]),
-            sessionIds.length
-              ? supabase
-                  .from("session_participants")
-                  .select("session_id")
-                  .eq("user_id", userId)
-                  .in("session_id", sessionIds)
-              : Promise.resolve({ data: [] }),
-          ])
-        : [
-            { data: [] },
-            { data: [] },
-            { data: [] },
-            sessionIds.length
-              ? await supabase
-                  .from("session_participants")
-                  .select("session_id")
-                  .eq("user_id", userId)
-                  .in("session_id", sessionIds)
-              : { data: [] },
-          ];
+    const [mutualClubsRes, mySessionsRes, theirSessionsRes, myParticipantRes] = playerIds.length
+      ? await Promise.all([
+          supabase
+            .from("club_members")
+            .select("user_id, club_id")
+            .in("user_id", playerIds)
+            .in(
+              "club_id",
+              myClubIds.size ? Array.from(myClubIds) : ["00000000-0000-0000-0000-000000000000"],
+            ),
+          supabase
+            .from("session_participants")
+            .select("session_id")
+            .eq("user_id", userId)
+            .in("status", ["joined", "attended"]),
+          supabase
+            .from("session_participants")
+            .select("user_id, session_id")
+            .in("user_id", playerIds)
+            .in("status", ["joined", "attended"]),
+          sessionIds.length
+            ? supabase
+                .from("session_participants")
+                .select("session_id")
+                .eq("user_id", userId)
+                .in("session_id", sessionIds)
+            : Promise.resolve({ data: [] }),
+        ])
+      : [
+          { data: [] },
+          { data: [] },
+          { data: [] },
+          sessionIds.length
+            ? await supabase
+                .from("session_participants")
+                .select("session_id")
+                .eq("user_id", userId)
+                .in("session_id", sessionIds)
+            : { data: [] },
+        ];
 
-    const mySessionSet = new Set<string>(
-      (mySessionsRes.data ?? []).map((r: any) => r.session_id),
-    );
+    const mySessionSet = new Set<string>((mySessionsRes.data ?? []).map((r: any) => r.session_id));
     const sharedClubsByUser = new Map<string, number>();
     for (const r of mutualClubsRes.data ?? []) {
       sharedClubsByUser.set(r.user_id, (sharedClubsByUser.get(r.user_id) ?? 0) + 1);
@@ -160,10 +154,7 @@ export const searchChatsUniverse = createServerFn({ method: "POST" })
     const mutualSessionsByUser = new Map<string, number>();
     for (const r of theirSessionsRes.data ?? []) {
       if (mySessionSet.has(r.session_id)) {
-        mutualSessionsByUser.set(
-          r.user_id,
-          (mutualSessionsByUser.get(r.user_id) ?? 0) + 1,
-        );
+        mutualSessionsByUser.set(r.user_id, (mutualSessionsByUser.get(r.user_id) ?? 0) + 1);
       }
     }
     const myParticipantSet = new Set<string>(

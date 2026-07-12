@@ -13,16 +13,10 @@
  */
 import { useEffect, useState } from "react";
 import { Trophy, Medal, Sparkles } from "lucide-react";
-import {
-  CompletionScene,
-  type CompletionTone,
-} from "@/components/ui/ilwir/CompletionScene";
+import { CompletionScene, type CompletionTone } from "@/components/ui/ilwir/CompletionScene";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  asDisplayTier,
-  type DisplayTier,
-} from "@/components/identity/AvatarTier";
+import { asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 
 type Kind = "season_complete" | "champion" | "promotion";
 type Row = {

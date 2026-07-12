@@ -20,13 +20,19 @@ const PILLARS = [
 /* Five ILWIR pillars rendered as premium mini-chips on the poster.
  * Glyphs chosen to read as luxury sport iconography, not religious clichés. */
 const FIVE_PILLARS: { label: string; glyph: string }[] = [
-  { label: "IMAN",       glyph: "☾" },  // crescent
-  { label: "LEADERSHIP", glyph: "✦" },  // honor star
-  { label: "WORKRATE",   glyph: "⚡" }, // lightning
-  { label: "IKHLAS",     glyph: "◇" },  // diamond
-  { label: "RESPECT",    glyph: "⛨" },  // shield
+  { label: "IMAN", glyph: "☾" }, // crescent
+  { label: "LEADERSHIP", glyph: "✦" }, // honor star
+  { label: "WORKRATE", glyph: "⚡" }, // lightning
+  { label: "IKHLAS", glyph: "◇" }, // diamond
+  { label: "RESPECT", glyph: "⛨" }, // shield
 ];
-const TAGLINES = ["Built through workrate.", "Brotherhood starts here.", "Elite mindset. Pure intentions.", "No ego. Just ILWIR.", "Play for barakah."];
+const TAGLINES = [
+  "Built through workrate.",
+  "Brotherhood starts here.",
+  "Elite mindset. Pure intentions.",
+  "No ego. Just ILWIR.",
+  "Play for barakah.",
+];
 const SPONSORS = ["ILWIR Sports", "Little Egypt Shop"];
 function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -70,9 +76,13 @@ export function sportPalette(sport: string | null | undefined): Palette {
 }
 const SPORT_TAGLINES: Record<Mood, string[]> = {
   stadium: ["Stadium nights. Pure ILWIR.", "Built through workrate.", "No ego. Just ILWIR."],
-  arena:   ["Bright lights. Quiet hearts.", "Run the floor with ikhlas.", "Elite mindset."],
-  speed:   ["Every shuttle. Full intent.", "Sharp feet. Soft heart.", "Play with barakah."],
-  indoor:  ["Indoor cinema. Outdoor brotherhood.", "Tight courts. Tight bonds.", "Lead with discipline."],
+  arena: ["Bright lights. Quiet hearts.", "Run the floor with ikhlas.", "Elite mindset."],
+  speed: ["Every shuttle. Full intent.", "Sharp feet. Soft heart.", "Play with barakah."],
+  indoor: [
+    "Indoor cinema. Outdoor brotherhood.",
+    "Tight courts. Tight bonds.",
+    "Lead with discipline.",
+  ],
 };
 export type SessionLite = {
   id: string;
@@ -97,7 +107,8 @@ export function fmtWhen(iso: string) {
   const date = d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const time = d.toLocaleTimeString(undefined, {
     hour: "numeric",
-    minute: "2-digit", hour12: true,
+    minute: "2-digit",
+    hour12: true,
   });
   return { day, date, time, full: `${day} • ${time}` };
 }
@@ -117,9 +128,7 @@ export type SessionState = "upcoming" | "live" | "completed";
 export function deriveState(session: SessionLite): SessionState {
   const now = Date.now();
   const start = new Date(session.start_at).getTime();
-  const end = session.end_at
-    ? new Date(session.end_at).getTime()
-    : start + 90 * 60 * 1000;
+  const end = session.end_at ? new Date(session.end_at).getTime() : start + 90 * 60 * 1000;
   if (now < start) return "upcoming";
   if (now <= end) return "live";
   return "completed";
@@ -199,7 +208,20 @@ export async function renderSharePoster(
   const when = fmtWhen(session.start_at);
   const emoji = sportEmoji(session.sports?.name);
   const v = validateForPoster(session, joinedCount);
-  const { title, sport, venueName, venueAddr, venueLine, capacity, joined, slotsLeft, hostName, skill, tags, photographer } = v;
+  const {
+    title,
+    sport,
+    venueName,
+    venueAddr,
+    venueLine,
+    capacity,
+    joined,
+    slotsLeft,
+    hostName,
+    skill,
+    tags,
+    photographer,
+  } = v;
   /* Deterministic seed from session + mood so identical inputs render byte-
    * stable across environments. CI diff hashes rely on this. */
   const seed = hashString(`${session.id ?? ""}|${palette.mood}|${title}`);
@@ -336,9 +358,7 @@ export async function renderSharePoster(
   // Shrink font (70→44px) until first word fits, then wrap to 2 lines.
   while (titleFont > 44) {
     g.font = `800 ${titleFont}px 'Space Grotesk', system-ui, sans-serif`;
-    const longest = title
-      .split(" ")
-      .reduce((m, w) => Math.max(m, g.measureText(w).width), 0);
+    const longest = title.split(" ").reduce((m, w) => Math.max(m, g.measureText(w).width), 0);
     if (longest <= titleMaxW) break;
     titleFont -= 4;
   }
@@ -442,11 +462,23 @@ export async function renderSharePoster(
   let labelBand: number;
   let topGap: number; // gap between info block and bottom block
   if (available - infoNeeded(52) >= wideBottomBlock) {
-    mode = "wide"; rowH = 52; qrSize = 200; labelBand = 38; topGap = 28;
+    mode = "wide";
+    rowH = 52;
+    qrSize = 200;
+    labelBand = 38;
+    topGap = 28;
   } else if (available - infoNeeded(44) >= compactBottomBlock) {
-    mode = "compact"; rowH = 44; qrSize = 180; labelBand = 32; topGap = 18;
+    mode = "compact";
+    rowH = 44;
+    qrSize = 180;
+    labelBand = 32;
+    topGap = 18;
   } else {
-    mode = "stack"; rowH = 42; qrSize = 160; labelBand = 28; topGap = 14;
+    mode = "stack";
+    rowH = 42;
+    qrSize = 160;
+    labelBand = 28;
+    topGap = 14;
   }
 
   // ── STAGE 2: anchor zones bottom-up based on mode ───────────────────
@@ -456,8 +488,8 @@ export async function renderSharePoster(
   let ctaY: number;
   let panelX: number;
   let panelY: number;
-  let hostRowTop: number;        // top of host strip (wide/compact) or single-line (stack)
-  let bottomTop: number;         // hard ceiling for the info zone
+  let hostRowTop: number; // top of host strip (wide/compact) or single-line (stack)
+  let bottomTop: number; // hard ceiling for the info zone
   if (mode === "stack") {
     // host single-line → CTA → QR mini (centered) → pillars
     panelX = cardX + (cardW - panelW) / 2;
@@ -499,9 +531,8 @@ export async function renderSharePoster(
     rowY += 18;
   }
   rowY += rowH;
-  const capText = capacity > 0
-    ? `${slotsLeft} slots left • ${joinedCount}/${capacity}`
-    : "Open session";
+  const capText =
+    capacity > 0 ? `${slotsLeft} slots left • ${joinedCount}/${capacity}` : "Open session";
   const skillText = skill ? `${capitalize(skill)} skill` : "All levels";
   const combined = `${capText}  ·  ${skillText}`;
   // Final row only renders if it fits; otherwise we drop it silently to
@@ -518,7 +549,6 @@ export async function renderSharePoster(
     rowY += rowH;
   }
   if (rowY > contentMaxY) {
-    // eslint-disable-next-line no-console
     console.warn("[ShareSheet] info zone exceeded safe ceiling", rowY, contentMaxY, mode);
   }
 
@@ -608,14 +638,26 @@ export async function renderSharePoster(
     g.fillStyle = hexA(palette.glow, 0.85);
     g.font = "600 16px 'Space Grotesk', sans-serif";
     g.fillText(
-      fitText(g, brandedLinkLabel(url, title), hostMaxW, 16, "600 16px 'Space Grotesk', sans-serif"),
+      fitText(
+        g,
+        brandedLinkLabel(url, title),
+        hostMaxW,
+        16,
+        "600 16px 'Space Grotesk', sans-serif",
+      ),
       hostColX,
       hostRowTop + 116,
     );
     g.fillStyle = "rgba(255,255,255,0.45)";
     g.font = "500 14px 'Space Grotesk', sans-serif";
     g.fillText(
-      fitText(g, "ILWIR · NO EGO. JUST ILWIR.", hostMaxW, 14, "500 14px 'Space Grotesk', sans-serif"),
+      fitText(
+        g,
+        "ILWIR · NO EGO. JUST ILWIR.",
+        hostMaxW,
+        14,
+        "500 14px 'Space Grotesk', sans-serif",
+      ),
       hostColX,
       hostRowTop + 144,
     );
@@ -685,7 +727,8 @@ export async function renderSharePoster(
 
   // Five-pillar strip — pinned to reserved zone (never collides with CTA/sponsors)
   drawPillarStrip(g, ctaCX, pillarY, ctaW, palette);
-  void pillars; void tagline;
+  void pillars;
+  void tagline;
 
   // Sponsors (bottom anchor — centered, fits within card width)
   g.fillStyle = "rgba(255,255,255,0.42)";
@@ -699,9 +742,7 @@ export async function renderSharePoster(
   );
   g.textAlign = "left";
 
-  return new Promise<Blob>((resolve) =>
-    c.toBlob((b) => resolve(b!), "image/png", 0.95),
-  );
+  return new Promise<Blob>((resolve) => c.toBlob((b) => resolve(b!), "image/png", 0.95));
 }
 
 function drawCone(
@@ -736,11 +777,17 @@ function drawCarbonWeave(g: CanvasRenderingContext2D, W: number, H: number) {
   g.lineWidth = 1;
   const step = 6;
   for (let y = 0; y < H; y += step) {
-    g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(W, y);
+    g.stroke();
   }
   g.globalAlpha = 0.04;
   for (let x = 0; x < W; x += step) {
-    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x, H);
+    g.stroke();
   }
   g.restore();
 }
@@ -778,17 +825,21 @@ function drawIslamicPattern(g: CanvasRenderingContext2D, W: number, H: number, g
         const a = (i * Math.PI) / 2;
         const px = cx + Math.cos(a) * r;
         const py = cy + Math.sin(a) * r;
-        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        if (i === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
       }
-      g.closePath(); g.stroke();
+      g.closePath();
+      g.stroke();
       g.beginPath();
       for (let i = 0; i < 4; i++) {
         const a = (i * Math.PI) / 2 + Math.PI / 4;
         const px = cx + Math.cos(a) * r;
         const py = cy + Math.sin(a) * r;
-        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        if (i === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
       }
-      g.closePath(); g.stroke();
+      g.closePath();
+      g.stroke();
     }
   }
   g.restore();
@@ -797,12 +848,15 @@ function drawIslamicPattern(g: CanvasRenderingContext2D, W: number, H: number, g
 function drawParticles(g: CanvasRenderingContext2D, W: number, H: number, glow: string) {
   g.save();
   let seed = 1337;
-  const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  const rnd = () => {
+    seed = (seed * 9301 + 49297) % 233280;
+    return seed / 233280;
+  };
   for (let i = 0; i < 70; i++) {
     const x = rnd() * W;
     const y = rnd() * H;
     const r = rnd() * 2.4 + 0.6;
-    const a = 0.10 + rnd() * 0.25;
+    const a = 0.1 + rnd() * 0.25;
     g.beginPath();
     g.arc(x, y, r, 0, Math.PI * 2);
     g.fillStyle = hexA(glow, a);
@@ -815,7 +869,12 @@ function drawParticles(g: CanvasRenderingContext2D, W: number, H: number, glow: 
 }
 
 function drawGoldCorners(
-  g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number,
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
 ) {
   g.save();
   const grad = g.createLinearGradient(x, y, x + w, y + h);
@@ -827,15 +886,30 @@ function drawGoldCorners(
   g.shadowColor = "rgba(245,210,122,0.55)";
   g.shadowBlur = 14;
   const L = 64;
-  g.beginPath(); g.moveTo(x, y + r + L); g.arcTo(x, y, x + r + L, y, r); g.stroke();
-  g.beginPath(); g.moveTo(x + w - r - L, y); g.arcTo(x + w, y, x + w, y + r + L, r); g.stroke();
-  g.beginPath(); g.moveTo(x + w, y + h - r - L); g.arcTo(x + w, y + h, x + w - r - L, y + h, r); g.stroke();
-  g.beginPath(); g.moveTo(x + r + L, y + h); g.arcTo(x, y + h, x, y + h - r - L, r); g.stroke();
+  g.beginPath();
+  g.moveTo(x, y + r + L);
+  g.arcTo(x, y, x + r + L, y, r);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(x + w - r - L, y);
+  g.arcTo(x + w, y, x + w, y + r + L, r);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(x + w, y + h - r - L);
+  g.arcTo(x + w, y + h, x + w - r - L, y + h, r);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(x + r + L, y + h);
+  g.arcTo(x, y + h, x, y + h - r - L, r);
+  g.stroke();
   g.restore();
 }
 
 function drawPillarStrip(
-  g: CanvasRenderingContext2D, x: number, y: number, w: number,
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
   palette: { accent: string; glow: string },
 ) {
   const n = FIVE_PILLARS.length;
@@ -896,7 +970,15 @@ function fitText(
 /* ── Canvas helpers ────────────────────────────────────────────────── */
 export function hexA(hex: string, a: number) {
   const h = hex.replace("#", "");
-  const n = parseInt(h.length === 3 ? h.split("").map((x) => x + x).join("") : h, 16);
+  const n = parseInt(
+    h.length === 3
+      ? h
+          .split("")
+          .map((x) => x + x)
+          .join("")
+      : h,
+    16,
+  );
   const r = (n >> 16) & 255;
   const g = (n >> 8) & 255;
   const b = n & 255;

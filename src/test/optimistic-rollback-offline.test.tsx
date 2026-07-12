@@ -15,12 +15,7 @@
  */
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
-import {
-  QueryClient,
-  QueryClientProvider,
-  useMutation,
-  useQuery,
-} from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import React from "react";
 
 function makeClient() {
@@ -38,11 +33,9 @@ afterEach(() => vi.restoreAllMocks());
 
 // ---------- Failure factories --------------------------------------------
 
-const offlineError = () =>
-  new TypeError("Failed to fetch"); // matches browser fetch when offline
+const offlineError = () => new TypeError("Failed to fetch"); // matches browser fetch when offline
 
-const timeoutError = () =>
-  new DOMException("The user aborted a request.", "AbortError");
+const timeoutError = () => new DOMException("The user aborted a request.", "AbortError");
 
 const gatewayError = () => {
   // Mirrors what `createServerFn` surfaces on a 0/5xx network blip.
@@ -53,13 +46,7 @@ const gatewayError = () => {
 
 // ---------- Cart harness --------------------------------------------------
 
-function CartHarness({
-  qc,
-  failWith,
-}: {
-  qc: QueryClient;
-  failWith: (() => Error) | null;
-}) {
+function CartHarness({ qc, failWith }: { qc: QueryClient; failWith: (() => Error) | null }) {
   const { data } = useQuery({
     queryKey: ["cart"],
     queryFn: async () => ({
@@ -143,9 +130,7 @@ function SessionHarness({
     queryFn: async () => ({
       session: { id: "s1", capacity: 10 },
       participants:
-        action === "leave"
-          ? [{ id: "p1", user_id: meId, status: "joined" }]
-          : ([] as any[]),
+        action === "leave" ? [{ id: "p1", user_id: meId, status: "joined" }] : ([] as any[]),
     }),
   });
 
@@ -160,10 +145,7 @@ function SessionHarness({
       if (action === "join") {
         qc.setQueryData(["session", "s1"], {
           ...prev,
-          participants: [
-            ...prev.participants,
-            { id: "opt", user_id: meId, status: "joined" },
-          ],
+          participants: [...prev.participants, { id: "opt", user_id: meId, status: "joined" }],
         });
       } else {
         qc.setQueryData(["session", "s1"], {
@@ -178,8 +160,7 @@ function SessionHarness({
     },
   });
 
-  const joinedCount =
-    data?.participants?.filter((p: any) => p.status === "joined").length ?? 0;
+  const joinedCount = data?.participants?.filter((p: any) => p.status === "joined").length ?? 0;
 
   return (
     <div>

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 const OPTIONS: { key: ThemeMode; label: string; sub: string; Icon: typeof Sun }[] = [
   { key: "night", label: "Night", sub: "matte black luxury", Icon: Moon },
-  { key: "day",   label: "Day",   sub: "full white background", Icon: Sun  },
+  { key: "day", label: "Day", sub: "full white background", Icon: Sun },
 ];
 
 /**
@@ -17,7 +17,9 @@ export function ThemeSettings() {
   const setMode = useThemePrefsStore((s) => s.setMode);
 
   // Keep the document in sync whenever the store changes.
-  useEffect(() => { applyThemeMode(mode); }, [mode]);
+  useEffect(() => {
+    applyThemeMode(mode);
+  }, [mode]);
 
   return (
     <section className="mt-4 rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl">
@@ -26,7 +28,8 @@ export function ThemeSettings() {
         <h2 className="font-display text-sm font-bold text-pearl">Appearance</h2>
       </header>
       <p className="mt-1 text-[11px] text-mist">
-        Day mode swaps the matte-black canvas for a full white background while keeping the emerald + gold accents.
+        Day mode swaps the matte-black canvas for a full white background while keeping the emerald
+        + gold accents.
       </p>
 
       <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Theme preference">

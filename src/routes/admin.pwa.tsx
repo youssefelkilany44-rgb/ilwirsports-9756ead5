@@ -103,9 +103,7 @@ function AdminPwaPage() {
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-300">
             PWA install
           </p>
-          <h1 className="font-display text-2xl font-bold text-pearl">
-            Install & update prompts
-          </h1>
+          <h1 className="font-display text-2xl font-bold text-pearl">Install & update prompts</h1>
           <p className="text-xs text-mist">
             Controls when and how the install card and update prompt appear.
           </p>
@@ -118,10 +116,7 @@ function AdminPwaPage() {
           label="Enable install prompt"
           desc="Master switch for the install card. Off = never show."
         >
-          <Switch
-            checked={cfg.enabled}
-            onCheckedChange={(v) => set("enabled", v)}
-          />
+          <Switch checked={cfg.enabled} onCheckedChange={(v) => set("enabled", v)} />
         </Row>
         <Row
           label="Aggressive mode"
@@ -136,10 +131,7 @@ function AdminPwaPage() {
           label="Show every visit"
           desc="Reappears on every visit (until installed or silenced). Overrides max reminders."
         >
-          <Switch
-            checked={cfg.every_visit}
-            onCheckedChange={(v) => set("every_visit", v)}
-          />
+          <Switch checked={cfg.every_visit} onCheckedChange={(v) => set("every_visit", v)} />
         </Row>
       </Section>
 

@@ -121,8 +121,7 @@ export function classifySession(s: DiscoverySession, ctx: RailCtx): Set<Bucket> 
   const hour = new Date(s.start_at).getHours();
   const sameDay = startOfDay(new Date(start)).getTime() === startOfDay(ctx.now).getTime();
   const tomorrowStart = startOfDay(new Date(now + 24 * HOUR)).getTime();
-  const isTomorrow =
-    startOfDay(new Date(start)).getTime() === tomorrowStart;
+  const isTomorrow = startOfDay(new Date(start)).getTime() === tomorrowStart;
   const dow = new Date(start).getDay();
 
   if (diff <= 90 * 60 * 1000) tags.add("starting_soon");
@@ -147,20 +146,22 @@ export function classifySession(s: DiscoverySession, ctx: RailCtx): Set<Bucket> 
   const v = ctx.viewVelocity.get(s.id) ?? 0;
   if (v >= 5) tags.add("trending");
 
-  if (ctx.prefs?.favorite_sport_ids?.length && s.sport_id && ctx.prefs.favorite_sport_ids.includes(s.sport_id)) {
+  if (
+    ctx.prefs?.favorite_sport_ids?.length &&
+    s.sport_id &&
+    ctx.prefs.favorite_sport_ids.includes(s.sport_id)
+  ) {
     tags.add("your_sport");
   }
   const skill = (s.min_skill ?? "").toLowerCase();
   if (!skill || skill === "beginner" || skill === "all" || skill === "any") tags.add("beginner");
-  if (skill === "advanced" || skill === "competitive" || skill === "expert") tags.add("competitive");
+  if (skill === "advanced" || skill === "competitive" || skill === "expert")
+    tags.add("competitive");
 
   // Barakah: dawn/Fajr-window sessions (4–7am).
   if (hour >= 4 && hour < 7) tags.add("barakah");
   // Fajr Club: Barakah + (barakah_mode on or strong prayer streak).
-  if (
-    hour >= 4 && hour < 7 &&
-    (ctx.prefs?.barakah_mode || (ctx.prayerStreak ?? 0) >= 3)
-  ) {
+  if (hour >= 4 && hour < 7 && (ctx.prefs?.barakah_mode || (ctx.prayerStreak ?? 0) >= 3)) {
     tags.add("fajr_club");
   }
 
@@ -175,7 +176,7 @@ function nearby(sessions: DiscoverySession[], geo: RailCtx["geo"], maxKm: number
   return sessions
     .map((s) => ({ s, d: distanceKm(s, geo) }))
     .filter((x) => x.d != null && x.d <= maxKm)
-    .sort((a, b) => (a.d! - b.d!))
+    .sort((a, b) => a.d! - b.d!)
     .map((x) => x.s);
 }
 
@@ -196,9 +197,7 @@ export function buildRails(allSessions: DiscoverySession[], ctx: RailCtx): Rail[
     title: "Starting soon",
     subtitle: "Within the next 90 minutes",
     tone: "urgent",
-    sessions: has("starting_soon").sort(
-      (a, b) => +new Date(a.start_at) - +new Date(b.start_at),
-    ),
+    sessions: has("starting_soon").sort((a, b) => +new Date(a.start_at) - +new Date(b.start_at)),
   });
 
   push({
@@ -215,9 +214,7 @@ export function buildRails(allSessions: DiscoverySession[], ctx: RailCtx): Rail[
     subtitle: "Players you follow are in",
     tone: "live",
     sessions: has("friends_playing").sort(
-      (a, b) =>
-        (ctx.friendsJoined.get(b.id) ?? 0) -
-        (ctx.friendsJoined.get(a.id) ?? 0),
+      (a, b) => (ctx.friendsJoined.get(b.id) ?? 0) - (ctx.friendsJoined.get(a.id) ?? 0),
     ),
   });
 
@@ -226,9 +223,7 @@ export function buildRails(allSessions: DiscoverySession[], ctx: RailCtx): Rail[
     title: "Fajr Sports Club",
     subtitle: "Dawn sessions for the disciplined",
     tone: "warm",
-    sessions: has("fajr_club").sort(
-      (a, b) => +new Date(a.start_at) - +new Date(b.start_at),
-    ),
+    sessions: has("fajr_club").sort((a, b) => +new Date(a.start_at) - +new Date(b.start_at)),
   });
 
   push({
@@ -298,9 +293,7 @@ export function buildRails(allSessions: DiscoverySession[], ctx: RailCtx): Rail[
     title: "After-work sessions",
     subtitle: "6pm – 10pm",
     tone: "warm",
-    sessions: has("after_work").sort(
-      (a, b) => +new Date(a.start_at) - +new Date(b.start_at),
-    ),
+    sessions: has("after_work").sort((a, b) => +new Date(a.start_at) - +new Date(b.start_at)),
   });
 
   push({

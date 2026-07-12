@@ -13,9 +13,6 @@ export const Route = createFileRoute("/admin/audit")({
     throw redirect({ to: "/admin/audit-log", replace: true });
   },
   head: () => ({
-    meta: [
-      { title: "Admin Audit · ILWIR" },
-      { name: "robots", content: "noindex,nofollow" },
-    ],
+    meta: [{ title: "Admin Audit · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
   }),
 });

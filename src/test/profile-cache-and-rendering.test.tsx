@@ -15,10 +15,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import React from "react";
-import {
-  sortByProfileCompleteness,
-  profileCompletenessScore,
-} from "@/lib/profile-cache.server";
+import { sortByProfileCompleteness, profileCompletenessScore } from "@/lib/profile-cache.server";
 
 type P = {
   id: string;
@@ -82,7 +79,10 @@ describe("sortByProfileCompleteness", () => {
   });
 
   it("does not mutate the input array", () => {
-    const input = [row("a", null), row("b", { id: "u", display_name: "X", username: null, avatar_url: "x" })];
+    const input = [
+      row("a", null),
+      row("b", { id: "u", display_name: "X", username: null, avatar_url: "x" }),
+    ];
     const before = input.map((r) => r.id);
     sortByProfileCompleteness(input);
     expect(input.map((r) => r.id)).toEqual(before);
@@ -91,8 +91,7 @@ describe("sortByProfileCompleteness", () => {
 
 // --- Null-safe avatar/name rendering -----------------------------------------
 function ParticipantCell({ profile, userId }: { profile: P | null; userId: string }) {
-  const displayName =
-    profile?.display_name?.trim() || profile?.username?.trim() || "";
+  const displayName = profile?.display_name?.trim() || profile?.username?.trim() || "";
   const name = displayName || `Player ${userId.slice(0, 6)}`;
   const initial = (displayName || "?")[0]?.toUpperCase() ?? "?";
   return (
@@ -187,10 +186,7 @@ function ProfilePanel({
     return (
       <div data-testid="error-state">
         <p>Couldn't load</p>
-        <button
-          data-testid="retry-btn"
-          onClick={() => qc.invalidateQueries({ queryKey })}
-        >
+        <button data-testid="retry-btn" onClick={() => qc.invalidateQueries({ queryKey })}>
           Retry
         </button>
       </div>
@@ -216,7 +212,10 @@ describe("profile-dependent panel: loading + error + Retry", () => {
     const qc = makeClient();
     let resolve: (v: P[]) => void = () => {};
     const fetcher = vi.fn(
-      () => new Promise<P[]>((r) => { resolve = r; }),
+      () =>
+        new Promise<P[]>((r) => {
+          resolve = r;
+        }),
     );
     render(
       <QueryClientProvider client={qc}>
@@ -225,9 +224,7 @@ describe("profile-dependent panel: loading + error + Retry", () => {
     );
     expect(screen.getByTestId("skeletons")).toBeTruthy();
     expect(screen.getAllByTestId("skeleton-row").length).toBe(3);
-    resolve([
-      { id: "u1", display_name: "Ada", username: null, avatar_url: null },
-    ]);
+    resolve([{ id: "u1", display_name: "Ada", username: null, avatar_url: null }]);
     await waitFor(() => expect(screen.queryByTestId("skeletons")).toBeNull());
     expect(screen.getByText("Ada")).toBeTruthy();
     cleanup();
@@ -239,9 +236,7 @@ describe("profile-dependent panel: loading + error + Retry", () => {
     const fetcher = vi.fn(async () => {
       calls.push(Date.now());
       if (calls.length === 1) throw new Error("profile fetch failed");
-      return [
-        { id: "u1", display_name: "Ada", username: null, avatar_url: null },
-      ] as P[];
+      return [{ id: "u1", display_name: "Ada", username: null, avatar_url: null }] as P[];
     });
     let toastedRetry: (() => void) | null = null;
     const onErrorToast = vi.fn((retry: () => void) => {

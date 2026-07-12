@@ -8,7 +8,6 @@ import type { VenueSocial } from "@/components/sessions/VenueSocialProof";
 import type { VenueBadgeKind } from "@/lib/venues-utils";
 import { formatSessionLocation } from "@/lib/venue-display";
 
-
 type Session = {
   id: string;
   title: string;
@@ -48,10 +47,9 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
         "group relative block overflow-hidden rounded-3xl border border-border bg-card shadow-elegant transition hover:border-emerald-core/40",
         s.is_golden &&
           "border-gold/60 shadow-[0_0_0_1px_color-mix(in_oklab,var(--gold)_45%,transparent),0_20px_60px_-20px_color-mix(in_oklab,var(--gold)_35%,transparent)] hover:border-gold/80",
-        compact ? "min-w-[280px]" : "w-full"
+        compact ? "min-w-[280px]" : "w-full",
       )}
     >
-
       <div className="relative h-36 w-full overflow-hidden">
         <img
           src={s.image}
@@ -90,9 +88,7 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
       </div>
 
       <div className="space-y-3 p-4">
-        <h3 className="font-display text-[15px] font-bold leading-tight text-pearl">
-          {s.title}
-        </h3>
+        <h3 className="font-display text-[15px] font-bold leading-tight text-pearl">{s.title}</h3>
         <div className="grid grid-cols-2 gap-y-1.5 text-[11px] text-mist">
           <span
             className="flex min-w-0 items-start gap-1.5 min-h-[1.25rem]"
@@ -100,9 +96,16 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
             aria-label={location.ariaLabel}
           >
             <MapPin className="mt-[2px] h-3 w-3 shrink-0 text-emerald-core" />
-            <span className={cn("min-w-0 line-clamp-2 break-words", location.hasLocation ? "" : "italic text-mist/70")}>
+            <span
+              className={cn(
+                "min-w-0 line-clamp-2 break-words",
+                location.hasLocation ? "" : "italic text-mist/70",
+              )}
+            >
               {location.primary}
-              {location.secondary ? <span className="text-mist/70"> · {location.secondary}</span> : null}
+              {location.secondary ? (
+                <span className="text-mist/70"> · {location.secondary}</span>
+              ) : null}
             </span>
             <VenueMeta
               venue_badge={s.venue_badge}
@@ -115,9 +118,18 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
               className="ml-1 shrink-0"
             />
           </span>
-          <span className="flex items-center gap-1.5"><Clock className="h-3 w-3 text-emerald-core" />{s.starts}</span>
-          <span className="flex items-center gap-1.5"><Users className="h-3 w-3 text-emerald-core" />Active roster · {s.spots.taken}/{s.spots.total}</span>
-          <span className="flex items-center gap-1.5"><Flame className="h-3 w-3 text-gold" />{s.skill}</span>
+          <span className="flex items-center gap-1.5">
+            <Clock className="h-3 w-3 text-emerald-core" />
+            {s.starts}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Users className="h-3 w-3 text-emerald-core" />
+            Active roster · {s.spots.taken}/{s.spots.total}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Flame className="h-3 w-3 text-gold" />
+            {s.skill}
+          </span>
         </div>
         <VenueMeta
           venue_badge={undefined}
@@ -128,7 +140,6 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
           showBadge={false}
           fallback="placeholder"
         />
-
 
         <div className="space-y-1">
           <div className="h-1 overflow-hidden rounded-full bg-muted">
@@ -157,4 +168,3 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
 }
 
 export const SessionCard = React.memo(SessionCardImpl);
-

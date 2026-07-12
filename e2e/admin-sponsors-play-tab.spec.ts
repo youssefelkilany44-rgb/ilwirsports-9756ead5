@@ -29,9 +29,9 @@ test.describe("/admin/sponsors — Play Page tab smoke", () => {
 
     // Switch to Play Page tab; section should render without throwing.
     await playTab.click();
-    await expect(
-      page.getByText(/Adsterra|Play Page Sponsors|Preview \/play/i).first(),
-    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/Adsterra|Play Page Sponsors|Preview \/play/i).first()).toBeVisible(
+      { timeout: 10_000 },
+    );
 
     // Switch back to All Sponsors.
     await allTab.click();

@@ -21,14 +21,8 @@ let routeSrc = "";
 let migrationsSql = "";
 
 beforeAll(() => {
-  serverSrc = fs.readFileSync(
-    path.join(process.cwd(), "src/lib/profile.functions.ts"),
-    "utf8",
-  );
-  routeSrc = fs.readFileSync(
-    path.join(process.cwd(), "src/routes/_tabs.profile.tsx"),
-    "utf8",
-  );
+  serverSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/profile.functions.ts"), "utf8");
+  routeSrc = fs.readFileSync(path.join(process.cwd(), "src/routes/_tabs.profile.tsx"), "utf8");
   const dir = path.join(process.cwd(), "supabase", "migrations");
   migrationsSql = fs
     .readdirSync(dir)
@@ -94,15 +88,15 @@ describe("concurrent 6th-mission completion — milestone unlocks at most once",
   it("milestone insert uses maybeSingle so duplicate returns null (not throw)", () => {
     const fnIdx = serverSrc.indexOf("export const completeMission");
     const fnBlock = serverSrc.slice(fnIdx, fnIdx + 6000);
-    expect(fnBlock).toMatch(
-      /weekly_milestone_unlocks[\s\S]{0,400}\.maybeSingle\(\)/,
-    );
+    expect(fnBlock).toMatch(/weekly_milestone_unlocks[\s\S]{0,400}\.maybeSingle\(\)/);
   });
 });
 
 describe("UI — mission button disabled immediately on tap (no double-mutation)", () => {
   it("AiPlanCard tracks an in-flight `pendingKeys` set", () => {
-    expect(routeSrc).toMatch(/const\s+\[pendingKeys,\s*setPendingKeys\]\s*=\s*useState<Set<string>>/);
+    expect(routeSrc).toMatch(
+      /const\s+\[pendingKeys,\s*setPendingKeys\]\s*=\s*useState<Set<string>>/,
+    );
   });
 
   it("onMissionClick early-returns when the key is already pending", () => {
@@ -150,7 +144,9 @@ describe("Milestone toast + banner — no spam on refresh / back nav", () => {
   });
 
   it("uses a per-week localStorage 'seen' flag to suppress the entry animation on revisit", () => {
-    expect(routeSrc).toMatch(/milestoneStorageKey\s*=\s*\(ws:\s*string\)\s*=>\s*`ilwir\.milestone\.seen\.\$\{ws\}`/);
+    expect(routeSrc).toMatch(
+      /milestoneStorageKey\s*=\s*\(ws:\s*string\)\s*=>\s*`ilwir\.milestone\.seen\.\$\{ws\}`/,
+    );
     expect(routeSrc).toMatch(/localStorage\.setItem\(milestoneStorageKey\(ws\),\s*["']1["']\)/);
     expect(routeSrc).toMatch(/const\s+milestoneSeen\s*=\s*useMemo/);
   });
@@ -163,9 +159,7 @@ describe("Milestone toast + banner — no spam on refresh / back nav", () => {
 
   it("MilestoneCard skips entry tween when animateEntry is false (no replay on back-nav)", () => {
     // initial={false} tells framer-motion to skip the initial→animate tween.
-    expect(routeSrc).toMatch(
-      /shouldEnter\s*=\s*animateEntry\s*&&\s*!reduced/,
-    );
+    expect(routeSrc).toMatch(/shouldEnter\s*=\s*animateEntry\s*&&\s*!reduced/);
     expect(routeSrc).toMatch(
       /initial=\{shouldEnter\s*\?\s*\{[^}]*opacity:\s*0[^}]*\}\s*:\s*false\}/,
     );
@@ -199,9 +193,7 @@ describe("prefers-reduced-motion audit — all Weekly Momentum FX", () => {
 
   it("MilestoneCard gates the sheen sweep AND the entry tween on `reduced`", () => {
     // Sheen sweep wrapped in `{!reduced && ...}`.
-    expect(routeSrc).toMatch(
-      /Metallic sheen sweep[\s\S]{0,80}\{!reduced\s*&&/,
-    );
+    expect(routeSrc).toMatch(/Metallic sheen sweep[\s\S]{0,80}\{!reduced\s*&&/);
     // Entry tween only when reduced is false (via shouldEnter).
     expect(routeSrc).toMatch(/shouldEnter\s*=\s*animateEntry\s*&&\s*!reduced/);
   });

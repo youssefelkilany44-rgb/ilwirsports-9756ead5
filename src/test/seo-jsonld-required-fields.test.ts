@@ -9,7 +9,8 @@ import { buildArticleJsonLd, buildBreadcrumbJsonLd } from "@/lib/seo-jsonld";
 describe("Article JSON-LD required fields", () => {
   const a = buildArticleJsonLd({
     url: "https://ilwirsports.app/blog/test",
-    title: "Test", description: "Desc",
+    title: "Test",
+    description: "Desc",
     datePublished: "2026-06-01T00:00:00Z",
     authorName: "ILWIR Editorial",
   });

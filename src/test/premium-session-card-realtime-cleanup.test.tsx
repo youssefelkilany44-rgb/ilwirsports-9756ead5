@@ -28,12 +28,16 @@ vi.mock("@tanstack/react-router", () => ({
     navigate: vi.fn(),
     invalidate: vi.fn(),
   }),
-  Link: ({ children, ...rest }: any) =>
-    React.createElement("a", rest, children),
+  Link: ({ children, ...rest }: any) => React.createElement("a", rest, children),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, channel: (name: string) => {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+    channel: (name: string) => {
       const ch: FakeChannel = {
         name,
         removed: false,
@@ -63,8 +67,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("framer-motion", () => {
   const passthrough = (tag: string) =>
     React.forwardRef<HTMLElement, any>(
-      ({ children, whileHover, whileTap, animate, initial, exit, transition, variants, ...rest }, ref) =>
-        React.createElement(tag, { ref, ...rest }, children),
+      (
+        { children, whileHover, whileTap, animate, initial, exit, transition, variants, ...rest },
+        ref,
+      ) => React.createElement(tag, { ref, ...rest }, children),
     );
   const motion = new Proxy({}, { get: (_t, k: string) => passthrough(k) });
   return {

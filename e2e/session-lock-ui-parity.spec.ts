@@ -45,11 +45,7 @@ test.describe("session lock — UI/server parity", () => {
     // matches the server's canonical string.
     const noteRow = page.getByRole("menuitem", { name: /post player note/i });
     await expect(noteRow).toBeDisabled();
-    await expect(noteRow).toHaveAttribute(
-      "aria-describedby",
-      /.+/,
-      { timeout: 5000 },
-    );
+    await expect(noteRow).toHaveAttribute("aria-describedby", /.+/, { timeout: 5000 });
     await expect(page.getByText(LOCK_REASONS.locked.postNote)).toBeVisible();
   });
 });

@@ -9,7 +9,6 @@ import { VenueMeta } from "./VenueMeta";
 import type { VenueSocial } from "./VenueSocialProof";
 import { formatDriveTime, type VenueBadgeKind } from "@/lib/venues-utils";
 
-
 export type SportVenuePickerValue = {
   venue_id: string | null;
   venue_name: string;
@@ -41,10 +40,7 @@ export function SportVenuePicker({
   // gets nearby→far ranking without re-prompting for permission.
   const lat = useGeoStore((s) => s.lat);
   const lng = useGeoStore((s) => s.lng);
-  const geo = useMemo(
-    () => (lat != null && lng != null ? { lat, lng } : null),
-    [lat, lng],
-  );
+  const geo = useMemo(() => (lat != null && lng != null ? { lat, lng } : null), [lat, lng]);
   const hasVenue = !!(value.lat != null && value.lng != null);
 
   // Re-apply a venue created via the fullscreen /sessions/new/pin route.
@@ -86,7 +82,6 @@ export function SportVenuePicker({
       lng: v.lng,
     });
   }
-
 
   return (
     <div>
@@ -159,7 +154,6 @@ export function SportVenuePicker({
                 fallback="placeholder"
                 className="mt-0.5"
               />
-
             </>
           ) : (
             <>

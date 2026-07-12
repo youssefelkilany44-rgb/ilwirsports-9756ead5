@@ -46,9 +46,7 @@ test.describe("admin redirect chain — HTTP snapshot", () => {
       const res = await request.get(hop.path, { maxRedirects: 0 });
       expect(res.status(), `unexpected status for ${hop.path}`).toBe(hop.status);
       const loc = res.headers()["location"] ?? null;
-      expect(loc, `unexpected redirect target for ${hop.path}`).toBe(
-        hop.location,
-      );
+      expect(loc, `unexpected redirect target for ${hop.path}`).toBe(hop.location);
       // Hard rule: no admin route may ever redirect to /login.
       if (loc) {
         expect(loc, `${hop.path} redirected to user-facing /login`).not.toMatch(
@@ -69,9 +67,7 @@ test.describe("admin redirect chain — HTTP snapshot", () => {
         finalPath === hop.path || finalPath === "/admin/login",
         `${hop.path} chain ended at ${finalPath}`,
       ).toBe(true);
-      expect(finalPath, `${hop.path} chain bounced through /login`).not.toMatch(
-        /^\/login(\/|$)/,
-      );
+      expect(finalPath, `${hop.path} chain bounced through /login`).not.toMatch(/^\/login(\/|$)/);
     }
   });
 
@@ -109,9 +105,7 @@ test.describe("admin redirect chain — HTTP snapshot", () => {
 
       // First hop must match the inline snapshot exactly.
       expect(chain[0].status, `${hop.path} first-hop status`).toBe(hop.status);
-      expect(chain[0].location, `${hop.path} first-hop Location`).toBe(
-        hop.location,
-      );
+      expect(chain[0].location, `${hop.path} first-hop Location`).toBe(hop.location);
 
       // Final hop must be a 2xx terminal response.
       const last = chain[chain.length - 1];
@@ -127,9 +121,7 @@ test.describe("admin redirect chain — HTTP snapshot", () => {
       // Hop count: at most 2 (initial + one redirect to /admin/login).
       expect(
         chain.length,
-        `${hop.path} took ${chain.length} hops: ${chain
-          .map((h) => h.url)
-          .join(" → ")}`,
+        `${hop.path} took ${chain.length} hops: ${chain.map((h) => h.url).join(" → ")}`,
       ).toBeLessThanOrEqual(2);
     }
   });

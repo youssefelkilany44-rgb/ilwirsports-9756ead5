@@ -36,21 +36,21 @@ export const getCart = createServerFn({ method: "GET" })
     const my = (rates ?? []).find((r: any) => r.region === "MY");
     const subtotal = (items ?? []).reduce(
       (a: number, it: any) =>
-        a + (it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0) * it.quantity,
+        a +
+        (it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0) *
+          it.quantity,
       0,
     );
     // Digital-only carts (all items are Power-Ups) never charge shipping.
     const allDigital =
       (items ?? []).length > 0 &&
-      (items ?? []).every(
-        (it: any) => it.product_variants?.products?.product_kind === "power_up",
-      );
+      (items ?? []).every((it: any) => it.product_variants?.products?.product_kind === "power_up");
     const freeAbove = my?.free_above_cents ?? null;
     const shipping = allDigital
       ? 0
       : freeAbove != null && subtotal >= freeAbove
         ? 0
-        : my?.rate_cents ?? 0;
+        : (my?.rate_cents ?? 0);
 
     // Server-computed bundle preview (best single active bundle whose
     // product_ids are all present in the cart). Never client-trusted.
@@ -60,19 +60,23 @@ export const getCart = createServerFn({ method: "GET" })
     for (const it of (items ?? []) as any[]) {
       const pid = it.product_variants?.products?.id as string | undefined;
       if (!pid) continue;
-      const unit = it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0;
+      const unit =
+        it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0;
       lineByProduct.set(pid, (lineByProduct.get(pid) ?? 0) + unit * it.quantity);
     }
     const { data: bundles } = await supabase
       .from("product_bundles")
       .select("id, product_ids, discount_pct, active")
       .eq("active", true);
-    for (const b of ((bundles ?? []) as any[])) {
+    for (const b of (bundles ?? []) as any[]) {
       const ids: string[] = Array.isArray(b.product_ids) ? b.product_ids : [];
       if (ids.length < 2 || !ids.every((id) => lineByProduct.has(id))) continue;
       const sum = ids.reduce((a, id) => a + (lineByProduct.get(id) ?? 0), 0);
       const disc = Math.round((sum * Number(b.discount_pct)) / 100);
-      if (disc > bundle_discount) { bundle_discount = disc; bundle_id = b.id; }
+      if (disc > bundle_discount) {
+        bundle_discount = disc;
+        bundle_id = b.id;
+      }
     }
 
     // First-purchase welcome preview (10% once per user ever, applied server-
@@ -109,7 +113,10 @@ export const addToCart = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { variant_id: string; quantity?: number }) =>
     z
-      .object({ variant_id: z.string().uuid(), quantity: z.number().int().min(1).max(20).default(1) })
+      .object({
+        variant_id: z.string().uuid(),
+        quantity: z.number().int().min(1).max(20).default(1),
+      })
       .parse(d),
   )
   .handler(async ({ data, context }) => {

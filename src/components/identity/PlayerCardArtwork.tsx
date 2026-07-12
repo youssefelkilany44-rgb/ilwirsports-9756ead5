@@ -19,17 +19,33 @@ import ilwirEmblem from "@/assets/ilwir-sports-logo.png";
  * Controls pillar icon color + emblem glow so the whole card "levels up".
  */
 const TIER_ACCENT: Record<MembershipTier, { color: string; glow: string; soft: string }> = {
-  free:  { color: TIER_THEME.free.accentSolid,  glow: TIER_THEME.free.glow,  soft: "oklch(0.50 0.006 200 / 0.30)" },
-  plus:  { color: TIER_THEME.plus.accentSolid,  glow: TIER_THEME.plus.glow,  soft: "oklch(0.72 0.15 158 / 0.30)" },
-  pro:   { color: TIER_THEME.pro.accentSolid,   glow: TIER_THEME.pro.glow,   soft: "oklch(0.85 0.01 230 / 0.30)" },
-  elite: { color: TIER_THEME.elite.accentSolid, glow: TIER_THEME.elite.glow, soft: "oklch(0.92 0.16 84 / 0.50)" },
+  free: {
+    color: TIER_THEME.free.accentSolid,
+    glow: TIER_THEME.free.glow,
+    soft: "oklch(0.50 0.006 200 / 0.30)",
+  },
+  plus: {
+    color: TIER_THEME.plus.accentSolid,
+    glow: TIER_THEME.plus.glow,
+    soft: "oklch(0.72 0.15 158 / 0.30)",
+  },
+  pro: {
+    color: TIER_THEME.pro.accentSolid,
+    glow: TIER_THEME.pro.glow,
+    soft: "oklch(0.85 0.01 230 / 0.30)",
+  },
+  elite: {
+    color: TIER_THEME.elite.accentSolid,
+    glow: TIER_THEME.elite.glow,
+    soft: "oklch(0.92 0.16 84 / 0.50)",
+  },
 };
 
 /** Per-tier solid accent (hex) — used as always-visible text color + export fallback. */
 const TIER_SOLID: Record<MembershipTier, string> = {
-  free:  TIER_THEME.free.accentSolid,
-  plus:  TIER_THEME.plus.accentSolid,
-  pro:   TIER_THEME.pro.accentSolid,
+  free: TIER_THEME.free.accentSolid,
+  plus: TIER_THEME.plus.accentSolid,
+  pro: TIER_THEME.pro.accentSolid,
   elite: TIER_THEME.elite.accentSolid,
 };
 
@@ -42,7 +58,9 @@ const TIER_SOLID: Record<MembershipTier, string> = {
 function supportsBgClipText(): boolean {
   if (typeof window === "undefined" || typeof CSS === "undefined") return false;
   try {
-    return CSS.supports("background-clip", "text") || CSS.supports("-webkit-background-clip", "text");
+    return (
+      CSS.supports("background-clip", "text") || CSS.supports("-webkit-background-clip", "text")
+    );
   } catch {
     return false;
   }
@@ -72,8 +90,7 @@ function tierTextFx(tier: MembershipTier, opts?: { hero?: boolean; exportSafe?: 
   }
 
   // Foil gradient comes from TIER_THEME (Forged Ascension palette).
-  const gradient = TIER_THEME[tier].textGradient ||
-    `linear-gradient(180deg, ${solid}, ${solid})`;
+  const gradient = TIER_THEME[tier].textGradient || `linear-gradient(180deg, ${solid}, ${solid})`;
   return {
     // `color` is the fallback that wins if WebkitTextFillColor:transparent
     // is dropped (some rasterizers / older Safari). Never blank.
@@ -89,18 +106,42 @@ function tierTextFx(tier: MembershipTier, opts?: { hero?: boolean; exportSafe?: 
 
 const PILLARS: Array<{ key: string; label: string; path: string }> = [
   // IMAN — crescent + star
-  { key: "IMAN", label: "IMAN", path: "M32 8a24 24 0 1 0 18 39.5A20 20 0 0 1 32 8zm15 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" },
+  {
+    key: "IMAN",
+    label: "IMAN",
+    path: "M32 8a24 24 0 1 0 18 39.5A20 20 0 0 1 32 8zm15 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z",
+  },
   // LEADERSHIP — crown
   { key: "LEAD", label: "LEADERSHIP", path: "M8 22l8 10 8-18 8 18 8-10 8 10v14H8zM8 44h48v6H8z" },
   // WORKRATE — lightning
   { key: "WORK", label: "WORKRATE", path: "M34 4 12 36h14l-4 24 24-34H32z" },
   // IKHLAS — heart
-  { key: "IKH",  label: "IKHLAS", path: "M32 56S6 40 6 22a14 14 0 0 1 26-7 14 14 0 0 1 26 7c0 18-26 34-26 34z" },
+  {
+    key: "IKH",
+    label: "IKHLAS",
+    path: "M32 56S6 40 6 22a14 14 0 0 1 26-7 14 14 0 0 1 26 7c0 18-26 34-26 34z",
+  },
   // RESPECT — handshake / clasped hands (simplified shield+check)
-  { key: "RESP", label: "RESPECT", path: "M32 4 8 14v18c0 14 11 24 24 28 13-4 24-14 24-28V14zm-3 36L18 29l4-4 7 7 15-15 4 4z" },
+  {
+    key: "RESP",
+    label: "RESPECT",
+    path: "M32 4 8 14v18c0 14 11 24 24 28 13-4 24-14 24-28V14zm-3 36L18 29l4-4 7 7 15-15 4 4z",
+  },
 ];
 
-function PillarIcon({ id, d, color, glow, size = 44 }: { id: string; d: string; color: string; glow: string; size?: number }) {
+function PillarIcon({
+  id,
+  d,
+  color,
+  glow,
+  size = 44,
+}: {
+  id: string;
+  d: string;
+  color: string;
+  glow: string;
+  size?: number;
+}) {
   const gid = `pg-${id}`;
   const hid = `ph-${id}`;
   return (
@@ -224,12 +265,7 @@ function MiniRadar({ stats, size }: { stats: StatBlock[] | null; size: number })
           />
         );
       })}
-      <path
-        d={path}
-        fill="url(#cardRadarFill)"
-        stroke="oklch(0.86 0.08 84)"
-        strokeWidth={2}
-      />
+      <path d={path} fill="url(#cardRadarFill)" stroke="oklch(0.86 0.08 84)" strokeWidth={2} />
       {keys.map((s, i) => {
         const a = (Math.PI * 2 * i) / n - Math.PI / 2;
         const lx = cx + Math.cos(a) * (r + 22);
@@ -255,7 +291,17 @@ function MiniRadar({ stats, size }: { stats: StatBlock[] | null; size: number })
   );
 }
 
-function StatPill({ label, value, accent, compact }: { label: string; value: string; accent?: string; compact?: boolean }) {
+function StatPill({
+  label,
+  value,
+  accent,
+  compact,
+}: {
+  label: string;
+  value: string;
+  accent?: string;
+  compact?: boolean;
+}) {
   return (
     <div
       style={{
@@ -326,7 +372,13 @@ function Badge({ label, tier }: { label: string; tier: "bronze" | "silver" | "go
 }
 
 /** Tier-specific code-drawn ornaments + foil overlays. No image assets. */
-function TierOrnaments({ tier, accent }: { tier: MembershipTier; accent: { color: string; glow: string; soft: string } }) {
+function TierOrnaments({
+  tier,
+  accent,
+}: {
+  tier: MembershipTier;
+  accent: { color: string; glow: string; soft: string };
+}) {
   if (tier === "free") return null;
 
   // Corner flourish SVG — laurel/star ornament for elite, simple notches for pro
@@ -350,7 +402,11 @@ function TierOrnaments({ tier, accent }: { tier: MembershipTier; accent: { color
             <path d="M6 32 L6 6 L32 6" />
             <path d="M14 6 Q22 14 14 22 M6 14 Q14 22 22 14" strokeWidth={1.5} />
             <circle cx="6" cy="6" r="3" fill={accent.color} />
-            <path d="M18 4 L20 8 L24 8 L21 10 L22 14 L18 12 L14 14 L15 10 L12 8 L16 8 Z" fill={accent.color} stroke="none" />
+            <path
+              d="M18 4 L20 8 L24 8 L21 10 L22 14 L18 12 L14 14 L15 10 L12 8 L16 8 Z"
+              fill={accent.color}
+              stroke="none"
+            />
           </g>
         )}
       </svg>
@@ -593,7 +649,6 @@ export function PlayerCardArtwork(props: Props) {
             </div>
           </div>
 
-
           {/* Identity */}
           <div
             style={{
@@ -662,7 +717,12 @@ export function PlayerCardArtwork(props: Props) {
                         src={props.avatarUrl}
                         alt=""
                         crossOrigin="anonymous"
-                        style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 25%" }}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "cover",
+                          objectPosition: "50% 25%",
+                        }}
                       />
                     ) : (
                       <div
@@ -726,7 +786,6 @@ export function PlayerCardArtwork(props: Props) {
             </div>
           </div>
 
-
           {/* Sport tags */}
           {props.sports && props.sports.length > 0 ? (
             <div
@@ -769,7 +828,12 @@ export function PlayerCardArtwork(props: Props) {
               zIndex: 1,
             }}
           >
-            <StatPill compact={!isStory} label="Total XP" value={fmtXp(props.totalXp)} accent="oklch(0.92 0.16 84)" />
+            <StatPill
+              compact={!isStory}
+              label="Total XP"
+              value={fmtXp(props.totalXp)}
+              accent="oklch(0.92 0.16 84)"
+            />
             <StatPill
               compact={!isStory}
               label="Streak"
@@ -866,8 +930,7 @@ export function PlayerCardArtwork(props: Props) {
               padding: isStory ? "20px 18px" : "10px 10px",
               borderRadius: 22,
               border: `1px solid ${accent.soft}`,
-              background:
-                "linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01))",
+              background: "linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01))",
               position: "relative",
               zIndex: 1,
             }}
@@ -904,8 +967,6 @@ export function PlayerCardArtwork(props: Props) {
               </div>
             ))}
           </div>
-
-
 
           {/* Pinned badges */}
           {props.pinnedBadges.length > 0 ? (

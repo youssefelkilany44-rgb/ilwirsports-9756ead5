@@ -25,8 +25,19 @@ const fullPrefs = (over: Partial<NonNullable<P>> = {}): NonNullable<P> => ({
 describe("notification preferences defaults", () => {
   it("allows every category when prefs row is missing (defaults)", () => {
     const cats: NotifyCategory[] = [
-      "sessions", "clubs", "messages", "mentions", "nearby", "drops",
-      "achievements", "promos", "orders", "deen", "host_updates", "referrals", "general",
+      "sessions",
+      "clubs",
+      "messages",
+      "mentions",
+      "nearby",
+      "drops",
+      "achievements",
+      "promos",
+      "orders",
+      "deen",
+      "host_updates",
+      "referrals",
+      "general",
     ];
     for (const c of cats) expect(allowsCategory(undefined, c)).toBe(true);
   });
@@ -53,7 +64,9 @@ describe("notification preferences defaults", () => {
 
 describe("no-PII payload guard", () => {
   it("passes clean payloads", () => {
-    expect(checkNoPii({ title: "New drop", body: "Fresh boots at 20% off", url: "/store/boots" }).ok).toBe(true);
+    expect(
+      checkNoPii({ title: "New drop", body: "Fresh boots at 20% off", url: "/store/boots" }).ok,
+    ).toBe(true);
   });
   it("rejects emails", () => {
     const r = checkNoPii({ title: "hi", body: "Reply to admin@ilwir.app", url: null });

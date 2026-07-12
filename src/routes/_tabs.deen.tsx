@@ -18,7 +18,12 @@ import { useApp } from "@/lib/store";
 import { haptic, milestoneHaptic, setHapticEnabled } from "@/lib/haptics";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { DuaSheet, type Dua, type DuaCategoryKey, type SwipeSensitivity } from "@/components/deen/DuaSheet";
+import {
+  DuaSheet,
+  type Dua,
+  type DuaCategoryKey,
+  type SwipeSensitivity,
+} from "@/components/deen/DuaSheet";
 import { GoldDrift } from "@/components/deen/GoldDrift";
 import { withAuthFallback } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
@@ -87,7 +92,6 @@ type DeenSettings = {
   last_dua_index: number;
   last_dua_category: string;
 };
-
 
 function PrayerRing({ done, total = 5 }: { done: number; total?: number }) {
   const pct = (done / total) * 100;
@@ -307,7 +311,10 @@ function usePrayerLocation(): {
       },
       () => {
         setDenied(true);
-        if (opts.notify) toast.error("Couldn't get your location", { description: "Check your browser permissions and try again." });
+        if (opts.notify)
+          toast.error("Couldn't get your location", {
+            description: "Check your browser permissions and try again.",
+          });
       },
       { enableHighAccuracy: false, timeout: 8_000, maximumAge: 60 * 60 * 1000 },
     );
@@ -373,9 +380,7 @@ function PrayerTimesGrid({
         <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">
           Set your location
         </p>
-        <p className="mt-1 text-xs text-mist">
-          Real prayer times need your city or location.
-        </p>
+        <p className="mt-1 text-xs text-mist">Real prayer times need your city or location.</p>
         <button
           type="button"
           onClick={onRequestLocation}
@@ -513,7 +518,6 @@ function RetryingCard({
     </div>
   );
 }
-
 
 function DeenPage() {
   const { barakah, setBarakah } = useApp();
@@ -658,7 +662,6 @@ function DeenPage() {
     errorUpdatedAt: prayerErrorUpdatedAt,
   } = prayerQuery;
 
-
   // Celebrate streak milestone changes with a stronger pulse (bypasses cooldown).
   const lastStreakRef = useRef<number | null>(null);
   useEffect(() => {
@@ -753,7 +756,9 @@ function DeenPage() {
         <GoldDrift />
         <div className="relative flex items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">Bismillāh</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
+              Bismillāh
+            </p>
             <h1 className="mt-1 font-display text-3xl font-bold text-pearl">Deen</h1>
             <p className="mt-1 text-sm text-mist">
               Discipline of the soul before discipline of the body.
@@ -797,24 +802,19 @@ function DeenPage() {
           Iman · Leadership · Workrate · Ikhlas · Respect
         </p>
         <p className="mt-2 text-[12px] leading-relaxed text-mist">
-          Every Deen feature here — prayer times, dhikr, duas, premium audio,
-          insights, prayer-aware scheduling — is{" "}
-          <span className="text-pearl">free for every tier, forever</span>.
-          ILWIR honors its pillars before its product.
+          Every Deen feature here — prayer times, dhikr, duas, premium audio, insights, prayer-aware
+          scheduling — is <span className="text-pearl">free for every tier, forever</span>. ILWIR
+          honors its pillars before its product.
         </p>
         <div className="mt-3 rounded-2xl border border-gold/20 bg-onyx/40 p-3">
           <p className="text-[11px] leading-relaxed text-mist">
-            <span className="text-gold">A note on Ikhlas:</span> these nudges
-            are for your consistency — the real reward is with Allah. Keep
-            your intention for Him alone.
+            <span className="text-gold">A note on Ikhlas:</span> these nudges are for your
+            consistency — the real reward is with Allah. Keep your intention for Him alone.
           </p>
         </div>
       </section>
 
       <CommunityPrayerCounter />
-
-
-
 
       {!barakah && (
         <section className="relative mx-5 mt-5 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-active-gold)] bg-gradient-onyx p-5 text-center shadow-depth-2 glow-gold-sm">
@@ -889,8 +889,8 @@ function DeenPage() {
                 {(prayerTimes as any).estimated
                   ? `Estimated — official ${prayerTimes.authority.kind === "official" ? prayerTimes.authority.label : "JAKIM"} time temporarily unavailable`
                   : prayerTimes.authority.kind === "official"
-                  ? `${prayerTimes.authority.label} · ${prayerTimes.authority.sublabel}`
-                  : `Calculation reference · ${prayerTimes.authority.method.name}`}
+                    ? `${prayerTimes.authority.label} · ${prayerTimes.authority.sublabel}`
+                    : `Calculation reference · ${prayerTimes.authority.method.name}`}
               </p>
             )}
             {(prayerTimes as any)?.estimated && (
@@ -901,21 +901,27 @@ function DeenPage() {
                   toast.info("Retrying official times…");
                   void refetchPrayer().then((r) => {
                     if (!(r.data as any)?.estimated) toast.success("Official times restored.");
-                    else toast.error("Official source still unavailable — still showing estimated.");
+                    else
+                      toast.error("Official source still unavailable — still showing estimated.");
                   });
                 }}
                 className="mt-2 inline-flex items-center gap-2 rounded-full border border-gold/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/10 disabled:cursor-wait disabled:opacity-60"
                 aria-busy={prayerFetching}
               >
                 {prayerFetching && (
-                  <span className="inline-block h-3 w-3 animate-spin rounded-full border border-gold/60 border-t-transparent motion-reduce:animate-none" aria-hidden />
+                  <span
+                    className="inline-block h-3 w-3 animate-spin rounded-full border border-gold/60 border-t-transparent motion-reduce:animate-none"
+                    aria-hidden
+                  />
                 )}
                 {prayerFetching ? "Retrying…" : "Try official times again"}
               </button>
             )}
-            <StaffPrayerDebugPanelSlot coords={coords} prayerTimes={prayerTimes} fetching={prayerFetching} />
-
-
+            <StaffPrayerDebugPanelSlot
+              coords={coords}
+              prayerTimes={prayerTimes}
+              fetching={prayerFetching}
+            />
           </motion.section>
 
           <motion.section
@@ -1210,13 +1216,9 @@ function DeenPage() {
         initialCategory={duaInitialCategory}
         initialIndex={duaInitialIndex}
         swipeSensitivity={(settings?.dua_swipe_sensitivity as SwipeSensitivity) ?? "medium"}
-        onToggleBookmark={(id, next) =>
-          bookmarkMut.mutate({ duaId: id, bookmarked: next })
-        }
+        onToggleBookmark={(id, next) => bookmarkMut.mutate({ duaId: id, bookmarked: next })}
         onIndexChange={(i) => persistDuaPosition({ last_dua_index: i })}
-        onCategoryChange={(c) =>
-          persistDuaPosition({ last_dua_category: c, last_dua_index: 0 })
-        }
+        onCategoryChange={(c) => persistDuaPosition({ last_dua_category: c, last_dua_index: 0 })}
       />
 
       {/* Settings modal */}
@@ -1321,156 +1323,158 @@ function SettingsModal({
       open
       onClose={onClose}
       tone="emerald"
-      eyebrow={<><SettingsIcon className="h-3.5 w-3.5" />Deen reminders</>}
+      eyebrow={
+        <>
+          <SettingsIcon className="h-3.5 w-3.5" />
+          Deen reminders
+        </>
+      }
       title="Customize your day"
       className="max-h-[90vh] overflow-y-auto"
     >
+      <label className="mt-5 flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3">
+        <span className="text-sm text-pearl">Enable daily reminders</span>
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(e) => setEnabled(e.target.checked)}
+          className="h-5 w-5 accent-emerald-500"
+        />
+      </label>
 
-        <label className="mt-5 flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3">
-          <span className="text-sm text-pearl">Enable daily reminders</span>
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={(e) => setEnabled(e.target.checked)}
-            className="h-5 w-5 accent-emerald-500"
-          />
-        </label>
-
-        {permission === "default" && (
-          <div className="mt-3 rounded-2xl border border-gold/40 bg-gold/10 p-3">
-            <p className="text-[11px] text-gold">
-              Browser notifications are off. Allow them to receive reminders even when ILWIR is in
-              the background.
-            </p>
-            <button
-              onClick={requestPerm}
-              className="mt-2 w-full rounded-full bg-gradient-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
-            >
-              Allow browser notifications
-            </button>
-          </div>
-        )}
-        {permission === "denied" && (
-          <div className="mt-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3">
-            <p className="text-[11px] font-semibold text-destructive">
-              Notifications are blocked
-            </p>
-            <p className="mt-1 text-[11px] text-mist">
-              To receive reminders, open your browser site settings for ILWIR and set Notifications
-              to "Allow", then reload this page.
-            </p>
-          </div>
-        )}
-        {permission === "unsupported" && (
-          <p className="mt-3 text-[11px] text-mist">
-            Your browser doesn't support notifications — reminders will still surface in-app.
+      {permission === "default" && (
+        <div className="mt-3 rounded-2xl border border-gold/40 bg-gold/10 p-3">
+          <p className="text-[11px] text-gold">
+            Browser notifications are off. Allow them to receive reminders even when ILWIR is in the
+            background.
           </p>
-        )}
-
-        <div className="mt-5 grid grid-cols-1 gap-3">
-          <ReminderRow
-            label="Prayer tracker"
-            time={prayer}
-            onTime={setPrayer}
-            on={prayerOn}
-            onToggle={setPrayerOn}
-            disabled={!enabled}
-          />
-          <ReminderRow
-            label="Dhikr prompt"
-            time={dhikr}
-            onTime={setDhikr}
-            on={dhikrOn}
-            onToggle={setDhikrOn}
-            disabled={!enabled}
-          />
-          <ReminderRow
-            label="Sports dua"
-            time={dua}
-            onTime={setDua}
-            on={duaOn}
-            onToggle={setDuaOn}
-            disabled={!enabled}
-          />
-        </div>
-
-        <button
-          onClick={testReminders}
-          disabled={!enabled}
-          className="mt-4 w-full rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow disabled:opacity-50"
-        >
-          Test reminders
-        </button>
-        {testStatus && <p className="mt-2 text-center text-[11px] text-mist">{testStatus}</p>}
-
-        <div className="mt-5 rounded-2xl border border-border bg-card p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Dhikr target</p>
-          <input
-            type="number"
-            min={1}
-            max={10000}
-            value={target}
-            onChange={(e) => setTarget(Math.max(1, Number(e.target.value) || 1))}
-            className="mt-2 w-full rounded-xl border border-border bg-onyx px-3 py-2 font-display text-lg text-pearl outline-none focus:border-emerald-core/50"
-          />
-        </div>
-
-        <label className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
-          <span className="min-w-0">
-            <span className="block text-sm text-pearl">Haptic feedback</span>
-            <span className="block text-[11px] text-mist">
-              Gentle vibrations for taps, swipes, streaks &amp; reminders.
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            checked={hapticOn}
-            onChange={(e) => {
-              setHapticOn(e.target.checked);
-              setHapticEnabled(e.target.checked);
-              if (e.target.checked) haptic(14, { force: true });
-            }}
-            className="h-5 w-5 accent-emerald-500"
-            aria-label="Toggle haptic feedback"
-          />
-        </label>
-
-        <div className="mt-4 rounded-2xl border border-border bg-card p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-            Dua swipe sensitivity
-          </p>
-          <p className="mt-1 text-[11px] text-mist">
-            How easily a flick advances to the next dua card.
-          </p>
-          <div
-            className="mt-3 grid grid-cols-3 gap-2"
-            role="radiogroup"
-            aria-label="Dua swipe sensitivity"
+          <button
+            onClick={requestPerm}
+            className="mt-2 w-full rounded-full bg-gradient-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
           >
-            {(["low", "medium", "high"] as const).map((s) => {
-              const active = sensitivity === s;
-              return (
-                <button
-                  key={s}
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => {
-                    setSensitivity(s);
-                    haptic(8);
-                  }}
-                  className={cn(
-                    "rounded-xl border px-2 py-2 text-[10px] font-bold uppercase tracking-[0.2em] transition",
-                    active
-                      ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
-                      : "border-border bg-onyx text-mist",
-                  )}
-                >
-                  {s}
-                </button>
-              );
-            })}
-          </div>
+            Allow browser notifications
+          </button>
         </div>
+      )}
+      {permission === "denied" && (
+        <div className="mt-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3">
+          <p className="text-[11px] font-semibold text-destructive">Notifications are blocked</p>
+          <p className="mt-1 text-[11px] text-mist">
+            To receive reminders, open your browser site settings for ILWIR and set Notifications to
+            "Allow", then reload this page.
+          </p>
+        </div>
+      )}
+      {permission === "unsupported" && (
+        <p className="mt-3 text-[11px] text-mist">
+          Your browser doesn't support notifications — reminders will still surface in-app.
+        </p>
+      )}
+
+      <div className="mt-5 grid grid-cols-1 gap-3">
+        <ReminderRow
+          label="Prayer tracker"
+          time={prayer}
+          onTime={setPrayer}
+          on={prayerOn}
+          onToggle={setPrayerOn}
+          disabled={!enabled}
+        />
+        <ReminderRow
+          label="Dhikr prompt"
+          time={dhikr}
+          onTime={setDhikr}
+          on={dhikrOn}
+          onToggle={setDhikrOn}
+          disabled={!enabled}
+        />
+        <ReminderRow
+          label="Sports dua"
+          time={dua}
+          onTime={setDua}
+          on={duaOn}
+          onToggle={setDuaOn}
+          disabled={!enabled}
+        />
+      </div>
+
+      <button
+        onClick={testReminders}
+        disabled={!enabled}
+        className="mt-4 w-full rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow disabled:opacity-50"
+      >
+        Test reminders
+      </button>
+      {testStatus && <p className="mt-2 text-center text-[11px] text-mist">{testStatus}</p>}
+
+      <div className="mt-5 rounded-2xl border border-border bg-card p-4">
+        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Dhikr target</p>
+        <input
+          type="number"
+          min={1}
+          max={10000}
+          value={target}
+          onChange={(e) => setTarget(Math.max(1, Number(e.target.value) || 1))}
+          className="mt-2 w-full rounded-xl border border-border bg-onyx px-3 py-2 font-display text-lg text-pearl outline-none focus:border-emerald-core/50"
+        />
+      </div>
+
+      <label className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+        <span className="min-w-0">
+          <span className="block text-sm text-pearl">Haptic feedback</span>
+          <span className="block text-[11px] text-mist">
+            Gentle vibrations for taps, swipes, streaks &amp; reminders.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          checked={hapticOn}
+          onChange={(e) => {
+            setHapticOn(e.target.checked);
+            setHapticEnabled(e.target.checked);
+            if (e.target.checked) haptic(14, { force: true });
+          }}
+          className="h-5 w-5 accent-emerald-500"
+          aria-label="Toggle haptic feedback"
+        />
+      </label>
+
+      <div className="mt-4 rounded-2xl border border-border bg-card p-4">
+        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+          Dua swipe sensitivity
+        </p>
+        <p className="mt-1 text-[11px] text-mist">
+          How easily a flick advances to the next dua card.
+        </p>
+        <div
+          className="mt-3 grid grid-cols-3 gap-2"
+          role="radiogroup"
+          aria-label="Dua swipe sensitivity"
+        >
+          {(["low", "medium", "high"] as const).map((s) => {
+            const active = sensitivity === s;
+            return (
+              <button
+                key={s}
+                role="radio"
+                aria-checked={active}
+                onClick={() => {
+                  setSensitivity(s);
+                  haptic(8);
+                }}
+                className={cn(
+                  "rounded-xl border px-2 py-2 text-[10px] font-bold uppercase tracking-[0.2em] transition",
+                  active
+                    ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
+                    : "border-border bg-onyx text-mist",
+                )}
+              >
+                {s}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       <PremiumButton
         variant="primary"
@@ -1536,7 +1540,6 @@ function ReminderRow({
   );
 }
 
-
 function StaffPrayerDebugPanelSlot({
   coords,
   prayerTimes,
@@ -1583,8 +1586,17 @@ function PrayerDebugPanel({
   // JAKIM ihtiyati (precaution) minutes commonly applied on top of raw
   // astronomical calculation. AlAdhan does NOT apply these, which is why
   // estimated times can be 1–5 min earlier than official JAKIM.
-  const IHTIYATI: Record<string, number> = { Subuh: 0, Syuruk: -1, Zohor: 2, Asar: 2, Maghrib: 1, Isyak: 2 };
-  const ihtiyatiStr = Object.entries(IHTIYATI).map(([k, v]) => `${k} ${v >= 0 ? "+" : ""}${v}`).join(" · ");
+  const IHTIYATI: Record<string, number> = {
+    Subuh: 0,
+    Syuruk: -1,
+    Zohor: 2,
+    Asar: 2,
+    Maghrib: 1,
+    Isyak: 2,
+  };
+  const ihtiyatiStr = Object.entries(IHTIYATI)
+    .map(([k, v]) => `${k} ${v >= 0 ? "+" : ""}${v}`)
+    .join(" · ");
   const nowIso = new Date().toISOString();
   const lines = [
     `coords: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`,
@@ -1621,9 +1633,7 @@ function PrayerDebugPanel({
         ihtiyatiMinutes: estimated ? IHTIYATI : null,
         timezone: prayerTimes?.timezone ?? null,
         date: prayerTimes?.date ?? null,
-        fetchedAt: prayerTimes?.fetchedAt
-          ? new Date(prayerTimes.fetchedAt).toISOString()
-          : null,
+        fetchedAt: prayerTimes?.fetchedAt ? new Date(prayerTimes.fetchedAt).toISOString() : null,
         exportedAt: nowIso,
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -1675,7 +1685,8 @@ function PrayerDebugPanel({
       )}
       {estimated && (
         <div className="mt-1 rounded border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[10px] text-sky-200">
-          ℹ Estimated — JAKIM ihtiyati not applied. Typical offsets: {ihtiyatiStr} min. This explains the 1–5 min difference vs official.
+          ℹ Estimated — JAKIM ihtiyati not applied. Typical offsets: {ihtiyatiStr} min. This
+          explains the 1–5 min difference vs official.
         </div>
       )}
       {lines.map((l, i) => (
@@ -1684,4 +1695,3 @@ function PrayerDebugPanel({
     </div>
   );
 }
-

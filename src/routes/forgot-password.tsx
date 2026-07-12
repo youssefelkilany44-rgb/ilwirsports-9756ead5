@@ -10,17 +10,12 @@ import {
   RESEND_COOLDOWN_SECONDS,
   resendVerificationEmail,
 } from "@/lib/resend-verification";
-import {
-  AuthShell,
-  AuthField,
-  AuthPrimaryButton,
-} from "@/components/auth/auth-shell";
+import { AuthShell, AuthField, AuthPrimaryButton } from "@/components/auth/auth-shell";
 
 const OG_IMAGE = "https://ilwirsports.app/og-default.jpg";
 const PAGE_URL = "https://ilwirsports.app/forgot-password";
 const PAGE_TITLE = "Forgot password — ILWIR Sports";
-const PAGE_DESC =
-  "Reset your ILWIR Sports password. We'll send a secure link to your email.";
+const PAGE_DESC = "Reset your ILWIR Sports password. We'll send a secure link to your email.";
 
 export const Route = createFileRoute("/forgot-password")({
   head: () => ({
@@ -99,7 +94,17 @@ function ForgotPage() {
 
   return (
     <AuthShell
-      title={sent ? <>Check your <span className="text-gradient-gold">inbox</span>.</> : <>Forgot <span className="text-gradient-gold">password</span>?</>}
+      title={
+        sent ? (
+          <>
+            Check your <span className="text-gradient-gold">inbox</span>.
+          </>
+        ) : (
+          <>
+            Forgot <span className="text-gradient-gold">password</span>?
+          </>
+        )
+      }
       subtitle={
         sent
           ? "A secure reset link is on its way."
@@ -113,8 +118,7 @@ function ForgotPage() {
             <div className="flex items-start gap-2.5">
               <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-glow" />
               <div>
-                Reset link sent to{" "}
-                <span className="font-semibold text-emerald-glow">{email}</span>.
+                Reset link sent to <span className="font-semibold text-emerald-glow">{email}</span>.
               </div>
             </div>
           </div>
@@ -124,10 +128,11 @@ function ForgotPage() {
               Email not arriving?
             </div>
             <p className="mt-1">
-              Our sender domain <span className="font-mono text-sky-100">system.ilwirsports.app</span>{" "}
-              may still be completing DNS verification (this can take up to 72 hours after first
-              setup). If you don't see the email within 10 minutes, check spam, then try again in
-              an hour. We retry sends automatically.
+              Our sender domain{" "}
+              <span className="font-mono text-sky-100">system.ilwirsports.app</span> may still be
+              completing DNS verification (this can take up to 72 hours after first setup). If you
+              don't see the email within 10 minutes, check spam, then try again in an hour. We retry
+              sends automatically.
             </p>
           </div>
 
@@ -139,8 +144,8 @@ function ForgotPage() {
                   Never verified your email?
                 </div>
                 <p className="mt-1">
-                  The reset link won't work until you confirm your address. Resend
-                  the verification email and open that one first.
+                  The reset link won't work until you confirm your address. Resend the verification
+                  email and open that one first.
                 </p>
                 <button
                   type="button"

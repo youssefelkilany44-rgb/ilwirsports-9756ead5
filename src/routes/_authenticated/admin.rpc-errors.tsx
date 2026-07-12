@@ -2,15 +2,16 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import {
-  listAdminRpcErrors,
-  type AdminRpcErrorRow,
-} from "@/lib/admin/rpc-errors.functions";
+import { listAdminRpcErrors, type AdminRpcErrorRow } from "@/lib/admin/rpc-errors.functions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 
@@ -41,11 +42,12 @@ function RpcErrorsPage() {
         <div>
           <h1 className="text-2xl font-semibold">Admin RPC Errors</h1>
           <p className="text-sm text-muted-foreground">
-            Failures reported by admin server functions via{" "}
-            <code>withAdminErrorReporting</code>.
+            Failures reported by admin server functions via <code>withAdminErrorReporting</code>.
           </p>
         </div>
-        <Button variant="outline" onClick={() => router.history.back()}>Back</Button>
+        <Button variant="outline" onClick={() => router.history.back()}>
+          Back
+        </Button>
       </header>
 
       <Card className="p-4 grid gap-3 md:grid-cols-4">
@@ -60,7 +62,9 @@ function RpcErrorsPage() {
         <div>
           <label className="text-xs text-muted-foreground">Critical</label>
           <Select value={critical} onValueChange={(v) => setCritical(v as typeof critical)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All</SelectItem>
               <SelectItem value="true">Critical only</SelectItem>
@@ -85,7 +89,9 @@ function RpcErrorsPage() {
         </Card>
       ) : (
         <ul className="space-y-2">
-          {data.map((r) => <RpcErrorItem key={r.id} row={r} />)}
+          {data.map((r) => (
+            <RpcErrorItem key={r.id} row={r} />
+          ))}
         </ul>
       )}
     </div>
@@ -122,9 +128,7 @@ function RpcErrorItem({ row }: { row: AdminRpcErrorRow }) {
         ) : null}
         {row.stack ? (
           <details>
-            <summary className="text-xs text-muted-foreground cursor-pointer">
-              Stack trace
-            </summary>
+            <summary className="text-xs text-muted-foreground cursor-pointer">Stack trace</summary>
             <pre className="text-xs bg-muted/40 p-2 rounded mt-2 overflow-x-auto whitespace-pre-wrap">
               {row.stack}
             </pre>

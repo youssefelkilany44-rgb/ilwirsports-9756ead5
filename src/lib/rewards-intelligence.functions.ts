@@ -69,23 +69,33 @@ function pickInsights(seed: number, n = 3): string[] {
 }
 
 function levelFromXp(xp: number) {
-  let level = 1, need = 200, acc = 0;
-  while (acc + need <= xp) { acc += need; level += 1; need = Math.round(need * 1.25); }
+  let level = 1,
+    need = 200,
+    acc = 0;
+  while (acc + need <= xp) {
+    acc += need;
+    level += 1;
+    need = Math.round(need * 1.25);
+  }
   return { level, xpIntoLevel: xp - acc, xpForNext: need };
 }
 
 function totalXpForLevel(target: number): number {
-  let need = 200, acc = 0;
-  for (let i = 1; i < target; i++) { acc += need; need = Math.round(need * 1.25); }
+  let need = 200,
+    acc = 0;
+  for (let i = 1; i < target; i++) {
+    acc += need;
+    need = Math.round(need * 1.25);
+  }
   return acc;
 }
 
 const REWARDS = [
-  { level: 3,  code: "ILWIR5",  percent: 5,  label: "Rising Discount" },
-  { level: 6,  code: "ILWIR10", percent: 10, label: "ILWIR+ Welcome" },
-  { level: 12, code: "VANG15",  percent: 15, label: "Vanguard Drop" },
+  { level: 3, code: "ILWIR5", percent: 5, label: "Rising Discount" },
+  { level: 6, code: "ILWIR10", percent: 10, label: "ILWIR+ Welcome" },
+  { level: 12, code: "VANG15", percent: 15, label: "Vanguard Drop" },
   { level: 20, code: "CHAMP20", percent: 20, label: "Champion Tier" },
-  { level: 30, code: "LGND25",  percent: 25, label: "Legend Status" },
+  { level: 30, code: "LGND25", percent: 25, label: "Legend Status" },
 ] as const;
 
 function dayKey(d: Date): string {
@@ -100,11 +110,7 @@ function classifyMomentum(
   hoursSinceActive: number,
 ): { status: MomentumStatus; label: string; sub: string; deltaPct: number } {
   const deltaPct =
-    prev7 === 0
-      ? last7 > 0
-        ? 100
-        : 0
-      : Math.round(((last7 - prev7) / Math.max(1, prev7)) * 100);
+    prev7 === 0 ? (last7 > 0 ? 100 : 0) : Math.round(((last7 - prev7) / Math.max(1, prev7)) * 100);
 
   if (hoursSinceActive > 96 && last7 < prev7 / 2) {
     return {
@@ -175,10 +181,7 @@ export const getRewardsIntelligence = createServerFn({ method: "GET" })
       .from("xp_events")
       .select("amount")
       .eq("user_id", userId);
-    const lifetimeXp = (lifetimeRows ?? []).reduce(
-      (a: number, r: any) => a + (r.amount ?? 0),
-      0,
-    );
+    const lifetimeXp = (lifetimeRows ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
     const { level } = levelFromXp(lifetimeXp);
 
     // Bucket recent activity
@@ -218,13 +221,7 @@ export const getRewardsIntelligence = createServerFn({ method: "GET" })
       ? Math.max(0, (now.getTime() - new Date(lastActiveAt).getTime()) / 3600_000)
       : Number.POSITIVE_INFINITY;
 
-    const momentumCls = classifyMomentum(
-      streak,
-      last7,
-      prev7,
-      dayBuckets14.size,
-      hoursSinceActive,
-    );
+    const momentumCls = classifyMomentum(streak, last7, prev7, dayBuckets14.size, hoursSinceActive);
 
     // Next unlock projection
     const nextReward = REWARDS.find((r) => level < r.level) ?? null;
@@ -257,8 +254,7 @@ export const getRewardsIntelligence = createServerFn({ method: "GET" })
     const timeline = (unlocks ?? []).map((u: any) => {
       const exp = u.expires_at ? new Date(u.expires_at).getTime() : null;
       const expired = exp != null && exp < now.getTime();
-      const expiringSoon =
-        exp != null && !expired && exp - now.getTime() < 7 * 24 * 3600_000;
+      const expiringSoon = exp != null && !expired && exp - now.getTime() < 7 * 24 * 3600_000;
       return {
         id: `${u.reward_code}-${u.unlocked_at}`,
         kind: expired

@@ -21,7 +21,10 @@ let allSql = "";
 
 beforeAll(() => {
   const dir = path.join(process.cwd(), "supabase", "migrations");
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
   allSql = files.map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n\n");
 });
 
@@ -38,10 +41,9 @@ describe("RLS regression: super_admin", () => {
       expect(p, `Permissive USING(true) on super_admin policy:\n${p}`).not.toMatch(
         /USING\s*\(\s*true\s*\)/i,
       );
-      expect(
-        p,
-        `Permissive WITH CHECK(true) on super_admin policy:\n${p}`,
-      ).not.toMatch(/WITH\s+CHECK\s*\(\s*true\s*\)/i);
+      expect(p, `Permissive WITH CHECK(true) on super_admin policy:\n${p}`).not.toMatch(
+        /WITH\s+CHECK\s*\(\s*true\s*\)/i,
+      );
     }
   });
 
@@ -77,9 +79,7 @@ describe("RLS regression: super_admin", () => {
   it("user_roles writes (where super_admin can be granted) are NEVER permissive client policies", () => {
     const all = [...allSql.matchAll(/CREATE\s+POLICY[\s\S]*?;/gi)].map((m) => m[0]);
     const writes = all.filter(
-      (p) =>
-        /ON\s+public\.user_roles\b/i.test(p) &&
-        /FOR\s+(INSERT|UPDATE|DELETE|ALL)\b/i.test(p),
+      (p) => /ON\s+public\.user_roles\b/i.test(p) && /FOR\s+(INSERT|UPDATE|DELETE|ALL)\b/i.test(p),
     );
 
     for (const p of writes) {

@@ -24,7 +24,11 @@ export function EtaToastSettings() {
         Control how often we ping you when your unlock ETA shifts.
       </p>
 
-      <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Notification frequency">
+      <div
+        className="mt-3 grid grid-cols-3 gap-2"
+        role="radiogroup"
+        aria-label="Notification frequency"
+      >
         {OPTIONS.map((o) => {
           const active = frequency === o.key;
           const Icon = o.Icon;

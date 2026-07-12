@@ -53,9 +53,10 @@ for (const c of CASES) {
   test(`server-fn dispatcher: ${c.name} does not 500`, async ({ baseURL }) => {
     const ctx = await request.newContext({ baseURL });
     const fnId = encodeFnId(c.file, c.export);
-    const representativeData = c.name === "getXpFeedPage"
-      ? { cursor: null, limit: 1, reasons: null, sort: "newest" }
-      : undefined;
+    const representativeData =
+      c.name === "getXpFeedPage"
+        ? { cursor: null, limit: 1, reasons: null, sort: "newest" }
+        : undefined;
     const query = await payloadQuery(representativeData);
     const res = await ctx.get(`/_serverFn/${fnId}${query ? `?${query}` : ""}`, {
       maxRedirects: 0,

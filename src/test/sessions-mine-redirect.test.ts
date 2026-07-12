@@ -12,22 +12,35 @@ type RedirectThrown = {
   options?: { to?: string; search?: Record<string, unknown>; replace?: boolean };
 };
 
-function runBeforeLoad(search: Record<string, unknown>): { to?: string; search?: Record<string, unknown>; replace?: boolean } {
-  const beforeLoad = (Route.options as unknown as { beforeLoad: (ctx: { search: Record<string, unknown> }) => void }).beforeLoad;
+function runBeforeLoad(search: Record<string, unknown>): {
+  to?: string;
+  search?: Record<string, unknown>;
+  replace?: boolean;
+} {
+  const beforeLoad = (
+    Route.options as unknown as { beforeLoad: (ctx: { search: Record<string, unknown> }) => void }
+  ).beforeLoad;
   try {
     beforeLoad({ search });
   } catch (thrown) {
     const t = thrown as RedirectThrown;
     // TanStack's redirect() may expose target on the thrown object directly or under `options`
-    return { to: t.to ?? t.options?.to, search: t.search ?? t.options?.search, replace: t.replace ?? t.options?.replace };
+    return {
+      to: t.to ?? t.options?.to,
+      search: t.search ?? t.options?.search,
+      replace: t.replace ?? t.options?.replace,
+    };
   }
   throw new Error("beforeLoad did not redirect");
 }
 
 describe("/sessions/mine redirect", () => {
   it("validates and forwards highlight + tab params", () => {
-    const validated = (Route.options as unknown as { validateSearch: (s: Record<string, unknown>) => Record<string, unknown> })
-      .validateSearch({ highlight: "abc-123", tab: "active", junk: 9 });
+    const validated = (
+      Route.options as unknown as {
+        validateSearch: (s: Record<string, unknown>) => Record<string, unknown>;
+      }
+    ).validateSearch({ highlight: "abc-123", tab: "active", junk: 9 });
     expect(validated).toEqual({ highlight: "abc-123", tab: "active" });
   });
 

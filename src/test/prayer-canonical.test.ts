@@ -78,7 +78,6 @@ describe("resolvePrayerAuthorityPlan", () => {
     expect(p.attempts.find((a) => a.kind === "jakim")).toBeUndefined();
   });
 
-
   it("Kota Kinabalu resolves to SBH07 metro (not the state fallback)", () => {
     const p = resolvePrayerAuthorityPlan(5.98, 116.07);
     const jakim = p.attempts.find((a) => a.kind === "jakim");
@@ -91,9 +90,11 @@ describe("Deen ↔ Session prayer-authority label parity", () => {
   // `${label} · ${sublabel}` and calculated as `Calculation reference ·
   // ${method.name}`. This test locks the shared format string so a change
   // in one surface without the other would fail.
-  const formatAuthority = (a:
-    | { kind: "official"; label: string; sublabel: string }
-    | { kind: "calculated"; method: { id: number; name: string } }) =>
+  const formatAuthority = (
+    a:
+      | { kind: "official"; label: string; sublabel: string }
+      | { kind: "calculated"; method: { id: number; name: string } },
+  ) =>
     a.kind === "official"
       ? `${a.label} · ${a.sublabel}`
       : `Calculation reference · ${a.method.name}`;

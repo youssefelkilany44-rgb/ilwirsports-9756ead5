@@ -62,9 +62,7 @@ for (const rel of listFiles()) {
 
   const isServer = isServerFile(rel);
   const reporterFn = isServer ? "reportServerError" : "reportClientError";
-  const reporterPath = isServer
-    ? "@/lib/error-reporter.server"
-    : "@/lib/error-reporter";
+  const reporterPath = isServer ? "@/lib/error-reporter.server" : "@/lib/error-reporter";
   const source = rel.replace(/^src\//, "").replace(/\.tsx?$/, "");
 
   let out = src;
@@ -72,30 +70,27 @@ for (const rel of listFiles()) {
   let fileRemoved = 0;
 
   // console.error("msg", err) | console.error(err) | console.error(`tpl`, err)
-  out = out.replace(
-    /console\.error\(\s*([^;]+?)\s*\)\s*;?/g,
-    (_m, argsRaw) => {
-      const args = argsRaw.trim();
-      const parts = splitTopLevel(args);
-      let message, errExpr;
-      if (parts.length === 1) {
-        const a = parts[0];
-        if (/^['"`]/.test(a)) {
-          message = a;
-        } else {
-          message = `String(${a}?.message ?? ${a})`;
-          errExpr = a;
-        }
+  out = out.replace(/console\.error\(\s*([^;]+?)\s*\)\s*;?/g, (_m, argsRaw) => {
+    const args = argsRaw.trim();
+    const parts = splitTopLevel(args);
+    let message, errExpr;
+    if (parts.length === 1) {
+      const a = parts[0];
+      if (/^['"`]/.test(a)) {
+        message = a;
       } else {
-        message = parts[0];
-        errExpr = parts.slice(1).join(", ");
+        message = `String(${a}?.message ?? ${a})`;
+        errExpr = a;
       }
-      fileReplaced++;
-      const ctx = errExpr ? `, context: { detail: ${errExpr} }` : "";
-      const stack = errExpr ? `, stack: (${errExpr} as any)?.stack` : "";
-      return `${reporterFn}({ source: "${source}", message: ${message}${stack}${ctx} });`;
-    },
-  );
+    } else {
+      message = parts[0];
+      errExpr = parts.slice(1).join(", ");
+    }
+    fileReplaced++;
+    const ctx = errExpr ? `, context: { detail: ${errExpr} }` : "";
+    const stack = errExpr ? `, stack: (${errExpr} as any)?.stack` : "";
+    return `${reporterFn}({ source: "${source}", message: ${message}${stack}${ctx} });`;
+  });
 
   // Remove console.log lines entirely.
   out = out.replace(/^\s*console\.log\([^;]*\)\s*;?\s*$/gm, () => {
@@ -154,8 +149,6 @@ console.error(
   `[codemod] ${WRITE ? "WROTE" : "DRY-RUN"} files=${REPORT.length} replaced=${totalReplaced} removed=${totalRemoved}`,
 );
 for (const r of REPORT.slice(0, 20)) {
-  console.error(
-    `  ${r.file}  -> ${r.reporter}  (replaced=${r.replaced}, removed=${r.removed})`,
-  );
+  console.error(`  ${r.file}  -> ${r.reporter}  (replaced=${r.replaced}, removed=${r.removed})`);
 }
 if (REPORT.length > 20) console.error(`  …and ${REPORT.length - 20} more`);

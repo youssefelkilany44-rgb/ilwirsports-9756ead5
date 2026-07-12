@@ -131,9 +131,7 @@ function ImportVerifyPage() {
             Top event names (recent 200)
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {byName.length === 0 && (
-              <span className="text-xs text-emerald-200/40">No events.</span>
-            )}
+            {byName.length === 0 && <span className="text-xs text-emerald-200/40">No events.</span>}
             {byName.map(([n, c]) => (
               <span
                 key={n}
@@ -173,9 +171,7 @@ function ImportVerifyPage() {
                     {r.user_id ? r.user_id.slice(0, 8) : "anon"}
                   </td>
                   <td className="px-3 py-2 font-mono text-emerald-200/60 max-w-md truncate">
-                    {r.props && Object.keys(r.props).length
-                      ? JSON.stringify(r.props)
-                      : "—"}
+                    {r.props && Object.keys(r.props).length ? JSON.stringify(r.props) : "—"}
                   </td>
                 </tr>
               ))}

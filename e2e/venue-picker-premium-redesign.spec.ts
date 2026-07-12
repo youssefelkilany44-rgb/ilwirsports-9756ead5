@@ -34,14 +34,14 @@ async function installAnalyticsCollector(page: Page) {
 }
 
 async function readEvents(page: Page) {
-  return page.evaluate(
-    () => (window as any).__events as Array<{ name: string; props: any }>,
-  );
+  return page.evaluate(() => (window as any).__events as Array<{ name: string; props: any }>);
 }
 
 async function openPicker(page: Page) {
   const sportChip = page
-    .getByRole("button", { name: /football|badminton|basketball|tennis|futsal|cricket|pickleball/i })
+    .getByRole("button", {
+      name: /football|badminton|basketball|tennis|futsal|cricket|pickleball/i,
+    })
     .first();
   if (await sportChip.count()) await sportChip.click().catch(() => {});
   const trigger = page
@@ -92,7 +92,9 @@ test.describe("Premium venue picker — map + drop-pin contracts", () => {
     );
   });
 
-  test("Drop-Pin tap navigates to /sessions/new/pin and fires drop_pin_opened", async ({ page }) => {
+  test("Drop-Pin tap navigates to /sessions/new/pin and fires drop_pin_opened", async ({
+    page,
+  }) => {
     await installAnalyticsCollector(page);
     await gotoOrSkip(page, "/sessions/new");
     const sheet = await openPicker(page);
@@ -106,9 +108,7 @@ test.describe("Premium venue picker — map + drop-pin contracts", () => {
     const events = await readEvents(page);
     const opened = events.find((e) => e.name === "venues.drop_pin_opened");
     expect(opened).toBeTruthy();
-    expect(opened!.props).toEqual(
-      expect.objectContaining({ has_prefill: expect.any(Boolean) }),
-    );
+    expect(opened!.props).toEqual(expect.objectContaining({ has_prefill: expect.any(Boolean) }));
 
     // Fullscreen route renders Confirm CTA (disabled until a pin is set).
     const confirm = page.locator('[data-testid="venue-pin-confirm"]');
@@ -141,14 +141,10 @@ test.describe("Premium venue picker — map + drop-pin contracts", () => {
     await page.reload({ waitUntil: "domcontentloaded" });
 
     // The picker trigger should now display the pending venue name.
-    await expect(
-      page.getByText(/E2E Test Court/i).first(),
-    ).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText(/E2E Test Court/i).first()).toBeVisible({ timeout: 5_000 });
 
     // sessionStorage handoff is consumed exactly once.
-    const remaining = await page.evaluate(() =>
-      sessionStorage.getItem("ilwir.pendingPinVenue"),
-    );
+    const remaining = await page.evaluate(() => sessionStorage.getItem("ilwir.pendingPinVenue"));
     expect(remaining).toBeNull();
   });
 
@@ -161,9 +157,10 @@ test.describe("Premium venue picker — map + drop-pin contracts", () => {
     if (!(await more.count())) test.skip(true, "More options disclosure not rendered");
 
     await more.click();
-    await expect(
-      sheet.locator('[data-testid="venue-picker-more-options"]'),
-    ).toHaveJSProperty("open", true);
+    await expect(sheet.locator('[data-testid="venue-picker-more-options"]')).toHaveJSProperty(
+      "open",
+      true,
+    );
 
     // Map invariant still holds — no embedded map after expanding the disclosure.
     await expect(sheet.locator(".leaflet-container")).toHaveCount(0);

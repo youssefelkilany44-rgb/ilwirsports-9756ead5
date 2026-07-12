@@ -7,13 +7,7 @@ type Status = "none" | "pending" | "approved" | "rejected" | "cancelled";
  *   Requested → Pending → Approved / Declined.
  * Used on the join screen and in the My Sessions list.
  */
-export function AccessTimeline({
-  status,
-  className = "",
-}: {
-  status: Status;
-  className?: string;
-}) {
+export function AccessTimeline({ status, className = "" }: { status: Status; className?: string }) {
   const requestSent = status !== "none";
   const decided = status === "approved" || status === "rejected";
   const finalLabel =
@@ -54,11 +48,7 @@ export function AccessTimeline({
         label={status === "cancelled" ? "Withdrawn" : "Pending"}
         active={status === "pending" || decided}
         icon={
-          status === "cancelled" ? (
-            <X className="h-2.5 w-2.5" />
-          ) : (
-            <Clock className="h-2.5 w-2.5" />
-          )
+          status === "cancelled" ? <X className="h-2.5 w-2.5" /> : <Clock className="h-2.5 w-2.5" />
         }
         tone={
           status === "pending"
@@ -91,9 +81,7 @@ function Step({
     <li className="flex items-center gap-1">
       <span
         className={`grid h-4 w-4 place-items-center rounded-full border ${
-          active
-            ? "border-current bg-current/10"
-            : "border-border bg-card text-mist"
+          active ? "border-current bg-current/10" : "border-border bg-card text-mist"
         } ${tone}`}
       >
         {icon}
@@ -104,10 +92,5 @@ function Step({
 }
 
 function Bar({ active }: { active: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={`h-px w-3 ${active ? "bg-emerald-glow/60" : "bg-border"}`}
-    />
-  );
+  return <span aria-hidden className={`h-px w-3 ${active ? "bg-emerald-glow/60" : "bg-border"}`} />;
 }

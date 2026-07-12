@@ -22,13 +22,27 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
     const D30 = sinceISO(30 * 86400_000);
 
     const [
-      profilesRes, prefsRes, partsRes, viewsRes, teamsRes,
-      clubsRes, reviewsRes, presenceRes, cartsRes, ordersRes, sessionsRes,
+      profilesRes,
+      prefsRes,
+      partsRes,
+      viewsRes,
+      teamsRes,
+      clubsRes,
+      reviewsRes,
+      presenceRes,
+      cartsRes,
+      ordersRes,
+      sessionsRes,
     ] = await Promise.all([
-      supabaseAdmin.from("profiles").select("id, display_name, username, created_at, onboarded")
-        .order("created_at", { ascending: false }).limit(2000),
+      supabaseAdmin
+        .from("profiles")
+        .select("id, display_name, username, created_at, onboarded")
+        .order("created_at", { ascending: false })
+        .limit(2000),
       supabaseAdmin.from("user_sport_prefs").select("user_id"),
-      supabaseAdmin.from("session_participants").select("user_id, session_id, status, joined_at, attended_at"),
+      supabaseAdmin
+        .from("session_participants")
+        .select("user_id, session_id, status, joined_at, attended_at"),
       supabaseAdmin.from("session_views").select("user_id, viewed_at").gte("viewed_at", D30),
       supabaseAdmin.from("tournament_teams").select("captain_id, created_at"),
       supabaseAdmin.from("club_members").select("user_id, joined_at"),
@@ -43,9 +57,7 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
     const sessionStart = new Map<string, string>(
       (sessionsRes.data ?? []).map((s: any) => [s.id, s.start_at]),
     );
-    const onboardedSet = new Set<string>(
-      (prefsRes.data ?? []).map((p: any) => p.user_id),
-    );
+    const onboardedSet = new Set<string>((prefsRes.data ?? []).map((p: any) => p.user_id));
 
     const score = new Map<string, number>();
     const attendedCount = new Map<string, number>();
@@ -132,7 +144,8 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
       if (tier === "Churning") suggestions.push("Send incentive discount");
       if (tier === "New" && !onboardedSet.has(p.id)) suggestions.push("Send onboarding nudge");
       if (cartUsers.has(p.id) && !orderedUsers.has(p.id)) suggestions.push("Email cart reminder");
-      if (browsedSet.has(p.id) && !bookedUsers.has(p.id)) suggestions.push("Send first-session promo");
+      if (browsedSet.has(p.id) && !bookedUsers.has(p.id))
+        suggestions.push("Send first-session promo");
 
       return {
         id: p.id,
@@ -154,7 +167,9 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
 
     const signups = profiles.length;
     const onboarded = profiles.filter((p: any) => onboardedSet.has(p.id) || p.onboarded).length;
-    const firstSession = profiles.filter((p: any) => (playedSessions.get(p.id)?.size ?? 0) >= 1).length;
+    const firstSession = profiles.filter(
+      (p: any) => (playedSessions.get(p.id)?.size ?? 0) >= 1,
+    ).length;
     const repeat = profiles.filter((p: any) => (playedSessions.get(p.id)?.size ?? 0) >= 2).length;
 
     const brief = (list: any[]) =>
@@ -163,10 +178,14 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
         name: p.display_name || p.username || p.id.slice(0, 8),
       }));
 
-    const browsedNeverBooked = profiles.filter((p: any) => browsedSet.has(p.id) && !bookedUsers.has(p.id));
+    const browsedNeverBooked = profiles.filter(
+      (p: any) => browsedSet.has(p.id) && !bookedUsers.has(p.id),
+    );
     const noShowUsers = profiles.filter((p: any) => (noShowCount.get(p.id) ?? 0) > 0);
     const oneSessionOnly = profiles.filter((p: any) => (playedSessions.get(p.id)?.size ?? 0) === 1);
-    const paymentAbandoned = profiles.filter((p: any) => cartUsers.has(p.id) && !orderedUsers.has(p.id));
+    const paymentAbandoned = profiles.filter(
+      (p: any) => cartUsers.has(p.id) && !orderedUsers.has(p.id),
+    );
 
     const distribution = Array.from({ length: 10 }, (_, i) => ({
       bucket: `${i * 10}-${i * 10 + 9}`,
@@ -177,7 +196,10 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
       distribution[i].count++;
     }
 
-    const topVips = users.slice().sort((a, b) => b.score - a.score).slice(0, 15);
+    const topVips = users
+      .slice()
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 15);
     const atRisk = users
       .filter((u) => u.tier === "Churning" || (u.tier === "Dormant" && u.attended > 0))
       .sort((a, b) => a.score - b.score)

@@ -8,10 +8,7 @@
 
 export type StatKey = "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM";
 
-export const STAT_META: Record<
-  StatKey,
-  { label: string; meaning: string; raise: string }
-> = {
+export const STAT_META: Record<StatKey, { label: string; meaning: string; raise: string }> = {
   ATT: {
     label: "Attack",
     meaning: "Your offensive presence — scoring moments, MVPs and standout plays.",
@@ -57,7 +54,13 @@ export type RatedStat = {
 };
 
 export function enrichStats(
-  stats: Array<{ key: StatKey | string; value: number; label?: string; tip?: string; how?: string }>,
+  stats: Array<{
+    key: StatKey | string;
+    value: number;
+    label?: string;
+    tip?: string;
+    how?: string;
+  }>,
 ): RatedStat[] {
   return stats.map((s) => {
     const meta = STAT_META[s.key as StatKey] ?? {
@@ -81,7 +84,8 @@ export function enrichStats(
 export function computeOVR(stats: Array<{ key: StatKey | string; value: number }>): number {
   if (!stats.length) return 0;
   const W: Record<string, number> = { ATT: 1.1, PAC: 1.0, STA: 1.0, ENG: 0.9, DIS: 1.0, IMM: 1.0 };
-  let num = 0, den = 0;
+  let num = 0,
+    den = 0;
   for (const s of stats) {
     const w = W[s.key] ?? 1;
     num += s.value * w;

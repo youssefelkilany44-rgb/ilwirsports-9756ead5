@@ -17,13 +17,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import {
-  Loader2,
-  Check as CheckIcon,
-  AlertTriangle,
-  Download,
-  Eye,
-} from "lucide-react";
+import { Loader2, Check as CheckIcon, AlertTriangle, Download, Eye } from "lucide-react";
 import { renderSharePoster, type SessionLite } from "@/lib/share-poster";
 import { generateInviteImage, type InviteImageInput } from "@/lib/invite-image";
 
@@ -31,18 +25,19 @@ import { requireStaffClient } from "@/lib/require-staff-client";
 
 export const Route = createFileRoute("/poster-diff")({
   beforeLoad: () => requireStaffClient(),
-  head: () => ({ meta: [{ title: "Poster Parity QA — ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [{ title: "Poster Parity QA — ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
+  }),
   component: PosterDiffPage,
 });
 
-
 type MoodCase = { key: string; label: string; sport: string };
 const CASES: MoodCase[] = [
-  { key: "stadium",  label: "Stadium (Football)",  sport: "Football"   },
-  { key: "arena",    label: "Arena (Basketball)",  sport: "Basketball" },
-  { key: "speed",    label: "Speed (Badminton)",   sport: "Badminton"  },
-  { key: "indoor",   label: "Indoor (Futsal)",     sport: "Futsal"     },
-  { key: "generic",  label: "Generic (Tennis)",    sport: "Tennis"     },
+  { key: "stadium", label: "Stadium (Football)", sport: "Football" },
+  { key: "arena", label: "Arena (Basketball)", sport: "Basketball" },
+  { key: "speed", label: "Speed (Badminton)", sport: "Badminton" },
+  { key: "indoor", label: "Indoor (Futsal)", sport: "Futsal" },
+  { key: "generic", label: "Generic (Tennis)", sport: "Tennis" },
 ];
 
 /* Stable timestamp so determinism check (re-render) produces identical bytes
@@ -109,11 +104,7 @@ async function blobToImage(blob: Blob): Promise<HTMLImageElement> {
   }
 }
 
-async function blobToImageData(
-  blob: Blob,
-  w: number,
-  h: number,
-): Promise<ImageData> {
+async function blobToImageData(blob: Blob, w: number, h: number): Promise<ImageData> {
   const img = await blobToImage(blob);
   const c = document.createElement("canvas");
   c.width = w;
@@ -126,9 +117,7 @@ async function blobToImageData(
 function imageDataToGrayHash(d: ImageData): number[] {
   const out: number[] = [];
   for (let i = 0; i < d.data.length; i += 4) {
-    out.push(
-      Math.round(0.3 * d.data[i] + 0.59 * d.data[i + 1] + 0.11 * d.data[i + 2]),
-    );
+    out.push(Math.round(0.3 * d.data[i] + 0.59 * d.data[i + 1] + 0.11 * d.data[i + 2]));
   }
   return out;
 }
@@ -167,12 +156,7 @@ function qrSafeZoneScore(d: ImageData): number {
 }
 
 /* ────────── RGB pixel diff PNG ────────── */
-async function buildDiffPng(
-  shareBlob: Blob,
-  inviteBlob: Blob,
-  W = 540,
-  H = 675,
-): Promise<string> {
+async function buildDiffPng(shareBlob: Blob, inviteBlob: Blob, W = 540, H = 675): Promise<string> {
   const [a, b] = await Promise.all([
     blobToImageData(shareBlob, W, H),
     blobToImageData(inviteBlob, W, H),
@@ -224,7 +208,8 @@ async function runPair(c: MoodCase): Promise<Pair> {
     return { mood: c.key, label: c.label, checks };
   }
 
-  const W = 540, H = 675; // 1080×1350 ÷ 2 for fast sampling
+  const W = 540,
+    H = 675; // 1080×1350 ÷ 2 for fast sampling
   const [aData, bData] = await Promise.all([
     blobToImageData(shareBlob, W, H),
     blobToImageData(inviteBlob, W, H),
@@ -254,8 +239,7 @@ async function runPair(c: MoodCase): Promise<Pair> {
 
   // Byte-size parity
   const sizeRatio =
-    Math.abs(shareBlob.size - inviteBlob.size) /
-    Math.max(shareBlob.size, inviteBlob.size);
+    Math.abs(shareBlob.size - inviteBlob.size) / Math.max(shareBlob.size, inviteBlob.size);
   checks.push({
     label: "Byte-size parity (±25%)",
     ok: sizeRatio < 0.25,
@@ -287,10 +271,7 @@ async function runPair(c: MoodCase): Promise<Pair> {
   try {
     const shareBlob2 = await renderSharePoster(session, url, 5);
     const data2 = await blobToImageData(shareBlob2, W, H);
-    const detDiff = meanAbsDiff(
-      imageDataToGrayHash(aData),
-      imageDataToGrayHash(data2),
-    );
+    const detDiff = meanAbsDiff(imageDataToGrayHash(aData), imageDataToGrayHash(data2));
     checks.push({
       label: "Determinism: re-render byte-stable",
       ok: detDiff < 0.5,
@@ -333,14 +314,13 @@ function PosterDiffPage() {
       }
       setRunning(false);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const totalChecks = pairs.reduce((n, p) => n + p.checks.length, 0);
-  const failed = pairs.reduce(
-    (n, p) => n + p.checks.filter((c) => !c.ok).length,
-    0,
-  );
+  const failed = pairs.reduce((n, p) => n + p.checks.filter((c) => !c.ok).length, 0);
   const failMoods = pairs
     .filter((p) => p.checks.some((c) => !c.ok))
     .map((p) => p.mood)
@@ -350,9 +330,15 @@ function PosterDiffPage() {
   return (
     <div className="min-h-screen bg-background p-6 text-foreground">
       {/* Machine-readable signals for CI / Playwright */}
-      <div className="sr-only" data-testid="poster-diff-status">{status}</div>
-      <div className="sr-only" data-testid="poster-diff-failed-count">{String(failed)}</div>
-      <div className="sr-only" data-testid="poster-diff-fail-moods">{failMoods}</div>
+      <div className="sr-only" data-testid="poster-diff-status">
+        {status}
+      </div>
+      <div className="sr-only" data-testid="poster-diff-failed-count">
+        {String(failed)}
+      </div>
+      <div className="sr-only" data-testid="poster-diff-fail-moods">
+        {failMoods}
+      </div>
 
       <header className="mb-6 flex items-center gap-3">
         <h1 className="text-2xl font-black tracking-tight">Poster Parity QA</h1>
@@ -370,11 +356,11 @@ function PosterDiffPage() {
       </header>
 
       <p className="mb-6 max-w-2xl text-sm text-mist">
-        Renders the Share Preview poster and the Invite Vault WhatsApp poster
-        for every mood and asserts they come from the same canonical renderer
-        (<code className="rounded bg-card px-1 py-0.5">@/lib/share-poster</code>).
-        Any failure means the Invite Vault has visually drifted from the
-        Share Preview hierarchy, spacing, branding, or QR safe-zone.
+        Renders the Share Preview poster and the Invite Vault WhatsApp poster for every mood and
+        asserts they come from the same canonical renderer (
+        <code className="rounded bg-card px-1 py-0.5">@/lib/share-poster</code>). Any failure means
+        the Invite Vault has visually drifted from the Share Preview hierarchy, spacing, branding,
+        or QR safe-zone.
       </p>
 
       <div className="grid gap-6">
@@ -400,9 +386,7 @@ function PairCard({ pair: p }: { pair: Pair }) {
       data-failed={failed ? "1" : "0"}
     >
       <header className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-bold uppercase tracking-widest text-emerald-glow">
-          {p.label}
-        </h2>
+        <h2 className="text-sm font-bold uppercase tracking-widest text-emerald-glow">{p.label}</h2>
         <div className="flex items-center gap-2">
           {p.share && p.invite && (
             <button
@@ -455,7 +439,11 @@ function PairCard({ pair: p }: { pair: Pair }) {
       {showOverlay && p.share && p.invite && (
         <div className="mt-4 grid gap-3 rounded-xl border border-border bg-background/40 p-3 md:grid-cols-[1fr_240px]">
           <div className="relative mx-auto aspect-[4/5] w-full max-w-md overflow-hidden rounded-lg border border-border bg-black">
-            <img src={p.invite} alt="Invite" className="absolute inset-0 h-full w-full object-contain" />
+            <img
+              src={p.invite}
+              alt="Invite"
+              className="absolute inset-0 h-full w-full object-contain"
+            />
             <img
               src={p.share}
               alt="Share over Invite"
@@ -467,7 +455,10 @@ function PairCard({ pair: p }: { pair: Pair }) {
             <p className="font-bold uppercase tracking-widest text-emerald-glow">
               Overlay (difference blend)
             </p>
-            <p>Drag the slider to fade the Share poster over the Invite poster. Identical pixels render black; any mismatch glows.</p>
+            <p>
+              Drag the slider to fade the Share poster over the Invite poster. Identical pixels
+              render black; any mismatch glows.
+            </p>
             <label className="mt-2 block">
               Overlay opacity: {(overlay * 100).toFixed(0)}%
               <input
@@ -497,9 +488,7 @@ function PairCard({ pair: p }: { pair: Pair }) {
 function Frame({ title, src }: { title: string; src?: string }) {
   return (
     <div>
-      <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-        {title}
-      </p>
+      <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{title}</p>
       <div className="aspect-[4/5] w-full overflow-hidden rounded-lg border border-border bg-black">
         {src ? (
           <img src={src} alt={title} className="h-full w-full object-contain" />

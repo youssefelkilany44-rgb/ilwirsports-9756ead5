@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { inferTableFromUrl, isDatabaseAccessFailure, parseBackendFailure } from "@/lib/backend-diagnostics";
+import {
+  inferTableFromUrl,
+  isDatabaseAccessFailure,
+  parseBackendFailure,
+} from "@/lib/backend-diagnostics";
 
 describe("backend request diagnostics", () => {
   it("extracts REST table names from Data API endpoints", () => {

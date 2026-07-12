@@ -1,4 +1,10 @@
-import { createFileRoute, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Outlet,
+  redirect,
+  useNavigate,
+  useRouterState,
+} from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageTransition } from "@/components/ui/page-transition";
@@ -34,7 +40,6 @@ export const Route = createFileRoute("/_tabs")({
   component: TabsLayout,
 });
 
-
 function TabsLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
@@ -69,7 +74,9 @@ function TabsLayout() {
     handle(authBoot.getState());
     const unsubBoot = authBoot.subscribe(handle);
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") goLogin();
     });
 
@@ -78,8 +85,6 @@ function TabsLayout() {
       subscription.unsubscribe();
     };
   }, [navigate]);
-
-
 
   // Onboarding check — runs once per authenticated user, not on every nav.
   // IMPORTANT: only redirect when we can affirmatively read `onboarded === false`.
@@ -95,11 +100,7 @@ function TabsLayout() {
       const started = performance.now();
       const result = await withTimeout(
         Promise.resolve(
-          supabase
-            .from("profiles")
-            .select("onboarded")
-            .eq("id", userId)
-            .maybeSingle(),
+          supabase.from("profiles").select("onboarded").eq("id", userId).maybeSingle(),
         ).then((r) => r),
         2500,
         "profile onboarding check",
@@ -164,7 +165,6 @@ function TabsLayout() {
   useEffect(() => {
     void bootFcmAfterAuth();
   }, []);
-
 
   // NOTE: no AnimatePresence + no mode="wait". The previous setup blocked the
   // incoming tab on the outgoing tab's exit animation, which is the single

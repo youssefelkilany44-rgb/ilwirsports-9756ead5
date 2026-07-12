@@ -8,10 +8,7 @@ import { resolve } from "node:path";
  * audit panel from admins.
  */
 describe("admin nav: SEO Findings menu item", () => {
-  const adminLayout = readFileSync(
-    resolve(process.cwd(), "src/routes/admin.tsx"),
-    "utf8",
-  );
+  const adminLayout = readFileSync(resolve(process.cwd(), "src/routes/admin.tsx"), "utf8");
 
   it("Overview section contains a /admin/seo-findings link", () => {
     expect(adminLayout).toMatch(
@@ -20,10 +17,7 @@ describe("admin nav: SEO Findings menu item", () => {
   });
 
   it("/admin/seo-findings route file exists and registers the route", () => {
-    const route = readFileSync(
-      resolve(process.cwd(), "src/routes/admin.seo-findings.tsx"),
-      "utf8",
-    );
+    const route = readFileSync(resolve(process.cwd(), "src/routes/admin.seo-findings.tsx"), "utf8");
     expect(route).toContain('createFileRoute("/admin/seo-findings")');
   });
 });

@@ -9,10 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Trophy, ArrowUp, ArrowDown, Minus } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import {
-  getMyLeaderboardRanks,
-  type MyRank,
-} from "@/lib/leaderboards.functions";
+import { getMyLeaderboardRanks, type MyRank } from "@/lib/leaderboards.functions";
 
 const BOARD_LABEL: Record<string, string> = {
   xp: "XP",
@@ -28,12 +25,14 @@ function pickBest(ranks: MyRank[] | undefined): MyRank | null {
   if (!ranks?.length) return null;
   // Lowest rank number wins; tie-break by board priority.
   const priority = ["xp", "mvp", "sessions_hosted", "attendance", "streak"];
-  return [...ranks]
-    .filter((r) => BOARD_LABEL[r.board_type])
-    .sort((a, b) => {
-      if (a.rank !== b.rank) return a.rank - b.rank;
-      return priority.indexOf(a.board_type) - priority.indexOf(b.board_type);
-    })[0] ?? null;
+  return (
+    [...ranks]
+      .filter((r) => BOARD_LABEL[r.board_type])
+      .sort((a, b) => {
+        if (a.rank !== b.rank) return a.rank - b.rank;
+        return priority.indexOf(a.board_type) - priority.indexOf(b.board_type);
+      })[0] ?? null
+  );
 }
 
 function Move({ rank, prev }: { rank: number; prev: number | null }) {
@@ -96,9 +95,7 @@ export function HomeLeaderboardCard() {
               <p className="font-display text-base font-bold text-pearl line-clamp-1">
                 Climb the ranks
               </p>
-              <p className="text-[11px] text-mist">
-                Play your first session to enter the boards
-              </p>
+              <p className="text-[11px] text-mist">Play your first session to enter the boards</p>
             </>
           )}
         </div>

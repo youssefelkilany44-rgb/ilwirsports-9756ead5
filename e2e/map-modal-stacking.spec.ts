@@ -33,7 +33,11 @@ async function ensureMap(page: Page): Promise<Locator> {
   const map = page.locator(".leaflet-container").first();
   await expect(map, "Leaflet map must mount on this route").toBeVisible({ timeout: 15_000 });
   // Wait for tiles so subsequent boundingBox/elementFromPoint reads are stable.
-  await page.locator(".leaflet-tile-loaded").first().waitFor({ timeout: 10_000 }).catch(() => {});
+  await page
+    .locator(".leaflet-tile-loaded")
+    .first()
+    .waitFor({ timeout: 10_000 })
+    .catch(() => {});
   return map;
 }
 
@@ -47,7 +51,7 @@ async function exerciseEverySheet(page: Page) {
   const candidates = page.locator(
     [
       '[aria-haspopup="dialog"]:visible',
-      '[data-state]:visible[aria-expanded]',
+      "[data-state]:visible[aria-expanded]",
       'button:visible:has-text("Share")',
       'button:visible:has-text("Filter")',
       'button:visible:has-text("Dua")',
@@ -86,9 +90,7 @@ async function exerciseEverySheet(page: Page) {
 }
 
 async function closeDialog(page: Page, dialog: Locator) {
-  const close = dialog
-    .getByRole("button", { name: /close|cancel|not now|dismiss/i })
-    .first();
+  const close = dialog.getByRole("button", { name: /close|cancel|not now|dismiss/i }).first();
   if (await close.isVisible().catch(() => false)) {
     await close.click().catch(() => {});
   } else {
@@ -148,8 +150,8 @@ async function assertKeyboardCannotPanMap(page: Page) {
   // Tabbing must never land focus inside the map while the sheet is open.
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
-  const focusedInMap = await page.evaluate(() =>
-    !!document.activeElement?.closest(".leaflet-container"),
+  const focusedInMap = await page.evaluate(
+    () => !!document.activeElement?.closest(".leaflet-container"),
   );
   expect(focusedInMap, "tab focus must skip the inert map container").toBe(false);
   // Arrow keys must not pan: snapshot center before/after.

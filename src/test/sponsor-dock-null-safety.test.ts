@@ -10,14 +10,8 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const dock = readFileSync(
-  join(process.cwd(), "src/components/sponsors/SponsorDock.tsx"),
-  "utf8",
-);
-const fn = readFileSync(
-  join(process.cwd(), "src/lib/sponsors.functions.ts"),
-  "utf8",
-);
+const dock = readFileSync(join(process.cwd(), "src/components/sponsors/SponsorDock.tsx"), "utf8");
+const fn = readFileSync(join(process.cwd(), "src/lib/sponsors.functions.ts"), "utf8");
 
 describe("SponsorDock — never crashes on empty/undefined/error", () => {
   it("guards against undefined/empty sponsors at the dock root", () => {

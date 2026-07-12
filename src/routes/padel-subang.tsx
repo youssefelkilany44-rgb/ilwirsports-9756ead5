@@ -44,10 +44,22 @@ export const Route = createFileRoute("/padel-subang")({
           "Open padel sessions across Pickle Social, RAKET and Padel Nation. Join or host — skill-matched, no group-chat scramble.",
       }}
       highlights={[
-        { title: "Subang clubs on the map", body: "Pickle Social Club, RAKET, Padel Nation — browse by court and time slot." },
-        { title: "Four spots, fast", body: "Padel needs exactly four — ILWIR fills your court so you never cancel for a no-show." },
-        { title: "Skill-matched games", body: "Beginner, intermediate, advanced tags keep games competitive and fun." },
-        { title: "Split the court", body: "Hosts can split court rental across players automatically with QR payments." },
+        {
+          title: "Subang clubs on the map",
+          body: "Pickle Social Club, RAKET, Padel Nation — browse by court and time slot.",
+        },
+        {
+          title: "Four spots, fast",
+          body: "Padel needs exactly four — ILWIR fills your court so you never cancel for a no-show.",
+        },
+        {
+          title: "Skill-matched games",
+          body: "Beginner, intermediate, advanced tags keep games competitive and fun.",
+        },
+        {
+          title: "Split the court",
+          body: "Hosts can split court rental across players automatically with QR payments.",
+        },
       ]}
       cities={[
         "Subang Jaya",

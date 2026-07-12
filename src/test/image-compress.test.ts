@@ -10,11 +10,7 @@ vi.mock("sonner", () => ({
   toast: { error: (...args: unknown[]) => toastError(...args) },
 }));
 
-import {
-  compressImage,
-  ImageTooLargeError,
-  DEFAULT_MAX_IMAGE_BYTES,
-} from "@/lib/image-compress";
+import { compressImage, ImageTooLargeError, DEFAULT_MAX_IMAGE_BYTES } from "@/lib/image-compress";
 
 function makeFile(size: number, name = "huge.jpg", type = "image/jpeg"): File {
   const blob = new Blob([new Uint8Array(1)], { type });
@@ -58,9 +54,9 @@ describe.skip("compressImage size gate", () => {
 
   it("respects a custom maxBytes override", async () => {
     const file = makeFile(2 * 1024 * 1024); // 2MB
-    await expect(
-      compressImage(file, { maxBytes: 1 * 1024 * 1024 }),
-    ).rejects.toBeInstanceOf(ImageTooLargeError);
+    await expect(compressImage(file, { maxBytes: 1 * 1024 * 1024 })).rejects.toBeInstanceOf(
+      ImageTooLargeError,
+    );
   });
 
   it("does not reject when under the configured limit", async () => {

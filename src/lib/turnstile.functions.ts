@@ -36,10 +36,10 @@ export const verifyTurnstile = createServerFn({ method: "POST" })
     if (remoteip) body.set("remoteip", remoteip);
 
     try {
-      const res = await fetch(
-        "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-        { method: "POST", body },
-      );
+      const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        body,
+      });
       const json = (await res.json()) as {
         success: boolean;
         "error-codes"?: string[];

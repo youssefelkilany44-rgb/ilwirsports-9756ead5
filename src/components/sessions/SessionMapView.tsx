@@ -13,35 +13,33 @@ type Marker = {
   sportSlug?: string | null;
 };
 
-const VISIBILITY_TONE: Record<
-  string,
-  { fill: string; ring: string; glow: string; label: string }
-> = {
-  public: {
-    fill: "oklch(0.78 0.16 156)",
-    ring: "oklch(0.95 0.04 156)",
-    glow: "rgba(16,185,129,0.55)",
-    label: "Public",
-  },
-  club: {
-    fill: "oklch(0.72 0.13 200)",
-    ring: "oklch(0.95 0.04 200)",
-    glow: "rgba(56,189,248,0.55)",
-    label: "Club only",
-  },
-  private: {
-    fill: "oklch(0.70 0.18 18)",
-    ring: "oklch(0.95 0.04 18)",
-    glow: "rgba(251,113,133,0.55)",
-    label: "Invite only",
-  },
-  unlisted: {
-    fill: "oklch(0.72 0.18 295)",
-    ring: "oklch(0.95 0.04 295)",
-    glow: "rgba(192,132,252,0.55)",
-    label: "Unlisted",
-  },
-};
+const VISIBILITY_TONE: Record<string, { fill: string; ring: string; glow: string; label: string }> =
+  {
+    public: {
+      fill: "oklch(0.78 0.16 156)",
+      ring: "oklch(0.95 0.04 156)",
+      glow: "rgba(16,185,129,0.55)",
+      label: "Public",
+    },
+    club: {
+      fill: "oklch(0.72 0.13 200)",
+      ring: "oklch(0.95 0.04 200)",
+      glow: "rgba(56,189,248,0.55)",
+      label: "Club only",
+    },
+    private: {
+      fill: "oklch(0.70 0.18 18)",
+      ring: "oklch(0.95 0.04 18)",
+      glow: "rgba(251,113,133,0.55)",
+      label: "Invite only",
+    },
+    unlisted: {
+      fill: "oklch(0.72 0.18 295)",
+      ring: "oklch(0.95 0.04 295)",
+      glow: "rgba(192,132,252,0.55)",
+      label: "Unlisted",
+    },
+  };
 
 /** Inject the glowing-pin keyframes once per page. */
 function ensurePinStyles() {
@@ -169,8 +167,9 @@ export function SessionMapView({
 }
 
 function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
+  return s.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string,
   );
 }
 function escapeAttr(s: string): string {

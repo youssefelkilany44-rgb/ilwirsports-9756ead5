@@ -36,9 +36,7 @@ export function XpRevealHud() {
   const showSuppression = depth > 0 && blocked;
   const forced = isReducedMotionForced();
   const showQuickToggle =
-    mounted &&
-    (import.meta.env.DEV ||
-      /lovable\.(app|dev)$/.test(window.location.hostname));
+    mounted && (import.meta.env.DEV || /lovable\.(app|dev)$/.test(window.location.hostname));
   const rmActive = motionMode === "reduce" || (motionMode === "auto" && reduced);
   const toggleRm = () => setMotionMode(rmActive ? "full" : "reduce");
 
@@ -47,10 +45,10 @@ export function XpRevealHud() {
       className="pointer-events-none fixed z-[44] flex flex-col items-start gap-2"
       style={{
         left: "var(--floating-safe-right, 0.75rem)",
-        bottom: "var(--floating-safe-bottom, calc(72px + env(safe-area-inset-bottom, 0px) + 0.75rem))",
+        bottom:
+          "var(--floating-safe-bottom, calc(72px + env(safe-area-inset-bottom, 0px) + 0.75rem))",
       }}
     >
-
       <AnimatePresence>
         {showSuppression && (
           <motion.div
@@ -77,18 +75,23 @@ export function XpRevealHud() {
           onClick={toggleRm}
           aria-pressed={rmActive}
           aria-label={rmActive ? "Turn off reduced motion" : "Turn on reduced motion"}
-          title={rmActive ? "Reduced motion ON — tap to restore" : "Reduced motion OFF — tap to reduce"}
+          title={
+            rmActive ? "Reduced motion ON — tap to restore" : "Reduced motion OFF — tap to reduce"
+          }
           className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] shadow-md backdrop-blur-md transition ${
             rmActive
               ? "border-gold/40 bg-gold/15 text-gold"
               : "border-emerald-400/30 bg-onyx/85 text-emerald-100 hover:border-emerald-300/50"
           }`}
         >
-          {rmActive ? <ZapOff className="h-3 w-3" aria-hidden /> : <Zap className="h-3 w-3" aria-hidden />}
+          {rmActive ? (
+            <ZapOff className="h-3 w-3" aria-hidden />
+          ) : (
+            <Zap className="h-3 w-3" aria-hidden />
+          )}
           <span>RM {rmActive ? "on" : "off"}</span>
         </button>
       )}
-
 
       {debug && (
         <div className="pointer-events-auto flex flex-col items-end gap-1 rounded-2xl border border-pearl/15 bg-onyx/85 p-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-mist shadow-lg backdrop-blur-md">

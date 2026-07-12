@@ -28,7 +28,11 @@ export function useMarqueeFps(
     let frames = 0;
     const start = performance.now();
     const mark = `${label}:start`;
-    try { performance.mark(mark); } catch { /* ignore */ }
+    try {
+      performance.mark(mark);
+    } catch {
+      /* ignore */
+    }
 
     const tick = (now: number) => {
       frames++;
@@ -37,8 +41,10 @@ export function useMarqueeFps(
         const fps = (frames / elapsed) * 1000;
         try {
           performance.measure(label, { start, duration: elapsed, detail: { fps } });
-        } catch { /* ignore */ }
-        // eslint-disable-next-line no-console
+        } catch {
+          /* ignore */
+        }
+
         console.debug(`[marquee-fps] ${label}: ${fps.toFixed(1)} fps over ${elapsed.toFixed(0)}ms`);
         return;
       }

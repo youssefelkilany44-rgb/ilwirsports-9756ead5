@@ -35,7 +35,9 @@ export const previewArticleJsonLd = createServerFn({ method: "POST" })
     const datePublished = data.published_at ?? new Date().toISOString();
 
     const article = buildArticleJsonLd({
-      url, title: data.title, description,
+      url,
+      title: data.title,
+      description,
       image: data.hero_url ?? undefined,
       datePublished,
       authorName: data.author_name ?? undefined,
@@ -61,13 +63,25 @@ export const previewArticleJsonLd = createServerFn({ method: "POST" })
     const required = [
       { key: "Article.headline", ok: !!(article as any).headline },
       { key: "Article.datePublished", ok: !!(article as any).datePublished },
-      { key: "Article.image[0]", ok: Array.isArray((article as any).image) && (article as any).image.length > 0 },
+      {
+        key: "Article.image[0]",
+        ok: Array.isArray((article as any).image) && (article as any).image.length > 0,
+      },
       { key: "Article.author.name", ok: !!(article as any).author?.name },
       { key: "Article.author.url", ok: typeof (article as any).author?.url === "string" },
-      { key: "Article.publisher (Organization)", ok: (article as any).publisher?.["@type"] === "Organization" },
+      {
+        key: "Article.publisher (Organization)",
+        ok: (article as any).publisher?.["@type"] === "Organization",
+      },
       { key: "Article.publisher.logo.url", ok: !!(article as any).publisher?.logo?.url },
-      { key: "BreadcrumbList sequential positions", ok: (breadcrumb as any).itemListElement?.[0]?.position === 1 },
-      { key: "FAQPage (if FAQ entries present)", ok: faqList.length === 0 || (faqPage as any)?.mainEntity?.length === faqList.length },
+      {
+        key: "BreadcrumbList sequential positions",
+        ok: (breadcrumb as any).itemListElement?.[0]?.position === 1,
+      },
+      {
+        key: "FAQPage (if FAQ entries present)",
+        ok: faqList.length === 0 || (faqPage as any)?.mainEntity?.length === faqList.length,
+      },
     ];
     const errors = required.filter((r) => !r.ok).map((r) => r.key);
 

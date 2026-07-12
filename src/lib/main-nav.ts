@@ -34,7 +34,8 @@ export const MAIN_NAV_ITEMS = [
 
 export function validateMainNavItems(items: readonly MainNavItem[] = MAIN_NAV_ITEMS) {
   const connectItems = items.filter(
-    (item) => item.to.toLowerCase().includes("connect") || item.label.toLowerCase().includes("connect"),
+    (item) =>
+      item.to.toLowerCase().includes("connect") || item.label.toLowerCase().includes("connect"),
   );
   return {
     count: items.length,

@@ -68,7 +68,8 @@ function reportNativeMisuseOnce(message: string) {
           source: "native-bridge-misuse",
           message,
           url: typeof window !== "undefined" ? window.location.href : undefined,
-          userAgent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : undefined,
+          userAgent:
+            typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : undefined,
           phase: "native-bridge",
         }),
         keepalive: true,
@@ -106,7 +107,6 @@ export async function triggerHaptic(style: "light" | "medium" | "heavy" = "light
     /* best-effort polish — never throw */
   }
 }
-
 
 /**
  * Translate a deep link URL (universal link, app link, or custom scheme)
@@ -156,10 +156,11 @@ async function setupSplash() {
 async function setupStatusBar() {
   const { StatusBar, Style } = await import("@capacitor/status-bar");
   const apply = (mode: ThemeMode) => {
-    const isLight = mode === "day"
-      || (mode === "system"
-        && typeof window !== "undefined"
-        && window.matchMedia?.("(prefers-color-scheme: light)").matches);
+    const isLight =
+      mode === "day" ||
+      (mode === "system" &&
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-color-scheme: light)").matches);
     StatusBar.setStyle({ style: isLight ? Style.Light : Style.Dark }).catch(() => {});
     StatusBar.setBackgroundColor?.({ color: isLight ? "#FFFFFF" : "#0A0A0A" }).catch(() => {});
   };

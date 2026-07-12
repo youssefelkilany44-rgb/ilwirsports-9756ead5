@@ -145,10 +145,7 @@ describe("useRealtimeNotifications › backoff & recovery", () => {
     // Now succeed
     act(() => subscribeCallbacks[subscribeCallbacks.length - 1]("SUBSCRIBED"));
     expect(toastFn.dismiss).toHaveBeenCalledWith("realtime-notifications-offline");
-    expect(toastFn.success).toHaveBeenCalledWith(
-      "Notifications restored",
-      expect.any(Object),
-    );
+    expect(toastFn.success).toHaveBeenCalledWith("Notifications restored", expect.any(Object));
   });
 
   it("does not show restored toast after a transient retry before real offline", async () => {
@@ -164,10 +161,7 @@ describe("useRealtimeNotifications › backoff & recovery", () => {
 
     act(() => subscribeCallbacks[1]("SUBSCRIBED"));
     expect(toastFn.error).not.toHaveBeenCalled();
-    expect(toastFn.success).not.toHaveBeenCalledWith(
-      "Notifications restored",
-      expect.any(Object),
-    );
+    expect(toastFn.success).not.toHaveBeenCalledWith("Notifications restored", expect.any(Object));
   });
 
   it("Reconnect action is no-op while a reconnect is already in progress", async () => {

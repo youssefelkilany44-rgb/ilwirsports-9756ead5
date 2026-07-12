@@ -28,11 +28,7 @@ describe("engagement-score: computeRawScore", () => {
   it("dedupes same-day activity by ISO date prefix", () => {
     expect(
       computeRawScore({
-        activeDays: [
-          "2026-06-01T09:00:00Z",
-          "2026-06-01T22:30:00Z",
-          "2026-06-02T01:00:00Z",
-        ],
+        activeDays: ["2026-06-01T09:00:00Z", "2026-06-01T22:30:00Z", "2026-06-02T01:00:00Z"],
       }),
     ).toBe(2);
   });

@@ -69,22 +69,14 @@ export function InviteJoinTimeline({
               </button>
             </div>
           ) : !data || data.length === 0 ? (
-            <p className="py-2 text-center text-[10px] text-mist">
-              No join records yet.
-            </p>
+            <p className="py-2 text-center text-[10px] text-mist">No join records yet.</p>
           ) : (
             <ol className="space-y-1.5">
               {data.map((j: any, i: number) => {
-                const name =
-                  j.profile?.display_name ||
-                  j.profile?.username ||
-                  "A player";
+                const name = j.profile?.display_name || j.profile?.username || "A player";
                 const ctxTitle = j.session?.title ?? sessionTitle ?? null;
                 return (
-                  <li
-                    key={j.id}
-                    className="flex items-start gap-2 text-[11px] text-pearl/90"
-                  >
+                  <li key={j.id} className="flex items-start gap-2 text-[11px] text-pearl/90">
                     <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-glow" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate">
@@ -96,9 +88,7 @@ export function InviteJoinTimeline({
                         {ctxTitle && (
                           <>
                             <span>·</span>
-                            <span className="truncate text-pearl/70">
-                              {ctxTitle}
-                            </span>
+                            <span className="truncate text-pearl/70">{ctxTitle}</span>
                           </>
                         )}
                         {mood && (

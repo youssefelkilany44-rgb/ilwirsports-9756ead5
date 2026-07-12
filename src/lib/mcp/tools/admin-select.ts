@@ -14,7 +14,11 @@ export default defineTool({
   description:
     "Admin-only. Select rows from ANY public table using service-role access (RLS bypassed). Supports column projection, filters, order, limit (max 1000).",
   inputSchema: {
-    table: z.string().min(1).max(128).regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, "invalid table name"),
+    table: z
+      .string()
+      .min(1)
+      .max(128)
+      .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, "invalid table name"),
     columns: z.string().default("*"),
     filters: z
       .array(
@@ -44,7 +48,10 @@ export default defineTool({
       q = q.limit(input.limit);
       const { data, error } = await q;
       if (error) return errorResult(error.message, "query_failed");
-      return jsonResult({ rows: data ?? [], count: data?.length ?? 0, trace_id: input.trace_id ?? null }, "result");
+      return jsonResult(
+        { rows: data ?? [], count: data?.length ?? 0, trace_id: input.trace_id ?? null },
+        "result",
+      );
     } catch (e: any) {
       return errorResult(e?.message ?? String(e), "unexpected");
     }

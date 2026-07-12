@@ -59,7 +59,8 @@ function SeoHubQaPage() {
   if (!report)
     return (
       <div className="p-6 text-muted-foreground">
-        No QA report found yet. Run <code>bunx vitest run src/test/sport-hub-qa.test.ts</code> to generate one.
+        No QA report found yet. Run <code>bunx vitest run src/test/sport-hub-qa.test.ts</code> to
+        generate one.
       </div>
     );
 
@@ -79,7 +80,11 @@ function SeoHubQaPage() {
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
         <Stat label="Hubs" value={report.totals.hubs} />
         <Stat label="Passing" value={report.totals.passing} tone="good" />
-        <Stat label="Failing" value={report.totals.failing} tone={report.totals.failing ? "bad" : "good"} />
+        <Stat
+          label="Failing"
+          value={report.totals.failing}
+          tone={report.totals.failing ? "bad" : "good"}
+        />
         <Stat label="Avg words" value={report.totals.avgWordCount} />
         <Stat label="Avg FAQs" value={report.totals.avgFaqs} />
         <Stat label="Avg links" value={report.totals.avgLinks} />
@@ -101,16 +106,23 @@ function SeoHubQaPage() {
                 </tr>
               </thead>
               <tbody>
-                {history.slice().reverse().map((h, i) => (
-                  <tr key={i} className="border-t border-border/60">
-                    <td className="px-3 py-2">{new Date(h.generatedAt).toLocaleString()}</td>
-                    <td className="px-3 py-2 text-emerald-400">{h.totals.passing}</td>
-                    <td className={`px-3 py-2 ${h.totals.failing ? "text-red-400" : "text-muted-foreground"}`}>{h.totals.failing}</td>
-                    <td className="px-3 py-2">{h.totals.avgWordCount}</td>
-                    <td className="px-3 py-2">{h.totals.avgFaqs}</td>
-                    <td className="px-3 py-2">{h.totals.avgLinks}</td>
-                  </tr>
-                ))}
+                {history
+                  .slice()
+                  .reverse()
+                  .map((h, i) => (
+                    <tr key={i} className="border-t border-border/60">
+                      <td className="px-3 py-2">{new Date(h.generatedAt).toLocaleString()}</td>
+                      <td className="px-3 py-2 text-emerald-400">{h.totals.passing}</td>
+                      <td
+                        className={`px-3 py-2 ${h.totals.failing ? "text-red-400" : "text-muted-foreground"}`}
+                      >
+                        {h.totals.failing}
+                      </td>
+                      <td className="px-3 py-2">{h.totals.avgWordCount}</td>
+                      <td className="px-3 py-2">{h.totals.avgFaqs}</td>
+                      <td className="px-3 py-2">{h.totals.avgLinks}</td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>
@@ -126,13 +138,18 @@ function SeoHubQaPage() {
         ) : (
           <ul className="mt-4 space-y-2">
             {failing.map((r) => (
-              <li key={r.url} className="rounded-lg border border-red-900/40 bg-red-950/20 p-3 text-sm">
+              <li
+                key={r.url}
+                className="rounded-lg border border-red-900/40 bg-red-950/20 p-3 text-sm"
+              >
                 <div className="font-mono text-red-300">{r.url}</div>
                 <div className="mt-1 text-xs text-muted-foreground">
                   {r.wordCount} words · {r.faqs} FAQs · {r.links} links
                 </div>
                 <ul className="mt-2 list-disc pl-5 text-xs text-red-300">
-                  {r.errors.map((e, i) => <li key={i}>{e}</li>)}
+                  {r.errors.map((e, i) => (
+                    <li key={i}>{e}</li>
+                  ))}
                 </ul>
               </li>
             ))}
@@ -159,12 +176,31 @@ function SeoHubQaPage() {
               {report.rows.map((r) => {
                 const bad = r.errors.length > 0;
                 return (
-                  <tr key={r.url} className={`border-t border-border/60 ${bad ? "bg-red-950/10" : ""}`}>
+                  <tr
+                    key={r.url}
+                    className={`border-t border-border/60 ${bad ? "bg-red-950/10" : ""}`}
+                  >
                     <td className="px-3 py-2 text-xs text-muted-foreground">{r.scope}</td>
-                    <td className="px-3 py-2 font-mono text-xs"><a className="hover:underline" href={r.url} target="_blank" rel="noreferrer">{r.url.replace("https://ilwirsports.app", "")}</a></td>
-                    <td className={`px-3 py-2 ${r.wordCount < report.thresholds.wordCount ? "text-red-400" : ""}`}>{r.wordCount}</td>
-                    <td className={`px-3 py-2 ${r.faqs < report.thresholds.faqs ? "text-red-400" : ""}`}>{r.faqs}</td>
-                    <td className={`px-3 py-2 ${r.links < report.thresholds.links ? "text-red-400" : ""}`}>{r.links}</td>
+                    <td className="px-3 py-2 font-mono text-xs">
+                      <a className="hover:underline" href={r.url} target="_blank" rel="noreferrer">
+                        {r.url.replace("https://ilwirsports.app", "")}
+                      </a>
+                    </td>
+                    <td
+                      className={`px-3 py-2 ${r.wordCount < report.thresholds.wordCount ? "text-red-400" : ""}`}
+                    >
+                      {r.wordCount}
+                    </td>
+                    <td
+                      className={`px-3 py-2 ${r.faqs < report.thresholds.faqs ? "text-red-400" : ""}`}
+                    >
+                      {r.faqs}
+                    </td>
+                    <td
+                      className={`px-3 py-2 ${r.links < report.thresholds.links ? "text-red-400" : ""}`}
+                    >
+                      {r.links}
+                    </td>
                     <td className="px-3 py-2">{r.faqJsonLdOk ? "✓" : "✗"}</td>
                     <td className="px-3 py-2">{r.breadcrumbJsonLdOk ? "✓" : "✗"}</td>
                   </tr>
@@ -179,7 +215,8 @@ function SeoHubQaPage() {
 }
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: "good" | "bad" }) {
-  const color = tone === "good" ? "text-emerald-400" : tone === "bad" ? "text-red-400" : "text-foreground";
+  const color =
+    tone === "good" ? "text-emerald-400" : tone === "bad" ? "text-red-400" : "text-foreground";
   return (
     <div className="rounded-xl border border-border bg-card/40 p-4">
       <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>

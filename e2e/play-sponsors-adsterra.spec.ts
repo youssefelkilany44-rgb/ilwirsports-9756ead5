@@ -49,10 +49,20 @@ async function stub(
 const sA: Sponsor = {
   id: "11111111-1111-1111-1111-111111111111",
   name: "Sponsor A",
-  tagline: null, description: null, logo_url: null, website: null,
-  tier: null, glow_color: null, play_page_order: 1,
+  tagline: null,
+  description: null,
+  logo_url: null,
+  website: null,
+  tier: null,
+  glow_color: null,
+  play_page_order: 1,
 };
-const sB: Sponsor = { ...sA, id: "22222222-2222-2222-2222-222222222222", name: "Sponsor B", play_page_order: 2 };
+const sB: Sponsor = {
+  ...sA,
+  id: "22222222-2222-2222-2222-222222222222",
+  name: "Sponsor B",
+  play_page_order: 2,
+};
 
 test.describe("/play sponsor + Adsterra wiring", () => {
   test("renders only sponsors flagged for /play, in play_page_order", async ({ browser }) => {

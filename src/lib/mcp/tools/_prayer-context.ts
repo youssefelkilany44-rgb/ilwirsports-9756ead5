@@ -41,7 +41,10 @@ export function compassLabel(bearing: number): string {
 
 const DEEN_FALLBACK = "Open the ILWIR Deen tab for exact prayer times and Qibla.";
 
-export async function prayerContextFor(lat: number | null | undefined, lng: number | null | undefined) {
+export async function prayerContextFor(
+  lat: number | null | undefined,
+  lng: number | null | undefined,
+) {
   if (!isValidCoord(lat, lng)) {
     return {
       qibla: null,

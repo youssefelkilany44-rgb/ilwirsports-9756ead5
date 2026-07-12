@@ -44,10 +44,22 @@ export const Route = createFileRoute("/futsal-kuala-lumpur")({
           "Open futsal sessions across Bangsar, Mont Kiara, Cheras, Setapak and KLCC. Join or host in two taps — prayer-aware, no ego.",
       }}
       highlights={[
-        { title: "KL courts on the map", body: "Powerleague, Pickle Social, KLFA, The Cage — browse by neighborhood and time." },
-        { title: "Pay-per-game pricing", body: "Most KL futsal slots run RM10–RM25. No deposits, no commitment." },
-        { title: "Host in two taps", body: "Set court, fee, capacity. ILWIR handles invites, check-ins and QR payments." },
-        { title: "Prayer-aware scheduling", body: "Sessions auto-avoid maghrib and jumu'ah windows." },
+        {
+          title: "KL courts on the map",
+          body: "Powerleague, Pickle Social, KLFA, The Cage — browse by neighborhood and time.",
+        },
+        {
+          title: "Pay-per-game pricing",
+          body: "Most KL futsal slots run RM10–RM25. No deposits, no commitment.",
+        },
+        {
+          title: "Host in two taps",
+          body: "Set court, fee, capacity. ILWIR handles invites, check-ins and QR payments.",
+        },
+        {
+          title: "Prayer-aware scheduling",
+          body: "Sessions auto-avoid maghrib and jumu'ah windows.",
+        },
       ]}
       cities={[
         "Bangsar",

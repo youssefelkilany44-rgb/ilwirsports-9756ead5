@@ -25,11 +25,23 @@ import {
 } from "@/lib/venue-model";
 
 const STATE_COPY: Record<VenueSelectionState, { label: string; tone: string }> = {
-  empty:                     { label: "No venue selected",     tone: "border-white/10 bg-white/[0.04] text-mist" },
-  draft_selection:           { label: "Draft selection",       tone: "border-amber-300/40 bg-amber-300/10 text-amber-100" },
-  saved_venue:               { label: "Saved venue",           tone: "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow" },
-  unsaved_venue_change:      { label: "Unsaved venue change",  tone: "border-amber-400/50 bg-amber-400/10 text-amber-100" },
-  location_not_confirmed:    { label: "Venue location not confirmed", tone: "border-rose-400/40 bg-rose-400/10 text-rose-100" },
+  empty: { label: "No venue selected", tone: "border-white/10 bg-white/[0.04] text-mist" },
+  draft_selection: {
+    label: "Draft selection",
+    tone: "border-amber-300/40 bg-amber-300/10 text-amber-100",
+  },
+  saved_venue: {
+    label: "Saved venue",
+    tone: "border-emerald-core/40 bg-emerald-core/10 text-emerald-glow",
+  },
+  unsaved_venue_change: {
+    label: "Unsaved venue change",
+    tone: "border-amber-400/50 bg-amber-400/10 text-amber-100",
+  },
+  location_not_confirmed: {
+    label: "Venue location not confirmed",
+    tone: "border-rose-400/40 bg-rose-400/10 text-rose-100",
+  },
 };
 
 export function VenueConfirmationCard({

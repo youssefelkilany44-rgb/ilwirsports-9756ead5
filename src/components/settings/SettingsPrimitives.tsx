@@ -12,13 +12,30 @@ interface RowProps {
 }
 
 /** Reusable settings row — used by every section sheet. */
-export function SettingsRow({ icon: Icon, label, hint, to, onClick, badge, destructive }: RowProps) {
+export function SettingsRow({
+  icon: Icon,
+  label,
+  hint,
+  to,
+  onClick,
+  badge,
+  destructive,
+}: RowProps) {
   const content = (
     <>
       <span className="flex min-w-0 items-center gap-3">
-        <Icon className={["h-4 w-4 shrink-0", destructive ? "text-rose-300" : "text-emerald-glow"].join(" ")} />
+        <Icon
+          className={["h-4 w-4 shrink-0", destructive ? "text-rose-300" : "text-emerald-glow"].join(
+            " ",
+          )}
+        />
         <span className="min-w-0">
-          <span className={["block truncate text-sm", destructive ? "text-rose-200" : "text-pearl"].join(" ")}>
+          <span
+            className={[
+              "block truncate text-sm",
+              destructive ? "text-rose-200" : "text-pearl",
+            ].join(" ")}
+          >
             {label}
           </span>
           {hint && <span className="block truncate text-[11px] text-mist">{hint}</span>}

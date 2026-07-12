@@ -20,23 +20,25 @@
 import * as React from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
-  MessageCircle, Mic, MicOff, Send, X, Volume2, VolumeX,
-  AlertTriangle, ExternalLink, Languages, Maximize2, Minimize2,
+  MessageCircle,
+  Mic,
+  MicOff,
+  Send,
+  X,
+  Volume2,
+  VolumeX,
+  AlertTriangle,
+  ExternalLink,
+  Languages,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n, LOCALES, LOCALE_META, type Locale } from "@/lib/i18n";
 import { LOCALE_TO_BCP47, recognizerLangFor, pickBestVoice } from "@/lib/ask-ilwir/voice-locale";
 
-
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
-const HIDDEN_PREFIXES = [
-  "/admin",
-  "/auth",
-  "/login",
-  "/signup",
-  "/onboarding",
-  "/checkout",
-];
+const HIDDEN_PREFIXES = ["/admin", "/auth", "/login", "/signup", "/onboarding", "/checkout"];
 // Additional dynamic-segment matchers (arena scoring, QR check-in, scan).
 const HIDDEN_MATCHERS: RegExp[] = [
   /^\/sessions\/[^/]+\/arena(\/|$)/,
@@ -70,7 +72,11 @@ function detectSpeechRecognition(): (new () => any) | null {
 }
 
 function detectSpeechSynthesis(): boolean {
-  return isBrowser() && "speechSynthesis" in window && typeof (window as any).SpeechSynthesisUtterance === "function";
+  return (
+    isBrowser() &&
+    "speechSynthesis" in window &&
+    typeof (window as any).SpeechSynthesisUtterance === "function"
+  );
 }
 
 function useReducedMotion(): boolean {
@@ -88,10 +94,16 @@ function useReducedMotion(): boolean {
 
 function safeUuid(): string {
   try {
-    if (isBrowser() && "crypto" in window && typeof (window as any).crypto?.randomUUID === "function") {
+    if (
+      isBrowser() &&
+      "crypto" in window &&
+      typeof (window as any).crypto?.randomUUID === "function"
+    ) {
       return (window as any).crypto.randomUUID();
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -115,17 +127,23 @@ export function logCompanion(event: string, details?: Record<string, unknown>): 
     details,
   };
   try {
-    // eslint-disable-next-line no-console
     console.debug(`[AskILWIR] ${event}`, detail);
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
   try {
     window.dispatchEvent(new CustomEvent("ilwir:companion-telemetry", { detail }));
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
 }
 
 /* -------------------------------- Error boundary ------------------------------ */
 
-interface BoundaryState { hasError: boolean; message?: string }
+interface BoundaryState {
+  hasError: boolean;
+  message?: string;
+}
 
 class AskPillBoundary extends React.Component<{ children: React.ReactNode }, BoundaryState> {
   state: BoundaryState = { hasError: false };
@@ -133,11 +151,18 @@ class AskPillBoundary extends React.Component<{ children: React.ReactNode }, Bou
     return { hasError: true, message: err instanceof Error ? err.message : String(err) };
   }
   componentDidCatch(err: unknown, info: unknown) {
-    logCompanion("boundary_caught", { error: String(err), info: String((info as any)?.componentStack ?? "") });
+    logCompanion("boundary_caught", {
+      error: String(err),
+      info: String((info as any)?.componentStack ?? ""),
+    });
   }
   private handleRefresh = () => {
     if (isBrowser()) {
-      try { window.location.reload(); } catch { /* noop */ }
+      try {
+        window.location.reload();
+      } catch {
+        /* noop */
+      }
     }
   };
   private handleDismiss = () => this.setState({ hasError: false });
@@ -151,7 +176,8 @@ class AskPillBoundary extends React.Component<{ children: React.ReactNode }, Bou
           className="fixed z-[45] max-w-[18rem] rounded-2xl border border-amber-500/40 bg-amber-500/95 p-3 text-[11px] font-medium text-white shadow-lg"
           style={{
             right: "var(--floating-safe-right, 1rem)",
-            bottom: "var(--floating-safe-bottom, calc(72px + env(safe-area-inset-bottom, 0px) + 0.75rem))",
+            bottom:
+              "var(--floating-safe-bottom, calc(72px + env(safe-area-inset-bottom, 0px) + 0.75rem))",
           }}
         >
           <div className="flex items-start gap-2">
@@ -205,9 +231,19 @@ const MODES: Array<{ id: Mode; label: string }> = [
 ];
 
 const PROMPTS_BY_MODE: Record<Mode, string[]> = {
-  session: ["Find a session near me", "Who's hosting tonight?", "What sessions do my friends join?", "Show trending venues"],
+  session: [
+    "Find a session near me",
+    "Who's hosting tonight?",
+    "What sessions do my friends join?",
+    "Show trending venues",
+  ],
   match: ["How do I check in?", "Where's the QR?", "What time is warm-up?", "Match day checklist"],
-  profile: ["What's my profile status?", "How do I edit my phone?", "Show my XP and level", "What's my reputation?"],
+  profile: [
+    "What's my profile status?",
+    "How do I edit my phone?",
+    "Show my XP and level",
+    "What's my reputation?",
+  ],
   deen: ["When is Maghrib?", "Nearest mosque to me", "Show Qibla", "Any prayer reminder?"],
   store: ["Show my orders", "Any active boosts?", "Trending gear", "Where's my receipt?"],
 };
@@ -227,29 +263,38 @@ type PersistedPrefs = {
 
 function readSession(key: string): boolean {
   if (!isBrowser()) return false;
-  try { return window.sessionStorage.getItem(key) === "1"; } catch { return false; }
+  try {
+    return window.sessionStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
 }
 function writeSession(key: string, val: boolean): void {
   if (!isBrowser()) return;
   try {
     if (val) window.sessionStorage.setItem(key, "1");
     else window.sessionStorage.removeItem(key);
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
 }
 function readPrefs(): PersistedPrefs {
   if (!isBrowser()) return {};
-  try { return JSON.parse(window.localStorage.getItem(PREFS_KEY) || "{}") as PersistedPrefs; }
-  catch { return {}; }
+  try {
+    return JSON.parse(window.localStorage.getItem(PREFS_KEY) || "{}") as PersistedPrefs;
+  } catch {
+    return {};
+  }
 }
 function writePrefs(patch: PersistedPrefs): void {
   if (!isBrowser()) return;
   try {
     const merged = { ...readPrefs(), ...patch };
     window.localStorage.setItem(PREFS_KEY, JSON.stringify(merged));
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
 }
-
-
 
 /* --------------------------------- Sheet handle --------------------------------- */
 
@@ -285,7 +330,10 @@ function SheetHandle({
     startYRef.current = null;
     if (start == null) return;
     const dy = (e.changedTouches[0]?.clientY ?? 0) - start;
-    if (dy > 60) { onDismiss(); return; }
+    if (dy > 60) {
+      onDismiss();
+      return;
+    }
     // treat as tap
     if (!movedRef.current) onToggle();
   };
@@ -303,10 +351,7 @@ function SheetHandle({
   );
 }
 
-
 /* --------------------------------- Inner impl --------------------------------- */
-
-
 
 function FloatingAskPillInner() {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -331,9 +376,14 @@ function FloatingAskPillInner() {
   const [showLangMenu, setShowLangMenu] = React.useState(false);
   const recRef = React.useRef<any>(null);
 
-
-  const RecognitionCtor = React.useMemo(() => (hydrated ? detectSpeechRecognition() : null), [hydrated]);
-  const synthesisAvailable = React.useMemo(() => (hydrated ? detectSpeechSynthesis() : false), [hydrated]);
+  const RecognitionCtor = React.useMemo(
+    () => (hydrated ? detectSpeechRecognition() : null),
+    [hydrated],
+  );
+  const synthesisAvailable = React.useMemo(
+    () => (hydrated ? detectSpeechSynthesis() : false),
+    [hydrated],
+  );
   const prefersReducedMotion = useReducedMotion();
   const { locale } = useI18n();
 
@@ -341,13 +391,16 @@ function FloatingAskPillInner() {
 
   const effectiveLocale: Locale = (chatLocale ?? locale) as Locale;
 
-  const setChatLocale = React.useCallback((next: Locale | null) => {
-    setChatLocaleState(next);
-    writePrefs({ chatLocale: next });
-    setVoiceURI(null); // force voice re-selection for the new language
-    writePrefs({ voiceURI: null });
-    logCompanion("chat_locale_changed", { chatLocale: next, appLocale: locale });
-  }, [locale]);
+  const setChatLocale = React.useCallback(
+    (next: Locale | null) => {
+      setChatLocaleState(next);
+      writePrefs({ chatLocale: next });
+      setVoiceURI(null); // force voice re-selection for the new language
+      writePrefs({ voiceURI: null });
+      logCompanion("chat_locale_changed", { chatLocale: next, appLocale: locale });
+    },
+    [locale],
+  );
 
   // Hydrate session + persisted prefs.
   React.useEffect(() => {
@@ -379,19 +432,30 @@ function FloatingAskPillInner() {
           const preferred = pickBestVoice(list, effectiveLocale) ?? list[0];
           setVoiceURI(preferred?.voiceURI ?? null);
         }
-      } catch (err) { logCompanion("voices_load_failed", { error: String(err) }); }
+      } catch (err) {
+        logCompanion("voices_load_failed", { error: String(err) });
+      }
     };
     load();
-    try { window.speechSynthesis.onvoiceschanged = load; } catch { /* noop */ }
+    try {
+      window.speechSynthesis.onvoiceschanged = load;
+    } catch {
+      /* noop */
+    }
     return () => {
-      try { window.speechSynthesis.onvoiceschanged = null as any; } catch { /* noop */ }
+      try {
+        window.speechSynthesis.onvoiceschanged = null as any;
+      } catch {
+        /* noop */
+      }
     };
   }, [hydrated, synthesisAvailable, voiceURI, effectiveLocale]);
 
   // When the app locale changes (and no manual chat override), forget the
   // current voice pick so it re-selects for the new language.
-  React.useEffect(() => { if (!chatLocale) setVoiceURI(null); }, [locale, chatLocale]);
-
+  React.useEffect(() => {
+    if (!chatLocale) setVoiceURI(null);
+  }, [locale, chatLocale]);
 
   // Re-mute voice when reduced-motion turns ON mid-session.
   React.useEffect(() => {
@@ -415,133 +479,182 @@ function FloatingAskPillInner() {
   React.useEffect(() => {
     if (!hydrated || !open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { setOpen(false); logCompanion("sheet_closed_via_esc"); }
+      if (e.key === "Escape") {
+        setOpen(false);
+        logCompanion("sheet_closed_via_esc");
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [hydrated, open]);
 
-
-  const speak = React.useCallback((text: string) => {
-    if (!speakOn || !synthesisAvailable) return;
-    try {
-      const u = new (window as any).SpeechSynthesisUtterance(text) as SpeechSynthesisUtterance;
-      u.rate = 0.97;
-      u.pitch = 1.0;
-      if (voiceURI) {
-        const v = voices.find((v) => v.voiceURI === voiceURI);
-        if (v) u.voice = v;
+  const speak = React.useCallback(
+    (text: string) => {
+      if (!speakOn || !synthesisAvailable) return;
+      try {
+        const u = new (window as any).SpeechSynthesisUtterance(text) as SpeechSynthesisUtterance;
+        u.rate = 0.97;
+        u.pitch = 1.0;
+        if (voiceURI) {
+          const v = voices.find((v) => v.voiceURI === voiceURI);
+          if (v) u.voice = v;
+        }
+        u.onstart = () => setSpeaking(true);
+        u.onend = () => setSpeaking(false);
+        u.onerror = () => setSpeaking(false);
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(u);
+      } catch (err) {
+        logCompanion("speak_failed", { error: String(err) });
+        setSpeaking(false);
       }
-      u.onstart = () => setSpeaking(true);
-      u.onend = () => setSpeaking(false);
-      u.onerror = () => setSpeaking(false);
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-    } catch (err) {
-      logCompanion("speak_failed", { error: String(err) });
-      setSpeaking(false);
-    }
-  }, [speakOn, synthesisAvailable, voiceURI, voices]);
+    },
+    [speakOn, synthesisAvailable, voiceURI, voices],
+  );
 
   /**
    * Intent router — maps free-text to a real Ask action or a distinct
    * short reply. Never returns the same canned paragraph for unrelated
    * inputs. Greetings, questions, and unknowns each get their own copy.
    */
-  const classify = React.useCallback((prompt: string): { kind: string; action?: string; input?: any; tourTarget?: string } => {
-    const p = prompt.toLowerCase().trim();
-    if (!p) return { kind: "empty" };
-    if (/^(hi|hello|hey|salam|assalam|as-salam|salaam)\b/.test(p)) return { kind: "greeting" };
-    if (/^(what|help|what can you do|who are you)\b/.test(p) || p === "?") return { kind: "help" };
-    if (/^(thanks|thank you|shukran|jazakallah)\b/.test(p)) return { kind: "thanks" };
-    if (/(find|show|any).*(session|match|game|play)/.test(p) || /session.*(near|today|tonight)/.test(p)) {
-      const cityMatch = p.match(/\bin\s+([a-z\s]{2,30})$/);
-      return { kind: "action", action: "find_sessions", input: { city: cityMatch?.[1]?.trim(), limit: 5 } };
-    }
-    if (/(my|show).*(profile|xp|level|tier|barakah)/.test(p) || p === "profile") {
-      return { kind: "action", action: "my_profile_summary", input: {} };
-    }
-    if (/(walk|guide|tour|how do i|show me)/.test(p)) {
-      const target =
-        /store|boost/.test(p) ? "update_profile"
-        : /prayer|mosque|qibla/.test(p) ? "find_mosque"
-        : /profile|phone/.test(p) ? "update_profile"
-        : /check.?in|qr|scan/.test(p) ? "check_in_qr"
-        : /create|host/.test(p) ? "create_session"
-        : "join_session";
-      return { kind: "tour", tourTarget: target };
-    }
-    if (/(mosque|qibla|prayer|maghrib|fajr|isha|zuhr|asr)/.test(p)) return { kind: "deen" };
-    if (/(order|receipt|store|boost)/.test(p)) return { kind: "store" };
-    if (/(check ?in|qr|scan)/.test(p)) return { kind: "checkin" };
-    return { kind: "unknown", input: p };
-  }, []);
-
-  const send = React.useCallback(async (text: string) => {
-    const clean = text.trim();
-    if (!clean || pending) return;
-    const userMsg: Msg = { id: safeUuid(), role: "user", text: clean };
-    setMessages((m) => [...m, userMsg]);
-    setInput("");
-    setErrorNote(null);
-    setPending(true);
-    let answer = "";
-    try {
-      const intent = classify(clean);
-      switch (intent.kind) {
-        case "greeting":
-          answer = "Wa alaykum as-salām 👋 — try 'find a session', 'show my profile', or 'how do I check in?'.";
-          break;
-        case "help":
-          answer = "I can find sessions, show your profile, walk you through joining or checking in, and open Deen tools. What would you like?";
-          break;
-        case "thanks":
-          answer = "Anytime — barakah on your game.";
-          break;
-        case "deen":
-          answer = "Open Deen for prayer times, Qibla, and the nearest mosque. Session pages also show the closest mosque when your location is on.";
-          break;
-        case "store":
-          answer = "Store → My orders shows receipts. Active XP boosts appear in your Profile banner.";
-          break;
-        case "checkin":
-          answer = "Open the session and tap Check in — point your camera at the QR to confirm.";
-          break;
-        case "action": {
-          const mod = await import("@/lib/ask-ilwir/actions.functions");
-          const res: any = await mod.runAskActionFn({ data: { action: intent.action!, input: intent.input ?? {} } });
-          if (!res?.ok) { answer = res?.message ?? "That didn't work — try again in a moment."; break; }
-          if (intent.action === "find_sessions") {
-            const sessions = (res.data?.sessions ?? []) as any[];
-            if (sessions.length === 0) answer = "No upcoming public sessions match that yet. Try a different city or check back soon.";
-            else answer = `Found ${sessions.length} session${sessions.length === 1 ? "" : "s"}:\n` + sessions.slice(0, 5).map((s) => `• ${s.title} — ${new Date(s.start_at).toLocaleString()} · ${s.city ?? s.venue_name ?? ""}`).join("\n");
-          } else if (intent.action === "my_profile_summary") {
-            const d = res.data ?? {};
-            answer = `${d.display_name ?? "Player"} · Level ${d.level ?? 1} · ${d.xp_total ?? 0} XP${d.tier ? ` · ${d.tier}` : ""}${d.city ? ` · ${d.city}` : ""}`;
-          } else {
-            answer = res.message ?? "Done.";
-          }
-          break;
-        }
-        case "tour": {
-          const mod = await import("@/lib/ask-ilwir/actions.functions");
-          const res: any = await mod.runAskActionFn({ data: { action: "start_walkthrough", input: { walkthrough_id: intent.tourTarget } } });
-          answer = res?.ok && res?.deep_link ? `Opening the walkthrough — tap here: ${res.deep_link}` : (res?.message ?? "Couldn't open that walkthrough.");
-          break;
-        }
-        default:
-          answer = "I didn't catch that — try 'find a session', 'show my profile', or 'how do I check in?'.";
+  const classify = React.useCallback(
+    (prompt: string): { kind: string; action?: string; input?: any; tourTarget?: string } => {
+      const p = prompt.toLowerCase().trim();
+      if (!p) return { kind: "empty" };
+      if (/^(hi|hello|hey|salam|assalam|as-salam|salaam)\b/.test(p)) return { kind: "greeting" };
+      if (/^(what|help|what can you do|who are you)\b/.test(p) || p === "?")
+        return { kind: "help" };
+      if (/^(thanks|thank you|shukran|jazakallah)\b/.test(p)) return { kind: "thanks" };
+      if (
+        /(find|show|any).*(session|match|game|play)/.test(p) ||
+        /session.*(near|today|tonight)/.test(p)
+      ) {
+        const cityMatch = p.match(/\bin\s+([a-z\s]{2,30})$/);
+        return {
+          kind: "action",
+          action: "find_sessions",
+          input: { city: cityMatch?.[1]?.trim(), limit: 5 },
+        };
       }
-    } catch (err) {
-      logCompanion("send_failed", { error: String(err) });
-      setErrorNote("Couldn't reach ILWIR right now — please retry.");
-      answer = "Something went wrong reaching ILWIR. Please try again.";
-    } finally {
-      setPending(false);
-    }
-    setMessages((m) => [...m, { id: safeUuid(), role: "assistant", text: answer }]);
-    speak(answer);
-  }, [classify, speak, pending]);
+      if (/(my|show).*(profile|xp|level|tier|barakah)/.test(p) || p === "profile") {
+        return { kind: "action", action: "my_profile_summary", input: {} };
+      }
+      if (/(walk|guide|tour|how do i|show me)/.test(p)) {
+        const target = /store|boost/.test(p)
+          ? "update_profile"
+          : /prayer|mosque|qibla/.test(p)
+            ? "find_mosque"
+            : /profile|phone/.test(p)
+              ? "update_profile"
+              : /check.?in|qr|scan/.test(p)
+                ? "check_in_qr"
+                : /create|host/.test(p)
+                  ? "create_session"
+                  : "join_session";
+        return { kind: "tour", tourTarget: target };
+      }
+      if (/(mosque|qibla|prayer|maghrib|fajr|isha|zuhr|asr)/.test(p)) return { kind: "deen" };
+      if (/(order|receipt|store|boost)/.test(p)) return { kind: "store" };
+      if (/(check ?in|qr|scan)/.test(p)) return { kind: "checkin" };
+      return { kind: "unknown", input: p };
+    },
+    [],
+  );
+
+  const send = React.useCallback(
+    async (text: string) => {
+      const clean = text.trim();
+      if (!clean || pending) return;
+      const userMsg: Msg = { id: safeUuid(), role: "user", text: clean };
+      setMessages((m) => [...m, userMsg]);
+      setInput("");
+      setErrorNote(null);
+      setPending(true);
+      let answer = "";
+      try {
+        const intent = classify(clean);
+        switch (intent.kind) {
+          case "greeting":
+            answer =
+              "Wa alaykum as-salām 👋 — try 'find a session', 'show my profile', or 'how do I check in?'.";
+            break;
+          case "help":
+            answer =
+              "I can find sessions, show your profile, walk you through joining or checking in, and open Deen tools. What would you like?";
+            break;
+          case "thanks":
+            answer = "Anytime — barakah on your game.";
+            break;
+          case "deen":
+            answer =
+              "Open Deen for prayer times, Qibla, and the nearest mosque. Session pages also show the closest mosque when your location is on.";
+            break;
+          case "store":
+            answer =
+              "Store → My orders shows receipts. Active XP boosts appear in your Profile banner.";
+            break;
+          case "checkin":
+            answer = "Open the session and tap Check in — point your camera at the QR to confirm.";
+            break;
+          case "action": {
+            const mod = await import("@/lib/ask-ilwir/actions.functions");
+            const res: any = await mod.runAskActionFn({
+              data: { action: intent.action!, input: intent.input ?? {} },
+            });
+            if (!res?.ok) {
+              answer = res?.message ?? "That didn't work — try again in a moment.";
+              break;
+            }
+            if (intent.action === "find_sessions") {
+              const sessions = (res.data?.sessions ?? []) as any[];
+              if (sessions.length === 0)
+                answer =
+                  "No upcoming public sessions match that yet. Try a different city or check back soon.";
+              else
+                answer =
+                  `Found ${sessions.length} session${sessions.length === 1 ? "" : "s"}:\n` +
+                  sessions
+                    .slice(0, 5)
+                    .map(
+                      (s) =>
+                        `• ${s.title} — ${new Date(s.start_at).toLocaleString()} · ${s.city ?? s.venue_name ?? ""}`,
+                    )
+                    .join("\n");
+            } else if (intent.action === "my_profile_summary") {
+              const d = res.data ?? {};
+              answer = `${d.display_name ?? "Player"} · Level ${d.level ?? 1} · ${d.xp_total ?? 0} XP${d.tier ? ` · ${d.tier}` : ""}${d.city ? ` · ${d.city}` : ""}`;
+            } else {
+              answer = res.message ?? "Done.";
+            }
+            break;
+          }
+          case "tour": {
+            const mod = await import("@/lib/ask-ilwir/actions.functions");
+            const res: any = await mod.runAskActionFn({
+              data: { action: "start_walkthrough", input: { walkthrough_id: intent.tourTarget } },
+            });
+            answer =
+              res?.ok && res?.deep_link
+                ? `Opening the walkthrough — tap here: ${res.deep_link}`
+                : (res?.message ?? "Couldn't open that walkthrough.");
+            break;
+          }
+          default:
+            answer =
+              "I didn't catch that — try 'find a session', 'show my profile', or 'how do I check in?'.";
+        }
+      } catch (err) {
+        logCompanion("send_failed", { error: String(err) });
+        setErrorNote("Couldn't reach ILWIR right now — please retry.");
+        answer = "Something went wrong reaching ILWIR. Please try again.";
+      } finally {
+        setPending(false);
+      }
+      setMessages((m) => [...m, { id: safeUuid(), role: "assistant", text: answer }]);
+      speak(answer);
+    },
+    [classify, speak, pending],
+  );
 
   const toggleMic = React.useCallback(async () => {
     setStatusNote(null);
@@ -551,7 +664,11 @@ function FloatingAskPillInner() {
       return;
     }
     if (listening && recRef.current) {
-      try { recRef.current.stop(); } catch { /* noop */ }
+      try {
+        recRef.current.stop();
+      } catch {
+        /* noop */
+      }
       setListening(false);
       return;
     }
@@ -565,7 +682,9 @@ function FloatingAskPillInner() {
           return;
         }
       }
-    } catch { /* continue */ }
+    } catch {
+      /* continue */
+    }
 
     let rec: any;
     try {
@@ -579,13 +698,17 @@ function FloatingAskPillInner() {
       rec.lang = recognizerLangFor(effectiveLocale, navigator?.language);
       rec.interimResults = false;
       rec.maxAlternatives = 1;
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
 
     rec.onresult = (e: any) => {
       try {
         const heard = e?.results?.[0]?.[0]?.transcript ?? "";
         if (heard) send(heard);
-      } catch (err) { logCompanion("onresult_failed", { error: String(err) }); }
+      } catch (err) {
+        logCompanion("onresult_failed", { error: String(err) });
+      }
     };
     rec.onend = () => setListening(false);
     rec.onerror = (e: any) => {
@@ -611,9 +734,17 @@ function FloatingAskPillInner() {
 
   React.useEffect(() => {
     return () => {
-      try { recRef.current?.stop?.(); } catch { /* noop */ }
+      try {
+        recRef.current?.stop?.();
+      } catch {
+        /* noop */
+      }
       if (isBrowser()) {
-        try { window.speechSynthesis?.cancel?.(); } catch { /* noop */ }
+        try {
+          window.speechSynthesis?.cancel?.();
+        } catch {
+          /* noop */
+        }
       }
     };
   }, []);
@@ -629,7 +760,6 @@ function FloatingAskPillInner() {
   const showVoicePicker = speakOn && usableVoices.length > 1;
   const noGoodVoice = synthesisAvailable && hydrated && voices.length === 0;
 
-
   return (
     <>
       {!open && (
@@ -643,7 +773,8 @@ function FloatingAskPillInner() {
           )}
           style={{
             right: "var(--floating-safe-right, 0.75rem)",
-            bottom: "var(--floating-safe-bottom, calc(72px + env(safe-area-inset-bottom, 0px) + 0.75rem))",
+            bottom:
+              "var(--floating-safe-bottom, calc(72px + env(safe-area-inset-bottom, 0px) + 0.75rem))",
           }}
         >
           <span className="grid h-5 w-5 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-amber-300/90 text-neutral-900">
@@ -685,11 +816,12 @@ function FloatingAskPillInner() {
               }}
             />
 
-
             {/* Header */}
             <div className="flex items-start justify-between gap-2 px-3 pt-3 sm:px-4 sm:pt-4">
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-300/90">Companion</p>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-300/90">
+                  Companion
+                </p>
                 <h2 className="font-display text-lg font-bold leading-tight">Ask ILWIR</h2>
                 <p className="mt-0.5 text-[11px] text-white/60 truncate">
                   {LOCALE_META[effectiveLocale].flag} {LOCALE_META[effectiveLocale].native}
@@ -697,9 +829,12 @@ function FloatingAskPillInner() {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-0.5">
-                {speakOn && speaking && (
-                  prefersReducedMotion ? (
-                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">Speaking</span>
+                {speakOn &&
+                  speaking &&
+                  (prefersReducedMotion ? (
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                      Speaking
+                    </span>
                   ) : (
                     <span aria-hidden className="flex h-5 items-end gap-[2px] px-1">
                       <span className="block h-2 w-[3px] rounded-full bg-emerald-400 animate-[pulse_0.9s_ease-in-out_infinite]" />
@@ -707,8 +842,7 @@ function FloatingAskPillInner() {
                       <span className="block h-4 w-[3px] rounded-full bg-amber-300 animate-[pulse_0.7s_ease-in-out_infinite]" />
                       <span className="block h-2 w-[3px] rounded-full bg-emerald-400 animate-[pulse_1.3s_ease-in-out_infinite]" />
                     </span>
-                  )
-                )}
+                  ))}
                 <button
                   type="button"
                   onClick={() => setShowLangMenu((v) => !v)}
@@ -739,8 +873,8 @@ function FloatingAskPillInner() {
                     !synthesisAvailable
                       ? "Voice output not supported on this device"
                       : prefersReducedMotion
-                      ? "Reduced motion is on — tap to opt into voice for this session"
-                      : "Toggle voice output (browser voice, not human)"
+                        ? "Reduced motion is on — tap to opt into voice for this session"
+                        : "Toggle voice output (browser voice, not human)"
                   }
                   className="rounded-full p-2 text-white/70 hover:bg-white/10 disabled:opacity-40"
                 >
@@ -773,15 +907,21 @@ function FloatingAskPillInner() {
             {showLangMenu && (
               <div className="mx-3 mt-2 rounded-2xl border border-white/10 bg-white/[0.04] p-2 sm:mx-4">
                 <p className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-white/50">
-                  Chat language {chatLocale ? "(override)" : `(follows app · ${LOCALE_META[locale].native})`}
+                  Chat language{" "}
+                  {chatLocale ? "(override)" : `(follows app · ${LOCALE_META[locale].native})`}
                 </p>
                 <div className="grid grid-cols-2 gap-1">
                   <button
                     type="button"
-                    onClick={() => { setChatLocale(null); setShowLangMenu(false); }}
+                    onClick={() => {
+                      setChatLocale(null);
+                      setShowLangMenu(false);
+                    }}
                     className={cn(
                       "rounded-lg px-2 py-1.5 text-left text-[12px] font-medium transition",
-                      !chatLocale ? "bg-emerald-500/20 text-emerald-100" : "text-white/80 hover:bg-white/10",
+                      !chatLocale
+                        ? "bg-emerald-500/20 text-emerald-100"
+                        : "text-white/80 hover:bg-white/10",
                     )}
                   >
                     Auto ({LOCALE_META[locale].flag})
@@ -790,10 +930,15 @@ function FloatingAskPillInner() {
                     <button
                       key={lc}
                       type="button"
-                      onClick={() => { setChatLocale(lc); setShowLangMenu(false); }}
+                      onClick={() => {
+                        setChatLocale(lc);
+                        setShowLangMenu(false);
+                      }}
                       className={cn(
                         "rounded-lg px-2 py-1.5 text-left text-[12px] font-medium transition",
-                        chatLocale === lc ? "bg-emerald-500/20 text-emerald-100" : "text-white/80 hover:bg-white/10",
+                        chatLocale === lc
+                          ? "bg-emerald-500/20 text-emerald-100"
+                          : "text-white/80 hover:bg-white/10",
                       )}
                     >
                       {LOCALE_META[lc].flag} {LOCALE_META[lc].native}
@@ -802,7 +947,6 @@ function FloatingAskPillInner() {
                 </div>
               </div>
             )}
-
 
             {/* Mode chips */}
             <div className="flex gap-1.5 overflow-x-auto px-4 pt-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -826,10 +970,16 @@ function FloatingAskPillInner() {
             {/* Optional voice picker */}
             {showVoicePicker && (
               <div className="px-4 pt-2">
-                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-white/50">Voice</label>
+                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-white/50">
+                  Voice
+                </label>
                 <select
                   value={voiceURI ?? ""}
-                  onChange={(e) => { const v = e.target.value || null; setVoiceURI(v); writePrefs({ voiceURI: v }); }}
+                  onChange={(e) => {
+                    const v = e.target.value || null;
+                    setVoiceURI(v);
+                    writePrefs({ voiceURI: v });
+                  }}
                   className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-white"
                 >
                   {usableVoices.map((v) => (
@@ -841,22 +991,36 @@ function FloatingAskPillInner() {
               </div>
             )}
             {speakOn && noGoodVoice && (
-              <p className="px-4 pt-2 text-[11px] text-amber-300/90">Text mode is ready. Voice is not supported on this browser.</p>
+              <p className="px-4 pt-2 text-[11px] text-amber-300/90">
+                Text mode is ready. Voice is not supported on this browser.
+              </p>
             )}
 
             {statusNote && (
-              <div role="status" aria-live="polite" className="mx-4 mt-2 rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200">
+              <div
+                role="status"
+                aria-live="polite"
+                className="mx-4 mt-2 rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-[11px] text-amber-200"
+              >
                 {statusNote}
               </div>
             )}
             {errorNote && (
-              <div role="alert" aria-live="assertive" className="mx-4 mt-2 flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-[11px] text-red-200">
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="mx-4 mt-2 flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-[11px] text-red-200"
+              >
                 <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
                 <span>{errorNote}</span>
               </div>
             )}
             {pending && (
-              <div role="status" aria-live="polite" className="mx-4 mt-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200">
+              <div
+                role="status"
+                aria-live="polite"
+                className="mx-4 mt-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-200"
+              >
                 Thinking…
               </div>
             )}
@@ -874,7 +1038,9 @@ function FloatingAskPillInner() {
                         <button
                           key={s}
                           type="button"
-                          onClick={() => { void send(s); }}
+                          onClick={() => {
+                            void send(s);
+                          }}
                           disabled={pending}
                           className="rounded-xl border border-white/10 bg-neutral-900/60 px-3 py-2 text-left text-[12px] font-medium text-white/90 transition hover:border-emerald-400/50 hover:bg-emerald-500/10 disabled:opacity-50"
                         >
@@ -906,17 +1072,24 @@ function FloatingAskPillInner() {
             {/* Composer */}
             <form
               className="flex items-center gap-2 px-4 pb-2 pt-3"
-              onSubmit={(e) => { e.preventDefault(); void send(input); }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send(input);
+              }}
             >
               <button
                 type="button"
-                onClick={() => { void toggleMic(); }}
+                onClick={() => {
+                  void toggleMic();
+                }}
                 disabled={!RecognitionCtor}
                 aria-label={listening ? "Stop listening" : "Start voice input"}
                 title={RecognitionCtor ? "Voice input" : "Voice input not supported on this device"}
                 className={cn(
                   "rounded-full p-2.5 transition disabled:opacity-40",
-                  listening ? "bg-red-500 text-white" : "bg-white/[0.06] text-white hover:bg-white/[0.12]",
+                  listening
+                    ? "bg-red-500 text-white"
+                    : "bg-white/[0.06] text-white hover:bg-white/[0.12]",
                 )}
               >
                 {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}

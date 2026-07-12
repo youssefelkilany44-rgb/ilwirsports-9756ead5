@@ -20,14 +20,8 @@ import {
   ensureHubQuality,
   type SportHubContent,
 } from "@/lib/sport-hub-content";
-import type {
-  SportHubPayload,
-  SportCityHubPayload,
-} from "@/lib/sports-hub.functions";
-import {
-  buildFaqJsonLd,
-  buildBreadcrumbJsonLd,
-} from "@/lib/seo-jsonld";
+import type { SportHubPayload, SportCityHubPayload } from "@/lib/sports-hub.functions";
+import { buildFaqJsonLd, buildBreadcrumbJsonLd } from "@/lib/seo-jsonld";
 import { validateJsonLd } from "@/lib/seo-jsonld-validate";
 
 const ORIGIN = "https://ilwirsports.app";
@@ -70,11 +64,7 @@ function mockSportPayload(slug: string, name: string): SportHubPayload {
   };
 }
 
-function mockCityPayload(
-  slug: string,
-  name: string,
-  cityName: string,
-): SportCityHubPayload {
+function mockCityPayload(slug: string, name: string, cityName: string): SportCityHubPayload {
   const base = mockSportPayload(slug, name);
   return { ...base, city: { name: cityName, slug: cityName.toLowerCase().replace(/\s+/g, "-") } };
 }
@@ -91,7 +81,7 @@ type Row = {
 };
 
 const sportTargets = SPORTS.slice(0, 20);
-const cityTargets: { sport: typeof SPORTS[number]; city: string }[] = [];
+const cityTargets: { sport: (typeof SPORTS)[number]; city: string }[] = [];
 outer: for (const country of COUNTRIES) {
   for (const city of country.primaryCities) {
     for (const sport of SPORTS) {
@@ -110,7 +100,16 @@ function audit(
   const errors: string[] = [];
   if (!content) {
     errors.push("ensureHubQuality returned null (thin content)");
-    return { url, scope, wordCount: 0, faqs: 0, links: 0, faqJsonLdOk: false, breadcrumbJsonLdOk: false, errors };
+    return {
+      url,
+      scope,
+      wordCount: 0,
+      faqs: 0,
+      links: 0,
+      faqJsonLdOk: false,
+      breadcrumbJsonLdOk: false,
+      errors,
+    };
   }
   const faqLd = buildFaqJsonLd(
     content.faqs.map((f) => ({ question: f.q, answer: f.a })),
@@ -122,7 +121,8 @@ function audit(
   if (!faqRes.ok) errors.push(`FAQ JSON-LD: ${JSON.stringify(faqRes.errors)}`);
   if (!bcRes.ok) errors.push(`Breadcrumb JSON-LD: ${JSON.stringify(bcRes.errors)}`);
   return {
-    url, scope,
+    url,
+    scope,
     wordCount: content.wordCount,
     faqs: content.faqs.length,
     links: content.internalLinks.length,
@@ -179,7 +179,9 @@ writeFileSync(join("public", "sport-hub-qa-report.json"), JSON.stringify(summary
 // Append a compact trend row to the history file consumed by the dashboard.
 const historyPath = join("public", "sport-hub-qa-history.json");
 let history: any[] = [];
-try { history = JSON.parse(readFileSync(historyPath, "utf-8")); } catch {}
+try {
+  history = JSON.parse(readFileSync(historyPath, "utf-8"));
+} catch {}
 history.push({
   generatedAt: summary.generatedAt,
   totals: summary.totals,
@@ -188,17 +190,14 @@ history = history.slice(-90); // keep last 90 runs
 writeFileSync(historyPath, JSON.stringify(history, null, 2));
 
 describe("Sport hub QA gate", () => {
-  it.each(rows)(
-    "$scope $url — ≥800 words, ≥5 FAQs, ≥5 links, valid JSON-LD",
-    (row) => {
-      expect(row.errors, row.errors.join("; ")).toEqual([]);
-      expect(row.wordCount).toBeGreaterThanOrEqual(800);
-      expect(row.faqs).toBeGreaterThanOrEqual(5);
-      expect(row.links).toBeGreaterThanOrEqual(5);
-      expect(row.faqJsonLdOk).toBe(true);
-      expect(row.breadcrumbJsonLdOk).toBe(true);
-    },
-  );
+  it.each(rows)("$scope $url — ≥800 words, ≥5 FAQs, ≥5 links, valid JSON-LD", (row) => {
+    expect(row.errors, row.errors.join("; ")).toEqual([]);
+    expect(row.wordCount).toBeGreaterThanOrEqual(800);
+    expect(row.faqs).toBeGreaterThanOrEqual(5);
+    expect(row.links).toBeGreaterThanOrEqual(5);
+    expect(row.faqJsonLdOk).toBe(true);
+    expect(row.breadcrumbJsonLdOk).toBe(true);
+  });
 
   it("sitemap-sports.xml route emits /sports/$sport(/$city) URL shape", () => {
     const src = readFileSync("src/routes/sitemap-sports[.]xml.ts", "utf-8");

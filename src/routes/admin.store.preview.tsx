@@ -8,12 +8,20 @@ import {
   setPreviewVersionPref,
 } from "@/lib/store-preview.functions";
 import { getStagingState } from "@/lib/store-admin.functions";
-import { Eye, ShoppingBag, ArrowLeft, GitBranch, Pin, PinOff, Smartphone, Monitor } from "lucide-react";
+import {
+  Eye,
+  ShoppingBag,
+  ArrowLeft,
+  GitBranch,
+  Pin,
+  PinOff,
+  Smartphone,
+  Monitor,
+} from "lucide-react";
 
 export const Route = createFileRoute("/admin/store/preview")({ component: PreviewShell });
 
 function PreviewShell() {
-
   const fetchCart = useServerFn(getPreviewCart);
   const fetchPref = useServerFn(getPreviewVersionPref);
   const fetchState = useServerFn(getStagingState);
@@ -49,7 +57,6 @@ function PreviewShell() {
   const versions = state?.versions ?? [];
   const pinnedId = pref?.pinned?.id ?? "";
   const [frame, setFrame] = useState<"full" | "phone">("full");
-
 
   return (
     <div className="relative min-h-[calc(100dvh-7rem)] bg-[radial-gradient(60rem_40rem_at_50%_-10%,rgba(16,185,129,0.08),transparent_60%)]">
@@ -92,7 +99,9 @@ function PreviewShell() {
 
           {pref?.pinned && (
             <span className="text-amber-100/80">
-              Sandbox is reading from <strong className="text-emerald-200">{pref.pinned.label}</strong> — switching does not redeploy live.
+              Sandbox is reading from{" "}
+              <strong className="text-emerald-200">{pref.pinned.label}</strong> — switching does not
+              redeploy live.
             </span>
           )}
           {!pref?.pinned && (
@@ -112,7 +121,9 @@ function PreviewShell() {
                 onClick={() => setFrame("full")}
                 aria-pressed={frame === "full"}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${
-                  frame === "full" ? "bg-emerald-500/20 text-emerald-50" : "text-emerald-200/60 hover:text-emerald-100"
+                  frame === "full"
+                    ? "bg-emerald-500/20 text-emerald-50"
+                    : "text-emerald-200/60 hover:text-emerald-100"
                 }`}
               >
                 <Monitor className="h-3 w-3" /> Full
@@ -122,7 +133,9 @@ function PreviewShell() {
                 onClick={() => setFrame("phone")}
                 aria-pressed={frame === "phone"}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${
-                  frame === "phone" ? "bg-emerald-500/20 text-emerald-50" : "text-emerald-200/60 hover:text-emerald-100"
+                  frame === "phone"
+                    ? "bg-emerald-500/20 text-emerald-50"
+                    : "text-emerald-200/60 hover:text-emerald-100"
                 }`}
                 title="Constrain preview to a 375px phone frame"
               >
@@ -182,17 +195,32 @@ function PreviewShell() {
           <Outlet />
         </div>
       )}
-
     </div>
   );
 }
 
 function PreviewScopeChecklist() {
   const items: Array<{ ok: boolean; label: string; note: string }> = [
-    { ok: true, label: "Storefront, product & cart", note: "Fully browsable inside /admin/store/preview/…" },
-    { ok: true, label: "Checkout & order confirmation", note: "Simulated end-to-end — no real charge, no real order." },
-    { ok: false, label: "Live storefront routes (/store, /product/…, /cart, /checkout)", note: "Not opened from here. Use the public site to visit those." },
-    { ok: false, label: "Payments, emails, inventory & fulfillment", note: "Nothing is sent, deducted or fulfilled from the sandbox." },
+    {
+      ok: true,
+      label: "Storefront, product & cart",
+      note: "Fully browsable inside /admin/store/preview/…",
+    },
+    {
+      ok: true,
+      label: "Checkout & order confirmation",
+      note: "Simulated end-to-end — no real charge, no real order.",
+    },
+    {
+      ok: false,
+      label: "Live storefront routes (/store, /product/…, /cart, /checkout)",
+      note: "Not opened from here. Use the public site to visit those.",
+    },
+    {
+      ok: false,
+      label: "Payments, emails, inventory & fulfillment",
+      note: "Nothing is sent, deducted or fulfilled from the sandbox.",
+    },
   ];
   return (
     <details className="mb-3 rounded-xl border border-emerald-900/40 bg-black/30 text-[11px] text-emerald-100/80 open:pb-2">
@@ -225,4 +253,3 @@ function PreviewScopeChecklist() {
     </details>
   );
 }
-

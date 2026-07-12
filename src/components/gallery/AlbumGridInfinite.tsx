@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDownAZ, ArrowUpAZ, Calendar, CheckCircle2, Circle, Loader2, RotateCcw, Trash2, X } from "lucide-react";
+import {
+  ArrowDownAZ,
+  ArrowUpAZ,
+  Calendar,
+  CheckCircle2,
+  Circle,
+  Loader2,
+  RotateCcw,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   listAlbumsByScopePage,
@@ -302,9 +312,7 @@ export function AlbumGridInfinite({
                       className="pointer-events-none absolute inset-0 z-20 rounded-[28px] ring-2 ring-emerald-glow/80 shadow-[0_0_0_3px_rgba(16,185,129,0.18)]"
                     />
                   )}
-                  <div className={selectMode ? "pointer-events-none" : ""}>
-                    {renderItem(a, i)}
-                  </div>
+                  <div className={selectMode ? "pointer-events-none" : ""}>{renderItem(a, i)}</div>
                 </div>
               );
             })}
@@ -333,7 +341,9 @@ export function AlbumGridInfinite({
             exit={{ y: 80, opacity: 0 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             className="fixed inset-x-3 z-50 flex items-center justify-between gap-2 rounded-full border border-border/60 bg-onyx/90 p-2 shadow-elegant backdrop-blur-xl"
-            style={{ bottom: "calc(var(--bottom-nav-h, 4.5rem) + env(safe-area-inset-bottom) + 0.75rem)" }}
+            style={{
+              bottom: "calc(var(--bottom-nav-h, 4.5rem) + env(safe-area-inset-bottom) + 0.75rem)",
+            }}
           >
             <span className="pl-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-pearl">
               {selected.size} selected

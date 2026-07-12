@@ -34,9 +34,16 @@ export function SupportPinnedRows() {
     load();
     const ch = supabase
       .channel(`support-pinned-${uid}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "support_threads", filter: `user_id=eq.${uid}` }, load);
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "support_threads", filter: `user_id=eq.${uid}` },
+        load,
+      );
     safeSubscribe(ch);
-    return () => { cancel = true; safeRemoveChannel(ch); };
+    return () => {
+      cancel = true;
+      safeRemoveChannel(ch);
+    };
   }, [uid]);
 
   // admin: count threads with unread
@@ -55,7 +62,10 @@ export function SupportPinnedRows() {
       .channel("support-pinned-admin")
       .on("postgres_changes", { event: "*", schema: "public", table: "support_threads" }, load);
     safeSubscribe(ch);
-    return () => { cancel = true; safeRemoveChannel(ch); };
+    return () => {
+      cancel = true;
+      safeRemoveChannel(ch);
+    };
   }, [isAdmin]);
 
   return (
@@ -101,7 +111,12 @@ export function SupportPinnedRows() {
                 Admin
               </span>
             </div>
-            <p className={cn("mt-0.5 truncate text-[13px]", adminWaiting > 0 ? "text-emerald-glow" : "text-mist")}>
+            <p
+              className={cn(
+                "mt-0.5 truncate text-[13px]",
+                adminWaiting > 0 ? "text-emerald-glow" : "text-mist",
+              )}
+            >
               {adminWaiting > 0 ? `Support · ${adminWaiting} waiting` : "No threads waiting"}
             </p>
           </div>

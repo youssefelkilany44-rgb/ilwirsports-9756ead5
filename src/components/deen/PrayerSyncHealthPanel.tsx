@@ -106,9 +106,7 @@ export function PrayerSyncHealthPanel({
       </div>
 
       <Row label="Saved coords" status={coordsStatus}>
-        {coords
-          ? `${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)}`
-          : "none (will prompt)"}
+        {coords ? `${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)}` : "none (will prompt)"}
       </Row>
       <Row label="Storage key" status="ok">
         <span className="text-emerald-200/60">{COORDS_KEY}</span>
@@ -117,9 +115,7 @@ export function PrayerSyncHealthPanel({
         {query.status} · {query.fetchStatus}
       </Row>
       <Row label="Last data" status={query.dataUpdatedAt ? "ok" : "warn"}>
-        {query.dataUpdatedAt
-          ? new Date(query.dataUpdatedAt).toLocaleTimeString()
-          : "—"}
+        {query.dataUpdatedAt ? new Date(query.dataUpdatedAt).toLocaleTimeString() : "—"}
       </Row>
       <Row label="Sim reloads" status="ok">
         {reloadCount}
@@ -134,8 +130,8 @@ export function PrayerSyncHealthPanel({
         Simulate reload
       </button>
       <p className="mt-1 text-[9px] leading-relaxed text-emerald-200/50">
-        Re-reads <code>{COORDS_KEY}</code> and refetches prayer times. Both
-        should land in <span className="text-emerald-300">ok</span>.
+        Re-reads <code>{COORDS_KEY}</code> and refetches prayer times. Both should land in{" "}
+        <span className="text-emerald-300">ok</span>.
       </p>
     </div>
   );
@@ -151,11 +147,7 @@ function Row({
   children: React.ReactNode;
 }) {
   const dot =
-    status === "ok"
-      ? "bg-emerald-400"
-      : status === "warn"
-        ? "bg-amber-400"
-        : "bg-red-500";
+    status === "ok" ? "bg-emerald-400" : status === "warn" ? "bg-amber-400" : "bg-red-500";
   return (
     <div className="flex items-center justify-between gap-2 border-b border-emerald-900/30 py-1 last:border-b-0">
       <span className="flex items-center gap-1.5 text-emerald-200/70">

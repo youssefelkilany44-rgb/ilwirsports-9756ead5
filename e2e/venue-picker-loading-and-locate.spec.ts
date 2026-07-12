@@ -41,9 +41,7 @@ test("panning shows loading placeholder then success or error", async ({ page })
 
   // Loading placeholder must appear at least briefly (debounce + network).
   const loading = page.getByText(/Resolving address/i);
-  await loading
-    .waitFor({ state: "visible", timeout: 3_000 })
-    .catch(() => {});
+  await loading.waitFor({ state: "visible", timeout: 3_000 }).catch(() => {});
 
   // Eventually either the address renders OR the error UI appears with retry.
   const errorRetry = page.getByTestId("venue-pin-location-retry");

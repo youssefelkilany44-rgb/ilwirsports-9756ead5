@@ -51,8 +51,7 @@ export const authStyles = {
     border: "1px solid #e5e7eb",
     borderRadius: "20px",
     padding: "36px 30px",
-    boxShadow:
-      "0 1px 2px rgba(15, 23, 20, 0.04), 0 20px 50px -30px rgba(4, 78, 56, 0.18)",
+    boxShadow: "0 1px 2px rgba(15, 23, 20, 0.04), 0 20px 50px -30px rgba(4, 78, 56, 0.18)",
   } as const,
 
   eyebrow: {
@@ -123,8 +122,7 @@ export const authStyles = {
     fontWeight: 700,
     letterSpacing: "0.4em",
     color: "#04241a",
-    fontFamily:
-      'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
     margin: "16px 0 8px",
   } as const,
 

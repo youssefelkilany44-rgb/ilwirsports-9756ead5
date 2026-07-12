@@ -21,7 +21,12 @@ export function isSupabaseStorageUrl(url: string) {
  */
 export function transformSupabaseImage(
   url: string,
-  opts: { width?: number; height?: number; quality?: number; resize?: "cover" | "contain" | "fill" } = {},
+  opts: {
+    width?: number;
+    height?: number;
+    quality?: number;
+    resize?: "cover" | "contain" | "fill";
+  } = {},
 ) {
   if (!url || !isSupabaseStorageUrl(url)) return url;
   const u = new URL(url, typeof window !== "undefined" ? window.location.origin : "https://x");

@@ -47,7 +47,11 @@ export function logManageSession(
   buffer.push({ id: nextId(), ts: Date.now(), sessionId, kind, detail: detail ?? null });
   if (buffer.length > MAX) buffer.splice(0, buffer.length - MAX);
   for (const cb of listeners) {
-    try { cb(); } catch { /* subscriber isolation */ }
+    try {
+      cb();
+    } catch {
+      /* subscriber isolation */
+    }
   }
 }
 
@@ -65,13 +69,19 @@ export function clearManageSessionLog(sessionId?: string) {
     }
   }
   for (const cb of listeners) {
-    try { cb(); } catch { /* subscriber isolation */ }
+    try {
+      cb();
+    } catch {
+      /* subscriber isolation */
+    }
   }
 }
 
 export function subscribeManageSessionLog(cb: () => void): () => void {
   listeners.add(cb);
-  return () => { listeners.delete(cb); };
+  return () => {
+    listeners.delete(cb);
+  };
 }
 
 let hydrationProbeInstalled = false;
@@ -89,11 +99,17 @@ export function installManageSessionHydrationProbe(source: string) {
 
   const originalError = console.error.bind(console);
   console.error = (...args: unknown[]) => {
-    const text = args.map((arg) => {
-      if (typeof arg === "string") return arg;
-      if (arg instanceof Error) return arg.message;
-      try { return JSON.stringify(arg); } catch { return String(arg); }
-    }).join(" ");
+    const text = args
+      .map((arg) => {
+        if (typeof arg === "string") return arg;
+        if (arg instanceof Error) return arg.message;
+        try {
+          return JSON.stringify(arg);
+        } catch {
+          return String(arg);
+        }
+      })
+      .join(" ");
 
     const isHydrationWarning = /hydration|hydrated|server rendered HTML/i.test(text);
     const diffLines = text
@@ -103,7 +119,9 @@ export function installManageSessionHydrationProbe(source: string) {
     const isDevSourceOnlyMismatch =
       isHydrationWarning &&
       diffLines.length > 0 &&
-      diffLines.every((line) => /^[-+]\s+data-tsd-source=/.test(line) || /^[-+]\s+data-?$/.test(line));
+      diffLines.every(
+        (line) => /^[-+]\s+data-tsd-source=/.test(line) || /^[-+]\s+data-?$/.test(line),
+      );
 
     if (isDevSourceOnlyMismatch) {
       const route = window.location.pathname;

@@ -29,7 +29,6 @@ export const getClubPublicPreview = createServerFn({ method: "GET" })
     };
   });
 
-
 const slugRe = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/;
 const CLUB_LIST_COLUMNS =
   "id, name, slug, logo_url, banner_url, region, city, member_count, sport_id, is_recruiting, description, reliability_pct, sport:sports(id, slug, name)";
@@ -74,9 +73,7 @@ export const createClub = createServerFn({ method: "POST" })
         limit === 1
           ? "Upgrade to Pro to run up to 3 clubs, or Elite for unlimited."
           : "Upgrade to Elite for unlimited clubs.";
-      throw new Error(
-        `You've reached your club limit (${owned}/${limit}). ${next}`,
-      );
+      throw new Error(`You've reached your club limit (${owned}/${limit}). ${next}`);
     }
 
     const { data: club, error } = await supabase
@@ -169,10 +166,7 @@ export const deleteClub = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    const logAudit = async (
-      outcome: "success" | "blocked" | "error",
-      reason?: string,
-    ) => {
+    const logAudit = async (outcome: "success" | "blocked" | "error", reason?: string) => {
       try {
         await supabaseAdmin.from("club_delete_audit").insert({
           user_id: userId,
@@ -216,10 +210,7 @@ export const deleteClub = createServerFn({ method: "POST" })
     return { ok: true, deletedClubId: data.clubId };
   });
 
-async function attachDivisions(
-  supabase: any,
-  rows: any[],
-): Promise<any[]> {
+async function attachDivisions(supabase: any, rows: any[]): Promise<any[]> {
   const ids = Array.from(new Set(rows.map((r) => r?.id).filter(Boolean)));
   if (ids.length === 0) return rows;
   const { data: rankings } = await supabase
@@ -279,7 +270,11 @@ export const listClubs = createServerFn({ method: "GET" })
     let rows = (memberships ?? []).map((m) => m.club).filter(Boolean) as any[];
     if (data.search) {
       const needle = data.search.toLowerCase();
-      rows = rows.filter((club) => String(club.name ?? "").toLowerCase().includes(needle));
+      rows = rows.filter((club) =>
+        String(club.name ?? "")
+          .toLowerCase()
+          .includes(needle),
+      );
     }
     if (data.sport_id) rows = rows.filter((club) => club.sport_id === data.sport_id);
     if (data.region) rows = rows.filter((club) => club.region === data.region);
@@ -290,7 +285,6 @@ export const listClubs = createServerFn({ method: "GET" })
     return attachDivisions(supabase, sorted);
   });
 
-
 const UUID_RE_CLUB = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const getClubDetail = createServerFn({ method: "GET" })
@@ -298,15 +292,11 @@ export const getClubDetail = createServerFn({ method: "GET" })
   // Accepts either a club UUID (legacy `/clubs/<uuid>`) or a vanity slug
   // (premium `/club/<slug>`). Both deep-link surfaces resolve to the same
   // club record so shared canonical URLs always land correctly in-app.
-  .inputValidator((d) =>
-    z.object({ id: z.string().min(1).max(64) }).parse(d),
-  )
+  .inputValidator((d) => z.object({ id: z.string().min(1).max(64) }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const isUuid = UUID_RE_CLUB.test(data.id);
-    const lookupQuery = supabase
-      .from("clubs")
-      .select("*, sport:sports(id, slug, name)");
+    const lookupQuery = supabase.from("clubs").select("*, sport:sports(id, slug, name)");
     const { data: club } = await (isUuid
       ? lookupQuery.eq("id", data.id).maybeSingle()
       : lookupQuery.eq("slug", data.id).maybeSingle());
@@ -314,65 +304,75 @@ export const getClubDetail = createServerFn({ method: "GET" })
     if (!club) throw new Error("Club not found");
     const clubUuid = (club as { id: string }).id;
 
+    const [
+      { data: members },
+      { data: announcements },
+      { data: sessions },
+      { data: rankings },
+      { data: sponsorRows },
+      { data: tournaments },
+      { data: leagues },
+      { data: whatsappRows },
+      { data: plansRows },
+    ] = await Promise.all([
+      supabase
+        .from("club_members")
+        .select(
+          "user_id, role, joined_at, profiles:profiles(display_name, avatar_url, display_tier)",
+        )
+        .eq("club_id", clubUuid),
+      supabase
+        .from("club_announcements")
+        .select("*")
+        .eq("club_id", clubUuid)
+        .order("pinned", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(20),
+      supabase
+        .from("sessions")
+        .select("id, title, start_at, venue_name, capacity")
+        .eq("club_id", clubUuid)
+        .gte("start_at", new Date().toISOString())
+        .order("start_at", { ascending: true })
+        .limit(10),
+      supabase
+        .from("club_rankings")
+        .select(
+          "user_id, points, wins, losses, mvp_count, current_division, profiles:profiles(display_name, avatar_url)",
+        )
+        .eq("club_id", clubUuid)
+        .order("points", { ascending: false })
+        .limit(20),
 
-    const [{ data: members }, { data: announcements }, { data: sessions }, { data: rankings }, { data: sponsorRows }, { data: tournaments }, { data: leagues }, { data: whatsappRows }, { data: plansRows }] =
-      await Promise.all([
-        supabase
-          .from("club_members")
-          .select("user_id, role, joined_at, profiles:profiles(display_name, avatar_url, display_tier)")
-          .eq("club_id", clubUuid),
-        supabase
-          .from("club_announcements")
-          .select("*")
-          .eq("club_id", clubUuid)
-          .order("pinned", { ascending: false })
-          .order("created_at", { ascending: false })
-          .limit(20),
-        supabase
-          .from("sessions")
-          .select("id, title, start_at, venue_name, capacity")
-          .eq("club_id", clubUuid)
-          .gte("start_at", new Date().toISOString())
-          .order("start_at", { ascending: true })
-          .limit(10),
-        supabase
-          .from("club_rankings")
-          .select("user_id, points, wins, losses, mvp_count, current_division, profiles:profiles(display_name, avatar_url)")
-          .eq("club_id", clubUuid)
-          .order("points", { ascending: false })
-          .limit(20),
-
-        supabase
-          .from("club_sponsors")
-          .select("sponsor:sponsors(id, name, logo_url, website, tier)")
-          .eq("club_id", clubUuid),
-        supabase
-          .from("tournaments")
-          .select("id, name, status, starts_at, ends_at")
-          .eq("club_id", clubUuid)
-          .order("starts_at", { ascending: false })
-          .limit(20),
-        supabase
-          .from("leagues")
-          .select("id, name, slug, status, format, sport")
-          .eq("club_id", clubUuid)
-          .order("created_at", { ascending: false })
-          .limit(20),
-        supabase
-          .from("whatsapp_groups")
-          .select("id, name, invite_url, verified")
-          .eq("sport_id", (club as any).sport_id ?? "00000000-0000-0000-0000-000000000000")
-          .eq("region", (club as any).region ?? "__none__")
-          .limit(3),
-        supabase
-          .from("club_membership_plans")
-          .select("id, name, fee_cents, currency, period, active")
-          .eq("club_id", clubUuid)
-          .eq("active", true)
-          .order("fee_cents", { ascending: true }),
-      ]);
-
-
+      supabase
+        .from("club_sponsors")
+        .select("sponsor:sponsors(id, name, logo_url, website, tier)")
+        .eq("club_id", clubUuid),
+      supabase
+        .from("tournaments")
+        .select("id, name, status, starts_at, ends_at")
+        .eq("club_id", clubUuid)
+        .order("starts_at", { ascending: false })
+        .limit(20),
+      supabase
+        .from("leagues")
+        .select("id, name, slug, status, format, sport")
+        .eq("club_id", clubUuid)
+        .order("created_at", { ascending: false })
+        .limit(20),
+      supabase
+        .from("whatsapp_groups")
+        .select("id, name, invite_url, verified")
+        .eq("sport_id", (club as any).sport_id ?? "00000000-0000-0000-0000-000000000000")
+        .eq("region", (club as any).region ?? "__none__")
+        .limit(3),
+      supabase
+        .from("club_membership_plans")
+        .select("id, name, fee_cents, currency, period, active")
+        .eq("club_id", clubUuid)
+        .eq("active", true)
+        .order("fee_cents", { ascending: true }),
+    ]);
 
     const myMember = (members ?? []).find((m) => m.user_id === userId);
     const currentDivision =
@@ -391,7 +391,6 @@ export const getClubDetail = createServerFn({ method: "GET" })
       meRole: myMember?.role ?? null,
     };
   });
-
 
 export const postAnnouncement = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

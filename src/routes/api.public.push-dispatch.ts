@@ -33,15 +33,7 @@ async function guarded({ request }: { request: Request }) {
 }
 
 type AudienceShape = {
-  type?:
-    | "all"
-    | "role"
-    | "city"
-    | "club"
-    | "session"
-    | "admins"
-    | "members"
-    | "topic";
+  type?: "all" | "role" | "city" | "club" | "session" | "admins" | "members" | "topic";
   role?: string;
   city?: string;
   club_id?: string;
@@ -56,18 +48,13 @@ async function handler() {
   const { sendFcmMessage, fcmConfigStatus } = await fcm();
   const status = fcmConfigStatus();
   if (!status.serviceAccount || !status.projectId) {
-    return Response.json(
-      { ok: false, reason: "fcm_not_configured", status },
-      { status: 200 },
-    );
+    return Response.json({ ok: false, reason: "fcm_not_configured", status }, { status: 200 });
   }
 
   const nowIso = new Date().toISOString();
   const { data: due, error: dueErr } = await supabaseAdmin
     .from("push_campaigns")
-    .select(
-      "id,title,body,url,icon_url,image_url,audience,scheduled_at,status,category",
-    )
+    .select("id,title,body,url,icon_url,image_url,audience,scheduled_at,status,category")
     .in("status", ["queued", "scheduled"])
     .or(`scheduled_at.is.null,scheduled_at.lte.${nowIso}`)
     .order("created_at", { ascending: true })
@@ -110,7 +97,7 @@ async function handler() {
           sent_count: r.ok ? 1 : 0,
           failed_count: r.ok ? 0 : 1,
           delivered_count: r.ok ? 1 : 0,
-          error: r.ok ? null : r.error?.slice(0, 400) ?? "topic_send_failed",
+          error: r.ok ? null : (r.error?.slice(0, 400) ?? "topic_send_failed"),
         } as never)
         .eq("id", campaign.id);
       results.push({ id: campaign.id, sent: r.ok ? 1 : 0, failed: r.ok ? 0 : 1, skipped: 0 });
@@ -210,10 +197,7 @@ async function handler() {
 
     if (dropTokens.length > 0) {
       await supabaseAdmin.from("fcm_tokens").delete().in("token", dropTokens);
-      await supabaseAdmin
-        .from("fcm_topic_subscriptions")
-        .delete()
-        .in("token", dropTokens);
+      await supabaseAdmin.from("fcm_topic_subscriptions").delete().in("token", dropTokens);
     }
 
     await supabaseAdmin
@@ -276,18 +260,13 @@ async function loadTokensAndPrefs(userIds: string[] | null): Promise<{
   return { tokens: rows, prefsByUser };
 }
 
-async function resolveAudienceUserIds(
-  audience: AudienceShape | null,
-): Promise<string[] | null> {
+async function resolveAudienceUserIds(audience: AudienceShape | null): Promise<string[] | null> {
   const type = audience?.type ?? "all";
 
   if (type === "all" || type === "members") return null;
 
   if (type === "admins" || (type === "role" && audience?.role === "admin")) {
-    const { data } = await supabaseAdmin
-      .from("user_roles")
-      .select("user_id")
-      .eq("role", "admin");
+    const { data } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
     return (data ?? []).map((r) => (r as { user_id: string }).user_id);
   }
   if (type === "role" && audience?.role) {
@@ -298,10 +277,7 @@ async function resolveAudienceUserIds(
     return (data ?? []).map((r) => (r as { user_id: string }).user_id);
   }
   if (type === "city" && audience?.city) {
-    const { data } = await supabaseAdmin
-      .from("profiles")
-      .select("id")
-      .ilike("city", audience.city);
+    const { data } = await supabaseAdmin.from("profiles").select("id").ilike("city", audience.city);
     return (data ?? []).map((r) => (r as { id: string }).id);
   }
   if (type === "club" && audience?.club_id) {

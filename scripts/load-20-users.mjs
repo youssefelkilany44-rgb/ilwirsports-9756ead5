@@ -51,15 +51,18 @@ async function provisionUser(i) {
   if (error) throw new Error(`create ${i}: ${error.message}`);
   const userId = data.user.id;
   // Create profile (best-effort — schema specifics may vary)
-  await admin.from("profiles").upsert(
-    {
-      id: userId,
-      username: `load_${i}_${userId.slice(0, 6)}`.toLowerCase(),
-      display_name: `Load User ${i}`,
-      onboarded: true,
-    },
-    { onConflict: "id" },
-  ).catch((e) => log("warn", "profile upsert failed", { i, err: e.message }));
+  await admin
+    .from("profiles")
+    .upsert(
+      {
+        id: userId,
+        username: `load_${i}_${userId.slice(0, 6)}`.toLowerCase(),
+        display_name: `Load User ${i}`,
+        onboarded: true,
+      },
+      { onConflict: "id" },
+    )
+    .catch((e) => log("warn", "profile upsert failed", { i, err: e.message }));
   return { i, email, password, userId };
 }
 
@@ -95,9 +98,7 @@ async function createSession(hostUserId) {
 
 async function main() {
   log("info", "provisioning users", { USERS, CAPACITY });
-  const users = await Promise.all(
-    Array.from({ length: USERS }, (_, i) => provisionUser(i)),
-  );
+  const users = await Promise.all(Array.from({ length: USERS }, (_, i) => provisionUser(i)));
   log("info", "users provisioned", { count: users.length });
 
   const host = users[0];
@@ -170,8 +171,10 @@ async function main() {
   const tooManyErrors = errored > 0 || chatErr.length > 0;
 
   if (oversold) log("error", "CAPACITY OVERSOLD", { realJoined, CAPACITY });
-  if (wrongJoined) log("error", "joined count != expected", { realJoined, expected: Math.min(CAPACITY, USERS) });
-  if (tooManyErrors) log("error", "errors during run", { joinErrored: errored, chatErrored: chatErr.length });
+  if (wrongJoined)
+    log("error", "joined count != expected", { realJoined, expected: Math.min(CAPACITY, USERS) });
+  if (tooManyErrors)
+    log("error", "errors during run", { joinErrored: errored, chatErrored: chatErr.length });
 
   if (oversold || wrongJoined || tooManyErrors) {
     process.exit(1);

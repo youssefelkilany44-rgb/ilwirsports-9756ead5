@@ -210,7 +210,10 @@ function formatCountdown(ms: number): { label: string; live: boolean } {
   const ss = s % 60;
   if (d > 0) return { label: `${d}D ${h}H ${m}M`, live: false };
   if (h > 0) return { label: `${h}H ${m}M ${ss.toString().padStart(2, "0")}S`, live: false };
-  return { label: `${m.toString().padStart(2, "0")}:${ss.toString().padStart(2, "0")}`, live: false };
+  return {
+    label: `${m.toString().padStart(2, "0")}:${ss.toString().padStart(2, "0")}`,
+    live: false,
+  };
 }
 
 /**
@@ -284,10 +287,16 @@ function paintCourtGrid(
   ctx.strokeStyle = color;
   ctx.lineWidth = 1;
   for (let x = 0; x < W; x += step) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
   }
   for (let y = 0; y < H; y += step) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
   }
 }
 
@@ -296,11 +305,20 @@ function paintIndoorNeonCourt(ctx: CanvasRenderingContext2D, W: number, H: numbe
   ctx.save();
   ctx.strokeStyle = "rgba(125,231,163,0.18)";
   ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(W / 2, H / 2, 280, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(W / 2, H / 2, 280, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, H / 2);
+  ctx.lineTo(W, H / 2);
+  ctx.stroke();
   // Penalty arcs
-  ctx.beginPath(); ctx.arc(W / 2, 240, 140, 0, Math.PI); ctx.stroke();
-  ctx.beginPath(); ctx.arc(W / 2, H - 240, 140, Math.PI, 0); ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(W / 2, 240, 140, 0, Math.PI);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(W / 2, H - 240, 140, Math.PI, 0);
+  ctx.stroke();
   ctx.restore();
   paintCourtGrid(ctx, W, H, "rgba(125,231,163,0.06)", 80);
 }
@@ -310,14 +328,20 @@ function paintRadarRings(ctx: CanvasRenderingContext2D, cx: number, cy: number) 
   for (let r = 80; r < 900; r += 90) {
     ctx.strokeStyle = `rgba(125,231,163,${0.18 - r * 0.00015})`;
     ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
   }
   // Sweep wedge
   const grad = ctx.createRadialGradient(cx, cy, 20, cx, cy, 900);
   grad.addColorStop(0, "rgba(125,231,163,0.30)");
   grad.addColorStop(1, "rgba(125,231,163,0)");
   ctx.fillStyle = grad;
-  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, 900, -Math.PI / 2.6, -Math.PI / 5); ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, 900, -Math.PI / 2.6, -Math.PI / 5);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 }
 
@@ -340,8 +364,8 @@ function paintSpeedTrails(ctx: CanvasRenderingContext2D, W: number, H: number) {
   for (let i = 0; i < 8; i++) {
     const x0 = (i * 213) % W;
     const y0 = (i * 311) % H;
-    const x1 = x0 + 360 + (i * 41) % 200;
-    const y1 = y0 - 220 - (i * 17) % 140;
+    const x1 = x0 + 360 + ((i * 41) % 200);
+    const y1 = y0 - 220 - ((i * 17) % 140);
     const grad = ctx.createLinearGradient(x0, y0, x1, y1);
     grad.addColorStop(0, "rgba(125,231,163,0)");
     grad.addColorStop(0.6, "rgba(244,208,99,0.6)");
@@ -363,7 +387,9 @@ function paintHalftone(ctx: CanvasRenderingContext2D, W: number, H: number, step
     for (let x = 0; x < W; x += step) {
       const d = Math.hypot(x - W / 2, y - H / 2);
       const r = Math.max(0.4, 2.6 - d / 600);
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
   ctx.restore();
@@ -381,8 +407,10 @@ function paintTacticalPattern(ctx: CanvasRenderingContext2D, W: number, H: numbe
     if (i % 2 === 0) {
       ctx.arc(x, y, 14, 0, Math.PI * 2);
     } else {
-      ctx.moveTo(x - 12, y - 12); ctx.lineTo(x + 12, y + 12);
-      ctx.moveTo(x + 12, y - 12); ctx.lineTo(x - 12, y + 12);
+      ctx.moveTo(x - 12, y - 12);
+      ctx.lineTo(x + 12, y + 12);
+      ctx.moveTo(x + 12, y - 12);
+      ctx.lineTo(x - 12, y + 12);
     }
     ctx.stroke();
   }
@@ -613,10 +641,30 @@ function drawBadge(
   const w = tw + padX * 2;
 
   const palette = {
-    emerald: { fill: "rgba(16,185,129,0.18)", stroke: "rgba(125,231,163,0.9)", text: "#7ce7a3", glow: "rgba(16,185,129,0.55)" },
-    gold:    { fill: "rgba(212,175,55,0.20)", stroke: "rgba(244,208,99,0.95)", text: "#f4d063", glow: "rgba(244,208,99,0.55)" },
-    rose:    { fill: "rgba(244,63,94,0.18)",  stroke: "rgba(251,113,133,0.9)", text: "#fda4af", glow: "rgba(244,63,94,0.5)" },
-    pearl:   { fill: "rgba(255,255,255,0.10)",stroke: "rgba(255,255,255,0.7)", text: "#ffffff", glow: "rgba(255,255,255,0.35)" },
+    emerald: {
+      fill: "rgba(16,185,129,0.18)",
+      stroke: "rgba(125,231,163,0.9)",
+      text: "#7ce7a3",
+      glow: "rgba(16,185,129,0.55)",
+    },
+    gold: {
+      fill: "rgba(212,175,55,0.20)",
+      stroke: "rgba(244,208,99,0.95)",
+      text: "#f4d063",
+      glow: "rgba(244,208,99,0.55)",
+    },
+    rose: {
+      fill: "rgba(244,63,94,0.18)",
+      stroke: "rgba(251,113,133,0.9)",
+      text: "#fda4af",
+      glow: "rgba(244,63,94,0.5)",
+    },
+    pearl: {
+      fill: "rgba(255,255,255,0.10)",
+      stroke: "rgba(255,255,255,0.7)",
+      text: "#ffffff",
+      glow: "rgba(255,255,255,0.35)",
+    },
   }[tone];
 
   ctx.save();
@@ -739,10 +787,7 @@ async function renderQrToCanvas(text: string, size: number): Promise<HTMLCanvasE
  * shape understood by the renderer.
  */
 
-import {
-  renderSharePoster,
-  type SessionLite as PosterSessionLite,
-} from "@/lib/share-poster";
+import { renderSharePoster, type SessionLite as PosterSessionLite } from "@/lib/share-poster";
 
 function inviteToSessionLite(input: InviteImageInput): PosterSessionLite {
   const parsed = parseStartAt(input.startAt);
@@ -773,14 +818,11 @@ function inviteToSessionLite(input: InviteImageInput): PosterSessionLite {
   };
 }
 
-export async function generateInviteImage(
-  input: InviteImageInput,
-): Promise<Blob> {
+export async function generateInviteImage(input: InviteImageInput): Promise<Blob> {
   const session = inviteToSessionLite(input);
   // joinedCount=0 ensures the "X slots left" reads the same as the host poster
   return renderSharePoster(session, input.url, 0);
 }
-
 
 /* ───────── Cache for generated invite images ───────── */
 
@@ -825,9 +867,7 @@ function cacheKey(input: InviteImageInput) {
   ]);
 }
 
-export async function getCachedInviteImage(
-  input: InviteImageInput,
-): Promise<CachedInvite> {
+export async function getCachedInviteImage(input: InviteImageInput): Promise<CachedInvite> {
   const key = cacheKey(input);
   const hit = inviteImageCache.get(key);
   if (hit) return hit;
@@ -899,7 +939,11 @@ export async function shareInviteToWhatsApp(
   })();
 
   return {
-    method: desktop ? "desktop-web-fallback" : result.ok ? "native-whatsapp" : "mobile-download-fallback",
+    method: desktop
+      ? "desktop-web-fallback"
+      : result.ok
+        ? "native-whatsapp"
+        : "mobile-download-fallback",
     hadImage: !!preloaded,
   };
 }

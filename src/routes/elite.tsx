@@ -11,7 +11,10 @@ export const Route = createFileRoute("/elite")({
   head: () => ({
     meta: [
       { title: `Elite — ${APP_BRAND}` },
-      { name: "description", content: "ILWIR Elite — a premium, invite-only tier for serious players." },
+      {
+        name: "description",
+        content: "ILWIR Elite — a premium, invite-only tier for serious players.",
+      },
       { property: "og:title", content: `ILWIR Elite — ${APP_BRAND}` },
       { property: "og:description", content: "Premium. Prayer-aware. Invite-only." },
       { property: "og:url", content: shareUrl.elite() },
@@ -35,10 +38,13 @@ function ElitePage() {
       />
       <main className="relative z-10 mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-6 text-center">
         <Crown className="h-10 w-10 text-gold" />
-        <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.4em] text-gold">{APP_BRAND}</p>
+        <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.4em] text-gold">
+          {APP_BRAND}
+        </p>
         <h1 className="mt-3 font-display text-5xl font-bold text-pearl">Elite</h1>
         <p className="mt-3 max-w-xs text-sm text-mist">
-          A higher tier for ILWIR's most consistent players. Private sessions, verified hosts, and barakah-aware perks.
+          A higher tier for ILWIR's most consistent players. Private sessions, verified hosts, and
+          barakah-aware perks.
         </p>
         <div className="mt-8 grid w-full grid-cols-1 gap-2 text-left text-[12px]">
           {[
@@ -47,7 +53,10 @@ function ElitePage() {
             "Curated Deen + community drops",
             "Premium customer care",
           ].map((line) => (
-            <div key={line} className="flex items-start gap-2 rounded-2xl border border-gold/20 bg-card/40 px-4 py-3 text-pearl backdrop-blur-xl">
+            <div
+              key={line}
+              className="flex items-start gap-2 rounded-2xl border border-gold/20 bg-card/40 px-4 py-3 text-pearl backdrop-blur-xl"
+            >
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
               <span>{line}</span>
             </div>

@@ -13,7 +13,12 @@ const TOKEN_RE = /eyJ[\w-]+\.[\w-]+\.[\w-]+/g; // JWT-shaped
 const URL_RE = /https?:\/\/\S+/g;
 
 export function scrubForLog(input: unknown): string {
-  const s = typeof input === "string" ? input : input instanceof Error ? input.message : String(input ?? "");
+  const s =
+    typeof input === "string"
+      ? input
+      : input instanceof Error
+        ? input.message
+        : String(input ?? "");
   return s
     .replace(EMAIL_RE, "[email]")
     .replace(PHONE_RE, "[phone]")
@@ -24,11 +29,14 @@ export function scrubForLog(input: unknown): string {
 
 export type AvatarStage = "validate" | "crop" | "upload" | "save" | "cleanup";
 
-export function logAvatarError(stage: AvatarStage, err: unknown, meta?: Record<string, string | number | boolean>) {
+export function logAvatarError(
+  stage: AvatarStage,
+  err: unknown,
+  meta?: Record<string, string | number | boolean>,
+) {
   const message = scrubForLog(err);
   const scope = { stage, message, ...(meta ?? {}) };
   try {
-    // eslint-disable-next-line no-console
     console.warn("[avatar]", scope);
   } catch {
     /* noop */

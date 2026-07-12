@@ -54,9 +54,7 @@ describe("Members tab pending→approved (RQ + Supabase mock harness)", () => {
   }
 
   it("pill flips from actions → label('active') after the mutation + invalidate", async () => {
-    const supa = makeSupabaseMock([
-      { id: "m1", user_id: "u1", status: "pending_payment" },
-    ]);
+    const supa = makeSupabaseMock([{ id: "m1", user_id: "u1", status: "pending_payment" }]);
     const qc = new QueryClient();
     const key = ["club-members", "club-1"];
 
@@ -83,9 +81,7 @@ describe("Members tab pending→approved (RQ + Supabase mock harness)", () => {
   // 2. Dedicated pending → rejected pill label transition
   // -------------------------------------------------------------------------
   it("pill flips to label('rejected') immediately after rejection", async () => {
-    const supa = makeSupabaseMock([
-      { id: "m2", user_id: "u2", status: "pending_payment" },
-    ]);
+    const supa = makeSupabaseMock([{ id: "m2", user_id: "u2", status: "pending_payment" }]);
     const qc = new QueryClient();
     const key = ["club-members", "club-2"];
     await qc.prefetchQuery({

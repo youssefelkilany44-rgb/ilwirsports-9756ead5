@@ -82,9 +82,7 @@ function RegisterPage() {
         },
       });
       toast.success(
-        res.status === "confirmed"
-          ? "You're in!"
-          : "Submitted — pending organizer approval",
+        res.status === "confirmed" ? "You're in!" : "Submitted — pending organizer approval",
       );
       navigate({ to: "/tournaments/$tournamentId", params: { tournamentId } });
     } catch (e) {
@@ -120,9 +118,7 @@ function RegisterPage() {
       <div className="px-4 pt-6 flex items-center gap-3">
         <BackButton fallbackTo="/compete" />
         <div>
-          <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">
-            Tournament
-          </p>
+          <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">Tournament</p>
           <h1 className="text-xl font-semibold">{t.name}</h1>
         </div>
       </div>
@@ -148,9 +144,7 @@ function RegisterPage() {
         </div>
 
         <label className="block">
-          <span className="text-xs uppercase tracking-wider text-muted-foreground">
-            Team name
-          </span>
+          <span className="text-xs uppercase tracking-wider text-muted-foreground">Team name</span>
           <input
             value={teamName}
             onChange={(e) => setTeamName(e.target.value)}
@@ -169,9 +163,7 @@ function RegisterPage() {
                 type="button"
                 onClick={() => setRail("hitpay")}
                 className={`rounded-xl border p-3 text-sm text-left ${
-                  rail === "hitpay"
-                    ? "border-primary bg-primary/10"
-                    : "border-border bg-card/60"
+                  rail === "hitpay" ? "border-primary bg-primary/10" : "border-border bg-card/60"
                 }`}
               >
                 <div className="font-medium">HitPay</div>
@@ -209,8 +201,8 @@ function RegisterPage() {
             )}
             {rail === "hitpay" && (
               <p className="text-[11px] text-muted-foreground">
-                You'll be redirected to HitPay after submitting. Approval is automatic
-                once payment clears.
+                You'll be redirected to HitPay after submitting. Approval is automatic once payment
+                clears.
               </p>
             )}
           </div>

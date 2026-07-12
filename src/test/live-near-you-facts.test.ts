@@ -87,8 +87,8 @@ describe("computeFacts", () => {
 
   it("counts almostFull only when joined >= 70% of capacity", () => {
     const sessions = [
-      mkSession({ id: "full", offsetMs: 1 * HOUR, capacity: 10 }),     // 8/10 = 80%
-      mkSession({ id: "half", offsetMs: 1 * HOUR, capacity: 10 }),     // 5/10 = 50%
+      mkSession({ id: "full", offsetMs: 1 * HOUR, capacity: 10 }), // 8/10 = 80%
+      mkSession({ id: "half", offsetMs: 1 * HOUR, capacity: 10 }), // 5/10 = 50%
       mkSession({ id: "uncapped", offsetMs: 1 * HOUR, capacity: null }), // never almostFull
     ];
     const joined = { full: 8, half: 5, uncapped: 100 };

@@ -39,12 +39,7 @@ export function HomeFeedDiagnosticsPanel() {
           <ShieldAlert className="h-4 w-4" />
           Home feed diagnostics (admin)
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => q.refetch()}
-          disabled={q.isFetching}
-        >
+        <Button variant="ghost" size="sm" onClick={() => q.refetch()} disabled={q.isFetching}>
           <RefreshCw className={`h-3.5 w-3.5 ${q.isFetching ? "animate-spin" : ""}`} />
         </Button>
       </div>
@@ -71,11 +66,17 @@ export function HomeFeedDiagnosticsPanel() {
               <div className="flex items-center gap-2 text-right text-xs text-muted-foreground">
                 <span className="tabular-nums">{r.latencyMs}ms</span>
                 {r.ok ? (
-                  <span>· {r.count} row{r.count === 1 ? "" : "s"}</span>
+                  <span>
+                    · {r.count} row{r.count === 1 ? "" : "s"}
+                  </span>
                 ) : (
                   <>
-                    <span className="max-w-[220px] truncate text-destructive" title={r.message ?? ""}>
-                      · {r.code ? `${r.code}: ` : ""}{r.message ?? "failed"}
+                    <span
+                      className="max-w-[220px] truncate text-destructive"
+                      title={r.message ?? ""}
+                    >
+                      · {r.code ? `${r.code}: ` : ""}
+                      {r.message ?? "failed"}
                     </span>
                     <Button
                       variant="ghost"

@@ -21,7 +21,13 @@
  */
 import { spawnSync } from "node:child_process";
 import {
-  existsSync, mkdirSync, copyFileSync, readdirSync, readFileSync, writeFileSync, statSync,
+  existsSync,
+  mkdirSync,
+  copyFileSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+  statSync,
 } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -44,7 +50,16 @@ const REQUIRED = [
   "playwright-report",
 ];
 
-const report = { steps: [], missing: [], regressions: 0, validation: "pending", cached: false, dryRun: DRY, strict: STRICT, cache: { status: "unknown", reason: "", inputHash: "", trendExists: false } };
+const report = {
+  steps: [],
+  missing: [],
+  regressions: 0,
+  validation: "pending",
+  cached: false,
+  dryRun: DRY,
+  strict: STRICT,
+  cache: { status: "unknown", reason: "", inputHash: "", trendExists: false },
+};
 let exitCode = 0;
 
 const step = (name, fn) => {
@@ -69,7 +84,10 @@ const run = (cmd, argv) => {
 const hashFiles = (files) => {
   const h = createHash("sha256");
   for (const f of files.sort()) {
-    if (!existsSync(f)) { h.update(`${f}:missing\n`); continue; }
+    if (!existsSync(f)) {
+      h.update(`${f}:missing\n`);
+      continue;
+    }
     const s = statSync(f);
     h.update(`${f}:${s.size}:${s.mtimeMs}\n`);
   }
@@ -92,8 +110,9 @@ const writeSummary = () => {
       ``,
       `| Step | Status | Note |`,
       `| ---- | ------ | ---- |`,
-      ...report.steps.map((s) =>
-        `| ${s.name} | ${s.status} | ${(s.error || s.note || "").replace(/\n/g, " ").slice(0, 160)} |`,
+      ...report.steps.map(
+        (s) =>
+          `| ${s.name} | ${s.status} | ${(s.error || s.note || "").replace(/\n/g, " ").slice(0, 160)} |`,
       ),
     ];
     if (report.missing.length) {
@@ -111,20 +130,26 @@ process.on("exit", writeSummary);
 // 1. Artifact paths
 step("Verify required artifact paths exist", () => {
   const missing = REQUIRED.filter((p) => !existsSync(p));
-  const hasTrace = existsSync("test-results") &&
+  const hasTrace =
+    existsSync("test-results") &&
     readdirSync("test-results", { recursive: true }).some(
-      (f) => typeof f === "string" && (f.endsWith("trace.zip") || f.endsWith(".webm") || f.endsWith(".png")),
+      (f) =>
+        typeof f === "string" &&
+        (f.endsWith("trace.zip") || f.endsWith(".webm") || f.endsWith(".png")),
     );
   if (!hasTrace) missing.push("trace.zip|*.webm|*.png under test-results/");
   report.missing = missing;
-  if (missing.length) throw new Error(`Missing (run \`npm run e2e:seven-tabs\` first):\n- ${missing.join("\n- ")}`);
+  if (missing.length)
+    throw new Error(`Missing (run \`npm run e2e:seven-tabs\` first):\n- ${missing.join("\n- ")}`);
 });
 
 // 2. Cache evaluation (always runs so dry-run reports hit/miss + reason).
 const inputs = [join(ART_DIR, "retry-stats.json"), join(ART_DIR, "backend-errors.json")];
 const inputHash = hashFiles(inputs);
 let cache = {};
-try { cache = JSON.parse(readFileSync(CACHE_FILE, "utf8")); } catch {}
+try {
+  cache = JSON.parse(readFileSync(CACHE_FILE, "utf8"));
+} catch {}
 const trendExists = existsSync(TREND_OUT);
 const cacheHit = !NO_CACHE && cache.inputHash === inputHash && trendExists;
 const cacheReason = NO_CACHE
@@ -150,18 +175,25 @@ if (!DRY) {
     if (cacheHit) return "cache hit, reused trend.json";
     run("node", ["scripts/seven-tabs-retry-trend.mjs", TREND_DIR, "--out", TREND_OUT]);
     mkdirSync(TREND_DIR, { recursive: true });
-    writeFileSync(CACHE_FILE, JSON.stringify({ inputHash, generatedAt: new Date().toISOString() }, null, 2));
+    writeFileSync(
+      CACHE_FILE,
+      JSON.stringify({ inputHash, generatedAt: new Date().toISOString() }, null, 2),
+    );
   });
 } else {
-  step("Evaluate trend.json cache (dry-run)", () =>
-    `${cacheHit ? "would skip regen" : "would regenerate"} — ${cacheReason}`,
+  step(
+    "Evaluate trend.json cache (dry-run)",
+    () => `${cacheHit ? "would skip regen" : "would regenerate"} — ${cacheReason}`,
   );
 }
 
 // 3. Validate (strict mode propagates via env to validator).
 step("Validate trend.json against schema", () => {
   if (!existsSync(TREND_OUT)) {
-    if (DRY) { report.validation = "skipped (no trend.json)"; return "skipped"; }
+    if (DRY) {
+      report.validation = "skipped (no trend.json)";
+      return "skipped";
+    }
     throw new Error(`${TREND_OUT} missing`);
   }
   const r = spawnSync("node", ["scripts/validate-trend-json.mjs", TREND_OUT], {

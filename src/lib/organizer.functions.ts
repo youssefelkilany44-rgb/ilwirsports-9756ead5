@@ -43,11 +43,7 @@ async function pickAdminRecipient(supabaseAdmin: any): Promise<string | null> {
   return (data as { user_id?: string } | null)?.user_id ?? null;
 }
 
-async function ensureDmThread(
-  supabaseAdmin: any,
-  userA: string,
-  userB: string,
-): Promise<string> {
+async function ensureDmThread(supabaseAdmin: any, userA: string, userB: string): Promise<string> {
   // Normalize ordering so a thread between two users is unique regardless of who initiated.
   const [a, b] = userA < userB ? [userA, userB] : [userB, userA];
   const { data: existing } = await supabaseAdmin
@@ -115,9 +111,7 @@ export const submitOrganizerApplication = createServerFn({ method: "POST" })
     const createdAt = (profile as any)?.created_at
       ? new Date((profile as any).created_at)
       : new Date();
-    const ageDays = Math.floor(
-      (Date.now() - createdAt.getTime()) / (1000 * 60 * 60 * 24),
-    );
+    const ageDays = Math.floor((Date.now() - createdAt.getTime()) / (1000 * 60 * 60 * 24));
     if (ageDays < MIN_ACCOUNT_AGE_DAYS) {
       throw new Error(
         `Your account must be at least ${MIN_ACCOUNT_AGE_DAYS} days old to apply. (Currently ${ageDays} day${ageDays === 1 ? "" : "s"}.)`,
@@ -190,9 +184,7 @@ export const submitOrganizerApplication = createServerFn({ method: "POST" })
         .from("user_roles")
         .select("user_id")
         .eq("role", "admin");
-      const adminIds = ((admins ?? []) as Array<{ user_id: string }>).map(
-        (r) => r.user_id,
-      );
+      const adminIds = ((admins ?? []) as Array<{ user_id: string }>).map((r) => r.user_id);
       if (adminIds.length > 0) {
         await notifyUsers({
           userIds: adminIds,
@@ -233,7 +225,11 @@ export const withdrawOrganizerApplication = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("organizer_applications")
-      .update({ status: "rejected", reviewer_note: "Withdrawn by applicant", decided_at: new Date().toISOString() })
+      .update({
+        status: "rejected",
+        reviewer_note: "Withdrawn by applicant",
+        decided_at: new Date().toISOString(),
+      })
       .eq("id", data.applicationId);
     if (error) throw new Error(error.message);
 
@@ -267,9 +263,7 @@ export const listOrganizerApplications = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        status: z
-          .array(z.enum(["pending", "needs_info", "approved", "rejected"]))
-          .optional(),
+        status: z.array(z.enum(["pending", "needs_info", "approved", "rejected"])).optional(),
         search: z.string().trim().max(120).optional(),
         page: z.number().int().min(1).max(1000).optional(),
         pageSize: z.number().int().min(1).max(100).optional(),
@@ -302,7 +296,7 @@ export const listOrganizerApplications = createServerFn({ method: "POST" })
     const userIds = Array.from(
       new Set(((rows ?? []) as Array<{ user_id: string }>).map((r) => r.user_id)),
     );
-    let profilesById = new Map<string, any>();
+    const profilesById = new Map<string, any>();
     if (userIds.length > 0) {
       const { data: profs } = await supabaseAdmin
         .from("profiles")
@@ -319,7 +313,10 @@ export const listOrganizerApplications = createServerFn({ method: "POST" })
           .filter((x): x is string => !!x),
       ),
     );
-    const lastByThread = new Map<string, { body: string | null; created_at: string; sender_id: string }>();
+    const lastByThread = new Map<
+      string,
+      { body: string | null; created_at: string; sender_id: string }
+    >();
     if (threadIds.length > 0) {
       const { data: msgs } = await supabaseAdmin
         .from("dm_messages")
@@ -327,9 +324,18 @@ export const listOrganizerApplications = createServerFn({ method: "POST" })
         .in("thread_id", threadIds)
         .order("created_at", { ascending: false })
         .limit(threadIds.length * 5);
-      for (const m of (msgs ?? []) as Array<{ thread_id: string; body: string | null; created_at: string; sender_id: string }>) {
+      for (const m of (msgs ?? []) as Array<{
+        thread_id: string;
+        body: string | null;
+        created_at: string;
+        sender_id: string;
+      }>) {
         if (!lastByThread.has(m.thread_id)) {
-          lastByThread.set(m.thread_id, { body: m.body, created_at: m.created_at, sender_id: m.sender_id });
+          lastByThread.set(m.thread_id, {
+            body: m.body,
+            created_at: m.created_at,
+            sender_id: m.sender_id,
+          });
         }
       }
     }
@@ -337,10 +343,10 @@ export const listOrganizerApplications = createServerFn({ method: "POST" })
     const items = ((rows ?? []) as any[]).map((r) => ({
       ...r,
       applicant: profilesById.get(r.user_id) ?? null,
-      last_message: r.support_thread_id ? lastByThread.get(r.support_thread_id) ?? null : null,
+      last_message: r.support_thread_id ? (lastByThread.get(r.support_thread_id) ?? null) : null,
     }));
 
-    let q2 = supabaseAdmin
+    const q2 = supabaseAdmin
       .from("organizer_applications")
       .select("*", { count: "exact", head: true });
     if (data.search && userIds.length > 0) {
@@ -378,7 +384,11 @@ export const decideOrganizerApplication = createServerFn({ method: "POST" })
     if (!before) throw new Error("Application not found.");
 
     const nextStatus =
-      data.decision === "approve" ? "approved" : data.decision === "reject" ? "rejected" : "needs_info";
+      data.decision === "approve"
+        ? "approved"
+        : data.decision === "reject"
+          ? "rejected"
+          : "needs_info";
     const decidedAt = data.decision === "needs_info" ? null : new Date().toISOString();
 
     const { data: after, error: upErr } = await supabaseAdmin
@@ -467,7 +477,7 @@ export const decideOrganizerApplication = createServerFn({ method: "POST" })
         body:
           data.decision === "approve"
             ? "Your blue tick is live. Open the app to set up your first league or tournament."
-            : data.note ?? "Tap to see the full message from our team.",
+            : (data.note ?? "Tap to see the full message from our team."),
         url: "/become-organizer",
         source: "organizer.application_decided",
         dedupeKey: `organizer_app_decided:${data.applicationId}:${nextStatus}`,
@@ -540,7 +550,6 @@ export const getMyOrganizerCapability = createServerFn({ method: "POST" })
     const gate = await loadCanOrganize(supabase, supabaseAdmin, userId);
     return gate;
   });
-
 
 async function loadCanOrganize(
   supabase: any,
@@ -722,9 +731,7 @@ export const createOrganizerLeague = createServerFn({ method: "POST" })
 const CreateTournamentSchema = z.object({
   name: z.string().trim().min(3).max(120),
   sport: z.string().trim().min(1).max(60),
-  format: z
-    .enum(["single_elim", "double_elim", "round_robin", "swiss"])
-    .default("single_elim"),
+  format: z.enum(["single_elim", "double_elim", "round_robin", "swiss"]).default("single_elim"),
   city: z.string().trim().max(120).optional().nullable(),
   description: z.string().trim().max(4000).optional().nullable(),
   bannerUrl: z.string().url().max(1000).optional().nullable(),
@@ -898,9 +905,7 @@ export const listCompetitionsPendingReview = createServerFn({ method: "POST" })
     if (organizerIds.length > 0) {
       const { data: profs } = await supabaseAdmin
         .from("profiles")
-        .select(
-          "id,username,display_name,avatar_url,is_verified,can_organize,display_tier",
-        )
+        .select("id,username,display_name,avatar_url,is_verified,can_organize,display_tier")
         .in("id", organizerIds);
       for (const p of (profs ?? []) as any[]) profilesById.set(p.id, p);
     }
@@ -908,7 +913,7 @@ export const listCompetitionsPendingReview = createServerFn({ method: "POST" })
     return {
       items: items.map((r) => ({
         ...r,
-        organizer: r.organizer_user_id ? profilesById.get(r.organizer_user_id) ?? null : null,
+        organizer: r.organizer_user_id ? (profilesById.get(r.organizer_user_id) ?? null) : null,
       })),
       total,
       page,
@@ -994,7 +999,7 @@ export const decideCompetitionReview = createServerFn({ method: "POST" })
           body:
             data.decision === "approve"
               ? `"${compName}" is now live.`
-              : data.note ?? "Tap to see the reviewer's note.",
+              : (data.note ?? "Tap to see the reviewer's note."),
           url: "/me/organizing",
           source: "organizer.competition_decided",
           dedupeKey: `comp_decided:${data.competitionType}:${data.competitionId}:${nextStatus}`,
@@ -1022,16 +1027,12 @@ export const listMyOrganizing = createServerFn({ method: "POST" })
 
     let lq = supabaseAdmin
       .from("leagues")
-      .select(
-        "id,name,sport,review_status,review_note,reviewed_at,created_at,status,slug",
-      )
+      .select("id,name,sport,review_status,review_note,reviewed_at,created_at,status,slug")
       .eq("organizer_user_id", userId)
       .order("created_at", { ascending: false });
     let tq = supabaseAdmin
       .from("tournaments")
-      .select(
-        "id,name,review_status,review_note,reviewed_at,created_at,status,fee_cents",
-      )
+      .select("id,name,review_status,review_note,reviewed_at,created_at,status,fee_cents")
       .eq("organizer_user_id", userId)
       .order("created_at", { ascending: false });
     if (data.status) {

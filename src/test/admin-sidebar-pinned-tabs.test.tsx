@@ -38,8 +38,19 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => () => {},
   useRouterState: () => "/admin",
 }));
-vi.mock("@/components/auth/AuthBootGate", () => ({ AuthBootGate: ({ children }: any) => children }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }), signOut: async () => {} } } }));
+vi.mock("@/components/auth/AuthBootGate", () => ({
+  AuthBootGate: ({ children }: any) => children,
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: null }, error: null }),
+      getUser: async () => ({ data: { user: null }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      signOut: async () => {},
+    },
+  },
+}));
 vi.mock("@/lib/admin.functions", () => ({ getStaffRole: async () => null }));
 vi.mock("@/lib/admin-guard", () => ({ requireAdminSession: async () => {} }));
 vi.mock("@/lib/redirect-trace", () => ({ traceRedirect: () => {} }));
@@ -100,11 +111,7 @@ describe("admin sidebar — pinned tabs", () => {
     });
 
     // Insertion order = render order in the favorites row.
-    expect(result.current.pinned).toEqual([
-      "/admin/users",
-      "/admin/orders",
-      "/admin/payments",
-    ]);
+    expect(result.current.pinned).toEqual(["/admin/users", "/admin/orders", "/admin/payments"]);
     expect(result.current.isPinned("/admin/orders")).toBe(true);
 
     await act(async () => {
@@ -140,10 +147,7 @@ describe("admin sidebar — pinned tabs", () => {
     await act(async () => {
       await flushMicrotasks();
     });
-    expect(result.current.pinned).toEqual([
-      "/admin/reports",
-      "/admin/venues",
-    ]);
+    expect(result.current.pinned).toEqual(["/admin/reports", "/admin/venues"]);
   });
 
   it("caps the favorites row at 8 entries", async () => {

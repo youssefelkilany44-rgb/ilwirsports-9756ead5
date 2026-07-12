@@ -1,8 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  evaluateSessionAccess,
-  isPrivateAccessError,
-} from "@/lib/session-access";
+import { evaluateSessionAccess, isPrivateAccessError } from "@/lib/session-access";
 
 describe("evaluateSessionAccess", () => {
   const base = { hostId: "host-1", userId: "user-1", clubId: "club-1" };
@@ -73,11 +70,9 @@ describe("evaluateSessionAccess", () => {
 
 describe("isPrivateAccessError", () => {
   it("matches the SQL invite-required message", () => {
-    expect(
-      isPrivateAccessError(
-        "This is a private session — an invite is required to join",
-      ),
-    ).toBe(true);
+    expect(isPrivateAccessError("This is a private session — an invite is required to join")).toBe(
+      true,
+    );
   });
   it("matches expired-invite redemption errors", () => {
     expect(isPrivateAccessError("Invalid or expired invite")).toBe(true);

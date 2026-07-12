@@ -23,14 +23,21 @@ import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
 import { FivePillarsFooter } from "@/components/competitive/PremiumSurfaceKit";
 
-
 export const Route = createFileRoute("/compete")({
   head: () => ({
     meta: [
       { title: "Compete · Flex Leagues — ILWIR" },
-      { name: "description", content: "Join an ILWIR Flex League — play on your schedule, climb the ladder, earn ranking points." },
+      {
+        name: "description",
+        content:
+          "Join an ILWIR Flex League — play on your schedule, climb the ladder, earn ranking points.",
+      },
       { property: "og:title", content: "ILWIR Compete · Flex Leagues" },
-      { property: "og:description", content: "Pick-up ladders for tennis, padel & badminton. Rated matches, anti-grind caps, real ranking." },
+      {
+        property: "og:description",
+        content:
+          "Pick-up ladders for tennis, padel & badminton. Rated matches, anti-grind caps, real ranking.",
+      },
     ],
   }),
   errorComponent: ({ error }) => (
@@ -64,10 +71,12 @@ function CompetePage() {
     queryFn: async (): Promise<Row[]> => {
       const { data: seasons, error } = await supabase
         .from("league_seasons")
-        .select(`
+        .select(
+          `
           id, name, status, entry_fee_cents, currency, starts_at, ends_at,
           league:leagues!inner(id, name, format, sport, organizer_user_id)
-        `)
+        `,
+        )
         .in("status", ["open", "active"])
         .order("starts_at", { ascending: true });
       if (error) throw error;
@@ -116,11 +125,9 @@ function CompetePage() {
   // When the third-party visibility kill-switch is OFF, hide community/club
   // comps (organizer_user_id != null) from public browse paths. ILWIR-organized
   // comps (organizer_user_id IS NULL) always show.
-  const allRows = data ?? [];
+  const allRows = Array.from(new Map((data ?? []).map((row) => [row.season_id, row])).values());
   const ilwirRows = allRows.filter((r) => !r.organizer_user_id);
-  const communityRows = thirdPartyVisible
-    ? allRows.filter((r) => !!r.organizer_user_id)
-    : [];
+  const communityRows = thirdPartyVisible ? allRows.filter((r) => !!r.organizer_user_id) : [];
   const showComingSoon = !thirdPartyVisible || communityRows.length === 0;
   const live = ilwirRows.filter((r) => r.status === "active");
   const open = ilwirRows.filter((r) => r.status !== "active");
@@ -130,11 +137,17 @@ function CompetePage() {
   const capFn = useServerFn(getMyOrganizerCapability);
   const { data: cap } = useQuery({
     queryKey: ["my-organizer-capability"],
-    queryFn: () => capFn({ data: {} as any }).catch(() => ({ canOrganize: false, isAdmin: false, reason: "anon" })),
+    queryFn: () =>
+      capFn({ data: {} as any }).catch(() => ({
+        canOrganize: false,
+        isAdmin: false,
+        reason: "anon",
+      })),
     staleTime: 60_000,
   });
   const canOrganize = !!(cap as any)?.canOrganize;
   const [createKind, setCreateKind] = useState<"league" | "tournament" | null>(null);
+  const [teamLeagueInfoOpen, setTeamLeagueInfoOpen] = useState(false);
 
   const { user } = useAuth();
   const snapshotFn = useServerFn(getMyCompeteSnapshot);
@@ -152,7 +165,12 @@ function CompetePage() {
   });
   const [snapStatus, setSnapStatus] = useState<string | null>(null);
   const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (statusTimerRef.current) clearTimeout(statusTimerRef.current); }, []);
+  useEffect(
+    () => () => {
+      if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+    },
+    [],
+  );
   const handleRefreshSnapshot = useOnceAction(async () => {
     if (isSnapFetching) return;
     if (statusTimerRef.current) {
@@ -180,8 +198,11 @@ function CompetePage() {
           hasPriorSnapshot: !!snapshot,
           divisionCode: snapshot?.myPlayer?.divisionCode ?? null,
           online: typeof navigator !== "undefined" ? navigator.onLine : null,
-          // @ts-expect-error — connection is non-standard but present on most mobile UAs
-          netType: typeof navigator !== "undefined" ? navigator.connection?.effectiveType ?? null : null,
+          netType:
+            typeof navigator !== "undefined"
+              ? ((navigator as Navigator & { connection?: { effectiveType?: string } }).connection
+                  ?.effectiveType ?? null)
+              : null,
           ua: typeof navigator !== "undefined" ? navigator.userAgent : null,
           ts: new Date().toISOString(),
         },
@@ -195,221 +216,311 @@ function CompetePage() {
 
   return (
     <main className="mx-auto min-h-screen max-w-3xl bg-[#06090a] pb-[calc(var(--bottom-nav-h)+1.25rem)]">
-
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/" />
         <h1 className="font-display text-sm font-bold text-pearl">Compete</h1>
       </div>
       <div className="px-4 pt-4">
-      {/* ── COMPETE HERO ── */}
-      <div className="relative mb-6 overflow-hidden rounded-3xl border border-emerald-core/30 bg-gradient-to-br from-[oklch(0.13_0.04_158)] via-card to-[oklch(0.11_0.03_155)] p-6 shadow-[0_8px_40px_-12px_oklch(0.45_0.16_160_/_0.4)]">
-        <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full blur-3xl" style={{ background: "oklch(0.45 0.16 160 / 0.15)" }} />
-        <p className="relative flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.32em] text-emerald-glow">
-          <span aria-hidden>⚡</span> Compete
-        </p>
-        <h1 className="relative mt-1.5 font-display text-[26px] font-black leading-[1.05] text-pearl">
-          Leagues · Tournaments · Ladder
-        </h1>
-        <p className="relative mt-1.5 text-[13px] text-mist/80 leading-relaxed">
-          Climb divisions. Win cups. Earn your ring.
-        </p>
-        {canOrganize && (
-          <div className="relative mt-3 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCreateKind("league")}
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 hover:bg-primary/25 text-primary px-3 py-1.5 text-[12px] font-semibold transition-colors"
-            >
-              <Plus className="size-3.5" /> Create league
-            </button>
-            <button
-              type="button"
-              onClick={() => setCreateKind("tournament")}
-              className="inline-flex items-center gap-1.5 rounded-full bg-gold/15 hover:bg-gold/25 text-gold px-3 py-1.5 text-[12px] font-semibold transition-colors"
-            >
-              <Swords className="size-3.5" /> Create tournament
-            </button>
-            <Link to="/me/organizing" className="text-[11px] text-muted-foreground hover:text-pearl underline-offset-2 hover:underline ml-1">
-              My organizing
-            </Link>
-          </div>
-        )}
-      </div>
-
-      {/* ── PERSONAL CARDS ── */}
-      {user && (isSnapLoading || (isSnapFetching && !snapshot)) && (
-        <div className="mb-6 grid grid-cols-2 gap-3" aria-busy="true" aria-label="Loading your compete snapshot">
-          <div className="h-[108px] animate-pulse rounded-2xl border border-border bg-card/60" />
-          <div className="h-[108px] animate-pulse rounded-2xl border border-emerald-core/20 bg-card/60" />
-        </div>
-      )}
-      {user && !isSnapLoading && !snapshot?.myPlayer && (
-        <div className="mb-6 rounded-2xl border border-dashed border-emerald-core/30 bg-card/50 p-5 text-center">
-          <p className="font-display text-sm font-bold text-pearl">You're not in a division yet</p>
-          <p className="mt-1 text-[12px] text-mist/70">Join a Flex Ladder season to get matched, rated, and ranked.</p>
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-            <Link to="/leagues" className="inline-flex items-center gap-1.5 rounded-full bg-emerald-core/20 hover:bg-emerald-core/30 text-emerald-glow px-3 py-1.5 text-[12px] font-semibold transition-colors">
-              <Trophy className="size-3.5" /> Join a division
-            </Link>
-            {canOrganize && (
+        {/* ── COMPETE HERO ── */}
+        <div className="relative mb-6 overflow-hidden rounded-3xl border border-emerald-core/30 bg-gradient-to-br from-[oklch(0.13_0.04_158)] via-card to-[oklch(0.11_0.03_155)] p-6 shadow-[0_8px_40px_-12px_oklch(0.45_0.16_160_/_0.4)]">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full blur-3xl"
+            style={{ background: "oklch(0.45 0.16 160 / 0.15)" }}
+          />
+          <p className="relative flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.32em] text-emerald-glow">
+            <span aria-hidden>⚡</span> Compete
+          </p>
+          <h1 className="relative mt-1.5 font-display text-[26px] font-black leading-[1.05] text-pearl">
+            Leagues · Tournaments · Ladder
+          </h1>
+          <p className="relative mt-1.5 text-[13px] text-mist/80 leading-relaxed">
+            Climb divisions. Win cups. Earn your ring.
+          </p>
+          {canOrganize && (
+            <div className="relative mt-3 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setCreateKind("league")}
                 className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 hover:bg-primary/25 text-primary px-3 py-1.5 text-[12px] font-semibold transition-colors"
               >
-                <Plus className="size-3.5" /> Start a league
+                <Plus className="size-3.5" /> Create league
               </button>
-            )}
-          </div>
-        </div>
-      )}
-      {snapshot?.myPlayer && (
-        <div className="mb-6 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-border bg-card/70 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">Your next match</p>
               <button
                 type="button"
-                onClick={handleRefreshSnapshot}
-                disabled={isSnapFetching}
-                aria-label="Refresh next match"
-                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-mist/70 hover:text-pearl hover:bg-pearl/5 disabled:opacity-50 transition-colors"
+                onClick={() => setCreateKind("tournament")}
+                className="inline-flex items-center gap-1.5 rounded-full bg-gold/15 hover:bg-gold/25 text-gold px-3 py-1.5 text-[12px] font-semibold transition-colors"
               >
-                <RefreshCw className={`size-3 ${isSnapFetching ? "animate-spin" : ""}`} />
+                <Swords className="size-3.5" /> Create tournament
               </button>
+              <Link
+                to="/me/organizing"
+                className="text-[11px] text-muted-foreground hover:text-pearl underline-offset-2 hover:underline ml-1"
+              >
+                My organizing
+              </Link>
             </div>
-            {snapshot.nextMatch ? (
-              <>
-                <p className="mt-1.5 font-display text-sm font-bold text-pearl line-clamp-1">
-                  vs {snapshot.nextMatch.opponent_display_name ?? "Opponent"}
-                </p>
-                <p className="mt-0.5 text-[11px] text-mist">
-                  {snapshot.nextMatch.scheduled_at
-                    ? new Date(snapshot.nextMatch.scheduled_at).toLocaleDateString("en-MY", { weekday: "short", hour: "2-digit", minute: "2-digit" })
-                    : "TBD"}
-                </p>
-                {snapshot.nextMatch.venue_name && (
-                  <p className="mt-0.5 text-[10px] text-mist/60 truncate">{snapshot.nextMatch.venue_name}</p>
-                )}
-              </>
-            ) : (
-              <>
-                <p className="mt-1.5 font-display text-sm font-bold text-pearl">No upcoming matches</p>
-                <p className="mt-0.5 text-[10px] text-mist/60">Propose one to a division rival</p>
-              </>
-            )}
-            {snapStatus && (
-              <p className="mt-1.5 text-[10px] text-emerald-glow/80" role="status">{snapStatus}</p>
-            )}
-          </div>
-          <div className="rounded-2xl border border-emerald-core/30 bg-gradient-to-br from-emerald-core/10 to-card/60 p-4">
-            <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow/70">Your division</p>
-            <p className="mt-1.5 font-display text-2xl font-black text-pearl">
-              {snapshot.myPlayer.divisionCode}
-            </p>
-            <div className="mt-0.5 flex items-baseline gap-1.5">
-              {snapshot.myPlayer.rank && (
-                <span className="text-[13px] font-bold text-emerald-glow">#{snapshot.myPlayer.rank}</span>
-              )}
-              <span className="text-[11px] text-mist">Rating {snapshot.myPlayer.rating}</span>
-            </div>
-            <p className="mt-0.5 text-[10px] text-mist/60 truncate">{snapshot.myPlayer.leagueName}</p>
-          </div>
+          )}
         </div>
-      )}
 
-      {/* ── BENTO NAVIGATION HUB ── */}
-      <div className="mb-6">
-        <div className="mb-2 flex items-center justify-between">
-          <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-mist/60">The /compete hub</p>
-          <span className="text-[10px] text-mist/40">→</span>
-        </div>
-        <div className="grid grid-cols-3 gap-2.5">
-          <a
-            href="#ilwir-premier"
-            className="group flex flex-col items-center gap-2 rounded-2xl border border-emerald-core/25 bg-emerald-core/8 p-4 text-center transition hover:border-emerald-core/50 hover:bg-emerald-core/15"
+        {/* ── PERSONAL CARDS ── */}
+        {user && (isSnapLoading || (isSnapFetching && !snapshot)) && (
+          <div
+            className="mb-6 grid grid-cols-2 gap-3"
+            aria-busy="true"
+            aria-label="Loading your compete snapshot"
           >
-            <span className="text-2xl" aria-hidden>🎾</span>
-            <div>
-              <p className="font-display text-[12px] font-bold text-pearl">Flex Ladder</p>
-              <p className="text-[9px] text-mist/60">Tennis · padel · pickleball</p>
-            </div>
-          </a>
-          <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            title="Team Leagues launches next season — solo Flex Ladder is live now."
-            className="relative flex flex-col items-center gap-2 rounded-2xl border border-border/60 bg-card/40 p-4 text-center opacity-70 cursor-not-allowed"
-          >
-            <Lock className="absolute top-2 right-2 size-3 text-mist/50" aria-hidden />
-            <span className="text-2xl" aria-hidden>⚽</span>
-            <div>
-              <p className="font-display text-[12px] font-bold text-pearl">Team Leagues</p>
-              <p className="text-[9px] text-emerald-glow/70 font-semibold uppercase tracking-wider">Next season</p>
-            </div>
-          </button>
-          <Link
-            to="/tournaments"
-            className="group flex flex-col items-center gap-2 rounded-2xl border border-gold/25 bg-gold/8 p-4 text-center transition hover:border-gold/50 hover:bg-gold/15"
-          >
-            <span className="text-2xl" aria-hidden>🏆</span>
-            <div>
-              <p className="font-display text-[12px] font-bold text-pearl">Tournaments</p>
-              <p className="text-[9px] text-mist/60">Brackets · live scoring</p>
-            </div>
-          </Link>
-        </div>
-      </div>
-
-      <div id="ilwir-premier" />
-
-      <Section title="ILWIR Premier · Live now" icon={<Sparkles className="size-4 text-emerald-glow" />} empty="No live ILWIR Premier seasons right now.">
-        {!isLoading && live.map((r) => <LeagueCard key={r.season_id} r={r} />)}
-      </Section>
-
-      <Section title="ILWIR Premier · Open to join" icon={<Trophy className="size-4 text-gold" />} empty="No upcoming ILWIR Premier seasons listed.">
-        {!isLoading && open.map((r) => <LeagueCard key={r.season_id} r={r} />)}
-      </Section>
-
-      <section className="mb-7">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-pearl mb-2">
-          <Trophy className="size-4 text-emerald-glow" /> Club competitions
-        </h2>
-        {!isLoading && (communityLive.length > 0 || communityOpen.length > 0) && (
-          <div className="grid gap-2.5 mb-3">
-            {communityLive.map((r) => <LeagueCard key={r.season_id} r={r} />)}
-            {communityOpen.map((r) => <LeagueCard key={r.season_id} r={r} />)}
+            <div className="h-[108px] animate-pulse rounded-2xl border border-border bg-card/60" />
+            <div className="h-[108px] animate-pulse rounded-2xl border border-emerald-core/20 bg-card/60" />
           </div>
         )}
-        {showComingSoon && <CommunityComingSoonCard />}
-      </section>
+        {user && !isSnapLoading && !snapshot?.myPlayer && (
+          <div className="mb-6 rounded-2xl border border-dashed border-emerald-core/30 bg-card/50 p-5 text-center">
+            <p className="font-display text-sm font-bold text-pearl">
+              You're not in a division yet
+            </p>
+            <p className="mt-1 text-[12px] text-mist/70">
+              Join a Flex Ladder season to get matched, rated, and ranked.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <Link
+                to="/leagues"
+                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-core/20 hover:bg-emerald-core/30 text-emerald-glow px-3 py-1.5 text-[12px] font-semibold transition-colors"
+              >
+                <Trophy className="size-3.5" /> Join a division
+              </Link>
+              {canOrganize && (
+                <button
+                  type="button"
+                  onClick={() => setCreateKind("league")}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 hover:bg-primary/25 text-primary px-3 py-1.5 text-[12px] font-semibold transition-colors"
+                >
+                  <Plus className="size-3.5" /> Start a league
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {snapshot?.myPlayer && (
+          <div className="mb-6 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-border bg-card/70 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">
+                  Your next match
+                </p>
+                <button
+                  type="button"
+                  onClick={handleRefreshSnapshot}
+                  disabled={isSnapFetching}
+                  aria-label="Refresh next match"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-mist/70 hover:text-pearl hover:bg-pearl/5 disabled:opacity-50 transition-colors"
+                >
+                  <RefreshCw className={`size-3 ${isSnapFetching ? "animate-spin" : ""}`} />
+                </button>
+              </div>
+              {snapshot.nextMatch ? (
+                <>
+                  <p className="mt-1.5 font-display text-sm font-bold text-pearl line-clamp-1">
+                    vs {snapshot.nextMatch.opponent_display_name ?? "Opponent"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-mist">
+                    {snapshot.nextMatch.scheduled_at
+                      ? new Date(snapshot.nextMatch.scheduled_at).toLocaleDateString("en-MY", {
+                          weekday: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      : "TBD"}
+                  </p>
+                  {snapshot.nextMatch.venue_name && (
+                    <p className="mt-0.5 text-[10px] text-mist/60 truncate">
+                      {snapshot.nextMatch.venue_name}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="mt-1.5 font-display text-sm font-bold text-pearl">
+                    No upcoming matches
+                  </p>
+                  <p className="mt-0.5 text-[10px] text-mist/60">Propose one to a division rival</p>
+                </>
+              )}
+              {snapStatus && (
+                <p className="mt-1.5 text-[10px] text-emerald-glow/80" role="status">
+                  {snapStatus}
+                </p>
+              )}
+            </div>
+            <div className="rounded-2xl border border-emerald-core/30 bg-gradient-to-br from-emerald-core/10 to-card/60 p-4">
+              <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow/70">
+                Your division
+              </p>
+              <p className="mt-1.5 font-display text-2xl font-black text-pearl">
+                {snapshot.myPlayer.divisionCode}
+              </p>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                {snapshot.myPlayer.rank && (
+                  <span className="text-[13px] font-bold text-emerald-glow">
+                    #{snapshot.myPlayer.rank}
+                  </span>
+                )}
+                <span className="text-[11px] text-mist">Rating {snapshot.myPlayer.rating}</span>
+              </div>
+              <p className="mt-0.5 text-[10px] text-mist/60 truncate">
+                {snapshot.myPlayer.leagueName}
+              </p>
+            </div>
+          </div>
+        )}
 
-      {isLoading && (
-        <div className="grid gap-3 mt-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-24 rounded-2xl border border-border bg-card/60" />
-          ))}
+        {/* ── BENTO NAVIGATION HUB ── */}
+        <div className="mb-6">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-mist/60">
+              The /compete hub
+            </p>
+            <span className="text-[10px] text-mist/40">→</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2.5">
+            <a
+              href="#ilwir-premier"
+              className="group flex flex-col items-center gap-2 rounded-2xl border border-emerald-core/25 bg-emerald-core/8 p-4 text-center transition hover:border-emerald-core/50 hover:bg-emerald-core/15"
+            >
+              <span className="text-2xl" aria-hidden>
+                🎾
+              </span>
+              <div>
+                <p className="font-display text-[12px] font-bold text-pearl">Flex Ladder</p>
+                <p className="text-[9px] text-mist/60">Tennis · padel · pickleball</p>
+              </div>
+            </a>
+            <button
+              type="button"
+              onClick={() => setTeamLeagueInfoOpen((open) => !open)}
+              aria-expanded={teamLeagueInfoOpen}
+              aria-controls="team-leagues-status"
+              className="relative flex flex-col items-center gap-2 rounded-2xl border border-border/60 bg-card/40 p-4 text-center transition hover:border-emerald-core/35 hover:bg-card/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+            >
+              <Lock className="absolute top-2 right-2 size-3 text-mist/50" aria-hidden />
+              <span className="text-2xl" aria-hidden>
+                ⚽
+              </span>
+              <div>
+                <p className="font-display text-[12px] font-bold text-pearl">Team Leagues</p>
+                <p className="text-[9px] text-emerald-glow/70 font-semibold uppercase tracking-wider">
+                  Next season
+                </p>
+              </div>
+            </button>
+            <Link
+              to="/tournaments"
+              className="group flex flex-col items-center gap-2 rounded-2xl border border-gold/25 bg-gold/8 p-4 text-center transition hover:border-gold/50 hover:bg-gold/15"
+            >
+              <span className="text-2xl" aria-hidden>
+                🏆
+              </span>
+              <div>
+                <p className="font-display text-[12px] font-bold text-pearl">Tournaments</p>
+                <p className="text-[9px] text-mist/60">Brackets · live scoring</p>
+              </div>
+            </Link>
+          </div>
+          {teamLeagueInfoOpen && (
+            <div
+              id="team-leagues-status"
+              role="status"
+              className="mt-3 rounded-xl border border-emerald-core/25 bg-emerald-core/8 px-4 py-3 text-left"
+            >
+              <p className="text-xs font-bold text-pearl">Team Leagues are not open yet</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-mist">
+                The team-season flow is still being prepared. Flex Ladder is live now for rated
+                matches on your schedule.
+              </p>
+              <a
+                href="#ilwir-premier"
+                className="mt-2 inline-flex min-h-9 items-center text-xs font-bold text-emerald-glow underline-offset-4 hover:underline"
+              >
+                Explore the live Flex Ladder
+              </a>
+            </div>
+          )}
         </div>
-      )}
 
-      <CreateCompetitionDialog
-        open={!!createKind}
-        onOpenChange={(v) => { if (!v) setCreateKind(null); }}
-        kind={createKind ?? "league"}
-      />
+        <div id="ilwir-premier" />
+
+        <Section
+          title="ILWIR Premier · Live now"
+          icon={<Sparkles className="size-4 text-emerald-glow" />}
+          empty="No live ILWIR Premier seasons right now."
+        >
+          {!isLoading && live.map((r) => <LeagueCard key={r.season_id} r={r} />)}
+        </Section>
+
+        <Section
+          title="ILWIR Premier · Open to join"
+          icon={<Trophy className="size-4 text-gold" />}
+          empty="No upcoming ILWIR Premier seasons listed."
+        >
+          {!isLoading && open.map((r) => <LeagueCard key={r.season_id} r={r} />)}
+        </Section>
+
+        <section className="mb-7">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-pearl mb-2">
+            <Trophy className="size-4 text-emerald-glow" /> Club competitions
+          </h2>
+          {!isLoading && (communityLive.length > 0 || communityOpen.length > 0) && (
+            <div className="grid gap-2.5 mb-3">
+              {communityLive.map((r) => (
+                <LeagueCard key={r.season_id} r={r} />
+              ))}
+              {communityOpen.map((r) => (
+                <LeagueCard key={r.season_id} r={r} />
+              ))}
+            </div>
+          )}
+          {showComingSoon && <CommunityComingSoonCard />}
+        </section>
+
+        {isLoading && (
+          <div className="grid gap-3 mt-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-24 rounded-2xl border border-border bg-card/60" />
+            ))}
+          </div>
+        )}
+
+        <CreateCompetitionDialog
+          open={!!createKind}
+          onOpenChange={(v) => {
+            if (!v) setCreateKind(null);
+          }}
+          kind={createKind ?? "league"}
+        />
       </div>
       <FivePillarsFooter />
     </main>
   );
 }
 
-
-function Section({ title, icon, empty, children }: { title: string; icon: React.ReactNode; empty: string; children: React.ReactNode }) {
+function Section({
+  title,
+  icon,
+  empty,
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  empty: string;
+  children: React.ReactNode;
+}) {
   const arr = Array.isArray(children) ? children.filter(Boolean) : children ? [children] : [];
   return (
     <section className="mb-7">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-pearl mb-2">{icon}{title}</h2>
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-pearl mb-2">
+        {icon}
+        {title}
+      </h2>
       {arr.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border/70 bg-card/40 p-5 text-[12px] text-muted-foreground text-center">
           {empty}
@@ -423,7 +534,11 @@ function Section({ title, icon, empty, children }: { title: string; icon: React.
 
 function LeagueCard({ r }: { r: Row }) {
   const fee = r.entry_fee_cents
-    ? new Intl.NumberFormat("en-MY", { style: "currency", currency: (r.currency ?? "MYR").toUpperCase(), maximumFractionDigits: 0 }).format(r.entry_fee_cents / 100)
+    ? new Intl.NumberFormat("en-MY", {
+        style: "currency",
+        currency: (r.currency ?? "MYR").toUpperCase(),
+        maximumFractionDigits: 0,
+      }).format(r.entry_fee_cents / 100)
     : "Free";
   return (
     <Link
@@ -437,14 +552,27 @@ function LeagueCard({ r }: { r: Row }) {
             <span>{r.sport ?? "Sport"}</span>
             <span>·</span>
             <span>{r.league_format === "flex_doubles" ? "Doubles" : "Singles"}</span>
-            {r.status === "active" && <span className="ml-1 rounded-full bg-emerald-glow/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-glow">LIVE</span>}
+            {r.status === "active" && (
+              <span className="ml-1 rounded-full bg-emerald-glow/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-glow">
+                LIVE
+              </span>
+            )}
           </div>
-          <h3 className="font-display text-base font-bold text-pearl mt-0.5 truncate">{r.league_name}</h3>
-          <p className="text-[11px] text-muted-foreground mt-0.5 truncate">Season · {r.season_name}</p>
+          <h3 className="font-display text-base font-bold text-pearl mt-0.5 truncate">
+            {r.league_name}
+          </h3>
+          <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+            Season · {r.season_name}
+          </p>
           <div className="mt-2 flex items-center gap-3 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1"><Users className="size-3" />{r.player_count} player{r.player_count === 1 ? "" : "s"}</span>
+            <span className="inline-flex items-center gap-1">
+              <Users className="size-3" />
+              {r.player_count} player{r.player_count === 1 ? "" : "s"}
+            </span>
             <span>·</span>
-            <span className={r.entry_fee_cents ? "text-amber-300" : "text-emerald-glow"}>{fee}</span>
+            <span className={r.entry_fee_cents ? "text-amber-300" : "text-emerald-glow"}>
+              {fee}
+            </span>
           </div>
         </div>
         <ArrowRight className="size-4 shrink-0 text-muted-foreground mt-1" />

@@ -10,20 +10,23 @@ import {
   Loader2,
   Clock,
   UserX,
-  Undo2 } from "lucide-react";
+  Undo2,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import {
   requestAccountDeletion,
   cancelAccountDeletion,
-  getDeletionStatus } from "@/lib/account.functions";
+  getDeletionStatus,
+} from "@/lib/account.functions";
 import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/data/delete")({
   beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Delete account · Settings — ILWIR" }] }),
-  component: DeletePage });
+  component: DeletePage,
+});
 
 type Status =
   | { requested: false }
@@ -56,7 +59,7 @@ function DeletePage() {
 
   async function confirmDelete() {
     if (confirmText !== "DELETE") {
-      toast.error('Type DELETE to confirm.');
+      toast.error("Type DELETE to confirm.");
       return;
     }
     setBusy(true);
@@ -91,7 +94,8 @@ function DeletePage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.08 25 / 0.25), transparent 70%)" }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.08 25 / 0.25), transparent 70%)",
+        }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <BackButton fallbackTo="/profile" />
@@ -115,7 +119,8 @@ function DeletePage() {
             <div className="rounded-2xl border border-amber-400/30 bg-amber-400/5 p-5">
               <Clock className="h-7 w-7 text-amber-300" />
               <p className="mt-3 font-display text-base text-pearl">
-                Deletion scheduled — {status.days_remaining} day{status.days_remaining === 1 ? "" : "s"} remaining
+                Deletion scheduled — {status.days_remaining} day
+                {status.days_remaining === 1 ? "" : "s"} remaining
               </p>
               <p className="mt-2 text-[12px] text-mist">
                 Your account is held in a grace period until{" "}
@@ -124,7 +129,8 @@ function DeletePage() {
                     weekday: "short",
                     month: "long",
                     day: "numeric",
-                    year: "numeric" })}
+                    year: "numeric",
+                  })}
                 </span>
                 . Cancel anytime before then to restore everything exactly as it was.
               </p>

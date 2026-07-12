@@ -12,7 +12,8 @@ function supabaseForUser(ctx: ToolContext) {
 export default defineTool({
   name: "get_my_profile",
   title: "Get my ILWIR profile",
-  description: "Return the signed-in ILWIR user's profile (username, display name, city, tier, verification).",
+  description:
+    "Return the signed-in ILWIR user's profile (username, display name, city, tier, verification).",
   inputSchema: {},
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (_input, ctx) => {

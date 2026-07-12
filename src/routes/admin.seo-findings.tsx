@@ -34,7 +34,10 @@ import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 function CiRunPill({ run }: { run: CiRunStatus | null }) {
   if (!run) return null;
   const map: Record<string, { label: string; cls: string }> = {
-    unconfigured: { label: "CI: not configured", cls: "bg-slate-800 text-slate-300 border-slate-600" },
+    unconfigured: {
+      label: "CI: not configured",
+      cls: "bg-slate-800 text-slate-300 border-slate-600",
+    },
     none: { label: "CI: no runs yet", cls: "bg-slate-800 text-slate-300 border-slate-600" },
     queued: { label: "CI: queued", cls: "bg-amber-900/50 text-amber-200 border-amber-700" },
     in_progress: { label: "CI: running", cls: "bg-sky-900/50 text-sky-200 border-sky-700" },
@@ -43,21 +46,30 @@ function CiRunPill({ run }: { run: CiRunStatus | null }) {
         ? { label: "CI: succeeded", cls: "bg-emerald-900/50 text-emerald-200 border-emerald-700" }
         : run.conclusion === "failure"
           ? { label: "CI: failed", cls: "bg-rose-900/50 text-rose-200 border-rose-700" }
-          : { label: `CI: ${run.conclusion ?? "completed"}`, cls: "bg-slate-800 text-slate-200 border-slate-600" },
+          : {
+              label: `CI: ${run.conclusion ?? "completed"}`,
+              cls: "bg-slate-800 text-slate-200 border-slate-600",
+            },
     unknown: { label: "CI: status unknown", cls: "bg-slate-800 text-slate-300 border-slate-600" },
   };
   const m = map[run.status] ?? map.unknown;
   const ts = run.updated_at ? new Date(run.updated_at).toLocaleTimeString() : "";
   const inner = (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wide ${m.cls}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wide ${m.cls}`}
+    >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {m.label}
       {ts && <span className="font-normal normal-case opacity-70">· {ts}</span>}
     </span>
   );
   return run.html_url ? (
-    <a href={run.html_url} target="_blank" rel="noreferrer" title={`Run #${run.id ?? ""}`}>{inner}</a>
-  ) : inner;
+    <a href={run.html_url} target="_blank" rel="noreferrer" title={`Run #${run.id ?? ""}`}>
+      {inner}
+    </a>
+  ) : (
+    inner
+  );
 }
 
 export const Route = createFileRoute("/admin/seo-findings")({
@@ -169,7 +181,10 @@ function SeoFindingsAdmin() {
     void tick();
     const active = () => ciRun && (ciRun.status === "queued" || ciRun.status === "in_progress");
     const id = setInterval(tick, active() ? 15000 : 60000);
-    return () => { cancelled = true; clearInterval(id); };
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
   }, [getCiStatus, load, ciRun]);
 
   const categories = useMemo(
@@ -227,7 +242,13 @@ function SeoFindingsAdmin() {
         created_at: res.latest?.created_at ?? new Date().toISOString(),
         updated_at: new Date().toISOString(),
       });
-      setTimeout(() => void getCiStatus().then(setCiRun).catch(() => {}), 3000);
+      setTimeout(
+        () =>
+          void getCiStatus()
+            .then(setCiRun)
+            .catch(() => {}),
+        3000,
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Trigger failed");
     } finally {
@@ -270,11 +291,24 @@ function SeoFindingsAdmin() {
         f.change_summary ?? "",
         (f.approvals ?? [])
           .map((a) => `${a.approver_label} @ ${new Date(a.approved_at).toLocaleDateString()}`)
-          .join("; ") || f.approved_by || "—",
+          .join("; ") ||
+          f.approved_by ||
+          "—",
       ]);
       autoTable(doc, {
         startY: 26,
-        head: [["ID", "Category", "Severity", "Status", "Last checked", "Evidence", "Change", "Approvers"]],
+        head: [
+          [
+            "ID",
+            "Category",
+            "Severity",
+            "Status",
+            "Last checked",
+            "Evidence",
+            "Change",
+            "Approvers",
+          ],
+        ],
         body: rows,
         styles: { fontSize: 7, cellPadding: 2, overflow: "linebreak" },
         headStyles: { fillColor: [30, 41, 59] },
@@ -378,7 +412,12 @@ function SeoFindingsAdmin() {
 
       {/* Filters */}
       <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl border border-border bg-card p-3 md:grid-cols-6">
-        <Select label="Category" value={fCategory} onChange={setFCategory} options={["", ...categories]} />
+        <Select
+          label="Category"
+          value={fCategory}
+          onChange={setFCategory}
+          options={["", ...categories]}
+        />
         <Select
           label="Severity"
           value={fSeverity}
@@ -432,15 +471,26 @@ function SeoFindingsAdmin() {
       )}
 
       {loading ? (
-        <div className="mt-4 rounded-xl border border-border bg-card p-8 text-center text-mist">Loading…</div>
+        <div className="mt-4 rounded-xl border border-border bg-card p-8 text-center text-mist">
+          Loading…
+        </div>
       ) : findings.length === 0 ? (
         <AdminTabOnboarding
           title="No SEO findings tracked yet"
           description="Findings are produced by the CI SEO audit. Once a run completes, every failing check (missing meta, thin pages, broken canonical, etc.) appears here with severity, evidence and an approval workflow."
           steps={[
-            { title: "Trigger CI audit", body: "Click Trigger CI audit (top right) to dispatch a workflow run. It usually finishes in 2–4 minutes." },
-            { title: "Wait for the run", body: "The CI pill shows queued → running → succeeded. The table auto-refreshes when the run completes." },
-            { title: "Triage findings", body: "Open Evidence to see the offending HTML, then Approve once a finding is fixed in code." },
+            {
+              title: "Trigger CI audit",
+              body: "Click Trigger CI audit (top right) to dispatch a workflow run. It usually finishes in 2–4 minutes.",
+            },
+            {
+              title: "Wait for the run",
+              body: "The CI pill shows queued → running → succeeded. The table auto-refreshes when the run completes.",
+            },
+            {
+              title: "Triage findings",
+              body: "Open Evidence to see the offending HTML, then Approve once a finding is fixed in code.",
+            },
           ]}
           actions={[
             { label: "Trigger CI audit", onClick: () => void onTriggerAudit(), primary: true },
@@ -508,7 +558,10 @@ function SeoFindingsAdmin() {
                         {(f.approvals ?? []).slice(0, 3).map((a) => (
                           <li key={a.id}>
                             <span className="text-pearl">{a.approver_label}</span>
-                            <span className="text-mist"> · {new Date(a.approved_at).toLocaleDateString()}</span>
+                            <span className="text-mist">
+                              {" "}
+                              · {new Date(a.approved_at).toLocaleDateString()}
+                            </span>
                           </li>
                         ))}
                       </ul>
@@ -655,7 +708,9 @@ function SeoFindingsAdmin() {
 
 function Pill({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase ${className ?? ""}`}>
+    <span
+      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase ${className ?? ""}`}
+    >
       {children}
     </span>
   );

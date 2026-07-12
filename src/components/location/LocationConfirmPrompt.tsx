@@ -83,18 +83,15 @@ export function LocationConfirmPrompt({ className }: { className?: string }) {
             <Globe2 className="h-4 w-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold text-pearl">
-              Confirm your region
-            </p>
+            <p className="text-[13px] font-semibold text-pearl">Confirm your region</p>
             <p className="mt-0.5 text-[11px] text-mist">
               We couldn't auto-detect where you play. Currently showing{" "}
-              <span className="font-mono">{flagEmoji(region.country)} {region.countryName ?? region.country}</span>
-              {" "}— change it so venues and sessions match your area.
+              <span className="font-mono">
+                {flagEmoji(region.country)} {region.countryName ?? region.country}
+              </span>{" "}
+              — change it so venues and sessions match your area.
             </p>
-            <div
-              className="mt-2 flex items-center gap-2"
-              onClickCapture={handlePickerCapture}
-            >
+            <div className="mt-2 flex items-center gap-2" onClickCapture={handlePickerCapture}>
               <div className="[&>button]:!h-8">
                 <RegionPicker />
               </div>
