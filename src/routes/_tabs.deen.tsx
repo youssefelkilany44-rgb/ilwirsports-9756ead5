@@ -64,7 +64,16 @@ export const Route = createFileRoute("/_tabs/deen")({
         content:
           "Prayer tracker, Quran reflections, dhikr counter, and sports duas — discipline of the soul before discipline of the body.",
       },
+      { property: "og:title", content: "Deen — ILWIR" },
+      {
+        property: "og:description",
+        content:
+          "Prayer tracker, Quran reflections, dhikr counter and sports duas for the ILWIR brotherhood.",
+      },
+      { property: "og:url", content: "https://ilwirsports.app/deen" },
+      { property: "og:type", content: "website" },
     ],
+    links: [{ rel: "canonical", href: "https://ilwirsports.app/deen" }],
   }),
   component: DeenPage,
 });

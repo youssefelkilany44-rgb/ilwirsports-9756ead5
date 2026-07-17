@@ -176,7 +176,25 @@ function timeAgo(iso: string) {
 }
 
 export const Route = createFileRoute("/_tabs/profile")({
-  head: () => ({ meta: [{ title: "Identity — ILWIR" }] }),
+  head: () => ({
+    meta: [
+      { title: "Identity — ILWIR" },
+      {
+        name: "description",
+        content:
+          "Your ILWIR athlete identity — barakah level, host reputation, sessions joined and hosted, badges, streaks, and community standing across the brotherhood.",
+      },
+      { property: "og:title", content: "Identity — ILWIR" },
+      {
+        property: "og:description",
+        content:
+          "Your ILWIR athlete identity — barakah, host reputation, sessions, badges and community standing.",
+      },
+      { property: "og:url", content: "https://ilwirsports.app/profile" },
+      { property: "og:type", content: "profile" },
+    ],
+    links: [{ rel: "canonical", href: "https://ilwirsports.app/profile" }],
+  }),
   component: ProfilePage,
 });
 

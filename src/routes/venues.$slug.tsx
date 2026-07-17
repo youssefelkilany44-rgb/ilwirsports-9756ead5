@@ -9,17 +9,40 @@ import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/venues/$slug")({
-  head: ({ params }) => ({
-    meta: [
-      { title: `Venue — ${params.slug} · ILWIR` },
-      {
-        name: "description",
-        content: `See upcoming sessions, badges, and player activity for ${params.slug}.`,
-      },
-      { property: "og:title", content: `Venue — ${params.slug} · ILWIR` },
-      { property: "og:description", content: "Trusted venues on ILWIR Sports." },
-    ],
-  }),
+  head: ({ params }) => {
+    const url = `https://ilwirsports.app/venues/${params.slug}`;
+    const image = "https://ilwirsports.app/og-default.png";
+    return {
+      meta: [
+        { title: `Venue — ${params.slug} · ILWIR` },
+        {
+          name: "description",
+          content: `See upcoming sessions, badges, and player activity for ${params.slug}.`,
+        },
+        { property: "og:title", content: `Venue — ${params.slug} · ILWIR` },
+        { property: "og:description", content: "Trusted venues on ILWIR Sports." },
+        { property: "og:url", content: url },
+        { property: "og:image", content: image },
+        { property: "og:type", content: "place" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:image", content: image },
+      ],
+      links: [{ rel: "canonical", href: url }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "LocalBusiness",
+            name: params.slug,
+            url,
+            image,
+            "@id": url,
+          }),
+        },
+      ],
+    };
+  },
   component: VenueProfilePage,
   errorComponent: ({ error, reset }) => (
     <RouteErrorFallback
