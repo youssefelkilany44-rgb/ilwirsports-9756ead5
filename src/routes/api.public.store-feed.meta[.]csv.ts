@@ -14,6 +14,20 @@ import {
 export const Route = createFileRoute("/api/public/store-feed/meta.csv")({
   server: {
     handlers: {
+      HEAD: async ({ request }) => {
+        const { items } = await loadFeedItems();
+        const { etag, lastModified } = feedMeta(items, "meta-csv");
+        const nm = notModifiedResponse(request, etag, lastModified, "meta-csv");
+        if (nm) return nm;
+        return new Response(null, {
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            ETag: etag,
+            "Last-Modified": lastModified,
+            ...FEED_CACHE_HEADERS,
+          },
+        });
+      },
       GET: async ({ request }) => {
         const { items } = await loadFeedItems();
         const { etag, lastModified } = feedMeta(items, "meta-csv");

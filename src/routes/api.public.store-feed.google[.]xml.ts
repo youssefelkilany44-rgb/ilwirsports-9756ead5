@@ -14,6 +14,20 @@ import {
 export const Route = createFileRoute("/api/public/store-feed/google.xml")({
   server: {
     handlers: {
+      HEAD: async ({ request }) => {
+        const { items } = await loadFeedItems();
+        const { etag, lastModified } = feedMeta(items, "google-xml");
+        const nm = notModifiedResponse(request, etag, lastModified, "google-xml");
+        if (nm) return nm;
+        return new Response(null, {
+          headers: {
+            "Content-Type": "application/xml; charset=utf-8",
+            ETag: etag,
+            "Last-Modified": lastModified,
+            ...FEED_CACHE_HEADERS,
+          },
+        });
+      },
       GET: async ({ request }) => {
         const { items } = await loadFeedItems();
         const { etag, lastModified } = feedMeta(items, "google-xml");
