@@ -192,7 +192,7 @@ export function VerificationJourneyStrip() {
   };
 
   const Inner = (
-    <div className="flex items-center gap-3 px-4 py-2.5">
+    <div className="flex items-start gap-3 px-3 py-2.5 sm:items-center sm:px-4">
       <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#1DA1F2]/40 bg-[#1DA1F2]/10 text-[#1DA1F2]">
         {alreadyVisited ? (
           <Check className="h-4 w-4" />
@@ -211,7 +211,7 @@ export function VerificationJourneyStrip() {
             </span>
           )}
         </p>
-        <p className="truncate text-[13px] text-pearl">{step.title}</p>
+        <p className="mt-0.5 break-words text-[13px] leading-snug text-pearl">{step.title}</p>
       </div>
       {step.cta && (
         <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[#1DA1F2] px-3 py-1 text-[12px] font-semibold text-onyx sm:inline-flex">
@@ -230,7 +230,7 @@ export function VerificationJourneyStrip() {
         aria-label={confirmKill ? "Tap again to hide forever" : "Dismiss verification journey"}
         title={confirmKill ? "Tap again to hide forever" : "Dismiss (double-tap to hide forever)"}
         className={cn(
-          "grid h-7 shrink-0 place-items-center rounded-full px-2 text-mist hover:text-pearl",
+          "grid h-7 shrink-0 place-items-center rounded-full px-2 text-mist hover:text-pearl sm:self-center",
           confirmKill && "bg-red-500/20 text-red-300",
         )}
       >

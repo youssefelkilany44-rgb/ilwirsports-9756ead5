@@ -58,18 +58,12 @@ async function unregisterArenaSw() {
 
 let registered = false;
 export async function registerArenaSw(): Promise<void> {
-  if (refused()) {
-    await unregisterArenaSw();
-    return;
-  }
-  if (registered) return;
-  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  // A browser permits only one service-worker registration per scope. Arena
+  // and FCM previously competed for `/`, intermittently replacing the push
+  // worker. Push delivery is the platform-wide contract, so clear any stale
+  // Arena worker and keep FCM as the sole root-scope owner.
+  if (!registered || refused()) await unregisterArenaSw();
   registered = true;
-  try {
-    await navigator.serviceWorker.register(ARENA_SW_URL, { scope: "/" });
-  } catch {
-    registered = false;
-  }
 }
 
 /** Best-effort probe: is the arena route likely cacheable/loadable offline? */

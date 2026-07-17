@@ -105,6 +105,7 @@ function writeCache(cache: AreaCache) {
 let lastRequestAt = 0;
 let inflight: Promise<string | null> | null = null;
 let inflightKey: string | null = null;
+let geoRequestSequence = 0;
 
 export async function reverseGeocodeArea(lat: number, lng: number): Promise<string | null> {
   const key = gridKey(lat, lng);
@@ -164,7 +165,7 @@ export const useGeoStore = create<GeoState>((set, get) => ({
       lng: cached.lng,
       fromCache: true,
       confidence: "cached",
-      status: cur.status,
+      status: "granted",
       lastUpdated: Date.now(),
     });
     get().loadArea();
@@ -189,13 +190,21 @@ export const useGeoStore = create<GeoState>((set, get) => ({
       return;
     }
     // Prime UI immediately with last-known cache so nearby views are instant.
-    get().hydrateFromCache();
+    const hydrated = get().hydrateFromCache();
+    const existing = get();
+    const hasUsableFix = hydrated || (existing.lat != null && existing.lng != null);
     const requestedAt = Date.now();
-    set({ status: "loading", lastRequestedAt: requestedAt });
+    set({
+      status: hasUsableFix ? "granted" : "loading",
+      lastRequestedAt: requestedAt,
+      ttffMs: null,
+    });
 
+    const requestId = ++geoRequestSequence;
     let upgraded = false;
     let firstFixAt: number | null = null;
     const applyFix = (pos: GeolocationPosition, precise: boolean) => {
+      if (requestId !== geoRequestSequence) return;
       const acc = pos.coords.accuracy ?? null;
       const now = Date.now();
       if (firstFixAt == null) firstFixAt = now;
@@ -213,6 +222,24 @@ export const useGeoStore = create<GeoState>((set, get) => ({
       get().loadArea();
     };
 
+    const handleFailure = (err: GeolocationPositionError, final: boolean) => {
+      if (requestId !== geoRequestSequence) return;
+      if (err.code === err.PERMISSION_DENIED) {
+        set({ status: "denied" });
+        return;
+      }
+
+      const current = get();
+      if (current.lat != null && current.lng != null) {
+        if (current.status === "loading") set({ status: "granted" });
+        return;
+      }
+
+      // The coarse lookup is the UX deadline. Render the regional feed after
+      // it expires while the precise lookup continues quietly in background.
+      if (!final || current.status === "loading") set({ status: "unavailable" });
+    };
+
     // Stage 1 — fast, low-accuracy fix. Short timeout so the badge can flip
     // from "Locating" → "Cached"/"Approximate" quickly rather than spinning.
     navigator.geolocation.getCurrentPosition(
@@ -220,9 +247,7 @@ export const useGeoStore = create<GeoState>((set, get) => ({
         if (!upgraded) applyFix(pos, false);
       },
       (err) => {
-        // Only surface "denied" on actual permission failure. Timeout/unavailable
-        // keeps any cached value visible; stage 2 still tries.
-        if (err.code === err.PERMISSION_DENIED) set({ status: "denied" });
+        handleFailure(err, false);
       },
       { enableHighAccuracy: false, timeout: 2500, maximumAge: 5 * 60_000 },
     );
@@ -234,7 +259,7 @@ export const useGeoStore = create<GeoState>((set, get) => ({
         applyFix(pos, true);
       },
       (err) => {
-        if (err.code === err.PERMISSION_DENIED) set({ status: "denied" });
+        handleFailure(err, true);
       },
       { enableHighAccuracy: true, timeout: 12_000, maximumAge: 30_000 },
     );

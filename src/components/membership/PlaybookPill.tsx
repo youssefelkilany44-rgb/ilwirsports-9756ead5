@@ -58,15 +58,15 @@ export function PlaybookPill() {
   return (
     <div
       data-testid="playbook-pill"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-[90] flex justify-center px-4"
+      className="pointer-events-none fixed bottom-[var(--floating-safe-bottom)] left-3 z-[44] flex max-w-[calc(100vw-7rem)] justify-start"
     >
-      <div className="pointer-events-none flex items-center gap-2 rounded-full border border-gold/40 bg-onyx/95 px-2.5 py-1.5 shadow-2xl backdrop-blur-md">
+      <div className="pointer-events-none flex min-w-0 items-center gap-1 rounded-full border border-gold/40 bg-onyx/95 px-2 py-1 shadow-2xl backdrop-blur-md">
         <Link
           to="/membership/playbook"
-          className="pointer-events-auto flex items-center gap-2 rounded-full px-2 py-1"
+          className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-full px-1.5 py-1"
         >
           <Sparkles className="h-3.5 w-3.5 text-gold" />
-          <span className="font-display text-[11px] font-black uppercase tracking-[0.2em] text-pearl">
+          <span className="truncate font-display text-[10px] font-black uppercase tracking-[0.16em] text-pearl">
             Playbook {d}/{total}
           </span>
         </Link>

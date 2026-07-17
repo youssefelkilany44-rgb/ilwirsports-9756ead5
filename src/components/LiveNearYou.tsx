@@ -580,7 +580,7 @@ export function LiveNearYou({
     );
   }
 
-  if (!geo && (status === "loading" || status === "idle")) {
+  if (!geo && status === "loading") {
     return (
       <div
         aria-busy="true"
@@ -604,10 +604,10 @@ export function LiveNearYou({
               Live near you
             </p>
             <p className="mt-0.5 font-display text-[16px] font-bold leading-tight text-pearl">
-              Finding live sessions near you…
+              Finding your position…
             </p>
             <p className="mt-1 text-[11px] leading-snug text-mist">
-              Locking onto your GPS to surface sessions within {radiusKm} km.
+              Showing the full session feed if GPS takes more than a moment.
             </p>
           </div>
         </div>

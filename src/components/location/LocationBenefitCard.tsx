@@ -157,7 +157,7 @@ export function LocationBenefitCard({
             We use your location only to surface live sessions, venues, and brothers close to you —
             never tracked in the background.
           </p>
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleEnable}
@@ -166,7 +166,9 @@ export function LocationBenefitCard({
               <MapPin className="h-3.5 w-3.5" />
               {status === "loading" ? "Locating…" : "Enable location"}
             </button>
-            <span className="text-[10px] text-mist">Takes one tap.</span>
+            <span className="text-[10px] text-mist">
+              {status === "loading" ? "Getting a quick fix…" : "Takes one tap."}
+            </span>
           </div>
         </div>
       </div>

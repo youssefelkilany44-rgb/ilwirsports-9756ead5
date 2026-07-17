@@ -178,8 +178,12 @@ export const usePlaybookStore = create<State>()(
       lastMarked: null,
       hydrated: false,
       setUserId: (uid) => {
-        if (get().userId === uid) return;
-        set({ userId: uid });
+        const state = get();
+        if (state.userId === uid) return;
+        const completedUsers = { ...state.completedUsers };
+        // Migrate completions created before the per-user ledger existed.
+        if (uid && state.completed) completedUsers[uid] = true;
+        set({ userId: uid, completedUsers });
       },
       isCompletedForUser: (uid) => !!uid && !!get().completedUsers[uid],
       start: (tier, membershipKey = null) => {

@@ -189,7 +189,15 @@ async function logSwFailure(
 async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) return null;
   try {
-    const existing = await navigator.serviceWorker.getRegistration("/firebase-messaging-sw.js");
+    let existing = await navigator.serviceWorker.getRegistration("/");
+    const existingScript =
+      existing?.active?.scriptURL ||
+      existing?.waiting?.scriptURL ||
+      existing?.installing?.scriptURL;
+    if (existing && existingScript && !existingScript.includes("firebase-messaging-sw.js")) {
+      await existing.unregister();
+      existing = undefined;
+    }
     const reg =
       existing ||
       (await navigator.serviceWorker.register("/firebase-messaging-sw.js", { scope: "/" }));
@@ -391,7 +399,8 @@ function handleFcmRegistrationFailure(err: unknown) {
   // final "go to Settings" message must always be delivered.
   const now = Date.now();
   const isFinal = attempt >= FCM_RETRY_MAX;
-  if (!isFinal && fcmFailureToastShown && now - fcmLastToastAt < FCM_TOAST_COOLDOWN_MS) return;
+  if (!isFinal) return;
+  if (fcmFailureToastShown && now - fcmLastToastAt < FCM_TOAST_COOLDOWN_MS) return;
   fcmFailureToastShown = true;
   fcmLastToastAt = now;
 
@@ -637,6 +646,8 @@ export async function unregisterDevice(): Promise<void> {
 export async function bootFcmAfterAuth(): Promise<void> {
   if (!isPushSupported() || isLovablePreview()) return;
   if (Notification.permission !== "granted") return;
+  const session = await currentSession();
+  if (!session?.user?.id) return;
   // Force a fresh token tied to the current user.
   cachedToken = null;
   await getDeviceToken();

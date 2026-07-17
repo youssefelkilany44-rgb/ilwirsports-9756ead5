@@ -15,10 +15,12 @@ import { useEffect, useState } from "react";
 import { Bell, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/auth";
 import {
   isPushSupported,
   getCurrentPermission,
   getCachedFcmToken,
+  getLastFcmRegistrationError,
   getDeviceToken,
   requestPushPermission,
   subscribePushState,
@@ -27,12 +29,17 @@ import {
 const DISMISS_KEY = "ilwir-push-prompt-dismissed";
 
 export function PushPromptBanner() {
+  const { user, loading: authLoading } = useAuth();
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (authLoading || !user) {
+      setVisible(false);
+      return;
+    }
     if (!isPushSupported()) return;
     if (sessionStorage.getItem(DISMISS_KEY) === "1") return;
 
@@ -44,6 +51,9 @@ export function PushPromptBanner() {
       }
       const hasToken = !!getCachedFcmToken();
       setVisible(!hasToken);
+      if (!hasToken && getLastFcmRegistrationError()) {
+        setStatus(getLastFcmRegistrationError());
+      }
     };
 
     evaluate();
@@ -55,7 +65,7 @@ export function PushPromptBanner() {
     return () => {
       off();
     };
-  }, []);
+  }, [authLoading, user]);
 
   if (!visible) return null;
 
@@ -67,10 +77,6 @@ export function PushPromptBanner() {
     }
     setVisible(false);
   };
-
-  const MAX_ATTEMPTS = 6;
-  const BASE_DELAY_MS = 500;
-  const MAX_DELAY_MS = 8_000;
 
   const enable = async () => {
     setBusy(true);
@@ -88,17 +94,11 @@ export function PushPromptBanner() {
         setStatus(null);
         return;
       }
-      // Exponential backoff: 0.5s → 1s → 2s → 4s → 8s → 8s (capped).
-      let token: string | null = null;
-      for (let i = 0; i < MAX_ATTEMPTS; i++) {
-        setStatus(`Registering device… (attempt ${i + 1} of ${MAX_ATTEMPTS})`);
-        token = getCachedFcmToken() ?? (await getDeviceToken());
-        if (token) break;
-        if (i < MAX_ATTEMPTS - 1) {
-          const delay = Math.min(BASE_DELAY_MS * 2 ** i, MAX_DELAY_MS);
-          await new Promise((r) => setTimeout(r, delay));
-        }
-      }
+      // One user action, one registration request. The FCM layer owns its
+      // bounded retry policy; duplicating retries here previously produced a
+      // noisy 6-attempt loop on top of FCM's own retry sequence.
+      setStatus("Securing this device…");
+      const token = getCachedFcmToken() ?? (await getDeviceToken());
       if (token) {
         toast.success("Notifications on", {
           description: "This device is now registered for ILWIR pushes.",
@@ -106,10 +106,10 @@ export function PushPromptBanner() {
         setStatus(null);
         setVisible(false);
       } else {
-        setStatus("Registration failed — you can retry, or open Settings → Notifications.");
-        toast.error("Couldn't register this device", {
-          description: `Gave up after ${MAX_ATTEMPTS} attempts. Check network and try again.`,
-        });
+        setStatus(
+          getLastFcmRegistrationError() ??
+            "Setup paused. Retry here or open Settings → Notifications.",
+        );
       }
     } finally {
       setBusy(false);
@@ -127,13 +127,13 @@ export function PushPromptBanner() {
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-medium text-pearl">Turn on notifications</p>
-        <p className="truncate text-[11px] text-mist">
+        <p className="line-clamp-2 break-words text-[11px] leading-snug text-mist">
           {status ?? "Get session confirmations, MVP alerts, and reminders — no ego, just ILWIR."}
         </p>
       </div>
       <Button size="sm" onClick={enable} disabled={busy} className="shrink-0">
         {busy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-        Enable
+        {busy ? "Setting up" : status ? "Retry" : "Enable"}
       </Button>
       <button
         type="button"

@@ -180,7 +180,7 @@ export function PersonalMotivation({
               <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
                 For you · recovery mode
               </p>
-              <p className="mt-0.5 line-clamp-2 break-words text-[12.5px] leading-snug text-pearl">
+              <p className="mt-0.5 break-words text-[12.5px] leading-snug text-pearl">
                 {message ?? "Your motivation line is reconnecting."}
               </p>
               <p className="mt-0.5 line-clamp-2 break-words text-[10px] leading-snug text-mist">
@@ -192,11 +192,11 @@ export function PersonalMotivation({
               <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
                 For you · {tier} · Lv {level}
               </p>
-              <p className="mt-0.5 line-clamp-2 break-words text-[12.5px] font-medium leading-snug text-pearl">
+              <p className="mt-0.5 break-words text-[12.5px] font-medium leading-snug text-pearl">
                 {message ?? "Stay ready — your next milestone is closer than you think."}
               </p>
               {next && (
-                <p className="mt-1 line-clamp-2 break-words text-[10px] leading-snug text-mist">
+                <p className="mt-1 break-words text-[10px] leading-snug text-mist">
                   Next unlock · Lv {next.level} → {next.percent}% off {next.label}
                 </p>
               )}
