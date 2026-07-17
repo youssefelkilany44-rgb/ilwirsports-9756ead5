@@ -275,13 +275,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": ["Organization", "SportsOrganization"],
+          "@id": "https://ilwirsports.app#organization",
           name: "ILWIR SPORTS",
-          alternateName: "ILWIR",
+          alternateName: ["ILWIR", "ILWIR Sports Malaysia"],
           url: "https://ilwirsports.app",
           logo: "https://ilwirsports.app/icon-512.png",
           description:
             "Malaysia's premium faith-first sports community app. Find futsal, badminton, padel and pickleball sessions. Prayer-aware scheduling, clubs, tournaments.",
-          foundingDate: "2026",
           foundingLocation: "Kuala Lumpur, Malaysia",
           legalName: "KILANY (M) SDN BHD",
           slogan: "No Ego. Just ILWIR.",

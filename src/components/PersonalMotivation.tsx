@@ -100,7 +100,7 @@ export function PersonalMotivation({
           className,
         )}
       >
-        <div className="flex items-center gap-3">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
             <Sparkles className="h-3.5 w-3.5 text-onyx" />
           </span>
@@ -108,14 +108,14 @@ export function PersonalMotivation({
             <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
               For you
             </p>
-            <p className="mt-0.5 truncate text-[12.5px] leading-snug text-pearl">
+            <p className="mt-0.5 line-clamp-2 break-words text-[12.5px] leading-snug text-pearl">
               Sign in to unlock your personalized line.
             </p>
           </div>
           <Link
             to="/login"
             search={{ redirect }}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:text-pearl"
+            className="col-start-2 inline-flex min-h-9 w-fit items-center gap-1 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
           >
             <LogIn className="h-3 w-3" />
             Sign in
@@ -157,8 +157,8 @@ export function PersonalMotivation({
         <span className="sr-only">{aria}</span>
       </a>
 
-      <div className="relative flex items-center gap-3">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
+      <div className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2">
+        <span className="row-span-2 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
           <Sparkles className="h-3.5 w-3.5 text-onyx" />
         </span>
         <div className="min-w-0 flex-1">
@@ -180,21 +180,23 @@ export function PersonalMotivation({
               <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
                 For you · recovery mode
               </p>
-              <p className="mt-0.5 truncate text-[12.5px] leading-snug text-pearl">
+              <p className="mt-0.5 line-clamp-2 break-words text-[12.5px] leading-snug text-pearl">
                 {message ?? "Your motivation line is reconnecting."}
               </p>
-              <p className="mt-0.5 truncate text-[10px] text-mist">{motivationError.message}</p>
+              <p className="mt-0.5 line-clamp-2 break-words text-[10px] leading-snug text-mist">
+                {motivationError.message}
+              </p>
             </div>
           ) : (
             <>
-              <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+              <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
                 For you · {tier} · Lv {level}
               </p>
-              <p className="mt-0.5 truncate text-[12.5px] leading-snug text-pearl">
+              <p className="mt-0.5 line-clamp-2 break-words text-[12.5px] font-medium leading-snug text-pearl">
                 {message ?? "Stay ready — your next milestone is closer than you think."}
               </p>
               {next && (
-                <p className="mt-0.5 truncate text-[10px] text-mist">
+                <p className="mt-1 line-clamp-2 break-words text-[10px] leading-snug text-mist">
                   Next unlock · Lv {next.level} → {next.percent}% off {next.label}
                 </p>
               )}
@@ -205,7 +207,7 @@ export function PersonalMotivation({
         {/* Affordance: "Rewards" badge + chevron makes destination unmistakable. */}
         <span
           aria-hidden
-          className="flex shrink-0 items-center gap-1 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
+          className="col-start-2 row-start-2 flex min-h-8 w-fit items-center gap-1 rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow shadow-[0_8px_24px_rgba(0,200,140,0.08)]"
         >
           <Gift className="h-3 w-3" />
           Rewards
@@ -222,7 +224,7 @@ export function PersonalMotivation({
           aria-busy={(mounted && isFetching) || undefined}
           title="Generate a new AI motivational line"
           className={cn(
-            "relative z-20 ml-1 inline-flex h-9 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border border-border/70 bg-onyx/60 px-2.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition",
+            "relative z-20 col-start-3 row-span-2 row-start-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 self-center rounded-full border border-border/70 bg-onyx/60 px-2.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition",
             "hover:border-emerald-glow/60 hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60",
             "disabled:cursor-not-allowed disabled:opacity-60",
           )}

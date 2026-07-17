@@ -59,9 +59,18 @@ export function buildOrganizationNode() {
     "@type": "Organization",
     "@id": ORG_ID,
     name: APP_BRAND,
+    alternateName: ["ILWIR", "ILWIR Sports Malaysia"],
     url: APP_ORIGIN,
     logo: { "@type": "ImageObject", url: `${APP_ORIGIN}/og-default.jpg?v=3` },
-    sameAs: [APP_ORIGIN],
+    description:
+      "Malaysia's faith-first sports community app for real sessions, QR attendance, clubs, competitions, and earned player progress.",
+    sameAs: [
+      "https://www.instagram.com/ilwirsports",
+      "https://www.facebook.com/ilwirsports",
+      "https://tiktok.com/@ilwirsports",
+      "https://youtube.com/@ilwirsports",
+      "https://x.com/ilwirsports",
+    ],
   };
 }
 
