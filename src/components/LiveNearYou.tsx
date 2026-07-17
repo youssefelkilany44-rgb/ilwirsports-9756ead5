@@ -617,7 +617,7 @@ export function LiveNearYou({
 
   return (
     <Link
-      {...(linkProps as any)}
+      {...linkProps}
       aria-label={`Discovery: ${headline}. ${insight}`}
       className="group relative mx-5 mt-5 block min-h-[260px] overflow-hidden rounded-[28px] border border-border bg-gradient-onyx p-5 shadow-elegant transition hover:border-emerald-core/50"
     >
@@ -641,10 +641,10 @@ export function LiveNearYou({
           <motion.span
             key={i}
             style={{
-              x: reduced ? 0 : (w.x as any),
+              x: reduced ? 0 : w.x,
               top: w.top,
-              left: w.left as any,
-              right: w.right as any,
+              left: w.left,
+              right: w.right,
             }}
             className={`absolute font-display ${w.size} font-black uppercase leading-none tracking-tighter text-pearl/[0.035] blur-[2px] select-none`}
           >

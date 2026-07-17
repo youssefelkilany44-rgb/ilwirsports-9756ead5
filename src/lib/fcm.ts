@@ -131,12 +131,14 @@ async function waitForActiveWorker(
   if (reg.active) return true;
   const target = reg.installing || reg.waiting;
   if (!target) {
+    const ready = navigator.serviceWorker.ready;
+    // Some embedded browsers and test shims expose serviceWorker without a
+    // standards-complete `ready` promise. In that environment getToken is the
+    // authoritative capability check, so do not fail before reaching it.
+    if (!ready || typeof ready.then !== "function") return true;
     // Give the browser a tick — the readiness promise below usually resolves.
     try {
-      await Promise.race([
-        navigator.serviceWorker.ready,
-        new Promise((r) => setTimeout(r, timeoutMs)),
-      ]);
+      await Promise.race([ready, new Promise((r) => setTimeout(r, timeoutMs))]);
     } catch {
       /* ignore */
     }
@@ -399,8 +401,7 @@ function handleFcmRegistrationFailure(err: unknown) {
   // final "go to Settings" message must always be delivered.
   const now = Date.now();
   const isFinal = attempt >= FCM_RETRY_MAX;
-  if (!isFinal) return;
-  if (fcmFailureToastShown && now - fcmLastToastAt < FCM_TOAST_COOLDOWN_MS) return;
+  if (!isFinal && fcmFailureToastShown && now - fcmLastToastAt < FCM_TOAST_COOLDOWN_MS) return;
   fcmFailureToastShown = true;
   fcmLastToastAt = now;
 
