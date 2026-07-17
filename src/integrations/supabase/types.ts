@@ -5076,7 +5076,9 @@ export type Database = {
       product_variants: {
         Row: {
           color: string | null;
+          gtin: string | null;
           id: string;
+          mpn: string | null;
           price_cents: number | null;
           product_id: string;
           size: string | null;
@@ -5086,7 +5088,9 @@ export type Database = {
         };
         Insert: {
           color?: string | null;
+          gtin?: string | null;
           id?: string;
+          mpn?: string | null;
           price_cents?: number | null;
           product_id: string;
           size?: string | null;
@@ -5096,7 +5100,9 @@ export type Database = {
         };
         Update: {
           color?: string | null;
+          gtin?: string | null;
           id?: string;
+          mpn?: string | null;
           price_cents?: number | null;
           product_id?: string;
           size?: string | null;

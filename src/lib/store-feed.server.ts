@@ -22,9 +22,17 @@ export type FeedItem = {
   condition: "new";
   brand: string;
   productType?: string;
+  googleProductCategory?: string;
   size?: string;
   color?: string;
-  sku?: string;
+  gender?: "male" | "female" | "unisex";
+  ageGroup?: "newborn" | "infant" | "toddler" | "kids" | "adult";
+  material?: string;
+  sizeSystem?: string;
+  sizeType?: string;
+  gtin?: string;
+  mpn?: string;
+  identifierExists?: boolean;
   updatedAt?: string;
 };
 
@@ -51,7 +59,7 @@ export async function loadFeedItems(): Promise<{
   const { data, error } = await supabaseAdmin
     .from("products")
     .select(
-      "id, slug, title, description, price_cents, currency, status, is_active, publish_at, archived_at, draft_of, updated_at, video_poster_url, metadata, product_images(url, position), product_variants(id, sku, size, color, stock, price_cents)",
+      "id, slug, title, description, price_cents, currency, status, is_active, publish_at, archived_at, draft_of, updated_at, video_poster_url, metadata, product_images(url, position), product_variants(id, sku, gtin, mpn, size, color, stock, price_cents)",
     )
     .eq("is_active", true)
     .is("archived_at", null)
@@ -99,14 +107,27 @@ export async function loadFeedItems(): Promise<{
     }
     const link = productUrl(p.slug);
     const description = stripHtml(p.description) || p.title;
-    const productType =
-      (p.metadata &&
-        typeof p.metadata === "object" &&
-        (p.metadata.product_type || p.metadata.category)) ||
-      undefined;
+    const catalog = p.metadata && typeof p.metadata === "object" ? p.metadata : {};
+    const productType = catalog.product_type || catalog.category || undefined;
+    const googleProductCategory = catalog.google_product_category || undefined;
+    const gender = ["male", "female", "unisex"].includes(catalog.gender)
+      ? catalog.gender
+      : undefined;
+    const ageGroup = ["newborn", "infant", "toddler", "kids", "adult"].includes(
+      catalog.age_group,
+    )
+      ? catalog.age_group
+      : undefined;
+    const material = catalog.material || undefined;
+    const sizeSystem = catalog.size_system || undefined;
+    const sizeType = catalog.size_type || undefined;
+    const identifierExists =
+      typeof catalog.identifier_exists === "boolean" ? catalog.identifier_exists : undefined;
     const variants = (p.product_variants ?? []) as Array<{
       id: string;
       sku: string | null;
+      gtin: string | null;
+      mpn: string | null;
       size: string | null;
       color: string | null;
       stock: number | null;
@@ -131,9 +152,18 @@ export async function loadFeedItems(): Promise<{
           condition: "new",
           brand: BRAND,
           productType,
+          googleProductCategory,
           size: v.size ?? undefined,
           color: v.color ?? undefined,
-          sku: v.sku ?? undefined,
+          gender,
+          ageGroup,
+          material,
+          sizeSystem,
+          sizeType,
+          gtin: v.gtin ?? undefined,
+          mpn: v.mpn ?? undefined,
+          identifierExists:
+            v.gtin || v.mpn ? true : identifierExists === false ? false : undefined,
           updatedAt: p.updated_at ?? undefined,
         });
       }
@@ -152,6 +182,16 @@ export async function loadFeedItems(): Promise<{
         condition: "new",
         brand: BRAND,
         productType,
+        googleProductCategory,
+        gender,
+        ageGroup,
+        material,
+        sizeSystem,
+        sizeType,
+        gtin: typeof catalog.gtin === "string" ? catalog.gtin : undefined,
+        mpn: typeof catalog.mpn === "string" ? catalog.mpn : undefined,
+        identifierExists:
+          catalog.gtin || catalog.mpn ? true : identifierExists === false ? false : undefined,
         updatedAt: p.updated_at ?? undefined,
       });
     }
@@ -206,10 +246,21 @@ export function toGoogleXml(items: FeedItem[]): string {
     parts.push(`<g:condition>${it.condition}</g:condition>`);
     parts.push(`<g:brand>${xmlEscape(it.brand)}</g:brand>`);
     if (it.productType) parts.push(`<g:product_type>${xmlEscape(it.productType)}</g:product_type>`);
+    if (it.googleProductCategory)
+      parts.push(
+        `<g:google_product_category>${xmlEscape(it.googleProductCategory)}</g:google_product_category>`,
+      );
     if (it.size) parts.push(`<g:size>${xmlEscape(it.size)}</g:size>`);
     if (it.color) parts.push(`<g:color>${xmlEscape(it.color)}</g:color>`);
-    if (it.sku) parts.push(`<g:mpn>${xmlEscape(it.sku)}</g:mpn>`);
-    parts.push(`<g:identifier_exists>false</g:identifier_exists>`);
+    if (it.gender) parts.push(`<g:gender>${it.gender}</g:gender>`);
+    if (it.ageGroup) parts.push(`<g:age_group>${it.ageGroup}</g:age_group>`);
+    if (it.material) parts.push(`<g:material>${xmlEscape(it.material)}</g:material>`);
+    if (it.sizeSystem) parts.push(`<g:size_system>${xmlEscape(it.sizeSystem)}</g:size_system>`);
+    if (it.sizeType) parts.push(`<g:size_type>${xmlEscape(it.sizeType)}</g:size_type>`);
+    if (it.gtin) parts.push(`<g:gtin>${xmlEscape(it.gtin)}</g:gtin>`);
+    if (it.mpn) parts.push(`<g:mpn>${xmlEscape(it.mpn)}</g:mpn>`);
+    if (it.identifierExists === false)
+      parts.push(`<g:identifier_exists>false</g:identifier_exists>`);
     parts.push(`</item>`);
   }
   parts.push(`</channel></rss>`);
@@ -234,6 +285,10 @@ const META_HEADERS = [
   "product_type",
   "size",
   "color",
+  "gender",
+  "age_group",
+  "material",
+  "gtin",
   "mpn",
 ];
 
@@ -258,7 +313,11 @@ export function toMetaCsv(items: FeedItem[]): string {
         it.productType,
         it.size,
         it.color,
-        it.sku,
+        it.gender,
+        it.ageGroup,
+        it.material,
+        it.gtin,
+        it.mpn,
       ]),
     );
   }
@@ -279,9 +338,15 @@ const TIKTOK_HEADERS = [
   "image_link",
   "additional_image_link",
   "brand",
+  "google_product_category",
   "product_type",
   "size",
   "color",
+  "gender",
+  "age_group",
+  "material",
+  "gtin",
+  "mpn",
 ];
 
 export function toTikTokCsv(items: FeedItem[]): string {
@@ -301,9 +366,15 @@ export function toTikTokCsv(items: FeedItem[]): string {
         it.imageLink,
         it.additionalImages.join(","),
         it.brand,
+        it.googleProductCategory,
         it.productType,
         it.size,
         it.color,
+        it.gender,
+        it.ageGroup,
+        it.material,
+        it.gtin,
+        it.mpn,
       ]),
     );
   }

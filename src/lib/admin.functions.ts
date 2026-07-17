@@ -1556,6 +1556,12 @@ const variantSchema = z.object({
   size: z.string().max(20).nullable().optional(),
   color: z.string().max(40).nullable().optional(),
   sku: z.string().max(80).nullable().optional(),
+  gtin: z
+    .string()
+    .regex(/^\d{8,14}$/, "GTIN must contain 8-14 digits")
+    .nullable()
+    .optional(),
+  mpn: z.string().min(1).max(70).nullable().optional(),
   stock: z.number().int().min(0),
   price_cents: z.number().int().min(0).nullable().optional(),
 });

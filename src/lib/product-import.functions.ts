@@ -150,6 +150,9 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
       price_cents: null as number | null,
       currency: null as string | null,
       brand: null as string | null,
+      product_type: null as string | null,
+      gtin: null as string | null,
+      mpn: null as string | null,
       source_url: data.url,
     };
 
@@ -186,6 +189,11 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
       else if (img?.url) result.images.push(img.url);
       const brand = typeof product.brand === "string" ? product.brand : product.brand?.name;
       if (brand) result.brand = String(brand);
+      if (typeof product.category === "string") result.product_type = product.category;
+      const gtin =
+        product.gtin14 || product.gtin13 || product.gtin12 || product.gtin8 || product.gtin;
+      if (typeof gtin === "string" && /^\d{8,14}$/.test(gtin)) result.gtin = gtin;
+      if (typeof product.mpn === "string" && product.mpn.trim()) result.mpn = product.mpn.trim();
       const offers = Array.isArray(product.offers) ? product.offers[0] : product.offers;
       if (offers) {
         const price = Number(offers.price ?? offers.lowPrice);
