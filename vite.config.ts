@@ -103,6 +103,7 @@ function removeDuplicateSourceInjector(plugins: PluginOption[]): PluginOption[] 
     if (
       plugin &&
       typeof plugin === "object" &&
+      "name" in plugin &&
       plugin.name === "@tanstack/devtools:inject-source"
     ) {
       return [];
