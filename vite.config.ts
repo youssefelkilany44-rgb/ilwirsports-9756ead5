@@ -7,10 +7,11 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { VitePWA } from "vite-plugin-pwa";
+import type { ConfigEnv, PluginOption, UserConfig } from "vite";
 
 // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
 // @cloudflare/vite-plugin builds from this — wrangler.jsonc main alone is insufficient.
-export default defineConfig({
+const createConfig = defineConfig({
   tanstackStart: {
     server: { entry: "server" },
   },
@@ -95,3 +96,30 @@ export default defineConfig({
     ],
   },
 });
+
+function removeDuplicateSourceInjector(plugins: PluginOption[]): PluginOption[] {
+  return plugins.flatMap((plugin) => {
+    if (Array.isArray(plugin)) return [removeDuplicateSourceInjector(plugin)];
+    if (
+      plugin &&
+      typeof plugin === "object" &&
+      plugin.name === "@tanstack/devtools:inject-source"
+    ) {
+      return [];
+    }
+    return [plugin];
+  });
+}
+
+export default async function ilwirConfig(env: ConfigEnv): Promise<UserConfig> {
+  const config = await createConfig(env);
+
+  // Lovable and TanStack both inject development source locations. Keeping
+  // both writes different data-tsd-source columns into SSR and client markup,
+  // which React reports as a hydration mismatch. Lovable's tagger remains.
+  if (env.command === "serve" && config.plugins) {
+    config.plugins = removeDuplicateSourceInjector(config.plugins);
+  }
+
+  return config;
+}
