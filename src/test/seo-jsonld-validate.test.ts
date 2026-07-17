@@ -78,4 +78,35 @@ describe("JSON-LD validators", () => {
       expect.arrayContaining(["startDate", "location", "eventStatus"]),
     );
   });
+
+  it("validates a real LocalBusiness venue node", () => {
+    const venue = {
+      "@context": "https://schema.org",
+      "@type": "LocalBusiness",
+      name: "National Sports Complex",
+      url: "https://ilwirsports.app/venues/national-sports-complex",
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: "Kuala Lumpur",
+        addressCountry: "MY",
+      },
+    };
+    const result = validateJsonLd(venue);
+    expect(result.ok, JSON.stringify(result.errors)).toBe(true);
+    expect(result.validatedTypes).toContain("LocalBusiness");
+  });
+
+  it("validates the Store CollectionPage node", () => {
+    const store = {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: "ILWIR SPORTS Store",
+      url: "https://ilwirsports.app/store",
+      description: "Active ILWIR SPORTS products.",
+      isPartOf: { "@type": "WebSite", url: "https://ilwirsports.app" },
+    };
+    const result = validateJsonLd(store);
+    expect(result.ok, JSON.stringify(result.errors)).toBe(true);
+    expect(result.validatedTypes).toContain("CollectionPage");
+  });
 });

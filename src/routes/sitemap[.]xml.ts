@@ -27,6 +27,7 @@ const CHILDREN = [
   "/sitemap-articles.xml",
   "/sitemap-sports.xml",
   "/sitemap-products.xml",
+  "/sitemap-venues.xml",
   "/sitemap-uk.xml",
 ];
 

@@ -59,6 +59,19 @@ function validateNode(node: Node): JsonLdError | null {
   const missing: string[] = [];
 
   switch (t) {
+    case "LocalBusiness": {
+      if (!has(node, "name")) missing.push("name");
+      if (!has(node, "url")) missing.push("url");
+      if (!has(node, "address")) missing.push("address");
+      break;
+    }
+    case "CollectionPage": {
+      if (!has(node, "name")) missing.push("name");
+      if (!has(node, "url")) missing.push("url");
+      if (!has(node, "description")) missing.push("description");
+      if (!has(node, "isPartOf")) missing.push("isPartOf");
+      break;
+    }
     case "SportsClub":
     case "SportsOrganization": {
       if (!has(node, "name")) missing.push("name");

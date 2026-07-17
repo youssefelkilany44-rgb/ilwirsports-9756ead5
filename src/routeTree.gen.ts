@@ -14,6 +14,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SportsMalaysiaRouteImport } from './routes/sports-malaysia'
 import { Route as SportsAppMalaysiaRouteImport } from './routes/sports-app-malaysia'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SitemapVenuesDotxmlRouteImport } from './routes/sitemap-venues[.]xml'
 import { Route as SitemapUkDotxmlRouteImport } from './routes/sitemap-uk[.]xml'
 import { Route as SitemapSportsDotxmlRouteImport } from './routes/sitemap-sports[.]xml'
 import { Route as SitemapSessionsDotxmlRouteImport } from './routes/sitemap-sessions[.]xml'
@@ -399,6 +400,11 @@ const SportsAppMalaysiaRoute = SportsAppMalaysiaRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapVenuesDotxmlRoute = SitemapVenuesDotxmlRouteImport.update({
+  id: '/sitemap-venues.xml',
+  path: '/sitemap-venues.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapUkDotxmlRoute = SitemapUkDotxmlRouteImport.update({
@@ -2346,6 +2352,7 @@ export interface FileRoutesByFullPath {
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
   '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
+  '/sitemap-venues.xml': typeof SitemapVenuesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
@@ -2710,6 +2717,7 @@ export interface FileRoutesByTo {
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
   '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
+  '/sitemap-venues.xml': typeof SitemapVenuesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
@@ -3076,6 +3084,7 @@ export interface FileRoutesById {
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
   '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
+  '/sitemap-venues.xml': typeof SitemapVenuesDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
@@ -3445,6 +3454,7 @@ export interface FileRouteTypes {
     | '/sitemap-sessions.xml'
     | '/sitemap-sports.xml'
     | '/sitemap-uk.xml'
+    | '/sitemap-venues.xml'
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
@@ -3809,6 +3819,7 @@ export interface FileRouteTypes {
     | '/sitemap-sessions.xml'
     | '/sitemap-sports.xml'
     | '/sitemap-uk.xml'
+    | '/sitemap-venues.xml'
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
@@ -4174,6 +4185,7 @@ export interface FileRouteTypes {
     | '/sitemap-sessions.xml'
     | '/sitemap-sports.xml'
     | '/sitemap-uk.xml'
+    | '/sitemap-venues.xml'
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
@@ -4543,6 +4555,7 @@ export interface RootRouteChildren {
   SitemapSessionsDotxmlRoute: typeof SitemapSessionsDotxmlRoute
   SitemapSportsDotxmlRoute: typeof SitemapSportsDotxmlRoute
   SitemapUkDotxmlRoute: typeof SitemapUkDotxmlRoute
+  SitemapVenuesDotxmlRoute: typeof SitemapVenuesDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SportsAppMalaysiaRoute: typeof SportsAppMalaysiaRoute
   SportsMalaysiaRoute: typeof SportsMalaysiaRoute
@@ -4700,6 +4713,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-venues.xml': {
+      id: '/sitemap-venues.xml'
+      path: '/sitemap-venues.xml'
+      fullPath: '/sitemap-venues.xml'
+      preLoaderRoute: typeof SitemapVenuesDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap-uk.xml': {
@@ -7950,6 +7970,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapSessionsDotxmlRoute: SitemapSessionsDotxmlRoute,
   SitemapSportsDotxmlRoute: SitemapSportsDotxmlRoute,
   SitemapUkDotxmlRoute: SitemapUkDotxmlRoute,
+  SitemapVenuesDotxmlRoute: SitemapVenuesDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SportsAppMalaysiaRoute: SportsAppMalaysiaRoute,
   SportsMalaysiaRoute: SportsMalaysiaRoute,
@@ -8082,13 +8103,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

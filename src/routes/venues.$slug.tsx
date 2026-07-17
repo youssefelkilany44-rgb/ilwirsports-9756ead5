@@ -2,45 +2,112 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin, Calendar, Users, Sparkles } from "lucide-react";
-import { getVenueProfileBySlugFn } from "@/lib/venues.functions";
+import {
+  getVenueProfileBySlugFn,
+  type VenueProfileResult,
+  type VenueProfileSession,
+} from "@/lib/venues.functions";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { classifyVenueBadge } from "@/lib/venues-utils";
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/venues/$slug")({
-  head: ({ params }) => {
+  loader: ({ params }) => getVenueProfileBySlugFn({ data: { slug: params.slug } }),
+  head: ({ params, loaderData }) => {
     const url = `https://ilwirsports.app/venues/${params.slug}`;
-    const image = "https://ilwirsports.app/og-default.png";
+    const result = loaderData as VenueProfileResult | undefined;
+    const venue = result?.venue;
+    const displayName = venue?.nickname || venue?.name || params.slug.replace(/-/g, " ");
+    const location = [venue?.area_label || venue?.city, venue?.state, venue?.country?.toUpperCase()]
+      .filter(Boolean)
+      .join(", ");
+    const image =
+      venue?.photo_url || venue?.image_url || "https://ilwirsports.app/og-default.jpg?v=3";
+    const title = venue
+      ? `${displayName} sports sessions | ILWIR SPORTS`
+      : "Venue unavailable | ILWIR SPORTS";
+    const description = venue
+      ? `Find upcoming sports sessions at ${displayName}${location ? ` in ${location}` : ""}. See trusted venue activity and join through ILWIR SPORTS.`
+      : "This ILWIR SPORTS venue is unavailable or no longer public.";
+
+    const localBusiness = venue
+      ? {
+          "@type": "LocalBusiness",
+          "@id": `${url}#venue`,
+          name: displayName,
+          url,
+          image,
+          description,
+          address: {
+            "@type": "PostalAddress",
+            ...(venue.address ? { streetAddress: venue.address } : {}),
+            ...(venue.city ? { addressLocality: venue.city } : {}),
+            ...(venue.state ? { addressRegion: venue.state } : {}),
+            ...(venue.country ? { addressCountry: venue.country.toUpperCase() } : {}),
+          },
+          ...(typeof venue.lat === "number" && typeof venue.lng === "number"
+            ? {
+                geo: {
+                  "@type": "GeoCoordinates",
+                  latitude: venue.lat,
+                  longitude: venue.lng,
+                },
+              }
+            : {}),
+        }
+      : null;
+
     return {
       meta: [
-        { title: `Venue — ${params.slug} · ILWIR` },
-        {
-          name: "description",
-          content: `See upcoming sessions, badges, and player activity for ${params.slug}.`,
-        },
-        { property: "og:title", content: `Venue — ${params.slug} · ILWIR` },
-        { property: "og:description", content: "Trusted venues on ILWIR Sports." },
+        { title },
+        { name: "description", content: description },
+        { name: "robots", content: venue ? "index,follow" : "noindex,follow" },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
         { property: "og:url", content: url },
         { property: "og:image", content: image },
+        { property: "og:image:alt", content: `${displayName} on ILWIR SPORTS` },
         { property: "og:type", content: "place" },
+        { property: "og:site_name", content: "ILWIR SPORTS" },
         { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
         { name: "twitter:image", content: image },
       ],
       links: [{ rel: "canonical", href: url }],
-      scripts: [
-        {
-          type: "application/ld+json",
-          children: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "LocalBusiness",
-            name: params.slug,
-            url,
-            image,
-            "@id": url,
-          }),
-        },
-      ],
+      scripts: localBusiness
+        ? [
+            {
+              type: "application/ld+json",
+              children: JSON.stringify({
+                "@context": "https://schema.org",
+                "@graph": [
+                  localBusiness,
+                  {
+                    "@type": "BreadcrumbList",
+                    "@id": `${url}#breadcrumb`,
+                    itemListElement: [
+                      {
+                        "@type": "ListItem",
+                        position: 1,
+                        name: "Home",
+                        item: "https://ilwirsports.app/",
+                      },
+                      {
+                        "@type": "ListItem",
+                        position: 2,
+                        name: "Sessions",
+                        item: "https://ilwirsports.app/sessions",
+                      },
+                      { "@type": "ListItem", position: 3, name: displayName, item: url },
+                    ],
+                  },
+                ],
+              }),
+            },
+          ]
+        : [],
     };
   },
   component: VenueProfilePage,
@@ -68,10 +135,12 @@ export const Route = createFileRoute("/venues/$slug")({
 
 function VenueProfilePage() {
   const { slug } = Route.useParams();
+  const loaderData = Route.useLoaderData();
   const fetchProfile = useServerFn(getVenueProfileBySlugFn);
   const { data, isLoading } = useQuery({
     queryKey: ["venue-profile", slug],
     queryFn: () => fetchProfile({ data: { slug } }),
+    initialData: loaderData,
     staleTime: 60_000,
   });
 
@@ -164,7 +233,7 @@ function VenueProfilePage() {
           </p>
         ) : (
           <ul className="space-y-2">
-            {upcoming.map((s) => (
+            {upcoming.map((s: VenueProfileSession) => (
               <li key={s.id}>
                 <Link
                   to="/sessions/$sessionId"

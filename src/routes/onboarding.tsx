@@ -935,7 +935,9 @@ function OnboardingPage() {
         const { currentUserId } = await import("@/lib/current-user");
         const uid = await currentUserId();
         if (!uid) return;
-        const { data: privateRows } = await (supabase.rpc as any)("get_my_profile_sensitive_fields");
+        const { data: privateRows } = await (supabase.rpc as any)(
+          "get_my_profile_sensitive_fields",
+        );
         const privateRow: any = Array.isArray(privateRows) ? privateRows[0] : privateRows;
         const g = privateRow?.gender;
         const phoneRow = privateRow;

@@ -54,6 +54,11 @@ export const Route = createFileRoute("/_tabs/store")({
             name: "ILWIR Sports",
             url: "https://ilwirsports.app",
           },
+          mainEntity: {
+            "@type": "ItemList",
+            name: "ILWIR SPORTS active products",
+            url: "https://ilwirsports.app/store",
+          },
         }),
       },
     ],

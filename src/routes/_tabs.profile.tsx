@@ -193,6 +193,7 @@ export const Route = createFileRoute("/_tabs/profile")({
         content:
           "Your ILWIR athlete identity — barakah level, host reputation, sessions joined and hosted, badges, streaks, and community standing across the brotherhood.",
       },
+      { name: "robots", content: "noindex,nofollow,noarchive" },
       { property: "og:title", content: "Identity — ILWIR" },
       {
         property: "og:description",
