@@ -195,9 +195,7 @@ export const usePlaybookStore = create<State>()(
         const sameCycle = s.tier === tier && s.membershipKey === membershipKey && !!membershipKey;
         const persisted = readPersistedPlaybook();
         const persistedSame =
-          persisted?.tier === tier &&
-          (persisted as any)?.membershipKey === membershipKey &&
-          !!membershipKey;
+          persisted?.tier === tier && persisted?.membershipKey === membershipKey && !!membershipKey;
         const persistedDone = persistedSame ? (persisted?.done ?? {}) : {};
         const currentDone = sameCycle ? s.done : {};
         const done = { ...persistedDone, ...currentDone, "card.reveal": true };
@@ -225,19 +223,16 @@ export const usePlaybookStore = create<State>()(
       setDropsCelebrated: () => set({ drops_celebrated: true }),
       sync: () => {
         const persisted = readPersistedPlaybook();
-        if (!persisted?.tier && !(persisted as any)?.completedUsers) return false;
+        if (!persisted?.tier && !persisted?.completedUsers) return false;
         set((s) => {
           const tier = (persisted?.tier ?? s.tier) as Exclude<MembershipTier, "free"> | null;
-          const membershipKey =
-            ((persisted as any)?.membershipKey as string | null | undefined) ??
-            s.membershipKey ??
-            null;
+          const membershipKey = persisted?.membershipKey ?? s.membershipKey ?? null;
           const sameCycle = s.tier === tier && s.membershipKey === membershipKey;
           const done = sameCycle
             ? { ...(persisted?.done ?? {}), ...s.done, "card.reveal": true }
             : { ...(persisted?.done ?? {}), "card.reveal": true };
           const completedUsers = {
-            ...(((persisted as any)?.completedUsers as Record<string, true>) ?? {}),
+            ...(persisted?.completedUsers ?? {}),
             ...s.completedUsers,
           };
           const permanentlyDone = !!s.userId && !!completedUsers[s.userId];
