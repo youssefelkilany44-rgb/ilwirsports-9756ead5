@@ -21,7 +21,7 @@ export const exportMyData = createServerFn({ method: "POST" })
           )
           .eq("id", userId)
           .maybeSingle(),
-        supabase.rpc("get_my_profile_sensitive_fields"),
+        (supabase.rpc as any)("get_my_profile_sensitive_fields"),
         supabase.from("profiles_private").select("*").eq("id", userId).maybeSingle(),
         supabase
           .from("session_participants")

@@ -58,9 +58,9 @@ async function fetchMyProfile(): Promise<ProfileRow | null> {
       .select("id, display_name, username, avatar_url, bio, display_tier, is_verified")
       .eq("id", __uid)
       .maybeSingle(),
-    supabase.rpc("get_my_profile_sensitive_fields"),
+    (supabase.rpc as any)("get_my_profile_sensitive_fields"),
   ]);
-  const privateRow = Array.isArray(privateRows) ? privateRows[0] : privateRows;
+  const privateRow: any = Array.isArray(privateRows) ? privateRows[0] : privateRows;
   return data
     ? ({
         ...data,
