@@ -522,6 +522,19 @@ function ProductDialog({
     currency: editing.currency || "MYR",
     is_active: editing.is_active ?? true,
     collection_id: editing.collection_id ?? "",
+    product_type: meta.product_type || meta.category || "",
+    google_product_category: meta.google_product_category || "",
+    gender: meta.gender || "",
+    age_group: meta.age_group || "",
+    material: meta.material || "",
+    size_system: meta.size_system || "",
+    size_type: meta.size_type || "",
+    gtin: meta.gtin || "",
+    mpn: meta.mpn || "",
+    identifier_exists:
+      typeof meta.identifier_exists === "boolean" ? String(meta.identifier_exists) : "unknown",
+    source_url: meta.source_url || "",
+    source_brand: meta.source_brand || "",
     benefits_text: Array.isArray(meta.benefits) ? meta.benefits.join(", ") : "",
     limited: !!meta.limited,
     seo_title: meta.seo_title || "",
@@ -632,6 +645,11 @@ function ProductDialog({
         description: prev.description || r.description || "",
         price_cents: prev.price_cents || (r.price_cents ?? 0),
         currency: r.currency || prev.currency,
+        product_type: prev.product_type || r.product_type || "",
+        gtin: prev.gtin || r.gtin || "",
+        mpn: prev.mpn || r.mpn || "",
+        source_url: r.source_url || prev.source_url,
+        source_brand: r.brand || prev.source_brand,
       }));
       if (Array.isArray(r.images) && r.images.length) {
         setImportedImages((prev) => Array.from(new Set([...prev, ...r.images])));
@@ -654,7 +672,7 @@ function ProductDialog({
     setPolishing(true);
     try {
       const out: any = await polishFn({
-        data: { title: v.title, description: v.description, brand: "" },
+        data: { title: v.title, description: v.description, brand: v.source_brand },
       });
       setV((prev) => ({
         ...prev,
@@ -829,6 +847,147 @@ function ProductDialog({
               className={inputCls}
             />
           </label>
+
+          <fieldset className="grid gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-3 sm:col-span-2 sm:grid-cols-2">
+            <legend className="px-1 text-[11px] uppercase tracking-widest text-amber-200/80">
+              Channel catalog truth
+            </legend>
+            <p className="text-[11px] leading-relaxed text-amber-100/70 sm:col-span-2">
+              Used by Google, Meta, and TikTok feeds. Enter only verified manufacturer identifiers;
+              an internal SKU is not an MPN.
+            </p>
+            <label className="block">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+                ILWIR product type
+              </span>
+              <input
+                value={v.product_type}
+                onChange={(e) => setV({ ...v, product_type: e.target.value })}
+                className={inputCls}
+                placeholder="Apparel > Training > Hoodies"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+                Google product category
+              </span>
+              <input
+                value={v.google_product_category}
+                onChange={(e) => setV({ ...v, google_product_category: e.target.value })}
+                className={inputCls}
+                placeholder="Full Google taxonomy path or numeric ID"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+                Gender
+              </span>
+              <select
+                value={v.gender}
+                onChange={(e) => setV({ ...v, gender: e.target.value })}
+                className={inputCls}
+              >
+                <option value="">Not set</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="unisex">Unisex</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+                Age group
+              </span>
+              <select
+                value={v.age_group}
+                onChange={(e) => setV({ ...v, age_group: e.target.value })}
+                className={inputCls}
+              >
+                <option value="">Not set</option>
+                <option value="adult">Adult</option>
+                <option value="kids">Kids</option>
+                <option value="toddler">Toddler</option>
+                <option value="infant">Infant</option>
+                <option value="newborn">Newborn</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+                Material
+              </span>
+              <input
+                value={v.material}
+                onChange={(e) => setV({ ...v, material: e.target.value })}
+                className={inputCls}
+                placeholder="e.g. Cotton blend"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+                Size system / type
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  value={v.size_system}
+                  onChange={(e) => setV({ ...v, size_system: e.target.value })}
+                  className={inputCls}
+                  placeholder="US"
+                />
+                <input
+                  value={v.size_type}
+                  onChange={(e) => setV({ ...v, size_type: e.target.value })}
+                  className={inputCls}
+                  placeholder="regular"
+                />
+              </div>
+            </label>
+            {(editing.product_variants?.length ?? 0) === 0 && (
+              <>
+                <label className="block">
+                  <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+                    GTIN
+                  </span>
+                  <input
+                    value={v.gtin}
+                    onChange={(e) => setV({ ...v, gtin: e.target.value.replace(/\D/g, "") })}
+                    className={inputCls}
+                    inputMode="numeric"
+                    placeholder="8-14 digits, if assigned"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+                    Manufacturer MPN
+                  </span>
+                  <input
+                    value={v.mpn}
+                    onChange={(e) => setV({ ...v, mpn: e.target.value })}
+                    className={inputCls}
+                    placeholder="Never use the internal SKU"
+                  />
+                </label>
+              </>
+            )}
+            <label className="block sm:col-span-2">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+                Identifier status
+              </span>
+              <select
+                value={v.identifier_exists}
+                onChange={(e) => setV({ ...v, identifier_exists: e.target.value })}
+                className={inputCls}
+              >
+                <option value="unknown">Not reviewed</option>
+                <option value="true">Manufacturer identifiers exist</option>
+                <option value="false">Confirmed: no GTIN or MPN assigned</option>
+              </select>
+            </label>
+            {(editing.product_variants?.length ?? 0) > 0 && (
+              <p className="text-[11px] text-emerald-200/60 sm:col-span-2">
+                This product has variants. Add each variant's real GTIN/MPN in Variants & Inventory
+                below; identifiers must be unique to that variant.
+              </p>
+            )}
+          </fieldset>
 
           <label className="block sm:col-span-2">
             <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
@@ -1261,6 +1420,18 @@ function ProductDialog({
                   pillars: pillarsDraft,
                   showSpinAdvanced,
                   collection_id,
+                  product_type,
+                  google_product_category,
+                  gender,
+                  age_group,
+                  material,
+                  size_system,
+                  size_type,
+                  gtin,
+                  mpn,
+                  identifier_exists,
+                  source_url,
+                  source_brand,
                   ...rest
                 } = v;
                 const keywords = seo_keywords_text
@@ -1283,6 +1454,19 @@ function ProductDialog({
                   seo_title: seo_title || null,
                   seo_description: seo_description || null,
                   seo_keywords: keywords.length > 0 ? keywords : null,
+                  product_type: product_type.trim() || null,
+                  google_product_category: google_product_category.trim() || null,
+                  gender: gender || null,
+                  age_group: age_group || null,
+                  material: material.trim() || null,
+                  size_system: size_system.trim() || null,
+                  size_type: size_type.trim() || null,
+                  gtin: gtin.trim() || null,
+                  mpn: mpn.trim() || null,
+                  identifier_exists:
+                    identifier_exists === "unknown" ? null : identifier_exists === "true",
+                  source_url: source_url || null,
+                  source_brand: source_brand || null,
                 };
                 // Base product payload never includes drafts. Publish mode
                 // additionally writes into the live `faq` / `pillars` cols;
@@ -1347,6 +1531,30 @@ function ProductDialog({
                     errors.push("Feed rule: price must be greater than 0 for paid channels.");
                   if (!v.description || v.description.trim().length < 40)
                     errors.push("Feed rule: description must be at least 40 characters.");
+                  if (v.gtin && !/^\d{8,14}$/.test(v.gtin))
+                    errors.push("Feed rule: GTIN must contain 8-14 digits or be left blank.");
+                  const isApparel = /apparel|clothing|sportswear/i.test(
+                    `${v.google_product_category} ${v.product_type}`,
+                  );
+                  if (isApparel) {
+                    if (!v.gender)
+                      errors.push("Apparel feed rule: gender is required (male, female, or unisex).");
+                    if (!v.age_group)
+                      errors.push("Apparel feed rule: age group is required for free listings.");
+                    const variants = editing.product_variants ?? [];
+                    if (variants.some((variant: any) => !variant.size))
+                      errors.push("Apparel feed rule: every variant needs a size.");
+                    if (variants.some((variant: any) => !variant.color))
+                      errors.push("Apparel feed rule: every variant needs a color.");
+                  }
+                  if (!v.product_type)
+                    warnings.push(
+                      "Catalog quality: add a detailed product type so channels can classify and report it accurately.",
+                    );
+                  if (v.identifier_exists === "unknown")
+                    warnings.push(
+                      "Catalog honesty: confirm whether manufacturer identifiers exist; the feed will not guess.",
+                    );
                 }
                 setJsonLdErrors(errors);
                 setJsonLdWarnings(warnings);

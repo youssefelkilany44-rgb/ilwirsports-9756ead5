@@ -113,9 +113,7 @@ export async function loadFeedItems(): Promise<{
     const gender = ["male", "female", "unisex"].includes(catalog.gender)
       ? catalog.gender
       : undefined;
-    const ageGroup = ["newborn", "infant", "toddler", "kids", "adult"].includes(
-      catalog.age_group,
-    )
+    const ageGroup = ["newborn", "infant", "toddler", "kids", "adult"].includes(catalog.age_group)
       ? catalog.age_group
       : undefined;
     const material = catalog.material || undefined;
@@ -162,8 +160,7 @@ export async function loadFeedItems(): Promise<{
           sizeType,
           gtin: v.gtin ?? undefined,
           mpn: v.mpn ?? undefined,
-          identifierExists:
-            v.gtin || v.mpn ? true : identifierExists === false ? false : undefined,
+          identifierExists: v.gtin || v.mpn ? true : identifierExists === false ? false : undefined,
           updatedAt: p.updated_at ?? undefined,
         });
       }
@@ -309,7 +306,7 @@ export function toMetaCsv(items: FeedItem[]): string {
         it.imageLink,
         it.additionalImages.join(","),
         it.brand,
-        "", // google_product_category — leave empty; product_type conveys ours
+        it.googleProductCategory,
         it.productType,
         it.size,
         it.color,
