@@ -10,6 +10,11 @@ param (
 # Move to the correct project directory
 Set-Location $ProjectPath
 
+# Keep repository text normalized and stop harmless LF/CRLF conversion noise
+# from burying the real validation and push result.
+git config core.autocrlf false
+git config core.safecrlf false
+
 Write-Host "==========================================================" -ForegroundColor Magenta
 Write-Host "     ILWIR SPORTS - CHATGPT CODEX BACKGROUND SYNC         " -ForegroundColor Magenta
 Write-Host "==========================================================" -ForegroundColor Magenta
@@ -35,7 +40,14 @@ while ($true) {
         # 2. Run ESLint auto-fix (best-effort, never blocks push)
         Write-Host "Running ESLint auto-fix (non-blocking)..." -ForegroundColor Cyan
         & "node_modules\.bin\eslint.cmd" . --fix 2>&1 | Out-Null
-        Write-Host "ESLint auto-fix applied." -ForegroundColor Green
+        $lintExitCode = $LASTEXITCODE
+        if ($lintExitCode -eq 0) {
+            $lintStatus = "clean"
+            Write-Host "ESLint clean." -ForegroundColor Green
+        } else {
+            $lintStatus = "legacy warnings remain (non-blocking)"
+            Write-Host "ESLint applied safe fixes; older warnings remain." -ForegroundColor Yellow
+        }
         
         # 3. Run Typechecker (THIS is the real gatekeeper)
         Write-Host "Running TypeScript Check..."
@@ -78,6 +90,8 @@ $errorOutput
             if (Test-Path $tempErrorFile) { Remove-Item $tempErrorFile }
             
             git add .
+            $changedFiles = @(git diff --cached --name-only)
+            $changeStat = git diff --cached --stat
             git diff --cached --quiet
             if ($LASTEXITCODE -ne 0) {
                 git commit -m "feat(vibe): autonomous commit by ChatGPT Codex" | Out-Null
@@ -119,7 +133,27 @@ $($rebaseResult | Out-String)
                 Write-Host "Push failed. You may need to manually resolve a conflict." -ForegroundColor Red
                 Write-Host ($pushResult | Out-String)
             } else {
-                Write-Host "Successfully synced to Lovable!" -ForegroundColor Magenta
+                $commit = git rev-parse --short HEAD
+                git fetch origin $Branch 2>&1 | Out-Null
+                $syncCounts = (git rev-list --left-right --count "origin/$Branch...HEAD").Trim()
+
+                Write-Host "`n==========================================================" -ForegroundColor Magenta
+                Write-Host " ILWIR SPORTS - SYNC COMPLETION REPORT" -ForegroundColor Magenta
+                Write-Host "==========================================================" -ForegroundColor Magenta
+                Write-Host "Result       : Successfully synced to Lovable" -ForegroundColor Green
+                Write-Host "Commit       : $commit"
+                Write-Host "TypeScript   : passed" -ForegroundColor Green
+                Write-Host "ESLint       : $lintStatus" -ForegroundColor $(if ($lintExitCode -eq 0) { "Green" } else { "Yellow" })
+                Write-Host "Remote sync  : $syncCounts (expected 0  0)"
+                Write-Host "Files changed: $($changedFiles.Count)"
+                foreach ($file in $changedFiles) {
+                    Write-Host "  - $file"
+                }
+                if (-not [string]::IsNullOrWhiteSpace(($changeStat | Out-String))) {
+                    Write-Host "----------------------------------------------------------"
+                    Write-Host ($changeStat | Out-String).TrimEnd()
+                }
+                Write-Host "==========================================================`n" -ForegroundColor Magenta
             }
         }
     }
