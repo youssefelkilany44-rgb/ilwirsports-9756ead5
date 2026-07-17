@@ -38,6 +38,25 @@ export const Route = createFileRoute("/_tabs/store")({
       },
     ],
     links: [{ rel: "canonical", href: "https://ilwirsports.app/store" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          name: "ILWIR Store — Premium Sports Marketplace",
+          url: "https://ilwirsports.app/store",
+          description:
+            "Curated apparel, boots and training gear chosen by ILWIR players, hosts and clubs.",
+          inLanguage: "en",
+          isPartOf: {
+            "@type": "WebSite",
+            name: "ILWIR Sports",
+            url: "https://ilwirsports.app",
+          },
+        }),
+      },
+    ],
   }),
   component: () => (
     <FeatureGate feature="store">
