@@ -78,7 +78,41 @@ $errorOutput
             if (Test-Path $tempErrorFile) { Remove-Item $tempErrorFile }
             
             git add .
-            git commit -m "feat(vibe): autonomous commit by ChatGPT Codex" | Out-Null
+            git diff --cached --quiet
+            if ($LASTEXITCODE -ne 0) {
+                git commit -m "feat(vibe): autonomous commit by ChatGPT Codex" | Out-Null
+            }
+
+            # GitHub can move while this loop is running. Rebase our local commits
+            # before pushing so a normal remote update never becomes a push failure.
+            git fetch origin $Branch 2>&1 | Out-Null
+            if ($LASTEXITCODE -ne 0) {
+                $promptText = @"
+The ILWIR SPORTS sync loop could not fetch origin/$Branch, so it did not push.
+Check the network connection or GitHub access, then let the loop retry.
+"@
+                $promptText | Out-File -FilePath $tempErrorFile -Encoding UTF8
+                Write-Host "Fetch failed. Push paused safely; details saved to autopilot_error.txt." -ForegroundColor Red
+                Start-Sleep -Seconds 10
+                continue
+            }
+
+            $rebaseResult = git rebase "origin/$Branch" 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                $promptText = @"
+The ILWIR SPORTS sync loop found a real Git conflict and paused before pushing.
+Do not force-push. Ask Codex to inspect git status, resolve the conflict, then run:
+git rebase --continue
+
+Git output:
+$($rebaseResult | Out-String)
+"@
+                $promptText | Out-File -FilePath $tempErrorFile -Encoding UTF8
+                Write-Host "A real Git conflict needs review. Push paused; details saved to autopilot_error.txt." -ForegroundColor Red
+                Start-Sleep -Seconds 10
+                continue
+            }
+
             $pushResult = git push origin $Branch 2>&1
             
             if ($LASTEXITCODE -ne 0) {
