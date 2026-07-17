@@ -94,7 +94,10 @@ function ReputationRadarHeroInner({
     const missing = expected.filter((k) => !got.has(k));
     const extra = stats.map((s) => s.key).filter((k) => !expected.includes(k as StatKey));
     if (missing.length || extra.length) {
-      console.warn("[ReputationRadar] OVR input shape drift", { missing, extra });
+      console.warn("[ReputationRadar] OVR input shape drift", {
+        missing,
+        extra,
+      });
     }
   }, [stats]);
   const [active, setActive] = useState<RatedStat | null>(null);
@@ -144,11 +147,12 @@ function ReputationRadarHeroInner({
         {/* OVR + tier badge */}
         <div className="flex min-w-0 flex-col items-center sm:items-end">
           <button
+            id="reputation-ovr-toggle"
             type="button"
             onClick={() => setOvrOpen((v) => !v)}
             aria-expanded={ovrOpen}
             aria-controls="reputation-ovr-breakdown"
-            className="group flex flex-col items-center sm:items-end focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 rounded-xl px-1"
+            className="group relative flex min-h-11 flex-col items-center overflow-hidden rounded-2xl border border-gold/45 bg-gradient-to-b from-gold/15 via-card/70 to-card/35 px-4 py-3 shadow-[0_14px_32px_-18px_rgba(212,175,55,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] transition hover:-translate-y-0.5 hover:border-gold/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 sm:items-end"
             aria-label={`Overall rating ${ovr}. Tap to see how it is calculated.`}
           >
             <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-mist">
@@ -168,6 +172,9 @@ function ReputationRadarHeroInner({
               )}
             >
               {tier.label}
+            </span>
+            <span className="mt-2 text-[9px] font-bold uppercase tracking-[0.2em] text-gold/80">
+              Tap to inspect rating
             </span>
           </button>
         </div>

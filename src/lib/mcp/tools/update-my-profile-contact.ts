@@ -27,12 +27,14 @@ export default defineTool({
     const sb = supabaseForUser(ctx);
     const uid = ctx.getUserId() as string;
 
-    const { data: current, error: readErr } = await sb
-      .from("profiles")
-      .select("phone, phone_verified_at, gender, city")
-      .eq("id", uid)
-      .maybeSingle();
-    if (readErr || !current)
+    const [{ data: publicRow, error: publicError }, { data: privateRows, error: privateError }] =
+      await Promise.all([
+        sb.from("profiles").select("city").eq("id", uid).maybeSingle(),
+        sb.rpc("get_my_profile_sensitive_fields"),
+      ]);
+    const privateRow = Array.isArray(privateRows) ? privateRows[0] : privateRows;
+    const current = publicRow ? { ...publicRow, ...privateRow } : null;
+    if (publicError || privateError || !current)
       return errorResult("Could not load your profile.", "profile_read_failed");
 
     const warnings: string[] = [];
@@ -42,13 +44,11 @@ export default defineTool({
     if (phone !== undefined) {
       if (phone === null || phone === "") {
         updates.phone = null;
-        updates.phone_verified_at = null;
       } else {
         const norm = normalizeToE164(phone);
         if (!norm.ok) return errorResult(describeNormalizeError(norm), "invalid_phone");
         updates.phone = norm.e164;
         if ((current as any).phone !== norm.e164) {
-          updates.phone_verified_at = null;
           if ((current as any).phone_verified_at)
             warnings.push("Phone verification will be reset — you'll need to re-verify.");
         }
@@ -86,7 +86,7 @@ export default defineTool({
       .from("profiles")
       .update(updates)
       .eq("id", uid)
-      .select("phone, phone_verified_at, gender, city")
+      .select("city")
       .maybeSingle();
     if (updErr)
       return errorResult("Could not update your profile right now.", "profile_update_failed");
@@ -94,7 +94,7 @@ export default defineTool({
     return jsonResult({
       updated: true,
       changes_applied: updates,
-      profile: updated,
+      profile: { ...updated, ...updates },
       warnings,
     });
   },

@@ -13,6 +13,7 @@ import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { useMembership } from "@/hooks/use-membership";
 import { hasPerk, requiredTierFor, type MembershipTier } from "@/lib/membership-perks";
 import { cn } from "@/lib/utils";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 
 const ICONS = {
   calendar: Calendar,
@@ -32,13 +33,6 @@ type Props = {
   energy?: string | null;
   verified?: boolean;
   displayTier?: "free" | "plus" | "pro" | "elite";
-};
-
-const TIER_RING: Record<string, string> = {
-  bronze: "from-amber-700 via-amber-500 to-amber-700",
-  silver: "from-zinc-300 via-zinc-100 to-zinc-300",
-  gold: "from-yellow-700 via-yellow-300 to-yellow-700",
-  obsidian: "from-zinc-700 via-emerald-400 to-yellow-400",
 };
 
 export function PlayerCard({
@@ -143,54 +137,16 @@ export function PlayerCard({
           {/* header row */}
           <div className="relative flex items-start gap-4">
             <div className="relative shrink-0">
-              {displayTier === "elite" && (
-                <span
-                  aria-label="Elite member"
-                  aria-hidden
-                  className="pointer-events-none absolute left-1/2 -translate-x-1/2 -top-4 z-10 leading-none select-none"
-                  style={{
-                    fontSize: 22,
-                    filter:
-                      "drop-shadow(0 2px 3px rgba(0,0,0,0.6)) drop-shadow(0 0 8px rgba(255,210,90,0.8))",
-                  }}
-                >
-                  👑
-                </span>
-              )}
-              <div
-                className={cn(
-                  "relative h-20 w-16 overflow-hidden rounded-2xl p-[1.5px]",
-                  "bg-gradient-to-br",
-                  TIER_RING[rank.tier],
-                )}
-              >
-                <div
-                  className="relative h-full w-full overflow-hidden rounded-[14px]"
-                  style={{
-                    background: "linear-gradient(160deg, oklch(0.2 0.02 160), oklch(0.1 0.01 160))",
-                  }}
-                >
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl}
-                      alt=""
-                      width={64}
-                      height={80}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover"
-                      style={{ objectPosition: "50% 25%" }}
-                    />
-                  ) : (
-                    <div className="grid h-full w-full place-items-center font-display text-3xl font-black text-pearl">
-                      {initial}
-                    </div>
-                  )}
-                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-onyx/90 to-transparent px-1 py-1 text-center font-display text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
-                    LV {level}
-                  </span>
-                </div>
-              </div>
+              <AvatarTier
+                userId={user?.id}
+                avatarUrl={avatarUrl}
+                displayName={name || initial}
+                tier={asDisplayTier(displayTier)}
+                size={76}
+                level={level}
+                verified={verified}
+                noOpen
+              />
             </div>
 
             <div className="min-w-0 flex-1">
@@ -206,7 +162,10 @@ export function PlayerCard({
                   >
                     <span
                       className="block h-1.5 w-1.5 rounded-full"
-                      style={{ background: liveDot.color, boxShadow: `0 0 8px ${liveDot.color}` }}
+                      style={{
+                        background: liveDot.color,
+                        boxShadow: `0 0 8px ${liveDot.color}`,
+                      }}
                     />
                     {liveDot.label}
                   </span>
@@ -218,7 +177,9 @@ export function PlayerCard({
                 {verified && (
                   <BadgeCheck
                     className="h-4 w-4 shrink-0 text-emerald-glow"
-                    style={{ filter: "drop-shadow(0 0 6px oklch(0.78 0.17 156 / 0.8))" }}
+                    style={{
+                      filter: "drop-shadow(0 0 6px oklch(0.78 0.17 156 / 0.8))",
+                    }}
                   />
                 )}
               </h3>
@@ -263,8 +224,12 @@ export function PlayerCard({
           {/* triple stat strip */}
           <div className="relative mt-4 grid grid-cols-3 gap-2">
             {[
-              { k: "Streak", v: `${s?.streak.current ?? 0}d`, sub: `Best ${s?.streak.best ?? 0}` },
-              { k: "Wins", v: `${s?.wins ?? 0}`, sub: "MVPs" },
+              {
+                k: "Streak",
+                v: `${s?.streak.current ?? 0}d`,
+                sub: `Best ${s?.streak.best ?? 0}`,
+              },
+              { k: "MVPs", v: `${s?.wins ?? 0}`, sub: "earned" },
               { k: "Consistency", v: `${s?.consistency ?? 0}%`, sub: "60d" },
             ].map((t) => (
               <div

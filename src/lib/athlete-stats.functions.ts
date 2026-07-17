@@ -115,7 +115,8 @@ export const getAthleteStats = createServerFn({ method: "POST" })
     const heatStart = new Date(now - 83 * 86400_000);
     heatStart.setHours(0, 0, 0, 0);
     for (const p of parts) {
-      const t = new Date(p.joined_at).getTime();
+      if (p.status !== "attended" && !p.attended_at) continue;
+      const t = new Date(p.attended_at ?? p.joined_at).getTime();
       const idx = Math.floor((t - heatStart.getTime()) / 86400_000);
       if (idx >= 0 && idx < 84) heatmap[idx]++;
     }
@@ -142,14 +143,13 @@ export const getAthleteStats = createServerFn({ method: "POST" })
     // Time-of-day + day-of-week signals derived from xp_events timestamps.
     let nightCount = 0;
     let weekendCount = 0;
-    let ramadanish = 0; // crude: events between 5pm–7pm (iftar-adjacent) — placeholder until ramadan calendar lands
     for (const p of parts) {
-      const d = new Date(p.joined_at);
+      if (p.status !== "attended" && !p.attended_at) continue;
+      const d = new Date(p.attended_at ?? p.joined_at);
       const hour = d.getHours();
       const dow = d.getDay();
       if (hour >= 20 || hour < 5) nightCount++;
       if (dow === 0 || dow === 6) weekendCount++;
-      if (hour >= 17 && hour < 19) ramadanish++;
     }
 
     const achievements: AthleteAchievement[] = [
@@ -242,14 +242,6 @@ export const getAthleteStats = createServerFn({ method: "POST" })
         tier: "bronze",
       },
       {
-        id: "ramadan_warrior",
-        title: "Ramadan Warrior",
-        desc: "Play 3 evening sessions in iftar window.",
-        unlocked: ramadanish >= 3,
-        progress: { have: Math.min(ramadanish, 3), need: 3 },
-        tier: "gold",
-      },
-      {
         id: "seven_day_fire",
         title: "Seven-Day Fire",
         desc: "Maintain a 7-day streak.",
@@ -285,6 +277,14 @@ export const getAthleteStats = createServerFn({ method: "POST" })
       heatmap,
       progression,
       achievements,
-      totals: { attended: attended60, joined: joined60, hosted, mvp, prayers, referrals, xp30d },
+      totals: {
+        attended: attended60,
+        joined: joined60,
+        hosted,
+        mvp,
+        prayers,
+        referrals,
+        xp30d,
+      },
     } satisfies AthleteStatsOutput;
   });

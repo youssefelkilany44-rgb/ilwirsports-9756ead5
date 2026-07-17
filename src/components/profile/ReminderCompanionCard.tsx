@@ -428,8 +428,8 @@ export function ReminderCompanionCard({
   const statusLine = !enabled
     ? "Paused — toggle on to schedule your next nudge."
     : nextReminder
-      ? `${frequency === "once" ? "Weekly" : "Daily"} · ${time}${mounted ? ` · ${tz}` : ""}`
-      : "Companion active — adjust your time below.";
+      ? `In-app · ${frequency === "once" ? "Weekly" : "Daily"} · ${time}${mounted ? ` · ${tz}` : ""}`
+      : "In-app reminder active — adjust your time below.";
 
   return (
     <section className="mx-5 mt-6">
@@ -440,7 +440,7 @@ export function ReminderCompanionCard({
             <Wand2 className="h-4 w-4 text-emerald-glow" />
             <h2 className="font-display text-lg font-bold text-pearl">ILWIR Companion</h2>
             <span className="rounded-full border border-emerald-glow/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-              AI
+              In-app
             </span>
           </div>
           <p className="mt-1 text-[11px] text-mist">
@@ -672,7 +672,10 @@ export function ReminderCompanionCard({
                 initial={reduced ? { height: 0, opacity: 0 } : { height: 0, opacity: 0 }}
                 animate={{ height: "auto", opacity: 1 }}
                 exit={reduced ? { height: 0, opacity: 0 } : { height: 0, opacity: 0 }}
-                transition={{ duration: reduced ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }}
+                transition={{
+                  duration: reduced ? 0 : 0.25,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
                 className="overflow-hidden"
               >
                 <div className="space-y-4 border-t border-border/70 p-4">
@@ -840,7 +843,10 @@ export function ReminderCompanionCard({
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: reduced ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }}
+                transition={{
+                  duration: reduced ? 0 : 0.25,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
                 className="overflow-hidden"
               >
                 <div className="border-t border-border/70 p-3">

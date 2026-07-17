@@ -299,7 +299,7 @@ async function computeCanonicalReputationUncached(
       xp30d,
       streakCurrent,
       best,
-      todaySessions: (todayRes.data ?? []).filter((p: any) => p?.session?.starts_at).length,
+      todaySessions: (todayRes.data ?? []).filter((p: any) => p?.session?.start_at).length,
     },
   };
 }

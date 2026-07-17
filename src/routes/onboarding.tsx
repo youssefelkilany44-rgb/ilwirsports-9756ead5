@@ -538,7 +538,14 @@ const sportPositions: Record<string, PositionMeta[]> = {
       to: "#0369a1",
       emoji: "🛡️",
     },
-    { code: "AL", label: "Ala", desc: "Wing engine.", from: "#34d399", to: "#047857", emoji: "🎯" },
+    {
+      code: "AL",
+      label: "Ala",
+      desc: "Wing engine.",
+      from: "#34d399",
+      to: "#047857",
+      emoji: "🎯",
+    },
     {
       code: "PV",
       label: "Pivot",
@@ -824,14 +831,25 @@ function OnboardingPage() {
     size: string;
     gender: "" | "male" | "female";
     phone: string;
-  }>({ sports: [], skill: "", position: "", positionSport: "", size: "", gender: "", phone: "" });
+  }>({
+    sports: [],
+    skill: "",
+    position: "",
+    positionSport: "",
+    size: "",
+    gender: "",
+    phone: "",
+  });
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   // Diagnostics: track the last successful onboarding milestone + last
   // Supabase-style error so users (and support) can see exactly where the
   // flow stopped instead of a generic "something went wrong".
-  const [diag, setDiag] = useState<DiagState>({ lastStep: "mounted", lastStepAt: Date.now() });
+  const [diag, setDiag] = useState<DiagState>({
+    lastStep: "mounted",
+    lastStepAt: Date.now(),
+  });
   const [diagOpen, setDiagOpen] = useState(false);
   const recordDiag = (lastStep: string) =>
     setDiag((d) => ({ ...d, lastStep, lastStepAt: Date.now() }));
@@ -917,12 +935,12 @@ function OnboardingPage() {
         const { currentUserId } = await import("@/lib/current-user");
         const uid = await currentUserId();
         if (!uid) return;
-        const [{ data: prof }, { data: rpcPhone }] = await Promise.all([
-          supabase.from("profiles").select("gender").eq("id", uid).maybeSingle(),
-          supabase.rpc("get_my_phone"),
-        ]);
-        const g = (prof as any)?.gender;
-        const phoneRow = Array.isArray(rpcPhone) ? (rpcPhone[0] as any) : (rpcPhone as any);
+        const { data: privateRows } = await supabase.rpc("get_my_profile_sensitive_fields");
+        const privateRow = Array.isArray(privateRows)
+          ? (privateRows[0] as any)
+          : (privateRows as any);
+        const g = privateRow?.gender;
+        const phoneRow = privateRow;
         setPicked((p) => ({
           ...p,
           gender: g === "male" || g === "female" ? g : p.gender,
@@ -1036,12 +1054,18 @@ function OnboardingPage() {
     if (prefersReducedMotion) return;
     const wentFromZero = prevSportsCount.current === 0 && picked.sports.length > 0;
     if (wentFromZero)
-      mergedGenderRef.current?.scrollIntoView({ behavior: scrollBehavior, block: "center" });
+      mergedGenderRef.current?.scrollIntoView({
+        behavior: scrollBehavior,
+        block: "center",
+      });
     prevSportsCount.current = picked.sports.length;
     const genderJustPicked =
       !prevGender.current && (picked.gender === "male" || picked.gender === "female");
     if (genderJustPicked)
-      mergedPhoneRef.current?.scrollIntoView({ behavior: scrollBehavior, block: "center" });
+      mergedPhoneRef.current?.scrollIntoView({
+        behavior: scrollBehavior,
+        block: "center",
+      });
     prevGender.current = picked.gender;
   }, [step, picked.sports.length, picked.gender, prefersReducedMotion, scrollBehavior]);
   useEffect(() => {
@@ -1266,15 +1290,23 @@ function OnboardingPage() {
     // a one-tap retry that handles timeouts + permission-denied gracefully.
     const tryUploadAvatar = async (
       file: File,
-    ): Promise<{ url: string | null; err?: { code?: string; message?: string } }> => {
+    ): Promise<{
+      url: string | null;
+      err?: { code?: string; message?: string };
+    }> => {
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
       const path = `${userId}/avatar-${Date.now()}.${ext}`;
       const uploadPromise = supabase.storage
         .from("avatars")
         .upload(path, file, { upsert: true, contentType: file.type });
-      const timeoutPromise = new Promise<{ error: { code: string; message: string } }>((resolve) =>
+      const timeoutPromise = new Promise<{
+        error: { code: string; message: string };
+      }>((resolve) =>
         window.setTimeout(
-          () => resolve({ error: { code: "TIMEOUT", message: "Upload timed out after 20s" } }),
+          () =>
+            resolve({
+              error: { code: "TIMEOUT", message: "Upload timed out after 20s" },
+            }),
           20000,
         ),
       );
@@ -1285,7 +1317,10 @@ function OnboardingPage() {
         const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
         return { url: pub.publicUrl };
       }
-      return { url: null, err: result.error as { code?: string; message?: string } };
+      return {
+        url: null,
+        err: result.error as { code?: string; message?: string },
+      };
     };
     const friendlyAvatarError = (err: { code?: string; message?: string }) => {
       switch (classifyAvatarError(err)) {
@@ -1401,7 +1436,6 @@ function OnboardingPage() {
         onboarded: true,
         gender: picked.gender,
         phone: phoneE164,
-        phone_verified_at: null,
         ...(avatarUrl
           ? { avatar_url: avatarUrl }
           : fallbackAvatar
@@ -1499,7 +1533,10 @@ function OnboardingPage() {
       void requestPushPermission();
     }
     {
-      const dest = resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true });
+      const dest = resolveNextStep({
+        redirect: search.redirect ?? null,
+        onboardingComplete: true,
+      });
       navigate({ to: dest as never, replace: true });
     }
   };
@@ -1793,13 +1830,22 @@ function OnboardingPage() {
                 ok: hasOnceKey("session_join") || hasOnceKey("session_joined"),
               },
               { label: "RSVP", ok: hasOnceKey("rsvp_") },
-              { label: "Club create", ok: hasOnceKey("club_created") || hasOnceKey("club_create") },
-              { label: "Chat", ok: hasOnceKey("chat_sent") || hasOnceKey("chat_message") },
+              {
+                label: "Club create",
+                ok: hasOnceKey("club_created") || hasOnceKey("club_create"),
+              },
+              {
+                label: "Chat",
+                ok: hasOnceKey("chat_sent") || hasOnceKey("chat_message"),
+              },
               {
                 label: "Payment receipt",
                 ok: hasOnceKey("payment_receipt") || hasOnceKey("payment_received"),
               },
-              { label: "MVP vote", ok: hasOnceKey("mvp_vote") || hasOnceKey("mvp_voted") },
+              {
+                label: "MVP vote",
+                ok: hasOnceKey("mvp_vote") || hasOnceKey("mvp_voted"),
+              },
             ];
             return (
               <>
@@ -1875,7 +1921,11 @@ function OnboardingPage() {
                 <motion.h1
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{
+                    duration: 0.5,
+                    delay: 0.05,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
                   className="mt-2 font-display text-[32px] font-bold leading-[1.05] text-pearl"
                 >
                   No Ego.
@@ -1914,7 +1964,12 @@ function OnboardingPage() {
                   animate="show"
                   variants={{
                     hidden: {},
-                    show: { transition: { staggerChildren: 0.13, delayChildren: 0.25 } },
+                    show: {
+                      transition: {
+                        staggerChildren: 0.13,
+                        delayChildren: 0.25,
+                      },
+                    },
                   }}
                 >
                   {code.map((c, i) => (
@@ -1932,7 +1987,11 @@ function OnboardingPage() {
                         aria-hidden
                         className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-emerald-400/10 to-transparent"
                         animate={{ x: ["-100%", "200%"] }}
-                        transition={{ duration: 2.4, delay: 0.5 + i * 0.13, ease: "easeInOut" }}
+                        transition={{
+                          duration: 2.4,
+                          delay: 0.5 + i * 0.13,
+                          ease: "easeInOut",
+                        }}
                       />
                       <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-emerald font-display text-base font-bold text-primary-foreground shadow-emerald-soft">
                         <span aria-hidden>{c.glyph}</span>
@@ -1940,8 +1999,15 @@ function OnboardingPage() {
                           aria-hidden
                           className="absolute inset-0 rounded-xl ring-2 ring-emerald-300/40"
                           initial={{ opacity: 0, scale: 1 }}
-                          animate={{ opacity: [0, 0.7, 0], scale: [1, 1.4, 1.6] }}
-                          transition={{ duration: 1.6, delay: 0.4 + i * 0.13, ease: "easeOut" }}
+                          animate={{
+                            opacity: [0, 0.7, 0],
+                            scale: [1, 1.4, 1.6],
+                          }}
+                          transition={{
+                            duration: 1.6,
+                            delay: 0.4 + i * 0.13,
+                            ease: "easeOut",
+                          }}
                         />
                       </span>
                       <div className="relative min-w-0">
@@ -2042,11 +2108,17 @@ function OnboardingPage() {
                           type="button"
                           whileTap={{ scale: 0.95 }}
                           animate={selected ? { scale: 1.03 } : { scale: 1 }}
-                          transition={{ type: "spring", stiffness: 380, damping: 22 }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 380,
+                            damping: 22,
+                          }}
                           onClick={() => {
                             setPicked((p) => ({ ...p, gender: g }));
                             haptic(10);
-                            track("onboarding_gender_selected" as any, { gender: g });
+                            track("onboarding_gender_selected" as any, {
+                              gender: g,
+                            });
                           }}
                           aria-pressed={selected}
                           className={cn(
@@ -2084,7 +2156,11 @@ function OnboardingPage() {
                             <motion.span
                               initial={{ scale: 0, opacity: 0 }}
                               animate={{ scale: 1, opacity: 1 }}
-                              transition={{ type: "spring", stiffness: 420, damping: 22 }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 420,
+                                damping: 22,
+                              }}
                               className="ml-auto grid h-6 w-6 place-items-center rounded-full bg-emerald-400/90 text-onyx"
                             >
                               <Check className="h-3.5 w-3.5" />
@@ -2140,7 +2216,10 @@ function OnboardingPage() {
                       selected={picked.skill === m.name}
                       onSelect={() => {
                         const wasSelected = picked.skill === m.name;
-                        setPicked({ ...picked, skill: wasSelected ? "" : m.name });
+                        setPicked({
+                          ...picked,
+                          skill: wasSelected ? "" : m.name,
+                        });
                         track(
                           wasSelected ? "onboarding_skill_deselected" : "onboarding_skill_selected",
                           { tier: m.name, level: m.level },
@@ -2310,7 +2389,9 @@ function OnboardingPage() {
         ringTo={sportsList.find((s) => s.name === picked.sports[0])?.to ?? "#fbbf24"}
         onCancel={() => setPendingCropFile(null)}
         onConfirm={(blob, dataUrl) => {
-          const cropped = new File([blob], "avatar-cropped.jpg", { type: "image/jpeg" });
+          const cropped = new File([blob], "avatar-cropped.jpg", {
+            type: "image/jpeg",
+          });
           setAvatarFile(cropped);
           setAvatarPreview(dataUrl);
           setPendingCropFile(null);
@@ -2618,7 +2699,12 @@ function ReviewPanel({
               key={row.key}
               initial={{ opacity: 0, x: -8 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.08 + i * 0.06, type: "spring", stiffness: 340, damping: 26 }}
+              transition={{
+                delay: 0.08 + i * 0.06,
+                type: "spring",
+                stiffness: 340,
+                damping: 26,
+              }}
               className="flex items-start justify-between gap-3 py-3"
             >
               <div className="min-w-0 flex-1">
@@ -2692,7 +2778,11 @@ function SportTile({
       onClick={handleTap}
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(index * 0.025, 0.4), duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      transition={{
+        delay: Math.min(index * 0.025, 0.4),
+        duration: 0.35,
+        ease: [0.22, 1, 0.36, 1],
+      }}
       whileTap={{ scale: 0.96 }}
       whileHover={{ y: -2 }}
       aria-pressed={selected}
@@ -2948,7 +3038,9 @@ function SkillCard({
             animate={{ opacity: 0, scale: 1.3 }}
             transition={{ duration: 0.75, ease: "easeOut" }}
             className="pointer-events-none absolute -inset-1 -z-10 rounded-3xl blur-2xl"
-            style={{ background: `radial-gradient(closest-side, ${meta.from}80, transparent 70%)` }}
+            style={{
+              background: `radial-gradient(closest-side, ${meta.from}80, transparent 70%)`,
+            }}
           />
         )}
       </AnimatePresence>
@@ -3344,7 +3436,12 @@ function FinaleAtmosphere() {
       <motion.div
         className="absolute inset-0"
         animate={{ opacity: [0.45, 0.75, 0.45] }}
-        transition={{ duration: 9, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
+        transition={{
+          duration: 9,
+          repeat: Infinity,
+          ease: "easeInOut",
+          delay: 0.6,
+        }}
         style={{
           background:
             "radial-gradient(55% 50% at 15% 10%, oklch(0.5 0.15 160 / 0.4), transparent 70%)",
@@ -3354,7 +3451,12 @@ function FinaleAtmosphere() {
       <motion.div
         className="absolute inset-0"
         animate={{ opacity: [0.35, 0.6, 0.35], scale: [1, 1.05, 1] }}
-        transition={{ duration: 11, repeat: Infinity, ease: "easeInOut", delay: 1.5 }}
+        transition={{
+          duration: 11,
+          repeat: Infinity,
+          ease: "easeInOut",
+          delay: 1.5,
+        }}
         style={{
           background:
             "radial-gradient(60% 50% at 85% 92%, oklch(0.72 0.12 80 / 0.28), transparent 72%)",
@@ -3364,7 +3466,12 @@ function FinaleAtmosphere() {
       <motion.div
         className="absolute inset-x-0 top-0 h-[70vh]"
         animate={{ opacity: [0.16, 0.28, 0.16] }}
-        transition={{ duration: 10, repeat: Infinity, ease: "easeInOut", delay: 0.4 }}
+        transition={{
+          duration: 10,
+          repeat: Infinity,
+          ease: "easeInOut",
+          delay: 0.4,
+        }}
         style={{
           background: "linear-gradient(180deg, oklch(0.95 0.04 90 / 0.18), transparent 70%)",
           maskImage: "radial-gradient(55% 80% at 50% 0%, #000 30%, transparent 75%)",
@@ -3690,7 +3797,11 @@ function FinaleCTA({
             }
           : { boxShadow: "0 10px 28px -14px rgba(251,191,36,0.45)" }
       }
-      transition={{ duration: 2.4, repeat: ready && !busy ? Infinity : 0, ease: "easeInOut" }}
+      transition={{
+        duration: 2.4,
+        repeat: ready && !busy ? Infinity : 0,
+        ease: "easeInOut",
+      }}
       className={cn(
         "relative isolate flex flex-1 items-center justify-center gap-2 overflow-hidden rounded-full px-6 py-4 font-display text-sm font-bold uppercase tracking-[0.22em] text-onyx",
         "bg-gradient-gold transition-opacity",
@@ -3708,7 +3819,12 @@ function FinaleCTA({
             background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent)",
           }}
           animate={{ x: ["0%", "420%"] }}
-          transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut", repeatDelay: 0.6 }}
+          transition={{
+            duration: 2.6,
+            repeat: Infinity,
+            ease: "easeInOut",
+            repeatDelay: 0.6,
+          }}
         />
       )}
 

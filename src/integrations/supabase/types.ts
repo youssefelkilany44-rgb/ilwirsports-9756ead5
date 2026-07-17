@@ -10844,7 +10844,21 @@ export type Database = {
           phone_verified_at: string;
         }[];
       };
-      get_or_create_dm_thread: { Args: { other_user: string }; Returns: string };
+      get_my_profile_sensitive_fields: {
+        Args: never;
+        Returns: {
+          ai_call_trial_session_id: string | null;
+          allow_ai_calls: boolean;
+          arena_pro_trial_session_id: string | null;
+          gender: string | null;
+          phone: string | null;
+          phone_verified_at: string | null;
+        }[];
+      };
+      get_or_create_dm_thread: {
+        Args: { other_user: string };
+        Returns: string;
+      };
       get_payout_bank_account: { Args: { _user_id: string }; Returns: string };
       get_profile_integrity_report: {
         Args: never;
@@ -11065,7 +11079,10 @@ export type Database = {
           read_ct: number;
         }[];
       };
-      realtime_topic_authorized: { Args: { p_topic: string }; Returns: boolean };
+      realtime_topic_authorized: {
+        Args: { p_topic: string };
+        Returns: boolean;
+      };
       recompute_league_standings: {
         Args: { _season_id: string };
         Returns: undefined;

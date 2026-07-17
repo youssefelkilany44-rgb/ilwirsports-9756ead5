@@ -35,8 +35,9 @@ export function XpRevealHud() {
 
   const showSuppression = depth > 0 && blocked;
   const forced = isReducedMotionForced();
-  const showQuickToggle =
-    mounted && (import.meta.env.DEV || /lovable\.(app|dev)$/.test(window.location.hostname));
+  // Diagnostics only. Never surface an unexplained "RM OFF" control to
+  // founders or players in Lovable preview/production.
+  const showQuickToggle = mounted && debug;
   const rmActive = motionMode === "reduce" || (motionMode === "auto" && reduced);
   const toggleRm = () => setMotionMode(rmActive ? "full" : "reduce");
 

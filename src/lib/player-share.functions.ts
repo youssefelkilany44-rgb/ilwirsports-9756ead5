@@ -245,7 +245,9 @@ export const getPlayerShareBreakdown = createServerFn({ method: "POST" })
     for (const row of (sharesRes.data ?? []) as Array<{ mood: string }>) {
       if (byMood[row.mood]) byMood[row.mood].shares += 1;
     }
-    for (const row of (refsRes.data ?? []) as Array<{ player_shares?: { mood?: string } }>) {
+    for (const row of (refsRes.data ?? []) as Array<{
+      player_shares?: { mood?: string };
+    }>) {
       const m = row.player_shares?.mood;
       if (m && byMood[m]) byMood[m].referrals += 1;
     }
@@ -402,7 +404,7 @@ export const recordPlayerCardShare = createServerFn({ method: "POST" })
     if (alreadyAwarded) return { awarded: false, amount: 0, reason: "daily_cap" };
 
     try {
-      await supabase.rpc("award_xp", {
+      const { error } = await supabase.rpc("award_xp", {
         _user_id: userId,
         _amount: 5,
         _reason: "player_shared",
@@ -410,6 +412,7 @@ export const recordPlayerCardShare = createServerFn({ method: "POST" })
         _ref_id: null,
         _meta: { channel: data.channel, aspect: data.aspect ?? null },
       });
+      if (error) return { awarded: false, amount: 0, reason: "award_failed" };
     } catch {
       return { awarded: false, amount: 0, reason: "award_failed" };
     }
@@ -431,7 +434,12 @@ export const recordCardReferral = createServerFn({ method: "POST" })
       _sharer_handle: data.sharerHandle,
     });
     if (error) return { ok: false, reason: error.message };
-    return res as { ok: boolean; recorded?: boolean; self?: boolean; reason?: string };
+    return res as {
+      ok: boolean;
+      recorded?: boolean;
+      self?: boolean;
+      reason?: string;
+    };
   });
 
 // ─────────────────────────────────────────────────────────────────────────

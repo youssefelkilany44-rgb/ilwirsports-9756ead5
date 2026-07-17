@@ -117,7 +117,11 @@ export const joinSessionAction: ActionDef<z.infer<typeof joinSchema>> = {
   ],
   execute: async ({ ctx, input }) => {
     if (!ctx.userId)
-      return { ok: false, code: "unauthenticated", message: "Please sign in first." };
+      return {
+        ok: false,
+        code: "unauthenticated",
+        message: "Please sign in first.",
+      };
     const { data: s } = await ctx.supabase
       .from("sessions")
       .select("id, title, host_id, capacity, status, visibility")
@@ -125,16 +129,26 @@ export const joinSessionAction: ActionDef<z.infer<typeof joinSchema>> = {
       .maybeSingle();
     if (!s) return { ok: false, code: "not_found", message: "Session not found." };
     if ((s as any).status === "cancelled")
-      return { ok: false, code: "cancelled", message: "This session was cancelled." };
+      return {
+        ok: false,
+        code: "cancelled",
+        message: "This session was cancelled.",
+      };
     if ((s as any).host_id === ctx.userId)
-      return { ok: false, code: "is_host", message: "You host this session — you're already in." };
+      return {
+        ok: false,
+        code: "is_host",
+        message: "You host this session — you're already in.",
+      };
 
-    const { error } = await ctx.supabase
-      .from("session_participants")
-      .upsert(
-        { session_id: input.session_id, user_id: ctx.userId, status: "confirmed" },
-        { onConflict: "session_id,user_id" },
-      );
+    const { error } = await ctx.supabase.from("session_participants").upsert(
+      {
+        session_id: input.session_id,
+        user_id: ctx.userId,
+        status: "confirmed",
+      },
+      { onConflict: "session_id,user_id" },
+    );
     if (error)
       return {
         ok: false,
@@ -164,7 +178,11 @@ export const leaveSessionAction: ActionDef<z.infer<typeof leaveSchema>> = {
   ],
   execute: async ({ ctx, input }) => {
     if (!ctx.userId)
-      return { ok: false, code: "unauthenticated", message: "Please sign in first." };
+      return {
+        ok: false,
+        code: "unauthenticated",
+        message: "Please sign in first.",
+      };
     const { data: s } = await ctx.supabase
       .from("sessions")
       .select("id, title, host_id")
@@ -172,7 +190,11 @@ export const leaveSessionAction: ActionDef<z.infer<typeof leaveSchema>> = {
       .maybeSingle();
     if (!s) return { ok: false, code: "not_found", message: "Session not found." };
     if ((s as any).host_id === ctx.userId) {
-      return { ok: false, code: "is_host", message: "Hosts can't leave — cancel from the app." };
+      return {
+        ok: false,
+        code: "is_host",
+        message: "Hosts can't leave — cancel from the app.",
+      };
     }
     const { error } = await ctx.supabase
       .from("session_participants")
@@ -185,7 +207,11 @@ export const leaveSessionAction: ActionDef<z.infer<typeof leaveSchema>> = {
         code: "leave_failed",
         message: "Couldn't leave — please try from the app.",
       };
-    return { ok: true, code: "left", message: `You've left "${(s as any).title}".` };
+    return {
+      ok: true,
+      code: "left",
+      message: `You've left "${(s as any).title}".`,
+    };
   },
   deepLinkPath: (input) => `/sessions/${input.session_id}`,
 };
@@ -207,11 +233,14 @@ export const updateProfileContactAction: ActionDef<z.infer<typeof updateContactS
   },
   execute: async ({ ctx, input }) => {
     if (!ctx.userId)
-      return { ok: false, code: "unauthenticated", message: "Please sign in first." };
+      return {
+        ok: false,
+        code: "unauthenticated",
+        message: "Please sign in first.",
+      };
     const updates: Record<string, unknown> = {};
     if (input.phone !== undefined) {
       updates.phone = input.phone && input.phone.length > 0 ? input.phone : null;
-      updates.phone_verified_at = null;
     }
     if (input.gender !== undefined) updates.gender = input.gender;
     if (input.city !== undefined)
@@ -221,7 +250,11 @@ export const updateProfileContactAction: ActionDef<z.infer<typeof updateContactS
     }
     const { error } = await ctx.supabase.from("profiles").update(updates).eq("id", ctx.userId);
     if (error)
-      return { ok: false, code: "update_failed", message: "Couldn't update your profile." };
+      return {
+        ok: false,
+        code: "update_failed",
+        message: "Couldn't update your profile.",
+      };
     return { ok: true, code: "updated", data: updates };
   },
   deepLinkPath: () => `/profile`,
@@ -238,7 +271,10 @@ export const startWalkthroughAction: ActionDef<z.infer<typeof walkthroughSchema>
     return {
       ok: true,
       code: "walkthrough_ready",
-      data: { walkthrough_id: input.walkthrough_id, target_id: input.target_id ?? null },
+      data: {
+        walkthrough_id: input.walkthrough_id,
+        target_id: input.target_id ?? null,
+      },
     };
   },
   deepLinkPath: (input) => {
@@ -284,7 +320,11 @@ export const findSessionsAction: ActionDef<z.infer<typeof findSessionsSchema>> =
         (r) => r.sports?.slug === s || (r.sports?.name ?? "").toLowerCase().includes(s),
       );
     }
-    return { ok: true, code: "ok", data: { sessions: rows, count: rows.length } };
+    return {
+      ok: true,
+      code: "ok",
+      data: { sessions: rows, count: rows.length },
+    };
   },
   deepLinkPath: () => `/sessions`,
 };
@@ -297,14 +337,22 @@ export const myProfileSummaryAction: ActionDef<z.infer<typeof profileSummarySche
   requiresConfirmation: false,
   execute: async ({ ctx }) => {
     if (!ctx.userId)
-      return { ok: false, code: "unauthenticated", message: "Please sign in first." };
+      return {
+        ok: false,
+        code: "unauthenticated",
+        message: "Please sign in first.",
+      };
     const { data, error } = await ctx.supabase
       .from("profiles")
       .select("display_name, city, phone, xp_total, level, tier")
       .eq("id", ctx.userId)
       .maybeSingle();
     if (error || !data)
-      return { ok: false, code: "profile_read_failed", message: "Couldn't load your profile." };
+      return {
+        ok: false,
+        code: "profile_read_failed",
+        message: "Couldn't load your profile.",
+      };
     return { ok: true, code: "ok", data };
   },
   deepLinkPath: () => `/profile`,
@@ -341,7 +389,12 @@ export async function runAskAction(
   ctx: ActionContext,
 ): Promise<ActionResult> {
   const action = (ASK_ACTIONS as Record<string, ActionDef | undefined>)[actionId];
-  if (!action) return { ok: false, code: "unknown_action", message: `Unknown action: ${actionId}` };
+  if (!action)
+    return {
+      ok: false,
+      code: "unknown_action",
+      message: `Unknown action: ${actionId}`,
+    };
 
   const parsed = action.schema.safeParse(rawInput ?? {});
   if (!parsed.success) {
@@ -370,7 +423,10 @@ export async function runAskAction(
 
   const result = await action.execute({ ctx, input });
   const link = action.deepLinkPath ? action.deepLinkPath(input, result) : null;
-  return { ...result, deep_link: link ? absolutize(ctx.appOrigin, link) : null };
+  return {
+    ...result,
+    deep_link: link ? absolutize(ctx.appOrigin, link) : null,
+  };
 }
 
 function absolutize(origin: string, path: string | null): string | null {

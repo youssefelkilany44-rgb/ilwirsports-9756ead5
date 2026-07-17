@@ -112,9 +112,14 @@ import { BoostBanner } from "@/components/store/BoostBanner";
 import { BoostDetailsCard } from "@/components/store/BoostDetailsCard";
 import { CountUpStatTile } from "@/components/profile/CountUpStatTile";
 import { ViewBreakdownCTA } from "@/components/profile/ViewBreakdownCTA";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
-  session_joined: { label: "Joined a session", icon: Calendar, tone: "emerald" },
+  session_joined: {
+    label: "Joined a session",
+    icon: Calendar,
+    tone: "emerald",
+  },
   session_attended: { label: "Attended bonus", icon: Check, tone: "emerald" },
   session_hosted: { label: "Hosted a session", icon: Zap, tone: "gold" },
   mvp: { label: "Match MVP", icon: Trophy, tone: "gold" },
@@ -125,7 +130,11 @@ const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | 
 };
 const FEED_FILTERS: Array<{ key: string; label: string; reasons: string[] }> = [
   { key: "all", label: "All", reasons: [] },
-  { key: "attendance", label: "Attendance", reasons: ["session_joined", "session_attended"] },
+  {
+    key: "attendance",
+    label: "Attendance",
+    reasons: ["session_joined", "session_attended"],
+  },
   { key: "hosting", label: "Hosting", reasons: ["session_hosted"] },
   { key: "mvp", label: "MVP", reasons: ["mvp"] },
   { key: "prayer", label: "Prayer", reasons: ["prayer", "streak_bonus"] },
@@ -265,11 +274,20 @@ function ProfilePage() {
       .channel(`athlete-${user.id}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "xp_events", filter: `user_id=eq.${user.id}` },
+        {
+          event: "*",
+          schema: "public",
+          table: "xp_events",
+          filter: `user_id=eq.${user.id}`,
+        },
         () => {
-          queryClient.invalidateQueries({ queryKey: ["athlete-stats", user.id] });
+          queryClient.invalidateQueries({
+            queryKey: ["athlete-stats", user.id],
+          });
           queryClient.invalidateQueries({ queryKey: ["identity", user.id] });
-          queryClient.invalidateQueries({ queryKey: ["player-insights", user.id] });
+          queryClient.invalidateQueries({
+            queryKey: ["player-insights", user.id],
+          });
         },
       )
       .on(
@@ -281,7 +299,9 @@ function ProfilePage() {
           filter: `user_id=eq.${user.id}`,
         },
         () => {
-          queryClient.invalidateQueries({ queryKey: ["athlete-stats", user.id] });
+          queryClient.invalidateQueries({
+            queryKey: ["athlete-stats", user.id],
+          });
         },
       );
     safeSubscribe(ch);
@@ -451,31 +471,16 @@ function ProfilePage() {
 
           <div className="relative flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div
-                className={cn(
-                  "relative h-20 w-20 rounded-3xl bg-gradient-to-br p-[2px] shadow-emerald-soft",
-                  id?.tier.grad ?? "from-emerald-500 to-emerald-300",
-                )}
-              >
-                <div className="grid h-full w-full place-items-center rounded-[22px] bg-onyx">
-                  {profile?.avatar_url ? (
-                    <img
-                      src={profile.avatar_url}
-                      alt=""
-                      width={88}
-                      height={88}
-                      loading="eager"
-                      decoding="async"
-                      className="h-full w-full rounded-[22px] object-cover"
-                    />
-                  ) : (
-                    <span className="font-display text-3xl font-bold text-pearl">{initial}</span>
-                  )}
-                </div>
-                <span className="absolute -bottom-1 -right-1 flex items-center gap-1 rounded-full border-2 border-onyx bg-gold px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-onyx">
-                  <Crown className="h-2.5 w-2.5" /> Lv {id?.level ?? "—"}
-                </span>
-              </div>
+              <AvatarTier
+                userId={user?.id}
+                avatarUrl={profile?.avatar_url}
+                displayName={profile?.display_name ?? profile?.username}
+                tier={asDisplayTier(membershipTier)}
+                size={80}
+                level={id?.level}
+                verified={!!(profile as any)?.is_verified}
+                noOpen
+              />
               <div className="min-w-0">
                 <p className="truncate font-display text-xl font-bold text-pearl">
                   {profile?.display_name ?? profile?.username ?? "Your Identity"}
@@ -642,15 +647,30 @@ function ProfilePage() {
         className="mx-5 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"
       >
         {[
-          { l: "Sessions", v: stats?.sessions ?? 0, accent: "emerald" as const, Icon: Calendar },
+          {
+            l: "Sessions",
+            v: stats?.sessions ?? 0,
+            accent: "emerald" as const,
+            Icon: Calendar,
+          },
           {
             l: "Hosted ✓",
             v: stats?.hostedValidated ?? stats?.hosted ?? 0,
             accent: "gold" as const,
             Icon: Zap,
           },
-          { l: "MVPs", v: stats?.mvps ?? 0, accent: "gold" as const, Icon: Trophy },
-          { l: "Salah", v: stats?.prayerDays30 ?? 0, accent: "emerald" as const, Icon: Sparkles },
+          {
+            l: "MVPs",
+            v: stats?.mvps ?? 0,
+            accent: "gold" as const,
+            Icon: Trophy,
+          },
+          {
+            l: "Salah",
+            v: stats?.prayerDays30 ?? 0,
+            accent: "emerald" as const,
+            Icon: Sparkles,
+          },
         ].map(({ l, v, accent, Icon }) => (
           <CountUpStatTile
             key={l}
@@ -668,8 +688,14 @@ function ProfilePage() {
           hint="See your reputation, missions, and share bonuses"
           onClick={() => {
             if (typeof document !== "undefined") {
-              const el = document.getElementById("community-builder-breakdown");
-              el?.scrollIntoView({ behavior: "smooth", block: "start" });
+              const button = document.getElementById(
+                "reputation-ovr-toggle",
+              ) as HTMLButtonElement | null;
+              button?.scrollIntoView({ behavior: "smooth", block: "center" });
+              window.setTimeout(() => {
+                button?.focus({ preventScroll: true });
+                if (button?.getAttribute("aria-expanded") !== "true") button?.click();
+              }, 420);
             }
           }}
         />
@@ -754,7 +780,12 @@ function ProfilePage() {
             value: `${stats?.sessions ?? 0} played`,
             to: "/sessions/mine" as const,
           },
-          { icon: ImageIcon, label: "Gallery", value: "Albums & media", to: "/gallery" as const },
+          {
+            icon: ImageIcon,
+            label: "Gallery",
+            value: "Albums & media",
+            to: "/gallery" as const,
+          },
           {
             icon: Award,
             label: "ILWIR+ membership",
@@ -1037,9 +1068,16 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
       const prev = qc.getQueryData<any>(["plan-completions", user?.id]);
       const items = [
         ...(prev?.items ?? []),
-        { category: vars.category, title: vars.title, completed_at: new Date().toISOString() },
+        {
+          category: vars.category,
+          title: vars.title,
+          completed_at: new Date().toISOString(),
+        },
       ];
-      qc.setQueryData(["plan-completions", user?.id], { ...(prev ?? { weekStart: "" }), items });
+      qc.setQueryData(["plan-completions", user?.id], {
+        ...(prev ?? { weekStart: "" }),
+        items,
+      });
       return { prev };
     },
     onError: (e: any, vars, ctx) => {
@@ -1612,7 +1650,13 @@ type FeedItem = {
 };
 type FeedRow =
   | { kind: "single"; item: FeedItem }
-  | { kind: "group"; reason: string; items: FeedItem[]; total: number; latest: string };
+  | {
+      kind: "group";
+      reason: string;
+      items: FeedItem[];
+      total: number;
+      latest: string;
+    };
 
 const PREVIEW_COUNT = 5;
 const GROUP_WINDOW_MS = 1000 * 60 * 60 * 24; // group same-reason items within 24h
@@ -1698,7 +1742,12 @@ function XpActivityFeed() {
         "getXpFeedPage",
         () =>
           fn({
-            data: { cursor: pageParam, limit: 30, reasons: reasons.length ? reasons : null, sort },
+            data: {
+              cursor: pageParam,
+              limit: 30,
+              reasons: reasons.length ? reasons : null,
+              sort,
+            },
           }),
         {
           fallback: {
@@ -1727,16 +1776,19 @@ function XpActivityFeed() {
   // Realtime: count new xp_events while collapsed; invalidate feed query on insert.
   useEffect(() => {
     if (!user?.id) return;
-    const ch = supabase
-      .channel(`xp-feed-${user.id}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "xp_events", filter: `user_id=eq.${user.id}` },
-        () => {
-          queryClient.invalidateQueries({ queryKey: ["xp-feed", user.id] });
-          if (!expanded) setPendingNew((n) => Math.min(n + 1, 99));
-        },
-      );
+    const ch = supabase.channel(`xp-feed-${user.id}`).on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "xp_events",
+        filter: `user_id=eq.${user.id}`,
+      },
+      () => {
+        queryClient.invalidateQueries({ queryKey: ["xp-feed", user.id] });
+        if (!expanded) setPendingNew((n) => Math.min(n + 1, 99));
+      },
+    );
     safeSubscribe(ch);
     return () => {
       safeRemoveChannel(ch);
@@ -1962,7 +2014,13 @@ function VirtualizedRows({ rows, compact }: { rows: FeedRow[]; compact: boolean 
       role="list"
       aria-label="Older XP activity"
     >
-      <div style={{ height: virt.getTotalSize(), position: "relative", width: "100%" }}>
+      <div
+        style={{
+          height: virt.getTotalSize(),
+          position: "relative",
+          width: "100%",
+        }}
+      >
         {virt.getVirtualItems().map((vi) => {
           const row = rows[vi.index];
           return (
@@ -2749,7 +2807,10 @@ function CommunityBuilderSection({
       toast.error("Share a session first to generate your invite link");
       return;
     }
-    const base = buildSessionShareUrl({ id: d.sessionId, slug: (d as any).slug ?? null });
+    const base = buildSessionShareUrl({
+      id: d.sessionId,
+      slug: (d as any).slug ?? null,
+    });
     const url = `${base}?r=${encodeURIComponent(d.token)}`;
     try {
       await navigator.clipboard.writeText(url);

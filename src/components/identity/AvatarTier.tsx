@@ -25,6 +25,8 @@ export function AvatarTier({
   tier = "free",
   size = 32,
   noOpen,
+  level,
+  verified,
 }: {
   userId: string | null | undefined;
   avatarUrl?: string | null;
@@ -32,6 +34,8 @@ export function AvatarTier({
   tier?: DisplayTier;
   size?: number;
   noOpen?: boolean;
+  level?: number | null;
+  verified?: boolean;
 }) {
   const theme = TIER_THEME[tier];
   const ringWidth = tier === "free" ? 1 : 2;
@@ -81,6 +85,8 @@ export function AvatarTier({
           displayName={displayName}
           size={size}
           noOpen={noOpen}
+          level={level}
+          verified={verified}
         />
       </div>
       {tier === "elite" && (

@@ -7,25 +7,34 @@ export default defineTool({
   description:
     "Warm summary of the signed-in player's ILWIR profile — identity, contact status (present/verified only, no full values), onboarding, tier, and the single next action to take.",
   inputSchema: {},
-  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  annotations: {
+    readOnlyHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
   handler: async (_input, ctx) => {
     if (!ctx.isAuthenticated()) return errorResult("Please sign in first.", "unauthenticated");
     const sb = supabaseForUser(ctx);
     const uid = ctx.getUserId() as string;
-    const { data: p, error } = await sb
-      .from("profiles")
-      .select(
-        "id, username, display_name, avatar_url, city, gender, phone, phone_verified_at, display_tier, is_verified, onboarded",
-      )
-      .eq("id", uid)
-      .maybeSingle();
-    if (error) return errorResult("Could not load your profile.", "profile_read_failed");
+    const [{ data: p, error }, { data: privateRows, error: privateError }] = await Promise.all([
+      sb
+        .from("profiles")
+        .select(
+          "id, username, display_name, avatar_url, city, display_tier, is_verified, onboarded",
+        )
+        .eq("id", uid)
+        .maybeSingle(),
+      sb.rpc("get_my_profile_sensitive_fields"),
+    ]);
+    if (error || privateError)
+      return errorResult("Could not load your profile.", "profile_read_failed");
+    const privateRow = Array.isArray(privateRows) ? privateRows[0] : privateRows;
 
     const emailFromClaim = ctx.getUserEmail?.() ?? null;
-    const hasPhone = !!(p as any)?.phone;
+    const hasPhone = !!privateRow?.phone;
     const phoneStatus = !hasPhone
       ? "missing"
-      : (p as any).phone_verified_at
+      : privateRow?.phone_verified_at
         ? "verified"
         : "unverified";
     const emailStatus = emailFromClaim ? "present" : "missing";
@@ -40,7 +49,7 @@ export default defineTool({
             ? "Verify your phone later (optional)."
             : !(p as any).city
               ? "Add your city so we can find sessions near you."
-              : !(p as any).gender
+              : !privateRow?.gender
                 ? "Complete your profile (gender helps match sessions)."
                 : "Explore sessions near you.";
 
@@ -50,7 +59,7 @@ export default defineTool({
         display_name: (p as any)?.display_name ?? null,
         avatar_url: (p as any)?.avatar_url ?? null,
         city: (p as any)?.city ?? null,
-        gender: (p as any)?.gender ?? null,
+        gender: privateRow?.gender ?? null,
         tier: (p as any)?.display_tier ?? null,
         verified: !!(p as any)?.is_verified,
         onboarded: !!(p as any)?.onboarded,

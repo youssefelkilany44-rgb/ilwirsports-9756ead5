@@ -89,7 +89,10 @@ const DISALLOWED_PATTERNS: { rx: RegExp; reason: string }[] = [
     rx: /\b(f[\W_]*u[\W_]*c[\W_]*k|sh[\W_]*i[\W_]*t|b[\W_]*i[\W_]*t[\W_]*c[\W_]*h|a[\W_]*s[\W_]*s(hole)?|d[\W_]*a[\W_]*m[\W_]*n|c[\W_]*r[\W_]*a[\W_]*p)\b/i,
     reason: "profanity",
   },
-  { rx: /\b(kill|die|hate|stupid|loser|trash|worthless|suck[s]?)\b/i, reason: "negative_tone" },
+  {
+    rx: /\b(kill|die|hate|stupid|loser|trash|worthless|suck[s]?)\b/i,
+    reason: "negative_tone",
+  },
   {
     rx: /\b(grind(ing)?|hustle|no\s*pain|beast\s*mode|crush\s*it|let'?s\s*go)\b/i,
     reason: "cliche",
@@ -323,7 +326,11 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
 
       const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
         global: { headers: { Authorization: `Bearer ${token}` } },
-        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+        auth: {
+          storage: undefined,
+          persistSession: false,
+          autoRefreshToken: false,
+        },
       });
 
       const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
@@ -345,7 +352,9 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
           .select("amount,reason,created_at")
           .eq("user_id", userId)
           .order("created_at", { ascending: false })
-          .limit(60),
+          // Match getIdentity/getRewards. The previous 60-event cap made
+          // established players appear at a lower level on this surface.
+          .limit(50000),
         supabase
           .from("session_participants")
           .select("status, session:session_id(sports(name))")
@@ -450,7 +459,10 @@ End with a period.`;
       try {
         const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
           method: "POST",
-          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify({
             model: "google/gemini-3-flash-preview",
             messages: [
@@ -493,7 +505,14 @@ End with a period.`;
                 latency_ms: latencyMs,
                 http_status: httpStatus,
               });
-              return { message: cleaned, source: "ai" as const, level, tier, xp, next };
+              return {
+                message: cleaned,
+                source: "ai" as const,
+                level,
+                tier,
+                xp,
+                next,
+              };
             }
           }
         }
@@ -535,7 +554,9 @@ End with a period.`;
  * Admin-only: read the most recent in-process personal-motivation runtime
  * issues for the admin "errors" page. Limited to admins via `user_roles`.
  */
-export const getRecentPersonalMotivationIssues = createServerFn({ method: "POST" })
+export const getRecentPersonalMotivationIssues = createServerFn({
+  method: "POST",
+})
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { limit?: number }) =>
     z.object({ limit: z.number().int().min(1).max(500).optional() }).parse(d ?? {}),

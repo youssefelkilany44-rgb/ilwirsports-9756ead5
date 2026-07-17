@@ -3,7 +3,7 @@
  * Use on profile hero / stat sections to reveal detailed reputation breakdown.
  */
 import { motion, useReducedMotion } from "framer-motion";
-import { ChevronRight, Sparkles } from "lucide-react";
+import { ChevronRight, Radar } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -41,7 +41,7 @@ export function ViewBreakdownCTA({
       />
       <span className="relative z-10 flex items-center gap-3">
         <span className="grid h-9 w-9 place-items-center rounded-xl border border-emerald-glow/30 bg-emerald-500/10 text-emerald-glow">
-          <Sparkles className="h-4 w-4" />
+          <Radar className="h-4 w-4" />
         </span>
         <span className="min-w-0">
           <span className="block font-display text-sm font-bold uppercase tracking-[0.16em] text-pearl">

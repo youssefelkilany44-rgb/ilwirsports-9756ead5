@@ -52,22 +52,30 @@ const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 async function fetchMyProfile(): Promise<ProfileRow | null> {
   const __uid = getClientUserId();
   if (!__uid) return null;
-  const { data } = await supabase
-    .from("profiles")
-    .select("id, display_name, username, avatar_url, bio, gender, phone, display_tier, is_verified")
-    .eq("id", __uid)
-    .maybeSingle();
-  return (
-    (data as ProfileRow) ?? {
-      id: __uid,
-      display_name: null,
-      username: null,
-      avatar_url: null,
-      bio: null,
-      gender: null,
-      phone: null,
-    }
-  );
+  const [{ data }, { data: privateRows }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, display_name, username, avatar_url, bio, display_tier, is_verified")
+      .eq("id", __uid)
+      .maybeSingle(),
+    supabase.rpc("get_my_profile_sensitive_fields"),
+  ]);
+  const privateRow = Array.isArray(privateRows) ? privateRows[0] : privateRows;
+  return data
+    ? ({
+        ...data,
+        gender: privateRow?.gender ?? null,
+        phone: privateRow?.phone ?? null,
+      } as ProfileRow)
+    : {
+        id: __uid,
+        display_name: null,
+        username: null,
+        avatar_url: null,
+        bio: null,
+        gender: null,
+        phone: null,
+      };
 }
 
 function EditProfilePage() {
@@ -150,8 +158,12 @@ function EditProfilePage() {
 
   const invalidateEverywhere = React.useCallback(async () => {
     await Promise.all([
-      qc.invalidateQueries({ queryKey: ["settings", "account", "edit-profile"] }),
-      qc.invalidateQueries({ queryKey: ["settings", "account", "profile-header"] }),
+      qc.invalidateQueries({
+        queryKey: ["settings", "account", "edit-profile"],
+      }),
+      qc.invalidateQueries({
+        queryKey: ["settings", "account", "profile-header"],
+      }),
       qc.invalidateQueries({ queryKey: ["identity"] }),
       qc.invalidateQueries({
         predicate: (q) =>
@@ -299,7 +311,9 @@ function EditProfilePage() {
       await invalidateEverywhere();
       toast.success("Profile updated");
     } catch (err: any) {
-      toast.error("Couldn't save changes", { description: err?.message ?? "Try again." });
+      toast.error("Couldn't save changes", {
+        description: err?.message ?? "Try again.",
+      });
     } finally {
       setSaving(false);
     }

@@ -9,17 +9,17 @@ export default defineTool({
   description:
     "Return the signed-in user's own email + phone. Owner-only. Set reveal=true to see full values; default returns masked values plus verification state and the exact next step.",
   inputSchema: { reveal: z.boolean().default(false) },
-  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  annotations: {
+    readOnlyHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
   handler: async ({ reveal }, ctx) => {
     if (!ctx.isAuthenticated()) return errorResult("Please sign in first.", "unauthenticated");
     const sb = supabaseForUser(ctx);
-    const uid = ctx.getUserId() as string;
-    const { data: p, error } = await sb
-      .from("profiles")
-      .select("phone, phone_verified_at")
-      .eq("id", uid)
-      .maybeSingle();
+    const { data, error } = await sb.rpc("get_my_profile_sensitive_fields");
     if (error) return errorResult("Could not load your contact info.", "profile_read_failed");
+    const p = Array.isArray(data) ? data[0] : data;
 
     const rawEmail = ctx.getUserEmail?.() ?? null;
     const rawPhone = (p as any)?.phone ?? null;

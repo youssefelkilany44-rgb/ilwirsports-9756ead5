@@ -74,7 +74,7 @@ function PhoneSettingsPage() {
       if (!uid) throw new Error("Lost session — please sign in again.");
       const { error } = await supabase
         .from("profiles")
-        .update({ phone: validation.e164, phone_verified_at: null })
+        .update({ phone: validation.e164 })
         .eq("id", uid);
       if (error) throw error;
       toast.success("Number updated.");
