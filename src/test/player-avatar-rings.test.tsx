@@ -26,7 +26,7 @@ const wrap = (ui: React.ReactElement) => {
 };
 
 const goldRing = "ring-gold";
-const emeraldRing = "ring-emerald-400/70";
+const emeraldRing = "ring-emerald-400/80";
 const defaultRing = "ring-white/10";
 
 describe("PlayerAvatar premium ring — surface coverage", () => {

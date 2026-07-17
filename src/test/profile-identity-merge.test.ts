@@ -29,6 +29,10 @@ function makeFakeSupabase(initial: Store) {
         rows = rows.filter((r) => r[col] === val);
         return api;
       },
+      neq(col: string, val: any) {
+        rows = rows.filter((r) => r[col] !== val);
+        return api;
+      },
       in(col: string, vals: any[]) {
         rows = rows.filter((r) => vals.includes(r[col]));
         return api;

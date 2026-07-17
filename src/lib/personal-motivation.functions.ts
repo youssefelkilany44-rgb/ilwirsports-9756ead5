@@ -176,9 +176,8 @@ function recordIssueSnapshot(reason: string, detail: Record<string, unknown>) {
   }
   // Persist so admins can still see errors after a redeploy. Fire-and-forget
   // — never fail the caller because logging failed.
-  supabaseAdmin
-    .from("personal_motivation_errors")
-    .insert({
+  try {
+    const write = supabaseAdmin.from("personal_motivation_errors").insert({
       at: rec.at,
       reason: rec.reason,
       request_id: rec.requestId,
@@ -189,10 +188,13 @@ function recordIssueSnapshot(reason: string, detail: Record<string, unknown>) {
       user_agent: rec.userAgent,
       surface: rec.surface,
       message: rec.message,
-    })
-    .then(({ error }) => {
+    });
+    void Promise.resolve(write).then(({ error }) => {
       if (error) console.warn("[personal-motivation] persist error log failed", error.message);
     });
+  } catch (error) {
+    console.warn("[personal-motivation] persist error log unavailable", error);
+  }
 }
 
 function requestMeta() {

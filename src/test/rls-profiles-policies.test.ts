@@ -69,7 +69,9 @@ describe("RLS: public.profiles — INSERT matrix", () => {
     for (const p of authInserts) {
       // Admin-all policy is allowed to use has_role; non-admin insert must be self-scoped.
       if (/has_role\s*\(\s*auth\.uid\(\)\s*,\s*'admin'/i.test(p)) continue;
-      expect(p).toMatch(/WITH\s+CHECK\s*\([^;]*\bauth\.uid\(\)\s*=\s*id\b/i);
+      expect(p).toMatch(
+        /WITH\s+CHECK\s*\([^;]*(?:\bauth\.uid\(\)\s*=\s*id\b|\bid\s*=\s*auth\.uid\(\))/i,
+      );
       expect(p).not.toMatch(/WITH\s+CHECK\s*\(\s*true\s*\)/i);
     }
   });
