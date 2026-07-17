@@ -1538,7 +1538,9 @@ function ProductDialog({
                   );
                   if (isApparel) {
                     if (!v.gender)
-                      errors.push("Apparel feed rule: gender is required (male, female, or unisex).");
+                      errors.push(
+                        "Apparel feed rule: gender is required (male, female, or unisex).",
+                      );
                     if (!v.age_group)
                       errors.push("Apparel feed rule: age group is required for free listings.");
                     const variants = editing.product_variants ?? [];
@@ -1947,7 +1949,15 @@ function ProductDetails({ product }: { product: any }) {
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-products"] });
 
-  const [nv, setNv] = useState({ size: "", color: "", sku: "", stock: 0, price_cents: "" });
+  const [nv, setNv] = useState({
+    size: "",
+    color: "",
+    sku: "",
+    gtin: "",
+    mpn: "",
+    stock: 0,
+    price_cents: "",
+  });
 
   const saveVariant = useMutation({
     mutationFn: (v: any) =>
@@ -1957,11 +1967,21 @@ function ProductDetails({ product }: { product: any }) {
           product_id: product.id,
           stock: Number(v.stock) || 0,
           price_cents: v.price_cents ? Number(v.price_cents) : null,
+          gtin: v.gtin || null,
+          mpn: v.mpn || null,
         },
       }),
     onSuccess: () => {
       refresh();
-      setNv({ size: "", color: "", sku: "", stock: 0, price_cents: "" });
+      setNv({
+        size: "",
+        color: "",
+        sku: "",
+        gtin: "",
+        mpn: "",
+        stock: 0,
+        price_cents: "",
+      });
     },
   });
   const removeVariant = useMutation({
@@ -2222,6 +2242,27 @@ function ProductDetails({ product }: { product: any }) {
                 className={`${inputCls} max-w-[120px]`}
               />
               <input
+                defaultValue={v.gtin ?? ""}
+                onBlur={(e) =>
+                  e.target.value !== (v.gtin ?? "") &&
+                  saveVariant.mutate({ ...v, gtin: e.target.value.replace(/\D/g, "") })
+                }
+                inputMode="numeric"
+                placeholder="GTIN"
+                title="Manufacturer-assigned GTIN, 8-14 digits"
+                className={`${inputCls} max-w-[130px]`}
+              />
+              <input
+                defaultValue={v.mpn ?? ""}
+                onBlur={(e) =>
+                  e.target.value !== (v.mpn ?? "") &&
+                  saveVariant.mutate({ ...v, mpn: e.target.value })
+                }
+                placeholder="MPN"
+                title="Manufacturer part number; never copy the internal SKU"
+                className={`${inputCls} max-w-[130px]`}
+              />
+              <input
                 type="number"
                 defaultValue={v.stock}
                 onBlur={(e) =>
@@ -2267,6 +2308,21 @@ function ProductDetails({ product }: { product: any }) {
               onChange={(e) => setNv({ ...nv, sku: e.target.value })}
               placeholder="sku"
               className={`${inputCls} max-w-[120px]`}
+            />
+            <input
+              value={nv.gtin}
+              onChange={(e) => setNv({ ...nv, gtin: e.target.value.replace(/\D/g, "") })}
+              inputMode="numeric"
+              placeholder="GTIN"
+              title="Manufacturer-assigned GTIN, 8-14 digits"
+              className={`${inputCls} max-w-[130px]`}
+            />
+            <input
+              value={nv.mpn}
+              onChange={(e) => setNv({ ...nv, mpn: e.target.value })}
+              placeholder="MPN"
+              title="Manufacturer part number; never copy the internal SKU"
+              className={`${inputCls} max-w-[130px]`}
             />
             <input
               type="number"

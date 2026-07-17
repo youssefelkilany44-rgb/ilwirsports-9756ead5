@@ -53,42 +53,53 @@ export const getProductFeedDiff = createServerFn({ method: "POST" })
             (n: number, v: any) => n + (v.stock ?? 0),
             0,
           ),
+          hasVariants: ((prod as any).product_variants ?? []).length > 0,
         }
       : null;
 
     const rules = (it: any) => {
       const w: string[] = [];
       if (storefront) {
-        if (storefront.title !== it.title) w.push("Title differs from storefront");
-        if (storefront.price !== it.price) w.push("Price differs from storefront");
-        const feedInStock = it.availability === "in_stock";
-        const storeInStock = (storefront.stock ?? 0) > 0;
-        if (feedInStock !== storeInStock) w.push("Availability differs from live stock");
+        const titleMatches = storefront.hasVariants
+          ? it.title === storefront.title || it.title.startsWith(`${storefront.title} · `)
+          : storefront.title === it.title;
+        if (!titleMatches) w.push("Title differs from storefront");
+        if (!storefront.hasVariants && storefront.price !== it.price)
+          w.push("Price differs from storefront");
+        if (!storefront.hasVariants) {
+          const feedInStock = it.availability === "in_stock";
+          const storeInStock = (storefront.stock ?? 0) > 0;
+          if (feedInStock !== storeInStock) w.push("Availability differs from live stock");
+        }
       }
       if ((it.title ?? "").length > 150) w.push("Title > 150 chars (Google max)");
       if (!it.imageLink) w.push("Missing image_link");
+      if (!it.productType) w.push("Missing product_type");
+      if (!it.gtin && !it.mpn && it.identifierExists !== false)
+        w.push("Identifier status not confirmed (no GTIN/MPN)");
       return w;
     };
 
     const it = forProduct[0];
+    const allWarnings = Array.from(new Set(forProduct.flatMap(rules)));
     const channels = {
       google: {
         title: it.title,
         price: it.price,
         availability: it.availability,
-        warnings: rules(it),
+        warnings: allWarnings,
       },
       meta: {
         title: it.title,
         price: it.price,
         availability: it.availability === "in_stock" ? "in stock" : "out of stock",
-        warnings: rules(it),
+        warnings: allWarnings,
       },
       tiktok: {
         title: it.title,
         price: it.price,
         availability: it.availability === "in_stock" ? "in stock" : "out of stock",
-        warnings: rules(it),
+        warnings: allWarnings,
       },
     };
     const totalWarnings =
