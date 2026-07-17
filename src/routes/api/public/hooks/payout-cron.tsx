@@ -1,9 +1,10 @@
 /**
  * Public hook called by pg_cron to enqueue weekly (Pro+) and monthly (Free) payouts.
- * The handler verifies the Supabase publishable apikey, then computes payouts
- * for the appropriate window without dry-run.
+ * Authenticated with the shared cron bearer secret (Supabase Vault), matching
+ * every other /api/public/hooks/* endpoint.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 
 function periodForCadence(cadence: "weekly" | "monthly"): { start: string; end: string } {
   const now = new Date();
@@ -33,10 +34,8 @@ export const Route = createFileRoute("/api/public/hooks/payout-cron")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apikey = request.headers.get("apikey") ?? "";
-        if (apikey !== (process.env.SUPABASE_PUBLISHABLE_KEY ?? "")) {
-          return new Response("unauthorized", { status: 401 });
-        }
+        const unauthorized = await requireCronAuth(request);
+        if (unauthorized) return unauthorized;
         let body: any = {};
         try {
           body = await request.json();
