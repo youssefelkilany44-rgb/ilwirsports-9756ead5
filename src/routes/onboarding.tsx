@@ -936,9 +936,7 @@ function OnboardingPage() {
         const uid = await currentUserId();
         if (!uid) return;
         const { data: privateRows } = await supabase.rpc("get_my_profile_sensitive_fields");
-        const privateRow = Array.isArray(privateRows)
-          ? (privateRows[0] as any)
-          : (privateRows as any);
+        const privateRow = privateRows?.[0];
         const g = privateRow?.gender;
         const phoneRow = privateRow;
         setPicked((p) => ({

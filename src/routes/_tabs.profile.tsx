@@ -478,7 +478,7 @@ function ProfilePage() {
                 tier={asDisplayTier(membershipTier)}
                 size={80}
                 level={id?.level}
-                verified={!!(profile as any)?.is_verified}
+                verified={!!profile?.is_verified}
                 noOpen
               />
               <div className="min-w-0">
