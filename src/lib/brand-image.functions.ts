@@ -106,85 +106,89 @@ async function uploadJpeg(
 
 const BrandInput = z.object({ url: z.string().url() });
 
+export async function brandImageAssetForStore(url: string) {
+  const data = { url };
+  // 1. download
+  let srcBytes: Uint8Array;
+  try {
+    srcBytes = await fetchImageBytes(data.url);
+  } catch (e: any) {
+    if (e instanceof SsrfBlockedError) {
+      throw new Error("That image URL could not be safely fetched from this hosting region.");
+    }
+    throw new Error(`source fetch failed: ${e?.message ?? "unknown"}`);
+  }
+
+  // 2. always rehost plain copy first (this is the safety net)
+  const plain = await uploadJpeg(srcBytes, "imported");
+
+  // 3. brand transform — fail-soft, keep plain on any failure
+  let branded: { publicUrl: string; path: string } | null = null;
+  let img: PhotonImage | null = null;
+  let resized: PhotonImage | null = null;
+  let padded: PhotonImage | null = null;
+  let framed: PhotonImage | null = null;
+  let wm: PhotonImage | null = null;
+  try {
+    img = PhotonImage.new_from_byteslice(srcBytes);
+    const w = img.get_width();
+    const h = img.get_height();
+    const fit = fitDims(w, h, TARGET_LONGEST);
+    resized = resize(img, fit.w, fit.h, SamplingFilter.Lanczos3);
+    const obsidian = new Rgba(OBSIDIAN[0], OBSIDIAN[1], OBSIDIAN[2], OBSIDIAN[3]);
+    padded = padding_uniform(resized, PADDING_OBSIDIAN, obsidian);
+    const gold = new Rgba(GOLD[0], GOLD[1], GOLD[2], GOLD[3]);
+    framed = padding_uniform(padded, GOLD_FRAME, gold);
+
+    // 4. watermark (optional)
+    wm = await getWatermarkImage();
+    if (wm) {
+      const wmW = wm.get_width();
+      const wmH = wm.get_height();
+      // size watermark to ~12% of frame width
+      const targetWmW = Math.round(framed.get_width() * 0.12);
+      const wmFit = fitDims(wmW, wmH, targetWmW);
+      const wmSmall = resize(wm, wmFit.w, wmFit.h, SamplingFilter.Lanczos3);
+      const x = BigInt(framed.get_width() - wmSmall.get_width() - 24);
+      const y = BigInt(framed.get_height() - wmSmall.get_height() - 24);
+      watermark(framed, wmSmall, x, y);
+      wmSmall.free();
+    }
+
+    const out = framed.get_bytes_jpeg(84);
+    branded = await uploadJpeg(out, "branded");
+  } catch (e) {
+    console.error("[brand-image] transform failed, keeping plain", e);
+  } finally {
+    try {
+      img?.free();
+    } catch {}
+    try {
+      resized?.free();
+    } catch {}
+    try {
+      padded?.free();
+    } catch {}
+    try {
+      framed?.free();
+    } catch {}
+    try {
+      wm?.free();
+    } catch {}
+  }
+
+  return {
+    plainUrl: plain.publicUrl,
+    plainPath: plain.path,
+    brandedUrl: branded?.publicUrl ?? null,
+    brandedPath: branded?.path ?? null,
+  };
+}
+
 export const brandImageForStore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => BrandInput.parse(d))
   .handler(async ({ data, context }) => {
     await assertStoreStaff((context as any).userId);
-
-    // 1. download
-    let srcBytes: Uint8Array;
-    try {
-      srcBytes = await fetchImageBytes(data.url);
-    } catch (e: any) {
-      if (e instanceof SsrfBlockedError) {
-        throw new Error("That image URL could not be safely fetched from this hosting region.");
-      }
-      throw new Error(`source fetch failed: ${e?.message ?? "unknown"}`);
-    }
-
-    // 2. always rehost plain copy first (this is the safety net)
-    const plain = await uploadJpeg(srcBytes, "imported");
-
-    // 3. brand transform — fail-soft, keep plain on any failure
-    let branded: { publicUrl: string; path: string } | null = null;
-    let img: PhotonImage | null = null;
-    let resized: PhotonImage | null = null;
-    let padded: PhotonImage | null = null;
-    let framed: PhotonImage | null = null;
-    let wm: PhotonImage | null = null;
-    try {
-      img = PhotonImage.new_from_byteslice(srcBytes);
-      const w = img.get_width();
-      const h = img.get_height();
-      const fit = fitDims(w, h, TARGET_LONGEST);
-      resized = resize(img, fit.w, fit.h, SamplingFilter.Lanczos3);
-      const obsidian = new Rgba(OBSIDIAN[0], OBSIDIAN[1], OBSIDIAN[2], OBSIDIAN[3]);
-      padded = padding_uniform(resized, PADDING_OBSIDIAN, obsidian);
-      const gold = new Rgba(GOLD[0], GOLD[1], GOLD[2], GOLD[3]);
-      framed = padding_uniform(padded, GOLD_FRAME, gold);
-
-      // 4. watermark (optional)
-      wm = await getWatermarkImage();
-      if (wm) {
-        const wmW = wm.get_width();
-        const wmH = wm.get_height();
-        // size watermark to ~12% of frame width
-        const targetWmW = Math.round(framed.get_width() * 0.12);
-        const wmFit = fitDims(wmW, wmH, targetWmW);
-        const wmSmall = resize(wm, wmFit.w, wmFit.h, SamplingFilter.Lanczos3);
-        const x = BigInt(framed.get_width() - wmSmall.get_width() - 24);
-        const y = BigInt(framed.get_height() - wmSmall.get_height() - 24);
-        watermark(framed, wmSmall, x, y);
-        wmSmall.free();
-      }
-
-      const out = framed.get_bytes_jpeg(84);
-      branded = await uploadJpeg(out, "branded");
-    } catch (e) {
-      console.error("[brand-image] transform failed, keeping plain", e);
-    } finally {
-      try {
-        img?.free();
-      } catch {}
-      try {
-        resized?.free();
-      } catch {}
-      try {
-        padded?.free();
-      } catch {}
-      try {
-        framed?.free();
-      } catch {}
-      try {
-        wm?.free();
-      } catch {}
-    }
-
-    return {
-      plainUrl: plain.publicUrl,
-      plainPath: plain.path,
-      brandedUrl: branded?.publicUrl ?? null,
-      brandedPath: branded?.path ?? null,
-    };
+    return brandImageAssetForStore(data.url);
   });

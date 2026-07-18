@@ -1,0 +1,157 @@
+import { defineTool } from "@lovable.dev/mcp-js";
+import { z } from "zod";
+import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+
+export default defineTool({
+  name: "attach_product_media_with_confirmation",
+  title: "Attach approved media to a product draft",
+  description:
+    "Admin-only. Preview, then confirm attachment of an owned/licensed public image to an inactive product draft. Rehosts the asset in ILWIR storage, optionally applies the catalog frame, and never publishes the product.",
+  inputSchema: {
+    product_id: z.string().uuid(),
+    image_url: z.string().url(),
+    rights: z.enum(["owned", "licensed", "unknown"]).default("unknown"),
+    use_ilwir_frame: z.boolean().default(true),
+    alt: z.string().max(180).optional(),
+    confirm: z.boolean().default(false),
+    trace_id: z.string().max(128).optional().nullable(),
+  },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: true,
+  },
+  handler: async (
+    { product_id, image_url, rights, use_ilwir_frame, alt, confirm, trace_id },
+    ctx,
+  ) => {
+    const guard = await requireAdmin(ctx);
+    if (!guard.ok) return guardError(guard);
+    const sb = supabaseServiceRole();
+    const { data: product, error } = await sb
+      .from("products")
+      .select("id, title, is_active, status, draft_of")
+      .eq("id", product_id)
+      .maybeSingle();
+    if (error) return errorResult("Could not read the product draft", "read_failed");
+    if (!product) return errorResult("Product not found", "not_found");
+    if (product.is_active === true || product.status === "active") {
+      return errorResult(
+        "This product is live. Create or select an inactive draft before attaching generated media.",
+        "live_product_blocked",
+      );
+    }
+    if (rights === "unknown") {
+      return errorResult(
+        "Image rights must be confirmed as owned or licensed before ILWIR stores the asset.",
+        "rights_confirmation_required",
+      );
+    }
+
+    const preview = {
+      product_id,
+      product_title: product.title,
+      image_url,
+      rights,
+      transform: use_ilwir_frame ? "non-destructive ILWIR catalog frame" : "plain rehost",
+      destination: "inactive product draft only",
+      will_publish: false,
+      trace_id: trace_id ?? null,
+    };
+    if (!confirm) {
+      return jsonResult(
+        {
+          preview,
+          confirmation_required: true,
+          next_action:
+            "Compare the image with the source product, verify every visible feature and logo, then call again with confirm=true.",
+        },
+        "media_attachment_preview",
+      );
+    }
+
+    try {
+      const { brandImageAssetForStore } = await import("@/lib/brand-image.functions");
+      const stored = await brandImageAssetForStore(image_url);
+      const selectedUrl =
+        use_ilwir_frame && stored.brandedUrl ? stored.brandedUrl : stored.plainUrl;
+      const { data: duplicate } = await sb
+        .from("product_images")
+        .select("id, url, alt, position")
+        .eq("product_id", product_id)
+        .eq("url", selectedUrl)
+        .maybeSingle();
+      if (duplicate) {
+        return jsonResult(
+          {
+            attached: duplicate,
+            product_id,
+            remained_draft: true,
+            published: false,
+            already_attached: true,
+          },
+          "media_attachment",
+        );
+      }
+      const { data: last } = await sb
+        .from("product_images")
+        .select("position")
+        .eq("product_id", product_id)
+        .order("position", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const position = Number.isFinite(Number(last?.position)) ? Number(last?.position) + 1 : 0;
+      const { data: attached, error: insertError } = await sb
+        .from("product_images")
+        .insert({
+          product_id,
+          url: selectedUrl,
+          alt: alt?.trim() || `${product.title} - ILWIR SPORTS`,
+          position,
+        })
+        .select("id, url, alt, position")
+        .single();
+      if (insertError) return errorResult("Could not attach the stored image", "attach_failed");
+
+      const { error: auditError } = await sb.from("store_audit_log").insert({
+        actor: guard.userId,
+        action: "draft.product_media_attached",
+        entity: "product",
+        entity_id: product_id,
+        after: {
+          via: "mcp",
+          image_id: attached.id,
+          rights,
+          use_ilwir_frame,
+          trace_id: trace_id ?? null,
+        },
+      });
+      if (auditError) {
+        await sb.from("product_images").delete().eq("id", attached.id);
+        const storedPaths = [stored.plainPath, stored.brandedPath].filter(
+          (path): path is string => Boolean(path),
+        );
+        if (storedPaths.length) await sb.storage.from("store-assets").remove(storedPaths);
+        return errorResult("The audit record failed, so the attachment was rolled back", "audit_failed");
+      }
+
+      return jsonResult(
+        {
+          attached,
+          product_id,
+          remained_draft: true,
+          published: false,
+          source_rehosted: true,
+          ilwir_frame_applied: selectedUrl === stored.brandedUrl,
+        },
+        "media_attachment",
+      );
+    } catch {
+      return errorResult(
+        "The image could not be safely fetched, transformed, or stored. Use a public direct image URL and retry.",
+        "media_processing_failed",
+      );
+    }
+  },
+});
