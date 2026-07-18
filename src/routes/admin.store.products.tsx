@@ -2836,11 +2836,28 @@ function AutoplayDiagnostics() {
   );
 }
 
+type SingleImportPreview = {
+  source_url: string;
+  title: string;
+  description: string;
+  price_cents: number;
+  currency: string;
+  brand: string;
+  product_type: string;
+  gtin: string;
+  mpn: string;
+  images: string[];
+  benefits: string[];
+  seo_title: string;
+  seo_description: string;
+  degraded: boolean;
+  message: string | null;
+};
+
 function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
   const apifyFn = useServerFn(importProductsFromApify);
   const importUrlFn = useServerFn(importProductFromUrl);
   const upsertFn = useServerFn(upsertProduct);
-  const rehostFn = useServerFn(rehostImageToStore);
   const brandFn = useServerFn(brandImageForStore);
   const polishFn = useServerFn(polishProductCopy);
   const addImg = useServerFn(addProductImage);
@@ -2855,6 +2872,8 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
 
   const [singleUrl, setSingleUrl] = useState("");
   const [singleLoading, setSingleLoading] = useState(false);
+  const [singleSaving, setSingleSaving] = useState(false);
+  const [singlePreview, setSinglePreview] = useState<SingleImportPreview | null>(null);
 
   function slugify(s: string) {
     return (
@@ -2977,6 +2996,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
   async function fetchSingle() {
     if (!singleUrl) return;
     setSingleLoading(true);
+    setSinglePreview(null);
     try {
       const r: any = await importUrlFn({ data: { url: singleUrl } });
       if (!r.title && !r.description && !r.images?.length) {
@@ -3005,49 +3025,99 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
       } catch {
         /* fail-soft */
       }
+      setSinglePreview({
+        source_url: r.source_url || singleUrl,
+        title: copy.title || r.title || "",
+        description: copy.description || r.description || "",
+        price_cents: Number(r.price_cents ?? 0),
+        currency: r.currency || "MYR",
+        brand: r.brand || "",
+        product_type: r.product_type || "",
+        gtin: r.gtin || "",
+        mpn: r.mpn || "",
+        images: Array.isArray(r.images) ? r.images.slice(0, 6) : [],
+        benefits: copy.benefits,
+        seo_title: copy.seo_title || "",
+        seo_description: copy.seo_description || "",
+        degraded: Boolean(r.degraded),
+        message: r.message || null,
+      });
+      toast.success("Import preview ready — review before saving");
+    } catch (e: any) {
+      toast.error(e?.message || "Import failed");
+    } finally {
+      setSingleLoading(false);
+    }
+  }
+
+  async function saveSingleDraft() {
+    if (!singlePreview) return;
+    if (!singlePreview.title.trim()) {
+      toast.error("Add a product title before saving the draft");
+      return;
+    }
+    setSingleSaving(true);
+    try {
       const saved: any = await upsertFn({
         data: {
-          title: copy.title || "Untitled",
-          slug: slugify(copy.title || "untitled"),
-          description: copy.description || "",
-          price_cents: r.price_cents ?? 0,
-          currency: r.currency || "MYR",
+          title: singlePreview.title.trim(),
+          slug: slugify(singlePreview.title),
+          description: singlePreview.description.trim(),
+          price_cents: Math.max(0, Math.round(singlePreview.price_cents)),
+          currency: singlePreview.currency.trim().toUpperCase() || "MYR",
           is_active: false,
           metadata: {
-            benefits: copy.benefits,
+            benefits: singlePreview.benefits,
             limited: false,
-            seo_title: copy.seo_title,
-            seo_description: copy.seo_description,
-            imported_from: r.source_url,
+            seo_title: singlePreview.seo_title || null,
+            seo_description: singlePreview.seo_description || null,
+            imported_from: singlePreview.source_url,
+            source_brand: singlePreview.brand || null,
+            product_type: singlePreview.product_type || null,
+            gtin: singlePreview.gtin || null,
+            mpn: singlePreview.mpn || null,
           },
         },
       });
       const pid = saved?.id;
-      if (pid && Array.isArray(r.images)) {
+      let copiedImages = 0;
+      if (pid) {
         let pos = 1;
-        for (const url of r.images.slice(0, 6)) {
+        for (const url of singlePreview.images) {
           try {
-            const b: any = await brandFn({ data: { url } });
+            const branded: any = await brandFn({ data: { url } });
             await addImg({
-              data: { product_id: pid, url: b.plainUrl, position: pos++, alt: "original" },
+              data: { product_id: pid, url: branded.plainUrl, position: pos++, alt: "original" },
             });
-            if (b.brandedUrl) {
+            copiedImages++;
+            if (branded.brandedUrl) {
               await addImg({
-                data: { product_id: pid, url: b.brandedUrl, position: pos++, alt: "branded" },
+                data: {
+                  product_id: pid,
+                  url: branded.brandedUrl,
+                  position: pos++,
+                  alt: "ILWIR branded variation",
+                },
               });
+              copiedImages++;
             }
           } catch {
-            /* fail-soft */
+            // Preserve the draft when one remote image is blocked or disappears.
           }
         }
       }
       onCreated();
       setSingleUrl("");
-      toast.success("Imported as draft — review & deploy");
+      setSinglePreview(null);
+      toast.success(
+        copiedImages > 0
+          ? `Draft saved with ${copiedImages} stored image${copiedImages === 1 ? "" : "s"}`
+          : "Draft saved — add product media before publishing",
+      );
     } catch (e: any) {
-      toast.error(e?.message || "Import failed");
+      toast.error(e?.message || "Couldn't save import draft");
     } finally {
-      setSingleLoading(false);
+      setSingleSaving(false);
     }
   }
 
