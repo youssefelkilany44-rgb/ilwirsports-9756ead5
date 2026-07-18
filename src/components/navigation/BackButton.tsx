@@ -34,8 +34,8 @@ export function useBackNavigation(fallbackTo: string) {
     }
     navigate({
       to: dest as string,
-      search: (current) => current,
-      params: (current) => current,
+      search: (current: any) => current,
+      params: (current: any) => current,
     });
   };
 }

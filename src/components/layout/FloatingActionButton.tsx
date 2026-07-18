@@ -235,8 +235,8 @@ export function FloatingActionButton({
             <motion.div whileTap={tap} transition={transitions.spring}>
               <Link
                 to={to}
-                search={(current) => current}
-                params={(current) => current}
+                search={(current: any) => current}
+                params={(current: any) => current}
                 preload="intent"
                 preloadDelay={0}
                 onPointerDown={() => {
