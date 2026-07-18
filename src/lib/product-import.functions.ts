@@ -18,6 +18,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertSafeUrl, SsrfBlockedError } from "@/lib/ssrf-guard.server";
+import { cleanImportedProductTitle } from "@/lib/store-product-copy";
 
 const STAFF = ["admin", "store_manager"] as const;
 
@@ -40,16 +41,26 @@ async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIME
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await fetch(url, {
-      ...init,
-      signal: ctrl.signal,
-      headers: {
-        "User-Agent": UA,
-        Accept: "text/html,application/xhtml+xml",
-        ...(init?.headers ?? {}),
-      },
-      redirect: "follow",
-    });
+    let current = url;
+    for (let hop = 0; hop <= 4; hop += 1) {
+      await assertSafeUrl(current);
+      const response = await fetch(current, {
+        ...init,
+        signal: ctrl.signal,
+        headers: {
+          "User-Agent": UA,
+          Accept: "text/html,application/xhtml+xml",
+          ...(init?.headers ?? {}),
+        },
+        redirect: "manual",
+      });
+      if (response.status < 300 || response.status >= 400) return response;
+      const location = response.headers.get("location");
+      if (!location) return response;
+      if (hop === 4) throw new Error("Too many redirects");
+      current = new URL(location, current).toString();
+    }
+    throw new Error("Too many redirects");
   } finally {
     clearTimeout(t);
   }
@@ -131,6 +142,45 @@ function extractFirstImgs(html: string, baseUrl: string, max = 6): string[] {
   return urls;
 }
 
+async function readPublicPageFallback(sourceUrl: string) {
+  const readerUrl = `https://r.jina.ai/${sourceUrl}`;
+  const response = await fetchWithTimeout(
+    readerUrl,
+    { headers: { Accept: "text/plain", "X-Return-Format": "markdown" } },
+    12_000,
+  );
+  if (!response.ok) throw new Error(`Public reader returned ${response.status}`);
+  const markdown = (await response.text()).slice(0, 250_000);
+  const title = markdown.match(/^Title:\s*(.+)$/im)?.[1]?.trim() ?? null;
+  const images = Array.from(markdown.matchAll(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)[^)]*\)/gi))
+    .map((match) => match[1])
+    .filter((url, index, all) => all.indexOf(url) === index)
+    .slice(0, 8);
+  const content = markdown.split(/^Markdown Content:\s*$/im)[1] ?? markdown;
+  const paragraphs = content
+    .split(/\n{2,}/)
+    .map((part) =>
+      part
+        .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .replace(/^#{1,6}\s+/gm, "")
+        .replace(/[*_`>|]/g, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .filter((part) => part.length >= 35 && part.length <= 1200)
+    .slice(0, 6);
+  const priceMatch = content.match(/(?:MYR|RM)\s*([0-9]+(?:[.,][0-9]{1,2})?)/i);
+  const price = priceMatch ? Number(priceMatch[1].replace(",", ".")) : NaN;
+  return {
+    title,
+    description: paragraphs.join("\n\n").slice(0, 8000) || null,
+    images,
+    price_cents: Number.isFinite(price) && price > 0 ? Math.round(price * 100) : null,
+    currency: Number.isFinite(price) && price > 0 ? "MYR" : null,
+  };
+}
+
 // ---- importProductFromUrl ----------------------------------------------
 
 const ImportInput = z.object({ url: z.string().url() });
@@ -157,23 +207,41 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
     };
 
     let html = "";
+    let directIssue: string | null = null;
     try {
       await assertSafeUrl(data.url);
       const res = await fetchWithTimeout(data.url);
-      if (!res.ok) {
-        result.degraded = true;
-        result.message = `Site returned ${res.status} — fill in manually.`;
-        return result;
-      }
-      html = await res.text();
+      if (!res.ok) directIssue = `The source returned HTTP ${res.status}.`;
+      else html = await res.text();
     } catch (e: any) {
+      const isActuallyBlocked =
+        e instanceof SsrfBlockedError && /blocked|internal hostname|scheme/i.test(e.message);
+      directIssue = isActuallyBlocked
+        ? "That URL points to a private/internal address and was blocked."
+        : e?.name === "AbortError"
+          ? "The source timed out."
+          : `Direct import was unavailable${e?.message ? ` (${e.message})` : ""}.`;
+    }
+
+    if (!html) {
+      try {
+        const fallback = await readPublicPageFallback(data.url);
+        result.title = fallback.title;
+        result.description = fallback.description;
+        result.images = fallback.images;
+        result.price_cents = fallback.price_cents;
+        result.currency = fallback.currency;
+        if (result.title || result.description || result.images.length) {
+          result.degraded = true;
+          result.message =
+            "Imported through the public-reader fallback. Review the title, price, photos, rights, and variants before saving this draft.";
+          return result;
+        }
+      } catch {
+        // Login, CAPTCHA, and app-only marketplaces remain review-only.
+      }
       result.degraded = true;
-      result.message =
-        e instanceof SsrfBlockedError
-          ? "That URL points to a private/internal address and was blocked."
-          : e?.name === "AbortError"
-            ? "Site took too long to respond (timeout) — fill in manually."
-            : "Couldn't auto-import from this site — fill in manually.";
+      result.message = `${directIssue ?? "The source could not be read."} This marketplace may require login or block automated access. Paste an Apify dataset or fill the review fields manually.`;
       return result;
     }
 
@@ -247,6 +315,8 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
           .filter((u): u is string => !!u),
       ),
     ).slice(0, 8);
+
+    if (result.title) result.title = cleanImportedProductTitle(result.title).slice(0, 160);
 
     const hasSomething = !!(result.title || result.description || result.images.length);
     if (!hasSomething) {
