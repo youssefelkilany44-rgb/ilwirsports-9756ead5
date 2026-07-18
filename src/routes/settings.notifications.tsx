@@ -563,19 +563,23 @@ function AllowAiCallsRow() {
     if (!userId) return;
     let cancelled = false;
     supabase
-      .from("profiles")
-      .select("allow_ai_calls")
-      .eq("id", userId)
-      .maybeSingle()
-      .then(({ data }) => {
+      .rpc("get_my_profile_sensitive_fields")
+      .then(({ data, error }) => {
         if (cancelled) return;
-        setAllow((data as any)?.allow_ai_calls ?? true);
+        if (error) {
+          toast.error("Couldn't load preference");
+          setLoaded(true);
+          return;
+        }
+        const row = Array.isArray(data) ? (data[0] as any) : (data as any);
+        setAllow(row?.allow_ai_calls ?? true);
         setLoaded(true);
       });
     return () => {
       cancelled = true;
     };
   }, [userId]);
+
   const onToggle = async (v: boolean) => {
     if (!userId) return;
     setSaving(true);

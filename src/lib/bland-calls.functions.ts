@@ -173,24 +173,27 @@ export const placeConfirmCall = createServerFn({ method: "POST" })
     // Perk / trial gate.
     const hostTier = await tierFor(supabase, (session as any).host_id);
     if (!hasPerk(hostTier, "calls.aiConfirm")) {
-      // free trial check
-      const { data: hostProf } = await supabase
+      // free trial check (server-authoritative, RLS-independent)
+      const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: hostProf, error: hostProfErr } = await sbAdmin
         .from("profiles")
         .select("ai_call_trial_session_id")
         .eq("id", (session as any).host_id)
         .maybeSingle();
+      if (hostProfErr) throw hostProfErr;
       const trialSession = (hostProf as any)?.ai_call_trial_session_id ?? null;
       if (trialSession && trialSession !== data.session_id) {
         throw new Error("AI Confirm Calls require Pro+. Your free trial was already used.");
       }
       if (!trialSession) {
         // claim trial on this session
-        await supabase
+        await sbAdmin
           .from("profiles")
           .update({ ai_call_trial_session_id: data.session_id })
           .eq("id", (session as any).host_id);
       }
     }
+
 
     return runPlaceConfirmCall(data.session_id, data.user_id, data.try_number);
   });
@@ -476,15 +479,18 @@ export const getCallReport = createServerFn({ method: "GET" })
     let trialAvailable = false;
     let trialClaimedHere = false;
     if (!hasPro) {
-      const { data: hostProf } = await supabase
+      const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: hostProf, error: hostProfErr } = await sbAdmin
         .from("profiles")
         .select("ai_call_trial_session_id")
         .eq("id", hostId)
         .maybeSingle();
+      if (hostProfErr) throw hostProfErr;
       const trial = (hostProf as any)?.ai_call_trial_session_id ?? null;
       trialClaimedHere = trial === data.session_id;
       trialAvailable = !trial || trialClaimedHere;
     }
+
 
     return {
       players,
@@ -541,11 +547,13 @@ export const setSessionAiCallsEnabled = createServerFn({ method: "POST" })
     if (data.enabled) {
       const tier = await tierFor(supabase, userId);
       if (!hasPerk(tier, "calls.aiConfirm")) {
-        const { data: prof } = await supabase
+        const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: prof, error: profErr } = await sbAdmin
           .from("profiles")
           .select("ai_call_trial_session_id")
           .eq("id", userId)
           .maybeSingle();
+        if (profErr) throw profErr;
         const trialUsed = (prof as any)?.ai_call_trial_session_id ?? null;
         if (trialUsed && trialUsed !== data.session_id) {
           throw new Error(
@@ -553,12 +561,13 @@ export const setSessionAiCallsEnabled = createServerFn({ method: "POST" })
           );
         }
         if (!trialUsed) {
-          await supabase
+          await sbAdmin
             .from("profiles")
             .update({ ai_call_trial_session_id: data.session_id })
             .eq("id", userId);
         }
       }
+
     }
 
     const { error } = await supabase
