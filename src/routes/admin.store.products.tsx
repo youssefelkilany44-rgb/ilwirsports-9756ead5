@@ -3420,8 +3420,8 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                 </div>
               ) : (
                 <p className="mt-2 rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-[11px] text-amber-100">
-                  No usable image was found. The draft can be saved, but it cannot be published until
-                  real product media is added.
+                  No usable image was found. The draft can be saved, but it cannot be published
+                  until real product media is added.
                 </p>
               )}
             </div>
@@ -3429,8 +3429,8 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
             <div className="mt-4 grid gap-1 text-[10px] text-emerald-100/60">
               <p>ILWIR copy and SEO fields are prepared for review in the full product editor.</p>
               <p>
-                Variants are not invented. Add real size, color, stock, shipping, and identifiers after
-                saving.
+                Variants are not invented. Add real size, color, stock, shipping, and identifiers
+                after saving.
               </p>
               {singlePreview.brand && <p>Source brand retained for audit: {singlePreview.brand}</p>}
               {singlePreview.price_cents <= 0 && (
