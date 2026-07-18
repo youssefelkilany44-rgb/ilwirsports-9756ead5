@@ -249,7 +249,15 @@ function PlaybookPage() {
       } catch {}
     }
     // Small delay so users see the tick fire before navigation
-    setTimeout(() => nav({ to }), wasNew ? 280 : 0);
+    setTimeout(
+      () =>
+        nav({
+          to,
+          search: (current) => current,
+          params: (current) => current,
+        }),
+      wasNew ? 280 : 0,
+    );
   }
 
   return (

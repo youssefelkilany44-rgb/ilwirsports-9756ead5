@@ -32,7 +32,11 @@ export function useBackNavigation(fallbackTo: string) {
     } catch {
       /* ignore */
     }
-    navigate({ to: dest as string });
+    navigate({
+      to: dest as string,
+      search: (current) => current,
+      params: (current) => current,
+    });
   };
 }
 

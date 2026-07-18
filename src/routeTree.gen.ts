@@ -57,6 +57,7 @@ import { Route as FootballJohorRouteImport } from './routes/football-johor'
 import { Route as FindSportsPartnerMalaysiaRouteImport } from './routes/find-sports-partner-malaysia'
 import { Route as EliteRouteImport } from './routes/elite'
 import { Route as DiscoverRouteImport } from './routes/discover'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as CompeteRouteImport } from './routes/compete'
 import { Route as CheckoutRouteImport } from './routes/checkout'
@@ -67,6 +68,7 @@ import { Route as BadmintonMalaysiaRouteImport } from './routes/badminton-malays
 import { Route as BadmintonKualaLumpurRouteImport } from './routes/badminton-kuala-lumpur'
 import { Route as AskIlwirRouteImport } from './routes/ask-ilwir'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as TabsRouteImport } from './routes/_tabs'
 import { Route as SportCityRouteImport } from './routes/$sportCity'
 import { Route as LocaleRouteImport } from './routes/$locale'
@@ -618,6 +620,11 @@ const DiscoverRoute = DiscoverRouteImport.update({
   path: '/discover',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConnectRoute = ConnectRouteImport.update({
   id: '/connect',
   path: '/connect',
@@ -666,6 +673,11 @@ const AskIlwirRoute = AskIlwirRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TabsRoute = TabsRouteImport.update({
@@ -2300,6 +2312,7 @@ export interface FileRoutesByFullPath {
   '/': typeof TabsIndexRoute
   '/$locale': typeof LocaleRouteWithChildren
   '/$sportCity': typeof SportCityRoute
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/ask-ilwir': typeof AskIlwirRouteWithChildren
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
@@ -2310,6 +2323,7 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof CheckoutRouteWithChildren
   '/compete': typeof CompeteRoute
   '/connect': typeof ConnectRoute
+  '/contact': typeof ContactRoute
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
@@ -2666,6 +2680,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof TabsIndexRoute
   '/$sportCity': typeof SportCityRoute
+  '/about': typeof AboutRoute
   '/ask-ilwir': typeof AskIlwirRouteWithChildren
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
@@ -2675,6 +2690,7 @@ export interface FileRoutesByTo {
   '/checkout': typeof CheckoutRouteWithChildren
   '/compete': typeof CompeteRoute
   '/connect': typeof ConnectRoute
+  '/contact': typeof ContactRoute
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
@@ -3032,6 +3048,7 @@ export interface FileRoutesById {
   '/$locale': typeof LocaleRouteWithChildren
   '/$sportCity': typeof SportCityRoute
   '/_tabs': typeof TabsRouteWithChildren
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/ask-ilwir': typeof AskIlwirRouteWithChildren
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
@@ -3042,6 +3059,7 @@ export interface FileRoutesById {
   '/checkout': typeof CheckoutRouteWithChildren
   '/compete': typeof CompeteRoute
   '/connect': typeof ConnectRoute
+  '/contact': typeof ContactRoute
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
@@ -3402,6 +3420,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$locale'
     | '/$sportCity'
+    | '/about'
     | '/admin'
     | '/ask-ilwir'
     | '/badminton-kuala-lumpur'
@@ -3412,6 +3431,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/compete'
     | '/connect'
+    | '/contact'
     | '/discover'
     | '/elite'
     | '/find-sports-partner-malaysia'
@@ -3768,6 +3788,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/$sportCity'
+    | '/about'
     | '/ask-ilwir'
     | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
@@ -3777,6 +3798,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/compete'
     | '/connect'
+    | '/contact'
     | '/discover'
     | '/elite'
     | '/find-sports-partner-malaysia'
@@ -4133,6 +4155,7 @@ export interface FileRouteTypes {
     | '/$locale'
     | '/$sportCity'
     | '/_tabs'
+    | '/about'
     | '/admin'
     | '/ask-ilwir'
     | '/badminton-kuala-lumpur'
@@ -4143,6 +4166,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/compete'
     | '/connect'
+    | '/contact'
     | '/discover'
     | '/elite'
     | '/find-sports-partner-malaysia'
@@ -4503,6 +4527,7 @@ export interface RootRouteChildren {
   LocaleRoute: typeof LocaleRouteWithChildren
   SportCityRoute: typeof SportCityRoute
   TabsRoute: typeof TabsRouteWithChildren
+  AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRouteWithChildren
   AskIlwirRoute: typeof AskIlwirRouteWithChildren
   BadmintonKualaLumpurRoute: typeof BadmintonKualaLumpurRoute
@@ -4513,6 +4538,7 @@ export interface RootRouteChildren {
   CheckoutRoute: typeof CheckoutRouteWithChildren
   CompeteRoute: typeof CompeteRoute
   ConnectRoute: typeof ConnectRoute
+  ContactRoute: typeof ContactRoute
   DiscoverRoute: typeof DiscoverRoute
   EliteRoute: typeof EliteRoute
   FindSportsPartnerMalaysiaRoute: typeof FindSportsPartnerMalaysiaRoute
@@ -5016,6 +5042,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DiscoverRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/connect': {
       id: '/connect'
       path: '/connect'
@@ -5084,6 +5117,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_tabs': {
@@ -7918,6 +7958,7 @@ const rootRouteChildren: RootRouteChildren = {
   LocaleRoute: LocaleRouteWithChildren,
   SportCityRoute: SportCityRoute,
   TabsRoute: TabsRouteWithChildren,
+  AboutRoute: AboutRoute,
   AdminRoute: AdminRouteWithChildren,
   AskIlwirRoute: AskIlwirRouteWithChildren,
   BadmintonKualaLumpurRoute: BadmintonKualaLumpurRoute,
@@ -7928,6 +7969,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutRoute: CheckoutRouteWithChildren,
   CompeteRoute: CompeteRoute,
   ConnectRoute: ConnectRoute,
+  ContactRoute: ContactRoute,
   DiscoverRoute: DiscoverRoute,
   EliteRoute: EliteRoute,
   FindSportsPartnerMalaysiaRoute: FindSportsPartnerMalaysiaRoute,
@@ -8103,3 +8145,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

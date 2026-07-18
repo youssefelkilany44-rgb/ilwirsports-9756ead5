@@ -248,7 +248,12 @@ export function VerificationJourneyStrip() {
   );
 
   return step.cta ? (
-    <Link to={step.cta.to} className={wrapperCls}>
+    <Link
+      to={step.cta.to}
+      search={(current) => current}
+      params={(current) => current}
+      className={wrapperCls}
+    >
       {Inner}
     </Link>
   ) : (

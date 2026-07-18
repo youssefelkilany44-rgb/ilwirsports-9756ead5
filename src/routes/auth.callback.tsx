@@ -61,7 +61,11 @@ function CallbackPage() {
         redirect: next,
         onboardingComplete: Boolean(profile?.onboarded),
       });
-      navigate({ to: dest });
+      navigate({
+        to: dest,
+        search: (current) => current,
+        params: (current) => current,
+      });
     };
     go();
     return () => {

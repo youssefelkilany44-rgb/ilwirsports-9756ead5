@@ -216,12 +216,20 @@ function NotificationsPage() {
       try {
         const u = new URL(row.url, window.location.origin);
         if (u.origin === window.location.origin) {
-          navigate({ to: u.pathname + u.search + u.hash });
+          navigate({
+            to: u.pathname + u.search + u.hash,
+            search: (current) => current,
+            params: (current) => current,
+          });
           return;
         }
         window.location.href = row.url;
       } catch {
-        navigate({ to: row.url });
+        navigate({
+          to: row.url,
+          search: (current) => current,
+          params: (current) => current,
+        });
       }
     }
   }

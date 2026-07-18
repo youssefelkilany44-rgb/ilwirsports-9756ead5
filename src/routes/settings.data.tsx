@@ -389,7 +389,13 @@ function DataRow({
   const indicator = tone === "rose" ? "bg-rose-400" : "bg-emerald-glow";
 
   return (
-    <Link to={to} className="group relative block focus:outline-none" aria-label={label}>
+    <Link
+      to={to}
+      search={(current) => current}
+      params={(current) => current}
+      className="group relative block focus:outline-none"
+      aria-label={label}
+    >
       <motion.div
         whileHover={{ x: 2 }}
         whileTap={{ scale: 0.995 }}
