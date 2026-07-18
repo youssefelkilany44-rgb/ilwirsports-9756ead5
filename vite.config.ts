@@ -7,7 +7,25 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { VitePWA } from "vite-plugin-pwa";
-import type { ConfigEnv, PluginOption, UserConfig } from "vite";
+import type { ConfigEnv, Plugin, PluginOption, UserConfig } from "vite";
+
+function createWindowsSafeMcpPlugin(): Plugin {
+  const plugin = mcpPlugin();
+  const configResolved = plugin.configResolved;
+
+  // mcp-js currently compares Vite's slash-normalized root with Node's native
+  // Windows path. Normalize only for this hook; Linux/Lovable is unchanged.
+  if (process.platform === "win32" && typeof configResolved === "function") {
+    plugin.configResolved = function configResolvedOnWindows(config) {
+      return configResolved.call(this, {
+        ...config,
+        root: config.root.replaceAll("/", "\\"),
+      });
+    };
+  }
+
+  return plugin;
+}
 
 // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
 // @cloudflare/vite-plugin builds from this — wrangler.jsonc main alone is insufficient.
@@ -31,7 +49,7 @@ const createConfig = defineConfig({
     plugins: [
       // Exposes /mcp for external AI clients (ChatGPT, Claude, Codex).
       // Reads src/lib/mcp/index.ts and emits the HTTP + OAuth metadata routes.
-      mcpPlugin(),
+      createWindowsSafeMcpPlugin(),
       // ILWIR Arena precache SW — scoped to the arena surface only.
       // Registered from a strictly-guarded wrapper (src/lib/arena-sw-register.ts)
       // and NEVER in dev/preview/iframe/?sw=off. Coexists with the existing
