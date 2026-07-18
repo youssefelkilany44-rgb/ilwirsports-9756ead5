@@ -562,9 +562,9 @@ function AllowAiCallsRow() {
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    supabase
-      .rpc("get_my_profile_sensitive_fields")
-      .then(({ data, error }) => {
+    (supabase.rpc as any)("get_my_profile_sensitive_fields")
+      .then(({ data, error }: { data: any; error: any }) => {
+
         if (cancelled) return;
         if (error) {
           toast.error("Couldn't load preference");
