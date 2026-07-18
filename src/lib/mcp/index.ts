@@ -18,6 +18,7 @@ import ilwirGenerateVideoPromptTool from "./tools/ilwir-generate-video-prompt";
 import ilwirGenerateCanvaBriefTool from "./tools/ilwir-generate-canva-brief";
 import ilwirGenerateProductMediaPlanTool from "./tools/ilwir-generate-product-media-plan";
 import attachProductMediaWithConfirmationTool from "./tools/attach-product-media-with-confirmation";
+import publishProductWithConfirmationTool from "./tools/publish-product-with-confirmation";
 import listProductDraftsTool from "./tools/list-product-drafts";
 import getProductDraftTool from "./tools/get-product-draft";
 import saveProductDraftTool from "./tools/save-product-draft";
@@ -93,6 +94,7 @@ export default defineMcp({
     ilwirGenerateCanvaBriefTool,
     ilwirGenerateProductMediaPlanTool,
     attachProductMediaWithConfirmationTool,
+    publishProductWithConfirmationTool,
     listProductDraftsTool,
     getProductDraftTool,
     saveProductDraftTool,

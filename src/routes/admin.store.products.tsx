@@ -234,7 +234,7 @@ function ProductsPage() {
               description: "",
               price_cents: 0,
               currency: "MYR",
-              is_active: true,
+              is_active: false,
             })
           }
           className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-emerald-50 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"

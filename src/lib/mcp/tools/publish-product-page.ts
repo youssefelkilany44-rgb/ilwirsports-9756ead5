@@ -1,21 +1,13 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
-
-const PILLAR_KEYS = [
-  "sports_identity",
-  "brotherhood",
-  "deen",
-  "community",
-  "identity",
-  "story",
-] as const;
+import { CANONICAL_PILLAR_KEYS } from "@/lib/store-product-truth";
 
 export default defineTool({
   name: "publish_product_page",
-  title: "Publish product page (FAQ + pillars)",
+  title: "Publish product page content (FAQ + pillars)",
   description:
-    "Copy the admin-only product content draft (faq, pillars) from product_seo_drafts into the live products row, delete the draft, and log the publish to the store audit trail. Admin only.",
+    "Copy an admin-only FAQ/pillar draft into the product content fields. This does not activate the product or publish it to shoppers; use publish_product_with_confirmation for that. Admin only.",
   inputSchema: { product_id: z.string().uuid() },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ product_id }, ctx) => {
@@ -39,7 +31,7 @@ export default defineTool({
     let pillars: Record<string, string | null> | null = null;
     if (rawPillars && typeof rawPillars === "object") {
       pillars = {};
-      for (const k of PILLAR_KEYS) {
+      for (const k of CANONICAL_PILLAR_KEYS) {
         const v = (rawPillars as any)[k];
         pillars[k] = typeof v === "string" && v.trim() ? v.trim() : null;
       }

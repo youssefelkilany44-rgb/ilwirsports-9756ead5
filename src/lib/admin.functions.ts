@@ -2,6 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { CANONICAL_PILLAR_KEYS, validateProductCatalogTruth } from "@/lib/store-product-truth";
+
+export { CANONICAL_PILLAR_KEYS } from "@/lib/store-product-truth";
 
 /** Best-effort Mission Control audit writer. Never throws, never blocks. */
 async function auditSafe(args: {
@@ -1035,15 +1038,6 @@ const productSchema = z.object({
     .optional(),
 });
 
-/** Canonical 5 pillars — enforced server-side; any other key is rejected. */
-export const CANONICAL_PILLAR_KEYS = [
-  "iman",
-  "leadership",
-  "workrate",
-  "ikhlas",
-  "respect",
-] as const;
-
 export const listProducts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -1069,7 +1063,7 @@ export const upsertProduct = createServerFn({ method: "POST" })
     const { data: before } = beforeId
       ? await supabaseAdmin
           .from("products")
-          .select("*, product_images(*)")
+          .select("*, product_images(url), product_variants(size, color)")
           .eq("id", beforeId)
           .maybeSingle()
       : { data: null as any };
@@ -1084,6 +1078,17 @@ export const upsertProduct = createServerFn({ method: "POST" })
     const posterAfter =
       "video_poster_url" in payload ? payload.video_poster_url : before?.video_poster_url;
     const isPublishing = ("is_active" in payload ? payload.is_active : before?.is_active) === true;
+    if (isPublishing) {
+      const truth = validateProductCatalogTruth({
+        ...(before ?? {}),
+        ...payload,
+        product_images: before?.product_images ?? [],
+        product_variants: before?.product_variants ?? [],
+      });
+      if (!truth.ok) {
+        throw new Error(`Can't publish product: ${truth.errors.join(" ")}`);
+      }
+    }
     if (willHaveVideo && isPublishing && !posterAfter) {
       // Server-side fallback: first product image (already same-origin CDN,
       // no ffmpeg needed on the worker runtime).
