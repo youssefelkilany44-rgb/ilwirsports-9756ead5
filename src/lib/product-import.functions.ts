@@ -37,6 +37,61 @@ async function assertStoreStaff(userId: string) {
 const FETCH_TIMEOUT_MS = 8000;
 const UA = "Mozilla/5.0 (compatible; ILWIRBot/1.0; +https://ilwirsports.app)";
 
+type MarketplaceProvider = "aliexpress" | "shopee" | "amazon" | "tiktok" | "generic";
+type ImportAttempt = {
+  stage: "normalize" | "direct" | "public_reader";
+  status: "success" | "skipped" | "failed";
+  detail: string;
+};
+
+function marketplaceProvider(urlStr: string): MarketplaceProvider {
+  const host = new URL(urlStr).hostname.toLowerCase().replace(/^www\./, "");
+  if (host.includes("aliexpress.")) return "aliexpress";
+  if (host === "shopee.com.my" || host.endsWith(".shopee.com.my")) return "shopee";
+  if (host.includes("amazon.")) return "amazon";
+  if (host.includes("tiktok.")) return "tiktok";
+  return "generic";
+}
+
+function importCandidates(urlStr: string): string[] {
+  const source = new URL(urlStr);
+  source.hash = "";
+  const provider = marketplaceProvider(source.toString());
+  const candidates: string[] = [];
+
+  if (provider === "aliexpress") {
+    const itemId = source.pathname.match(/\/item\/(\d+)\.html/i)?.[1];
+    if (itemId) {
+      candidates.push(`https://www.aliexpress.com/item/${itemId}.html`);
+      candidates.push(`https://www.aliexpress.us/item/${itemId}.html`);
+    }
+  }
+
+  // Tracking parameters make marketplace bot checks less predictable and add no product truth.
+  if (provider !== "generic") source.search = "";
+  candidates.push(source.toString());
+  return Array.from(new Set(candidates)).slice(0, 3);
+}
+
+function isInputItselfPrivate(urlStr: string): boolean {
+  try {
+    const u = new URL(urlStr);
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    return (
+      !["http:", "https:"].includes(u.protocol) ||
+      host === "localhost" ||
+      host.endsWith(".localhost") ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      /^(127\.|10\.|192\.168\.|169\.254\.)/.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      host === "::1"
+    );
+  } catch {
+    return true;
+  }
+}
+
 async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIMEOUT_MS) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
@@ -181,6 +236,32 @@ async function readPublicPageFallback(sourceUrl: string) {
   };
 }
 
+async function readFirstPublicFallback(candidates: string[], attempts: ImportAttempt[]) {
+  const reads = candidates.map(async (candidate) => {
+    const value = await readPublicPageFallback(candidate);
+    if (!value.title && !value.description && value.images.length === 0) {
+      throw new Error("Reader returned no product fields");
+    }
+    return { candidate, value };
+  });
+  try {
+    const found = await Promise.any(reads);
+    attempts.push({
+      stage: "public_reader",
+      status: "success",
+      detail: `Public product data recovered from ${new URL(found.candidate).hostname}.`,
+    });
+    return found.value;
+  } catch {
+    attempts.push({
+      stage: "public_reader",
+      status: "failed",
+      detail: "Public readers returned no usable product data.",
+    });
+    return null;
+  }
+}
+
 // ---- importProductFromUrl ----------------------------------------------
 
 const ImportInput = z.object({ url: z.string().url() });
@@ -204,28 +285,57 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
       gtin: null as string | null,
       mpn: null as string | null,
       source_url: data.url,
+      provider: marketplaceProvider(data.url),
+      attempts: [] as ImportAttempt[],
+      recovery: [] as string[],
     };
+
+    const candidates = importCandidates(data.url);
+    result.attempts.push({
+      stage: "normalize",
+      status: "success",
+      detail:
+        candidates[0] === data.url
+          ? "Source URL validated."
+          : `Tracking removed and ${result.provider} product URL normalized.`,
+    });
 
     let html = "";
     let directIssue: string | null = null;
-    try {
-      await assertSafeUrl(data.url);
-      const res = await fetchWithTimeout(data.url);
-      if (!res.ok) directIssue = `The source returned HTTP ${res.status}.`;
-      else html = await res.text();
-    } catch (e: any) {
-      const isActuallyBlocked =
-        e instanceof SsrfBlockedError && /blocked|internal hostname|scheme/i.test(e.message);
-      directIssue = isActuallyBlocked
-        ? "That URL points to a private/internal address and was blocked."
-        : e?.name === "AbortError"
-          ? "The source timed out."
-          : `Direct import was unavailable${e?.message ? ` (${e.message})` : ""}.`;
+    if (isInputItselfPrivate(data.url)) {
+      directIssue = "That URL is private, local, or uses an unsupported scheme.";
+      result.attempts.push({ stage: "direct", status: "failed", detail: directIssue });
+    } else if (result.provider !== "generic") {
+      directIssue = `${result.provider} commonly protects product pages from server crawlers.`;
+      result.attempts.push({
+        stage: "direct",
+        status: "skipped",
+        detail: "Skipped the slow direct request and used the public-reader path first.",
+      });
+    } else {
+      try {
+        const res = await fetchWithTimeout(candidates[0]);
+        if (!res.ok) directIssue = `The source returned HTTP ${res.status}.`;
+        else html = await res.text();
+        result.attempts.push({
+          stage: "direct",
+          status: html ? "success" : "failed",
+          detail: html ? "Public HTML fetched." : directIssue || "No HTML returned.",
+        });
+      } catch (e: any) {
+        const sourceIsPrivate = e instanceof SsrfBlockedError && isInputItselfPrivate(data.url);
+        directIssue = sourceIsPrivate
+          ? "That URL is private or local and cannot be imported."
+          : e?.name === "AbortError"
+            ? "The source timed out."
+            : "Direct fetch was unavailable from this hosting region.";
+        result.attempts.push({ stage: "direct", status: "failed", detail: directIssue });
+      }
     }
 
     if (!html) {
-      try {
-        const fallback = await readPublicPageFallback(data.url);
+      const fallback = await readFirstPublicFallback(candidates, result.attempts);
+      if (fallback) {
         result.title = fallback.title;
         result.description = fallback.description;
         result.images = fallback.images;
@@ -234,14 +344,17 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
         if (result.title || result.description || result.images.length) {
           result.degraded = true;
           result.message =
-            "Imported through the public-reader fallback. Review the title, price, photos, rights, and variants before saving this draft.";
+            "Public product data recovered. Review price, photo rights, variants, shipping, and identifiers before saving the draft.";
           return result;
         }
-      } catch {
-        // Login, CAPTCHA, and app-only marketplaces remain review-only.
       }
       result.degraded = true;
-      result.message = `${directIssue ?? "The source could not be read."} This marketplace may require login or block automated access. Paste an Apify dataset or fill the review fields manually.`;
+      result.recovery = [
+        "Paste an Apify dataset JSON URL in the dataset importer.",
+        "Upload real product photos and paste the supplier facts into the editor.",
+        "Use a public supplier page that does not require login or CAPTCHA.",
+      ];
+      result.message = `${directIssue ?? "The source could not be read."} No product facts were invented. Choose one recovery path below.`;
       return result;
     }
 

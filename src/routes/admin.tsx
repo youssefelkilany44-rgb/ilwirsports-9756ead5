@@ -663,13 +663,14 @@ function AdminShell() {
             </button>
 
             <div className="ml-auto flex items-center gap-2">
-              <button
-                aria-label="Notifications"
+              <Link
+                to="/admin/notifications"
+                aria-label="Open notification center"
+                title="Notification center"
                 className="relative grid h-9 w-9 place-items-center rounded-lg border border-emerald-900/40 bg-black/40 text-emerald-200 transition hover:bg-emerald-500/10"
               >
                 <Bell className="h-4 w-4" />
-                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-              </button>
+              </Link>
               <div className="hidden h-9 items-center gap-2 rounded-lg border border-emerald-900/40 bg-black/40 px-2.5 sm:flex">
                 <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-500/20 text-[11px] font-bold text-emerald-200">
                   A
