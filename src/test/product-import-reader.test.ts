@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { parsePublicReaderProduct } from "@/lib/product-import.functions";
+
+describe("public product reader parser", () => {
+  it("keeps real marketplace product data and rejects marketplace chrome", () => {
+    const parsed = parsePublicReaderProduct(`Title: Smart Tasbih Ring - AliExpress 1420
+
+Markdown Content:
+![All Categories](https://ae-pic-a1.aliexpress-media.com/kf/logo.png)
+![Search by image](https://ae-pic-a1.aliexpress-media.com/kf/search/48x48.png)
+![Product](https://ae-pic-a1.aliexpress-media.com/kf/product.jpg_960x960q75.jpg_.avif)
+
+Download the AliExpress app and visit the Help Center for disputes & reports.
+
+Smart vibration reminders support a focused daily dhikr routine.
+
+MYR 24.50`);
+
+    expect(parsed.title).toBe("Smart Tasbih Ring");
+    expect(parsed.images).toEqual([
+      "https://ae-pic-a1.aliexpress-media.com/kf/product.jpg_960x960q75.jpg_.avif",
+    ]);
+    expect(parsed.description).toBe("Smart vibration reminders support a focused daily dhikr routine.");
+    expect(parsed.price_cents).toBe(2450);
+    expect(parsed.currency).toBe("MYR");
+  });
+});
