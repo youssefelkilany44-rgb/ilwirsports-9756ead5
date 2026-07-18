@@ -1,0 +1,1 @@
+ALTER FUNCTION public.tg_touch_updated_at() SET search_path = public, pg_temp;
