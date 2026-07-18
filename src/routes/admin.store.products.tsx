@@ -583,6 +583,8 @@ function ProductDialog({
   const [polishing, setPolishing] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [importMsg, setImportMsg] = useState<string | null>(null);
+  const [importAttempts, setImportAttempts] = useState<SingleImportPreview["attempts"]>([]);
+  const [importRecovery, setImportRecovery] = useState<string[]>([]);
 
   async function runGenerate() {
     if (!v.title) {
@@ -636,8 +638,12 @@ function ProductDialog({
     if (!importUrl) return;
     setImporting(true);
     setImportMsg(null);
+    setImportAttempts([]);
+    setImportRecovery([]);
     try {
       const r: any = await importFn({ data: { url: importUrl } });
+      setImportAttempts(Array.isArray(r.attempts) ? r.attempts : []);
+      setImportRecovery(Array.isArray(r.recovery) ? r.recovery : []);
       setV((prev) => ({
         ...prev,
         title: prev.title || r.title || "",
@@ -655,8 +661,12 @@ function ProductDialog({
         setImportedImages((prev) => Array.from(new Set([...prev, ...r.images])));
       }
       if (r.degraded) {
-        setImportMsg(r.message || "Partial import — fill in manually.");
-        toast.warning(r.message || "Partial import");
+        setImportMsg(r.message || "Partial product data recovered. Review every field.");
+        toast.warning(
+          r.title || r.description || r.images?.length
+            ? "Partial product data recovered"
+            : "Source checked — use a recovery path below",
+        );
       } else {
         toast.success("Imported — review and save as draft");
       }
@@ -705,7 +715,7 @@ function ProductDialog({
           <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-amber-200/80">
             <Download className="h-3.5 w-3.5" /> Import from URL
             <span className="ml-auto text-[10px] normal-case tracking-normal text-amber-200/50">
-              Best-effort · saves as draft
+              Agentic · draft only
             </span>
           </div>
           {/* AI drafting flow — step indicator */}
@@ -776,6 +786,36 @@ function ProductDialog({
             </button>
           </div>
           {importMsg && <p className="mt-2 text-[11px] text-amber-200/80">{importMsg}</p>}
+          {importAttempts.length > 0 && (
+            <div className="mt-2 grid gap-1 rounded-xl border border-amber-500/20 bg-black/25 p-2.5">
+              {importAttempts.map((attempt, index) => (
+                <p key={`${attempt.stage}-${index}`} className="text-[10px] text-amber-50/70">
+                  <span
+                    className={
+                      attempt.status === "success"
+                        ? "text-emerald-300"
+                        : attempt.status === "skipped"
+                          ? "text-amber-300"
+                          : "text-rose-300"
+                    }
+                  >
+                    {attempt.status === "success" ? "Ready" : attempt.status}
+                  </span>{" "}
+                  · {attempt.detail}
+                </p>
+              ))}
+            </div>
+          )}
+          {importRecovery.length > 0 && (
+            <ol className="mt-2 grid gap-1 rounded-xl border border-amber-500/20 bg-amber-500/5 p-2.5 text-[10px] text-amber-50/75">
+              {importRecovery.map((step, index) => (
+                <li key={step}>
+                  <span className="mr-2 font-semibold text-amber-300">{index + 1}</span>
+                  {step}
+                </li>
+              ))}
+            </ol>
+          )}
           {importedImages.length > 0 && (
             <div className="mt-3">
               <p className="text-[10px] uppercase tracking-widest text-amber-200/60">

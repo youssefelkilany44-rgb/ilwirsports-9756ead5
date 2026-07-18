@@ -1,8 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
-
-const PILLARS = ["Sports", "Brotherhood", "Community", "Deen", "Identity"];
+import { ILWIR_PILLARS } from "@/lib/ilwir-store-brand";
 
 export default defineTool({
   name: "ilwir_generate_canva_brief",
@@ -50,7 +49,7 @@ export default defineTool({
           "Obsidian black background, emerald depth, metallic gold accents, matte materials, cinematic lighting.",
         color_palette: ["#0B0B0F", "#0E3B2E", "#C9A24E"],
         material_language: "Matte, brushed metal, woven jersey texture, subtle grain.",
-        pillar_copy: PILLARS.reduce<Record<string, string>>((acc, p) => {
+        pillar_copy: ILWIR_PILLARS.reduce<Record<string, string>>((acc, p) => {
           acc[p] = `${p}.`;
           return acc;
         }, {}),
@@ -61,7 +60,7 @@ export default defineTool({
         ],
         brand_rules: [
           "No fake reviews, stats, crowds, or countdowns.",
-          "Modest athlete kit only (long bottoms).",
+          "Modest athlete kit only: compression pants or sports bottoms must completely cover both knees.",
           "Never override ILWIR wordmark colours.",
         ],
       },

@@ -1,6 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
+import { ILWIR_PILLARS } from "@/lib/ilwir-store-brand";
 
 export default defineTool({
   name: "ilwir_generate_product_page_draft",
@@ -50,7 +51,7 @@ export default defineTool({
         pillars:
           Array.isArray(prod.pillars) && prod.pillars.length > 0
             ? prod.pillars
-            : ["Sports", "Brotherhood", "Community", "Deen", "Identity"],
+            : ILWIR_PILLARS,
         faq: Array.isArray(prod.faq) ? prod.faq : [],
         seo: {
           title: String(meta.seo_title ?? title).slice(0, 60),
