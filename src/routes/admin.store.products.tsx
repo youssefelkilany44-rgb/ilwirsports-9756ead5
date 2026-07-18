@@ -2852,6 +2852,13 @@ type SingleImportPreview = {
   seo_description: string;
   degraded: boolean;
   message: string | null;
+  provider: string;
+  attempts: Array<{
+    stage: string;
+    status: "success" | "skipped" | "failed";
+    detail: string;
+  }>;
+  recovery: string[];
 };
 
 function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
@@ -2999,10 +3006,6 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
     setSinglePreview(null);
     try {
       const r: any = await importUrlFn({ data: { url: singleUrl } });
-      if (!r.title && !r.description && !r.images?.length) {
-        toast.warning(r.message || "Couldn't import — fill manually");
-        return;
-      }
       // Auto-polish for ILWIR voice
       let copy: any = {
         title: r.title,
@@ -3041,8 +3044,15 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
         seo_description: copy.seo_description || "",
         degraded: Boolean(r.degraded),
         message: r.message || null,
+        provider: r.provider || "generic",
+        attempts: Array.isArray(r.attempts) ? r.attempts : [],
+        recovery: Array.isArray(r.recovery) ? r.recovery : [],
       });
-      toast.success("Import preview ready — review before saving");
+      if (!r.title && !r.description && !r.images?.length) {
+        toast.warning("Source checked — choose a recovery path in the import report");
+      } else {
+        toast.success("Import preview ready — review before saving");
+      }
     } catch (e: any) {
       toast.error(e?.message || "Import failed");
     } finally {
@@ -3242,7 +3252,8 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
           <Download className="h-3.5 w-3.5" /> Import from any website URL
         </div>
         <p className="mt-1 text-[11px] text-emerald-200/60">
-          Best-effort scrape (JSON-LD · OpenGraph · meta). Auto-polished into ILWIR voice.
+          URL → extract → ILWIR polish → media protection → editable draft. Nothing publishes
+          automatically.
         </p>
         <div className="mt-2 flex min-w-0 flex-col gap-2 sm:flex-row">
           <input
@@ -3264,7 +3275,8 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
           </button>
         </div>
         <p className="mt-2 text-[10px] text-emerald-200/50">
-          Sites with strong bot-blocking (Amazon · Shopee · TikTok Shop) may need manual fill.
+          Public pages use direct HTML or a public reader. Login/CAPTCHA marketplaces switch to a
+          guided dataset or media fallback without inventing facts.
         </p>
 
         {singlePreview && (
@@ -3274,6 +3286,9 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                 <p className="text-xs font-semibold text-emerald-50">Review imported draft</p>
                 <p className="mt-0.5 break-all text-[10px] text-emerald-200/50">
                   Source: {singlePreview.source_url}
+                </p>
+                <p className="mt-1 text-[9px] uppercase tracking-widest text-emerald-300/70">
+                  {singlePreview.provider} pipeline
                 </p>
               </div>
               <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-widest text-emerald-200">
@@ -3286,6 +3301,55 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                 {singlePreview.message ||
                   "The source blocked part of the import. Review every field before saving."}
               </p>
+            )}
+
+            {singlePreview.attempts.length > 0 && (
+              <div className="mt-3 rounded-xl border border-emerald-500/15 bg-black/25 p-3">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">
+                  Import report
+                </p>
+                <div className="mt-2 grid gap-2">
+                  {singlePreview.attempts.map((attempt, index) => (
+                    <div
+                      key={`${attempt.stage}-${index}`}
+                      className="grid grid-cols-[0.55rem_minmax(0,1fr)] items-start gap-2"
+                    >
+                      <span
+                        className={`mt-1 h-2 w-2 rounded-full ${
+                          attempt.status === "success"
+                            ? "bg-emerald-400"
+                            : attempt.status === "skipped"
+                              ? "bg-amber-300"
+                              : "bg-rose-400"
+                        }`}
+                        aria-hidden
+                      />
+                      <p className="min-w-0 text-[10px] leading-relaxed text-emerald-50/70">
+                        <span className="font-semibold capitalize text-emerald-100">
+                          {attempt.stage.replaceAll("_", " ")}
+                        </span>{" "}
+                        · {attempt.detail}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {singlePreview.recovery.length > 0 && (
+              <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/5 p-3">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-amber-200">
+                  Finish the draft
+                </p>
+                <ol className="mt-2 grid gap-1.5 text-[10px] leading-relaxed text-amber-50/75">
+                  {singlePreview.recovery.map((step, index) => (
+                    <li key={step} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-2">
+                      <span className="font-semibold text-amber-300">{index + 1}</span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             )}
 
             <div className="mt-3 grid min-w-0 gap-3">
@@ -3427,6 +3491,10 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
             </div>
 
             <div className="mt-4 grid gap-1 text-[10px] text-emerald-100/60">
+              <p>
+                Saving stores a plain source copy plus an ILWIR-framed catalog variation when the
+                source image can be safely fetched.
+              </p>
               <p>ILWIR copy and SEO fields are prepared for review in the full product editor.</p>
               <p>
                 Variants are not invented. Add real size, color, stock, shipping, and identifiers
