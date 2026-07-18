@@ -18,6 +18,7 @@ import {
   watermark,
   initPhoton,
 } from "@cf-wasm/photon/others";
+// @ts-ignore - inline wasm bytes export shipped by @cf-wasm/photon
 import photonWasmBytes from "@cf-wasm/photon/dist/lib/photon_rs_bg.wasm.inline.js";
 
 // Initialise Photon synchronously with the inline wasm bytes so no
