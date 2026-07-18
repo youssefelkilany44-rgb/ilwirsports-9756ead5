@@ -129,11 +129,14 @@ export default defineTool({
       });
       if (auditError) {
         await sb.from("product_images").delete().eq("id", attached.id);
-        const storedPaths = [stored.plainPath, stored.brandedPath].filter(
-          (path): path is string => Boolean(path),
+        const storedPaths = [stored.plainPath, stored.brandedPath].filter((path): path is string =>
+          Boolean(path),
         );
         if (storedPaths.length) await sb.storage.from("store-assets").remove(storedPaths);
-        return errorResult("The audit record failed, so the attachment was rolled back", "audit_failed");
+        return errorResult(
+          "The audit record failed, so the attachment was rolled back",
+          "audit_failed",
+        );
       }
 
       return jsonResult(

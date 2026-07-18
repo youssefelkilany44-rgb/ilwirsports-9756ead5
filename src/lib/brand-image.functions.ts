@@ -19,6 +19,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertSafeUrl, SsrfBlockedError } from "@/lib/ssrf-guard.server";
+import { reportServerError } from "@/lib/error-reporter.server";
 import {
   PhotonImage,
   Rgba,
@@ -35,7 +36,7 @@ async function assertStoreStaff(userId: string) {
     .select("role")
     .eq("user_id", userId);
   if (error) throw new Error(error.message);
-  const roles = (data ?? []).map((r: any) => r.role);
+  const roles = (data ?? []).map((row) => row.role);
   if (!roles.some((r) => (STAFF as readonly string[]).includes(r))) {
     throw new Error("Staff access required");
   }
@@ -76,7 +77,7 @@ async function getWatermarkImage(): Promise<PhotonImage | null> {
       .select("master_icon_path")
       .eq("active", true)
       .maybeSingle();
-    const path = (row as any)?.master_icon_path;
+    const path = row?.master_icon_path;
     if (!path) return null;
     const { data: pub } = supabaseAdmin.storage.from("branding").getPublicUrl(path);
     const bytes = await fetchImageBytes(pub.publicUrl);
@@ -89,6 +90,14 @@ async function getWatermarkImage(): Promise<PhotonImage | null> {
 function fitDims(w: number, h: number, longest: number): { w: number; h: number } {
   const r = Math.min(1, longest / Math.max(w, h));
   return { w: Math.max(1, Math.round(w * r)), h: Math.max(1, Math.round(h * r)) };
+}
+
+function safeFree(image: PhotonImage | null) {
+  try {
+    image?.free();
+  } catch {
+    return;
+  }
 }
 
 async function uploadJpeg(
@@ -112,11 +121,11 @@ export async function brandImageAssetForStore(url: string) {
   let srcBytes: Uint8Array;
   try {
     srcBytes = await fetchImageBytes(data.url);
-  } catch (e: any) {
+  } catch (e: unknown) {
     if (e instanceof SsrfBlockedError) {
       throw new Error("That image URL could not be safely fetched from this hosting region.");
     }
-    throw new Error(`source fetch failed: ${e?.message ?? "unknown"}`);
+    throw new Error(`source fetch failed: ${e instanceof Error ? e.message : "unknown"}`);
   }
 
   // 2. always rehost plain copy first (this is the safety net)
@@ -158,23 +167,18 @@ export async function brandImageAssetForStore(url: string) {
     const out = framed.get_bytes_jpeg(84);
     branded = await uploadJpeg(out, "branded");
   } catch (e) {
-    console.error("[brand-image] transform failed, keeping plain", e);
+    void reportServerError({
+      source: "store-brand-image-transform",
+      message: e instanceof Error ? e.message : "Unknown image transform failure",
+      stack: e instanceof Error ? e.stack : null,
+      context: { source_host: new URL(url).hostname },
+    });
   } finally {
-    try {
-      img?.free();
-    } catch {}
-    try {
-      resized?.free();
-    } catch {}
-    try {
-      padded?.free();
-    } catch {}
-    try {
-      framed?.free();
-    } catch {}
-    try {
-      wm?.free();
-    } catch {}
+    safeFree(img);
+    safeFree(resized);
+    safeFree(padded);
+    safeFree(framed);
+    safeFree(wm);
   }
 
   return {
@@ -189,6 +193,6 @@ export const brandImageForStore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => BrandInput.parse(d))
   .handler(async ({ data, context }) => {
-    await assertStoreStaff((context as any).userId);
+    await assertStoreStaff((context as { userId: string }).userId);
     return brandImageAssetForStore(data.url);
   });
