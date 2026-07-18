@@ -71,6 +71,7 @@ export function AvatarCropModal({
   const [imgSize, setImgSize] = useState<{ w: number; h: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pos, setPos] = useState({ x: 0, y: 0 });
+  const [frameMode, setFrameMode] = useState<"fit" | "fill">("fit");
   const [busy, setBusy] = useState(false);
   const [showOriginal, setShowOriginal] = useState(false);
   const draggingRef = useRef<{
@@ -95,8 +96,9 @@ export function AvatarCropModal({
 
   useEffect(() => {
     if (!imgSize) return;
-    const cover = Math.max(VIEWPORT / imgSize.w, VIEWPORT / imgSize.h);
-    setZoom(cover);
+    const fit = Math.min(VIEWPORT / imgSize.w, VIEWPORT / imgSize.h);
+    setZoom(fit);
+    setFrameMode("fit");
     setPos({ x: 0, y: 0 });
   }, [imgSize]);
 
@@ -133,12 +135,28 @@ export function AvatarCropModal({
   const setZoomClamped = useCallback(
     (z: number) => {
       if (!imgSize) return;
+      const fit = Math.min(VIEWPORT / imgSize.w, VIEWPORT / imgSize.h);
       const cover = Math.max(VIEWPORT / imgSize.w, VIEWPORT / imgSize.h);
-      const next = Math.min(cover * 4, Math.max(cover, z));
+      const next = Math.min(cover * 4, Math.max(fit, z));
+      setFrameMode(next >= cover - 0.0001 ? "fill" : "fit");
       setZoom(next);
       setPos((p) => clamp(p, next));
     },
     [imgSize, clamp],
+  );
+
+  const applyFrameMode = useCallback(
+    (mode: "fit" | "fill") => {
+      if (!imgSize) return;
+      const next =
+        mode === "fit"
+          ? Math.min(VIEWPORT / imgSize.w, VIEWPORT / imgSize.h)
+          : Math.max(VIEWPORT / imgSize.w, VIEWPORT / imgSize.h);
+      setFrameMode(mode);
+      setZoom(next);
+      setPos({ x: 0, y: 0 });
+    },
+    [imgSize],
   );
 
   // Keyboard nudging (arrows) + zoom (+/-)
@@ -190,13 +208,16 @@ export function AvatarCropModal({
       const dispH = imgSize.h * zoom;
       const imgTopLeftX = VIEWPORT / 2 - dispW / 2 + pos.x;
       const imgTopLeftY = VIEWPORT / 2 - dispH / 2 + pos.y;
-      const srcX = -imgTopLeftX / zoom;
-      const srcY = -imgTopLeftY / zoom;
-      const srcSize = VIEWPORT / zoom;
-
       ctx.fillStyle = "#0a0a0a";
       ctx.fillRect(0, 0, OUT, OUT);
-      ctx.drawImage(img, srcX, srcY, srcSize, srcSize, 0, 0, OUT, OUT);
+      const outputScale = OUT / VIEWPORT;
+      ctx.drawImage(
+        img,
+        imgTopLeftX * outputScale,
+        imgTopLeftY * outputScale,
+        dispW * outputScale,
+        dispH * outputScale,
+      );
 
       const { encodeAvatarBlob } = await import("@/lib/avatar-encode");
       const { blob, mime } = await encodeAvatarBlob(canvas, 0.9);
@@ -284,6 +305,36 @@ export function AvatarCropModal({
                 )}
               >
                 <Eye className="h-3 w-3" /> After
+              </button>
+            </div>
+
+            <div
+              className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-border bg-background/40 p-1"
+              aria-label="Avatar framing"
+            >
+              <button
+                type="button"
+                onClick={() => applyFrameMode("fit")}
+                className={cn(
+                  "min-h-10 rounded-lg px-3 text-[10px] font-bold uppercase tracking-[0.14em] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow",
+                  frameMode === "fit"
+                    ? "bg-emerald-500/90 text-black"
+                    : "text-mist hover:text-pearl",
+                )}
+              >
+                Fit whole photo
+              </button>
+              <button
+                type="button"
+                onClick={() => applyFrameMode("fill")}
+                className={cn(
+                  "min-h-10 rounded-lg px-3 text-[10px] font-bold uppercase tracking-[0.14em] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow",
+                  frameMode === "fill"
+                    ? "bg-emerald-500/90 text-black"
+                    : "text-mist hover:text-pearl",
+                )}
+              >
+                Fill the circle
               </button>
             </div>
 

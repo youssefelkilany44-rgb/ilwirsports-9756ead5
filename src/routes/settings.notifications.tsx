@@ -562,9 +562,8 @@ function AllowAiCallsRow() {
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    (supabase.rpc as any)("get_my_profile_sensitive_fields")
-      .then(({ data, error }: { data: any; error: any }) => {
-
+    (supabase.rpc as any)("get_my_profile_sensitive_fields").then(
+      ({ data, error }: { data: any; error: any }) => {
         if (cancelled) return;
         if (error) {
           toast.error("Couldn't load preference");
@@ -574,7 +573,8 @@ function AllowAiCallsRow() {
         const row = Array.isArray(data) ? (data[0] as any) : (data as any);
         setAllow(row?.allow_ai_calls ?? true);
         setLoaded(true);
-      });
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -742,8 +742,8 @@ function CategoryRow({
         {to && (
           <Link
             to={to}
-            search={(current: any) => current}
-            params={(current: any) => current}
+            search={(current: never) => current}
+            params={(current: never) => current}
             aria-label={`Open ${label}`}
             className="grid h-7 w-7 place-items-center rounded-full border border-border bg-onyx/40 text-mist transition hover:text-pearl hover:border-emerald-glow/40"
           >

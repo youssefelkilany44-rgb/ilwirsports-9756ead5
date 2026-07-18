@@ -194,7 +194,6 @@ export const placeConfirmCall = createServerFn({ method: "POST" })
       }
     }
 
-
     return runPlaceConfirmCall(data.session_id, data.user_id, data.try_number);
   });
 
@@ -491,7 +490,6 @@ export const getCallReport = createServerFn({ method: "GET" })
       trialAvailable = !trial || trialClaimedHere;
     }
 
-
     return {
       players,
       total_attempts: sessionTotal,
@@ -567,7 +565,6 @@ export const setSessionAiCallsEnabled = createServerFn({ method: "POST" })
             .eq("id", userId);
         }
       }
-
     }
 
     const { error } = await supabase

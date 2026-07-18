@@ -43,16 +43,18 @@ export function TierName({
 
   if (t === "free") {
     return (
-      <span className={`inline-flex items-center font-bold ${fallbackColor ?? ""} ${className}`}>
-        <span>{label}</span>
+      <span
+        className={`inline-flex min-w-0 max-w-full items-center font-bold ${fallbackColor ?? ""} ${className}`}
+      >
+        <span className="min-w-0 truncate">{label}</span>
         {tick}
       </span>
     );
   }
   return (
-    <span className={`inline-flex items-center ${className}`}>
+    <span className={`inline-flex min-w-0 max-w-full items-center ${className}`}>
       <span
-        className="relative inline-block font-bold bg-clip-text text-transparent tier-name-shine motion-reduce:[animation:none]"
+        className="tier-name-shine relative inline-block min-w-0 truncate bg-clip-text font-bold text-transparent motion-reduce:[animation:none]"
         style={{
           backgroundImage: TIER_THEME[t].textGradient,
           backgroundSize: "200% 100%",

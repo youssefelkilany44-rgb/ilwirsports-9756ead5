@@ -46,4 +46,38 @@ Sorry, we have detected unusual traffic from your network.
       currency: null,
     });
   });
+
+  it("does not treat URL Source as a product title when reader title is empty", () => {
+    const parsed = parsePublicReaderProduct(`Title:
+
+URL Source: https://s.shopee.com.my/6pzDgDSgzZ
+
+Warning: This page maybe requiring CAPTCHA, please make sure you are authorized to access this page.
+
+Markdown Content:`);
+
+    expect(parsed).toEqual({
+      title: null,
+      description: null,
+      images: [],
+      price_cents: null,
+      currency: null,
+    });
+  });
+
+  it("rejects marketplace login and unavailable shells", () => {
+    const parsed = parsePublicReaderProduct(`Title: Shopee Malaysia | Free Shipping Across Malaysia
+
+Markdown Content:
+Page Unavailable
+You are not logged in. Log in to continue.`);
+
+    expect(parsed).toEqual({
+      title: null,
+      description: null,
+      images: [],
+      price_cents: null,
+      currency: null,
+    });
+  });
 });

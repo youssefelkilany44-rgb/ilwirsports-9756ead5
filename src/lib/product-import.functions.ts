@@ -29,7 +29,9 @@ async function assertSafeUrl(url: string): Promise<void> {
 function isSsrfBlockedError(e: unknown): boolean {
   return !!e && typeof e === "object" && (e as { name?: string }).name === "SsrfBlockedError";
 }
-const SsrfBlockedError = { [Symbol.hasInstance]: (v: unknown) => isSsrfBlockedError(v) } as unknown as {
+const SsrfBlockedError = {
+  [Symbol.hasInstance]: (v: unknown) => isSsrfBlockedError(v),
+} as unknown as {
   new (...args: unknown[]): Error;
 };
 import { cleanImportedProductTitle } from "@/lib/store-product-copy";

@@ -47,13 +47,21 @@ function readerImageScore(alt: string, url: string): number {
 }
 
 export function parsePublicReaderProduct(markdown: string) {
-  const rawTitle = markdown.match(/^Title:\s*(.+)$/im)?.[1]?.trim() ?? null;
+  // Keep the match on one line. `\s*` also consumes newlines, which previously
+  // allowed an empty `Title:` to capture the following `URL Source:` line.
+  const rawTitle = markdown.match(/^Title:[ \t]*([^\r\n]+)$/im)?.[1]?.trim() ?? null;
   const blockedPage = `${rawTitle ?? ""}\n${markdown}`.toLowerCase();
   if (
     blockedPage.includes("captcha interception") ||
+    blockedPage.includes("requiring captcha") ||
     blockedPage.includes("detected unusual traffic") ||
     blockedPage.includes("verify you are human") ||
-    blockedPage.includes("access denied")
+    blockedPage.includes("access denied") ||
+    blockedPage.includes("page unavailable") ||
+    blockedPage.includes("not logged in") ||
+    blockedPage.includes("log in to continue") ||
+    blockedPage.includes("select your language") ||
+    rawTitle?.toLowerCase().startsWith("url source:")
   ) {
     return {
       title: null,

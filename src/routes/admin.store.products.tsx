@@ -2908,6 +2908,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
   const brandFn = useServerFn(brandImageForStore);
   const polishFn = useServerFn(polishProductCopy);
   const addImg = useServerFn(addProductImage);
+  const getUpload = useServerFn(getProductImageUploadUrl);
 
   const [apifyUrl, setApifyUrl] = useState("");
   const [apifyLoading, setApifyLoading] = useState(false);
@@ -3169,6 +3170,10 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
     } finally {
       setSingleSaving(false);
     }
+  }
+
+  async function getPreviewUploadUrl(ext: string, opts?: { contentType?: string; size?: number }) {
+    return await getUpload({ data: { ext, ...(opts ?? {}) } as any });
   }
 
   return (
@@ -3524,10 +3529,33 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                 </div>
               ) : (
                 <p className="mt-2 rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-[11px] text-amber-100">
-                  No usable image was found. The draft can be saved, but it cannot be published
-                  until real product media is added.
+                  This marketplace did not expose a usable public image. Upload the real product
+                  photos below; ILWIR keeps the draft inactive until its media and price are ready.
                 </p>
               )}
+              <div className="mt-3 rounded-xl border border-emerald-400/20 bg-black/20 p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-100">
+                  Add real product photos
+                </p>
+                <p className="mt-1 text-[10px] leading-relaxed text-emerald-100/55">
+                  Fast recovery for Shopee, AliExpress, and other login-protected pages. Images are
+                  compressed, stored in ILWIR, and remain draft-only.
+                </p>
+                <div className="mt-3">
+                  <StoreImageDrop
+                    getSignedUrl={getPreviewUploadUrl}
+                    onUploaded={({ publicUrl }) => {
+                      setSinglePreview((prev) =>
+                        prev && !prev.images.includes(publicUrl)
+                          ? { ...prev, images: [...prev.images, publicUrl].slice(0, 8) }
+                          : prev,
+                      );
+                    }}
+                    multiple
+                    label="Drop product photos here or choose from your device"
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="mt-4 grid gap-1 text-[10px] text-emerald-100/60">

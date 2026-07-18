@@ -704,7 +704,6 @@ export const getArenaState = createServerFn({ method: "POST" })
       /* ignore */
     }
 
-
     // hasProArena is caller-scoped: caller's tier OR caller's per-session trial.
     // For non-host viewers (scorekeepers, mirror), also honour host's trial /
     // tier so the live mirror unlocks for everyone in the session.

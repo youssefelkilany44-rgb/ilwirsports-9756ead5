@@ -84,6 +84,7 @@ export function AvatarTier({
           avatarUrl={avatarUrl}
           displayName={displayName}
           size={size}
+          ringClassName="ring-0"
           noOpen={noOpen}
           level={level}
           verified={verified}

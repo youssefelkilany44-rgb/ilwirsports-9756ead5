@@ -49,7 +49,6 @@ export const callNowForSession = createServerFn({ method: "POST" })
       allowed = true;
     }
 
-
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Pre-flight session cap check (hard stop).

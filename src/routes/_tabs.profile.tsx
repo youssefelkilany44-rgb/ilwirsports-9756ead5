@@ -113,6 +113,7 @@ import { BoostDetailsCard } from "@/components/store/BoostDetailsCard";
 import { CountUpStatTile } from "@/components/profile/CountUpStatTile";
 import { ViewBreakdownCTA } from "@/components/profile/ViewBreakdownCTA";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { TierName } from "@/components/identity/TierName";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined: {
@@ -483,9 +484,13 @@ function ProfilePage() {
                 noOpen
               />
               <div className="min-w-0">
-                <p className="truncate font-display text-xl font-bold text-pearl">
-                  {profile?.display_name ?? profile?.username ?? "Your Identity"}
-                </p>
+                <TierName
+                  name={profile?.display_name ?? profile?.username ?? "Your Identity"}
+                  tier={asDisplayTier(membershipTier)}
+                  verified={!!profile?.is_verified}
+                  className="font-display text-xl"
+                  fallbackColor="text-pearl"
+                />
                 <p className="truncate text-[11px] text-mist">
                   @{profile?.username ?? "ilwir"}
                   {profile?.location ? ` · ${profile.location}` : ""}

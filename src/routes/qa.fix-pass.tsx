@@ -167,8 +167,8 @@ function FixPassQA() {
                   </div>
                   <Link
                     to={item.to as string}
-                    search={(current: any) => current}
-                    params={(current: any) => current}
+                    search={(current: never) => current}
+                    params={(current: never) => current}
                     target="_blank"
                     rel="noreferrer"
                     className="mt-1 inline-flex items-center gap-1 text-[11px] font-mono text-gold hover:underline"
