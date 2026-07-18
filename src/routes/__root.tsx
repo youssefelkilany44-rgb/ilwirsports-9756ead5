@@ -680,6 +680,9 @@ function SiteFooterLinks() {
     { label: "All tournaments", href: "/tournaments" },
     { label: "Sports guides", href: "/blog" },
     { label: "Ask ILWIR setup", href: "/connect" },
+    { label: "About ILWIR SPORTS", href: "/about" },
+    { label: "Contact", href: "/contact" },
+    { label: "Privacy", href: "/privacy" },
 
     { label: "Sports in Malaysia", href: "/sports-malaysia" },
     { label: "Futsal in Kuala Lumpur", href: "/futsal-kuala-lumpur" },

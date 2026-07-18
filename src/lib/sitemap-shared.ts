@@ -44,6 +44,8 @@ export function renderUrlset(entries: SitemapEntry[]): Response {
 /** Static, canonical, indexable pages (no blog — that ships separately). */
 export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
+  { path: "/about", changefreq: "monthly", priority: "0.6" },
+  { path: "/contact", changefreq: "monthly", priority: "0.5" },
   { path: "/markets", changefreq: "weekly", priority: "0.9" },
   // Malaysia SEO landing pages.
   { path: "/sports-malaysia", changefreq: "weekly", priority: "0.95" },
