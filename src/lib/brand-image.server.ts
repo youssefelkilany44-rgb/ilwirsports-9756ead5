@@ -16,7 +16,13 @@ import {
   resize,
   padding_uniform,
   watermark,
-} from "@cf-wasm/photon";
+  initPhoton,
+} from "@cf-wasm/photon/others";
+import photonWasmBytes from "@cf-wasm/photon/dist/lib/photon_rs_bg.wasm.inline.js";
+
+// Initialise Photon synchronously with the inline wasm bytes so no
+// bundler-side `.wasm` handling is required. Safe to call more than once.
+initPhoton.sync({ module: photonWasmBytes as unknown as Uint8Array });
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const TARGET_LONGEST = 1200;
