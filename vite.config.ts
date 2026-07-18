@@ -29,9 +29,6 @@ const createConfig = defineConfig({
       ],
     },
     plugins: [
-      // Enables ESM `.wasm` imports (wasm-bindgen) used by @cf-wasm/photon.
-      wasm(),
-      topLevelAwait(),
       // Exposes /mcp for external AI clients (ChatGPT, Claude, Codex).
       // Reads src/lib/mcp/index.ts and emits the HTTP + OAuth metadata routes.
       mcpPlugin(),
