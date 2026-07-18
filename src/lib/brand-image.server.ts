@@ -107,6 +107,7 @@ async function uploadJpeg(
 }
 
 export async function brandImageAssetForStore(url: string) {
+  await ensurePhoton();
   let srcBytes: Uint8Array;
   try {
     srcBytes = await fetchImageBytes(url);
