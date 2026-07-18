@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePublicReaderProduct } from "@/lib/product-import.functions";
+import { parsePublicReaderProduct } from "@/lib/product-import-reader";
 
 describe("public product reader parser", () => {
   it("keeps real marketplace product data and rejects marketplace chrome", () => {
@@ -20,7 +20,9 @@ MYR 24.50`);
     expect(parsed.images).toEqual([
       "https://ae-pic-a1.aliexpress-media.com/kf/product.jpg_960x960q75.jpg_.avif",
     ]);
-    expect(parsed.description).toBe("Smart vibration reminders support a focused daily dhikr routine.");
+    expect(parsed.description).toBe(
+      "Smart vibration reminders support a focused daily dhikr routine.",
+    );
     expect(parsed.price_cents).toBe(2450);
     expect(parsed.currency).toBe("MYR");
   });
