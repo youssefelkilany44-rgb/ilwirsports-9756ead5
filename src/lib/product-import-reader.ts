@@ -48,6 +48,21 @@ function readerImageScore(alt: string, url: string): number {
 
 export function parsePublicReaderProduct(markdown: string) {
   const rawTitle = markdown.match(/^Title:\s*(.+)$/im)?.[1]?.trim() ?? null;
+  const blockedPage = `${rawTitle ?? ""}\n${markdown}`.toLowerCase();
+  if (
+    blockedPage.includes("captcha interception") ||
+    blockedPage.includes("detected unusual traffic") ||
+    blockedPage.includes("verify you are human") ||
+    blockedPage.includes("access denied")
+  ) {
+    return {
+      title: null,
+      description: null,
+      images: [] as string[],
+      price_cents: null,
+      currency: null,
+    };
+  }
   const title = cleanReaderTitle(rawTitle);
   const images = Array.from(markdown.matchAll(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)[^)]*\)/gi))
     .map((match) => ({ alt: match[1], url: match[2], score: readerImageScore(match[1], match[2]) }))

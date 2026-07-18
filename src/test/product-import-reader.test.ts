@@ -30,4 +30,20 @@ MYR 24.50`);
     expect(parsed.price_cents).toBe(2450);
     expect(parsed.currency).toBe("MYR");
   });
+
+  it("rejects marketplace CAPTCHA pages as product data", () => {
+    const parsed = parsePublicReaderProduct(`Title: Captcha Interception
+
+Markdown Content:
+Sorry, we have detected unusual traffic from your network.
+![Logo](https://img.alicdn.com/captcha.png)`);
+
+    expect(parsed).toEqual({
+      title: null,
+      description: null,
+      images: [],
+      price_cents: null,
+      currency: null,
+    });
+  });
 });
