@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sdk_version": "0.20.0",
+  "sdk_version": "0.20.1",
   "path": "/mcp",
   "auth": {
     "type": "oauth",
@@ -418,6 +418,231 @@
         "outputSchema": null
       },
       {
+        "name": "ilwir_generate_product_media_plan",
+        "title": "ILWIR: generate product media plan",
+        "description": "Admin-only. Builds rights-aware ILWIR SPORTS image prompts and shot plans from real product data. Draft only; it never edits images or publishes products.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "rights": {
+              "type": "string",
+              "enum": [
+                "owned",
+                "licensed",
+                "unknown"
+              ],
+              "default": "unknown"
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "catalog_frame",
+                "concept_rebrand"
+              ],
+              "default": "catalog_frame"
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "import_product_url_as_draft",
+        "title": "Import a supplier URL as a product draft",
+        "description": "Admin-only. Extract real public product facts, preview them, then create an inactive ILWIR SPORTS draft only after confirm=true. Price, variants, stock, identifiers, claims, and image rights are never invented.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "source_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "image_rights": {
+              "type": "string",
+              "enum": [
+                "owned",
+                "licensed",
+                "unknown"
+              ],
+              "default": "unknown"
+            },
+            "attach_source_images": {
+              "type": "boolean",
+              "default": false
+            },
+            "apply_ilwir_frame": {
+              "type": "boolean",
+              "default": true
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "source_url"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "attach_product_media_with_confirmation",
+        "title": "Attach approved media to a product draft",
+        "description": "Admin-only. Preview, then confirm attachment of an owned/licensed public image to an inactive product draft. Rehosts the asset in ILWIR storage, optionally applies the catalog frame, and never publishes the product.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "image_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "rights": {
+              "type": "string",
+              "enum": [
+                "owned",
+                "licensed",
+                "unknown"
+              ],
+              "default": "unknown"
+            },
+            "use_ilwir_frame": {
+              "type": "boolean",
+              "default": true
+            },
+            "alt": {
+              "type": "string",
+              "maxLength": 180
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_id",
+            "image_url"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "publish_product_with_confirmation",
+        "title": "Publish a validated product",
+        "description": "Admin-only. Validates product truth and returns a publish preview. Activates the product only after a second call with confirm=true. Never invents missing price, media, identifiers, variants, or claims.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "product_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "confirm": {
+              "type": "boolean",
+              "default": false
+            },
+            "trace_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 128
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "product_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
         "name": "list_product_drafts",
         "title": "List product AI drafts",
         "description": "List timestamped AI draft snapshots (id, created_at, note) for a product. Admin only.",
@@ -529,8 +754,8 @@
       },
       {
         "name": "publish_product_page",
-        "title": "Publish product page (FAQ + pillars)",
-        "description": "Copy the admin-only product content draft (faq, pillars) from product_seo_drafts into the live products row, delete the draft, and log the publish to the store audit trail. Admin only.",
+        "title": "Publish product page content (FAQ + pillars)",
+        "description": "Copy an admin-only FAQ/pillar draft into the product content fields. This does not activate the product or publish it to shoppers; use publish_product_with_confirmation for that. Admin only.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,
