@@ -3244,25 +3244,220 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
         <p className="mt-1 text-[11px] text-emerald-200/60">
           Best-effort scrape (JSON-LD · OpenGraph · meta). Auto-polished into ILWIR voice.
         </p>
-        <div className="mt-2 flex gap-2">
+        <div className="mt-2 flex min-w-0 flex-col gap-2 sm:flex-row">
           <input
             value={singleUrl}
-            onChange={(e) => setSingleUrl(e.target.value)}
+            onChange={(e) => {
+              setSingleUrl(e.target.value);
+              setSinglePreview(null);
+            }}
             placeholder="https://brand.com/products/…"
-            className={`${inputCls} flex-1`}
+            className={`${inputCls} min-w-0 flex-1`}
           />
           <button
             type="button"
             onClick={fetchSingle}
-            disabled={singleLoading || !singleUrl}
-            className="rounded-full bg-emerald-500/20 px-4 py-2 text-xs text-emerald-100 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
+            disabled={singleLoading || singleSaving || !singleUrl}
+            className="min-h-11 shrink-0 rounded-full bg-emerald-500/20 px-4 py-2 text-xs text-emerald-100 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
           >
-            {singleLoading ? "Importing…" : "Import as draft"}
+            {singleLoading ? "Building preview…" : "Fetch preview"}
           </button>
         </div>
         <p className="mt-2 text-[10px] text-emerald-200/50">
           Sites with strong bot-blocking (Amazon · Shopee · TikTok Shop) may need manual fill.
         </p>
+
+        {singlePreview && (
+          <div className="mt-4 min-w-0 border-t border-emerald-500/20 pt-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-emerald-50">Review imported draft</p>
+                <p className="mt-0.5 break-all text-[10px] text-emerald-200/50">
+                  Source: {singlePreview.source_url}
+                </p>
+              </div>
+              <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-widest text-emerald-200">
+                Draft only
+              </span>
+            </div>
+
+            {(singlePreview.degraded || singlePreview.message) && (
+              <p className="mt-3 rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-[11px] text-amber-100">
+                {singlePreview.message ||
+                  "The source blocked part of the import. Review every field before saving."}
+              </p>
+            )}
+
+            <div className="mt-3 grid min-w-0 gap-3">
+              <label className="min-w-0 text-[10px] uppercase tracking-widest text-emerald-200/60">
+                Product title
+                <input
+                  value={singlePreview.title}
+                  onChange={(e) =>
+                    setSinglePreview((prev) => (prev ? { ...prev, title: e.target.value } : prev))
+                  }
+                  className={`${inputCls} mt-1 w-full min-w-0 normal-case tracking-normal`}
+                />
+              </label>
+              <label className="min-w-0 text-[10px] uppercase tracking-widest text-emerald-200/60">
+                Description
+                <textarea
+                  value={singlePreview.description}
+                  onChange={(e) =>
+                    setSinglePreview((prev) =>
+                      prev ? { ...prev, description: e.target.value } : prev,
+                    )
+                  }
+                  rows={4}
+                  className={`${inputCls} mt-1 w-full min-w-0 resize-y normal-case tracking-normal`}
+                />
+              </label>
+              <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+                <label className="min-w-0 text-[10px] uppercase tracking-widest text-emerald-200/60">
+                  Price
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={(singlePreview.price_cents / 100).toString()}
+                    onChange={(e) =>
+                      setSinglePreview((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              price_cents: Math.max(
+                                0,
+                                Math.round(Number(e.target.value || 0) * 100),
+                              ),
+                            }
+                          : prev,
+                      )
+                    }
+                    className={`${inputCls} mt-1 w-full min-w-0 normal-case tracking-normal`}
+                  />
+                </label>
+                <label className="min-w-0 text-[10px] uppercase tracking-widest text-emerald-200/60">
+                  Currency
+                  <input
+                    value={singlePreview.currency}
+                    maxLength={3}
+                    onChange={(e) =>
+                      setSinglePreview((prev) =>
+                        prev ? { ...prev, currency: e.target.value.toUpperCase() } : prev,
+                      )
+                    }
+                    className={`${inputCls} mt-1 w-full min-w-0 uppercase tracking-normal`}
+                  />
+                </label>
+              </div>
+              <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
+                {(
+                  [
+                    ["Product type", "product_type"],
+                    ["GTIN", "gtin"],
+                    ["MPN", "mpn"],
+                  ] as const
+                ).map(([label, key]) => (
+                  <label
+                    key={key}
+                    className="min-w-0 text-[10px] uppercase tracking-widest text-emerald-200/60"
+                  >
+                    {label}
+                    <input
+                      value={singlePreview[key]}
+                      onChange={(e) =>
+                        setSinglePreview((prev) =>
+                          prev ? { ...prev, [key]: e.target.value } : prev,
+                        )
+                      }
+                      className={`${inputCls} mt-1 w-full min-w-0 normal-case tracking-normal`}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] uppercase tracking-widest text-emerald-200/60">
+                  Selected media
+                </p>
+                <span className="text-[10px] text-emerald-200/50">
+                  {singlePreview.images.length} source image
+                  {singlePreview.images.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              {singlePreview.images.length > 0 ? (
+                <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                  {singlePreview.images.map((url, index) => (
+                    <div
+                      key={`${url}-${index}`}
+                      className="group relative aspect-square min-w-0 overflow-hidden rounded-lg border border-emerald-400/20 bg-black/30"
+                    >
+                      <img
+                        src={url}
+                        alt={`Imported product view ${index + 1}`}
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSinglePreview((prev) =>
+                            prev
+                              ? { ...prev, images: prev.images.filter((_, i) => i !== index) }
+                              : prev,
+                          )
+                        }
+                        className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/80 text-white ring-1 ring-white/20 hover:bg-rose-500"
+                        aria-label={`Remove imported image ${index + 1}`}
+                        title="Remove image"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-2 rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-[11px] text-amber-100">
+                  No usable image was found. The draft can be saved, but it cannot be published until
+                  real product media is added.
+                </p>
+              )}
+            </div>
+
+            <div className="mt-4 grid gap-1 text-[10px] text-emerald-100/60">
+              <p>ILWIR copy and SEO fields are prepared for review in the full product editor.</p>
+              <p>
+                Variants are not invented. Add real size, color, stock, shipping, and identifiers after
+                saving.
+              </p>
+              {singlePreview.brand && <p>Source brand retained for audit: {singlePreview.brand}</p>}
+              {singlePreview.price_cents <= 0 && (
+                <p className="text-amber-200">Price is missing. Add it before publishing.</p>
+              )}
+            </div>
+
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSinglePreview(null)}
+                disabled={singleSaving}
+                className="min-h-11 rounded-full border border-white/10 px-4 py-2 text-xs text-white/70 hover:bg-white/5 disabled:opacity-50"
+              >
+                Discard preview
+              </button>
+              <button
+                type="button"
+                onClick={saveSingleDraft}
+                disabled={singleSaving || !singlePreview.title.trim()}
+                className="min-h-11 rounded-full bg-emerald-400 px-5 py-2 text-xs font-semibold text-emerald-950 shadow-[0_10px_30px_rgba(52,211,153,0.2)] hover:bg-emerald-300 disabled:opacity-50"
+              >
+                {singleSaving ? "Saving draft…" : "Save as draft"}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
