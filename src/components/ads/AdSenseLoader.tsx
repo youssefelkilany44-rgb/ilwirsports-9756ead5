@@ -116,7 +116,14 @@ export function removeAdSenseScript() {
 
 function injectOnce() {
   if (typeof document === "undefined") return;
-  if (document.querySelector('script[data-ilwir-adsense="1"]')) return;
+  const existing = document.querySelector<HTMLScriptElement>(
+    'script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]',
+  );
+  if (existing) {
+    setStatus("loaded", { source: "existing-head-script" });
+    pushDebug({ ts: Date.now(), level: "info", message: "using existing head script" });
+    return;
+  }
 
   setStatus("injecting");
   pushDebug({ ts: Date.now(), level: "info", message: "injecting script", detail: { src: SRC } });

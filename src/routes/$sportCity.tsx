@@ -55,12 +55,25 @@ export const Route = createFileRoute("/$sportCity")({
     if (!parsed) return { meta: [{ title: "Not found" }] };
     const sport = loaderData?.sport ?? slugToSportName(parsed.sportSlug);
     const city = loaderData?.city ?? slugToCityName(parsed.citySlug);
-    return buildCitySeoHead({
+    const head = buildCitySeoHead({
       sport,
       city,
       path: `/${params.sportCity}`,
       faqs: buildFaqs(sport, city),
     });
+    const hasRealContent = Boolean(
+      loaderData &&
+      (loaderData.sessions.length > 0 ||
+        loaderData.clubs.length > 0 ||
+        loaderData.tournaments.length > 0 ||
+        loaderData.profiles.length > 0),
+    );
+    return hasRealContent
+      ? head
+      : {
+          ...head,
+          meta: [...(head.meta ?? []), { name: "robots", content: "noindex, follow" }],
+        };
   },
   notFoundComponent: () => (
     <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">

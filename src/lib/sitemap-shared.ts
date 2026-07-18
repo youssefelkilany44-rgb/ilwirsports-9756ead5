@@ -65,7 +65,6 @@ export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
   { path: "/padel-subang", changefreq: "weekly", priority: "0.95" },
   { path: "/elite", changefreq: "weekly", priority: "0.9" },
   { path: "/discover", changefreq: "daily", priority: "0.9" },
-  { path: "/sessions/map", changefreq: "daily", priority: "0.8" },
   { path: "/host", changefreq: "weekly", priority: "0.7" },
   { path: "/play", changefreq: "weekly", priority: "0.9" },
   { path: "/store", changefreq: "daily", priority: "0.9" },

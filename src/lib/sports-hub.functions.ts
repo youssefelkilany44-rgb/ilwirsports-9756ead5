@@ -136,6 +136,13 @@ export interface SportCityHubPayload extends SportHubPayload {
   city: { name: string; slug: string };
 }
 
+function isIndexableCitySlug(slug: string | null): slug is string {
+  if (!slug || slug.length < 2 || slug.length > 64) return false;
+  // Reject obvious corrupted/free-text database values before they become
+  // crawlable URLs. Legitimate city names never need long repeated runs.
+  return !/([a-z0-9])\1{5,}/.test(slug);
+}
+
 export const getSportCityHub = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ sport: z.string(), city: z.string() }).parse(d))
   .handler(async ({ data }): Promise<SportCityHubPayload | null> => {
@@ -254,6 +261,7 @@ export const listSportHubCoverage = createServerFn({ method: "GET" }).handler(
       const sport = getSport(sportSlug);
       if (!sport) return;
       const slug = city ? citySlug(city) : null;
+      if (city && !isIndexableCitySlug(slug)) return;
       const key = `${sport.slug}|${slug ?? ""}`;
       const prev = map.get(key);
       const lm = updated_at?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);

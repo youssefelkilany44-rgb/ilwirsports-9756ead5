@@ -63,7 +63,13 @@ const mapSearchSchema = z.object({
 export const Route = createFileRoute("/sessions/map")({
   validateSearch: (s) => mapSearchSchema.parse(s),
   beforeLoad: async () => requireAuthClient(),
-  head: () => ({ meta: [{ title: "Discovery Map — ILWIR Sessions" }] }),
+  head: () => ({
+    meta: [
+      { title: "Discovery Map — ILWIR Sessions" },
+      { name: "robots", content: "noindex, follow" },
+    ],
+    links: [{ rel: "canonical", href: "https://ilwirsports.app/discover" }],
+  }),
   component: SessionsMapPage,
 });
 
