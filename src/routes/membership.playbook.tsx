@@ -253,8 +253,8 @@ function PlaybookPage() {
       () =>
         nav({
           to,
-          search: (current) => current,
-          params: (current) => current,
+          search: (current: any) => current,
+          params: (current: any) => current,
         }),
       wasNew ? 280 : 0,
     );

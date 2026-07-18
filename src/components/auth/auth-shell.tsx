@@ -140,8 +140,8 @@ export function AuthShell({
         {backHref && (
           <Link
             to={backHref}
-            search={(current) => current}
-            params={(current) => current}
+            search={(current: any) => current}
+            params={(current: any) => current}
             className="group mt-6 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.3em] text-mist transition-colors hover:text-gold"
           >
             <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />

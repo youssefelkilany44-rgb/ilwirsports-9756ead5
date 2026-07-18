@@ -353,8 +353,8 @@ function MarketsPage() {
                     <li key={s}>
                       <Link
                         to={primary ? localizedPath.sportCity(primary, s, country.cities[0]) : "/"}
-                        search={(current) => current}
-                        params={(current) => current}
+                        search={(current: any) => current}
+                        params={(current: any) => current}
                         className="rounded-full bg-mist/5 px-3 py-1 text-xs text-pearl hover:bg-gold/20"
                       >
                         {primary ? localizedSportName(s, primary.lang) : s}
@@ -375,8 +375,8 @@ function MarketsPage() {
                       <li key={ci}>
                         <Link
                           to={primary ? localizedPath.sportCity(primary, s, ci) : "/"}
-                          search={(current) => current}
-                          params={(current) => current}
+                          search={(current: any) => current}
+                          params={(current: any) => current}
                           className="text-mist hover:text-gold"
                         >
                           {primary ? localizedCityName(ci, primary.lang) : ci}
@@ -398,8 +398,8 @@ function MarketsPage() {
                       <Link
                         key={l.code}
                         to={localizedPath.marketHome(l)}
-                        search={(current) => current}
-                        params={(current) => current}
+                        search={(current: any) => current}
+                        params={(current: any) => current}
                         className="text-mist hover:text-gold"
                       >
                         {l.lang.toUpperCase()}

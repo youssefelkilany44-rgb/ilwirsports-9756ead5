@@ -391,8 +391,8 @@ function DataRow({
   return (
     <Link
       to={to}
-      search={(current) => current}
-      params={(current) => current}
+      search={(current: any) => current}
+      params={(current: any) => current}
       className="group relative block focus:outline-none"
       aria-label={label}
     >
