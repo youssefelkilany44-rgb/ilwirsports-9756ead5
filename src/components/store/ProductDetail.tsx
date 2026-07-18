@@ -28,6 +28,8 @@ import {
   HeartHandshake,
   Clock,
   Flame,
+  ListChecks,
+  PackageCheck,
 } from "lucide-react";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
 import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions";
@@ -45,6 +47,7 @@ import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
 import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
+import { cleanImportedProductTitle, parseProductCopy } from "@/lib/store-product-copy";
 
 // Free-shipping threshold in cents (mirrors the fallback in Cart.tsx).
 // Server-side shipping_rates still govern the actual cart math; this is
@@ -379,6 +382,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const variants = product.product_variants ?? [];
   const selected = variants.find((v) => v.id === variantId) ?? variants[0];
   const price = selected?.price_cents ?? product.price_cents;
+  const priceReady = Number.isFinite(price) && price > 0;
+  const displayTitle = cleanImportedProductTitle(product.title) || product.title;
+  const productCopy = parseProductCopy(product.description);
   const heroUrl = activeImage ?? images[0]?.url;
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
   const hasSpin = Array.isArray(product.spin_frames) && product.spin_frames.length > 1;
@@ -581,15 +587,22 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           <h1
             className={`mt-3 font-display font-black leading-tight text-pearl ${mode === "sandbox" ? "text-2xl md:text-4xl" : "text-3xl md:text-5xl"}`}
           >
-            {product.title}
+            {displayTitle}
           </h1>
 
           {/* === CH3: reviews summary near the title === */}
           <RatingSummary reviews={reviews} productSlug={product.slug} source={source} />
 
-          <div className="mt-3 flex items-baseline gap-3">
-            <MemberPrice priceCents={price} currency={product.currency} />
+          <div className="mt-3 flex flex-wrap items-baseline gap-3">
+            {priceReady ? (
+              <MemberPrice priceCents={price} currency={product.currency} />
+            ) : (
+              <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-amber-200">
+                Price pending
+              </span>
+            )}
             {typeof (product as any).compare_at_price_cents === "number" &&
+              priceReady &&
               (product as any).compare_at_price_cents > price && (
                 <span className="text-sm text-mist line-through">
                   {(product.currency ?? "MYR").toUpperCase()}{" "}
@@ -738,12 +751,18 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
                   onClick={() => selected && add.mutate(selected.id)}
-                  disabled={!selected || (selected?.stock ?? 0) <= 0 || add.isPending}
+                  disabled={!priceReady || !selected || (selected?.stock ?? 0) <= 0 || add.isPending}
                   className={`shimmer-bar inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto`}
                 >
                   {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
                   <span className="truncate">
-                    {added ? "Added" : mode === "sandbox" ? "Add to sandbox cart" : "Add to cart"}
+                    {added
+                      ? "Added"
+                      : !priceReady
+                        ? "Set price before checkout"
+                        : mode === "sandbox"
+                          ? "Add to sandbox cart"
+                          : "Add to cart"}
                   </span>
                 </button>
                 <button
@@ -809,10 +828,61 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
       {/* === Description (moved after benefits per CH4 hierarchy) === */}
       {product.description && (
-        <motion.section {...reveal} className="relative mx-4 mt-8 md:mx-10">
-          <p className="max-w-prose whitespace-pre-line text-sm leading-relaxed text-pearl/80">
-            {product.description}
-          </p>
+        <motion.section
+          {...reveal}
+          className="relative mx-4 mt-8 overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-card/75 to-onyx p-5 shadow-[0_24px_60px_-45px_rgba(212,175,55,0.65)] md:mx-10 md:p-8"
+        >
+          <div className="flex items-start gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-amber-400/25 bg-amber-400/10 text-amber-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+              <PackageCheck className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-amber-300/80">
+                Product intelligence
+              </p>
+              <h2 className="mt-1 font-display text-xl font-bold text-pearl md:text-2xl">
+                Details that matter
+              </h2>
+            </div>
+          </div>
+
+          {productCopy.summary && (
+            <p className="mt-5 max-w-2xl whitespace-pre-line text-sm leading-6 text-pearl/75">
+              {productCopy.summary}
+            </p>
+          )}
+
+          {productCopy.specs.length > 0 && (
+            <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-white/10 pt-5 md:grid-cols-3">
+              {productCopy.specs.map((spec) => (
+                <div key={`${spec.label}-${spec.value}`} className="min-w-0">
+                  <dt className="text-[9px] font-bold uppercase tracking-[0.2em] text-mist">
+                    {spec.label}
+                  </dt>
+                  <dd className="mt-1 break-words text-sm font-medium text-pearl">{spec.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
+          {productCopy.features.length > 0 && (
+            <div className="mt-6 border-t border-white/10 pt-5">
+              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-300">
+                <ListChecks className="h-4 w-4" /> Built for movement
+              </div>
+              <ul className="mt-4 grid gap-3 md:grid-cols-2">
+                {productCopy.features.map((feature) => (
+                  <li
+                    key={feature}
+                    className="flex min-w-0 items-start gap-3 text-sm leading-6 text-pearl/80"
+                  >
+                    <Check className="mt-1 h-4 w-4 shrink-0 text-emerald-300" />
+                    <span className="break-words">{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </motion.section>
       )}
 
@@ -1058,15 +1128,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
       {/* === Sticky mobile CTA + CH1 mini trust rail === */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-onyx/95 px-4 pt-2 pb-3 backdrop-blur-md md:hidden">
-        <MobileTrustRail priceCents={price} currency={product.currency} />
+        {priceReady && <MobileTrustRail priceCents={price} currency={product.currency} />}
         <button
           onClick={() => selected && add.mutate(selected.id)}
-          disabled={!selected || (selected?.stock ?? 0) <= 0 || add.isPending}
+          disabled={!priceReady || !selected || (selected?.stock ?? 0) <= 0 || add.isPending}
           className="shimmer-bar mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
         >
           {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-          {added
-            ? "Added"
+          {!priceReady
+            ? "Set price before checkout"
+            : added
+              ? "Added"
             : `${mode === "sandbox" ? "Add to sandbox" : "Add to cart"} · ${product.currency?.toUpperCase()} ${(
                 price / 100
               ).toFixed(2)}`}

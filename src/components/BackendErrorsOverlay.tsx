@@ -106,6 +106,19 @@ export function BackendErrorsOverlay() {
         throw err;
       }
       if (!res.ok && res.status >= 400) {
+        let responsePath = "";
+        try {
+          responsePath = new URL(url, location.href).pathname;
+        } catch {
+          responsePath = url;
+        }
+        const isTelemetryFailure = responsePath === "/api/public/log-error";
+        const isExpectedAuthProbe =
+          res.status === 401 &&
+          (location.pathname === "/admin/login" ||
+            location.pathname === "/admin/forgot-password" ||
+            location.pathname === "/admin/reset-password");
+        if (isTelemetryFailure || isExpectedAuthProbe) return res;
         const bodyText = await res
           .clone()
           .text()

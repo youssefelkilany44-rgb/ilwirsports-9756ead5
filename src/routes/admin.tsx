@@ -731,6 +731,14 @@ function AdminShell() {
 }
 
 function AdminShellGated() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  if (
+    pathname === "/admin/login" ||
+    pathname === "/admin/forgot-password" ||
+    pathname === "/admin/reset-password"
+  ) {
+    return <Outlet />;
+  }
   return (
     <AuthBootGate label="Loading admin">
       <AdminShell />

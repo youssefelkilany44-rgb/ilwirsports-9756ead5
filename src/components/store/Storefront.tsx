@@ -523,19 +523,22 @@ function HeroBanner({
 
 function PillarStrip() {
   return (
-    <section className="mx-5 mt-10 overflow-hidden rounded-2xl border border-border bg-card/60 backdrop-blur-md">
-      <div className="grid grid-cols-5 divide-x divide-border">
+    <section className="mx-5 mt-10 overflow-hidden rounded-2xl border border-gold/20 bg-gradient-to-b from-card/90 to-onyx/90 p-3 shadow-[0_18px_45px_-32px_rgba(212,175,55,0.75)] backdrop-blur-md">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {PILLARS.map((p) => {
           const Icon = p.icon;
           return (
-            <div key={p.key} className="flex flex-col items-center gap-1.5 px-2 py-4 text-center">
+            <div
+              key={p.key}
+              className={`flex min-w-0 flex-col items-center justify-center gap-2 rounded-xl border border-white/5 bg-black/20 px-2 py-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] ${p.key === "RESPECT" ? "col-span-2 sm:col-span-1" : ""}`}
+            >
               <span
-                className={`grid h-8 w-8 place-items-center rounded-full ${p.bg} ${p.tint} ring-1 ${p.ring}`}
+                className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${p.bg} ${p.tint} ring-1 ${p.ring} shadow-[0_8px_20px_-10px_currentColor]`}
               >
                 <Icon className="h-3.5 w-3.5" />
               </span>
               <p
-                className={`font-display text-[10px] font-bold uppercase tracking-[0.2em] ${p.tint}`}
+                className={`max-w-full break-words font-display text-[9px] font-bold uppercase tracking-[0.12em] ${p.tint} sm:text-[10px]`}
               >
                 {p.key}
               </p>
