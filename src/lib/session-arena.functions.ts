@@ -85,7 +85,8 @@ async function loadSessionMeta(
     /* default free */
   }
   try {
-    const { data: p } = await supabase
+    const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: p } = await sbAdmin
       .from("profiles")
       .select("arena_pro_trial_session_id")
       .eq("id", (s as any).host_id)
@@ -94,6 +95,7 @@ async function loadSessionMeta(
   } catch {
     /* ignore */
   }
+
   return {
     title: (s as any).title ?? null,
     host_id: (s as any).host_id ?? null,
@@ -691,7 +693,8 @@ export const getArenaState = createServerFn({ method: "POST" })
       /* default free */
     }
     try {
-      const { data: p } = await supabase
+      const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: p } = await sbAdmin
         .from("profiles")
         .select("arena_pro_trial_session_id")
         .eq("id", userId)
@@ -700,6 +703,7 @@ export const getArenaState = createServerFn({ method: "POST" })
     } catch {
       /* ignore */
     }
+
 
     // hasProArena is caller-scoped: caller's tier OR caller's per-session trial.
     // For non-host viewers (scorekeepers, mirror), also honour host's trial /
@@ -759,11 +763,13 @@ export const startProArenaTrial = createServerFn({ method: "POST" })
     if (hasPerk(meta.host_tier, "arena.proMode")) {
       return { trialStarted: false, alreadyPro: true };
     }
-    const { data: p } = await supabase
+    const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: p, error: pErr } = await sbAdmin
       .from("profiles")
       .select("arena_pro_trial_session_id")
       .eq("id", userId)
       .maybeSingle();
+    if (pErr) throw pErr;
     const existing = (p as any)?.arena_pro_trial_session_id ?? null;
     if (existing && existing !== data.session_id) {
       return { trialStarted: false, used: true };
@@ -771,11 +777,12 @@ export const startProArenaTrial = createServerFn({ method: "POST" })
     if (existing === data.session_id) {
       return { trialStarted: true, alreadyActive: true };
     }
-    const { error } = await supabase
+    const { error } = await sbAdmin
       .from("profiles")
       .update({ arena_pro_trial_session_id: data.session_id })
       .eq("id", userId);
     if (error) throw error;
+
     return { trialStarted: true };
   });
 

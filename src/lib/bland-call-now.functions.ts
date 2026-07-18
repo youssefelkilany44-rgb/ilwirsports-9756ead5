@@ -29,23 +29,26 @@ export const callNowForSession = createServerFn({ method: "POST" })
     const tier = ((tierData as MembershipTier | null) ?? "free") as MembershipTier;
     let allowed = hasPerk(tier, "calls.aiConfirm");
     if (!allowed) {
-      const { data: prof } = await supabase
+      const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: prof, error: profErr } = await sbAdmin
         .from("profiles")
         .select("ai_call_trial_session_id")
         .eq("id", userId)
         .maybeSingle();
+      if (profErr) throw profErr;
       const trial = (prof as any)?.ai_call_trial_session_id ?? null;
       if (trial && trial !== data.session_id) {
         throw new Error("AI Confirm Calls require Pro+. Your free trial was already used.");
       }
       if (!trial) {
-        await supabase
+        await sbAdmin
           .from("profiles")
           .update({ ai_call_trial_session_id: data.session_id })
           .eq("id", userId);
       }
       allowed = true;
     }
+
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 

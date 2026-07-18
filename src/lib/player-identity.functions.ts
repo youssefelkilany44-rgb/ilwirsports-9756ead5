@@ -125,7 +125,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
         .eq("user_id", targetId),
       supabase
         .from("club_members")
-        .select("club_id, clubs(id, name, avatar_url)")
+        .select("club_id, clubs(id, name, avatar_url:logo_url)")
         .eq("user_id", targetId)
         .limit(8),
       supabase
