@@ -162,13 +162,23 @@ export const Route = createFileRoute("/$locale/$sportCity")({
       localizedCityName(parsed.citySlug, locale.lang) ||
       loaderData?.city ||
       slugToCityName(parsed.citySlug);
-    return buildLocalizedHead({
+    const head = buildLocalizedHead({
       locale,
       sport,
       city: city || slugToCityName(parsed.citySlug),
       sportSlug: parsed.sportSlug,
       citySlug: parsed.citySlug,
     });
+    const hasRealLocalContent = Boolean(
+      loaderData &&
+      [loaderData.sessions, loaderData.clubs, loaderData.tournaments, loaderData.profiles].some(
+        (items) => Array.isArray(items) && items.length > 0,
+      ),
+    );
+    if (!hasRealLocalContent) {
+      head.meta.push({ name: "robots", content: "noindex, follow" });
+    }
+    return head;
   },
   notFoundComponent: () => (
     <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
