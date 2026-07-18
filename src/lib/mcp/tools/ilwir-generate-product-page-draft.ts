@@ -49,9 +49,7 @@ export default defineTool({
           care: meta.care ?? null,
         },
         pillars:
-          Array.isArray(prod.pillars) && prod.pillars.length > 0
-            ? prod.pillars
-            : ILWIR_PILLARS,
+          Array.isArray(prod.pillars) && prod.pillars.length > 0 ? prod.pillars : ILWIR_PILLARS,
         faq: Array.isArray(prod.faq) ? prod.faq : [],
         seo: {
           title: String(meta.seo_title ?? title).slice(0, 60),
