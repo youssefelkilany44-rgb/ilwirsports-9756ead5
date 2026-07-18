@@ -10,6 +10,8 @@ const MARKETPLACE_BOILERPLATE = [
   "intellectual property protection",
   "terms of use",
   "privacy policy",
+  "russian, portuguese, spanish",
+  "all popular, product, promotion",
 ];
 
 function cleanReaderTitle(value: string | null): string | null {

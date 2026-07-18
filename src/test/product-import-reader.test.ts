@@ -12,6 +12,10 @@ Markdown Content:
 
 Download the AliExpress app and visit the Help Center for disputes & reports.
 
+Russian, Portuguese, Spanish, French, German, Italian, Dutch, Turkish.
+
+All Popular, Product, Promotion, Low Price, Great Value, Reviews.
+
 Smart vibration reminders support a focused daily dhikr routine.
 
 MYR 24.50`);
