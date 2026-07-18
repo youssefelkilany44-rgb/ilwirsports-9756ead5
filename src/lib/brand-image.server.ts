@@ -18,12 +18,22 @@ import {
   watermark,
   initPhoton,
 } from "@cf-wasm/photon/others";
-// @ts-ignore - inline wasm bytes export shipped by @cf-wasm/photon
-import photonWasmBytes from "@cf-wasm/photon/dist/lib/photon_rs_bg.wasm.inline.js";
+// Load the photon wasm as a URL asset (works with the Vite Cloudflare
+// build); fetch + init once at module scope.
+// @ts-ignore - vite ?url query
+import photonWasmUrl from "@cf-wasm/photon/photon.wasm?url";
 
-// Initialise Photon synchronously with the inline wasm bytes so no
-// bundler-side `.wasm` handling is required. Safe to call more than once.
-initPhoton.sync({ module: photonWasmBytes as unknown as Uint8Array });
+let photonReady: Promise<void> | null = null;
+async function ensurePhoton() {
+  if (!photonReady) {
+    photonReady = (async () => {
+      const res = await fetch(photonWasmUrl);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      await initPhoton({ module: bytes });
+    })();
+  }
+  return photonReady;
+}
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const TARGET_LONGEST = 1200;
