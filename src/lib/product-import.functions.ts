@@ -238,6 +238,175 @@ async function readFirstPublicFallback(candidates: string[], attempts: ImportAtt
 
 // ---- importProductFromUrl ----------------------------------------------
 
+export async function extractProductImportPreview(url: string) {
+  const result = {
+    degraded: false as boolean,
+    message: null as string | null,
+    title: null as string | null,
+    description: null as string | null,
+    images: [] as string[],
+    price_cents: null as number | null,
+    currency: null as string | null,
+    brand: null as string | null,
+    product_type: null as string | null,
+    gtin: null as string | null,
+    mpn: null as string | null,
+    source_url: url,
+    provider: marketplaceProvider(url),
+    attempts: [] as ImportAttempt[],
+    recovery: [] as string[],
+  };
+
+  const candidates = importCandidates(url);
+  result.attempts.push({
+    stage: "normalize",
+    status: "success",
+    detail:
+      candidates[0] === url
+        ? "Source URL validated."
+        : `Tracking removed and ${result.provider} product URL normalized.`,
+  });
+
+  let html = "";
+  let directIssue: string | null = null;
+  if (isInputItselfPrivate(url)) {
+    directIssue = "That URL is private, local, or uses an unsupported scheme.";
+    result.attempts.push({ stage: "direct", status: "failed", detail: directIssue });
+  } else if (result.provider !== "generic") {
+    directIssue = `${result.provider} commonly protects product pages from server crawlers.`;
+    result.attempts.push({
+      stage: "direct",
+      status: "skipped",
+      detail: "Skipped the slow direct request and used the public-reader path first.",
+    });
+  } else {
+    try {
+      const res = await fetchWithTimeout(candidates[0]);
+      if (!res.ok) directIssue = `The source returned HTTP ${res.status}.`;
+      else html = await res.text();
+      result.attempts.push({
+        stage: "direct",
+        status: html ? "success" : "failed",
+        detail: html ? "Public HTML fetched." : directIssue || "No HTML returned.",
+      });
+    } catch (e: any) {
+      const sourceIsPrivate = e instanceof SsrfBlockedError && isInputItselfPrivate(url);
+      directIssue = sourceIsPrivate
+        ? "That URL is private or local and cannot be imported."
+        : e?.name === "AbortError"
+          ? "The source timed out."
+          : "Direct fetch was unavailable from this hosting region.";
+      result.attempts.push({ stage: "direct", status: "failed", detail: directIssue });
+    }
+  }
+
+  if (!html) {
+    const fallback = await readFirstPublicFallback(candidates, result.attempts);
+    if (fallback) {
+      result.title = fallback.title;
+      result.description = fallback.description;
+      result.images = fallback.images;
+      result.price_cents = fallback.price_cents;
+      result.currency = fallback.currency;
+      if (result.title || result.description || result.images.length) {
+        result.degraded = true;
+        result.message =
+          "Public product data recovered. Review price, photo rights, variants, shipping, and identifiers before saving the draft.";
+        return result;
+      }
+    }
+    result.degraded = true;
+    result.recovery = [
+      "Paste an Apify dataset JSON URL in the dataset importer.",
+      "Upload real product photos and paste the supplier facts into the editor.",
+      "Use a public supplier page that does not require login or CAPTCHA.",
+    ];
+    result.message = `${directIssue ?? "The source could not be read."} No product facts were invented. Choose one recovery path below.`;
+    return result;
+  }
+
+  // 1. JSON-LD Product
+  const product = findProductSchema(extractJsonLd(html));
+  if (product) {
+    if (typeof product.name === "string") result.title = product.name;
+    if (typeof product.description === "string") result.description = product.description;
+    const img = product.image;
+    if (typeof img === "string") result.images.push(img);
+    else if (Array.isArray(img))
+      result.images.push(...img.filter((x: any) => typeof x === "string"));
+    else if (img?.url) result.images.push(img.url);
+    const brand = typeof product.brand === "string" ? product.brand : product.brand?.name;
+    if (brand) result.brand = String(brand);
+    if (typeof product.category === "string") result.product_type = product.category;
+    const gtin =
+      product.gtin14 || product.gtin13 || product.gtin12 || product.gtin8 || product.gtin;
+    if (typeof gtin === "string" && /^\d{8,14}$/.test(gtin)) result.gtin = gtin;
+    if (typeof product.mpn === "string" && product.mpn.trim()) result.mpn = product.mpn.trim();
+    const offers = Array.isArray(product.offers) ? product.offers[0] : product.offers;
+    if (offers) {
+      const price = Number(offers.price ?? offers.lowPrice);
+      if (Number.isFinite(price) && price > 0) result.price_cents = Math.round(price * 100);
+      if (typeof offers.priceCurrency === "string") result.currency = offers.priceCurrency;
+    }
+  }
+
+  // 2. OG / Twitter fallback
+  if (!result.title) {
+    result.title =
+      extractMeta(html, "property", "og:title") ||
+      extractMeta(html, "name", "twitter:title") ||
+      extractTitle(html);
+  }
+  if (!result.description) {
+    result.description =
+      extractMeta(html, "property", "og:description") ||
+      extractMeta(html, "name", "twitter:description") ||
+      extractMeta(html, "name", "description");
+  }
+  if (result.images.length === 0) {
+    const og =
+      extractMeta(html, "property", "og:image") || extractMeta(html, "name", "twitter:image");
+    if (og) result.images.push(og);
+  }
+  if (result.price_cents == null) {
+    const p = extractMeta(html, "property", "product:price:amount");
+    const c = extractMeta(html, "property", "product:price:currency");
+    const n = p ? Number(p) : NaN;
+    if (Number.isFinite(n) && n > 0) result.price_cents = Math.round(n * 100);
+    if (c) result.currency = c;
+  }
+
+  // 3. Body <img> fallback
+  if (result.images.length === 0) {
+    result.images.push(...extractFirstImgs(html, url, 4));
+  }
+
+  // Absolutise + dedupe
+  result.images = Array.from(
+    new Set(
+      result.images
+        .map((u) => {
+          try {
+            return new URL(u, url).toString();
+          } catch {
+            return null;
+          }
+        })
+        .filter((u): u is string => !!u),
+    ),
+  ).slice(0, 8);
+
+  if (result.title) result.title = cleanImportedProductTitle(result.title).slice(0, 160);
+
+  const hasSomething = !!(result.title || result.description || result.images.length);
+  if (!hasSomething) {
+    result.degraded = true;
+    result.message = "Couldn't auto-import from this site — fill in manually.";
+  }
+
+  return result;
+}
+
 const ImportInput = z.object({ url: z.string().url() });
 
 export const importProductFromUrl = createServerFn({ method: "POST" })
@@ -245,173 +414,7 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
   .inputValidator((d) => ImportInput.parse(d))
   .handler(async ({ data, context }) => {
     await assertStoreStaff((context as any).userId);
-
-    const result = {
-      degraded: false as boolean,
-      message: null as string | null,
-      title: null as string | null,
-      description: null as string | null,
-      images: [] as string[],
-      price_cents: null as number | null,
-      currency: null as string | null,
-      brand: null as string | null,
-      product_type: null as string | null,
-      gtin: null as string | null,
-      mpn: null as string | null,
-      source_url: data.url,
-      provider: marketplaceProvider(data.url),
-      attempts: [] as ImportAttempt[],
-      recovery: [] as string[],
-    };
-
-    const candidates = importCandidates(data.url);
-    result.attempts.push({
-      stage: "normalize",
-      status: "success",
-      detail:
-        candidates[0] === data.url
-          ? "Source URL validated."
-          : `Tracking removed and ${result.provider} product URL normalized.`,
-    });
-
-    let html = "";
-    let directIssue: string | null = null;
-    if (isInputItselfPrivate(data.url)) {
-      directIssue = "That URL is private, local, or uses an unsupported scheme.";
-      result.attempts.push({ stage: "direct", status: "failed", detail: directIssue });
-    } else if (result.provider !== "generic") {
-      directIssue = `${result.provider} commonly protects product pages from server crawlers.`;
-      result.attempts.push({
-        stage: "direct",
-        status: "skipped",
-        detail: "Skipped the slow direct request and used the public-reader path first.",
-      });
-    } else {
-      try {
-        const res = await fetchWithTimeout(candidates[0]);
-        if (!res.ok) directIssue = `The source returned HTTP ${res.status}.`;
-        else html = await res.text();
-        result.attempts.push({
-          stage: "direct",
-          status: html ? "success" : "failed",
-          detail: html ? "Public HTML fetched." : directIssue || "No HTML returned.",
-        });
-      } catch (e: any) {
-        const sourceIsPrivate = e instanceof SsrfBlockedError && isInputItselfPrivate(data.url);
-        directIssue = sourceIsPrivate
-          ? "That URL is private or local and cannot be imported."
-          : e?.name === "AbortError"
-            ? "The source timed out."
-            : "Direct fetch was unavailable from this hosting region.";
-        result.attempts.push({ stage: "direct", status: "failed", detail: directIssue });
-      }
-    }
-
-    if (!html) {
-      const fallback = await readFirstPublicFallback(candidates, result.attempts);
-      if (fallback) {
-        result.title = fallback.title;
-        result.description = fallback.description;
-        result.images = fallback.images;
-        result.price_cents = fallback.price_cents;
-        result.currency = fallback.currency;
-        if (result.title || result.description || result.images.length) {
-          result.degraded = true;
-          result.message =
-            "Public product data recovered. Review price, photo rights, variants, shipping, and identifiers before saving the draft.";
-          return result;
-        }
-      }
-      result.degraded = true;
-      result.recovery = [
-        "Paste an Apify dataset JSON URL in the dataset importer.",
-        "Upload real product photos and paste the supplier facts into the editor.",
-        "Use a public supplier page that does not require login or CAPTCHA.",
-      ];
-      result.message = `${directIssue ?? "The source could not be read."} No product facts were invented. Choose one recovery path below.`;
-      return result;
-    }
-
-    // 1. JSON-LD Product
-    const product = findProductSchema(extractJsonLd(html));
-    if (product) {
-      if (typeof product.name === "string") result.title = product.name;
-      if (typeof product.description === "string") result.description = product.description;
-      const img = product.image;
-      if (typeof img === "string") result.images.push(img);
-      else if (Array.isArray(img))
-        result.images.push(...img.filter((x: any) => typeof x === "string"));
-      else if (img?.url) result.images.push(img.url);
-      const brand = typeof product.brand === "string" ? product.brand : product.brand?.name;
-      if (brand) result.brand = String(brand);
-      if (typeof product.category === "string") result.product_type = product.category;
-      const gtin =
-        product.gtin14 || product.gtin13 || product.gtin12 || product.gtin8 || product.gtin;
-      if (typeof gtin === "string" && /^\d{8,14}$/.test(gtin)) result.gtin = gtin;
-      if (typeof product.mpn === "string" && product.mpn.trim()) result.mpn = product.mpn.trim();
-      const offers = Array.isArray(product.offers) ? product.offers[0] : product.offers;
-      if (offers) {
-        const price = Number(offers.price ?? offers.lowPrice);
-        if (Number.isFinite(price) && price > 0) result.price_cents = Math.round(price * 100);
-        if (typeof offers.priceCurrency === "string") result.currency = offers.priceCurrency;
-      }
-    }
-
-    // 2. OG / Twitter fallback
-    if (!result.title) {
-      result.title =
-        extractMeta(html, "property", "og:title") ||
-        extractMeta(html, "name", "twitter:title") ||
-        extractTitle(html);
-    }
-    if (!result.description) {
-      result.description =
-        extractMeta(html, "property", "og:description") ||
-        extractMeta(html, "name", "twitter:description") ||
-        extractMeta(html, "name", "description");
-    }
-    if (result.images.length === 0) {
-      const og =
-        extractMeta(html, "property", "og:image") || extractMeta(html, "name", "twitter:image");
-      if (og) result.images.push(og);
-    }
-    if (result.price_cents == null) {
-      const p = extractMeta(html, "property", "product:price:amount");
-      const c = extractMeta(html, "property", "product:price:currency");
-      const n = p ? Number(p) : NaN;
-      if (Number.isFinite(n) && n > 0) result.price_cents = Math.round(n * 100);
-      if (c) result.currency = c;
-    }
-
-    // 3. Body <img> fallback
-    if (result.images.length === 0) {
-      result.images.push(...extractFirstImgs(html, data.url, 4));
-    }
-
-    // Absolutise + dedupe
-    result.images = Array.from(
-      new Set(
-        result.images
-          .map((u) => {
-            try {
-              return new URL(u, data.url).toString();
-            } catch {
-              return null;
-            }
-          })
-          .filter((u): u is string => !!u),
-      ),
-    ).slice(0, 8);
-
-    if (result.title) result.title = cleanImportedProductTitle(result.title).slice(0, 160);
-
-    const hasSomething = !!(result.title || result.description || result.images.length);
-    if (!hasSomething) {
-      result.degraded = true;
-      result.message = "Couldn't auto-import from this site — fill in manually.";
-    }
-
-    return result;
+    return extractProductImportPreview(data.url);
   });
 
 // ---- rehostImageToStore -------------------------------------------------
