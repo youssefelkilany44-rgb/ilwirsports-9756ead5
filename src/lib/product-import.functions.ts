@@ -17,7 +17,21 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { assertSafeUrl, SsrfBlockedError } from "@/lib/ssrf-guard.server";
+// SSRF guard lives under src/server/ so its `node:*` imports are stripped
+// from the client bundle. Load lazily inside handlers.
+async function assertSafeUrl(url: string): Promise<void> {
+  const mod = await import("@/server/ssrf-guard");
+  return mod.assertSafeUrl(url);
+}
+// Runtime-only equivalent of `instanceof SsrfBlockedError`. Cannot use
+// `instanceof` because importing the class statically would drag node:dns/net
+// into the client bundle.
+function isSsrfBlockedError(e: unknown): boolean {
+  return !!e && typeof e === "object" && (e as { name?: string }).name === "SsrfBlockedError";
+}
+const SsrfBlockedError = { [Symbol.hasInstance]: (v: unknown) => isSsrfBlockedError(v) } as unknown as {
+  new (...args: unknown[]): Error;
+};
 import { cleanImportedProductTitle } from "@/lib/store-product-copy";
 import { parsePublicReaderProduct } from "@/lib/product-import-reader";
 
