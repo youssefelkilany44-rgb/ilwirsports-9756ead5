@@ -59,7 +59,7 @@ export async function loadFeedItems(): Promise<{
   const { data, error } = await supabaseAdmin
     .from("products")
     .select(
-      "id, slug, title, description, price_cents, currency, status, is_active, publish_at, archived_at, draft_of, updated_at, video_poster_url, metadata, product_images(url, position), product_variants(id, sku, gtin, mpn, size, color, stock, price_cents)",
+      "id, slug, title, description, price_cents, currency, status, is_active, preorder, publish_at, archived_at, draft_of, updated_at, video_poster_url, metadata, product_images(url, position), product_variants(id, sku, gtin, mpn, size, color, stock, price_cents, product_packages:package_id(code, title))",
     )
     .eq("is_active", true)
     .is("archived_at", null)
@@ -93,6 +93,15 @@ export async function loadFeedItems(): Promise<{
     }
     if (p.publish_at && new Date(p.publish_at).getTime() > now) {
       skipped.push({ id: p.id, slug: p.slug, title: p.title, reason: "not yet published" });
+      continue;
+    }
+    if (p.preorder === true) {
+      skipped.push({
+        id: p.id,
+        slug: p.slug,
+        title: p.title,
+        reason: "preorder requires a verified availability date before channel export",
+      });
       continue;
     }
     const images = ((p.product_images ?? []) as Array<{ url: string; position: number }>)
@@ -130,6 +139,7 @@ export async function loadFeedItems(): Promise<{
       color: string | null;
       stock: number | null;
       price_cents: number | null;
+      product_packages: { code: string; title: string } | null;
     }>;
 
     if (variants.length > 0) {
@@ -139,8 +149,8 @@ export async function loadFeedItems(): Promise<{
         any = true;
         items.push({
           id: `${p.id}:${v.id}`,
-          itemGroupId: p.id,
-          title: [p.title, v.size, v.color].filter(Boolean).join(" · "),
+          itemGroupId: v.product_packages?.code ? `${p.id}:${v.product_packages.code}` : p.id,
+          title: [p.title, v.product_packages?.title, v.size, v.color].filter(Boolean).join(" · "),
           description,
           link,
           imageLink: primaryImage,

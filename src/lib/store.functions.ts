@@ -53,7 +53,9 @@ export const getProduct = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: product, error } = await supabaseAdmin
       .from("products")
-      .select("*, product_images(*), product_variants(*), clubs(id, name, slug, logo_url)")
+      .select(
+        "*, product_images(*), product_variants(*, product_packages(code, title, included_items, price_cents, campaign_eligible, sort)), clubs(id, name, slug, logo_url)",
+      )
       .eq("slug", data.slug)
       .eq("is_active", true)
       .maybeSingle();

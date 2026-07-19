@@ -164,7 +164,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     const { data: items, error: itemsErr } = await supabase
       .from("cart_items")
       .select(
-        "id, quantity, variant_id, product_variants:variant_id(stock, price_cents, size, color, products:product_id(id, title, price_cents, currency, early_access_until))",
+        "id, quantity, variant_id, product_variants:variant_id(stock, price_cents, size, color, products:product_id(id, title, price_cents, currency, preorder, early_access_until), product_packages:package_id(code, title, included_items, campaign_eligible))",
       )
       .eq("cart_id", cart.id);
     if (itemsErr) throw new Error(itemsErr.message);
@@ -174,10 +174,11 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     for (const it of items as any[]) {
       const available = it.product_variants?.stock ?? 0;
       const title = it.product_variants?.products?.title ?? "Item";
-      if (available <= 0) {
+      const preorder = it.product_variants?.products?.preorder === true;
+      if (!preorder && available <= 0) {
         throw new Error(`Out of stock: ${title}. Please remove it from your cart.`);
       }
-      if (it.quantity > available) {
+      if (!preorder && it.quantity > available) {
         throw new Error(
           `Only ${available} left in stock for ${title}. Please reduce the quantity.`,
         );
@@ -294,7 +295,17 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0,
       product_title: it.product_variants?.products?.title ?? "",
       variant_label:
-        [it.product_variants?.size, it.product_variants?.color].filter(Boolean).join(" / ") || null,
+        [it.product_variants?.product_packages?.title, it.product_variants?.size]
+          .filter(Boolean)
+          .join(" / ") || null,
+      package_snapshot: it.product_variants?.product_packages
+        ? {
+            code: it.product_variants.product_packages.code,
+            title: it.product_variants.product_packages.title,
+            included_items: it.product_variants.product_packages.included_items,
+            campaign_eligible: it.product_variants.product_packages.campaign_eligible,
+          }
+        : null,
     }));
     const { error: oiErr } = await supabase.from("order_items").insert(rows);
     if (oiErr) throw new Error(oiErr.message);

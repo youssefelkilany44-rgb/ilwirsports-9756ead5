@@ -48,6 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div
+      dir="ltr"
       data-tab-accent={accent}
       className={cn(
         "relative flex min-h-dvh flex-col bg-background",

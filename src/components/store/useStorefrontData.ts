@@ -25,6 +25,7 @@ function normalizeProduct(p: any): StorefrontProduct {
     price_cents: p.price_cents,
     currency: p.currency ?? "MYR",
     status: p.status ?? null,
+    preorder: p.preorder === true,
     product_images: (p.product_images ?? []).map((i: any) => ({
       url: i.url,
       position: i.position ?? 0,
@@ -36,6 +37,8 @@ function normalizeProduct(p: any): StorefrontProduct {
       stock: v.stock ?? 0,
       price_cents: v.price_cents ?? null,
       sku: v.sku ?? null,
+      package_id: v.package_id ?? null,
+      product_packages: v.product_packages ?? null,
     })),
     spin_frames: spin && spin.length > 0 ? spin : null,
     video_url: typeof p.video_url === "string" && p.video_url.length > 0 ? p.video_url : null,

@@ -9,6 +9,15 @@ export type StorefrontVariant = {
   stock: number;
   price_cents?: number | null;
   sku?: string | null;
+  package_id?: string | null;
+  product_packages?: {
+    code: string;
+    title: string;
+    included_items: string[];
+    price_cents: number;
+    campaign_eligible: boolean;
+    sort: number;
+  } | null;
 };
 
 export type StorefrontProduct = {
@@ -20,6 +29,7 @@ export type StorefrontProduct = {
   compare_at_price_cents?: number | null;
   currency: string;
   status?: string | null;
+  preorder?: boolean;
   created_at?: string | null;
   product_images: StorefrontImage[];
   product_variants?: StorefrontVariant[];

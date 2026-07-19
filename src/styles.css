@@ -231,9 +231,9 @@
  * ============================================================ */
 .light {
   /* Surfaces */
-  --onyx: oklch(0.965 0.006 210); /* cool pearl page canvas */
-  --obsidian: oklch(0.995 0.002 210); /* elevated white cards */
-  --graphite: oklch(0.925 0.008 210); /* visibly separated controls */
+  --onyx: oklch(0.935 0.012 205); /* cool pearl page canvas */
+  --obsidian: oklch(0.99 0.004 205); /* crisp elevated cards */
+  --graphite: oklch(0.885 0.016 205); /* clearly separated controls */
 
   /* Text */
   --pearl: oklch(0.18 0.01 250); /* primary text */
@@ -256,8 +256,8 @@
   --accent-foreground: oklch(0.18 0.01 250);
   --destructive: oklch(0.55 0.22 27);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.3 0.015 210 / 16%);
-  --input: oklch(0.3 0.015 210 / 22%);
+  --border: oklch(0.27 0.02 210 / 28%);
+  --input: oklch(0.27 0.02 210 / 36%);
   --ring: var(--emerald-core);
 
   /* Surfaces (semantic layers) */
@@ -295,6 +295,15 @@
 }
 .light body :where([class*="border-white/"], [class*="border-black/"]) {
   border-color: var(--border) !important;
+}
+.light body :where(.text-white, .text-pearl, [class*="text-white/"]) {
+  color: var(--foreground) !important;
+}
+.light body :where(.text-mist, [class*="text-zinc-"], [class*="text-slate-"]) {
+  color: var(--muted-foreground) !important;
+}
+.light body :where(.shadow-card, .shadow-premium, [class*="shadow-"]) {
+  --tw-shadow-color: oklch(0.18 0.02 220 / 0.2);
 }
 .light body :where([class*="from-black"], [class*="from-onyx"]) {
   --tw-gradient-from: var(--surface-2) var(--tw-gradient-from-position) !important;

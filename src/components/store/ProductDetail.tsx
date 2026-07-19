@@ -32,6 +32,7 @@ import {
   PackageCheck,
 } from "lucide-react";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
+import { addToCart } from "@/lib/cart.functions";
 import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions";
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
 import { getVolumeTiersForProduct } from "@/lib/store-offers.functions";
@@ -143,6 +144,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const addPreview = useServerFn(addPreviewCartItem);
+  const addLive = useServerFn(addToCart);
   const extrasFn = useServerFn(getProductExtras);
   const saveSize = useServerFn(updateMySizePref);
   const bundleFn = useServerFn(getBundleForProduct);
@@ -193,10 +195,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       if (mode === "sandbox") {
         return addPreview({ data: { variant_id: vid, quantity: 1 } });
       }
-      throw new Error("Live cart coming in Phase 2");
+      return addLive({ data: { variant_id: vid, quantity: 1 } });
     },
     onSuccess: (_res, vid) => {
-      qc.invalidateQueries({ queryKey: ["preview-cart"] });
+      qc.invalidateQueries({ queryKey: [mode === "sandbox" ? "preview-cart" : "cart"] });
       setAdded(true);
       setTimeout(() => setAdded(false), 1600);
       // Commerce funnel — directional cart_add.
@@ -260,7 +262,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     const vs = data?.product?.product_variants ?? [];
     if (!size || variantId || autoApplied || vs.length === 0) return;
     const match = vs.find(
-      (v) => (v.size ?? "").toUpperCase() === size.toUpperCase() && (v.stock ?? 0) > 0,
+      (v) =>
+        (v.size ?? "").toUpperCase() === size.toUpperCase() &&
+        (product?.preorder === true || (v.stock ?? 0) > 0),
     );
     if (match) {
       setVariantId(match.id);
@@ -383,6 +387,15 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const images = (product.product_images ?? []).slice().sort((a, b) => a.position - b.position);
   const variants = product.product_variants ?? [];
   const selected = variants.find((v) => v.id === variantId) ?? variants[0];
+  const packages = Array.from(
+    new Map(
+      variants
+        .filter((v) => v.product_packages?.code)
+        .map((v) => [v.product_packages!.code, v.product_packages!]),
+    ).values(),
+  ).sort((a, b) => a.sort - b.sort);
+  const isPreorder = product.preorder === true;
+  const isPurchasable = !!selected && (isPreorder || (selected.stock ?? 0) > 0);
   const price = selected?.price_cents ?? product.price_cents;
   const priceReady = Number.isFinite(price) && price > 0;
   const displayTitle = cleanImportedProductTitle(product.title) || product.title;
@@ -616,11 +629,81 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           {/* === CH2: real early-access countdown === */}
           <EarlyAccessCountdown untilIso={(product as any).early_access_until ?? null} />
 
+          {product.slug === "ilwir-home-kit" && (
+            <div className="mt-5 rounded-lg border border-amber-400/30 bg-amber-400/5 p-4">
+              <div className="flex items-start gap-3">
+                <Trophy className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-pearl">30 Founding Player spots</p>
+                  <p className="mt-1 text-xs leading-relaxed text-mist">
+                    Paid Match Kit or Complete Player System buyers receive community access,
+                    friendly-match updates, and eligibility for available playing opportunities.
+                    Closes 31 August 2026 or when 30 eligible paid spots fill. Selection is not
+                    guaranteed.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* CH2: volume tier ladder — server-computed at checkout */}
           <VolumeTierLadder productId={product.id} currency={product.currency ?? "MYR"} />
 
           {variants.length > 0 && (
             <div className="mt-7">
+              {packages.length > 1 && (
+                <div className="mb-5">
+                  <p className="text-[11px] uppercase tracking-[0.25em] text-mist">
+                    Choose your kit
+                  </p>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                    {packages.map((pkg) => {
+                      const packageVariants = variants.filter(
+                        (v) => v.product_packages?.code === pkg.code,
+                      );
+                      const example = packageVariants[0];
+                      const active = selected?.product_packages?.code === pkg.code;
+                      const badge =
+                        pkg.code === "match-kit"
+                          ? "Most popular"
+                          : pkg.code === "complete-player-system"
+                            ? "Best value"
+                            : null;
+                      return (
+                        <button
+                          key={pkg.code}
+                          type="button"
+                          onClick={() => {
+                            const sameSize = packageVariants.find((v) => v.size === selected?.size);
+                            setVariantId((sameSize ?? example)?.id ?? null);
+                          }}
+                          className={`min-w-0 rounded-lg border p-3 text-left transition ${
+                            active
+                              ? "border-amber-400 bg-amber-400/10 shadow-[0_10px_30px_-18px_rgba(212,175,55,.9)]"
+                              : "border-border bg-card hover:border-amber-400/40"
+                          }`}
+                        >
+                          {badge && (
+                            <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-amber-300">
+                              {badge}
+                            </span>
+                          )}
+                          <span className="mt-1 block break-words text-sm font-bold text-pearl">
+                            {pkg.title}
+                          </span>
+                          <span className="mt-1 block text-[11px] leading-relaxed text-mist">
+                            {pkg.included_items.join(" · ")}
+                          </span>
+                          <span className="mt-1 block text-xs text-mist">
+                            {product.currency.toUpperCase()}{" "}
+                            {((example?.price_cents ?? product.price_cents) / 100).toFixed(2)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <div className="flex items-center justify-between">
                 <p className="text-[11px] uppercase tracking-[0.25em] text-mist">
                   {t("product.selectSize")}
@@ -633,25 +716,31 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 </button>
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
-                {variants.map((v) => {
-                  const label = [v.size, v.color].filter(Boolean).join(" · ") || v.sku || "One";
-                  const out = (v.stock ?? 0) <= 0;
-                  const isActive = (selected?.id ?? null) === v.id;
-                  return (
-                    <button
-                      key={v.id}
-                      disabled={out}
-                      onClick={() => setVariantId(v.id)}
-                      className={`rounded-full border px-4 py-1.5 text-xs font-medium transition ${
-                        isActive
-                          ? "border-amber-400 bg-amber-400/15 text-pearl"
-                          : "border-border text-mist hover:border-amber-400/40"
-                      } ${out ? "opacity-40" : ""}`}
-                    >
-                      {label} {out && `· ${t("product.out")}`}
-                    </button>
-                  );
-                })}
+                {variants
+                  .filter(
+                    (v) =>
+                      packages.length <= 1 ||
+                      v.product_packages?.code === selected?.product_packages?.code,
+                  )
+                  .map((v) => {
+                    const label = v.size || v.sku || "One";
+                    const out = !isPreorder && (v.stock ?? 0) <= 0;
+                    const isActive = (selected?.id ?? null) === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        disabled={out}
+                        onClick={() => setVariantId(v.id)}
+                        className={`rounded-full border px-4 py-1.5 text-xs font-medium transition ${
+                          isActive
+                            ? "border-amber-400 bg-amber-400/15 text-pearl"
+                            : "border-border text-mist hover:border-amber-400/40"
+                        } ${out ? "opacity-40" : ""}`}
+                      >
+                        {label} {out && `· ${t("product.out")}`}
+                      </button>
+                    );
+                  })}
               </div>
               {autoApplied && extras.data?.jersey_size && (
                 <p className="mt-2 text-[11px] text-amber-300/80">
@@ -665,7 +754,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                     await saveSize({ data: { jersey_size: size as any, fit_pref: fit as any } });
                     await extras.refetch();
                     const match = variants.find(
-                      (v) => (v.size ?? "").toUpperCase() === size && (v.stock ?? 0) > 0,
+                      (v) =>
+                        (v.size ?? "").toUpperCase() === size &&
+                        (v.product_packages?.code === selected?.product_packages?.code ||
+                          packages.length <= 1) &&
+                        (isPreorder || (v.stock ?? 0) > 0),
                     );
                     if (match) {
                       setVariantId(match.id);
@@ -685,7 +778,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   for this variant), we fall back to the last known value
                   from lastKnownStockRef, and only show a skeleton when we
                   truly have no reading yet. === */}
-              {selected &&
+              {!isPreorder &&
+                selected &&
                 (() => {
                   const liveStock = typeof selected.stock === "number" ? selected.stock : undefined;
                   if (liveStock !== undefined) {
@@ -755,9 +849,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
                   onClick={() => selected && add.mutate(selected.id)}
-                  disabled={
-                    !priceReady || !selected || (selected?.stock ?? 0) <= 0 || add.isPending
-                  }
+                  disabled={!priceReady || !isPurchasable || add.isPending}
                   className={`shimmer-bar inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto`}
                 >
                   {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
@@ -768,7 +860,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                         ? "Set price before checkout"
                         : mode === "sandbox"
                           ? "Add to sandbox cart"
-                          : "Add to cart"}
+                          : isPreorder
+                            ? "Pre-order kit"
+                            : "Add to cart"}
                   </span>
                 </button>
                 <button
@@ -786,7 +880,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 </div>
               </div>
 
-              {mode !== "sandbox" && selected && (selected.stock ?? 0) > 0 && (
+              {mode !== "sandbox" && isPurchasable && (
                 <button
                   onClick={() =>
                     navigate({
@@ -1141,7 +1235,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         {priceReady && <MobileTrustRail priceCents={price} currency={product.currency} />}
         <button
           onClick={() => selected && add.mutate(selected.id)}
-          disabled={!priceReady || !selected || (selected?.stock ?? 0) <= 0 || add.isPending}
+          disabled={!priceReady || !isPurchasable || add.isPending}
           className="shimmer-bar mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
         >
           {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
@@ -1149,7 +1243,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             ? "Set price before checkout"
             : added
               ? "Added"
-              : `${mode === "sandbox" ? "Add to sandbox" : "Add to cart"} · ${product.currency?.toUpperCase()} ${(
+              : `${mode === "sandbox" ? "Add to sandbox" : isPreorder ? "Pre-order kit" : "Add to cart"} · ${product.currency?.toUpperCase()} ${(
                   price / 100
                 ).toFixed(2)}`}
         </button>
