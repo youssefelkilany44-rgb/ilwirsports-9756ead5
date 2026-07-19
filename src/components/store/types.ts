@@ -28,7 +28,7 @@ export type StorefrontProduct = {
   video_poster_url?: string | null;
   video_aspect?: number | null;
   primary_media?: "image" | "video" | null;
-  metadata?: Record<string, any> | null;
+  metadata?: Record<string, unknown> | null;
   /** Server-computed badges (from real data only). */
   badges?: import("@/lib/store-badges").ProductBadge[] | null;
   /** Sum of real variant.stock (nullable when unknown). */

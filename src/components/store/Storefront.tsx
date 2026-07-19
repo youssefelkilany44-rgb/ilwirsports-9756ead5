@@ -89,9 +89,9 @@ export function Storefront({ source, mode }: StorefrontProps) {
   const { t } = useI18n();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source);
 
-  const products = data?.products ?? [];
-  const collections = data?.collections ?? [];
-  const sections = data?.sections ?? [];
+  const products = useMemo(() => data?.products ?? [], [data?.products]);
+  const collections = useMemo(() => data?.collections ?? [], [data?.collections]);
+  const sections = useMemo(() => data?.sections ?? [], [data?.sections]);
 
   const { reduced } = useMotionPreference();
 
@@ -212,7 +212,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
               <span className="sr-only">{t("store.wishlist")}</span>
             </button>
             <Link
-              to={cartHref as any}
+              to={cartHref}
               aria-label={t("store.openCart")}
               className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
             >
@@ -571,10 +571,13 @@ function PillarStrip() {
 function normalizeIsoTz(iso: string): string {
   // Bare timestamps (no Z / offset) are treated as UTC so the countdown ticks
   // the same everywhere regardless of the viewer's local timezone.
-  return /[zZ]|[+\-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`;
+  return /[zZ]|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`;
 }
 function CountdownSection({ s }: { s: StorefrontSection }) {
-  const rawSection = s as unknown as { payload?: any; ends_at?: string | null };
+  const rawSection = s as unknown as {
+    payload?: { ends_at?: string | null };
+    ends_at?: string | null;
+  };
   const endsAt: string | null = rawSection?.payload?.ends_at ?? rawSection?.ends_at ?? null;
   const [now, setNow] = useState<number>(() => Date.now());
   useEffect(() => {
@@ -587,15 +590,13 @@ function CountdownSection({ s }: { s: StorefrontSection }) {
   // Memoize segments + aria label on `diff` so re-renders (and screen-reader
   // announcements) only fire once per whole-second bucket — never more than
   // one aria-live update per second.
-  const parts = useMemo(() => {
-    const totalSec = Math.max(0, Math.floor(diff / 1000));
-    return {
-      days: Math.floor(totalSec / 86400),
-      hours: Math.floor((totalSec % 86400) / 3600),
-      mins: Math.floor((totalSec % 3600) / 60),
-      secs: totalSec % 60,
-    };
-  }, [Math.floor(diff / 1000)]);
+  const totalSec = Math.max(0, Math.floor(diff / 1000));
+  const parts = {
+    days: Math.floor(totalSec / 86400),
+    hours: Math.floor((totalSec % 86400) / 3600),
+    mins: Math.floor((totalSec % 3600) / 60),
+    secs: totalSec % 60,
+  };
   if (!endsAt || diff <= 0) return null;
   const { days, hours, mins, secs } = parts;
   const ariaLabel = `Closes in ${days} days, ${hours} hours, ${mins} minutes`;
@@ -666,7 +667,7 @@ function StoryBlock() {
   );
 }
 
-function MembersStrip({ cartHref }: { cartHref: string }) {
+function MembersStrip({ cartHref }: { cartHref: "/cart" | "/admin/store/preview/cart" }) {
   const { t } = useI18n();
   return (
     <section className="mx-5 mt-10 overflow-hidden rounded-2xl border border-emerald-core/30 bg-gradient-to-r from-emerald-deep/30 via-card to-card p-5">
@@ -681,7 +682,7 @@ function MembersStrip({ cartHref }: { cartHref: string }) {
           <p className="mt-1 text-xs text-mist">{t("store.memberBody")}</p>
         </div>
         <Link
-          to={cartHref as any}
+          to={cartHref}
           className="hidden shrink-0 rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl backdrop-blur-md sm:inline-block"
         >
           {t("store.locker")}
@@ -751,17 +752,13 @@ function ProductLink({
 }) {
   if (source === "preview") {
     return (
-      <Link
-        to={"/admin/store/preview/product/$slug" as any}
-        params={{ slug } as any}
-        className={className}
-      >
+      <Link to="/admin/store/preview/product/$slug" params={{ slug }} className={className}>
         {children}
       </Link>
     );
   }
   return (
-    <Link to={"/product/$slug" as any} params={{ slug } as any} className={className}>
+    <Link to="/product/$slug" params={{ slug }} className={className}>
       {children}
     </Link>
   );
@@ -771,7 +768,7 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
   const sortedImages = (p.product_images ?? []).slice().sort((a, b) => a.position - b.position);
   const img = sortedImages[0]?.url ?? "";
   const secondImg = sortedImages[1]?.url ?? null;
-  const meta: any = (p as any).metadata ?? {};
+  const meta = p.metadata ?? {};
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
   const enabledBadges = useBadgeSettings();
   const debug = useBadgeDebug();

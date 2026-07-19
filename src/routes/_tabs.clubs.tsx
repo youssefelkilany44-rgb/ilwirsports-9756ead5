@@ -17,6 +17,21 @@ import { MembershipInlineBanner } from "@/components/membership/MembershipEntry"
 import { ErrorState } from "@/components/ui/empty-state";
 import { useI18n } from "@/lib/i18n";
 
+type ClubListItem = {
+  id: string;
+  name: string;
+  slug?: string | null;
+  logo_url?: string | null;
+  banner_url?: string | null;
+  region?: string | null;
+  city?: string | null;
+  member_count?: number | null;
+  role?: string | null;
+  current_division?: string | null;
+  reliability_pct?: number | null;
+  sport?: { id?: string | null; name?: string | null } | null;
+};
+
 export const Route = createFileRoute("/_tabs/clubs")({
   head: () => ({
     meta: [
@@ -62,7 +77,7 @@ function ClubsPage() {
 
   const { data: myClubs, isLoading: loadingMine } = useQuery({
     queryKey: ["my-clubs"],
-    queryFn: withAuthFallbackArray<any>(() => fetchMy() as any),
+    queryFn: withAuthFallbackArray<ClubListItem>(() => fetchMy() as Promise<ClubListItem[]>),
   });
   const {
     data: all,
@@ -71,7 +86,7 @@ function ClubsPage() {
     refetch,
   } = useQuery({
     queryKey: ["clubs", debouncedSearch, sportId, city],
-    queryFn: withAuthFallbackArray<any>(
+    queryFn: withAuthFallbackArray<ClubListItem>(
       () =>
         fetchAll({
           data: {
@@ -79,25 +94,22 @@ function ClubsPage() {
             ...(sportId ? { sport_id: sportId } : {}),
             ...(city ? { city } : {}),
           },
-        }) as any,
+        }) as Promise<ClubListItem[]>,
     ),
   });
 
   const sports = Array.from(
     new Map(
-      ((all ?? []) as any[])
-        .filter((c) => c.sport?.id && c.sport?.name)
-        .map((c) => [
-          c.sport.id as string,
-          { id: c.sport.id as string, name: c.sport.name as string },
-        ]),
+      (all ?? []).flatMap((c) => {
+        const id = c.sport?.id;
+        const name = c.sport?.name;
+        return id && name ? [[id, { id, name }] as const] : [];
+      }),
     ).values(),
   ).slice(0, 8);
   const cities = Array.from(
     new Set(
-      ((all ?? []) as any[])
-        .map((c) => c.city)
-        .filter((r): r is string => !!r && typeof r === "string"),
+      (all ?? []).map((c) => c.city).filter((r): r is string => !!r && typeof r === "string"),
     ),
   ).slice(0, 8);
 
@@ -129,7 +141,7 @@ function ClubsPage() {
             {t("clubs.yourChapters")}
           </h2>
           <div className="flex gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {myClubs!.map((c: any) => (
+            {myClubs!.map((c) => (
               <Link
                 key={c.id}
                 to="/clubs/$clubId"
@@ -285,7 +297,7 @@ function ClubsPage() {
           </div>
         ) : (
           <ul className="divide-y divide-gold/10 overflow-hidden rounded-2xl border border-gold/15 bg-card/40">
-            {all!.map((c: any) => (
+            {all!.map((c) => (
               <li key={c.id}>
                 <Link
                   to="/clubs/$clubId"
@@ -310,11 +322,11 @@ function ClubsPage() {
                         </span>
                       )}
                       <span className="rounded-full border border-emerald-glow/20 bg-emerald-glow/5 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow/80">
-                        {(c as any).current_division ?? t("clubs.noLeague")}
+                        {c.current_division ?? t("clubs.noLeague")}
                       </span>
                       <span className="rounded-full border border-mist/15 bg-card px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist/70">
-                        {typeof (c as any).reliability_pct === "number"
-                          ? `${(c as any).reliability_pct}% ${t("clubs.reliable")}`
+                        {typeof c.reliability_pct === "number"
+                          ? `${c.reliability_pct}% ${t("clubs.reliable")}`
                           : t("clubs.newClub")}
                       </span>
                     </div>
