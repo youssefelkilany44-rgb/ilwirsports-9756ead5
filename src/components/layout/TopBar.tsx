@@ -14,6 +14,20 @@ import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { MembershipHeaderChip } from "@/components/membership/MembershipEntry";
 import { StaffLensToggle } from "@/components/staff/StaffLensToggle";
 
+type AccessRequestRealtimeRow = {
+  id?: string;
+  status?: "approved" | "rejected" | string;
+  session_id?: string;
+};
+
+type NotificationRealtimeRow = {
+  id?: string;
+  opened_at?: string | null;
+  title?: string | null;
+  body?: string | null;
+  url?: string | null;
+};
+
 export function TopBar() {
   const { barakah, toggleBarakah } = useApp();
   const { user } = useAuth();
@@ -55,9 +69,9 @@ export function TopBar() {
           table: "session_access_requests",
           filter: `user_id=eq.${user.id}`,
         },
-        (payload: any) => {
-          const next = payload?.new;
-          if (!next?.id) return;
+        (payload) => {
+          const next = payload?.new as AccessRequestRealtimeRow | undefined;
+          if (!next?.id || !next.status) return;
           if (seenRef.current.get(next.id) === next.status) return;
           seenRef.current.set(next.id, next.status);
           if (next.status === "approved") {
@@ -116,18 +130,19 @@ export function TopBar() {
             table: "notification_history",
             filter: `user_id=eq.${user.id}`,
           },
-          (payload: any) => {
-            const row = payload?.new;
+          (payload) => {
+            const row = payload?.new as NotificationRealtimeRow | undefined;
             if (!row?.id || row.opened_at) return;
             if (row.title || row.body) {
+              const url = row.url;
               toast(row.title || "New notification", {
                 description: row.body || undefined,
-                action: row.url
+                action: url
                   ? {
                       label: "Open",
                       onClick: () => {
                         if (typeof window !== "undefined") {
-                          window.location.assign(row.url);
+                          window.location.assign(url);
                         }
                       },
                     }
@@ -144,9 +159,9 @@ export function TopBar() {
             table: "notification_history",
             filter: `user_id=eq.${user.id}`,
           },
-          (payload: any) => {
-            const prev = payload?.old;
-            const next = payload?.new;
+          (payload) => {
+            const prev = payload?.old as NotificationRealtimeRow | undefined;
+            const next = payload?.new as NotificationRealtimeRow | undefined;
             if (!next) return;
             void prev;
             void next;
