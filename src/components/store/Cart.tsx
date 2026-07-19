@@ -42,6 +42,7 @@ import { TIER_LABEL } from "@/lib/membership-perks";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
 import { computeGwpState, computeVolumeDiscount, formatMoney } from "@/lib/store-offers";
 import { Sparkles } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 export interface CartProps {
   source: StorefrontSource;
@@ -152,6 +153,7 @@ function normalizePreview(raw: any): NormalizedCart {
 }
 
 export function Cart({ source, mode }: CartProps) {
+  const { t } = useI18n();
   const liveGet = useServerFn(getCart);
   const liveUpdate = useServerFn(updateCartItem);
   const previewGet = useServerFn(getPreviewCart);
@@ -242,24 +244,24 @@ export function Cart({ source, mode }: CartProps) {
     onSuccess: () => qc.invalidateQueries({ queryKey }),
   });
 
-  if (isLoading) return <FullPageLoader label="Loading cart" />;
+  if (isLoading) return <FullPageLoader label={t("cart.loading")} />;
   const items = data?.items ?? [];
 
   if (source === "live" && lapsed && items.length === 0) {
     return (
       <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
-        <h1 className="font-display text-3xl font-bold text-pearl">Cart</h1>
-        <AuthLapseEmpty title="Sign in to view your cart" />
+        <h1 className="font-display text-3xl font-bold text-pearl">{t("store.cart")}</h1>
+        <AuthLapseEmpty title={t("cart.signIn")} />
       </div>
     );
   }
   if (isError) {
     return (
       <div className="mx-auto max-w-2xl p-8 text-center">
-        <p className="text-sm text-mist">Couldn't load your cart.</p>
+        <p className="text-sm text-mist">{t("cart.loadError")}</p>
         <Button variant="outline" className="mt-4" onClick={() => refetch()} disabled={isFetching}>
           <RefreshCw className={isFetching ? "mr-2 h-4 w-4 animate-spin" : "mr-2 h-4 w-4"} />
-          Try again
+          {t("common.tryAgain")}
         </Button>
       </div>
     );
@@ -274,7 +276,7 @@ export function Cart({ source, mode }: CartProps) {
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">
             ILWIR Atelier
           </p>
-          <h1 className="font-display text-3xl font-bold text-pearl">Your bag</h1>
+          <h1 className="font-display text-3xl font-bold text-pearl">{t("cart.bag")}</h1>
         </div>
         {mode === "sandbox" && (
           <span className="rounded-full bg-amber-400/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-100 ring-1 ring-amber-300/40">
@@ -288,15 +290,13 @@ export function Cart({ source, mode }: CartProps) {
           <div className="grid h-14 w-14 place-items-center rounded-full bg-gold/10 ring-1 ring-gold/30">
             <ShoppingBag className="h-6 w-6 text-gold" />
           </div>
-          <p className="mt-4 font-display text-lg text-pearl">Your bag awaits.</p>
-          <p className="mt-1 text-xs text-mist">
-            Curated kits, courtside essentials, limited drops.
-          </p>
+          <p className="mt-4 font-display text-lg text-pearl">{t("cart.empty")}</p>
+          <p className="mt-1 text-xs text-mist">{t("cart.emptyBody")}</p>
           <Link
             to={storeHref as any}
             className="mt-5 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold hover:bg-gold/20"
           >
-            Browse the store <ArrowRight className="h-3 w-3" />
+            {t("cart.browse")} <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
       ) : (
@@ -334,7 +334,7 @@ export function Cart({ source, mode }: CartProps) {
                   onClick={() => updateMut.mutate({ id: it.id, quantity: 0 })}
                   disabled={updateMut.isPending}
                   className="text-mist hover:text-rose-400 disabled:opacity-50"
-                  aria-label="Remove item"
+                  aria-label={t("cart.remove")}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -383,15 +383,15 @@ export function Cart({ source, mode }: CartProps) {
               freeAboveCents={data?.free_above_cents ?? null}
               currency={currency}
             />
-            <Row label="Subtotal" value={fmt(data?.subtotal_cents ?? 0, currency)} />
+            <Row label={t("cart.subtotal")} value={fmt(data?.subtotal_cents ?? 0, currency)} />
             <Row
-              label="Shipping"
+              label={t("cart.shipping")}
               value={
                 eliteGetsFreeShipping(tier)
                   ? "Free · Elite"
                   : data?.shipping_cents
                     ? fmt(data.shipping_cents, currency)
-                    : "Free"
+                    : t("cart.free")
               }
             />
             <MemberSavingsRow subtotalCents={data?.subtotal_cents ?? 0} currency={currency} />
@@ -412,7 +412,7 @@ export function Cart({ source, mode }: CartProps) {
             )}
             <div className="my-2 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
             <Row
-              label="Total"
+              label={t("cart.total")}
               value={fmt(
                 Math.max(0, (data?.total_cents ?? 0) - volumeState.discount_cents),
                 currency,
@@ -424,7 +424,7 @@ export function Cart({ source, mode }: CartProps) {
               className="mt-3 w-full bg-gradient-to-r from-gold to-amber-400 text-emerald-950 hover:from-amber-300 hover:to-gold"
               onClick={goCheckout}
             >
-              Secure checkout <ArrowRight className="ml-2 h-4 w-4" />
+              {t("cart.checkout")} <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
 
             <div className="mt-3 grid grid-cols-3 gap-2 text-[10px] text-mist">

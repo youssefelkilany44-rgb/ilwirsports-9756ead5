@@ -48,6 +48,7 @@ import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types
 import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { cleanImportedProductTitle, parseProductCopy } from "@/lib/store-product-copy";
+import { useI18n } from "@/lib/i18n";
 
 // Free-shipping threshold in cents (mirrors the fallback in Cart.tsx).
 // Server-side shipping_rates still govern the actual cart math; this is
@@ -134,6 +135,7 @@ const DEFAULT_PILLARS: ReadonlyArray<{
 ];
 
 export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
+  const { t } = useI18n();
   const { data, isLoading, isError, error } = useStorefrontProduct(source, slug);
   const product = data?.product;
   const reviews = data?.reviews ?? [];
@@ -620,12 +622,14 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           {variants.length > 0 && (
             <div className="mt-7">
               <div className="flex items-center justify-between">
-                <p className="text-[11px] uppercase tracking-[0.25em] text-mist">Select size</p>
+                <p className="text-[11px] uppercase tracking-[0.25em] text-mist">
+                  {t("product.selectSize")}
+                </p>
                 <button
                   onClick={() => setShowGuide(true)}
                   className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.2em] text-amber-300 hover:text-amber-200"
                 >
-                  <Ruler className="h-3 w-3" /> Size guide
+                  <Ruler className="h-3 w-3" /> {t("product.sizeGuide")}
                 </button>
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -644,7 +648,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                           : "border-border text-mist hover:border-amber-400/40"
                       } ${out ? "opacity-40" : ""}`}
                     >
-                      {label} {out && "· out"}
+                      {label} {out && `· ${t("product.out")}`}
                     </button>
                   );
                 })}
@@ -983,13 +987,15 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       {/* === Reviews (read-only list) === */}
       <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
         <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">Player reviews</h2>
-          <span className="text-xs text-mist">{reviews.length} total</span>
+          <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
+            {t("product.reviews")}
+          </h2>
+          <span className="text-xs text-mist">
+            {t("product.reviewTotal", { count: reviews.length })}
+          </span>
         </div>
         {reviews.length === 0 ? (
-          <p className="mt-3 text-sm text-pearl/55">
-            No reviews yet — be the first once you've trained in it.
-          </p>
+          <p className="mt-3 text-sm text-pearl/55">{t("product.noReviews")}</p>
         ) : (
           <ul className="mt-4 space-y-3">
             {reviews.slice(0, 6).map((r) => {
@@ -1027,7 +1033,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
       {/* === FAQ === */}
       <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
-        <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">FAQ</h2>
+        <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
+          {t("product.faq")}
+        </h2>
         <div className="mt-4 divide-y divide-border rounded-2xl border border-border bg-card/40">
           {(() => {
             const productFaq = Array.isArray((product as any)?.faq)

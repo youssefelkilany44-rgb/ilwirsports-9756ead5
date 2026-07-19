@@ -8,8 +8,7 @@
  *  - RTL handling for Arabic, applied to <html dir>.
  *  - Smart region inference (locale → language suggestion) without GPS.
  *
- * Coverage in this pass: EN (full), MS (Settings + Legal), AR (Settings + Legal).
- * Other locales (id, tr, ur, fr) are scaffolded — keys fall back to EN.
+ * Coverage in this pass: EN, MS, AR, ID, TR, UR, FR.
  */
 import * as React from "react";
 import { create } from "zustand";
@@ -53,11 +52,6 @@ export const LOCALE_META: Record<
   fr: { label: "French", native: "Français", dir: "ltr", flag: "🇫🇷" },
 };
 
-// ──────────────────────────────────────────────────────────────────────────────
-// Dictionaries — flat keys, dot-namespaced. Missing keys fall back to EN.
-// Keep this file modest; deeper screens can register their own namespaces later.
-// ──────────────────────────────────────────────────────────────────────────────
-
 type Dict = Record<string, string>;
 
 const en: Dict = {
@@ -66,7 +60,6 @@ const en: Dict = {
   "settings.signedInAs": "Signed in as",
   "settings.signOut": "Sign out",
   "settings.tagline": "ILWIR · No Ego. Just ILWIR.",
-
   "nav.home": "Home",
   "nav.sessions": "Sessions",
   "nav.chats": "Chats",
@@ -80,7 +73,6 @@ const en: Dict = {
   "theme.nightHint": "matte-black luxury",
   "theme.day": "Day",
   "theme.dayHint": "layered pearl contrast",
-
   "settings.section.account": "Account",
   "settings.section.sportsIdentity": "Sports Identity",
   "settings.section.barakah": "Barakah Experience",
@@ -90,7 +82,6 @@ const en: Dict = {
   "settings.section.support": "Support & Legal",
   "settings.section.appearance": "Appearance",
   "settings.section.language": "Language & Region",
-
   "settings.row.editProfile": "Edit profile",
   "settings.row.changePassword": "Change password",
   "settings.row.sessions": "Login sessions",
@@ -98,7 +89,6 @@ const en: Dict = {
   "settings.row.biometric": "Biometric login",
   "settings.row.twoFactor": "Two-factor authentication",
   "settings.row.connected": "Connected accounts",
-
   "settings.row.skill": "Skill levels",
   "settings.row.positions": "Preferred positions",
   "settings.row.foot": "Dominant foot",
@@ -107,7 +97,6 @@ const en: Dict = {
   "settings.row.achievements": "Achievement history",
   "settings.row.attendance": "Attendance reputation",
   "settings.row.sportsmanship": "Sportsmanship score",
-
   "settings.row.barakahMode": "Barakah mode",
   "settings.row.islamicReminders": "Islamic reminders",
   "settings.row.quietMode": "Quiet mode",
@@ -116,7 +105,6 @@ const en: Dict = {
   "settings.row.friday": "Friday ambience",
   "settings.row.motion": "Motion intensity",
   "settings.row.glow": "Ambient glow",
-
   "settings.row.blocked": "Blocked users",
   "settings.row.hiddenClubs": "Hidden clubs",
   "settings.row.visibility": "Session visibility",
@@ -126,7 +114,6 @@ const en: Dict = {
   "settings.row.reportHistory": "Report history",
   "settings.row.appeal": "Appeal centre",
   "settings.row.safety": "Safety preferences",
-
   "settings.row.notifSessions": "Sessions",
   "settings.row.notifSessionEmails": "Session emails from hosts",
   "settings.hint.notifSessionEmails":
@@ -138,14 +125,12 @@ const en: Dict = {
   "settings.row.notifSilent": "Prayer-aware silent hours",
   "settings.row.notifDrops": "Store drops",
   "settings.row.notifAch": "Achievement alerts",
-
   "settings.row.export": "Export my data",
   "settings.row.archive": "Download archive",
   "settings.row.deleteData": "Delete specific data",
   "settings.row.privacyControls": "Privacy controls",
   "settings.row.aiData": "AI data preferences",
   "settings.row.deleteAccount": "Delete account",
-
   "settings.row.help": "Help centre",
   "settings.row.contact": "Contact support",
   "settings.row.faq": "FAQ",
@@ -154,11 +139,9 @@ const en: Dict = {
   "settings.row.terms": "Terms of service",
   "settings.row.deletionGuide": "Account deletion guide",
   "settings.row.reports": "Reports",
-
   "settings.row.language": "App language",
   "settings.row.region": "Region",
   "settings.row.currency": "Currency",
-
   "settings.eyebrow.account": "Account",
   "settings.eyebrow.identity": "Identity",
   "settings.eyebrow.experience": "Experience",
@@ -166,15 +149,12 @@ const en: Dict = {
   "settings.eyebrow.alerts": "Alerts",
   "settings.eyebrow.vault": "Vault",
   "settings.eyebrow.help": "Help",
-
   "settings.soon": "Coming soon",
   "settings.back": "Back",
   "settings.save": "Save",
-
   "lang.choose": "Choose language",
   "lang.helper": "Used for app text. Region and currency stay separate.",
   "lang.suggested": "Suggested for you",
-
   "region.helper":
     "Used for currency, dates, and language suggestions. Never linked to GPS or session discovery.",
   "region.suggested": "Suggested for you",
@@ -184,7 +164,6 @@ const en: Dict = {
   "region.current": "Current",
   "region.auto": "auto-detected",
   "region.manual": "manual",
-
   "consent.title": "Consent vault",
   "consent.subtitle":
     "Review the legal documents you've agreed to. Re-accept when an update is published.",
@@ -198,15 +177,79 @@ const en: Dict = {
   "consent.saving": "Saving…",
   "consent.accepted_toast": "Consent updated",
   "consent.acceptFailed": "Couldn't save — please try again",
+
+  "sessions.errorTitle": "Something went wrong on Sessions",
+  "sessions.goHome": "Go home",
+  "sessions.title": "Sessions",
+  "sessions.tagline": "Find your game. Book a pitch. Bring barakah.",
+  "profile.errorTitle": "Something went wrong on Profile",
+
+  "sessions.tab.mine": "My Sessions",
+  "sessions.tab.nearby": "Nearby Sessions",
+  "sessions.sub.active": "Active",
+  "sessions.sub.hosting": "Hosting",
+  "sessions.sub.history": "History",
+  "sessions.sub.nearby": "Nearby",
+  "sessions.sub.trending": "Trending",
+  "sessions.search": "Search sessions…",
+  "sessions.loadingMore": "Loading more",
+  "sessions.end": "End of list",
+  "sessions.sportAll": "All",
+
+  "sessions.empty.active.title": "No sessions happening right now",
+  "sessions.empty.active.desc": "Sessions you're playing in will appear here as they go live.",
+  "sessions.empty.upcoming.title": "No upcoming sessions",
+  "sessions.empty.upcoming.desc": "Join or host one to see it here.",
+  "sessions.empty.hosting.title": "Bring athletes together.",
+  "sessions.empty.hosting.desc": "You haven’t hosted a session yet.",
+  "sessions.empty.hosting.cta": "Host Session",
+  "sessions.empty.history.title": "Your history is empty",
+  "sessions.empty.history.desc": "Completed and past sessions will live here.",
+  "sessions.empty.invited.title": "No invites waiting",
+  "sessions.empty.invited.desc": "Direct invites from hosts will land here.",
+  "sessions.empty.pending.title": "No pending requests",
+  "sessions.empty.pending.desc":
+    "Requests to join private sessions will appear here while awaiting approval.",
+  "sessions.empty.completed.title": "No completed sessions yet",
+  "sessions.empty.completed.desc": "Finished sessions will be archived here.",
+  "sessions.empty.archived.title": "Nothing archived",
+  "sessions.empty.archived.desc": "Cancelled sessions will appear here.",
+  "sessions.empty.fallback.title": "No sessions in your area yet",
+  "sessions.empty.fallback.desc": "Be the first to host. Share a pitch, set a vibe, bring barakah.",
+  "sessions.empty.fallback.cta": "Host a session",
+
+  "sessions.error.discoveryTitle": "We couldn't load nearby sessions",
+  "sessions.error.discoveryDesc":
+    "The discovery service didn't respond ({error}). Try again in a moment.",
+  "sessions.error.discoveryDescFallback":
+    "The discovery service is temporarily unavailable. Try again in a moment.",
+
+  "sessions.empty.genderTitle": "No matches for {label}",
+  "sessions.empty.genderDesc":
+    "Nearby sessions are filtered by gender. Try switching to Mixed to see everything.",
+
+  "sessions.empty.filterTitle": "No sessions match your filters",
+  "sessions.empty.filterDesc":
+    "{count} {plural} narrowing the list. Reset to see everything nearby.",
+  "sessions.action.showAllGenders": "Show all genders",
+  "sessions.action.resetFilters": "Reset filters",
+  "sessions.action.tryAgain": "Try again",
+
+  "sessions.status.cancelled": "Cancelled",
+  "sessions.status.ended": "Ended",
+  "sessions.status.pastSession": "Past session",
+  "sessions.historyDays": "Past {days} days",
+  "sessions.historyBody": "Join ILWIR Pro to see your full session history.",
+  "sessions.historyCta": "Go Pro",
 };
 
 const ms: Dict = {
+  ...en,
   "settings.title": "Tetapan",
   "settings.eyebrow": "Akaun",
   "settings.signedInAs": "Log masuk sebagai",
   "settings.signOut": "Log keluar",
   "settings.tagline": "ILWIR · Tiada Ego. Hanya ILWIR.",
-
   "nav.home": "Utama",
   "nav.sessions": "Sesi",
   "nav.chats": "Sembang",
@@ -220,7 +263,6 @@ const ms: Dict = {
   "theme.nightHint": "hitam matte mewah",
   "theme.day": "Siang",
   "theme.dayHint": "kontras mutiara berlapis",
-
   "settings.section.account": "Akaun",
   "settings.section.sportsIdentity": "Identiti Sukan",
   "settings.section.barakah": "Pengalaman Barakah",
@@ -230,7 +272,6 @@ const ms: Dict = {
   "settings.section.support": "Sokongan & Undang-Undang",
   "settings.section.appearance": "Rupa",
   "settings.section.language": "Bahasa & Wilayah",
-
   "settings.row.editProfile": "Sunting profil",
   "settings.row.changePassword": "Tukar kata laluan",
   "settings.row.sessions": "Sesi log masuk",
@@ -238,7 +279,6 @@ const ms: Dict = {
   "settings.row.biometric": "Log masuk biometrik",
   "settings.row.twoFactor": "Pengesahan dua faktor",
   "settings.row.connected": "Akaun bersambung",
-
   "settings.row.skill": "Tahap kemahiran",
   "settings.row.positions": "Posisi pilihan",
   "settings.row.foot": "Kaki dominan",
@@ -247,7 +287,6 @@ const ms: Dict = {
   "settings.row.achievements": "Sejarah pencapaian",
   "settings.row.attendance": "Reputasi kehadiran",
   "settings.row.sportsmanship": "Skor kesukanan",
-
   "settings.row.barakahMode": "Mod Barakah",
   "settings.row.islamicReminders": "Peringatan Islam",
   "settings.row.quietMode": "Mod senyap",
@@ -256,7 +295,6 @@ const ms: Dict = {
   "settings.row.friday": "Suasana Jumaat",
   "settings.row.motion": "Intensiti animasi",
   "settings.row.glow": "Cahaya ambien",
-
   "settings.row.blocked": "Pengguna disekat",
   "settings.row.hiddenClubs": "Kelab tersembunyi",
   "settings.row.visibility": "Keterlihatan sesi",
@@ -266,7 +304,6 @@ const ms: Dict = {
   "settings.row.reportHistory": "Sejarah laporan",
   "settings.row.appeal": "Pusat rayuan",
   "settings.row.safety": "Pilihan keselamatan",
-
   "settings.row.notifSessions": "Sesi",
   "settings.row.notifSessionEmails": "E-mel sesi dari hos",
   "settings.hint.notifSessionEmails":
@@ -278,14 +315,12 @@ const ms: Dict = {
   "settings.row.notifSilent": "Waktu senyap solat",
   "settings.row.notifDrops": "Pelancaran kedai",
   "settings.row.notifAch": "Amaran pencapaian",
-
   "settings.row.export": "Eksport data saya",
   "settings.row.archive": "Muat turun arkib",
   "settings.row.deleteData": "Padam data tertentu",
   "settings.row.privacyControls": "Kawalan privasi",
   "settings.row.aiData": "Pilihan data AI",
   "settings.row.deleteAccount": "Padam akaun",
-
   "settings.row.help": "Pusat bantuan",
   "settings.row.contact": "Hubungi sokongan",
   "settings.row.faq": "Soalan lazim",
@@ -294,11 +329,9 @@ const ms: Dict = {
   "settings.row.terms": "Terma perkhidmatan",
   "settings.row.deletionGuide": "Panduan pemadaman akaun",
   "settings.row.reports": "Laporan",
-
   "settings.row.language": "Bahasa aplikasi",
   "settings.row.region": "Wilayah",
   "settings.row.currency": "Mata wang",
-
   "settings.eyebrow.account": "Akaun",
   "settings.eyebrow.identity": "Identiti",
   "settings.eyebrow.experience": "Pengalaman",
@@ -306,15 +339,12 @@ const ms: Dict = {
   "settings.eyebrow.alerts": "Amaran",
   "settings.eyebrow.vault": "Bilik Kebal",
   "settings.eyebrow.help": "Bantuan",
-
   "settings.soon": "Akan datang",
   "settings.back": "Kembali",
   "settings.save": "Simpan",
-
   "lang.choose": "Pilih bahasa",
   "lang.helper": "Untuk teks aplikasi. Wilayah dan mata wang berasingan.",
   "lang.suggested": "Disyorkan untuk anda",
-
   "region.helper":
     "Untuk mata wang, tarikh, dan cadangan bahasa. Tidak dikaitkan dengan GPS atau penemuan sesi.",
   "region.suggested": "Disyorkan untuk anda",
@@ -324,7 +354,6 @@ const ms: Dict = {
   "region.current": "Semasa",
   "region.auto": "auto-dikesan",
   "region.manual": "manual",
-
   "consent.title": "Bilik kebal persetujuan",
   "consent.subtitle":
     "Semak dokumen undang-undang yang telah anda terima. Terima semula apabila kemas kini diterbitkan.",
@@ -338,15 +367,20 @@ const ms: Dict = {
   "consent.saving": "Menyimpan…",
   "consent.accepted_toast": "Persetujuan dikemas kini",
   "consent.acceptFailed": "Tidak dapat disimpan — sila cuba lagi",
+  "sessions.errorTitle": "Ada masalah pada Sesi",
+  "sessions.goHome": "Balik",
+  "sessions.title": "Sesi",
+  "sessions.tagline": "Cari perlawanan anda. Tempah padang. Bawa barakah.",
+  "profile.errorTitle": "Ada masalah pada Profil",
 };
 
 const ar: Dict = {
+  ...en,
   "settings.title": "الإعدادات",
   "settings.eyebrow": "الحساب",
   "settings.signedInAs": "مسجَّل الدخول باسم",
   "settings.signOut": "تسجيل الخروج",
   "settings.tagline": "ILWIR · لا غرور. فقط ILWIR.",
-
   "nav.home": "الرئيسية",
   "nav.sessions": "الجلسات",
   "nav.chats": "الدردشات",
@@ -360,7 +394,6 @@ const ar: Dict = {
   "theme.nightHint": "أسود مطفي فاخر",
   "theme.day": "نهاري",
   "theme.dayHint": "تباين لؤلؤي متدرج",
-
   "settings.section.account": "الحساب",
   "settings.section.sportsIdentity": "الهوية الرياضية",
   "settings.section.barakah": "تجربة البركة",
@@ -370,7 +403,6 @@ const ar: Dict = {
   "settings.section.support": "الدعم والقانون",
   "settings.section.appearance": "المظهر",
   "settings.section.language": "اللغة والمنطقة",
-
   "settings.row.editProfile": "تعديل الملف الشخصي",
   "settings.row.changePassword": "تغيير كلمة المرور",
   "settings.row.sessions": "جلسات الدخول",
@@ -378,7 +410,6 @@ const ar: Dict = {
   "settings.row.biometric": "الدخول البيومتري",
   "settings.row.twoFactor": "المصادقة الثنائية",
   "settings.row.connected": "الحسابات المرتبطة",
-
   "settings.row.skill": "مستويات المهارة",
   "settings.row.positions": "المراكز المفضلة",
   "settings.row.foot": "القدم المسيطرة",
@@ -387,7 +418,6 @@ const ar: Dict = {
   "settings.row.achievements": "سجل الإنجازات",
   "settings.row.attendance": "سمعة الحضور",
   "settings.row.sportsmanship": "درجة الروح الرياضية",
-
   "settings.row.barakahMode": "وضع البركة",
   "settings.row.islamicReminders": "تذكيرات إسلامية",
   "settings.row.quietMode": "الوضع الهادئ",
@@ -396,7 +426,6 @@ const ar: Dict = {
   "settings.row.friday": "أجواء الجمعة",
   "settings.row.motion": "كثافة الحركة",
   "settings.row.glow": "التوهج المحيط",
-
   "settings.row.blocked": "المستخدمون المحظورون",
   "settings.row.hiddenClubs": "الأندية المخفية",
   "settings.row.visibility": "ظهور الجلسات",
@@ -406,7 +435,6 @@ const ar: Dict = {
   "settings.row.reportHistory": "سجل البلاغات",
   "settings.row.appeal": "مركز الطعون",
   "settings.row.safety": "تفضيلات السلامة",
-
   "settings.row.notifSessions": "الجلسات",
   "settings.row.notifSessionEmails": "رسائل الجلسات من المضيفين",
   "settings.hint.notifSessionEmails":
@@ -418,14 +446,12 @@ const ar: Dict = {
   "settings.row.notifSilent": "ساعات صمت الصلاة",
   "settings.row.notifDrops": "إصدارات المتجر",
   "settings.row.notifAch": "تنبيهات الإنجازات",
-
   "settings.row.export": "تصدير بياناتي",
   "settings.row.archive": "تنزيل الأرشيف",
   "settings.row.deleteData": "حذف بيانات محددة",
   "settings.row.privacyControls": "ضوابط الخصوصية",
   "settings.row.aiData": "تفضيلات بيانات الذكاء الاصطناعي",
   "settings.row.deleteAccount": "حذف الحساب",
-
   "settings.row.help": "مركز المساعدة",
   "settings.row.contact": "تواصل مع الدعم",
   "settings.row.faq": "الأسئلة الشائعة",
@@ -434,11 +460,9 @@ const ar: Dict = {
   "settings.row.terms": "شروط الخدمة",
   "settings.row.deletionGuide": "دليل حذف الحساب",
   "settings.row.reports": "البلاغات",
-
   "settings.row.language": "لغة التطبيق",
   "settings.row.region": "المنطقة",
   "settings.row.currency": "العملة",
-
   "settings.eyebrow.account": "الحساب",
   "settings.eyebrow.identity": "الهوية",
   "settings.eyebrow.experience": "التجربة",
@@ -446,15 +470,12 @@ const ar: Dict = {
   "settings.eyebrow.alerts": "التنبيهات",
   "settings.eyebrow.vault": "الخزينة",
   "settings.eyebrow.help": "المساعدة",
-
   "settings.soon": "قريباً",
   "settings.back": "رجوع",
   "settings.save": "حفظ",
-
   "lang.choose": "اختر اللغة",
   "lang.helper": "تُستخدم لنص التطبيق. المنطقة والعملة منفصلتان.",
   "lang.suggested": "مقترح لك",
-
   "region.helper": "للعملة والتواريخ واقتراحات اللغة. لا ترتبط بالموقع الجغرافي أو اكتشاف الجلسات.",
   "region.suggested": "مقترح لك",
   "region.applySuggested": "استخدم هذا",
@@ -463,7 +484,6 @@ const ar: Dict = {
   "region.current": "الحالي",
   "region.auto": "مكتشف تلقائياً",
   "region.manual": "يدوي",
-
   "consent.title": "خزينة الموافقات",
   "consent.subtitle": "راجع المستندات القانونية التي وافقت عليها. أعد القبول عند نشر تحديث.",
   "consent.current": "الحالي",
@@ -476,9 +496,20 @@ const ar: Dict = {
   "consent.saving": "جارٍ الحفظ…",
   "consent.accepted_toast": "تم تحديث الموافقة",
   "consent.acceptFailed": "تعذّر الحفظ — يرجى المحاولة مرة أخرى",
+  "sessions.errorTitle": "حدث خطأ ما في الجلسات",
+  "sessions.goHome": "الرئيسية",
+  "sessions.title": "الجلسات",
+  "sessions.tagline": "ابحث عن مباراتك. احجز ملعباً. اجلب البركة.",
+  "profile.errorTitle": "حدث خطأ ما في الملف الشخصي",
 };
 
 const id: Dict = {
+  ...en,
+  "settings.title": "Pengaturan",
+  "settings.eyebrow": "Akun",
+  "settings.signedInAs": "Masuk sebagai",
+  "settings.signOut": "Keluar",
+  "settings.tagline": "ILWIR · Tanpa Ego. Hanya ILWIR.",
   "nav.home": "Beranda",
   "nav.sessions": "Sesi",
   "nav.chats": "Obrolan",
@@ -492,9 +523,124 @@ const id: Dict = {
   "theme.nightHint": "hitam matte premium",
   "theme.day": "Siang",
   "theme.dayHint": "kontras mutiara berlapis",
+  "settings.section.account": "Akun",
+  "settings.section.sportsIdentity": "Identitas Olahraga",
+  "settings.section.barakah": "Pengalaman Barakah",
+  "settings.section.privacy": "Privasi & Keamanan",
+  "settings.section.notifications": "Pemberitahuan",
+  "settings.section.data": "Data & Keamanan",
+  "settings.section.support": "Dukungan & Hukum",
+  "settings.section.appearance": "Penampilan",
+  "settings.section.language": "Bahasa & Wilayah",
+  "settings.row.editProfile": "Edit profil",
+  "settings.row.changePassword": "Ubah kata sandi",
+  "settings.row.sessions": "Sesi masuk",
+  "settings.row.devices": "Manajemen perangkat",
+  "settings.row.biometric": "Masuk biometrik",
+  "settings.row.twoFactor": "Otentikasi dua faktor",
+  "settings.row.connected": "Akun terhubung",
+  "settings.row.skill": "Tingkat keterampilan",
+  "settings.row.positions": "Posisi disukai",
+  "settings.row.foot": "Kaki dominan",
+  "settings.row.personality": "Kepribadian olahraga",
+  "settings.row.badges": "Lencana klub",
+  "settings.row.achievements": "Riwayat pencapaian",
+  "settings.row.attendance": "Reputasi kehadiran",
+  "settings.row.sportsmanship": "Skor sportivitas",
+  "settings.row.barakahMode": "Mode Barakah",
+  "settings.row.islamicReminders": "Pengingat Islam",
+  "settings.row.quietMode": "Mode tenang",
+  "settings.row.prayerAware": "Pemberitahuan ramah waktu shalat",
+  "settings.row.ramadan": "Mode Ramadan",
+  "settings.row.friday": "Suasana Jumat",
+  "settings.row.motion": "Intensitas gerakan",
+  "settings.row.glow": "Cahaya ambien",
+  "settings.row.blocked": "Pengguna diblokir",
+  "settings.row.hiddenClubs": "Klub tersembunyi",
+  "settings.row.visibility": "Visibilitas sesi",
+  "settings.row.online": "Status online",
+  "settings.row.invites": "Izin undangan",
+  "settings.row.aiModeration": "Moderasi AI",
+  "settings.row.reportHistory": "Riwayat laporan",
+  "settings.row.appeal": "Pusat banding",
+  "settings.row.safety": "Preferensi keamanan",
+  "settings.row.notifSessions": "Sesi",
+  "settings.row.notifSessionEmails": "Email sesi dari penyelenggara",
+  "settings.hint.notifSessionEmails":
+    "Email operasional (persiapan 24j, kedatangan 3j, pengarahan penyelenggara). Peringatan penting selalu dikirim.",
+  "settings.row.notifClubs": "Klub",
+  "settings.row.notifMessages": "Pesan",
+  "settings.row.notifMentions": "Sebutan",
+  "settings.row.notifNearby": "Pertandingan terdekat",
+  "settings.row.notifSilent": "Waktu tenang saat shalat",
+  "settings.row.notifDrops": "Rilis toko",
+  "settings.row.notifAch": "Peringatan pencapaian",
+  "settings.row.export": "Ekspor data saya",
+  "settings.row.archive": "Unduh arsip",
+  "settings.row.deleteData": "Hapus data tertentu",
+  "settings.row.privacyControls": "Kontrol privasi",
+  "settings.row.aiData": "Preferensi data AI",
+  "settings.row.deleteAccount": "Hapus akun",
+  "settings.row.help": "Pusat bantuan",
+  "settings.row.contact": "Hubungi dukungan",
+  "settings.row.faq": "FAQ",
+  "settings.row.guidelines": "Pedoman komunitas",
+  "settings.row.privacyPolicy": "Kebijakan privasi",
+  "settings.row.terms": "Ketentuan layanan",
+  "settings.row.deletionGuide": "Panduan penghapusan akun",
+  "settings.row.reports": "Laporan",
+  "settings.row.language": "Bahasa aplikasi",
+  "settings.row.region": "Wilayah",
+  "settings.row.currency": "Mata uang",
+  "settings.eyebrow.account": "Akun",
+  "settings.eyebrow.identity": "Identitas",
+  "settings.eyebrow.experience": "Pengalaman",
+  "settings.eyebrow.safety": "Keamanan",
+  "settings.eyebrow.alerts": "Peringatan",
+  "settings.eyebrow.vault": "Brankas",
+  "settings.eyebrow.help": "Bantuan",
+  "settings.soon": "Segera hadir",
+  "settings.back": "Kembali",
+  "settings.save": "Simpan",
+  "lang.choose": "Pilih bahasa",
+  "lang.helper": "Digunakan untuk teks aplikasi. Wilayah dan mata uang tetap terpisah.",
+  "lang.suggested": "Disarankan untuk Anda",
+  "region.helper":
+    "Digunakan untuk mata uang, tanggal, dan saran bahasa. Tidak pernah ditautkan ke GPS.",
+  "region.suggested": "Disarankan untuk Anda",
+  "region.applySuggested": "Gunakan ini",
+  "region.refineFromIp": "Sempurnakan dari koneksi",
+  "region.refining": "Mendeteksi…",
+  "region.current": "Saat ini",
+  "region.auto": "dideteksi otomatis",
+  "region.manual": "manual",
+  "consent.title": "Brankas persetujuan",
+  "consent.subtitle":
+    "Tinjau dokumen hukum yang telah Anda setujui. Setujui ulang saat pembaruan diterbitkan.",
+  "consent.current": "Saat ini",
+  "consent.accepted": "Disetujui",
+  "consent.upToDate": "Terkini",
+  "consent.updateAvailable": "Pembaruan tersedia",
+  "consent.read": "Baca",
+  "consent.reaccept": "Setujui ulang",
+  "consent.reacceptAll": "Setujui semua yang diperbarui",
+  "consent.saving": "Menyimpan…",
+  "consent.accepted_toast": "Persetujuan diperbarui",
+  "consent.acceptFailed": "Tidak dapat menyimpan — coba lagi",
+  "sessions.errorTitle": "Ada masalah pada Sesi",
+  "sessions.goHome": "Beranda",
+  "sessions.title": "Sesi",
+  "sessions.tagline": "Temukan game Anda. Pesan lapangan. Bawa barakah.",
+  "profile.errorTitle": "Ada masalah pada Profil",
 };
 
 const tr: Dict = {
+  ...en,
+  "settings.title": "Ayarlar",
+  "settings.eyebrow": "Hesap",
+  "settings.signedInAs": "Oturum açıldı:",
+  "settings.signOut": "Çıkış yap",
+  "settings.tagline": "ILWIR · Ego Yok. Sadece ILWIR.",
   "nav.home": "Ana Sayfa",
   "nav.sessions": "Seanslar",
   "nav.chats": "Sohbetler",
@@ -508,9 +654,123 @@ const tr: Dict = {
   "theme.nightHint": "mat siyah lüks",
   "theme.day": "Gündüz",
   "theme.dayHint": "katmanlı inci kontrastı",
+  "settings.section.account": "Hesap",
+  "settings.section.sportsIdentity": "Spor Kimliği",
+  "settings.section.barakah": "Barakah Deneyimi",
+  "settings.section.privacy": "Gizlilik ve Güvenlik",
+  "settings.section.notifications": "Bildirimler",
+  "settings.section.data": "Veri ve Güvenlik",
+  "settings.section.support": "Destek ve Yasal",
+  "settings.section.appearance": "Görünüm",
+  "settings.section.language": "Dil ve Bölge",
+  "settings.row.editProfile": "Profili düzenle",
+  "settings.row.changePassword": "Şifre değiştir",
+  "settings.row.sessions": "Oturumlar",
+  "settings.row.devices": "Cihaz yönetimi",
+  "settings.row.biometric": "Biyometrik giriş",
+  "settings.row.twoFactor": "İki faktörlü doğrulama",
+  "settings.row.connected": "Bağlı hesaplar",
+  "settings.row.skill": "Yetenek seviyeleri",
+  "settings.row.positions": "Tercih edilen mevkiler",
+  "settings.row.foot": "Baskın ayak",
+  "settings.row.personality": "Sporcu kişiliği",
+  "settings.row.badges": "Kulüp rozetleri",
+  "settings.row.achievements": "Başarı geçmişi",
+  "settings.row.attendance": "Katılım itibarı",
+  "settings.row.sportsmanship": "Sportmenlik puanı",
+  "settings.row.barakahMode": "Barakah modu",
+  "settings.row.islamicReminders": "İslami hatırlatıcılar",
+  "settings.row.quietMode": "Sessiz mod",
+  "settings.row.prayerAware": "Namaz saatlerine duyarlı bildirimler",
+  "settings.row.ramadan": "Ramazan modu",
+  "settings.row.friday": "Cuma atmosferi",
+  "settings.row.motion": "Animasyon yoğunluğu",
+  "settings.row.glow": "Ortam ışıltısı",
+  "settings.row.blocked": "Engellenen kullanıcılar",
+  "settings.row.hiddenClubs": "Gizli kulüpler",
+  "settings.row.visibility": "Seans görünürlüğü",
+  "settings.row.online": "Çevrimiçi durumu",
+  "settings.row.invites": "Davet izinleri",
+  "settings.row.aiModeration": "Yapay zeka denetimi",
+  "settings.row.reportHistory": "Şikayet geçmişi",
+  "settings.row.appeal": "İtiraz merkezi",
+  "settings.row.safety": "Güvenlik tercihleri",
+  "settings.row.notifSessions": "Seanslar",
+  "settings.row.notifSessionEmails": "Ev sahibinden seans e-postaları",
+  "settings.hint.notifSessionEmails":
+    "Operasyonel e-postalar (24s hazırlık, 3s varış, vb.). Kritik uyarılar her zaman teslim edilir.",
+  "settings.row.notifClubs": "Kulüpler",
+  "settings.row.notifMessages": "Mesajlar",
+  "settings.row.notifMentions": "Bahsetmeler",
+  "settings.row.notifNearby": "Yakındaki maçlar",
+  "settings.row.notifSilent": "Namaz vakti sessiz saatler",
+  "settings.row.notifDrops": "Yeni koleksiyonlar",
+  "settings.row.notifAch": "Başarı uyarıları",
+  "settings.row.export": "Verilerimi dışa aktar",
+  "settings.row.archive": "Arşivi indir",
+  "settings.row.deleteData": "Belirli verileri sil",
+  "settings.row.privacyControls": "Gizlilik kontrolleri",
+  "settings.row.aiData": "Yapay zeka veri tercihleri",
+  "settings.row.deleteAccount": "Hesabı sil",
+  "settings.row.help": "Yardım merkezi",
+  "settings.row.contact": "Destek ile iletişime geç",
+  "settings.row.faq": "Sıkça Sorulan Sorular",
+  "settings.row.guidelines": "Topluluk kuralları",
+  "settings.row.privacyPolicy": "Gizlilik politikası",
+  "settings.row.terms": "Hizmet şartları",
+  "settings.row.deletionGuide": "Hesap silme rehberi",
+  "settings.row.reports": "Şikayetler",
+  "settings.row.language": "Uygulama dili",
+  "settings.row.region": "Bölge",
+  "settings.row.currency": "Para birimi",
+  "settings.eyebrow.account": "Hesap",
+  "settings.eyebrow.identity": "Kimlik",
+  "settings.eyebrow.experience": "Deneyim",
+  "settings.eyebrow.safety": "Güvenlik",
+  "settings.eyebrow.alerts": "Uyarılar",
+  "settings.eyebrow.vault": "Kasa",
+  "settings.eyebrow.help": "Yardım",
+  "settings.soon": "Yakında",
+  "settings.back": "Geri",
+  "settings.save": "Kaydet",
+  "lang.choose": "Dil seçin",
+  "lang.helper": "Uygulama metinleri için kullanılır. Bölge ve para birimi ayrı kalır.",
+  "lang.suggested": "Sizin için önerilen",
+  "region.helper": "Para birimi, tarihler ve dil önerileri için kullanılır. Asla GPS'e bağlanmaz.",
+  "region.suggested": "Sizin için önerilen",
+  "region.applySuggested": "Bunu kullan",
+  "region.refineFromIp": "Bağlantıdan iyileştir",
+  "region.refining": "Algılanıyor…",
+  "region.current": "Mevcut",
+  "region.auto": "otomatik algılandı",
+  "region.manual": "manuel",
+  "consent.title": "Onay kasası",
+  "consent.subtitle":
+    "Kabul ettiğiniz yasal belgeleri inceleyin. Güncelleme yayınlandığında yeniden kabul edin.",
+  "consent.current": "Mevcut",
+  "consent.accepted": "Kabul edildi",
+  "consent.upToDate": "Güncel",
+  "consent.updateAvailable": "Güncelleme mevcut",
+  "consent.read": "Oku",
+  "consent.reaccept": "Yeniden kabul et",
+  "consent.reacceptAll": "Güncellenen tüm belgeleri kabul et",
+  "consent.saving": "Kaydediliyor…",
+  "consent.accepted_toast": "Onay güncellendi",
+  "consent.acceptFailed": "Kaydedilemedi — lütfen tekrar deneyin",
+  "sessions.errorTitle": "Seanslarda bir sorun oluştu",
+  "sessions.goHome": "Ana Sayfa",
+  "sessions.title": "Seanslar",
+  "sessions.tagline": "Maçını bul. Saha ayır. Bereket getir.",
+  "profile.errorTitle": "Profilde bir sorun oluştu",
 };
 
 const ur: Dict = {
+  ...en,
+  "settings.title": "ترتیبات",
+  "settings.eyebrow": "اکاؤنٹ",
+  "settings.signedInAs": "لاگ ان بطور",
+  "settings.signOut": "لاگ آؤٹ",
+  "settings.tagline": "ILWIR · کوئی انا نہیں۔ صرف ILWIR۔",
   "nav.home": "ہوم",
   "nav.sessions": "سیشنز",
   "nav.chats": "چیٹس",
@@ -524,9 +784,123 @@ const ur: Dict = {
   "theme.nightHint": "میٹ بلیک لگژری",
   "theme.day": "دن",
   "theme.dayHint": "پرت دار پرل کنٹراسٹ",
+  "settings.section.account": "اکاؤنٹ",
+  "settings.section.sportsIdentity": "کھیل کی شناخت",
+  "settings.section.barakah": "برکت کا تجربہ",
+  "settings.section.privacy": "رازداری اور حفاظت",
+  "settings.section.notifications": "اطلاعات",
+  "settings.section.data": "ڈیٹا اور سیکیورٹی",
+  "settings.section.support": "مدد اور قانونی",
+  "settings.section.appearance": "ظاہری شکل",
+  "settings.section.language": "زبان اور علاقہ",
+  "settings.row.editProfile": "پروفائل میں ترمیم کریں",
+  "settings.row.changePassword": "پاس ورڈ تبدیل کریں",
+  "settings.row.sessions": "لاگ ان سیشنز",
+  "settings.row.devices": "ڈیوائس مینجمنٹ",
+  "settings.row.biometric": "بائیو میٹرک لاگ ان",
+  "settings.row.twoFactor": "دو عنصری توثیق",
+  "settings.row.connected": "منسلک اکاؤنٹس",
+  "settings.row.skill": "مہارت کی سطحیں",
+  "settings.row.positions": "پسندیدہ پوزیشنز",
+  "settings.row.foot": "غالب پیر",
+  "settings.row.personality": "کھیل کی شخصیت",
+  "settings.row.badges": "کلب بیجز",
+  "settings.row.achievements": "کامیابیوں کی تاریخ",
+  "settings.row.attendance": "حاضری کی ساکھ",
+  "settings.row.sportsmanship": "اسپورٹس مین شپ اسکور",
+  "settings.row.barakahMode": "برکت موڈ",
+  "settings.row.islamicReminders": "اسلامی یاددہانیاں",
+  "settings.row.quietMode": "خاموش موڈ",
+  "settings.row.prayerAware": "نماز سے آگاہ اطلاعات",
+  "settings.row.ramadan": "رمضان موڈ",
+  "settings.row.friday": "جمعہ کا ماحول",
+  "settings.row.motion": "حرکت کی شدت",
+  "settings.row.glow": "محیطی چمک",
+  "settings.row.blocked": "بلاک شدہ صارفین",
+  "settings.row.hiddenClubs": "پوشیدہ کلبز",
+  "settings.row.visibility": "سیشن کی مرئیت",
+  "settings.row.online": "آن لائن حیثیت",
+  "settings.row.invites": "دعوت نامے کی اجازتیں",
+  "settings.row.aiModeration": "AI اعتدال پسند",
+  "settings.row.reportHistory": "رپورٹ کی تاریخ",
+  "settings.row.appeal": "اپیل سینٹر",
+  "settings.row.safety": "حفاظتی ترجیحات",
+  "settings.row.notifSessions": "سیشنز",
+  "settings.row.notifSessionEmails": "میزبانوں کی جانب سے سیشن ای میلز",
+  "settings.hint.notifSessionEmails":
+    "آپریشنل ای میلز (24 گھنٹے تیاری، 3 گھنٹے آمد، میزبان بریفنگ)۔ اہم الرٹس ہمیشہ پہنچائے جاتے ہیں۔",
+  "settings.row.notifClubs": "کلبز",
+  "settings.row.notifMessages": "پیغامات",
+  "settings.row.notifMentions": "مینشنز",
+  "settings.row.notifNearby": "قریبی میچز",
+  "settings.row.notifSilent": "نماز کے وقت خاموشی",
+  "settings.row.notifDrops": "اسٹور ریلیز",
+  "settings.row.notifAch": "کامیابی کے الرٹس",
+  "settings.row.export": "میرا ڈیٹا ایکسپورٹ کریں",
+  "settings.row.archive": "آرکائیو ڈاؤن لوڈ کریں",
+  "settings.row.deleteData": "مخصوص ڈیٹا حذف کریں",
+  "settings.row.privacyControls": "پرائیویسی کنٹرولز",
+  "settings.row.aiData": "AI ڈیٹا کی ترجیحات",
+  "settings.row.deleteAccount": "اکاؤنٹ حذف کریں",
+  "settings.row.help": "ہیلپ سینٹر",
+  "settings.row.contact": "سپورٹ سے رابطہ کریں",
+  "settings.row.faq": "اکثر پوچھے گئے سوالات",
+  "settings.row.guidelines": "کمیونٹی گائیڈلائنز",
+  "settings.row.privacyPolicy": "پرائیویسی پالیسی",
+  "settings.row.terms": "سروس کی شرائط",
+  "settings.row.deletionGuide": "اکاؤنٹ حذف کرنے کا گائیڈ",
+  "settings.row.reports": "رپورٹس",
+  "settings.row.language": "ایپ کی زبان",
+  "settings.row.region": "علاقہ",
+  "settings.row.currency": "کرنسی",
+  "settings.eyebrow.account": "اکاؤنٹ",
+  "settings.eyebrow.identity": "شناخت",
+  "settings.eyebrow.experience": "تجربہ",
+  "settings.eyebrow.safety": "حفاظت",
+  "settings.eyebrow.alerts": "الرٹس",
+  "settings.eyebrow.vault": "والٹ",
+  "settings.eyebrow.help": "مدد",
+  "settings.soon": "جلد آرہا ہے",
+  "settings.back": "واپس",
+  "settings.save": "محفوظ کریں",
+  "lang.choose": "زبان منتخب کریں",
+  "lang.helper": "ایپ کے متن کے لیے استعمال ہوتا ہے۔ علاقہ اور کرنسی الگ رہتے ہیں۔",
+  "lang.suggested": "آپ کے لیے تجویز کردہ",
+  "region.helper": "کرنسی، تاریخوں، اور زبان کی تجاویز کے لیے استعمال ہوتا ہے۔ GPS سے منسلک نہیں۔",
+  "region.suggested": "آپ کے لیے تجویز کردہ",
+  "region.applySuggested": "اسے استعمال کریں",
+  "region.refineFromIp": "کنکشن سے بہتر بنائیں",
+  "region.refining": "پتہ لگایا جا رہا ہے…",
+  "region.current": "موجودہ",
+  "region.auto": "خودکار پتہ چلا",
+  "region.manual": "دستی",
+  "consent.title": "رضامندی والٹ",
+  "consent.subtitle":
+    "ان قانونی دستاویزات کا جائزہ لیں جن سے آپ نے اتفاق کیا ہے۔ اپ ڈیٹ شائع ہونے پر دوبارہ قبول کریں۔",
+  "consent.current": "موجودہ",
+  "consent.accepted": "قبول کر لیا گیا",
+  "consent.upToDate": "اپ ٹو ڈیٹ",
+  "consent.updateAvailable": "اپ ڈیٹ دستیاب ہے",
+  "consent.read": "پڑھیں",
+  "consent.reaccept": "دوبارہ قبول کریں",
+  "consent.reacceptAll": "تمام اپ ڈیٹ شدہ دستاویزات کو دوبارہ قبول کریں",
+  "consent.saving": "محفوظ ہو رہا ہے…",
+  "consent.accepted_toast": "رضامندی اپ ڈیٹ ہو گئی",
+  "consent.acceptFailed": "محفوظ نہیں ہو سکا — براہ کرم دوبارہ کوشش کریں",
+  "sessions.errorTitle": "سیشنز میں کوئی مسئلہ پیش آیا",
+  "sessions.goHome": "ہوم",
+  "sessions.title": "سیشنز",
+  "sessions.tagline": "اپنا میچ تلاش کریں۔ پچ بک کریں۔ برکت لائیں۔",
+  "profile.errorTitle": "پروفائل میں کوئی مسئلہ پیش آیا",
 };
 
 const fr: Dict = {
+  ...en,
+  "settings.title": "Paramètres",
+  "settings.eyebrow": "Compte",
+  "settings.signedInAs": "Connecté en tant que",
+  "settings.signOut": "Se déconnecter",
+  "settings.tagline": "ILWIR · Pas d'ego. Juste ILWIR.",
   "nav.home": "Accueil",
   "nav.sessions": "Sessions",
   "nav.chats": "Messages",
@@ -541,6 +915,115 @@ const fr: Dict = {
   "theme.nightHint": "luxe noir mat",
   "theme.day": "Jour",
   "theme.dayHint": "contraste perle structuré",
+  "settings.section.account": "Compte",
+  "settings.section.sportsIdentity": "Identité sportive",
+  "settings.section.barakah": "Expérience Barakah",
+  "settings.section.privacy": "Confidentialité & Sécurité",
+  "settings.section.notifications": "Notifications",
+  "settings.section.data": "Données & Sécurité",
+  "settings.section.support": "Support & Légal",
+  "settings.section.appearance": "Apparence",
+  "settings.section.language": "Langue & Région",
+  "settings.row.editProfile": "Modifier le profil",
+  "settings.row.changePassword": "Changer le mot de passe",
+  "settings.row.sessions": "Sessions de connexion",
+  "settings.row.devices": "Gestion des appareils",
+  "settings.row.biometric": "Connexion biométrique",
+  "settings.row.twoFactor": "Authentification à deux facteurs",
+  "settings.row.connected": "Comptes connectés",
+  "settings.row.skill": "Niveaux de compétence",
+  "settings.row.positions": "Positions préférées",
+  "settings.row.foot": "Pied dominant",
+  "settings.row.personality": "Personnalité sportive",
+  "settings.row.badges": "Badges de club",
+  "settings.row.achievements": "Historique des réalisations",
+  "settings.row.attendance": "Réputation de présence",
+  "settings.row.sportsmanship": "Score de fair-play",
+  "settings.row.barakahMode": "Mode Barakah",
+  "settings.row.islamicReminders": "Rappels islamiques",
+  "settings.row.quietMode": "Mode silencieux",
+  "settings.row.prayerAware": "Notifications sensibles aux prières",
+  "settings.row.ramadan": "Mode Ramadan",
+  "settings.row.friday": "Ambiance du vendredi",
+  "settings.row.motion": "Intensité des animations",
+  "settings.row.glow": "Lueur ambiante",
+  "settings.row.blocked": "Utilisateurs bloqués",
+  "settings.row.hiddenClubs": "Clubs masqués",
+  "settings.row.visibility": "Visibilité des sessions",
+  "settings.row.online": "Statut en ligne",
+  "settings.row.invites": "Autorisations d'invitation",
+  "settings.row.aiModeration": "Modération IA",
+  "settings.row.reportHistory": "Historique des signalements",
+  "settings.row.appeal": "Centre d'appels",
+  "settings.row.safety": "Préférences de sécurité",
+  "settings.row.notifSessions": "Sessions",
+  "settings.row.notifSessionEmails": "E-mails des sessions par les hôtes",
+  "settings.hint.notifSessionEmails":
+    "E-mails opérationnels (préparation 24h, arrivée 3h). Les alertes critiques sont toujours livrées.",
+  "settings.row.notifClubs": "Clubs",
+  "settings.row.notifMessages": "Messages",
+  "settings.row.notifMentions": "Mentions",
+  "settings.row.notifNearby": "Matchs à proximité",
+  "settings.row.notifSilent": "Heures silencieuses de prière",
+  "settings.row.notifDrops": "Lancements boutique",
+  "settings.row.notifAch": "Alertes de réalisations",
+  "settings.row.export": "Exporter mes données",
+  "settings.row.archive": "Télécharger l'archive",
+  "settings.row.deleteData": "Supprimer des données spécifiques",
+  "settings.row.privacyControls": "Contrôles de confidentialité",
+  "settings.row.aiData": "Préférences des données IA",
+  "settings.row.deleteAccount": "Supprimer le compte",
+  "settings.row.help": "Centre d'aide",
+  "settings.row.contact": "Contacter le support",
+  "settings.row.faq": "FAQ",
+  "settings.row.guidelines": "Directives communautaires",
+  "settings.row.privacyPolicy": "Politique de confidentialité",
+  "settings.row.terms": "Conditions de service",
+  "settings.row.deletionGuide": "Guide de suppression de compte",
+  "settings.row.reports": "Signalements",
+  "settings.row.language": "Langue de l'application",
+  "settings.row.region": "Région",
+  "settings.row.currency": "Devise",
+  "settings.eyebrow.account": "Compte",
+  "settings.eyebrow.identity": "Identité",
+  "settings.eyebrow.experience": "Expérience",
+  "settings.eyebrow.safety": "Sécurité",
+  "settings.eyebrow.alerts": "Alertes",
+  "settings.eyebrow.vault": "Coffre",
+  "settings.eyebrow.help": "Aide",
+  "settings.soon": "Bientôt",
+  "settings.back": "Retour",
+  "settings.save": "Enregistrer",
+  "lang.choose": "Choisir la langue",
+  "lang.helper": "Utilisé pour le texte de l'application. Région et devise restent séparées.",
+  "lang.suggested": "Suggéré pour vous",
+  "region.helper":
+    "Utilisé pour la devise, les dates et les suggestions de langue. Jamais lié au GPS.",
+  "region.suggested": "Suggéré pour vous",
+  "region.applySuggested": "Utiliser ceci",
+  "region.refineFromIp": "Affiner depuis la connexion",
+  "region.refining": "Détection…",
+  "region.current": "Actuel",
+  "region.auto": "détecté automatiquement",
+  "region.manual": "manuel",
+  "consent.title": "Coffre des consentements",
+  "consent.subtitle":
+    "Examinez les documents juridiques. Acceptez de nouveau lors d'une mise à jour.",
+  "consent.current": "Actuel",
+  "consent.accepted": "Accepté",
+  "consent.upToDate": "À jour",
+  "consent.updateAvailable": "Mise à jour disponible",
+  "consent.read": "Lire",
+  "consent.reaccept": "Réaccepter",
+  "consent.reacceptAll": "Réaccepter tous les documents mis à jour",
+  "consent.saving": "Enregistrement…",
+  "consent.accepted_toast": "Consentement mis à jour",
+  "consent.acceptFailed": "Impossible d'enregistrer — veuillez réessayer",
+  "sessions.errorTitle": "Un problème est survenu sur Sessions",
+  "sessions.goHome": "Accueil",
+  "sessions.title": "Sessions",
+  "sessions.tagline": "Trouvez votre match. Réservez un terrain. Apportez la barakah.",
+  "profile.errorTitle": "Un problème est survenu sur Profil",
 };
 
 const BASE_DICTIONARIES: Record<Locale, Dict> = { en, ms, ar, id, tr, ur, fr };
@@ -551,10 +1034,6 @@ const DICTS = LOCALES.reduce<Record<Locale, Dict>>(
   },
   {} as Record<Locale, Dict>,
 );
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Store
-// ──────────────────────────────────────────────────────────────────────────────
 
 interface State {
   locale: Locale;
@@ -605,10 +1084,6 @@ export function applyLocaleDocumentAttributes(locale: Locale) {
   document.documentElement.setAttribute("dir", attributes.dir);
 }
 
-/**
- * Pure: infer a preferred locale from device hints. Decoupled from GPS.
- * Falls back to "en".
- */
 export function inferLocale(opts?: { navigatorLanguage?: string }): Locale {
   const raw =
     opts?.navigatorLanguage ?? (typeof navigator !== "undefined" ? navigator.language : undefined);
@@ -656,10 +1131,6 @@ export function translate(
   );
 }
 
-/**
- * React hook + provider effect: applies <html lang> + <html dir>.
- * Use anywhere; mount once at the root.
- */
 export function useI18n() {
   const locale = useLocaleStore((s) => s.locale);
   const setLocale = useLocaleStore((s) => s.setLocale);
@@ -673,10 +1144,6 @@ export function useI18n() {
   return { locale, setLocale, t, dir };
 }
 
-/**
- * Side-effect provider: mount once near the root so <html lang/dir> tracks
- * the chosen locale. SSR-safe (no-op on server).
- */
 export function I18nDirEffect() {
   const { locale, dir } = useI18n();
   React.useEffect(() => {

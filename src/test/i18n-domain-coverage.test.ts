@@ -20,12 +20,9 @@ describe("domain localization coverage", () => {
     expect(translate("ar", "leagues.openAria", { name: "دوري جدة" })).toContain("دوري جدة");
   });
 
-  it("reports the legacy dictionary gap instead of hiding it", () => {
-    expect(translationCoverage("ms").missing).toEqual([]);
-    expect(translationCoverage("ar").missing).toEqual([]);
-    for (const locale of ["id", "tr", "ur", "fr"] as const) {
-      expect(translationCoverage(locale).missing.length).toBeGreaterThan(0);
-      expect(translationCoverage(locale).identicalToEnglish.length).toBeGreaterThan(0);
+  it("keeps every locale dictionary complete", () => {
+    for (const locale of LOCALES) {
+      expect(translationCoverage(locale).missing, locale).toEqual([]);
     }
   });
 });

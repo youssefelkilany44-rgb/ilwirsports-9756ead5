@@ -152,17 +152,17 @@ function SessionsErrorFallback({ error, reset }: { error: Error; reset: () => vo
 }
 
 const PRIMARY_TABS = [
-  { value: "mine" as const, label: "My Sessions" },
-  { value: "nearby" as const, label: "Nearby Sessions" },
+  { value: "mine" as const, label: "sessions.tab.mine" },
+  { value: "nearby" as const, label: "sessions.tab.nearby" },
 ];
 const MINE_SUBS = [
-  { value: "active" as const, label: "Active" },
-  { value: "hosting" as const, label: "Hosting" },
-  { value: "history" as const, label: "History" },
+  { value: "active" as const, label: "sessions.sub.active" },
+  { value: "hosting" as const, label: "sessions.sub.hosting" },
+  { value: "history" as const, label: "sessions.sub.history" },
 ];
 const NEARBY_SUBS = [
-  { value: "nearby" as const, label: "Nearby" },
-  { value: "trending" as const, label: "Trending" },
+  { value: "nearby" as const, label: "sessions.sub.nearby" },
+  { value: "trending" as const, label: "sessions.sub.trending" },
 ];
 type PrimaryTab = "mine" | "nearby";
 type MineSub = "active" | "hosting" | "history";
@@ -717,9 +717,9 @@ function SessionsPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search sessions…"
+              placeholder={t("sessions.search")}
               className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
-              aria-label="Search sessions"
+              aria-label={t("sessions.search")}
             />
             {query && (
               <button
@@ -755,7 +755,11 @@ function SessionsPage() {
             className="mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [scroll-snap-type:x_mandatory]"
             aria-label="Filter by sport"
           >
-            <SportChip active={!sportId} onClick={() => setSportId(null)} label="All" />
+            <SportChip
+              active={!sportId}
+              onClick={() => setSportId(null)}
+              label={t("sessions.sportAll")}
+            />
             {sports?.map((s: any) => (
               <SportChip
                 key={s.id}
@@ -773,7 +777,7 @@ function SessionsPage() {
             groupId="sessions-primary"
             value={primaryTab}
             onChange={setPrimaryTab}
-            items={PRIMARY_TABS.map((t) => ({ value: t.value, label: t.label }))}
+            items={PRIMARY_TABS.map((tab) => ({ value: tab.value, label: t(tab.label) }))}
           />
         </div>
 
@@ -803,7 +807,7 @@ function SessionsPage() {
                     />
                   )}
                   <span className="relative">
-                    {o.label}
+                    {t(o.label)}
                     {typeof count === "number" && count > 0 && (
                       <span className={cn("ml-1.5", active ? "text-onyx/70" : "text-mist/60")}>
                         {count}
@@ -1009,6 +1013,7 @@ function SessionRow({
   chatEligible?: boolean;
   unread?: number;
 }) {
+  const { t } = useI18n();
   // "Dead cart" treatment for past / cancelled sessions in History.
   // Drains color (grayscale), softens contrast, and labels the state.
   // `Date.now()` differs between SSR render and client hydration, which
@@ -1038,12 +1043,12 @@ function SessionRow({
         isPast &&
           "[&_[data-testid=premium-session-card]]:grayscale [&_[data-testid=premium-session-card]]:saturate-0 [&_[data-testid=premium-session-card]]:contrast-90",
       )}
-      aria-label={isPast ? "Past session" : undefined}
+      aria-label={isPast ? t("sessions.status.pastSession") : undefined}
     >
       <PremiumSessionCard s={s} highlighted={highlighted} innerRef={innerRef} isPast={isPast} />
       {isPast && (
         <span className="pointer-events-none absolute right-3 top-3 z-30 rounded-full bg-zinc-700/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-zinc-300 ring-1 ring-zinc-500/40">
-          {isCancelled ? "Cancelled" : "Ended"}
+          {isCancelled ? t("sessions.status.cancelled") : t("sessions.status.ended")}
         </span>
       )}
       {!isPast && s?.is_host && (
@@ -1105,6 +1110,7 @@ function SessionsList({
   onRetry?: () => void;
   emptyTab?: string;
 }) {
+  const { t } = useI18n();
   const parentRef = useRef<HTMLDivElement | null>(null);
   const lapsed = useIsAuthLapsed();
   const meId = useUserId();
@@ -1179,11 +1185,11 @@ function SessionsList({
         >
           <EmptyState
             icon={CalendarOff}
-            title="We couldn't load nearby sessions"
+            title={t("sessions.error.discoveryTitle")}
             description={
               serverError
-                ? `The discovery service didn't respond (${serverError}). Try again in a moment.`
-                : "The discovery service is temporarily unavailable. Try again in a moment."
+                ? t("sessions.error.discoveryDesc", { error: serverError })
+                : t("sessions.error.discoveryDescFallback")
             }
             action={
               <button
@@ -1194,7 +1200,7 @@ function SessionsList({
                 }}
                 className="inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
               >
-                Try again
+                {t("sessions.action.tryAgain")}
               </button>
             }
           />
@@ -1214,15 +1220,15 @@ function SessionsList({
         >
           <EmptyState
             icon={FilterIcon}
-            title={`No matches for ${label}`}
-            description="Nearby sessions are filtered by gender. Try switching to Mixed to see everything."
+            title={t("sessions.empty.genderTitle", { label })}
+            description={t("sessions.empty.genderDesc")}
             action={
               <button
                 type="button"
                 onClick={onClearGender}
                 className="inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
               >
-                Show all genders
+                {t("sessions.action.showAllGenders")}
               </button>
             }
           />
@@ -1237,15 +1243,18 @@ function SessionsList({
         >
           <EmptyState
             icon={FilterIcon}
-            title="No sessions match your filters"
-            description={`${activeAdvanced} ${activeAdvanced === 1 ? "filter is" : "filters are"} narrowing the list. Reset to see everything nearby.`}
+            title={t("sessions.empty.filterTitle")}
+            description={t("sessions.empty.filterDesc", {
+              count: activeAdvanced,
+              plural: activeAdvanced === 1 ? "filter is" : "filters are",
+            })}
             action={
               <button
                 type="button"
                 onClick={onResetFilters}
                 className="inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
               >
-                Reset filters
+                {t("sessions.action.resetFilters")}
               </button>
             }
           />
@@ -1254,42 +1263,48 @@ function SessionsList({
     }
     const tabCopy: Record<string, { title: string; description: string; cta?: string }> = {
       active: {
-        title: "No sessions happening right now",
-        description: "Sessions you're playing in will appear here as they go live.",
+        title: "sessions.empty.active.title",
+        description: "sessions.empty.active.desc",
       },
-      upcoming: { title: "No upcoming sessions", description: "Join or host one to see it here." },
+      upcoming: {
+        title: "sessions.empty.upcoming.title",
+        description: "sessions.empty.upcoming.desc",
+      },
       hosting: {
-        title: "Bring athletes together.",
-        description: "You haven’t hosted a session yet.",
-        cta: "Host Session",
+        title: "sessions.empty.hosting.title",
+        description: "sessions.empty.hosting.desc",
+        cta: "sessions.empty.hosting.cta",
       },
       history: {
-        title: "Your history is empty",
-        description: "Completed and past sessions will live here.",
+        title: "sessions.empty.history.title",
+        description: "sessions.empty.history.desc",
       },
       invited: {
-        title: "No invites waiting",
-        description: "Direct invites from hosts will land here.",
+        title: "sessions.empty.invited.title",
+        description: "sessions.empty.invited.desc",
       },
       pending: {
-        title: "No pending requests",
-        description: "Requests to join private sessions will appear here while awaiting approval.",
+        title: "sessions.empty.pending.title",
+        description: "sessions.empty.pending.desc",
       },
       completed: {
-        title: "No completed sessions yet",
-        description: "Finished sessions will be archived here.",
+        title: "sessions.empty.completed.title",
+        description: "sessions.empty.completed.desc",
       },
-      archived: { title: "Nothing archived", description: "Cancelled sessions will appear here." },
+      archived: {
+        title: "sessions.empty.archived.title",
+        description: "sessions.empty.archived.desc",
+      },
     };
     const copy =
       emptyTab && tabCopy[emptyTab]
         ? tabCopy[emptyTab]
         : {
-            title: "No sessions in your area yet",
-            description: "Be the first to host. Share a pitch, set a vibe, bring barakah.",
-            cta: undefined as string | undefined,
+            title: "sessions.empty.fallback.title",
+            description: "sessions.empty.fallback.desc",
+            cta: "sessions.empty.fallback.cta",
           };
-    const ctaLabel = copy.cta ?? "Host a session";
+    const ctaLabel = copy.cta ?? "sessions.empty.fallback.cta";
     const isHostingEmpty = emptyTab === "hosting";
     return (
       <section
@@ -1298,16 +1313,16 @@ function SessionsList({
       >
         <EmptyState
           icon={CalendarOff}
-          title={copy.title}
-          description={copy.description}
+          title={t(copy.title)}
+          description={t(copy.description)}
           action={
             <Link
               to="/sessions/new"
               data-testid={isHostingEmpty ? "host-session-cta" : undefined}
-              aria-label={isHostingEmpty ? "Host your first session" : ctaLabel}
+              aria-label={t(ctaLabel)}
               className="inline-flex items-center gap-1.5 rounded-full bg-gradient-emerald px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-[0_0_24px_-6px_var(--emerald-glow)] transition active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
             >
-              <SparklesIcon className="h-3.5 w-3.5" /> {ctaLabel}
+              <SparklesIcon className="h-3.5 w-3.5" /> {t(ctaLabel)}
             </Link>
           }
         />
@@ -1362,7 +1377,9 @@ function SessionsList({
             {t("sessions.loadingMore")}
           </span>
         ) : !hasNextPage && list.length > 0 ? (
-          <span className="text-[10px] uppercase tracking-[0.3em] text-mist">{t("sessions.end")}</span>
+          <span className="text-[10px] uppercase tracking-[0.3em] text-mist">
+            {t("sessions.end")}
+          </span>
         ) : null}
       </div>
     </section>

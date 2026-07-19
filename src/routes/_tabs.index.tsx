@@ -923,8 +923,12 @@ function HomePage() {
               <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-gold/20 to-gold/5 ring-1 ring-gold/30">
                 <ShoppingBag className="h-6 w-6 text-gold" />
               </div>
-              <p className="font-display text-[14px] font-semibold text-pearl">{t("home.noDrops")}</p>
-              <p className="mx-auto mt-1 max-w-xs text-[12px] leading-relaxed text-mist">{t("home.noDropsBody")}</p>
+              <p className="font-display text-[14px] font-semibold text-pearl">
+                {t("home.noDrops")}
+              </p>
+              <p className="mx-auto mt-1 max-w-xs text-[12px] leading-relaxed text-mist">
+                {t("home.noDropsBody")}
+              </p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"

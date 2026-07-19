@@ -40,6 +40,7 @@ import {
 
 import { openWhatsAppShare } from "@/lib/external-open";
 import { useOnceAction } from "@/hooks/use-once-action";
+import { useI18n } from "@/lib/i18n";
 
 export type CheckoutSource = "live" | "preview";
 export type CheckoutMode = "real" | "sandbox";
@@ -96,6 +97,7 @@ function normalizePreview(raw: any): NormalizedCart {
 }
 
 export function Checkout({ source, mode }: { source: CheckoutSource; mode: CheckoutMode }) {
+  const { t } = useI18n();
   const nav = useNavigate();
   const qc = useQueryClient();
 
@@ -187,17 +189,17 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   };
 
   if (cartQuery.isLoading) {
-    return <div className="p-8 text-center text-mist">Loading…</div>;
+    return <div className="p-8 text-center text-mist">{t("checkout.loading")}</div>;
   }
   if (!cart || cart.items.length === 0) {
     return (
       <div className="p-8 text-center">
-        <p className="text-mist">Your cart is empty.</p>
+        <p className="text-mist">{t("checkout.empty")}</p>
         <Link
           to={source === "preview" ? "/admin/store/preview" : "/store"}
           className="mt-3 inline-block text-emerald-400"
         >
-          Browse store
+          {t("home.browseStore")}
         </Link>
       </div>
     );
@@ -211,14 +213,14 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
       <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">
         ILWIR Atelier
       </p>
-      <h1 className="font-display text-3xl font-bold text-pearl">Checkout</h1>
+      <h1 className="font-display text-3xl font-bold text-pearl">{t("checkout.title")}</h1>
 
       <div className="mt-4 flex items-center gap-3">
-        <StepDot active={step === "ship"} done={step === "pay"} n={1} label="Ship" />
+        <StepDot active={step === "ship"} done={step === "pay"} n={1} label={t("checkout.ship")} />
         <div
           className={`h-px flex-1 ${step === "pay" ? "bg-gradient-to-r from-gold to-emerald-500" : "bg-border"}`}
         />
-        <StepDot active={step === "pay"} done={false} n={2} label="Pay" />
+        <StepDot active={step === "pay"} done={false} n={2} label={t("checkout.pay")} />
       </div>
 
       <div className="mt-4 grid grid-cols-3 gap-2 text-[10px] text-mist">
@@ -237,18 +239,18 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
         <form onSubmit={submitShipping} className="mt-6 space-y-4">
           <Field
             id="shipping_name"
-            label="Full name"
+            label={t("checkout.fullName")}
             value={form.shipping_name}
             onChange={(v) => setForm({ ...form, shipping_name: v })}
           />
           <Field
             id="shipping_phone"
-            label="Phone"
+            label={t("checkout.phone")}
             value={form.shipping_phone}
             onChange={(v) => setForm({ ...form, shipping_phone: v })}
           />
           <div>
-            <Label htmlFor="addr">Address</Label>
+            <Label htmlFor="addr">{t("checkout.address")}</Label>
             <Textarea
               id="addr"
               value={form.shipping_address}
@@ -258,25 +260,25 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
           <div className="grid grid-cols-2 gap-3">
             <Field
               id="city"
-              label="City"
+              label={t("checkout.city")}
               value={form.shipping_city}
               onChange={(v) => setForm({ ...form, shipping_city: v })}
             />
             <Field
               id="post"
-              label="Postcode"
+              label={t("checkout.postcode")}
               value={form.shipping_postcode}
               onChange={(v) => setForm({ ...form, shipping_postcode: v })}
             />
           </div>
           <Field
             id="country"
-            label="Country"
+            label={t("checkout.country")}
             value={form.shipping_country}
             onChange={(v) => setForm({ ...form, shipping_country: v })}
           />
           <div>
-            <Label htmlFor="notes">Notes (optional)</Label>
+            <Label htmlFor="notes">{t("checkout.notes")}</Label>
             <Textarea
               id="notes"
               value={form.notes}
@@ -286,7 +288,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
 
           <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
             <div>
-              <Label htmlFor="reward">Reward code</Label>
+              <Label htmlFor="reward">{t("checkout.reward")}</Label>
               <div className="mt-1 flex gap-2">
                 <Input
                   id="reward"
@@ -309,7 +311,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
                       setRewardError(null);
                     }}
                   >
-                    Remove
+                    {t("checkout.remove")}
                   </Button>
                 ) : (
                   <Button
@@ -318,7 +320,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
                     disabled={!rewardInput.trim() || applyRewardMut.isPending}
                     onClick={() => applyRewardMut.mutate(rewardInput.trim())}
                   >
-                    {applyRewardMut.isPending ? "…" : "Apply"}
+                    {applyRewardMut.isPending ? "…" : t("checkout.apply")}
                   </Button>
                 )}
               </div>
@@ -344,7 +346,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
           >
             {source === "live" && liveOrderMut.isPending
               ? "Creating order…"
-              : "Continue to payment"}
+              : t("checkout.continue")}
           </Button>
         </form>
       )}
