@@ -39,6 +39,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
+import { useUserId } from "@/hooks/use-user-id";
 
 function ProfileBellLink() {
   const { count, hasUnread } = useUnreadNotifications();
@@ -581,14 +582,25 @@ function ProfilePage() {
               icon={Target}
             />
             <div>
-              <Ring label={t("profile.stats.streak")} value={streakCurrent} suffix="d" tone="gold" icon={Flame} />
+              <Ring
+                label={t("profile.stats.streak")}
+                value={streakCurrent}
+                suffix="d"
+                tone="gold"
+                icon={Flame}
+              />
               {streakLongest > 0 && (
                 <p className="mt-1 text-center text-[10px] uppercase tracking-[0.18em] text-mist">
                   {t("profile.stats.longestStreak", { days: streakLongest })}
                 </p>
               )}
             </div>
-            <Ring label={t("profile.stats.wins")} value={stats?.wins ?? 0} tone="emerald" icon={Trophy} />
+            <Ring
+              label={t("profile.stats.wins")}
+              value={stats?.wins ?? 0}
+              tone="emerald"
+              icon={Trophy}
+            />
           </div>
         </motion.div>
       </section>
@@ -724,7 +736,9 @@ function ProfilePage() {
       {/* ============ Clubs ============ */}
       {(data?.clubs?.length ?? 0) > 0 && (
         <>
-          <h2 className="mt-4 px-5 font-display text-lg font-bold text-pearl">{t("profile.clubs.title")}</h2>
+          <h2 className="mt-4 px-5 font-display text-lg font-bold text-pearl">
+            {t("profile.clubs.title")}
+          </h2>
           <div className="mt-2 flex gap-3 overflow-x-auto px-5 pb-2">
             {(data?.clubs ?? []).map((c: any) => (
               <Link
@@ -796,7 +810,10 @@ function ProfilePage() {
           {
             icon: Award,
             label: t("profile.links.membership"),
-            value: id && id.level >= 6 ? t("profile.links.membershipActive") : t("profile.links.membershipLocked"),
+            value:
+              id && id.level >= 6
+                ? t("profile.links.membershipActive")
+                : t("profile.links.membershipLocked"),
             to: null,
           },
         ].map((row) => {

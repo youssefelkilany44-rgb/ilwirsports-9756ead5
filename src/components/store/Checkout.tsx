@@ -326,8 +326,11 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
               </div>
               {appliedReward && (
                 <p className="mt-2 text-[11px] text-emerald-400">
-                  {appliedReward.code} active · {appliedReward.percent}% off subtotal
-                  {mode === "sandbox" && " · simulated, not consumed"}
+                  {t("checkout.rewardActive", {
+                    code: appliedReward.code,
+                    percent: appliedReward.percent,
+                  })}
+                  {mode === "sandbox" && ` · ${t("checkout.simulatedNotConsumed")}`}
                 </p>
               )}
               {rewardError && <p className="mt-2 text-[11px] text-rose-400">{rewardError}</p>}
@@ -399,18 +402,25 @@ function Summary({
   discount: number;
   total: number;
 }) {
+  const { t } = useI18n();
   return (
     <div className="space-y-1">
-      <Row label="Subtotal" value={fmt(cart.subtotal, cart.currency)} />
+      <Row label={t("cart.subtotal")} value={fmt(cart.subtotal, cart.currency)} />
       {appliedReward && (
         <Row
-          label={`Reward ${appliedReward.code} (-${appliedReward.percent}%)`}
+          label={t("checkout.rewardLine", {
+            code: appliedReward.code,
+            percent: appliedReward.percent,
+          })}
           value={`- ${fmt(discount, cart.currency)}`}
         />
       )}
-      <Row label="Shipping" value={cart.shipping ? fmt(cart.shipping, cart.currency) : "Free"} />
+      <Row
+        label={t("cart.shipping")}
+        value={cart.shipping ? fmt(cart.shipping, cart.currency) : t("cart.free")}
+      />
       <div className="my-2 h-px bg-border" />
-      <Row label="Total" value={fmt(total, cart.currency)} bold />
+      <Row label={t("cart.total")} value={fmt(total, cart.currency)} bold />
     </div>
   );
 }
@@ -477,6 +487,7 @@ function RealPaymentStep({
   onDuitNowComplete: (orderId: string) => void;
   onHitpayComplete: (orderId: string) => void;
 }) {
+  const { t } = useI18n();
   const startHitpay = useServerFn(startHitpayCheckout);
   const submitProof = useServerFn(submitDuitNowProof);
   const getQr = useServerFn(getDuitnowQrPublicUrl);
@@ -511,7 +522,7 @@ function RealPaymentStep({
       }
       window.location.href = res.url;
     },
-    onError: (e: any) => toast.error(e.message ?? "Could not start payment"),
+    onError: (e: any) => toast.error(e.message ?? t("checkout.error.startPayment")),
   });
 
   const onReceiptFile = async (file: File) => {
@@ -525,11 +536,11 @@ function RealPaymentStep({
       file.type === "image/heif" ||
       /\.(png|jpe?g|heic|heif)$/.test(lower);
     if (!looksImage) {
-      toast.error("Screenshots only — PNG, JPG, or HEIC");
+      toast.error(t("checkout.error.screenshotsOnly"));
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      toast.error("Receipt must be under 10 MB");
+      toast.error(t("checkout.error.receiptSize"));
       return;
     }
     setUploading(true);
@@ -543,11 +554,11 @@ function RealPaymentStep({
         headers: { "Content-Type": file.type || "application/octet-stream" },
         body: file,
       });
-      if (!res.ok) throw new Error("Upload failed");
+      if (!res.ok) throw new Error(t("checkout.error.uploadFailed"));
       setReceiptPath(path);
-      toast.success("Receipt uploaded");
+      toast.success(t("checkout.receiptUploaded"));
     } catch (e: any) {
-      toast.error(e.message ?? "Upload failed");
+      toast.error(e.message ?? t("checkout.error.uploadFailed"));
     } finally {
       setUploading(false);
     }
@@ -563,7 +574,7 @@ function RealPaymentStep({
       }
       onDuitNowComplete(order.id);
     },
-    onError: (e: any) => toast.error(e.message ?? "Could not submit"),
+    onError: (e: any) => toast.error(e.message ?? t("checkout.error.submitProof")),
   });
 
   const onStartHitpay = useOnceAction(() => startHitpayMut.mutate(), 900);
@@ -574,7 +585,7 @@ function RealPaymentStep({
   return (
     <div className="mt-6 space-y-5">
       <div className="rounded-2xl border border-border bg-card p-4">
-        <p className="text-xs uppercase tracking-[0.2em] text-mist">Order</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-mist">{t("checkout.order")}</p>
         <p className="font-mono text-sm text-pearl">{order.id.slice(0, 8)}</p>
         <p className="mt-1 text-2xl font-bold text-pearl">
           {fmt(order.total_cents, order.currency)}
@@ -584,30 +595,27 @@ function RealPaymentStep({
       <div className="grid grid-cols-2 gap-3">
         <PayOpt
           active={method === "hitpay"}
-          title="Card / FPX / e-wallet"
-          sub="Powered by HitPay"
+          title={t("checkout.cardFpxWallet")}
+          sub={t("checkout.poweredByHitPay")}
           onClick={() => setMethod("hitpay")}
         />
         <PayOpt
           active={method === "duitnow"}
           title="DuitNow QR"
-          sub="Manual transfer"
+          sub={t("checkout.manualTransfer")}
           onClick={() => setMethod("duitnow")}
         />
       </div>
 
       {method === "hitpay" && !embed && (
         <Button className="w-full" onClick={onStartHitpay} disabled={startHitpayMut.isPending}>
-          {startHitpayMut.isPending ? "Opening secure checkout…" : "Pay securely"}
+          {startHitpayMut.isPending ? t("checkout.openingSecure") : t("checkout.paySecurely")}
         </Button>
       )}
 
       {method === "hitpay" && embed && (
         <div className="space-y-3">
-          <p className="text-[11px] text-mist">
-            Complete payment below — you stay inside ILWIR the whole time. We'll confirm your order
-            the moment payment succeeds.
-          </p>
+          <p className="text-[11px] text-mist">{t("checkout.embeddedPaymentHelp")}</p>
           <HitPayEmbed
             url={embed.url}
             paymentRequestId={embed.id}
@@ -618,7 +626,7 @@ function RealPaymentStep({
               // the webhook writes `paid`. This handler only advances the
               // UI; a buyer who closes their browser now still gets the
               // paid order via the webhook.
-              toast.success("Payment received — confirming with bank…");
+              toast.success(t("checkout.paymentReceived"));
               onHitpayComplete(embed.orderId);
             }}
             onClose={() => {
@@ -629,8 +637,8 @@ function RealPaymentStep({
               setEmbed(null);
             }}
             onError={(e: any) => {
-              toast.error("Payment failed", {
-                description: e?.message ?? "Try again or use DuitNow.",
+              toast.error(t("checkout.paymentFailed"), {
+                description: e?.message ?? t("checkout.tryAgainOrDuitNow"),
               });
               markOrder({ data: { order_id: embed.orderId, state: "failed" } }).catch(() => {});
               setEmbed(null);
@@ -644,7 +652,7 @@ function RealPaymentStep({
               setEmbed(null);
             }}
           >
-            Cancel and try another method
+            {t("checkout.cancelMethod")}
           </Button>
         </div>
       )}
@@ -656,12 +664,12 @@ function RealPaymentStep({
               <QrCode className="h-4 w-4" />
             </div>
             <p className="mt-2 text-xs uppercase tracking-[0.2em] text-mist">
-              Scan & pay {fmt(order.total_cents, order.currency)}
+              {t("checkout.scanAndPay", { amount: fmt(order.total_cents, order.currency) })}
             </p>
             <div className="mx-auto mt-3 max-w-[260px] overflow-hidden rounded-2xl bg-white p-3">
               <img
                 src={qr.data?.url ?? "/duitnow-qr.png"}
-                alt="DuitNow QR"
+                alt={t("checkout.duitnowQrAlt")}
                 className="block w-full"
               />
             </div>
@@ -670,16 +678,17 @@ function RealPaymentStep({
               download="duitnow-qr.png"
               className="mt-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-emerald-400"
             >
-              <Download className="h-3 w-3" /> Download QR
+              <Download className="h-3 w-3" /> {t("checkout.downloadQr")}
             </a>
             <p className="mt-3 text-xs text-mist">
-              Use the reference <span className="font-mono text-pearl">{order.id.slice(0, 8)}</span>{" "}
-              in your transfer note.
+              {t("checkout.useReferenceBefore")}{" "}
+              <span className="font-mono text-pearl">{order.id.slice(0, 8)}</span>{" "}
+              {t("checkout.useReferenceAfter")}
             </p>
           </div>
 
           <div>
-            <Label className="mb-2 block">Upload receipt</Label>
+            <Label className="mb-2 block">{t("checkout.uploadReceipt")}</Label>
             <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-dashed border-border bg-card p-4">
               <div className="flex items-center gap-3">
                 {receiptPath ? (
@@ -689,10 +698,10 @@ function RealPaymentStep({
                 )}
                 <span className="text-sm text-pearl">
                   {uploading
-                    ? "Uploading…"
+                    ? t("checkout.uploading")
                     : receiptPath
-                      ? "Receipt attached — tap to replace"
-                      : "Tap to choose a screenshot (PNG, JPG, HEIC · max 10 MB)"}
+                      ? t("checkout.receiptAttached")
+                      : t("checkout.chooseScreenshot")}
                 </span>
               </div>
               <input
@@ -712,7 +721,7 @@ function RealPaymentStep({
             disabled={!receiptPath || submitProofMut.isPending}
             onClick={onSubmitProof}
           >
-            {submitProofMut.isPending ? "Submitting…" : "Submit for review"}
+            {submitProofMut.isPending ? t("checkout.submitting") : t("checkout.submitReview")}
           </Button>
         </div>
       )}
@@ -733,6 +742,7 @@ function SandboxPaymentStep({
   appliedReward: { code: string; percent: number } | null;
   onComplete: (orderId: string) => void;
 }) {
+  const { t } = useI18n();
   const createOrder = useServerFn(createPreviewCheckout);
   const simulate = useServerFn(simulatePreviewPayment);
 
@@ -765,7 +775,7 @@ function SandboxPaymentStep({
       setTerminal({ orderId: res.order_id, total: res.total_cents });
       setTerminalState("idle");
     },
-    onError: (e: any) => toast.error(e.message ?? "Could not create sandbox order"),
+    onError: (e: any) => toast.error(e.message ?? t("checkout.error.sandboxOrder")),
   });
 
   const pay = useMutation({
@@ -787,30 +797,32 @@ function SandboxPaymentStep({
   return (
     <div className="mt-6 space-y-5">
       <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3 text-center text-[11px] uppercase tracking-[0.2em] text-amber-300">
-        Sandbox · simulated terminal · no real charges
-        {appliedReward && ` · ${appliedReward.code} display-only`}
+        {t("checkout.sandboxBanner")}
+        {appliedReward && ` · ${t("checkout.rewardDisplayOnly", { code: appliedReward.code })}`}
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-4">
-        <p className="text-xs uppercase tracking-[0.2em] text-mist">Amount</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-mist">{t("checkout.amount")}</p>
         <p className="mt-1 text-2xl font-bold text-pearl">{fmt(total, cart.currency)}</p>
       </div>
 
       <div>
-        <p className="mb-2 text-[11px] uppercase tracking-[0.2em] text-mist">Payment method</p>
+        <p className="mb-2 text-[11px] uppercase tracking-[0.2em] text-mist">
+          {t("checkout.paymentMethod")}
+        </p>
         <div className="grid grid-cols-3 gap-2">
           {(
             [
-              { id: "hitpay_card", label: "Card" },
+              { id: "hitpay_card", label: t("checkout.card") },
               { id: "hitpay_duitnow", label: "DuitNow" },
-              { id: "manual", label: "Manual" },
+              { id: "manual", label: t("checkout.manual") },
             ] as const
           ).map((m) => (
             <PayOpt
               key={m.id}
               active={payMethod === m.id}
               title={m.label}
-              sub="Sandbox"
+              sub={t("checkout.sandbox")}
               onClick={() => setPayMethod(m.id)}
             />
           ))}
@@ -818,7 +830,7 @@ function SandboxPaymentStep({
       </div>
 
       <Button className="w-full" onClick={() => create.mutate()} disabled={create.isPending}>
-        {create.isPending ? "Preparing terminal…" : "Open simulated terminal"}
+        {create.isPending ? t("checkout.preparingTerminal") : t("checkout.openTerminal")}
       </Button>
       {create.error && <p className="text-xs text-rose-400">{(create.error as any).message}</p>}
 
@@ -854,6 +866,7 @@ function HitPayTerminal({
   onDecline: () => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
       <div className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-emerald-900/50 bg-gradient-to-b from-[#02080a] to-[#04130f] p-6 shadow-[0_0_60px_rgba(52,211,153,0.2)]">
@@ -863,8 +876,12 @@ function HitPayTerminal({
               <CreditCard className="h-4 w-4 text-emerald-200" />
             </div>
             <div>
-              <p className="font-display text-xs font-bold text-emerald-100">HitPay Terminal</p>
-              <p className="text-[10px] uppercase tracking-widest text-amber-200/70">Sandbox</p>
+              <p className="font-display text-xs font-bold text-emerald-100">
+                {t("checkout.hitpayTerminal")}
+              </p>
+              <p className="text-[10px] uppercase tracking-widest text-amber-200/70">
+                {t("checkout.sandbox")}
+              </p>
             </div>
           </div>
           <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] uppercase tracking-widest text-emerald-200 ring-1 ring-emerald-400/30">
@@ -873,7 +890,9 @@ function HitPayTerminal({
         </div>
 
         <div className="mt-6 text-center">
-          <p className="text-[11px] uppercase tracking-widest text-emerald-200/50">Amount due</p>
+          <p className="text-[11px] uppercase tracking-widest text-emerald-200/50">
+            {t("checkout.amountDue")}
+          </p>
           <p className="mt-1 font-display text-4xl font-black text-emerald-50">
             MYR {(total / 100).toFixed(2)}
           </p>
@@ -881,24 +900,24 @@ function HitPayTerminal({
 
         <div className="mt-6 grid h-32 place-items-center rounded-2xl border border-emerald-900/40 bg-black/60">
           {state === "idle" && (
-            <p className="text-xs text-emerald-200/60">Tap, insert, or scan to pay…</p>
+            <p className="text-xs text-emerald-200/60">{t("checkout.tapToPay")}</p>
           )}
           {state === "processing" && (
             <div className="flex items-center gap-2 text-emerald-200">
               <Loader2 className="h-5 w-5 animate-spin" />
-              <span className="text-sm">Authorising…</span>
+              <span className="text-sm">{t("checkout.authorising")}</span>
             </div>
           )}
           {state === "success" && (
             <div className="flex flex-col items-center gap-2 text-emerald-200">
               <CheckCircle2 className="h-10 w-10 text-emerald-300" />
-              <span className="text-sm font-semibold">Approved</span>
+              <span className="text-sm font-semibold">{t("checkout.approved")}</span>
             </div>
           )}
           {state === "failed" && (
             <div className="flex flex-col items-center gap-2 text-rose-200">
               <XCircle className="h-10 w-10 text-rose-300" />
-              <span className="text-sm font-semibold">Declined</span>
+              <span className="text-sm font-semibold">{t("checkout.declined")}</span>
             </div>
           )}
         </div>
@@ -909,13 +928,13 @@ function HitPayTerminal({
               onClick={onApprove}
               className="rounded-full bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-emerald-400"
             >
-              Simulate success
+              {t("checkout.simulateSuccess")}
             </button>
             <button
               onClick={onDecline}
               className="rounded-full border border-rose-400/30 bg-rose-500/15 px-4 py-2.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/25"
             >
-              Simulate failure
+              {t("checkout.simulateFailure")}
             </button>
           </div>
         )}
@@ -924,7 +943,7 @@ function HitPayTerminal({
             onClick={onClose}
             className="mt-4 w-full rounded-full border border-emerald-900/40 px-4 py-2 text-sm text-emerald-100 hover:bg-emerald-500/10"
           >
-            Try a different payment
+            {t("checkout.differentPayment")}
           </button>
         )}
       </div>

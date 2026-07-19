@@ -116,7 +116,8 @@ const en: Dict = {
   "settings.row.safety": "Safety preferences",
   "settings.row.notifSessions": "Sessions",
   "settings.row.notifSessionEmails": "Session emails from hosts",
-  "settings.hint.notifSessionEmails": "Operational emails (24h prep, 3h arrival, host briefings). Critical alerts are always delivered.",
+  "settings.hint.notifSessionEmails":
+    "Operational emails (24h prep, 3h arrival, host briefings). Critical alerts are always delivered.",
   "settings.row.notifClubs": "Clubs",
   "settings.row.notifMessages": "Messages",
   "settings.row.notifMentions": "Mentions",
@@ -154,7 +155,8 @@ const en: Dict = {
   "lang.choose": "Choose language",
   "lang.helper": "Used for app text. Region and currency stay separate.",
   "lang.suggested": "Suggested for you",
-  "region.helper": "Used for currency, dates, and language suggestions. Never linked to GPS or session discovery.",
+  "region.helper":
+    "Used for currency, dates, and language suggestions. Never linked to GPS or session discovery.",
   "region.suggested": "Suggested for you",
   "region.applySuggested": "Use this",
   "region.refineFromIp": "Refine from connection",
@@ -163,7 +165,8 @@ const en: Dict = {
   "region.auto": "auto-detected",
   "region.manual": "manual",
   "consent.title": "Consent vault",
-  "consent.subtitle": "Review the legal documents you've agreed to. Re-accept when an update is published.",
+  "consent.subtitle":
+    "Review the legal documents you've agreed to. Re-accept when an update is published.",
   "consent.current": "Current",
   "consent.accepted": "Accepted",
   "consent.upToDate": "Up to date",
@@ -174,13 +177,13 @@ const en: Dict = {
   "consent.saving": "Saving…",
   "consent.accepted_toast": "Consent updated",
   "consent.acceptFailed": "Couldn't save — please try again",
-  
+
   "sessions.errorTitle": "Something went wrong on Sessions",
   "sessions.goHome": "Go home",
   "sessions.title": "Sessions",
   "sessions.tagline": "Find your game. Book a pitch. Bring barakah.",
   "profile.errorTitle": "Something went wrong on Profile",
-  
+
   "sessions.tab.mine": "My Sessions",
   "sessions.tab.nearby": "Nearby Sessions",
   "sessions.sub.active": "Active",
@@ -192,7 +195,7 @@ const en: Dict = {
   "sessions.loadingMore": "Loading more",
   "sessions.end": "End of list",
   "sessions.sportAll": "All",
-  
+
   "sessions.empty.active.title": "No sessions happening right now",
   "sessions.empty.active.desc": "Sessions you're playing in will appear here as they go live.",
   "sessions.empty.upcoming.title": "No upcoming sessions",
@@ -205,7 +208,8 @@ const en: Dict = {
   "sessions.empty.invited.title": "No invites waiting",
   "sessions.empty.invited.desc": "Direct invites from hosts will land here.",
   "sessions.empty.pending.title": "No pending requests",
-  "sessions.empty.pending.desc": "Requests to join private sessions will appear here while awaiting approval.",
+  "sessions.empty.pending.desc":
+    "Requests to join private sessions will appear here while awaiting approval.",
   "sessions.empty.completed.title": "No completed sessions yet",
   "sessions.empty.completed.desc": "Finished sessions will be archived here.",
   "sessions.empty.archived.title": "Nothing archived",
@@ -213,34 +217,39 @@ const en: Dict = {
   "sessions.empty.fallback.title": "No sessions in your area yet",
   "sessions.empty.fallback.desc": "Be the first to host. Share a pitch, set a vibe, bring barakah.",
   "sessions.empty.fallback.cta": "Host a session",
-  
+
   "sessions.error.discoveryTitle": "We couldn't load nearby sessions",
-  "sessions.error.discoveryDesc": "The discovery service didn't respond ({error}). Try again in a moment.",
-  "sessions.error.discoveryDescFallback": "The discovery service is temporarily unavailable. Try again in a moment.",
-  
+  "sessions.error.discoveryDesc":
+    "The discovery service didn't respond ({error}). Try again in a moment.",
+  "sessions.error.discoveryDescFallback":
+    "The discovery service is temporarily unavailable. Try again in a moment.",
+
   "sessions.empty.genderTitle": "No matches for {label}",
-  "sessions.empty.genderDesc": "Nearby sessions are filtered by gender. Try switching to Mixed to see everything.",
-  
+  "sessions.empty.genderDesc":
+    "Nearby sessions are filtered by gender. Try switching to Mixed to see everything.",
+
   "sessions.empty.filterTitle": "No sessions match your filters",
-  "sessions.empty.filterDesc": "{count} {plural} narrowing the list. Reset to see everything nearby.",
+  "sessions.empty.filterDesc":
+    "{count} {plural} narrowing the list. Reset to see everything nearby.",
   "sessions.action.showAllGenders": "Show all genders",
   "sessions.action.resetFilters": "Reset filters",
   "sessions.action.tryAgain": "Try again",
-  
+
   "sessions.status.cancelled": "Cancelled",
   "sessions.status.ended": "Ended",
   "sessions.status.pastSession": "Past session",
   "sessions.historyDays": "Past {days} days",
   "sessions.historyBody": "Join ILWIR Pro to see your full session history.",
   "sessions.historyCta": "Go Pro",
-  
+
   "profile.public.notFound.title": "No such player",
   "profile.public.notFound.desc": "This ILWIR handle isn't taken yet.",
   "profile.public.notFound.cta": "Claim yours",
   "profile.public.error.title": "Couldn't load profile",
   "profile.public.error.cta": "Back to ILWIR",
   "profile.public.tagline": "No Ego. Just ILWIR.",
-  "profile.public.shell.desc": "A premium, prayer-aware sports identity. Sign in to follow, message, or invite to a session.",
+  "profile.public.shell.desc":
+    "A premium, prayer-aware sports identity. Sign in to follow, message, or invite to a session.",
   "profile.public.shell.cta": "Open ILWIR",
   "profile.public.organizer": "ILWIR ORGANIZER",
   "profile.public.editProfile": "Edit profile",
@@ -270,9 +279,11 @@ const en: Dict = {
   "profile.public.section.insights": "AI Insights",
   "profile.public.insights.proTag": "Pro perk",
   "profile.public.insights.proTitle": "AI coaching is a Pro perk",
-  "profile.public.insights.proDesc": "Unlock personalised insights that tell you the single next move to raise your OVR fastest — your weakest axis, your best upcoming session, and your streak risk.",
+  "profile.public.insights.proDesc":
+    "Unlock personalised insights that tell you the single next move to raise your OVR fastest — your weakest axis, your best upcoming session, and your streak risk.",
   "profile.public.insights.proCta": "Unlock with Pro",
-  "profile.public.insights.proFooter": "Pro coaching — tells you exactly which move raises your OVR fastest.",
+  "profile.public.insights.proFooter":
+    "Pro coaching — tells you exactly which move raises your OVR fastest.",
   "profile.public.toast.connected": "You're now connected",
   "profile.public.toast.requestSent": "Request sent",
   "profile.public.toast.requestFailed": "Couldn't send",
@@ -285,7 +296,7 @@ const en: Dict = {
   "profile.public.action.addFriend": "Add friend",
   "profile.public.action.following": "Following",
   "profile.public.action.follow": "Follow",
-  
+
   "profile.identity.title": "Athlete Identity",
   "profile.identity.rookie": "Rookie",
   "profile.identity.progression": "Progression",
@@ -314,6 +325,32 @@ const en: Dict = {
   "profile.links.rewardsValue": "Lv {level} unlocks",
   "profile.links.membershipActive": "Active",
   "profile.links.membershipLocked": "Locked",
+
+  "store.membershipBanner.eyebrow": "Members save more",
+  "store.membershipBanner.title": "Pro 5% off · Elite 10% + free shipping",
+  "store.membershipBanner.subtitle": "Early access drops · Members-only restocks",
+
+  "checkout.guest.subtitle": "Guest checkout · no account needed",
+  "checkout.guest.itemsInCart": "{count} items in your cart",
+  "checkout.guest.buyProduct": "Buy {title}",
+  "checkout.guest.accountSetupInfo":
+    "We'll set up your account after payment — no password required.",
+  "checkout.guest.encrypted": "Encrypted payment",
+  "checkout.guest.gateway": "HitPay · DuitNow",
+  "checkout.guest.barakah": "Barakah portion funds free sessions",
+  "checkout.guest.nothingSelected": "Nothing selected",
+  "checkout.guest.goToStore": "Go to store",
+  "checkout.guest.backToStoreText":
+    "Head back to the store and choose an item to check out as a guest.",
+
+  "checkout.form.email": "Email",
+  "checkout.form.fullName": "Full name",
+  "checkout.form.phone": "Phone",
+  "checkout.form.address": "Address",
+  "checkout.form.city": "City",
+  "checkout.form.postcode": "Postcode",
+  "checkout.form.country": "Country",
+  "checkout.form.payBtn": "Pay and complete order",
 };
 
 const ms: Dict = {
@@ -379,7 +416,8 @@ const ms: Dict = {
   "settings.row.safety": "Pilihan keselamatan",
   "settings.row.notifSessions": "Sesi",
   "settings.row.notifSessionEmails": "E-mel sesi dari hos",
-  "settings.hint.notifSessionEmails": "E-mel operasi (persiapan 24j, ketibaan 3j, taklimat hos). Amaran kritikal sentiasa dihantar.",
+  "settings.hint.notifSessionEmails":
+    "E-mel operasi (persiapan 24j, ketibaan 3j, taklimat hos). Amaran kritikal sentiasa dihantar.",
   "settings.row.notifClubs": "Kelab",
   "settings.row.notifMessages": "Mesej",
   "settings.row.notifMentions": "Sebutan",
@@ -417,7 +455,8 @@ const ms: Dict = {
   "lang.choose": "Pilih bahasa",
   "lang.helper": "Untuk teks aplikasi. Wilayah dan mata wang berasingan.",
   "lang.suggested": "Disyorkan untuk anda",
-  "region.helper": "Untuk mata wang, tarikh, dan cadangan bahasa. Tidak dikaitkan dengan GPS atau penemuan sesi.",
+  "region.helper":
+    "Untuk mata wang, tarikh, dan cadangan bahasa. Tidak dikaitkan dengan GPS atau penemuan sesi.",
   "region.suggested": "Disyorkan untuk anda",
   "region.applySuggested": "Guna ini",
   "region.refineFromIp": "Halusi dari sambungan",
@@ -426,7 +465,8 @@ const ms: Dict = {
   "region.auto": "auto-dikesan",
   "region.manual": "manual",
   "consent.title": "Bilik kebal persetujuan",
-  "consent.subtitle": "Semak dokumen undang-undang yang telah anda terima. Terima semula apabila kemas kini diterbitkan.",
+  "consent.subtitle":
+    "Semak dokumen undang-undang yang telah anda terima. Terima semula apabila kemas kini diterbitkan.",
   "consent.current": "Semasa",
   "consent.accepted": "Diterima",
   "consent.upToDate": "Terkini",
@@ -507,7 +547,8 @@ const ar: Dict = {
   "settings.row.safety": "تفضيلات السلامة",
   "settings.row.notifSessions": "الجلسات",
   "settings.row.notifSessionEmails": "رسائل الجلسات من المضيفين",
-  "settings.hint.notifSessionEmails": "رسائل تشغيلية (تحضير 24س، وصول 3س، إحاطات المضيف). يتم تسليم التنبيهات الحرجة دائمًا.",
+  "settings.hint.notifSessionEmails":
+    "رسائل تشغيلية (تحضير 24س، وصول 3س، إحاطات المضيف). يتم تسليم التنبيهات الحرجة دائمًا.",
   "settings.row.notifClubs": "الأندية",
   "settings.row.notifMessages": "الرسائل",
   "settings.row.notifMentions": "الإشارات",
@@ -635,7 +676,8 @@ const id: Dict = {
   "settings.row.safety": "Preferensi keamanan",
   "settings.row.notifSessions": "Sesi",
   "settings.row.notifSessionEmails": "Email sesi dari penyelenggara",
-  "settings.hint.notifSessionEmails": "Email operasional (persiapan 24j, kedatangan 3j, pengarahan penyelenggara). Peringatan penting selalu dikirim.",
+  "settings.hint.notifSessionEmails":
+    "Email operasional (persiapan 24j, kedatangan 3j, pengarahan penyelenggara). Peringatan penting selalu dikirim.",
   "settings.row.notifClubs": "Klub",
   "settings.row.notifMessages": "Pesan",
   "settings.row.notifMentions": "Sebutan",
@@ -673,7 +715,8 @@ const id: Dict = {
   "lang.choose": "Pilih bahasa",
   "lang.helper": "Digunakan untuk teks aplikasi. Wilayah dan mata uang tetap terpisah.",
   "lang.suggested": "Disarankan untuk Anda",
-  "region.helper": "Digunakan untuk mata uang, tanggal, dan saran bahasa. Tidak pernah ditautkan ke GPS.",
+  "region.helper":
+    "Digunakan untuk mata uang, tanggal, dan saran bahasa. Tidak pernah ditautkan ke GPS.",
   "region.suggested": "Disarankan untuk Anda",
   "region.applySuggested": "Gunakan ini",
   "region.refineFromIp": "Sempurnakan dari koneksi",
@@ -682,7 +725,8 @@ const id: Dict = {
   "region.auto": "dideteksi otomatis",
   "region.manual": "manual",
   "consent.title": "Brankas persetujuan",
-  "consent.subtitle": "Tinjau dokumen hukum yang telah Anda setujui. Setujui ulang saat pembaruan diterbitkan.",
+  "consent.subtitle":
+    "Tinjau dokumen hukum yang telah Anda setujui. Setujui ulang saat pembaruan diterbitkan.",
   "consent.current": "Saat ini",
   "consent.accepted": "Disetujui",
   "consent.upToDate": "Terkini",
@@ -763,7 +807,8 @@ const tr: Dict = {
   "settings.row.safety": "Güvenlik tercihleri",
   "settings.row.notifSessions": "Seanslar",
   "settings.row.notifSessionEmails": "Ev sahibinden seans e-postaları",
-  "settings.hint.notifSessionEmails": "Operasyonel e-postalar (24s hazırlık, 3s varış, vb.). Kritik uyarılar her zaman teslim edilir.",
+  "settings.hint.notifSessionEmails":
+    "Operasyonel e-postalar (24s hazırlık, 3s varış, vb.). Kritik uyarılar her zaman teslim edilir.",
   "settings.row.notifClubs": "Kulüpler",
   "settings.row.notifMessages": "Mesajlar",
   "settings.row.notifMentions": "Bahsetmeler",
@@ -810,7 +855,8 @@ const tr: Dict = {
   "region.auto": "otomatik algılandı",
   "region.manual": "manuel",
   "consent.title": "Onay kasası",
-  "consent.subtitle": "Kabul ettiğiniz yasal belgeleri inceleyin. Güncelleme yayınlandığında yeniden kabul edin.",
+  "consent.subtitle":
+    "Kabul ettiğiniz yasal belgeleri inceleyin. Güncelleme yayınlandığında yeniden kabul edin.",
   "consent.current": "Mevcut",
   "consent.accepted": "Kabul edildi",
   "consent.upToDate": "Güncel",
@@ -891,7 +937,8 @@ const ur: Dict = {
   "settings.row.safety": "حفاظتی ترجیحات",
   "settings.row.notifSessions": "سیشنز",
   "settings.row.notifSessionEmails": "میزبانوں کی جانب سے سیشن ای میلز",
-  "settings.hint.notifSessionEmails": "آپریشنل ای میلز (24 گھنٹے تیاری، 3 گھنٹے آمد، میزبان بریفنگ)۔ اہم الرٹس ہمیشہ پہنچائے جاتے ہیں۔",
+  "settings.hint.notifSessionEmails":
+    "آپریشنل ای میلز (24 گھنٹے تیاری، 3 گھنٹے آمد، میزبان بریفنگ)۔ اہم الرٹس ہمیشہ پہنچائے جاتے ہیں۔",
   "settings.row.notifClubs": "کلبز",
   "settings.row.notifMessages": "پیغامات",
   "settings.row.notifMentions": "مینشنز",
@@ -938,7 +985,8 @@ const ur: Dict = {
   "region.auto": "خودکار پتہ چلا",
   "region.manual": "دستی",
   "consent.title": "رضامندی والٹ",
-  "consent.subtitle": "ان قانونی دستاویزات کا جائزہ لیں جن سے آپ نے اتفاق کیا ہے۔ اپ ڈیٹ شائع ہونے پر دوبارہ قبول کریں۔",
+  "consent.subtitle":
+    "ان قانونی دستاویزات کا جائزہ لیں جن سے آپ نے اتفاق کیا ہے۔ اپ ڈیٹ شائع ہونے پر دوبارہ قبول کریں۔",
   "consent.current": "موجودہ",
   "consent.accepted": "قبول کر لیا گیا",
   "consent.upToDate": "اپ ٹو ڈیٹ",
@@ -971,7 +1019,8 @@ const fr: Dict = {
   "nav.store": "Boutique",
   "nav.profile": "Profil",
   "theme.title": "Apparence",
-  "theme.helper": "Choisissez le mode jour perle à plusieurs niveaux ou le mode nuit noir mat ILWIR.",
+  "theme.helper":
+    "Choisissez le mode jour perle à plusieurs niveaux ou le mode nuit noir mat ILWIR.",
   "theme.night": "Nuit",
   "theme.nightHint": "luxe noir mat",
   "theme.day": "Jour",
@@ -1019,7 +1068,8 @@ const fr: Dict = {
   "settings.row.safety": "Préférences de sécurité",
   "settings.row.notifSessions": "Sessions",
   "settings.row.notifSessionEmails": "E-mails des sessions par les hôtes",
-  "settings.hint.notifSessionEmails": "E-mails opérationnels (préparation 24h, arrivée 3h). Les alertes critiques sont toujours livrées.",
+  "settings.hint.notifSessionEmails":
+    "E-mails opérationnels (préparation 24h, arrivée 3h). Les alertes critiques sont toujours livrées.",
   "settings.row.notifClubs": "Clubs",
   "settings.row.notifMessages": "Messages",
   "settings.row.notifMentions": "Mentions",
@@ -1057,7 +1107,8 @@ const fr: Dict = {
   "lang.choose": "Choisir la langue",
   "lang.helper": "Utilisé pour le texte de l'application. Région et devise restent séparées.",
   "lang.suggested": "Suggéré pour vous",
-  "region.helper": "Utilisé pour la devise, les dates et les suggestions de langue. Jamais lié au GPS.",
+  "region.helper":
+    "Utilisé pour la devise, les dates et les suggestions de langue. Jamais lié au GPS.",
   "region.suggested": "Suggéré pour vous",
   "region.applySuggested": "Utiliser ceci",
   "region.refineFromIp": "Affiner depuis la connexion",
@@ -1066,7 +1117,8 @@ const fr: Dict = {
   "region.auto": "détecté automatiquement",
   "region.manual": "manuel",
   "consent.title": "Coffre des consentements",
-  "consent.subtitle": "Examinez les documents juridiques. Acceptez de nouveau lors d'une mise à jour.",
+  "consent.subtitle":
+    "Examinez les documents juridiques. Acceptez de nouveau lors d'une mise à jour.",
   "consent.current": "Actuel",
   "consent.accepted": "Accepté",
   "consent.upToDate": "À jour",

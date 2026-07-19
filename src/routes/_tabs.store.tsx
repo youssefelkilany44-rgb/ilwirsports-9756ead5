@@ -4,6 +4,7 @@ import { Storefront } from "@/components/store/Storefront";
 import { PromoBanner } from "@/components/store/PromoBanner";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { EarlyAccessGreeting } from "@/components/membership/EarlyAccessGreeting";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_tabs/store")({
   head: () => ({
@@ -63,20 +64,23 @@ export const Route = createFileRoute("/_tabs/store")({
       },
     ],
   }),
-  component: () => (
-    <FeatureGate feature="store">
-      <PromoBanner />
-      <EarlyAccessGreeting />
-      <div className="px-5 pt-4">
-        <MembershipInlineBanner
-          eyebrow="Members save more"
-          title="Pro 5% off · Elite 10% + free shipping"
-          subtitle="Early access drops · Members-only restocks"
-        />
-      </div>
-      <Storefront source="live" mode="real" />
-    </FeatureGate>
-  ),
+  component: function StoreRoute() {
+    const { t } = useI18n();
+    return (
+      <FeatureGate feature="store">
+        <PromoBanner />
+        <EarlyAccessGreeting />
+        <div className="px-5 pt-4">
+          <MembershipInlineBanner
+            eyebrow={t("store.membershipBanner.eyebrow")}
+            title={t("store.membershipBanner.title")}
+            subtitle={t("store.membershipBanner.subtitle")}
+          />
+        </div>
+        <Storefront source="live" mode="real" />
+      </FeatureGate>
+    );
+  },
 });
 
 // Back-compat exports for existing tests that imported these symbols.

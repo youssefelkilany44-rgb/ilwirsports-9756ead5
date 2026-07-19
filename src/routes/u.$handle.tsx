@@ -743,7 +743,10 @@ function StatusPill({ status }: { status: string }) {
   const { t } = useI18n();
   const map: Record<string, { label: string; cls: string }> = {
     hosted: { label: t("profile.public.status.hosted"), cls: "border-gold/40 text-gold" },
-    attended: { label: t("profile.public.status.attended"), cls: "border-emerald-core/50 text-emerald-glow" },
+    attended: {
+      label: t("profile.public.status.attended"),
+      cls: "border-emerald-core/50 text-emerald-glow",
+    },
     joined: { label: t("profile.public.status.joined"), cls: "border-border text-mist" },
     no_show: { label: t("profile.public.status.missed"), cls: "border-rose-400/40 text-rose-300" },
   };
@@ -825,7 +828,9 @@ function AthleteReputationSection({ userId, name }: { userId: string; name?: str
               <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
                 {t("profile.public.insights.proTag")}
               </div>
-              <p className="font-display text-sm font-bold text-pearl">{t("profile.public.insights.proTitle")}</p>
+              <p className="font-display text-sm font-bold text-pearl">
+                {t("profile.public.insights.proTitle")}
+              </p>
               <p className="mt-1 text-[11px] leading-relaxed text-mist">
                 {t("profile.public.insights.proDesc")}
               </p>
@@ -847,9 +852,7 @@ function AthleteReputationSection({ userId, name }: { userId: string; name?: str
                 {line}
               </div>
             ))}
-            <p className="px-1 text-[11px] text-mist">
-              {t("profile.public.insights.proFooter")}
-            </p>
+            <p className="px-1 text-[11px] text-mist">{t("profile.public.insights.proFooter")}</p>
           </div>
         </PerkGate>
       </section>
@@ -914,7 +917,11 @@ function SocialBar({ profile }: { profile: PlayerQuickProfile }) {
     mutationFn: () => reqFn({ data: { userId: profile.id } }),
     onSuccess: (res) => {
       patch({ friend_status: res.status, friend_direction: "out" });
-      toast.success(res.status === "accepted" ? t("profile.public.toast.connected") : t("profile.public.toast.requestSent"));
+      toast.success(
+        res.status === "accepted"
+          ? t("profile.public.toast.connected")
+          : t("profile.public.toast.requestSent"),
+      );
     },
     onError: (e: any) => toast.error(e?.message ?? t("profile.public.toast.requestFailed")),
   });
