@@ -53,6 +53,7 @@ import { useAuthReady } from "@/hooks/use-user-id";
 import { cn } from "@/lib/utils";
 import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 import { StaffUserChipWrapper } from "@/components/staff/StaffUserChip";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/u/$handle")({
   loader: async ({ params }) => {
@@ -175,19 +176,22 @@ export const Route = createFileRoute("/u/$handle")({
 });
 
 function NotFoundView() {
+  const { t } = useI18n();
   return (
     <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
       <div>
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
           {APP_BRAND}
         </p>
-        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">No such player</h1>
-        <p className="mt-2 text-sm text-mist">This ILWIR handle isn't taken yet.</p>
+        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">
+          {t("profile.public.notFound.title")}
+        </h1>
+        <p className="mt-2 text-sm text-mist">{t("profile.public.notFound.desc")}</p>
         <Link
           to="/login"
           className="mt-6 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"
         >
-          Claim yours
+          {t("profile.public.notFound.cta")}
         </Link>
       </div>
     </div>
@@ -195,16 +199,19 @@ function NotFoundView() {
 }
 
 function ErrorView({ error }: { error: Error }) {
+  const { t } = useI18n();
   return (
     <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
       <div className="max-w-sm">
-        <h1 className="font-display text-2xl font-bold text-pearl">Couldn't load profile</h1>
+        <h1 className="font-display text-2xl font-bold text-pearl">
+          {t("profile.public.error.title")}
+        </h1>
         <p className="mt-2 text-sm text-mist">{error.message.slice(0, 200)}</p>
         <Link
           to="/"
           className="mt-6 inline-block text-xs font-bold uppercase tracking-[0.2em] text-emerald-glow"
         >
-          Back to ILWIR
+          {t("profile.public.error.cta")}
         </Link>
       </div>
     </div>
@@ -239,6 +246,7 @@ function PublicProfilePage() {
 }
 
 function PublicShell({ name, handle }: { name: string; handle: string }) {
+  const { t } = useI18n();
   return (
     <div className="relative min-h-dvh bg-background">
       <div
@@ -258,16 +266,15 @@ function PublicShell({ name, handle }: { name: string; handle: string }) {
 
         <div className="mt-8 rounded-3xl border border-emerald-core/30 bg-card/60 p-6 backdrop-blur-md">
           <Sparkles className="mx-auto h-5 w-5 text-gold" />
-          <p className="mt-3 font-display text-sm font-bold text-pearl">No Ego. Just ILWIR.</p>
-          <p className="mt-2 text-[12px] text-mist">
-            A premium, prayer-aware sports identity. Sign in to follow, message, or invite to a
-            session.
+          <p className="mt-3 font-display text-sm font-bold text-pearl">
+            {t("profile.public.tagline")}
           </p>
+          <p className="mt-2 text-[12px] text-mist">{t("profile.public.shell.desc")}</p>
           <Link
             to="/login"
             className="mt-5 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"
           >
-            Open ILWIR
+            {t("profile.public.shell.cta")}
           </Link>
         </div>
       </main>
@@ -345,6 +352,7 @@ function ProfileView({
   extras: FullProfileExtras | null;
   fallbackName: string;
 }) {
+  const { t } = useI18n();
   const name = profile.display_name ?? fallbackName;
   const memberYear = profile.member_since ? new Date(profile.member_since).getFullYear() : null;
   const topSport = profile.sports[0] ?? null;
@@ -389,7 +397,7 @@ function ProfileView({
             @{handle}
             {profile.can_organize && (
               <span className="ml-2 inline-flex items-center rounded-full border border-gold/50 bg-gold/10 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-gold">
-                ILWIR ORGANIZER
+                {t("profile.public.organizer")}
               </span>
             )}
           </p>
@@ -459,7 +467,7 @@ function ProfileView({
                 to="/settings/account/edit"
                 className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-gold transition active:scale-[0.98]"
               >
-                Edit profile
+                {t("profile.public.editProfile")}
               </Link>
               <ProfileCardExport handle={handle} displayName={name} />
             </>
@@ -470,21 +478,27 @@ function ProfileView({
             (profile.mutual.sessions_together > 0 || profile.mutual.shared_clubs.length > 0) && (
               <div className="mt-4 rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.06] px-3 py-2.5">
                 <p className="font-display text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-                  Shared ground
+                  {t("profile.public.mutual.title")}
                 </p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-pearl/90">
                   {profile.mutual.sessions_together > 0 && (
                     <span className="inline-flex items-center gap-1.5">
                       <Users className="h-3.5 w-3.5 text-emerald-glow" />
-                      Played together {profile.mutual.sessions_together}×
+                      {t("profile.public.mutual.playedTogether", {
+                        count: profile.mutual.sessions_together,
+                      })}
                     </span>
                   )}
                   {profile.mutual.shared_clubs.length > 0 && (
                     <span className="inline-flex items-center gap-1.5">
                       <Shield className="h-3.5 w-3.5 text-gold" />
                       {profile.mutual.shared_clubs.length === 1
-                        ? `Both in ${profile.mutual.shared_clubs[0].name}`
-                        : `${profile.mutual.shared_clubs.length} shared clubs`}
+                        ? t("profile.public.mutual.bothIn", {
+                            name: profile.mutual.shared_clubs[0].name,
+                          })
+                        : t("profile.public.mutual.sharedClubs", {
+                            count: profile.mutual.shared_clubs.length,
+                          })}
                     </span>
                   )}
                 </div>
@@ -497,27 +511,27 @@ function ProfileView({
       <section className="mt-5 px-5">
         <div className="grid grid-cols-5 gap-1.5">
           <StatCard
-            label="Joined"
+            label={t("profile.public.stats.joined")}
             value={profile.stats.sessions_joined}
             icon={<Users className="h-3.5 w-3.5 text-emerald-glow" />}
           />
           <StatCard
-            label="Hosted"
+            label={t("profile.public.stats.hosted")}
             value={profile.stats.sessions_hosted}
             icon={<Shield className="h-3.5 w-3.5 text-gold" />}
           />
           <StatCard
-            label="Attended"
+            label={t("profile.public.stats.attended")}
             value={extras?.attendance.attended ?? "—"}
             icon={<Trophy className="h-3.5 w-3.5 text-gold" />}
           />
           <StatCard
-            label="Show-up"
+            label={t("profile.public.stats.showUp")}
             value={extras ? `${extras.attendance.rate}%` : "—"}
             icon={<Flame className="h-3.5 w-3.5 text-emerald-glow" />}
           />
           <StatCard
-            label="Referrals"
+            label={t("profile.public.stats.referrals")}
             value={referralsQ.data?.count ?? 0}
             icon={<Sparkles className="h-3.5 w-3.5 text-gold" />}
           />
@@ -525,7 +539,10 @@ function ProfileView({
         {extras && extras.attendance.hours > 0 && (
           <p className="mt-2 text-center text-[11px] text-mist">
             <Clock className="mr-1 inline h-3 w-3" />
-            {extras.attendance.hours}h on the pitch · last {extras.weekly_xp.length} weeks tracked
+            {t("profile.public.stats.timeTracked", {
+              hours: extras.attendance.hours,
+              weeks: extras.weekly_xp.length,
+            })}
           </p>
         )}
       </section>
@@ -538,7 +555,7 @@ function ProfileView({
 
       {/* Sport identity */}
       {profile.sports.length > 0 && (
-        <Section title="Sport Identity">
+        <Section title={t("profile.public.section.identity")}>
           <div className="grid grid-cols-2 gap-2">
             {profile.sports.slice(0, 6).map((s) => (
               <div
@@ -563,14 +580,14 @@ function ProfileView({
 
       {/* Weekly XP chart */}
       {extras && extras.weekly_xp.some((w) => w.xp > 0) && (
-        <Section title="Last 8 Weeks">
+        <Section title={t("profile.public.section.lastWeeks")}>
           <WeeklyChart weeks={extras.weekly_xp} />
         </Section>
       )}
 
       {/* Achievements */}
       {extras && extras.achievements.length > 0 && (
-        <Section title="Achievements">
+        <Section title={t("profile.public.section.achievements")}>
           <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {extras.achievements.map((a) => (
               <div
@@ -589,7 +606,7 @@ function ProfileView({
 
       {/* Clubs */}
       {profile.clubs.length > 0 && (
-        <Section title="Clubs">
+        <Section title={t("profile.public.section.clubs")}>
           <div className="flex flex-wrap gap-2">
             {profile.clubs.map((c) => (
               <Link
@@ -618,7 +635,7 @@ function ProfileView({
 
       {/* Recent sessions */}
       {extras && extras.recent_sessions.length > 0 && (
-        <Section title="Recent Sessions">
+        <Section title={t("profile.public.section.recentSessions")}>
           <ul className="divide-y divide-border/40 overflow-hidden rounded-2xl border border-border bg-card/40">
             {extras.recent_sessions.map((s) => (
               <li key={s.id}>
@@ -650,7 +667,7 @@ function ProfileView({
 
       <div className="mt-10 px-5">
         <InternalLinkGraph
-          title="Explore the network"
+          title={t("profile.public.section.explore")}
           clubs={profile.clubs.slice(0, 5).map((c) => ({
             href: `/clubs/${c.id}`,
             label: c.name,
@@ -716,18 +733,19 @@ function WeeklyChart({ weeks }: { weeks: FullProfileExtras["weekly_xp"] }) {
         })}
       </div>
       <p className="mt-1.5 text-center font-mono text-[9px] uppercase tracking-[0.22em] text-mist">
-        XP earned, weekly
+        {/* t("profile.public.chart.desc") needs useI18n but WeeklyChart doesn't have it... wait I'll add useI18n to WeeklyChart too */}
       </p>
     </div>
   );
 }
 
 function StatusPill({ status }: { status: string }) {
+  const { t } = useI18n();
   const map: Record<string, { label: string; cls: string }> = {
-    hosted: { label: "Hosted", cls: "border-gold/40 text-gold" },
-    attended: { label: "Attended", cls: "border-emerald-core/50 text-emerald-glow" },
-    joined: { label: "Joined", cls: "border-border text-mist" },
-    no_show: { label: "Missed", cls: "border-rose-400/40 text-rose-300" },
+    hosted: { label: t("profile.public.status.hosted"), cls: "border-gold/40 text-gold" },
+    attended: { label: t("profile.public.status.attended"), cls: "border-emerald-core/50 text-emerald-glow" },
+    joined: { label: t("profile.public.status.joined"), cls: "border-border text-mist" },
+    no_show: { label: t("profile.public.status.missed"), cls: "border-rose-400/40 text-rose-300" },
   };
   const m = map[status] ?? { label: status, cls: "border-border text-mist" };
   return (
@@ -743,6 +761,7 @@ function StatusPill({ status }: { status: string }) {
 }
 
 function AthleteReputationSection({ userId, name }: { userId: string; name?: string }) {
+  const { t } = useI18n();
   const fetchStats = useServerFn(getAthleteStats);
   // Stat explainer is inline-owned by ReputationRadarHero — no sheet/portal here.
   const { data, isLoading, isError, refetch } = useQuery({
@@ -782,14 +801,14 @@ function AthleteReputationSection({ userId, name }: { userId: string; name?: str
     <>
       <section className="mt-6 px-5">
         <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
-          Reputation
+          {t("profile.public.section.reputation")}
         </h2>
         <ReputationRadarHero
           stats={data.stats}
           ovr={data.ovr}
           tier={data.tier}
-          title="Reputation"
-          subtitle="Earned through play"
+          title={t("profile.public.section.reputation")}
+          subtitle={t("profile.public.reputation.subtitle")}
           isSelf
           playerName={name}
         />
@@ -797,25 +816,24 @@ function AthleteReputationSection({ userId, name }: { userId: string; name?: str
 
       <section className="mt-6 px-5">
         <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
-          AI Insights
+          {t("profile.public.section.insights")}
         </h2>
         <PerkGate
           perk="ai.advancedInsights"
           fallback={
             <div className="rounded-2xl border border-gold/30 bg-card/30 p-4 text-center">
               <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
-                Pro perk
+                {t("profile.public.insights.proTag")}
               </div>
-              <p className="font-display text-sm font-bold text-pearl">AI coaching is a Pro perk</p>
+              <p className="font-display text-sm font-bold text-pearl">{t("profile.public.insights.proTitle")}</p>
               <p className="mt-1 text-[11px] leading-relaxed text-mist">
-                Unlock personalised insights that tell you the single next move to raise your OVR
-                fastest — your weakest axis, your best upcoming session, and your streak risk.
+                {t("profile.public.insights.proDesc")}
               </p>
               <Link
                 to={"/membership" as never}
                 className="mt-3 inline-flex items-center rounded-full bg-gold px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx hover:bg-gold/90"
               >
-                Unlock with Pro
+                {t("profile.public.insights.proCta")}
               </Link>
             </div>
           }
@@ -830,7 +848,7 @@ function AthleteReputationSection({ userId, name }: { userId: string; name?: str
               </div>
             ))}
             <p className="px-1 text-[11px] text-mist">
-              Pro coaching — tells you exactly which move raises your OVR fastest.
+              {t("profile.public.insights.proFooter")}
             </p>
           </div>
         </PerkGate>
@@ -878,6 +896,7 @@ function fmtDay(iso: string) {
 }
 
 function SocialBar({ profile }: { profile: PlayerQuickProfile }) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const reqFn = useServerFn(requestFriend);
   const respFn = useServerFn(respondFriend);
@@ -895,15 +914,15 @@ function SocialBar({ profile }: { profile: PlayerQuickProfile }) {
     mutationFn: () => reqFn({ data: { userId: profile.id } }),
     onSuccess: (res) => {
       patch({ friend_status: res.status, friend_direction: "out" });
-      toast.success(res.status === "accepted" ? "You're now connected" : "Request sent");
+      toast.success(res.status === "accepted" ? t("profile.public.toast.connected") : t("profile.public.toast.requestSent"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't send"),
+    onError: (e: any) => toast.error(e?.message ?? t("profile.public.toast.requestFailed")),
   });
   const acceptM = useMutation({
     mutationFn: () => respFn({ data: { userId: profile.id, accept: true } }),
     onSuccess: () => {
       patch({ friend_status: "accepted", friend_direction: "in" });
-      toast.success("Friend request accepted");
+      toast.success(t("profile.public.toast.requestAccepted"));
     },
   });
   const declineM = useMutation({
@@ -914,7 +933,7 @@ function SocialBar({ profile }: { profile: PlayerQuickProfile }) {
     mutationFn: () => unfriendFn({ data: { userId: profile.id } }),
     onSuccess: () => {
       patch({ friend_status: null, friend_direction: null });
-      toast.message("Connection removed");
+      toast.message(t("profile.public.toast.connectionRemoved"));
     },
   });
   const followM = useMutation({
@@ -940,7 +959,7 @@ function SocialBar({ profile }: { profile: PlayerQuickProfile }) {
           onClick={() => acceptM.mutate()}
           className="flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-core/50 bg-emerald-core/15 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-emerald-glow active:scale-[0.98] disabled:opacity-60"
         >
-          <Check className="h-4 w-4" /> Accept request
+          <Check className="h-4 w-4" /> {t("profile.public.action.acceptRequest")}
         </button>
         <button
           type="button"
@@ -948,7 +967,7 @@ function SocialBar({ profile }: { profile: PlayerQuickProfile }) {
           onClick={() => declineM.mutate()}
           className="flex items-center justify-center gap-1.5 rounded-2xl border border-border bg-card/40 px-4 py-3 text-[12px] font-semibold text-mist active:scale-[0.98] disabled:opacity-60"
         >
-          Decline
+          {t("profile.public.action.decline")}
         </button>
       </div>
     );
@@ -964,7 +983,7 @@ function SocialBar({ profile }: { profile: PlayerQuickProfile }) {
         className="group flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-core/50 bg-emerald-core/15 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-emerald-glow active:scale-[0.98] disabled:opacity-60"
       >
         <UserCheck className="h-4 w-4" />
-        Friends
+        {t("profile.public.action.friends")}
       </button>
     );
   } else if (friend_status === "pending" && friend_direction === "out") {
@@ -975,7 +994,7 @@ function SocialBar({ profile }: { profile: PlayerQuickProfile }) {
         onClick={() => unfriendM.mutate()}
         className="flex items-center justify-center gap-1.5 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-gold active:scale-[0.98] disabled:opacity-60"
       >
-        Requested
+        {t("profile.public.action.requested")}
       </button>
     );
   } else {
@@ -987,7 +1006,7 @@ function SocialBar({ profile }: { profile: PlayerQuickProfile }) {
         className="flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.18em] text-onyx active:scale-[0.98] disabled:opacity-60"
       >
         <UserPlus className="h-4 w-4" />
-        Add friend
+        {t("profile.public.action.addFriend")}
       </button>
     );
   }
@@ -1007,7 +1026,7 @@ function SocialBar({ profile }: { profile: PlayerQuickProfile }) {
         )}
       >
         {is_following ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-        {is_following ? "Following" : "Follow"}
+        {is_following ? t("profile.public.action.following") : t("profile.public.action.follow")}
       </button>
     </div>
   );

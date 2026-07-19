@@ -157,7 +157,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     },
     onError: (e: any) => {
       setAppliedReward(null);
-      setRewardError(e?.message ?? "Could not validate code");
+      setRewardError(e?.message ?? t("checkout.error.validateReward"));
     },
   });
 
@@ -167,14 +167,14 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
       setOrder(o);
       setStep("pay");
     },
-    onError: (e: any) => toast.error(e.message ?? "Failed to create order"),
+    onError: (e: any) => toast.error(e.message ?? t("checkout.error.createOrder")),
   });
 
   const submitShipping = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = ShippingSchema.safeParse(form);
     if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? "Please complete the form");
+      toast.error(parsed.error.issues[0]?.message ?? t("checkout.error.completeForm"));
       return;
     }
     if (source === "live") {
@@ -211,7 +211,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   return (
     <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
       <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">
-        ILWIR Atelier
+        {t("checkout.atelier")}
       </p>
       <h1 className="font-display text-3xl font-bold text-pearl">{t("checkout.title")}</h1>
 
@@ -225,13 +225,13 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
 
       <div className="mt-4 grid grid-cols-3 gap-2 text-[10px] text-mist">
         <span className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 uppercase tracking-[0.16em] text-emerald-200/80">
-          <Lock className="h-3 w-3" /> SSL secure
+          <Lock className="h-3 w-3" /> {t("checkout.sslSecure")}
         </span>
         <span className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 uppercase tracking-[0.16em] text-emerald-200/80">
-          <ShieldCheck className="h-3 w-3" /> Buyer protection
+          <ShieldCheck className="h-3 w-3" /> {t("checkout.buyerProtection")}
         </span>
         <span className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 uppercase tracking-[0.16em] text-emerald-200/80">
-          <Truck className="h-3 w-3" /> Tracked ship
+          <Truck className="h-3 w-3" /> {t("checkout.trackedShipping")}
         </span>
       </div>
 
@@ -293,7 +293,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
                 <Input
                   id="reward"
                   value={rewardInput}
-                  placeholder="e.g. ILWIR10"
+                  placeholder={t("checkout.rewardPlaceholder")}
                   onChange={(e) => {
                     setRewardInput(e.target.value.toUpperCase());
                     setRewardError(null);
@@ -332,7 +332,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
               )}
               {rewardError && <p className="mt-2 text-[11px] text-rose-400">{rewardError}</p>}
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">
-                One reward per order · not combinable
+                {t("checkout.oneReward")}
               </p>
             </div>
 
@@ -345,7 +345,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
             disabled={source === "live" && liveOrderMut.isPending}
           >
             {source === "live" && liveOrderMut.isPending
-              ? "Creating order…"
+              ? t("checkout.creatingOrder")
               : t("checkout.continue")}
           </Button>
         </form>

@@ -57,10 +57,10 @@ function ProfileBellLink() {
     </Link>
   );
 }
-import { useUserId } from "@/hooks/use-user-id";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
 import {
   getIdentity,
@@ -210,6 +210,7 @@ export const Route = createFileRoute("/_tabs/profile")({
 });
 
 function ProfilePage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const { user } = useAuth();
   const barakah = useApp((s) => s.barakah);
@@ -414,7 +415,7 @@ function ProfilePage() {
             ILWIR Sports
           </p>
           <h1 className="font-display text-base font-black uppercase tracking-[0.18em] text-pearl">
-            Athlete Identity
+            {t("profile.identity.title")}
           </h1>
         </div>
         <ProfileBellLink />
@@ -505,7 +506,7 @@ function ProfilePage() {
                   </Link>
                 )}
                 <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/40 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
-                  <Sparkles className="h-3 w-3" /> {id?.tier.name ?? "Rookie"}
+                  <Sparkles className="h-3 w-3" /> {id?.tier.name ?? t("profile.identity.rookie")}
                 </p>
                 {builderQ.data && builderQ.data.referrals > 0 && (
                   <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-gold">
@@ -530,7 +531,7 @@ function ProfilePage() {
           <div className="relative mt-5">
             <div className="flex items-baseline justify-between">
               <p className="font-display text-[11px] uppercase tracking-[0.28em] text-mist">
-                Progression
+                {t("profile.identity.progression")}
               </p>
               <p className="font-mono text-[11px] text-pearl/80">
                 {id?.xpIntoLevel ?? 0}
@@ -559,12 +560,12 @@ function ProfilePage() {
                 <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/10 px-2.5 py-1 text-[10px] font-semibold text-gold">
                   <span className="font-mono tabular-nums">{remaining} XP</span>
                   <span className="text-gold/80">
-                    to Lv {id.level + 1} — about one session away
+                    {t("profile.identity.nearMiss", { next: id.level + 1 })}
                   </span>
                 </p>
               ) : (
                 <p className="mt-2 text-[10px] text-mist">
-                  {remaining} XP to Lv {id.level + 1}
+                  {t("profile.identity.xpToNext", { remaining, next: id.level + 1 })}
                 </p>
               );
             })()}
@@ -573,21 +574,21 @@ function ProfilePage() {
           {/* consistency rings */}
           <div className="relative mt-5 grid grid-cols-3 gap-3">
             <Ring
-              label="Consistency"
+              label={t("profile.stats.consistency")}
               value={id?.consistency ?? 0}
               suffix="%"
               tone="emerald"
               icon={Target}
             />
             <div>
-              <Ring label="Streak 🔥" value={streakCurrent} suffix="d" tone="gold" icon={Flame} />
+              <Ring label={t("profile.stats.streak")} value={streakCurrent} suffix="d" tone="gold" icon={Flame} />
               {streakLongest > 0 && (
                 <p className="mt-1 text-center text-[10px] uppercase tracking-[0.18em] text-mist">
-                  Longest {streakLongest}d
+                  {t("profile.stats.longestStreak", { days: streakLongest })}
                 </p>
               )}
             </div>
-            <Ring label="Wins" value={stats?.wins ?? 0} tone="emerald" icon={Trophy} />
+            <Ring label={t("profile.stats.wins")} value={stats?.wins ?? 0} tone="emerald" icon={Trophy} />
           </div>
         </motion.div>
       </section>
@@ -612,8 +613,8 @@ function ProfilePage() {
             stats={athleteStatsQ.data.stats}
             ovr={athleteStatsQ.data.ovr}
             tier={athleteStatsQ.data.tier}
-            title="Reputation"
-            subtitle="Live · updated as you play"
+            title={t("profile.reputation.title")}
+            subtitle={t("profile.reputation.subtitle")}
             isSelf
             playerName={profile?.display_name ?? profile?.username ?? "ILWIR Athlete"}
           />
@@ -654,25 +655,25 @@ function ProfilePage() {
       >
         {[
           {
-            l: "Sessions",
+            l: t("profile.stats.sessions"),
             v: stats?.sessions ?? 0,
             accent: "emerald" as const,
             Icon: Calendar,
           },
           {
-            l: "Hosted ✓",
+            l: t("profile.stats.hosted"),
             v: stats?.hostedValidated ?? stats?.hosted ?? 0,
             accent: "gold" as const,
             Icon: Zap,
           },
           {
-            l: "MVPs",
+            l: t("profile.stats.mvps"),
             v: stats?.mvps ?? 0,
             accent: "gold" as const,
             Icon: Trophy,
           },
           {
-            l: "Salah",
+            l: t("profile.stats.salah"),
             v: stats?.prayerDays30 ?? 0,
             accent: "emerald" as const,
             Icon: Sparkles,
@@ -690,8 +691,8 @@ function ProfilePage() {
 
       <section className="mx-5 mt-3" data-testid="profile-view-breakdown">
         <ViewBreakdownCTA
-          label="View breakdown"
-          hint="See your reputation, missions, and share bonuses"
+          label={t("profile.reputation.viewBreakdown")}
+          hint={t("profile.reputation.viewBreakdownHint")}
           onClick={() => {
             if (typeof document !== "undefined") {
               const button = document.getElementById(
@@ -723,7 +724,7 @@ function ProfilePage() {
       {/* ============ Clubs ============ */}
       {(data?.clubs?.length ?? 0) > 0 && (
         <>
-          <h2 className="mt-4 px-5 font-display text-lg font-bold text-pearl">Brotherhood</h2>
+          <h2 className="mt-4 px-5 font-display text-lg font-bold text-pearl">{t("profile.clubs.title")}</h2>
           <div className="mt-2 flex gap-3 overflow-x-auto px-5 pb-2">
             {(data?.clubs ?? []).map((c: any) => (
               <Link
@@ -748,7 +749,7 @@ function ProfilePage() {
                   )}
                 </div>
                 <p className="line-clamp-1 text-center text-[11px] font-semibold text-pearl">
-                  {c.clubs?.name ?? "Club"}
+                  {c.clubs?.name ?? t("profile.clubs.fallback")}
                 </p>
                 <p className="text-[9px] uppercase tracking-[0.22em] text-mist">{c.role}</p>
               </Link>
@@ -776,26 +777,26 @@ function ProfilePage() {
         {[
           {
             icon: Gift,
-            label: "Rewards & discounts",
-            value: id ? `Lv ${id.level} unlocks` : "—",
+            label: t("profile.links.rewards"),
+            value: id ? t("profile.links.rewardsValue", { level: id.level }) : "—",
             to: "/rewards" as const,
           },
           {
             icon: BarChart3,
-            label: "Match history",
-            value: `${stats?.sessions ?? 0} played`,
+            label: t("profile.links.history"),
+            value: t("profile.links.historyValue", { count: stats?.sessions ?? 0 }),
             to: "/sessions/mine" as const,
           },
           {
             icon: ImageIcon,
-            label: "Gallery",
-            value: "Albums & media",
+            label: t("profile.links.gallery"),
+            value: t("profile.links.galleryValue"),
             to: "/gallery" as const,
           },
           {
             icon: Award,
-            label: "ILWIR+ membership",
-            value: id && id.level >= 6 ? "Active" : "Locked",
+            label: t("profile.links.membership"),
+            value: id && id.level >= 6 ? t("profile.links.membershipActive") : t("profile.links.membershipLocked"),
             to: null,
           },
         ].map((row) => {
