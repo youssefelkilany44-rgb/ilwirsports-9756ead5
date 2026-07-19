@@ -127,10 +127,7 @@ function SessionsErrorFallback({ error, reset }: { error: Error; reset: () => vo
       className="mx-auto flex max-w-screen-sm flex-col items-center gap-4 px-6 py-16 text-center"
     >
       <h2 className="text-lg font-semibold text-pearl">{t("sessions.errorTitle")}</h2>
-      <p className="max-w-xs text-sm text-mist">
-        The screen hit an unexpected error. Your other tabs are still working — try again, or jump
-        home.
-      </p>
+      <p className="max-w-xs text-sm text-mist">{t("sessions.errorBody")}</p>
       <pre className="max-w-full overflow-hidden text-[10px] text-mist/70">{error.message}</pre>
       <div className="flex gap-2">
         <button
