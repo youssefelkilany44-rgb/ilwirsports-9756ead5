@@ -48,7 +48,7 @@ export const getProductSeo = createServerFn({ method: "GET" })
       const { data: row } = await supabaseAdmin
         .from("products")
         .select(
-          "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, preorder, metadata, faq, video_url, video_poster_url, video_width, video_height, primary_media, product_images(url, position), product_variants(price_cents, stock, is_active)",
+          "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, preorder, metadata, faq, video_url, video_poster_url, video_width, video_height, primary_media, product_images(url, position), product_variants(price_cents, stock)",
         )
         .eq("slug", data.slug)
         .eq("is_active", true)
@@ -84,9 +84,7 @@ export const getProductSeo = createServerFn({ method: "GET" })
         primaryMedia === "video"
           ? (videoPoster ?? imgs[0]?.url ?? null)
           : (imgs[0]?.url ?? videoPoster ?? null);
-      const activeVariants = (((row as any).product_variants ?? []) as any[]).filter(
-        (variant) => variant?.is_active !== false,
-      );
+      const activeVariants = ((row as any).product_variants ?? []) as any[];
       const variantPrices = activeVariants
         .map((variant) => Number(variant?.price_cents))
         .filter((price) => Number.isFinite(price) && price >= 0);

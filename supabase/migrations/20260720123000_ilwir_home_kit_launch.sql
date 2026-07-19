@@ -115,7 +115,12 @@ begin
     (kit_id, 'https://ilwirsports.app/store/ilwir-home-kit/complete-player-system.png', 'ILWIR SPORTS Complete Player System kit and included accessories', 2),
     (kit_id, 'https://ilwirsports.app/store/ilwir-home-kit/system-accessories.png', 'Compression leg sleeves, shin guards, anti-slip socks, sports tape and drawstring bag', 3);
 
-  delete from public.product_variants where product_id = kit_id;
+  -- Preserve variant IDs referenced by carts/orders. Retire any previous kit
+  -- shape, then upsert the canonical package/size SKUs below.
+  update public.product_variants
+  set package_id = null,
+      stock = 0
+  where product_id = kit_id;
   delete from public.product_packages where product_id = kit_id;
   insert into public.product_packages (
     product_id, code, title, included_items, price_cents, campaign_eligible, sort
@@ -143,7 +148,17 @@ begin
         current_package.sort,
         null,
         null
-      );
+      )
+      on conflict (sku) do update set
+        product_id = excluded.product_id,
+        package_id = excluded.package_id,
+        size = excluded.size,
+        color = excluded.color,
+        stock = excluded.stock,
+        price_cents = excluded.price_cents,
+        sort = excluded.sort,
+        gtin = excluded.gtin,
+        mpn = excluded.mpn;
     end loop;
   end loop;
 end $$;
