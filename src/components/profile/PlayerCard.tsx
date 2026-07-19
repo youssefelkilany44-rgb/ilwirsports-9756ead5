@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "framer-motion";
-import { Calendar, MapPin, Zap, Trophy, Shield, Sparkles, BadgeCheck } from "lucide-react";
+import { Calendar, MapPin, Zap, Trophy, Shield, Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getPlayerInsights } from "@/lib/player-insights.functions";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
@@ -182,14 +182,6 @@ export function PlayerCard({
                   className="min-w-0 truncate text-xl"
                   fallbackColor="text-pearl"
                 />
-                {verified && (
-                  <BadgeCheck
-                    className="h-4 w-4 shrink-0 text-emerald-glow"
-                    style={{
-                      filter: "drop-shadow(0 0 6px oklch(0.78 0.17 156 / 0.8))",
-                    }}
-                  />
-                )}
               </h3>
               <div className="mt-0.5 flex items-center gap-2 text-[10px]">
                 <span className="font-mono uppercase tracking-[0.2em] text-mist">

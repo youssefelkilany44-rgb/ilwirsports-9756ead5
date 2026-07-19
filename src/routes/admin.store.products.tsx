@@ -1757,8 +1757,7 @@ function ProductDialog({
                     v.description.trim().length < 40 ||
                     (editing.product_images?.length ?? 0) + importedImages.length === 0 ||
                     (v.faq ?? []).some(
-                      (r: any) =>
-                        (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()),
+                      (r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()),
                     )))
               }
               className={

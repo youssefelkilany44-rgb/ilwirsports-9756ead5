@@ -603,7 +603,6 @@ function ProfilePage() {
         energy={(data as any)?.energy ?? null}
         verified={(profile as any)?.verified ?? false}
         displayTier={asDisplayTier(membershipTier)}
-        displayTier={membershipTier as any}
       />
 
       {/* ============ Athlete Stats System ============ */}
