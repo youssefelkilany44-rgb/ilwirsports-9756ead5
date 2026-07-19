@@ -14,7 +14,16 @@ type LdOffer = {
   url: string;
   priceCurrency: string;
   price: string;
-  availability: `https://schema.org/${"InStock" | "OutOfStock"}`;
+  availability: `https://schema.org/${"InStock" | "OutOfStock" | "PreOrder"}`;
+};
+type LdAggregateOffer = {
+  "@type": "AggregateOffer";
+  url: string;
+  priceCurrency: string;
+  lowPrice: string;
+  highPrice: string;
+  offerCount: number;
+  availability: `https://schema.org/${"InStock" | "OutOfStock" | "PreOrder"}`;
 };
 type LdAggregateRating = {
   "@type": "AggregateRating";
@@ -39,7 +48,7 @@ type LdProduct = {
   image?: string;
   sku?: string;
   brand: { "@type": "Brand"; name: string };
-  offers: LdOffer;
+  offers: LdOffer | LdAggregateOffer;
   aggregateRating?: LdAggregateRating;
   review?: LdReview[];
 };
@@ -83,8 +92,13 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       (seo.seo_description && seo.seo_description.trim()) ||
       (seo.description ?? "").trim().slice(0, 158) ||
       "Shop premium ILWIR sports gear — curated by players, hosts, and clubs.";
-    const price = (seo.price_cents / 100).toFixed(2);
-    const inStock = (seo.status ?? "").toLowerCase() !== "sold_out";
+    const price = (seo.min_price_cents / 100).toFixed(2);
+    const highPrice = (seo.max_price_cents / 100).toFixed(2);
+    const availability = seo.preorder
+      ? "https://schema.org/PreOrder"
+      : seo.total_stock > 0
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock";
     // Fallback share image when a product has no gallery images yet — the
     // ILWIR site logo keeps social previews on-brand instead of a blank card.
     const DEFAULT_SHARE_IMAGE = "https://ilwirsports.app/og-default.jpg";
@@ -106,11 +120,13 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       sku: seo.slug,
       brand: { "@type": "Brand", name: "ILWIR" },
       offers: {
-        "@type": "Offer",
+        "@type": "AggregateOffer",
         url,
         priceCurrency: seo.currency,
-        price,
-        availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+        lowPrice: price,
+        highPrice,
+        offerCount: seo.offer_count,
+        availability,
       },
     };
 

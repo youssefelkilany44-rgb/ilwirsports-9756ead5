@@ -15,10 +15,15 @@ export type ProductSeo = {
   title: string;
   description: string | null;
   price_cents: number;
+  min_price_cents: number;
+  max_price_cents: number;
+  offer_count: number;
   compare_at_price_cents: number | null;
   currency: string;
   image_url: string | null;
   status: string | null;
+  preorder: boolean;
+  total_stock: number;
   seo_title: string | null;
   seo_description: string | null;
   keywords: string[];
@@ -43,10 +48,14 @@ export const getProductSeo = createServerFn({ method: "GET" })
       const { data: row } = await supabaseAdmin
         .from("products")
         .select(
-          "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, metadata, faq, video_url, video_poster_url, video_width, video_height, primary_media, product_images(url, position)",
+          "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, preorder, metadata, faq, video_url, video_poster_url, video_width, video_height, primary_media, product_images(url, position), product_variants(price_cents, stock, is_active)",
         )
         .eq("slug", data.slug)
         .eq("is_active", true)
+        .is("archived_at", null)
+        .is("draft_of", null)
+        .or("status.eq.published,status.eq.active,status.is.null")
+        .or(`publish_at.is.null,publish_at.lte.${new Date().toISOString()}`)
         .maybeSingle();
       if (!row) return null;
       const imgs = ((row as any).product_images ?? [])
@@ -75,6 +84,19 @@ export const getProductSeo = createServerFn({ method: "GET" })
         primaryMedia === "video"
           ? (videoPoster ?? imgs[0]?.url ?? null)
           : (imgs[0]?.url ?? videoPoster ?? null);
+      const activeVariants = (((row as any).product_variants ?? []) as any[]).filter(
+        (variant) => variant?.is_active !== false,
+      );
+      const variantPrices = activeVariants
+        .map((variant) => Number(variant?.price_cents))
+        .filter((price) => Number.isFinite(price) && price >= 0);
+      const fallbackPrice = Math.max(0, Number((row as any).price_cents) || 0);
+      const minPrice = variantPrices.length > 0 ? Math.min(...variantPrices) : fallbackPrice;
+      const maxPrice = variantPrices.length > 0 ? Math.max(...variantPrices) : fallbackPrice;
+      const totalStock = activeVariants.reduce(
+        (sum, variant) => sum + Math.max(0, Number(variant?.stock) || 0),
+        0,
+      );
       // Reviews aggregate — REAL data only. Never fake a rating.
       const { data: reviewRows } = await supabaseAdmin
         .from("reviews")
@@ -102,10 +124,15 @@ export const getProductSeo = createServerFn({ method: "GET" })
         title: row.title,
         description: row.description ?? null,
         price_cents: row.price_cents ?? 0,
+        min_price_cents: minPrice,
+        max_price_cents: maxPrice,
+        offer_count: Math.max(1, variantPrices.length),
         compare_at_price_cents: (row as any).compare_at_price_cents ?? null,
         currency: (row.currency ?? "MYR").toUpperCase(),
         image_url: shareImage,
         status: row.status ?? null,
+        preorder: Boolean((row as any).preorder),
+        total_stock: totalStock,
         seo_title: meta.seo_title ?? null,
         seo_description: meta.seo_description ?? null,
         keywords,
