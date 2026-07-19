@@ -15,6 +15,7 @@ import * as React from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { parseLocale as parseRouteLocale } from "@/lib/locales";
+import { DOMAIN_DICTIONARIES } from "@/lib/i18n-domain-resources";
 
 export const LOCALES = ["en", "ms", "ar", "id", "tr", "ur", "fr"] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -542,7 +543,14 @@ const fr: Dict = {
   "theme.dayHint": "contraste perle structuré",
 };
 
-const DICTS: Partial<Record<Locale, Dict>> = { en, ms, ar, id, tr, ur, fr };
+const BASE_DICTIONARIES: Record<Locale, Dict> = { en, ms, ar, id, tr, ur, fr };
+const DICTS = LOCALES.reduce<Record<Locale, Dict>>(
+  (all, locale) => {
+    all[locale] = { ...BASE_DICTIONARIES[locale], ...DOMAIN_DICTIONARIES[locale] };
+    return all;
+  },
+  {} as Record<Locale, Dict>,
+);
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Store
@@ -620,8 +628,32 @@ export function inferLocale(opts?: { navigatorLanguage?: string }): Locale {
   }
 }
 
-export function translate(locale: Locale, key: string): string {
-  return DICTS[locale]?.[key] ?? en[key] ?? key;
+export function translationCoverage(locale: Locale) {
+  const required = Object.keys(DICTS.en);
+  const dictionary = DICTS[locale];
+  return {
+    required: required.length,
+    missing: required.filter((key) => !dictionary[key]?.trim()),
+    identicalToEnglish:
+      locale === "en"
+        ? []
+        : required.filter((key) => dictionary[key]?.trim() && dictionary[key] === DICTS.en[key]),
+  };
+}
+
+export function translate(
+  locale: Locale,
+  key: string,
+  values?: Record<string, string | number>,
+): string {
+  const localized = DICTS[locale]?.[key];
+  const fallback = DICTS.en[key];
+  let result = localized ?? fallback ?? key;
+  if (import.meta.env.DEV && locale !== "en" && !localized) result = `⟦${key}⟧`;
+  if (!values) return result;
+  return result.replace(/\{(\w+)\}/g, (match, name: string) =>
+    Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match,
+  );
 }
 
 /**
@@ -632,7 +664,10 @@ export function useI18n() {
   const locale = useLocaleStore((s) => s.locale);
   const setLocale = useLocaleStore((s) => s.setLocale);
 
-  const t = React.useCallback((key: string) => translate(locale, key), [locale]);
+  const t = React.useCallback(
+    (key: string, values?: Record<string, string | number>) => translate(locale, key, values),
+    [locale],
+  );
   const dir = LOCALE_META[locale].dir;
 
   return { locale, setLocale, t, dir };

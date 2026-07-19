@@ -38,6 +38,7 @@ import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { RewardLadder } from "./RewardLadder";
+import { useI18n } from "@/lib/i18n";
 
 export interface StorefrontProps {
   source: StorefrontSource;
@@ -85,6 +86,7 @@ const PILLARS = [
 ] as const;
 
 export function Storefront({ source, mode }: StorefrontProps) {
+  const { t } = useI18n();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source);
 
   const products = data?.products ?? [];
@@ -182,10 +184,10 @@ export function Storefront({ source, mode }: StorefrontProps) {
           className="absolute left-0 right-0 top-0 z-20 flex h-10 items-center justify-center text-[10px] uppercase tracking-[0.18em] text-mist"
         >
           {isFetching
-            ? "Refreshing…"
+            ? t("store.refreshing")
             : pullPx >= PULL_THRESHOLD
-              ? "Release to refresh"
-              : "Pull to refresh"}
+              ? t("store.releaseToRefresh")
+              : t("store.pullToRefresh")}
         </div>
       )}
 
@@ -194,28 +196,28 @@ export function Storefront({ source, mode }: StorefrontProps) {
         <div className="flex items-start justify-between">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-gold/80">
-              ILWIR · Atelier
+              {t("store.eyebrow")}
             </p>
             <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-pearl">
-              The <span className="text-gradient-gold">House</span> Store
+              {t("store.title")}
             </h1>
-            <p className="mt-1 text-sm text-mist">Wear the code. Carry the crest.</p>
+            <p className="mt-1 text-sm text-mist">{t("store.tagline")}</p>
           </div>
           <div className="flex gap-2">
             <button
-              aria-label="Open wishlist"
+              aria-label={t("store.openWishlist")}
               className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
             >
               <Heart className="h-4 w-4" />
-              <span className="sr-only">Wishlist</span>
+              <span className="sr-only">{t("store.wishlist")}</span>
             </button>
             <Link
               to={cartHref as any}
-              aria-label="Open shopping cart"
+              aria-label={t("store.openCart")}
               className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
             >
               <ShoppingBag className="h-4 w-4" />
-              <span className="sr-only">Cart</span>
+              <span className="sr-only">{t("store.cart")}</span>
             </Link>
           </div>
         </div>
@@ -225,22 +227,29 @@ export function Storefront({ source, mode }: StorefrontProps) {
         <div className="mt-3 flex items-center gap-2 rounded-full border border-border bg-card/70 px-4 py-2.5 backdrop-blur-md">
           <Search className="h-4 w-4 text-mist" />
           <input
-            placeholder="Search jerseys, hoodies, accessories"
+            placeholder={t("store.search")}
             className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
           />
         </div>
 
         <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-          {["All", "Jerseys", "Hoodies", "Shorts", "Socks", "Accessories"].map((t, i) => (
+          {[
+            "store.category.all",
+            "store.category.jerseys",
+            "store.category.hoodies",
+            "store.category.shorts",
+            "store.category.socks",
+            "store.category.accessories",
+          ].map((key, i) => (
             <button
-              key={t}
+              key={key}
               className={
                 i === 0
                   ? "shrink-0 rounded-full bg-gradient-gold px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-gold-sm"
                   : "shrink-0 rounded-full border border-border bg-card/60 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-md"
               }
             >
-              {t}
+              {t(key)}
             </button>
           ))}
         </div>
@@ -264,7 +273,11 @@ export function Storefront({ source, mode }: StorefrontProps) {
       )}
 
       {/* THE DROP — featured products rail */}
-      <SectionHeader eyebrow="Latest Drop" title="The Drop" hint="Limited release · numbered" />
+      <SectionHeader
+        eyebrow={t("store.dropEyebrow")}
+        title={t("store.dropTitle")}
+        hint={t("store.dropHint")}
+      />
 
       {isError ? (
         <div
@@ -272,15 +285,15 @@ export function Storefront({ source, mode }: StorefrontProps) {
           data-testid="store-error"
           className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist"
         >
-          <p className="font-semibold text-pearl">Couldn't load the store</p>
-          <p className="mt-1 text-xs">{(error as Error)?.message ?? "Please try again."}</p>
+          <p className="font-semibold text-pearl">{t("store.loadError")}</p>
+          <p className="mt-1 text-xs">{(error as Error)?.message ?? t("store.loadErrorBody")}</p>
           <button
             type="button"
             onClick={() => refetch()}
             disabled={isFetching}
             className="mt-3 min-h-11 rounded-full bg-gradient-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx disabled:opacity-60"
           >
-            {isFetching ? "Retrying…" : "Retry"}
+            {isFetching ? t("common.retrying") : t("common.retry")}
           </button>
         </div>
       ) : isLoading ? (
@@ -290,8 +303,8 @@ export function Storefront({ source, mode }: StorefrontProps) {
           data-testid="store-empty"
           className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist"
         >
-          <p className="font-semibold text-pearl">No products yet</p>
-          <p className="mt-1 text-xs">Check back soon — new drops land weekly.</p>
+          <p className="font-semibold text-pearl">{t("store.emptyTitle")}</p>
+          <p className="mt-1 text-xs">{t("store.emptyBody")}</p>
         </div>
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-3 px-5">
@@ -306,7 +319,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
       {/* COLLECTIONS GRID */}
       {collections.length > 0 && (
         <>
-          <SectionHeader eyebrow="Curated" title="Collections" />
+          <SectionHeader eyebrow={t("store.curated")} title={t("store.collections")} />
           <div className="mt-3 grid grid-cols-2 gap-3 px-5">
             {collections.slice(0, 6).map((c, i) => (
               <Reveal key={c.id} reduced={reduced} delay={i * 0.04}>
@@ -629,6 +642,7 @@ function CountdownSection({ s }: { s: StorefrontSection }) {
 }
 
 function StoryBlock() {
+  const { t } = useI18n();
   return (
     <section className="relative mx-5 mt-10 overflow-hidden rounded-[28px] border border-border bg-gradient-to-br from-card to-onyx p-8 text-center">
       <div
@@ -640,40 +654,37 @@ function StoryBlock() {
         }}
       />
       <p className="relative text-[10px] font-bold uppercase tracking-[0.32em] text-gold/80">
-        Our Code
+        {t("store.ourCode")}
       </p>
       <h3 className="relative mt-3 font-display text-2xl font-bold leading-tight text-pearl sm:text-3xl">
-        Built on <span className="text-gradient-gold">Iman</span>.<br />
-        Driven by Purpose.
+        {t("store.builtOnIman")}
+        <br />
+        {t("store.drivenByPurpose")}
       </h3>
-      <p className="relative mx-auto mt-3 max-w-md text-sm text-mist">
-        Every piece carries the crest. Every stitch carries the standard. Wear the values you train
-        by.
-      </p>
+      <p className="relative mx-auto mt-3 max-w-md text-sm text-mist">{t("store.story")}</p>
     </section>
   );
 }
 
 function MembersStrip({ cartHref }: { cartHref: string }) {
+  const { t } = useI18n();
   return (
     <section className="mx-5 mt-10 overflow-hidden rounded-2xl border border-emerald-core/30 bg-gradient-to-r from-emerald-deep/30 via-card to-card p-5">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-            Members · Early Access
+            {t("store.memberEyebrow")}
           </p>
           <p className="mt-1 font-display text-base font-bold text-pearl">
-            Drops land in your locker first.
+            {t("store.memberTitle")}
           </p>
-          <p className="mt-1 text-xs text-mist">
-            Reach Host Level 5 to unlock the early-access window.
-          </p>
+          <p className="mt-1 text-xs text-mist">{t("store.memberBody")}</p>
         </div>
         <Link
           to={cartHref as any}
           className="hidden shrink-0 rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl backdrop-blur-md sm:inline-block"
         >
-          Locker
+          {t("store.locker")}
         </Link>
       </div>
     </section>
@@ -681,12 +692,13 @@ function MembersStrip({ cartHref }: { cartHref: string }) {
 }
 
 function CollectionTile({ c }: { c: StorefrontCollection }) {
+  const { t } = useI18n();
   return (
     <div className="group relative block aspect-[4/5] overflow-hidden rounded-2xl border border-border bg-card transition hover:border-gold/40">
       {c.image_url ? (
         <SmartImage
           src={c.image_url}
-          alt={c.title ?? "Collection"}
+          alt={c.title ?? t("store.collection")}
           width={320}
           sizes="(max-width: 640px) 50vw, 320px"
           surface="store-grid"
@@ -697,19 +709,24 @@ function CollectionTile({ c }: { c: StorefrontCollection }) {
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-onyx via-onyx/30 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 p-3">
-        <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-gold/90">Collection</p>
-        <p className="mt-0.5 font-display text-sm font-bold text-pearl">{c.title ?? "Untitled"}</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-gold/90">
+          {t("store.collection")}
+        </p>
+        <p className="mt-0.5 font-display text-sm font-bold text-pearl">
+          {c.title ?? t("store.untitled")}
+        </p>
       </div>
     </div>
   );
 }
 
 function StorefrontSkeleton() {
+  const { t } = useI18n();
   return (
     <div
       data-testid="store-loading"
       role="status"
-      aria-label="Loading store products"
+      aria-label={t("store.loadingProducts")}
       className="mt-3 px-5"
     >
       <div className="grid grid-cols-2 gap-3">

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { createLeague } from "@/lib/leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { BackButton } from "@/components/navigation/BackButton";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/leagues/new")({
   validateSearch: (s: Record<string, unknown>) => {
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/leagues/new")({
 const SPORTS = ["futsal", "football", "basketball", "volleyball"] as const;
 
 function NewLeague() {
+  const { t } = useI18n();
   const uid = useUserId();
   const navigate = useNavigate();
   const { clubId, clubIdInvalid } = Route.useSearch();
@@ -39,9 +41,9 @@ function NewLeague() {
     return (
       <div className="min-h-screen grid place-items-center p-6 text-center">
         <div>
-          <p className="text-sm text-muted-foreground mb-3">Sign in to create a league.</p>
+          <p className="text-sm text-muted-foreground mb-3">{t("leagues.new.signInBody")}</p>
           <Link to="/login" className="text-primary text-sm font-medium">
-            Sign in
+            {t("leagues.new.signIn")}
           </Link>
         </div>
       </div>
@@ -49,7 +51,7 @@ function NewLeague() {
   }
 
   async function submit() {
-    if (name.trim().length < 2) return toast.error("Name required");
+    if (name.trim().length < 2) return toast.error(t("leagues.new.nameRequired"));
     setBusy(true);
     try {
       const row = await create({
@@ -61,7 +63,7 @@ function NewLeague() {
           club_id: clubId ?? null,
         },
       });
-      toast.success("League created");
+      toast.success(t("leagues.new.created"));
       navigate({
         to: "/leagues/$leagueId/console",
         params: { leagueId: row.id },
@@ -79,14 +81,16 @@ function NewLeague() {
       <div className="px-4 pt-6 flex items-center gap-3">
         <BackButton fallbackTo="/compete" />
         <div>
-          <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">Organizer</p>
+          <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">
+            {t("leagues.new.organizer")}
+          </p>
           <h1 className="text-xl font-semibold inline-flex items-center gap-2">
-            <Trophy className="size-5" /> New league
+            <Trophy className="size-5" /> {t("leagues.new.title")}
           </h1>
         </div>
         {clubId ? (
           <span className="ml-auto rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gold">
-            Club-organized
+            {t("leagues.new.clubOrganized")}
           </span>
         ) : null}
       </div>
@@ -95,25 +99,25 @@ function NewLeague() {
           data-testid="invalid-clubid-banner"
           className="mx-4 mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[12px] text-amber-200"
         >
-          The club link you used isn't valid. Creating this league as a personal event instead. Open
-          the Club console and tap <span className="font-bold">New league</span> to attach it to a
-          club.
+          {t("leagues.new.invalidClub")}
         </div>
       )}
       <div className="px-4 mt-6 space-y-4">
         <label className="block">
           <span className="text-xs uppercase tracking-wider text-muted-foreground">
-            League name
+            {t("leagues.new.name")}
           </span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. KL Futsal Open"
+            placeholder={t("leagues.new.namePlaceholder")}
             className="mt-2 w-full rounded-xl bg-background border border-border px-4 py-3 text-sm"
           />
         </label>
         <label className="block">
-          <span className="text-xs uppercase tracking-wider text-muted-foreground">Sport</span>
+          <span className="text-xs uppercase tracking-wider text-muted-foreground">
+            {t("leagues.new.sport")}
+          </span>
           <div className="mt-2 grid grid-cols-4 gap-2">
             {SPORTS.map((s) => (
               <button
@@ -129,7 +133,7 @@ function NewLeague() {
         </label>
         <label className="block">
           <span className="text-xs uppercase tracking-wider text-muted-foreground">
-            City (optional)
+            {t("leagues.new.city")}
           </span>
           <input
             value={city}
@@ -139,7 +143,7 @@ function NewLeague() {
         </label>
         <label className="block">
           <span className="text-xs uppercase tracking-wider text-muted-foreground">
-            Description (optional)
+            {t("leagues.new.description")}
           </span>
           <textarea
             value={description}
@@ -153,7 +157,7 @@ function NewLeague() {
           disabled={busy}
           className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
         >
-          {busy && <Loader2 className="size-4 animate-spin" />} Create league
+          {busy && <Loader2 className="size-4 animate-spin" />} {t("leagues.new.create")}
         </button>
       </div>
     </div>

@@ -15,6 +15,7 @@ import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { TabErrorFallback } from "@/components/TabErrorFallback";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { ErrorState } from "@/components/ui/empty-state";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_tabs/clubs")({
   head: () => ({
@@ -50,6 +51,7 @@ export const Route = createFileRoute("/_tabs/clubs")({
 });
 
 function ClubsPage() {
+  const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [sportId, setSportId] = useState<string | null>(null);
   const [city, setCity] = useState<string | null>(null);
@@ -105,28 +107,26 @@ function ClubsPage() {
         <div className="flex items-center gap-2">
           <KeyRound className="h-3 w-3 text-gold" strokeWidth={2.2} />
           <p className="text-[10px] font-bold uppercase tracking-[0.42em] text-gold">
-            Members · by invitation
+            {t("clubs.eyebrow")}
           </p>
         </div>
-        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">The Clubs</h1>
-        <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-mist">
-          Private chapters. Founder-led. Entry is by invitation or quiet apply — never by accident.
-        </p>
+        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">{t("clubs.title")}</h1>
+        <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-mist">{t("clubs.subtitle")}</p>
         <div className="mt-5 h-px w-full bg-gradient-to-r from-transparent via-gold/30 to-transparent" />
       </section>
 
       <section className="mt-4 px-5">
         <MembershipInlineBanner
-          eyebrow="Lead your chapter"
-          title="Pro runs 3 clubs · Elite unlimited"
-          subtitle="Featured listings · Founder tools · Members-only events"
+          eyebrow={t("clubs.bannerEyebrow")}
+          title={t("clubs.bannerTitle")}
+          subtitle={t("clubs.bannerSubtitle")}
         />
       </section>
 
       {!loadingMine && (myClubs?.length ?? 0) > 0 && (
         <section className="mt-6 px-5">
           <h2 className="mb-3 text-[10px] font-bold uppercase tracking-[0.32em] text-mist">
-            Your chapters
+            {t("clubs.yourChapters")}
           </h2>
           <div className="flex gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {myClubs!.map((c: any) => (
@@ -167,7 +167,7 @@ function ClubsPage() {
                     </p>
                     <p className="truncate font-display text-base font-bold text-pearl">{c.name}</p>
                     <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
-                      {String(c.member_count).padStart(3, "0")} members
+                      {String(c.member_count).padStart(3, "0")} {t("common.members")}
                       {c.region ? ` · ${c.region}` : ""}
                     </p>
                   </div>
@@ -184,7 +184,7 @@ function ClubsPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search the directory"
+            placeholder={t("clubs.search")}
             className="flex-1 bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
           />
         </div>
@@ -196,7 +196,7 @@ function ClubsPage() {
                 sportId === null ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
               }`}
             >
-              All sports
+              {t("clubs.allSports")}
             </button>
             {sports.map((s) => (
               <button
@@ -221,7 +221,7 @@ function ClubsPage() {
                 city === null ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
               }`}
             >
-              All cities
+              {t("clubs.allCities")}
             </button>
             {cities.map((cc) => (
               <button
@@ -240,29 +240,36 @@ function ClubsPage() {
 
       <section className="mt-6 px-5 pb-[var(--fab-clearance)]">
         <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="text-[10px] font-bold uppercase tracking-[0.32em] text-mist">Directory</h2>
+          <h2 className="text-[10px] font-bold uppercase tracking-[0.32em] text-mist">
+            {t("clubs.directory")}
+          </h2>
           {!isLoading && (all?.length ?? 0) > 0 && (
             <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-mist/70">
-              {String(all!.length).padStart(3, "0")} listed
+              {String(all!.length).padStart(3, "0")} {t("common.listed")}
             </p>
           )}
         </div>
         {isLoading ? (
-          <div role="status" aria-label="Loading clubs" className="space-y-2" data-clubs-skeleton>
+          <div
+            role="status"
+            aria-label={t("clubs.loading")}
+            className="space-y-2"
+            data-clubs-skeleton
+          >
             {Array.from({ length: 6 }).map((_, i) => (
               <ClubCardSkeleton key={i} delay={i * 0.1} />
             ))}
           </div>
         ) : isError ? (
           <ErrorState
-            title="Couldn't load clubs"
-            description="Check your connection and try again."
+            title={t("clubs.loadError")}
+            description={t("clubs.loadErrorBody")}
             action={
               <button
                 onClick={() => refetch()}
                 className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
               >
-                Try again
+                {t("common.tryAgain")}
               </button>
             }
           />
@@ -272,11 +279,9 @@ function ClubsPage() {
           <div className="rounded-2xl border border-dashed border-gold/25 bg-card/40 p-8 text-center">
             <KeyRound className="mx-auto h-5 w-5 text-gold" strokeWidth={2} />
             <p className="mt-3 font-display text-base font-semibold text-pearl">
-              The directory is quiet.
+              {t("clubs.emptyTitle")}
             </p>
-            <p className="mt-1.5 text-xs text-mist">
-              Be the founder. Open a chapter and invite your first ten.
-            </p>
+            <p className="mt-1.5 text-xs text-mist">{t("clubs.emptyBody")}</p>
           </div>
         ) : (
           <ul className="divide-y divide-gold/10 overflow-hidden rounded-2xl border border-gold/15 bg-card/40">
@@ -305,12 +310,12 @@ function ClubsPage() {
                         </span>
                       )}
                       <span className="rounded-full border border-emerald-glow/20 bg-emerald-glow/5 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow/80">
-                        {(c as any).current_division ?? "No league yet"}
+                        {(c as any).current_division ?? t("clubs.noLeague")}
                       </span>
                       <span className="rounded-full border border-mist/15 bg-card px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist/70">
                         {typeof (c as any).reliability_pct === "number"
-                          ? `${(c as any).reliability_pct}% reliable`
-                          : "New club"}
+                          ? `${(c as any).reliability_pct}% ${t("clubs.reliable")}`
+                          : t("clubs.newClub")}
                       </span>
                     </div>
                     <p className="mt-1 truncate font-mono text-[10px] uppercase tracking-[0.2em] text-mist">
@@ -318,7 +323,7 @@ function ClubsPage() {
                         {String(c.member_count).padStart(3, "0")}
                       </span>
                       <span className="mx-1.5 text-mist/40">·</span>
-                      members
+                      {t("common.members")}
                       {c.city ? (
                         <>
                           <span className="mx-1.5 text-mist/40">·</span>
@@ -343,15 +348,15 @@ function ClubsPage() {
         )}
 
         <p className="mt-5 text-center text-[10px] uppercase tracking-[0.3em] text-mist/60">
-          Discretion is the standard
+          {t("clubs.standard")}
         </p>
       </section>
 
       <FloatingActionButton
         to="/clubs/new"
         icon={<Plus className="h-6 w-6" strokeWidth={2.4} />}
-        label="Found"
-        ariaLabel="Found a club"
+        label={t("clubs.found")}
+        ariaLabel={t("clubs.foundAria")}
       />
     </div>
   );
