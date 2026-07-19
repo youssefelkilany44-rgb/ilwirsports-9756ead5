@@ -14,6 +14,8 @@ import { useMembership } from "@/hooks/use-membership";
 import { hasPerk, requiredTierFor, type MembershipTier } from "@/lib/membership-perks";
 import { cn } from "@/lib/utils";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { TierName } from "@/components/identity/TierName";
+import { TIER_THEME } from "@/lib/tier-theme";
 
 const ICONS = {
   calendar: Calendar,
@@ -75,6 +77,8 @@ export function PlayerCard({
   const rank = s?.rank ?? { title: "Rising Rookie", tier: "bronze" as const };
   const live = (s?.liveStatus ?? "idle") as "live" | "upcoming" | "idle";
   const effectiveTier = (membership.tier ?? displayTier) as MembershipTier;
+  const visualTier = asDisplayTier(effectiveTier);
+  const tierTheme = TIER_THEME[visualTier];
   const canSeeAdvancedInsights = hasPerk(effectiveTier, "ai.advancedInsights");
   const aiRequiredTier = requiredTierFor("ai.advancedInsights");
 
@@ -93,10 +97,8 @@ export function PlayerCard({
         transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
         className="relative overflow-hidden rounded-[28px] p-[2px]"
         style={{
-          background:
-            "conic-gradient(from 140deg at 50% 50%, oklch(0.86 0.08 84 / 0.95), oklch(0.55 0.14 160 / 0.9), oklch(0.78 0.13 80 / 0.95), oklch(0.78 0.17 156 / 0.85), oklch(0.86 0.08 84 / 0.95))",
-          boxShadow:
-            "0 0 0 1px oklch(0.86 0.08 84 / 0.3), 0 30px 70px -25px oklch(0.78 0.17 156 / 0.45)",
+          background: tierTheme.ringGradient,
+          boxShadow: `0 0 0 1px ${tierTheme.glow}, 0 30px 70px -25px ${tierTheme.glow}`,
         }}
       >
         {/* Static outer glow — per ILWIR motion policy (no ambient loops off /) */}
@@ -141,7 +143,7 @@ export function PlayerCard({
                 userId={user?.id}
                 avatarUrl={avatarUrl}
                 displayName={name || initial}
-                tier={asDisplayTier(displayTier)}
+                tier={visualTier}
                 size={76}
                 level={level}
                 verified={verified}
@@ -172,8 +174,14 @@ export function PlayerCard({
                 )}
               </div>
 
-              <h3 className="mt-1 flex items-center gap-1.5 truncate font-display text-xl font-black leading-tight text-pearl">
-                <span className="truncate">{name}</span>
+              <h3 className="mt-1 flex min-w-0 items-center gap-1.5 font-display text-xl font-black leading-tight">
+                <TierName
+                  name={name}
+                  tier={visualTier}
+                  verified={verified}
+                  className="min-w-0 truncate text-xl"
+                  fallbackColor="text-pearl"
+                />
                 {verified && (
                   <BadgeCheck
                     className="h-4 w-4 shrink-0 text-emerald-glow"

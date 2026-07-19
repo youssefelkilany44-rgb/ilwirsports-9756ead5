@@ -155,10 +155,10 @@ function regionFromLocale(navLang?: string | null): Region | null {
   return (REGIONS as readonly string[]).includes(code) ? code : null;
 }
 
-function regionFromTimezone(): Region | null {
+function regionFromTimezone(timeZone?: string | null): Region | null {
   if (typeof Intl === "undefined") return null;
   try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const tz = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
     return TZ_TO_REGION[tz] ?? null;
   } catch {
     return null;
@@ -169,10 +169,10 @@ function regionFromTimezone(): Region | null {
  * Pure-ish inference: synchronous best-guess from locale + timezone.
  * Never touches the network. Used immediately on mount.
  */
-export function inferRegionSync(navLang?: string | null): Region | null {
+export function inferRegionSync(navLang?: string | null, timeZone?: string | null): Region | null {
   return (
-    regionFromLocale(navLang ?? (typeof navigator !== "undefined" ? navigator.language : null)) ??
-    regionFromTimezone()
+    regionFromTimezone(timeZone) ??
+    regionFromLocale(navLang ?? (typeof navigator !== "undefined" ? navigator.language : null))
   );
 }
 

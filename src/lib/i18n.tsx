@@ -452,6 +452,7 @@ export const useLocaleStore = create<State>()(
       locale: readLocaleCookie() ?? "en",
       setLocale: (locale) => {
         persistLocaleCookie(locale);
+        applyLocaleDocumentAttributes(locale);
         set({ locale });
       },
     }),
@@ -480,6 +481,13 @@ export function getLocaleDocumentAttributes(locale: Locale): { lang: Locale; dir
 export function persistLocaleCookie(locale: Locale) {
   if (typeof document === "undefined") return;
   document.cookie = `${LOCALE_COOKIE_NAME}=${locale}; Path=/; Max-Age=${LOCALE_COOKIE_MAX_AGE}; SameSite=Lax`;
+}
+
+export function applyLocaleDocumentAttributes(locale: Locale) {
+  if (typeof document === "undefined") return;
+  const attributes = getLocaleDocumentAttributes(locale);
+  document.documentElement.setAttribute("lang", attributes.lang);
+  document.documentElement.setAttribute("dir", attributes.dir);
 }
 
 /**
@@ -538,8 +546,7 @@ export function I18nDirEffect() {
       return;
     }
     persistLocaleCookie(locale);
-    document.documentElement.setAttribute("lang", locale);
-    document.documentElement.setAttribute("dir", dir);
+    applyLocaleDocumentAttributes(locale);
   }, [locale, dir]);
   return null;
 }

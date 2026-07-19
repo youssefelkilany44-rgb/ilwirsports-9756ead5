@@ -602,6 +602,7 @@ function ProfilePage() {
         position={(data as any)?.position ?? null}
         energy={(data as any)?.energy ?? null}
         verified={(profile as any)?.verified ?? false}
+        displayTier={asDisplayTier(membershipTier)}
         displayTier={membershipTier as any}
       />
 

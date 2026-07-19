@@ -452,6 +452,7 @@ function ProductDialog({
   const polishFn = useServerFn(polishProductCopy);
   const genFn = useServerFn(generateProductContent);
   const addImg = useServerFn(addProductImage);
+  const getUpload = useServerFn(getProductImageUploadUrl);
   const upsertDraft = useServerFn(upsertProductDraftContent);
   const validateImg = useServerFn(validateProductImage);
   const saveHistory = useServerFn(saveProductAiDraft);
@@ -585,6 +586,13 @@ function ProductDialog({
   const [importMsg, setImportMsg] = useState<string | null>(null);
   const [importAttempts, setImportAttempts] = useState<SingleImportPreview["attempts"]>([]);
   const [importRecovery, setImportRecovery] = useState<string[]>([]);
+
+  async function getPendingImageSignedUrl(
+    ext: string,
+    opts?: { contentType?: string; size?: number },
+  ) {
+    return await getUpload({ data: { ext, ...(opts ?? {}) } as any });
+  }
 
   async function runGenerate() {
     if (!v.title) {
@@ -842,6 +850,23 @@ function ProductDialog({
               </div>
             </div>
           )}
+          <div className="mt-3 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3">
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-emerald-200/70">
+              Product media
+            </p>
+            <StoreImageDrop
+              multiple
+              label="Upload real product photos - they stay attached to this draft"
+              getSignedUrl={getPendingImageSignedUrl}
+              onUploaded={({ publicUrl }) =>
+                setImportedImages((current) => Array.from(new Set([...current, publicUrl])))
+              }
+            />
+            <p className="mt-2 text-[10px] leading-relaxed text-emerald-100/55">
+              Use this when a marketplace blocks automated image access. The source link stays in
+              the audit trail; only photos you upload or verify are used.
+            </p>
+          </div>
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -1247,7 +1272,8 @@ function ProductDialog({
               <div className="mt-4 space-y-2 text-xs">
                 {missing.length > 0 && (
                   <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-amber-100">
-                    <b>Save is disabled — still missing:</b> {missing.join(" · ")}
+                    <b>Publish readiness:</b> {missing.join(" · ")}. You can still save an
+                    incomplete draft.
                   </div>
                 )}
                 {jsonLdErrors.length > 0 && (
@@ -1725,13 +1751,15 @@ function ProductDialog({
                 saving ||
                 !v.title?.trim() ||
                 !v.slug?.trim() ||
-                !(v.price_cents > 0) ||
-                !v.description ||
-                v.description.trim().length < 40 ||
-                (editing.product_images?.length ?? 0) + importedImages.length === 0 ||
-                (v.faq ?? []).some(
-                  (r: any) => (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()),
-                )
+                (mode === "publish" &&
+                  (!(v.price_cents > 0) ||
+                    !v.description ||
+                    v.description.trim().length < 40 ||
+                    (editing.product_images?.length ?? 0) + importedImages.length === 0 ||
+                    (v.faq ?? []).some(
+                      (r: any) =>
+                        (r.q?.trim() || r.a?.trim()) && !(r.q?.trim() && r.a?.trim()),
+                    )))
               }
               className={
                 mode === "publish"
