@@ -51,6 +51,7 @@ import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { navLog } from "@/lib/nav-log";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { installManageSessionHydrationProbe } from "@/lib/debug/manage-session-log";
+import { useI18n } from "@/lib/i18n";
 
 installManageSessionHydrationProbe("route:_tabs.sessions");
 
@@ -118,13 +119,14 @@ export const Route = createFileRoute("/_tabs/sessions")({
 });
 
 function SessionsErrorFallback({ error, reset }: { error: Error; reset: () => void }) {
+  const { t } = useI18n();
   return (
     <section
       role="alert"
       aria-live="assertive"
       className="mx-auto flex max-w-screen-sm flex-col items-center gap-4 px-6 py-16 text-center"
     >
-      <h2 className="text-lg font-semibold text-pearl">Something went wrong on Sessions</h2>
+      <h2 className="text-lg font-semibold text-pearl">{t("sessions.errorTitle")}</h2>
       <p className="max-w-xs text-sm text-mist">
         The screen hit an unexpected error. Your other tabs are still working — try again, or jump
         home.
@@ -142,7 +144,7 @@ function SessionsErrorFallback({ error, reset }: { error: Error; reset: () => vo
           to="/"
           className="rounded-full border border-pearl/30 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-pearl"
         >
-          Go home
+          {t("sessions.goHome")}
         </Link>
       </div>
     </section>
@@ -167,6 +169,7 @@ type MineSub = "active" | "hosting" | "history";
 type NearbySub = "nearby" | "trending";
 
 function SessionsPage() {
+  const { t } = useI18n();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/sessions" });
   const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = search;
@@ -693,8 +696,8 @@ function SessionsPage() {
   return (
     <div className="pb-[var(--bottom-nav-h)]">
       <section className="px-5 pt-5">
-        <h1 className="font-display text-3xl font-bold text-pearl">Sessions</h1>
-        <p className="mt-1 text-sm text-mist">Find your game. Book a pitch. Bring barakah.</p>
+        <h1 className="font-display text-3xl font-bold text-pearl">{t("sessions.title")}</h1>
+        <p className="mt-1 text-sm text-mist">{t("sessions.tagline")}</p>
 
         <PersonalMotivation surface="sessions" className="mt-4" />
         <MembershipInlineBanner
@@ -1356,10 +1359,10 @@ function SessionsList({
         {isFetchingNextPage ? (
           <span className="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-mist">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Loading more
+            {t("sessions.loadingMore")}
           </span>
         ) : !hasNextPage && list.length > 0 ? (
-          <span className="text-[10px] uppercase tracking-[0.3em] text-mist">End of list</span>
+          <span className="text-[10px] uppercase tracking-[0.3em] text-mist">{t("sessions.end")}</span>
         ) : null}
       </div>
     </section>
@@ -1367,6 +1370,7 @@ function SessionsList({
 }
 
 function HistoryTruncatedBanner({ days }: { days: number }) {
+  const { t } = useI18n();
   useEffect(() => {
     try {
       import("@/lib/analytics").then(({ track }) =>
@@ -1381,9 +1385,9 @@ function HistoryTruncatedBanner({ days }: { days: number }) {
   return (
     <div className="mb-3 mx-5 rounded-2xl border border-gold/30 bg-card/70 p-3 text-center">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
-        Last {days} days only
+        {t("sessions.historyDays", { days })}
       </p>
-      <p className="mt-1 text-xs text-mist">Upgrade to keep every session, forever — no cutoff.</p>
+      <p className="mt-1 text-xs text-mist">{t("sessions.historyBody")}</p>
       <Link
         to="/membership"
         hash="pro"
@@ -1400,7 +1404,7 @@ function HistoryTruncatedBanner({ days }: { days: number }) {
         }}
         className="mt-2 inline-flex rounded-full bg-gradient-gold px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx"
       >
-        Upgrade to see full history
+        {t("sessions.historyCta")}
       </Link>
     </div>
   );

@@ -34,6 +34,7 @@ import { HomeTopMoversRail } from "@/components/home/HomeTopMoversRail";
 import { HomeFeedDiagnosticsPanel } from "@/components/home/HomeFeedDiagnosticsPanel";
 import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
 import { HomeCompeteCard } from "@/components/home/HomeCompeteCard";
+import { useI18n } from "@/lib/i18n";
 
 import { StackedDiscoveryRail } from "@/components/home/StackedDiscoveryRail";
 import { MembershipHomeSpotlight } from "@/components/membership/MembershipEntry";
@@ -505,6 +506,7 @@ function HomeSkeleton() {
 }
 
 function HomePage() {
+  const { t } = useI18n();
   const fetchFeed = useServerFn(getHomeFeed);
   const homeStoreFlagEnabled = useFeatureFlag("home_store_drops").enabled;
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -609,9 +611,9 @@ function HomePage() {
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
           <div className="flex-1">
             <p className="font-semibold">
-              {degraded === "timeout" ? "Feed took too long to load" : "Couldn't load your feed"}
+              {degraded === "timeout" ? t("home.feedSlow") : t("home.feedError")}
             </p>
-            <p className="text-mist">Showing a limited view while we try again.</p>
+            <p className="text-mist">{t("home.limited")}</p>
           </div>
           <button
             type="button"
@@ -921,11 +923,8 @@ function HomePage() {
               <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-gold/20 to-gold/5 ring-1 ring-gold/30">
                 <ShoppingBag className="h-6 w-6 text-gold" />
               </div>
-              <p className="font-display text-[14px] font-semibold text-pearl">No drops live yet</p>
-              <p className="mx-auto mt-1 max-w-xs text-[12px] leading-relaxed text-mist">
-                Our team is curating the next jersey drop. New gear lands here the moment it's
-                published — pull to refresh or tap below.
-              </p>
+              <p className="font-display text-[14px] font-semibold text-pearl">{t("home.noDrops")}</p>
+              <p className="mx-auto mt-1 max-w-xs text-[12px] leading-relaxed text-mist">{t("home.noDropsBody")}</p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
@@ -936,13 +935,13 @@ function HomePage() {
                   disabled={isFetching}
                   className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-gold transition hover:bg-gold/20 disabled:opacity-50"
                 >
-                  {isFetching ? "Refreshing…" : "Refresh products"}
+                  {isFetching ? t("store.refreshing") : t("home.refreshProducts")}
                 </button>
                 <Link
                   to="/store"
                   className="inline-flex items-center gap-1 rounded-full border border-border/60 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl/80 transition hover:text-pearl"
                 >
-                  Browse store
+                  {t("home.browseStore")}
                 </Link>
               </div>
             </div>
