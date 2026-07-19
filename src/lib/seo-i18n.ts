@@ -235,6 +235,7 @@ const COPY: Record<Lang, Partial<Record<CopyKeys, CopyFn | string>>> = {
   },
   zh: { nearMe: "附近", exploreNetwork: "探索网络" },
   ta: { nearMe: "என் அருகில்", exploreNetwork: "வலையமைப்பை ஆராய்க" },
+  ur: { nearMe: "میرے قریب", exploreNetwork: "نیٹ ورک دریافت کریں" },
   fr: {
     cityTitle: (v) => `${v.sport} à ${v.city} — Sessions, Clubs & Organisateurs | ILWIR`,
     cityDescription: (v) =>

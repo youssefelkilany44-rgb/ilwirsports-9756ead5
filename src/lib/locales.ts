@@ -9,7 +9,19 @@
  * ISO-639-1 lowercase, `country` is ISO-3166-1 alpha-2 uppercase.
  */
 
-export type Lang = "en" | "ms" | "id" | "ar" | "tr" | "ja" | "zh" | "ta" | "fr" | "de" | "es";
+export type Lang =
+  | "en"
+  | "ms"
+  | "id"
+  | "ar"
+  | "tr"
+  | "ur"
+  | "ja"
+  | "zh"
+  | "ta"
+  | "fr"
+  | "de"
+  | "es";
 
 export type Country =
   | "MY"
@@ -250,6 +262,16 @@ export const COUNTRIES: CountryProfile[] = [
     cities: ["toronto", "montreal", "vancouver", "calgary", "ottawa"],
     sports: ["basketball", "soccer", "tennis", "padel", "pickleball", "running"],
   },
+  {
+    country: "PK",
+    name: "Pakistan",
+    defaultLang: "ur",
+    supportedLangs: ["ur", "en"],
+    currency: "PKR",
+    flag: "🇵🇰",
+    cities: ["karachi", "lahore", "islamabad", "rawalpindi", "peshawar", "multan"],
+    sports: ["cricket", "football", "hockey", "squash", "badminton"],
+  },
 ];
 
 const COUNTRY_BY_CODE: Record<string, CountryProfile> = Object.fromEntries(
@@ -258,6 +280,7 @@ const COUNTRY_BY_CODE: Record<string, CountryProfile> = Object.fromEntries(
 
 const LANG_DIR: Partial<Record<Lang, "ltr" | "rtl">> = {
   ar: "rtl",
+  ur: "rtl",
 };
 
 function buildLocale(country: CountryProfile, lang: Lang): Locale {
