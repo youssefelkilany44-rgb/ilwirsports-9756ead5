@@ -55,7 +55,7 @@
   --font-arabic: "Amiri", "Scheherazade New", serif;
 }
 
-/* Default = dark luxury theme. We do not ship a light mode for v1. */
+/* Default = dark luxury theme. Day mode overrides the same semantic roles. */
 :root {
   --radius: 1rem;
 
@@ -105,25 +105,25 @@
 
   /* Soft top shadow used by sticky action bars so they float above the
      tabs without looking heavy. Tuned for both light and dark backgrounds. */
-  --action-bar-shadow: 0 -8px 24px -16px color-mix(in oklab, black 70%, transparent),
+  --action-bar-shadow:
+    0 -8px 24px -16px color-mix(in oklab, black 70%, transparent),
     0 -1px 0 0 color-mix(in oklab, var(--border) 60%, transparent);
 
-
   /* Surfaces */
-  --onyx: oklch(0.13 0 0);              /* #0A0A0A */
-  --obsidian: oklch(0.18 0 0);          /* #141414 */
-  --graphite: oklch(0.23 0 0);          /* #1F1F1F */
+  --onyx: oklch(0.13 0 0); /* #0A0A0A */
+  --obsidian: oklch(0.18 0 0); /* #141414 */
+  --graphite: oklch(0.23 0 0); /* #1F1F1F */
 
   /* Accents */
-  --emerald-core: oklch(0.68 0.16 158);    /* #0FAE72 */
-  --emerald-glow: oklch(0.78 0.17 156);    /* #36D399 */
+  --emerald-core: oklch(0.68 0.16 158); /* #0FAE72 */
+  --emerald-glow: oklch(0.78 0.17 156); /* #36D399 */
   --emerald-deep: oklch(0.42 0.12 160);
 
-  --gold: oklch(0.78 0.12 82);             /* #D4A857 */
+  --gold: oklch(0.78 0.12 82); /* #D4A857 */
   --gold-soft: oklch(0.86 0.08 84);
 
-  --pearl: oklch(0.97 0.005 90);           /* #F5F5F2 */
-  --mist: oklch(0.72 0.005 90);            /* #A3A3A3 */
+  --pearl: oklch(0.97 0.005 90); /* #F5F5F2 */
+  --mist: oklch(0.72 0.005 90); /* #A3A3A3 */
 
   /* Semantic mapping */
   --background: var(--onyx);
@@ -147,11 +147,22 @@
   --ring: var(--emerald-core);
 
   /* Premium gradients */
-  --gradient-emerald: linear-gradient(135deg, var(--emerald-deep) 0%, var(--emerald-core) 50%, var(--emerald-glow) 100%);
-  --gradient-gold: linear-gradient(135deg, oklch(0.55 0.12 82) 0%, var(--gold) 50%, var(--gold-soft) 100%);
-  --gradient-onyx: linear-gradient(180deg, oklch(0.18 0 0) 0%, oklch(0.10 0 0) 100%);
-  --gradient-barakah: radial-gradient(120% 80% at 50% 0%, oklch(0.42 0.12 160 / 0.35), transparent 60%),
-                       radial-gradient(80% 60% at 100% 100%, oklch(0.55 0.10 82 / 0.18), transparent 70%);
+  --gradient-emerald: linear-gradient(
+    135deg,
+    var(--emerald-deep) 0%,
+    var(--emerald-core) 50%,
+    var(--emerald-glow) 100%
+  );
+  --gradient-gold: linear-gradient(
+    135deg,
+    oklch(0.55 0.12 82) 0%,
+    var(--gold) 50%,
+    var(--gold-soft) 100%
+  );
+  --gradient-onyx: linear-gradient(180deg, oklch(0.18 0 0) 0%, oklch(0.1 0 0) 100%);
+  --gradient-barakah:
+    radial-gradient(120% 80% at 50% 0%, oklch(0.42 0.12 160 / 0.35), transparent 60%),
+    radial-gradient(80% 60% at 100% 100%, oklch(0.55 0.1 82 / 0.18), transparent 70%);
 
   /* Shadows */
   --shadow-elegant: 0 20px 50px -20px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.04);
@@ -173,7 +184,7 @@
   --surface-2: var(--obsidian);
   --surface-3: var(--graphite);
   --surface-glass: oklch(1 0 0 / 0.04);
-  --surface-elevated: oklch(0.20 0 0);
+  --surface-elevated: oklch(0.2 0 0);
 
   /* Hairlines & active borders */
   --hairline: oklch(1 0 0 / 0.07);
@@ -182,12 +193,15 @@
   --border-active-gold: oklch(0.78 0.12 82 / 0.55);
 
   /* Glow scale */
-  --glow-emerald-sm: 0 0 0 1px oklch(0.68 0.16 158 / 0.25), 0 6px 18px -8px oklch(0.68 0.16 158 / 0.45);
-  --glow-emerald-md: 0 0 0 1px oklch(0.68 0.16 158 / 0.35), 0 14px 38px -14px oklch(0.68 0.16 158 / 0.55);
-  --glow-emerald-lg: 0 0 0 1px oklch(0.78 0.17 156 / 0.45), 0 26px 70px -20px oklch(0.68 0.16 158 / 0.65);
-  --glow-gold-sm: 0 0 0 1px oklch(0.78 0.12 82 / 0.30), 0 6px 18px -8px oklch(0.78 0.12 82 / 0.40);
-  --glow-gold-md: 0 0 0 1px oklch(0.78 0.12 82 / 0.40), 0 14px 38px -14px oklch(0.78 0.12 82 / 0.50);
-  --glow-gold-lg: 0 0 0 1px oklch(0.86 0.08 84 / 0.55), 0 26px 70px -20px oklch(0.78 0.12 82 / 0.60);
+  --glow-emerald-sm:
+    0 0 0 1px oklch(0.68 0.16 158 / 0.25), 0 6px 18px -8px oklch(0.68 0.16 158 / 0.45);
+  --glow-emerald-md:
+    0 0 0 1px oklch(0.68 0.16 158 / 0.35), 0 14px 38px -14px oklch(0.68 0.16 158 / 0.55);
+  --glow-emerald-lg:
+    0 0 0 1px oklch(0.78 0.17 156 / 0.45), 0 26px 70px -20px oklch(0.68 0.16 158 / 0.65);
+  --glow-gold-sm: 0 0 0 1px oklch(0.78 0.12 82 / 0.3), 0 6px 18px -8px oklch(0.78 0.12 82 / 0.4);
+  --glow-gold-md: 0 0 0 1px oklch(0.78 0.12 82 / 0.4), 0 14px 38px -14px oklch(0.78 0.12 82 / 0.5);
+  --glow-gold-lg: 0 0 0 1px oklch(0.86 0.08 84 / 0.55), 0 26px 70px -20px oklch(0.78 0.12 82 / 0.6);
 
   /* Depth (layered shadows for cards/sheets) */
   --shadow-1: 0 1px 0 oklch(1 0 0 / 0.04) inset, 0 8px 22px -14px oklch(0 0 0 / 0.55);
@@ -217,13 +231,13 @@
  * ============================================================ */
 .light {
   /* Surfaces */
-  --onyx: oklch(1 0 0);                 /* page background */
-  --obsidian: oklch(0.985 0.002 90);    /* cards */
-  --graphite: oklch(0.96 0.003 90);     /* muted surfaces */
+  --onyx: oklch(0.965 0.006 210); /* cool pearl page canvas */
+  --obsidian: oklch(0.995 0.002 210); /* elevated white cards */
+  --graphite: oklch(0.925 0.008 210); /* visibly separated controls */
 
   /* Text */
-  --pearl: oklch(0.18 0.01 250);        /* primary text */
-  --mist: oklch(0.46 0.01 250);         /* secondary text */
+  --pearl: oklch(0.18 0.01 250); /* primary text */
+  --mist: oklch(0.46 0.01 250); /* secondary text */
 
   /* Semantic mapping */
   --background: var(--onyx);
@@ -242,8 +256,8 @@
   --accent-foreground: oklch(0.18 0.01 250);
   --destructive: oklch(0.55 0.22 27);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0 0 0 / 10%);
-  --input: oklch(0 0 0 / 14%);
+  --border: oklch(0.3 0.015 210 / 16%);
+  --input: oklch(0.3 0.015 210 / 22%);
   --ring: var(--emerald-core);
 
   /* Surfaces (semantic layers) */
@@ -264,17 +278,52 @@
   --shadow-4: 0 1px 0 oklch(0 0 0 / 0.08) inset, 0 50px 90px -30px oklch(0 0 0 / 0.32);
   --shadow-elegant: 0 20px 50px -20px oklch(0 0 0 / 0.18), 0 0 0 1px oklch(0 0 0 / 0.05);
 
-  --action-bar-shadow: 0 -8px 24px -16px oklch(0 0 0 / 0.18),
+  --action-bar-shadow:
+    0 -8px 24px -16px oklch(0 0 0 / 0.18),
     0 -1px 0 0 color-mix(in oklab, var(--border) 60%, transparent);
 
   color-scheme: light;
 }
 
+/* Legacy dark utility compatibility. New UI should use semantic tokens, but
+   these rules keep older surfaces readable while the migration continues. */
+.light body :where(.bg-black, .bg-onyx, .bg-obsidian) {
+  background-color: var(--card) !important;
+}
+.light body :where([class*="bg-black/"], [class*="bg-onyx/"], [class*="bg-obsidian/"]) {
+  background-color: color-mix(in oklab, var(--card) 90%, transparent) !important;
+}
+.light body :where([class*="border-white/"], [class*="border-black/"]) {
+  border-color: var(--border) !important;
+}
+.light body :where([class*="from-black"], [class*="from-onyx"]) {
+  --tw-gradient-from: var(--surface-2) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: color-mix(in oklab, var(--surface-2) 0%, transparent)
+    var(--tw-gradient-to-position) !important;
+}
+.light body :where([class*="to-black"], [class*="to-onyx"]) {
+  --tw-gradient-to: var(--surface-1) var(--tw-gradient-to-position) !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html,
+  body {
+    transition:
+      background-color 180ms ease,
+      color 180ms ease;
+  }
+}
 
 @layer base {
-  * { border-color: var(--color-border); }
+  * {
+    border-color: var(--color-border);
+  }
 
-  html, body, #root { height: 100%; }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
 
   body {
     background-color: var(--color-background);
@@ -292,19 +341,32 @@
   /* Every interactive primitive should respond to touch immediately and
      never show the platform's grey/blue tap flash — we provide our own
      pressed states via framer-motion. */
-  button, a, [role="button"], [data-pressable] {
+  button,
+  a,
+  [role="button"],
+  [data-pressable] {
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }
 
-  h1, h2, h3, h4, .font-display {
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
     font-family: var(--font-display);
     letter-spacing: -0.01em;
   }
 
   /* Scrollbars */
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-thumb { background: oklch(1 0 0 / 0.08); border-radius: 999px; }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: oklch(1 0 0 / 0.08);
+    border-radius: 999px;
+  }
 
   .input {
     width: 100%;
@@ -320,7 +382,9 @@
   .input:focus {
     border-color: var(--color-emerald-core);
   }
-  .input::placeholder { color: var(--color-mist); }
+  .input::placeholder {
+    color: var(--color-mist);
+  }
 
   .premium-input {
     width: 100%;
@@ -331,7 +395,10 @@
     font-size: 0.9rem;
     color: var(--color-pearl);
     outline: none;
-    transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+    transition:
+      border-color 180ms ease,
+      box-shadow 180ms ease,
+      background 180ms ease;
     backdrop-filter: blur(8px);
   }
   .premium-input:focus {
@@ -339,7 +406,9 @@
     box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-emerald-core) 18%, transparent);
     background: color-mix(in oklab, var(--color-card) 95%, transparent);
   }
-  .premium-input::placeholder { color: color-mix(in oklab, var(--color-mist) 75%, transparent); }
+  .premium-input::placeholder {
+    color: color-mix(in oklab, var(--color-mist) 75%, transparent);
+  }
 }
 
 @layer utilities {
@@ -355,37 +424,100 @@
     background-clip: text;
     color: transparent;
   }
-  .bg-gradient-emerald { background-image: var(--gradient-emerald); }
-  .bg-gradient-gold    { background-image: var(--gradient-gold); }
-  .bg-gradient-onyx    { background-image: var(--gradient-onyx); }
-  .shadow-elegant      { box-shadow: var(--shadow-elegant); }
-  .shadow-emerald-soft { box-shadow: var(--shadow-emerald); }
-  .shadow-gold-soft    { box-shadow: var(--shadow-gold); }
+  .bg-gradient-emerald {
+    background-image: var(--gradient-emerald);
+  }
+  .bg-gradient-gold {
+    background-image: var(--gradient-gold);
+  }
+  .bg-gradient-onyx {
+    background-image: var(--gradient-onyx);
+  }
+  .shadow-elegant {
+    box-shadow: var(--shadow-elegant);
+  }
+  .shadow-emerald-soft {
+    box-shadow: var(--shadow-emerald);
+  }
+  .shadow-gold-soft {
+    box-shadow: var(--shadow-gold);
+  }
 
   /* Unified depth & glow utilities */
-  .shadow-depth-1 { box-shadow: var(--shadow-1); }
-  .shadow-depth-2 { box-shadow: var(--shadow-2); }
-  .shadow-depth-3 { box-shadow: var(--shadow-3); }
-  .shadow-depth-4 { box-shadow: var(--shadow-4); }
-  .glow-emerald-sm { box-shadow: var(--glow-emerald-sm); }
-  .glow-emerald-md { box-shadow: var(--glow-emerald-md); }
-  .glow-emerald-lg { box-shadow: var(--glow-emerald-lg); }
-  .glow-gold-sm    { box-shadow: var(--glow-gold-sm); }
-  .glow-gold-md    { box-shadow: var(--glow-gold-md); }
-  .glow-gold-lg    { box-shadow: var(--glow-gold-lg); }
-  .hairline-soft   { border: 1px solid var(--hairline); }
-  .hairline-strong { border: 1px solid var(--hairline-strong); }
+  .shadow-depth-1 {
+    box-shadow: var(--shadow-1);
+  }
+  .shadow-depth-2 {
+    box-shadow: var(--shadow-2);
+  }
+  .shadow-depth-3 {
+    box-shadow: var(--shadow-3);
+  }
+  .shadow-depth-4 {
+    box-shadow: var(--shadow-4);
+  }
+  .glow-emerald-sm {
+    box-shadow: var(--glow-emerald-sm);
+  }
+  .glow-emerald-md {
+    box-shadow: var(--glow-emerald-md);
+  }
+  .glow-emerald-lg {
+    box-shadow: var(--glow-emerald-lg);
+  }
+  .glow-gold-sm {
+    box-shadow: var(--glow-gold-sm);
+  }
+  .glow-gold-md {
+    box-shadow: var(--glow-gold-md);
+  }
+  .glow-gold-lg {
+    box-shadow: var(--glow-gold-lg);
+  }
+  .hairline-soft {
+    border: 1px solid var(--hairline);
+  }
+  .hairline-strong {
+    border: 1px solid var(--hairline-strong);
+  }
 
   /* Tab-scoped accent so chrome and active states tint per section */
-  [data-tab-accent="home"]      { --tab-accent: var(--emerald-glow); --tab-accent-glow: var(--gold-soft); }
-  [data-tab-accent="sessions"]  { --tab-accent: var(--emerald-core); --tab-accent-glow: var(--emerald-glow); }
-  [data-tab-accent="clubs"]     { --tab-accent: var(--gold);         --tab-accent-glow: var(--gold-soft); }
-  [data-tab-accent="deen"]      { --tab-accent: var(--gold-soft);    --tab-accent-glow: var(--gold); }
-  [data-tab-accent="store"]     { --tab-accent: var(--emerald-glow); --tab-accent-glow: var(--gold-soft); }
-  [data-tab-accent="chats"]     { --tab-accent: var(--emerald-core); --tab-accent-glow: var(--gold); }
-  [data-tab-accent="profile"]   { --tab-accent: var(--emerald-deep); --tab-accent-glow: var(--emerald-core); }
-  [data-tab-accent="onboarding"]{ --tab-accent: var(--emerald-core); --tab-accent-glow: var(--gold); }
-  [data-tab-accent="admin"]     { --tab-accent: var(--mist);          --tab-accent-glow: var(--mist); }
+  [data-tab-accent="home"] {
+    --tab-accent: var(--emerald-glow);
+    --tab-accent-glow: var(--gold-soft);
+  }
+  [data-tab-accent="sessions"] {
+    --tab-accent: var(--emerald-core);
+    --tab-accent-glow: var(--emerald-glow);
+  }
+  [data-tab-accent="clubs"] {
+    --tab-accent: var(--gold);
+    --tab-accent-glow: var(--gold-soft);
+  }
+  [data-tab-accent="deen"] {
+    --tab-accent: var(--gold-soft);
+    --tab-accent-glow: var(--gold);
+  }
+  [data-tab-accent="store"] {
+    --tab-accent: var(--emerald-glow);
+    --tab-accent-glow: var(--gold-soft);
+  }
+  [data-tab-accent="chats"] {
+    --tab-accent: var(--emerald-core);
+    --tab-accent-glow: var(--gold);
+  }
+  [data-tab-accent="profile"] {
+    --tab-accent: var(--emerald-deep);
+    --tab-accent-glow: var(--emerald-core);
+  }
+  [data-tab-accent="onboarding"] {
+    --tab-accent: var(--emerald-core);
+    --tab-accent-glow: var(--gold);
+  }
+  [data-tab-accent="admin"] {
+    --tab-accent: var(--mist);
+    --tab-accent-glow: var(--mist);
+  }
 
   /* ────────────────────────────────────────────────────────────────
    * Barakah ambience — controlled by /settings/barakah toggles.
@@ -398,7 +530,7 @@
     pointer-events: none;
     z-index: 0;
     background:
-      radial-gradient(70% 50% at 50% 0%, oklch(0.78 0.12 82 / 0.10), transparent 70%),
+      radial-gradient(70% 50% at 50% 0%, oklch(0.78 0.12 82 / 0.1), transparent 70%),
       radial-gradient(50% 40% at 100% 100%, oklch(0.78 0.12 82 / 0.06), transparent 70%);
     mix-blend-mode: screen;
   }
@@ -410,7 +542,7 @@
     z-index: 0;
     background:
       radial-gradient(80% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.18), transparent 70%),
-      radial-gradient(60% 40% at 50% 100%, oklch(0.78 0.12 82 / 0.10), transparent 75%);
+      radial-gradient(60% 40% at 50% 100%, oklch(0.78 0.12 82 / 0.1), transparent 75%);
   }
   /* Barakah-off → desaturate the gold accent slightly for calmer pacing */
   html[data-barakah="on"] {
@@ -420,24 +552,35 @@
     --jumuah-accent: var(--gold);
   }
 
-
   /* Calm, dense feel for the admin console */
   .admin-shell {
     --dur-base: var(--dur-fast);
     --dur-slow: 220ms;
   }
-  .admin-shell * { animation-duration: var(--dur-fast) !important; }
+  .admin-shell * {
+    animation-duration: var(--dur-fast) !important;
+  }
 
   /* Shared shine sweep for premium CTAs */
   @keyframes ilwir-shine {
-    0%   { transform: translateX(-120%); }
-    60%  { transform: translateX(160%); }
-    100% { transform: translateX(160%); }
+    0% {
+      transform: translateX(-120%);
+    }
+    60% {
+      transform: translateX(160%);
+    }
+    100% {
+      transform: translateX(160%);
+    }
   }
-  .premium-shine { position: relative; overflow: hidden; }
+  .premium-shine {
+    position: relative;
+    overflow: hidden;
+  }
   .premium-shine::after {
     content: "";
-    position: absolute; inset: 0;
+    position: absolute;
+    inset: 0;
     background: linear-gradient(115deg, transparent 38%, oklch(1 0 0 / 0.22) 50%, transparent 62%);
     transform: translateX(-120%);
     animation: ilwir-shine 4.2s var(--ease-out-quart) infinite;
@@ -446,13 +589,25 @@
 
   /* Breathing pulse for hero/CTA elements */
   @keyframes ilwir-pulse-soft {
-    0%, 100% { opacity: 0.55; transform: scale(1); }
-    50%      { opacity: 1;    transform: scale(1.02); }
+    0%,
+    100% {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.02);
+    }
   }
-  .pulse-soft { animation: ilwir-pulse-soft 3.6s var(--ease-out-quart) infinite; }
+  .pulse-soft {
+    animation: ilwir-pulse-soft 3.6s var(--ease-out-quart) infinite;
+  }
 
   @media (prefers-reduced-motion: reduce) {
-    .premium-shine::after, .pulse-soft { animation: none !important; }
+    .premium-shine::after,
+    .pulse-soft {
+      animation: none !important;
+    }
   }
 
   .glass {
@@ -462,35 +617,56 @@
     border: 1px solid oklch(1 0 0 / 0.06);
   }
 
-  .hairline { border: 1px solid oklch(1 0 0 / 0.08); }
+  .hairline {
+    border: 1px solid oklch(1 0 0 / 0.08);
+  }
 
   /* Live Near You — emerald breathing pulse */
   @keyframes ilwir-breathe {
-    0%, 100% { transform: scale(1); opacity: 0.55; }
-    50%      { transform: scale(1.6); opacity: 0; }
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 0.55;
+    }
+    50% {
+      transform: scale(1.6);
+      opacity: 0;
+    }
   }
   .pulse-ring::before,
   .pulse-ring::after {
     content: "";
-    position: absolute; inset: 0;
+    position: absolute;
+    inset: 0;
     border-radius: 9999px;
     background: var(--emerald-core);
     animation: ilwir-breathe 1.8s ease-in-out infinite;
   }
-  .pulse-ring::after { animation-delay: 0.9s; }
+  .pulse-ring::after {
+    animation-delay: 0.9s;
+  }
 
   /* Light sweep */
   @keyframes ilwir-sweep {
-    0%   { transform: translateX(-120%); }
-    100% { transform: translateX(220%); }
+    0% {
+      transform: translateX(-120%);
+    }
+    100% {
+      transform: translateX(220%);
+    }
   }
   @keyframes motivation-sweep {
-    0%   { transform: translateX(-120%); }
-    100% { transform: translateX(120%); }
+    0% {
+      transform: translateX(-120%);
+    }
+    100% {
+      transform: translateX(120%);
+    }
   }
   .sweep::after {
     content: "";
-    position: absolute; inset: 0;
+    position: absolute;
+    inset: 0;
     background: linear-gradient(110deg, transparent 30%, oklch(1 0 0 / 0.08) 50%, transparent 70%);
     animation: ilwir-sweep 3.2s ease-in-out infinite;
     pointer-events: none;
@@ -498,16 +674,36 @@
 
   /* Floating particles for Barakah */
   @keyframes ilwir-float {
-    0%   { transform: translate3d(0,0,0); opacity: 0; }
-    10%  { opacity: 0.8; }
-    100% { transform: translate3d(var(--tx,0), -120vh, 0); opacity: 0; }
+    0% {
+      transform: translate3d(0, 0, 0);
+      opacity: 0;
+    }
+    10% {
+      opacity: 0.8;
+    }
+    100% {
+      transform: translate3d(var(--tx, 0), -120vh, 0);
+      opacity: 0;
+    }
   }
 
   /* Brief focus flash for jump-to-anchor (rewards history). */
   @keyframes ilwir-flash {
-    0%   { background-color: color-mix(in oklab, var(--gold) 35%, transparent); transform: scale(1); box-shadow: 0 0 0 0 color-mix(in oklab, var(--gold) 60%, transparent); }
-    40%  { background-color: color-mix(in oklab, var(--gold) 18%, transparent); transform: scale(1.015); box-shadow: 0 0 0 6px color-mix(in oklab, var(--gold) 0%, transparent); }
-    100% { background-color: transparent; transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+    0% {
+      background-color: color-mix(in oklab, var(--gold) 35%, transparent);
+      transform: scale(1);
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--gold) 60%, transparent);
+    }
+    40% {
+      background-color: color-mix(in oklab, var(--gold) 18%, transparent);
+      transform: scale(1.015);
+      box-shadow: 0 0 0 6px color-mix(in oklab, var(--gold) 0%, transparent);
+    }
+    100% {
+      background-color: transparent;
+      transform: scale(1);
+      box-shadow: 0 0 0 0 transparent;
+    }
   }
   .flash-highlight {
     animation: ilwir-flash 1.6s ease-out 1;
@@ -515,8 +711,14 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .pulse-ring::before, .pulse-ring::after, .sweep::after { animation: none; }
-    .flash-highlight { animation: none; }
+    .pulse-ring::before,
+    .pulse-ring::after,
+    .sweep::after {
+      animation: none;
+    }
+    .flash-highlight {
+      animation: none;
+    }
   }
 }
 
@@ -567,53 +769,117 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
  * ───────────────────────────────────────────────────────────────── */
 
 @keyframes ilwir-stadium-burst {
-  0%   { transform: scale(0.4); opacity: 0; filter: blur(24px); }
-  35%  { transform: scale(1.05); opacity: 1; filter: blur(0px); }
-  70%  { transform: scale(1); opacity: 0.85; }
-  100% { transform: scale(1.6); opacity: 0; filter: blur(8px); }
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+    filter: blur(24px);
+  }
+  35% {
+    transform: scale(1.05);
+    opacity: 1;
+    filter: blur(0px);
+  }
+  70% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+    filter: blur(8px);
+  }
 }
 @keyframes ilwir-shimmer-sweep {
-  0%   { transform: translateX(-120%) skewX(-12deg); }
-  100% { transform: translateX(220%) skewX(-12deg); }
+  0% {
+    transform: translateX(-120%) skewX(-12deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-12deg);
+  }
 }
 @keyframes ilwir-glow-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--emerald-core) 55%, transparent),
-                          0 0 30px 4px color-mix(in oklab, var(--emerald-glow) 35%, transparent); }
-  50%      { box-shadow: 0 0 0 6px color-mix(in oklab, var(--emerald-core) 0%, transparent),
-                          0 0 60px 12px color-mix(in oklab, var(--emerald-glow) 55%, transparent); }
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0 color-mix(in oklab, var(--emerald-core) 55%, transparent),
+      0 0 30px 4px color-mix(in oklab, var(--emerald-glow) 35%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 6px color-mix(in oklab, var(--emerald-core) 0%, transparent),
+      0 0 60px 12px color-mix(in oklab, var(--emerald-glow) 55%, transparent);
+  }
 }
 @keyframes ilwir-scan-line {
-  0%   { transform: translateY(-100%); opacity: 0; }
-  10%  { opacity: 1; }
-  90%  { opacity: 1; }
-  100% { transform: translateY(100%); opacity: 0; }
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
 }
 @keyframes ilwir-conic-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 @keyframes ilwir-premium-shimmer {
-  100% { transform: translateX(100%); }
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 @keyframes ilwir-particle-drift {
-  0%   { transform: translate3d(0,0,0) scale(0.8); opacity: 0; }
-  20%  { opacity: 1; }
-  100% { transform: translate3d(var(--dx, 0), var(--dy, -120px), 0) scale(1.1); opacity: 0; }
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.8);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--dx, 0), var(--dy, -120px), 0) scale(1.1);
+    opacity: 0;
+  }
 }
 @keyframes ilwir-aura-breathe {
-  0%, 100% { opacity: 0.55; transform: scale(1); }
-  50%      { opacity: 0.95; transform: scale(1.05); }
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.05);
+  }
 }
 @keyframes ilwir-flame-flicker {
-  0%, 100% { transform: scaleY(1) rotate(-1deg); filter: brightness(1); }
-  50%      { transform: scaleY(1.08) rotate(1deg); filter: brightness(1.18); }
+  0%,
+  100% {
+    transform: scaleY(1) rotate(-1deg);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scaleY(1.08) rotate(1deg);
+    filter: brightness(1.18);
+  }
 }
 
 /* ── Utility classes ── */
 .glass-luxury {
-  background: linear-gradient(155deg,
+  background: linear-gradient(
+    155deg,
     color-mix(in oklab, var(--card) 92%, transparent) 0%,
-    color-mix(in oklab, var(--background) 80%, transparent) 100%);
+    color-mix(in oklab, var(--background) 80%, transparent) 100%
+  );
   backdrop-filter: blur(18px) saturate(140%);
   border: 1px solid color-mix(in oklab, var(--gold) 18%, var(--border));
   box-shadow:
@@ -622,31 +888,48 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
     0 8px 24px -12px color-mix(in oklab, var(--emerald-deep) 35%, transparent);
 }
 .aura-emerald {
-  position: relative; isolation: isolate;
+  position: relative;
+  isolation: isolate;
 }
 .aura-emerald::before {
-  content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit;
-  background: conic-gradient(from 0deg,
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(
+    from 0deg,
     color-mix(in oklab, var(--emerald-core) 80%, transparent),
     color-mix(in oklab, var(--gold) 70%, transparent),
     color-mix(in oklab, var(--emerald-glow) 80%, transparent),
-    color-mix(in oklab, var(--emerald-core) 80%, transparent));
+    color-mix(in oklab, var(--emerald-core) 80%, transparent)
+  );
   animation: ilwir-conic-spin 6s linear infinite;
-  filter: blur(10px); opacity: 0.55;
+  filter: blur(10px);
+  opacity: 0.55;
 }
 .aura-gold::before {
-  background: conic-gradient(from 90deg,
+  background: conic-gradient(
+    from 90deg,
     color-mix(in oklab, var(--gold) 90%, transparent),
     color-mix(in oklab, var(--gold-soft) 70%, transparent),
-    color-mix(in oklab, var(--gold) 90%, transparent));
+    color-mix(in oklab, var(--gold) 90%, transparent)
+  );
 }
 .shimmer-bar {
-  position: relative; overflow: hidden;
+  position: relative;
+  overflow: hidden;
 }
 .shimmer-bar::after {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(110deg, transparent 30%,
-    color-mix(in oklab, var(--gold) 55%, transparent) 50%, transparent 70%);
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    color-mix(in oklab, var(--gold) 55%, transparent) 50%,
+    transparent 70%
+  );
   animation: ilwir-shimmer-sweep 2.6s ease-in-out infinite;
   pointer-events: none;
 }
@@ -654,63 +937,116 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
   animation: ilwir-glow-pulse 2.4s ease-in-out infinite;
 }
 .scan-line-overlay {
-  position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
 }
 .scan-line-overlay::before {
-  content: ""; position: absolute; left: 6%; right: 6%; height: 2px;
-  background: linear-gradient(90deg, transparent,
-    color-mix(in oklab, var(--emerald-glow) 90%, transparent), transparent);
-  filter: blur(1px); animation: ilwir-scan-line 2.8s ease-in-out infinite;
+  content: "";
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--emerald-glow) 90%, transparent),
+    transparent
+  );
+  filter: blur(1px);
+  animation: ilwir-scan-line 2.8s ease-in-out infinite;
 }
 .qr-anti-screenshot {
-  background-image:
-    repeating-linear-gradient(45deg,
-      color-mix(in oklab, var(--gold) 6%, transparent) 0 6px,
-      transparent 6px 14px);
-  mix-blend-mode: overlay; pointer-events: none;
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in oklab, var(--gold) 6%, transparent) 0 6px,
+    transparent 6px 14px
+  );
+  mix-blend-mode: overlay;
+  pointer-events: none;
 }
 .stadium-burst {
-  position: absolute; inset: 0; pointer-events: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   background:
-    radial-gradient(circle at 50% 60%,
+    radial-gradient(
+      circle at 50% 60%,
       color-mix(in oklab, var(--emerald-glow) 55%, transparent) 0%,
-      transparent 60%),
-    radial-gradient(circle at 50% 50%,
+      transparent 60%
+    ),
+    radial-gradient(
+      circle at 50% 50%,
       color-mix(in oklab, var(--gold) 35%, transparent) 0%,
-      transparent 45%);
+      transparent 45%
+    );
   animation: ilwir-stadium-burst 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 .flame {
-  display: inline-block; transform-origin: bottom center;
+  display: inline-block;
+  transform-origin: bottom center;
   animation: ilwir-flame-flicker 1.4s ease-in-out infinite;
 }
-.aura-breathe { animation: ilwir-aura-breathe 3.2s ease-in-out infinite; }
+.aura-breathe {
+  animation: ilwir-aura-breathe 3.2s ease-in-out infinite;
+}
 
 /* Sport-specific accent gradients (consumed by SessionLifeCard) */
-.sport-grad-football  { background: linear-gradient(135deg, oklch(0.55 0.18 150 / 0.35), oklch(0.35 0.10 160 / 0.55)); }
-.sport-grad-basketball{ background: linear-gradient(135deg, oklch(0.62 0.22 50 / 0.32), oklch(0.30 0.08 30 / 0.55)); }
-.sport-grad-badminton { background: linear-gradient(135deg, oklch(0.65 0.18 220 / 0.32), oklch(0.30 0.08 250 / 0.55)); }
-.sport-grad-volleyball{ background: linear-gradient(135deg, oklch(0.68 0.18 80 / 0.32), oklch(0.30 0.08 70 / 0.55)); }
-.sport-grad-default   { background: linear-gradient(135deg, oklch(0.52 0.16 165 / 0.32), oklch(0.28 0.06 165 / 0.55)); }
+.sport-grad-football {
+  background: linear-gradient(135deg, oklch(0.55 0.18 150 / 0.35), oklch(0.35 0.1 160 / 0.55));
+}
+.sport-grad-basketball {
+  background: linear-gradient(135deg, oklch(0.62 0.22 50 / 0.32), oklch(0.3 0.08 30 / 0.55));
+}
+.sport-grad-badminton {
+  background: linear-gradient(135deg, oklch(0.65 0.18 220 / 0.32), oklch(0.3 0.08 250 / 0.55));
+}
+.sport-grad-volleyball {
+  background: linear-gradient(135deg, oklch(0.68 0.18 80 / 0.32), oklch(0.3 0.08 70 / 0.55));
+}
+.sport-grad-default {
+  background: linear-gradient(135deg, oklch(0.52 0.16 165 / 0.32), oklch(0.28 0.06 165 / 0.55));
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .aura-emerald::before, .pulse-live, .shimmer-bar::after,
-  .scan-line-overlay::before, .stadium-burst, .flame, .aura-breathe {
+  .aura-emerald::before,
+  .pulse-live,
+  .shimmer-bar::after,
+  .scan-line-overlay::before,
+  .stadium-burst,
+  .flame,
+  .aura-breathe {
     animation: none !important;
   }
 }
 
 /* Hide scrollbars but keep scrollability — used by chat scope strips */
-.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
-.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
 
 /* Pure-metal gold "Live" indicator on /leaderboards — diamond-glint breathing
  * shimmer. Static (no animation) when reduced-motion is active; the class is
  * only attached when motion is allowed. */
 @keyframes ilwir-live-glint {
-  0%   { background-position: 0% 50%; filter: brightness(1); }
-  50%  { background-position: 100% 50%; filter: brightness(1.25); }
-  100% { background-position: 0% 50%; filter: brightness(1); }
+  0% {
+    background-position: 0% 50%;
+    filter: brightness(1);
+  }
+  50% {
+    background-position: 100% 50%;
+    filter: brightness(1.25);
+  }
+  100% {
+    background-position: 0% 50%;
+    filter: brightness(1);
+  }
 }
 .ilwir-live-shimmer {
   background-size: 200% 100%;

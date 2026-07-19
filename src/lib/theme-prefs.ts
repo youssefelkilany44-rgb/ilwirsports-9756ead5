@@ -39,7 +39,7 @@ export const useThemePrefsStore = create<State>()(
     (set) => ({
       mode: readThemeModeCookie() ?? "night",
       setMode: (mode) => {
-        persistThemeModeCookie(mode);
+        applyThemeMode(mode);
         set({ mode });
       },
     }),

@@ -157,6 +157,7 @@ export function TopBar() {
 
   return (
     <header
+      dir="ltr"
       className="sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-border/60 bg-background/92 px-3 py-2.5 backdrop-blur-md transform-gpu sm:px-5 sm:py-3"
       style={{ willChange: "transform", contain: "layout paint style" }}
     >

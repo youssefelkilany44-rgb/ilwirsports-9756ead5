@@ -8,6 +8,7 @@ import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
 import { navLog } from "@/lib/nav-log";
 import { useChatsUnreadTotal } from "@/hooks/use-chats-unread-total";
 import { MAIN_NAV_ITEMS, type MainNavAccent, type MainNavItem } from "@/lib/main-nav";
+import { useI18n } from "@/lib/i18n";
 
 function useHydrated(): boolean {
   const [h, setH] = useState(false);
@@ -31,10 +32,12 @@ export function BottomNav() {
   const chatsUnreadRaw = useChatsUnreadTotal();
   const hydrated = useHydrated();
   const chatsUnread = hydrated ? chatsUnreadRaw : 0;
+  const { t } = useI18n();
 
   return (
     <nav
       aria-label="Primary"
+      dir="ltr"
       data-bottom-nav
       className="fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-background/95 backdrop-blur-md transform-gpu"
       style={{ contain: "layout paint style" }}
@@ -42,6 +45,7 @@ export function BottomNav() {
       <LayoutGroup id="bottom-nav">
         <ul className="mx-auto flex max-w-screen-sm items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
           {tabs.map(({ to, label, icon: Icon, exact, accent, ariaLabel }) => {
+            const localizedLabel = t(`nav.${accent}`);
             const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
             const fk = FEATURE_FOR_TAB[accent];
             const flag = hydrated && fk ? flags[fk] : null;
@@ -109,8 +113,8 @@ export function BottomNav() {
                       </span>
                     )}
                   </motion.span>
-                  <span className="relative">
-                    {label}
+                  <span className="relative" dir="auto">
+                    {localizedLabel}
                     {active && (
                       <motion.span
                         layoutId="bottom-nav-underline"

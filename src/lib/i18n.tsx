@@ -66,6 +66,20 @@ const en: Dict = {
   "settings.signOut": "Sign out",
   "settings.tagline": "ILWIR · No Ego. Just ILWIR.",
 
+  "nav.home": "Home",
+  "nav.sessions": "Sessions",
+  "nav.chats": "Chats",
+  "nav.clubs": "Clubs",
+  "nav.deen": "Deen",
+  "nav.store": "Store",
+  "nav.profile": "Profile",
+  "theme.title": "Appearance",
+  "theme.helper": "Choose a layered pearl day mode or the signature matte-black night mode.",
+  "theme.night": "Night",
+  "theme.nightHint": "matte-black luxury",
+  "theme.day": "Day",
+  "theme.dayHint": "layered pearl contrast",
+
   "settings.section.account": "Account",
   "settings.section.sportsIdentity": "Sports Identity",
   "settings.section.barakah": "Barakah Experience",
@@ -191,6 +205,20 @@ const ms: Dict = {
   "settings.signedInAs": "Log masuk sebagai",
   "settings.signOut": "Log keluar",
   "settings.tagline": "ILWIR · Tiada Ego. Hanya ILWIR.",
+
+  "nav.home": "Utama",
+  "nav.sessions": "Sesi",
+  "nav.chats": "Sembang",
+  "nav.clubs": "Kelab",
+  "nav.deen": "Deen",
+  "nav.store": "Kedai",
+  "nav.profile": "Profil",
+  "theme.title": "Penampilan",
+  "theme.helper": "Pilih mod siang mutiara berlapis atau mod malam hitam matte ILWIR.",
+  "theme.night": "Malam",
+  "theme.nightHint": "hitam matte mewah",
+  "theme.day": "Siang",
+  "theme.dayHint": "kontras mutiara berlapis",
 
   "settings.section.account": "Akaun",
   "settings.section.sportsIdentity": "Identiti Sukan",
@@ -318,6 +346,20 @@ const ar: Dict = {
   "settings.signOut": "تسجيل الخروج",
   "settings.tagline": "ILWIR · لا غرور. فقط ILWIR.",
 
+  "nav.home": "الرئيسية",
+  "nav.sessions": "الجلسات",
+  "nav.chats": "الدردشات",
+  "nav.clubs": "الأندية",
+  "nav.deen": "الدين",
+  "nav.store": "المتجر",
+  "nav.profile": "الملف",
+  "theme.title": "المظهر",
+  "theme.helper": "اختر الوضع النهاري اللؤلؤي المتدرج أو الوضع الليلي الأسود المطفي.",
+  "theme.night": "ليلي",
+  "theme.nightHint": "أسود مطفي فاخر",
+  "theme.day": "نهاري",
+  "theme.dayHint": "تباين لؤلؤي متدرج",
+
   "settings.section.account": "الحساب",
   "settings.section.sportsIdentity": "الهوية الرياضية",
   "settings.section.barakah": "تجربة البركة",
@@ -435,7 +477,72 @@ const ar: Dict = {
   "consent.acceptFailed": "تعذّر الحفظ — يرجى المحاولة مرة أخرى",
 };
 
-const DICTS: Partial<Record<Locale, Dict>> = { en, ms, ar };
+const id: Dict = {
+  "nav.home": "Beranda",
+  "nav.sessions": "Sesi",
+  "nav.chats": "Obrolan",
+  "nav.clubs": "Klub",
+  "nav.deen": "Deen",
+  "nav.store": "Toko",
+  "nav.profile": "Profil",
+  "theme.title": "Tampilan",
+  "theme.helper": "Pilih mode siang mutiara berlapis atau mode malam hitam matte ILWIR.",
+  "theme.night": "Malam",
+  "theme.nightHint": "hitam matte premium",
+  "theme.day": "Siang",
+  "theme.dayHint": "kontras mutiara berlapis",
+};
+
+const tr: Dict = {
+  "nav.home": "Ana Sayfa",
+  "nav.sessions": "Seanslar",
+  "nav.chats": "Sohbetler",
+  "nav.clubs": "Kulüpler",
+  "nav.deen": "Din",
+  "nav.store": "Mağaza",
+  "nav.profile": "Profil",
+  "theme.title": "Görünüm",
+  "theme.helper": "Katmanlı inci gündüz modunu veya ILWIR mat siyah gece modunu seç.",
+  "theme.night": "Gece",
+  "theme.nightHint": "mat siyah lüks",
+  "theme.day": "Gündüz",
+  "theme.dayHint": "katmanlı inci kontrastı",
+};
+
+const ur: Dict = {
+  "nav.home": "ہوم",
+  "nav.sessions": "سیشنز",
+  "nav.chats": "چیٹس",
+  "nav.clubs": "کلبز",
+  "nav.deen": "دین",
+  "nav.store": "اسٹور",
+  "nav.profile": "پروفائل",
+  "theme.title": "ظاہری انداز",
+  "theme.helper": "پرت دار پرل ڈے موڈ یا ILWIR میٹ بلیک نائٹ موڈ منتخب کریں۔",
+  "theme.night": "رات",
+  "theme.nightHint": "میٹ بلیک لگژری",
+  "theme.day": "دن",
+  "theme.dayHint": "پرت دار پرل کنٹراسٹ",
+};
+
+const fr: Dict = {
+  "nav.home": "Accueil",
+  "nav.sessions": "Sessions",
+  "nav.chats": "Messages",
+  "nav.clubs": "Clubs",
+  "nav.deen": "Foi",
+  "nav.store": "Boutique",
+  "nav.profile": "Profil",
+  "theme.title": "Apparence",
+  "theme.helper":
+    "Choisissez le mode jour perle à plusieurs niveaux ou le mode nuit noir mat ILWIR.",
+  "theme.night": "Nuit",
+  "theme.nightHint": "luxe noir mat",
+  "theme.day": "Jour",
+  "theme.dayHint": "contraste perle structuré",
+};
+
+const DICTS: Partial<Record<Locale, Dict>> = { en, ms, ar, id, tr, ur, fr };
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Store

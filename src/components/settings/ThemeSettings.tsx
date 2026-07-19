@@ -2,10 +2,11 @@ import { useEffect } from "react";
 import { Moon, Sun } from "lucide-react";
 import { useThemePrefsStore, applyThemeMode, type ThemeMode } from "@/lib/theme-prefs";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
-const OPTIONS: { key: ThemeMode; label: string; sub: string; Icon: typeof Sun }[] = [
-  { key: "night", label: "Night", sub: "matte black luxury", Icon: Moon },
-  { key: "day", label: "Day", sub: "full white background", Icon: Sun },
+const OPTIONS: { key: ThemeMode; labelKey: string; subKey: string; Icon: typeof Sun }[] = [
+  { key: "night", labelKey: "theme.night", subKey: "theme.nightHint", Icon: Moon },
+  { key: "day", labelKey: "theme.day", subKey: "theme.dayHint", Icon: Sun },
 ];
 
 /**
@@ -15,6 +16,7 @@ const OPTIONS: { key: ThemeMode; label: string; sub: string; Icon: typeof Sun }[
 export function ThemeSettings() {
   const mode = useThemePrefsStore((s) => s.mode);
   const setMode = useThemePrefsStore((s) => s.setMode);
+  const { t } = useI18n();
 
   // Keep the document in sync whenever the store changes.
   useEffect(() => {
@@ -25,12 +27,9 @@ export function ThemeSettings() {
     <section className="mt-4 rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl">
       <header className="flex items-center gap-2">
         <Sun className="h-4 w-4 text-gold" />
-        <h2 className="font-display text-sm font-bold text-pearl">Appearance</h2>
+        <h2 className="font-display text-sm font-bold text-pearl">{t("theme.title")}</h2>
       </header>
-      <p className="mt-1 text-[11px] text-mist">
-        Day mode swaps the matte-black canvas for a full white background while keeping the emerald
-        + gold accents.
-      </p>
+      <p className="mt-1 text-[11px] text-mist">{t("theme.helper")}</p>
 
       <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Theme preference">
         {OPTIONS.map((o) => {
@@ -51,8 +50,8 @@ export function ThemeSettings() {
               )}
             >
               <Icon className={cn("h-3.5 w-3.5", active ? "text-emerald-glow" : "text-mist")} />
-              <p className="mt-1 text-[11px] font-bold">{o.label}</p>
-              <p className="text-[10px] text-mist/70">{o.sub}</p>
+              <p className="mt-1 text-[11px] font-bold">{t(o.labelKey)}</p>
+              <p className="text-[10px] text-mist/70">{t(o.subKey)}</p>
             </button>
           );
         })}
