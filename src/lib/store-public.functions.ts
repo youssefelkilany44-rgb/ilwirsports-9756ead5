@@ -167,35 +167,13 @@ export const getLiveStorefrontContent = createServerFn({ method: "GET" }).handle
         .maybeSingle();
       const snap: any = ver?.snapshot ?? null;
       if (snap) {
-        return {
-          sections: (snap.sections ?? []).filter(
-            (s: any) => (s.status ?? "published") === "published",
-          ),
-          collections: (snap.collections ?? []).filter(
-            (c: any) => (c.status ?? "published") === "published",
-          ),
-        };
+        // One-product launch lock: stale frozen versions must not revive old catalog content.
+        return { sections: [], collections: [] };
       }
     }
 
     // Fallback: live published rows.
-    const [sections, collections] = await Promise.all([
-      supabaseAdmin
-        .from("store_homepage_sections")
-        .select("*")
-        .eq("status", "published")
-        .order("sort", { ascending: true }),
-      supabaseAdmin
-        .from("store_collections")
-        .select("*")
-        .eq("status", "published")
-        .order("sort", { ascending: true }),
-    ]);
-
-    return {
-      sections: sections.data ?? [],
-      collections: collections.data ?? [],
-    };
+    return { sections: [], collections: [] };
   } catch (e: any) {
     console.error("getLiveStorefrontContent:", e?.message ?? e);
     // Fail silently — never blank the live store.

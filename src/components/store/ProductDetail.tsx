@@ -36,6 +36,7 @@ import { addToCart } from "@/lib/cart.functions";
 import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions";
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
 import { getVolumeTiersForProduct } from "@/lib/store-offers.functions";
+import { getFoundingPlayerCampaignStatus } from "@/lib/store.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
 import { track } from "@/lib/analytics";
 import { ProductSpinViewer } from "./ProductSpinViewer";
@@ -149,6 +150,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const saveSize = useServerFn(updateMySizePref);
   const bundleFn = useServerFn(getBundleForProduct);
   const addBundle = useServerFn(addBundleToCart);
+  const campaignStatusFn = useServerFn(getFoundingPlayerCampaignStatus);
   const { reduced } = useMotionPreference();
   const badgeEnabled = useBadgeSettings();
   const badgeDebug = useBadgeDebug();
@@ -188,6 +190,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     enabled: !!product?.id,
     staleTime: 60_000,
     queryFn: () => bundleFn({ data: { product_id: product!.id } }),
+  });
+
+  const foundingCampaign = useQuery({
+    queryKey: ["founding-player-campaign", product?.slug],
+    enabled: source === "live" && product?.slug === "ilwir-home-kit",
+    staleTime: 60_000,
+    queryFn: () => campaignStatusFn(),
   });
 
   const add = useMutation({
@@ -635,6 +644,26 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 <Trophy className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-pearl">30 Founding Player spots</p>
+                  {foundingCampaign.data?.available && (
+                    <div className="mt-2" aria-live="polite">
+                      <div className="flex items-center justify-between gap-3 text-[11px] font-semibold uppercase tracking-[0.14em]">
+                        <span className="text-amber-200">
+                          {foundingCampaign.data.remaining} spots remaining
+                        </span>
+                        <span className="text-mist">
+                          {foundingCampaign.data.filled}/{foundingCampaign.data.limit} filled
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-[width] duration-500"
+                          style={{
+                            width: `${Math.round((foundingCampaign.data.filled / foundingCampaign.data.limit) * 100)}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
                   <p className="mt-1 text-xs leading-relaxed text-mist">
                     Paid Match Kit or Complete Player System buyers receive community access,
                     friendly-match updates, and eligibility for available playing opportunities.

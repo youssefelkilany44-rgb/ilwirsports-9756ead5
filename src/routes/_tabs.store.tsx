@@ -9,33 +9,32 @@ import { useI18n } from "@/lib/i18n";
 export const Route = createFileRoute("/_tabs/store")({
   head: () => ({
     meta: [
-      { title: "Store — ILWIR" },
+      { title: "ILWIR Home Kit | ILWIR SPORTS" },
       {
         name: "description",
         content:
-          "Shop the ILWIR premium sports marketplace — curated apparel, boots, and gear chosen by players, hosts and clubs across the community.",
+          "Choose the official ILWIR Home Kit: Signal Jersey, Match Kit, or Complete Player System in sizes XS to 6XL.",
       },
       {
         name: "keywords",
         content:
-          "ilwir store, muslim sports gear, football kit, futsal boots, training apparel, halal sportswear",
+          "ILWIR Home Kit, ILWIR Signal Jersey, football match kit Malaysia, Muslim sportswear, futsal kit",
       },
       { name: "robots", content: "index,follow" },
-      { property: "og:title", content: "Store — ILWIR" },
+      { property: "og:title", content: "ILWIR Home Kit | ILWIR SPORTS" },
       {
         property: "og:description",
         content:
-          "Premium ILWIR sports marketplace — apparel, boots, and gear curated by players, hosts and clubs.",
+          "One official kit. Three honest packages. Built for players who carry more than a number.",
       },
       { property: "og:url", content: "https://ilwirsports.app/store" },
       { property: "og:type", content: "website" },
-      { property: "og:site_name", content: "ILWIR" },
+      { property: "og:site_name", content: "ILWIR SPORTS" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Store — ILWIR" },
+      { name: "twitter:title", content: "ILWIR Home Kit | ILWIR SPORTS" },
       {
         name: "twitter:description",
-        content:
-          "Premium ILWIR sports marketplace — apparel, boots, and gear curated by players, hosts and clubs.",
+        content: "Signal Jersey, Match Kit, or Complete Player System. Sizes XS to 6XL.",
       },
     ],
     links: [{ rel: "canonical", href: "https://ilwirsports.app/store" }],
@@ -45,20 +44,19 @@ export const Route = createFileRoute("/_tabs/store")({
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "CollectionPage",
-          name: "ILWIR Store — Premium Sports Marketplace",
+          name: "ILWIR Home Kit",
           url: "https://ilwirsports.app/store",
-          description:
-            "Curated apparel, boots and training gear chosen by ILWIR players, hosts and clubs.",
+          description: "Official ILWIR SPORTS Home Kit packages in sizes XS to 6XL.",
           inLanguage: "en",
           isPartOf: {
             "@type": "WebSite",
-            name: "ILWIR Sports",
+            name: "ILWIR SPORTS",
             url: "https://ilwirsports.app",
           },
           mainEntity: {
             "@type": "ItemList",
-            name: "ILWIR SPORTS active products",
-            url: "https://ilwirsports.app/store",
+            name: "ILWIR Home Kit packages",
+            url: "https://ilwirsports.app/product/ilwir-home-kit",
           },
         }),
       },

@@ -27,6 +27,10 @@ export const listProducts = createServerFn({ method: "GET" })
         "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, club_id, created_at, early_access_until, product_images(url, position), product_variants(stock)",
       )
       .eq("is_active", true)
+      .eq("slug", "ilwir-home-kit")
+      .eq("status", "published")
+      .is("archived_at", null)
+      .is("draft_of", null)
       .limit(data.limit);
     if (data.q) q = q.ilike("title", `%${data.q}%`);
     if (data.club_id) q = q.eq("club_id", data.club_id);
@@ -50,6 +54,7 @@ export const listProducts = createServerFn({ method: "GET" })
 export const getProduct = createServerFn({ method: "GET" })
   .inputValidator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
   .handler(async ({ data }) => {
+    if (data.slug !== "ilwir-home-kit") throw new Error("Product not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: product, error } = await supabaseAdmin
       .from("products")
@@ -58,6 +63,9 @@ export const getProduct = createServerFn({ method: "GET" })
       )
       .eq("slug", data.slug)
       .eq("is_active", true)
+      .eq("status", "published")
+      .is("archived_at", null)
+      .is("draft_of", null)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!product) throw new Error("Product not found");
@@ -76,6 +84,9 @@ export const getProduct = createServerFn({ method: "GET" })
       .from("products")
       .select("id, slug, title, price_cents, currency, product_images(url, position)")
       .eq("is_active", true)
+      .eq("status", "published")
+      .is("archived_at", null)
+      .is("draft_of", null)
       .neq("id", (product as any).id)
       .limit(4);
     if ((product as any).club_id) relQ = relQ.eq("club_id", (product as any).club_id);
@@ -86,6 +97,9 @@ export const getProduct = createServerFn({ method: "GET" })
         .from("products")
         .select("id, slug, title, price_cents, currency, product_images(url, position)")
         .eq("is_active", true)
+        .eq("status", "published")
+        .is("archived_at", null)
+        .is("draft_of", null)
         .neq("id", (product as any).id)
         .order("created_at", { ascending: false })
         .limit(4);
@@ -118,9 +132,90 @@ export const getProduct = createServerFn({ method: "GET" })
     return {
       product: { ...(product as any), total_stock, badges },
       reviews: reviews ?? [],
-      related,
+      related: [],
     };
   });
+
+const FOUNDING_LIMIT = 30;
+const FOUNDING_STARTS_AT = "2026-07-20T00:00:00+08:00";
+const FOUNDING_CLOSES_AT = "2026-08-31T23:59:59+08:00";
+
+// PUBLIC: aggregate campaign progress only. No buyer identity or order detail leaves the server.
+export const getFoundingPlayerCampaignStatus = createServerFn({ method: "GET" }).handler(
+  async () => {
+    const fallback = {
+      available: false,
+      filled: 0,
+      remaining: FOUNDING_LIMIT,
+      limit: FOUNDING_LIMIT,
+      closes_at: FOUNDING_CLOSES_AT,
+      is_closed: Date.now() > Date.parse(FOUNDING_CLOSES_AT),
+    };
+
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: product, error: productError } = await supabaseAdmin
+        .from("products")
+        .select("id")
+        .eq("slug", "ilwir-home-kit")
+        .maybeSingle();
+      if (productError || !product) return fallback;
+
+      // Generated DB types cannot include this table until the launch migration is applied.
+      const { data: packages, error: packageError } = await (supabaseAdmin as any)
+        .from("product_packages")
+        .select("id")
+        .eq("product_id", product.id)
+        .eq("campaign_eligible", true)
+        .eq("is_active", true);
+      if (packageError) return fallback;
+      const packageIds = (packages ?? []).map((row: any) => row.id);
+      if (packageIds.length === 0) return { ...fallback, available: true };
+
+      const { data: variants, error: variantError } = await supabaseAdmin
+        .from("product_variants")
+        .select("id")
+        .in("package_id", packageIds);
+      if (variantError) return fallback;
+      const variantIds = (variants ?? []).map((row: any) => row.id);
+      if (variantIds.length === 0) return { ...fallback, available: true };
+
+      const { data: items, error: itemError } = await supabaseAdmin
+        .from("order_items")
+        .select("order_id")
+        .in("variant_id", variantIds);
+      if (itemError) return fallback;
+      const orderIds = Array.from(new Set((items ?? []).map((row: any) => row.order_id)));
+      if (orderIds.length === 0) return { ...fallback, available: true };
+
+      const { data: orders, error: orderError } = await supabaseAdmin
+        .from("orders")
+        .select("id,user_id")
+        .in("id", orderIds)
+        .in("status", ["paid", "shipped", "delivered"])
+        .gte("created_at", FOUNDING_STARTS_AT)
+        .lte("created_at", FOUNDING_CLOSES_AT);
+      if (orderError) return fallback;
+
+      const buyers = new Set(
+        (orders ?? []).map((order: any) =>
+          order.user_id ? `user:${order.user_id}` : `order:${order.id}`,
+        ),
+      );
+      const filled = Math.min(FOUNDING_LIMIT, buyers.size);
+      return {
+        available: true,
+        filled,
+        remaining: Math.max(0, FOUNDING_LIMIT - filled),
+        limit: FOUNDING_LIMIT,
+        closes_at: FOUNDING_CLOSES_AT,
+        is_closed: filled >= FOUNDING_LIMIT || Date.now() > Date.parse(FOUNDING_CLOSES_AT),
+      };
+    } catch {
+      return fallback;
+    }
+  },
+);
 
 export const submitReview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

@@ -37,7 +37,6 @@ import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
-import { RewardLadder } from "./RewardLadder";
 import { useI18n } from "@/lib/i18n";
 
 export interface StorefrontProps {
@@ -346,10 +345,6 @@ export function Storefront({ source, mode }: StorefrontProps) {
       </Reveal>
 
       {/* REWARD-UNLOCK LADDER — real products flagged with unlock_level */}
-      <Reveal reduced={reduced}>
-        <RewardLadder source={source} />
-      </Reveal>
-
       {/* REMAINING GRID — full catalog after the drop */}
       {products.length > 6 && (
         <>
