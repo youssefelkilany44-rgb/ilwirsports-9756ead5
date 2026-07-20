@@ -311,7 +311,6 @@ type StandingRow = {
   team?: {
     name: string;
     captain_user_id: string;
-    discount_source_tier: string | null;
     captain?: {
       display_name: string | null;
       avatar_url: string | null;
@@ -348,15 +347,19 @@ function StandingsTab({
         .eq("season_id", seasonId);
       const ids = (st ?? []).map((r: any) => r.team_id);
       if (!ids.length) return [] as StandingRow[];
-      const { data: teams } = await supabase
-        .from("league_teams")
-        .select(
-          "id, name, captain_user_id, discount_source_tier, captain:profiles!league_teams_captain_user_id_fkey(display_name, avatar_url, display_tier)",
-        )
-        .in("id", ids);
+      const { data: teams } = await (supabase as any).rpc("list_public_league_teams", {
+        _team_ids: ids,
+      });
       const tmap: any = {};
       (teams ?? []).forEach((t: any) => {
-        tmap[t.id] = t;
+        tmap[t.id] = {
+          ...t,
+          captain: {
+            display_name: t.captain_display_name,
+            avatar_url: t.captain_avatar_url,
+            display_tier: t.captain_display_tier,
+          },
+        };
       });
       const sorted = [...(st ?? [])].sort((a: any, b: any) => {
         if (b.points !== a.points) return b.points - a.points;
@@ -660,14 +663,17 @@ function TeamsTab({ seasonId }: { seasonId: string }) {
   const { data, isLoading } = useQuery({
     queryKey: ["league-public-teams", seasonId],
     queryFn: async () => {
-      const { data } = await supabase
-        .from("league_teams")
-        .select(
-          "id, name, status, discount_source_tier, featured, captain_user_id, captain:profiles!league_teams_captain_user_id_fkey(display_name, avatar_url, display_tier)",
-        )
-        .eq("season_id", seasonId)
-        .order("created_at", { ascending: true });
-      return data ?? [];
+      const { data } = await (supabase as any).rpc("list_public_league_teams", {
+        _season_id: seasonId,
+      });
+      return (data ?? []).map((t: any) => ({
+        ...t,
+        captain: {
+          display_name: t.captain_display_name,
+          avatar_url: t.captain_avatar_url,
+          display_tier: t.captain_display_tier,
+        },
+      }));
     },
   });
   if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;

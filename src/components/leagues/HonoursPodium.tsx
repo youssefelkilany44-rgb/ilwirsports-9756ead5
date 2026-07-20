@@ -34,14 +34,20 @@ export function HonoursPodium({ seasonId }: { seasonId: string }) {
         .eq("season_id", seasonId);
       const ids = (st ?? []).map((r: any) => r.team_id);
       if (!ids.length) return [] as PodiumRow[];
-      const { data: teams } = await supabase
-        .from("league_teams")
-        .select(
-          "id, name, captain_user_id, captain:profiles!league_teams_captain_user_id_fkey(display_name, avatar_url, display_tier)",
-        )
-        .in("id", ids);
+      const { data: teams } = await (supabase as any).rpc("list_public_league_teams", {
+        _team_ids: ids,
+      });
       const tmap: Record<string, any> = {};
-      (teams ?? []).forEach((t: any) => (tmap[t.id] = t));
+      (teams ?? []).forEach((t: any) => {
+        tmap[t.id] = {
+          ...t,
+          captain: {
+            display_name: t.captain_display_name,
+            avatar_url: t.captain_avatar_url,
+            display_tier: t.captain_display_tier,
+          },
+        };
+      });
       return [...(st ?? [])]
         .sort((a: any, b: any) => {
           if (b.points !== a.points) return b.points - a.points;

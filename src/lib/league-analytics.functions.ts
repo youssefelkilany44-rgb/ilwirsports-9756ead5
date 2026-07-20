@@ -42,7 +42,7 @@ export const getAdvancedStandings = createServerFn({ method: "POST" })
         .eq("season_id", data.seasonId)
         .eq("status", "played")
         .order("scheduled_at", { ascending: true }),
-      supabase.from("league_teams").select("id, name").eq("season_id", data.seasonId),
+      (supabase as any).rpc("list_public_league_teams", { _season_id: data.seasonId }),
     ]);
 
     const byId = new Map<string, AdvancedTeamRow>();
