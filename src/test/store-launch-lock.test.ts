@@ -35,4 +35,18 @@ describe("ILWIR Home Kit launch lock", () => {
     expect(migration).toContain("set active_version_id = null");
     expect(migration).not.toMatch(/delete\s+from/i);
   });
+
+  it("ships optimized Home Kit media while retaining source masters", () => {
+    const mediaMigration = read("supabase/migrations/20260720153000_ilwir_home_kit_webp_media.sql");
+    expect(mediaMigration).toContain("replace(url, '.png', '.webp')");
+    for (const name of [
+      "signal-jersey",
+      "match-kit",
+      "complete-player-system",
+      "system-accessories",
+    ]) {
+      expect(fs.existsSync(path.join(root, `public/store/ilwir-home-kit/${name}.webp`))).toBe(true);
+      expect(fs.existsSync(path.join(root, `public/store/ilwir-home-kit/${name}.png`))).toBe(true);
+    }
+  });
 });
