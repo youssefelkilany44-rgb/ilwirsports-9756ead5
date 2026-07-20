@@ -27,6 +27,11 @@ import { Shimmer } from "@/components/ui/Shimmer";
 import { BackButton } from "@/components/navigation/BackButton";
 import { PerkGate } from "@/components/feature/PerkGate";
 import { getAdvancedStandings } from "@/lib/league-analytics.functions";
+import {
+  listPublicLeagueTeams,
+  withCaptain,
+  type PublicLeagueTeam,
+} from "@/lib/public-league-teams";
 
 export const Route = createFileRoute("/leagues/$leagueId")({
   head: () => ({ meta: [{ title: "League — ILWIR" }] }),
@@ -34,6 +39,28 @@ export const Route = createFileRoute("/leagues/$leagueId")({
 });
 
 type Tab = "overview" | "standings" | "fixtures" | "teams";
+
+type SeasonSummary = {
+  id: string;
+  name: string;
+  status: string;
+  entry_fee_cents: number;
+  currency: string;
+  max_teams: number;
+  starts_at: string | null;
+};
+
+type PublicFixture = {
+  id: string;
+  round: number;
+  status: string;
+  home_score: number | null;
+  away_score: number | null;
+  scheduled_at: string | null;
+  session_id: string | null;
+  home: { name: string } | null;
+  away: { name: string } | null;
+};
 
 function LeagueDetail() {
   const { leagueId } = Route.useParams();
@@ -123,7 +150,15 @@ function LeagueDetail() {
   if (league.format === "flex_singles" || league.format === "flex_doubles") {
     return (
       <FlexLeagueShell
-        league={league as any}
+        league={{
+          id: league.id,
+          name: league.name,
+          sport: league.sport ?? "football",
+          format: league.format,
+          city: league.city,
+          description: league.description,
+          sport_config: league.sport_config ?? {},
+        }}
         leagueId={leagueId}
         uid={uid ?? null}
         myTier={asDisplayTier(myTier)}
@@ -243,7 +278,7 @@ function OverviewTab({
   leagueId,
   activeSeasonId,
 }: {
-  seasons: any[];
+  seasons: SeasonSummary[];
   leagueId: string;
   activeSeasonId: string | null;
 }) {
@@ -311,11 +346,7 @@ type StandingRow = {
   team?: {
     name: string;
     captain_user_id: string;
-    captain?: {
-      display_name: string | null;
-      avatar_url: string | null;
-      display_tier: string | null;
-    } | null;
+    captain?: PublicLeagueTeam["captain"];
   };
 };
 
@@ -345,34 +376,28 @@ function StandingsTab({
         .from("league_standings")
         .select("team_id, played, won, drawn, lost, goals_for, goals_against, points")
         .eq("season_id", seasonId);
-      const ids = (st ?? []).map((r: any) => r.team_id);
+      const standings = st ?? [];
+      const ids = standings.map((row) => row.team_id);
       if (!ids.length) return [] as StandingRow[];
-      const { data: teams } = await (supabase as any).rpc("list_public_league_teams", {
+      const teams = await listPublicLeagueTeams(supabase, {
         _team_ids: ids,
       });
-      const tmap: any = {};
-      (teams ?? []).forEach((t: any) => {
-        tmap[t.id] = {
-          ...t,
-          captain: {
-            display_name: t.captain_display_name,
-            avatar_url: t.captain_avatar_url,
-            display_tier: t.captain_display_tier,
-          },
-        };
+      const teamById: Record<string, PublicLeagueTeam> = {};
+      teams.forEach((team) => {
+        teamById[team.id] = withCaptain(team);
       });
-      const sorted = [...(st ?? [])].sort((a: any, b: any) => {
+      const sorted = [...standings].sort((a, b) => {
         if (b.points !== a.points) return b.points - a.points;
         const gdA = a.goals_for - a.goals_against,
           gdB = b.goals_for - b.goals_against;
         if (gdB !== gdA) return gdB - gdA;
         return b.goals_for - a.goals_for;
       });
-      return sorted.map((r: any, i: number) => {
-        const prevRank = prevRanksRef.current[r.team_id] ?? null;
+      return sorted.map((row, i) => {
+        const prevRank = prevRanksRef.current[row.team_id] ?? null;
         const rank = i + 1;
-        const t = tmap[r.team_id];
-        return { ...r, rank, prevRank, team: t };
+        const team = teamById[row.team_id];
+        return { ...row, rank, prevRank, team };
       }) as StandingRow[];
     },
   });
@@ -601,7 +626,7 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
         )
         .eq("season_id", seasonId)
         .order("round", { ascending: true });
-      return data ?? [];
+      return (data ?? []) as unknown as PublicFixture[];
     },
   });
   if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
@@ -612,8 +637,8 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
       </div>
     );
 
-  const grouped: Record<number, any[]> = {};
-  data.forEach((f: any) => {
+  const grouped: Record<number, (typeof data)[number][]> = {};
+  data.forEach((f) => {
     (grouped[f.round] ??= []).push(f);
   });
 
@@ -625,7 +650,7 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
             Round {rk}
           </div>
           <div className="space-y-2">
-            {grouped[Number(rk)].map((f: any) => (
+            {grouped[Number(rk)].map((f) => (
               <div
                 key={f.id}
                 className="rounded-2xl border border-border bg-card/60 p-3 flex items-center justify-between"
@@ -663,17 +688,10 @@ function TeamsTab({ seasonId }: { seasonId: string }) {
   const { data, isLoading } = useQuery({
     queryKey: ["league-public-teams", seasonId],
     queryFn: async () => {
-      const { data } = await (supabase as any).rpc("list_public_league_teams", {
+      const teams = await listPublicLeagueTeams(supabase, {
         _season_id: seasonId,
       });
-      return (data ?? []).map((t: any) => ({
-        ...t,
-        captain: {
-          display_name: t.captain_display_name,
-          avatar_url: t.captain_avatar_url,
-          display_tier: t.captain_display_tier,
-        },
-      }));
+      return teams.map(withCaptain);
     },
   });
   if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
@@ -686,7 +704,7 @@ function TeamsTab({ seasonId }: { seasonId: string }) {
 
   return (
     <div className="px-4 mt-5 space-y-2">
-      {data.map((t: any) => (
+      {data.map((t) => (
         <div
           key={t.id}
           className="rounded-2xl border border-border bg-card/60 p-3 flex items-center gap-3"
@@ -725,7 +743,7 @@ function ScoringSheet({
   sport,
   onClose,
 }: {
-  cfg: Record<string, any>;
+  cfg: Record<string, number | string>;
   sport: string;
   onClose: () => void;
 }) {
@@ -758,7 +776,7 @@ function ScoringSheet({
           <Row label="Win" value={`${winPts} pts`} />
           <Row label="Draw" value={`${drawPts} pts`} />
           <Row label="Loss" value={`${lossPts} pts`} />
-          <Row label="Tracking" value={scoring} />
+          <Row label="Tracking" value={String(scoring)} />
         </div>
         <p className="text-[11px] text-muted-foreground">
           Ties are broken by goal difference, then goals for.

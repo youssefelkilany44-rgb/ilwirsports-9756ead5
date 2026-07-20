@@ -7,21 +7,25 @@ import { useQuery } from "@tanstack/react-query";
 import { Crown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PlayerChip } from "@/components/identity/PlayerChip";
+import {
+  listPublicLeagueTeams,
+  withCaptain,
+  type PublicLeagueTeam,
+} from "@/lib/public-league-teams";
+
+type StandingSummary = {
+  team_id: string;
+  points: number;
+  goals_for: number;
+  goals_against: number;
+};
 
 type PodiumRow = {
   team_id: string;
   points: number;
   goals_for: number;
   goals_against: number;
-  team?: {
-    name: string;
-    captain_user_id: string;
-    captain?: {
-      display_name: string | null;
-      avatar_url: string | null;
-      display_tier: string | null;
-    } | null;
-  };
+  team?: PublicLeagueTeam;
 };
 
 export function HonoursPodium({ seasonId }: { seasonId: string }) {
@@ -32,24 +36,18 @@ export function HonoursPodium({ seasonId }: { seasonId: string }) {
         .from("league_standings")
         .select("team_id, points, goals_for, goals_against")
         .eq("season_id", seasonId);
-      const ids = (st ?? []).map((r: any) => r.team_id);
+      const standings: StandingSummary[] = st ?? [];
+      const ids = standings.map((row) => row.team_id);
       if (!ids.length) return [] as PodiumRow[];
-      const { data: teams } = await (supabase as any).rpc("list_public_league_teams", {
+      const teams = await listPublicLeagueTeams(supabase, {
         _team_ids: ids,
       });
-      const tmap: Record<string, any> = {};
-      (teams ?? []).forEach((t: any) => {
-        tmap[t.id] = {
-          ...t,
-          captain: {
-            display_name: t.captain_display_name,
-            avatar_url: t.captain_avatar_url,
-            display_tier: t.captain_display_tier,
-          },
-        };
+      const teamById: Record<string, PublicLeagueTeam> = {};
+      teams.forEach((team) => {
+        teamById[team.id] = withCaptain(team);
       });
-      return [...(st ?? [])]
-        .sort((a: any, b: any) => {
+      return [...standings]
+        .sort((a, b) => {
           if (b.points !== a.points) return b.points - a.points;
           const gdA = a.goals_for - a.goals_against,
             gdB = b.goals_for - b.goals_against;
@@ -57,7 +55,7 @@ export function HonoursPodium({ seasonId }: { seasonId: string }) {
           return b.goals_for - a.goals_for;
         })
         .slice(0, 3)
-        .map((r: any) => ({ ...r, team: tmap[r.team_id] })) as PodiumRow[];
+        .map((row) => ({ ...row, team: teamById[row.team_id] }));
     },
   });
 

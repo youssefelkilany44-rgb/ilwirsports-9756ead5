@@ -12,6 +12,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireTier } from "@/lib/membership.functions";
+import { listPublicLeagueTeams } from "@/lib/public-league-teams";
+
+type PlayedFixture = {
+  home_team_id: string;
+  away_team_id: string;
+  home_score: number | null;
+  away_score: number | null;
+};
 
 export type AdvancedTeamRow = {
   team_id: string;
@@ -33,23 +41,24 @@ export const getAdvancedStandings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     // Fail-CLOSED: server re-checks tier
     await requireTier(context, "leagues.advancedStandings");
-    const { supabase } = context as any;
+    const { supabase } = context;
 
-    const [{ data: fixtures }, { data: teams }] = await Promise.all([
+    const [{ data: fixtureData }, teams] = await Promise.all([
       supabase
         .from("league_fixtures")
         .select("home_team_id, away_team_id, home_score, away_score, status, scheduled_at")
         .eq("season_id", data.seasonId)
         .eq("status", "played")
         .order("scheduled_at", { ascending: true }),
-      (supabase as any).rpc("list_public_league_teams", { _season_id: data.seasonId }),
+      listPublicLeagueTeams(supabase, { _season_id: data.seasonId }),
     ]);
+    const fixtures: PlayedFixture[] = fixtureData ?? [];
 
     const byId = new Map<string, AdvancedTeamRow>();
-    (teams ?? []).forEach((t: any) => {
-      byId.set(t.id, {
-        team_id: t.id,
-        team_name: t.name,
+    teams.forEach((team) => {
+      byId.set(team.id, {
+        team_id: team.id,
+        team_name: team.name,
         played: 0,
         points: 0,
         ppg: 0,
@@ -65,7 +74,7 @@ export const getAdvancedStandings = createServerFn({ method: "POST" })
     // Track ordered results per team for form + streak.
     const results: Record<string, ("W" | "D" | "L")[]> = {};
 
-    for (const f of (fixtures ?? []) as any[]) {
+    for (const f of fixtures) {
       const home = byId.get(f.home_team_id);
       const away = byId.get(f.away_team_id);
       if (!home || !away) continue;
@@ -129,5 +138,5 @@ export const getAdvancedStandings = createServerFn({ method: "POST" })
     const rows = [...byId.values()].sort(
       (a, b) => b.points - a.points || b.goal_diff - a.goal_diff,
     );
-    return { rows, total_fixtures_played: (fixtures ?? []).length };
+    return { rows, total_fixtures_played: fixtures.length };
   });
