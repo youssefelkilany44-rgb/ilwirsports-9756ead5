@@ -28,6 +28,22 @@ export type ProductCatalogTruthResult = {
   warnings: string[];
 };
 
+export type ProductMutationIntent = "edit" | "publish";
+
+/** Run paid-catalog checks only for a real publish operation or activation. */
+export function shouldValidateProductCatalogTruth(input: {
+  intent?: ProductMutationIntent;
+  existed: boolean;
+  wasActive: boolean;
+  willBeActive: boolean;
+}): boolean {
+  return (
+    input.intent === "publish" ||
+    (!input.existed && input.willBeActive) ||
+    (!input.wasActive && input.willBeActive)
+  );
+}
+
 function cleanText(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }

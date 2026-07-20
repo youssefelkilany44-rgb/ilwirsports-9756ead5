@@ -10844,6 +10844,7 @@ export type Database = {
           phone_verified_at: string;
         }[];
       };
+      get_my_reward_points_balance: { Args: never; Returns: number };
       get_or_create_dm_thread: { Args: { other_user: string }; Returns: string };
       get_payout_bank_account: { Args: { _user_id: string }; Returns: string };
       get_profile_integrity_report: {

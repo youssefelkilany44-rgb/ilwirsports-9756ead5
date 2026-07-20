@@ -1543,6 +1543,7 @@ function ProductDialog({
                   collection_id: collection_id || null,
                   spin_frames: frames.length > 0 ? frames : null,
                   metadata,
+                  validation_intent: mode === "publish" ? "publish" : "edit",
                 };
                 if (mode === "publish") {
                   payload.faq = cleanFaq.length > 0 ? cleanFaq : null;

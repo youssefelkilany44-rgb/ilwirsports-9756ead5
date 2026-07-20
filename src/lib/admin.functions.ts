@@ -2,7 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { CANONICAL_PILLAR_KEYS, validateProductCatalogTruth } from "@/lib/store-product-truth";
+import {
+  CANONICAL_PILLAR_KEYS,
+  shouldValidateProductCatalogTruth,
+  validateProductCatalogTruth,
+} from "@/lib/store-product-truth";
 
 export { CANONICAL_PILLAR_KEYS } from "@/lib/store-product-truth";
 
@@ -1010,6 +1014,7 @@ const productSchema = z.object({
   price_cents: z.number().int().min(0),
   currency: z.string().length(3).default("MYR"),
   is_active: z.boolean().optional(),
+  validation_intent: z.enum(["edit", "publish"]).optional(),
   club_id: z.string().uuid().nullable().optional(),
   collection_id: z.string().uuid().nullable().optional(),
   spin_frames: z.array(z.string().url()).max(72).nullable().optional(),
@@ -1057,7 +1062,8 @@ export const upsertProduct = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
-    const payload: any = { ...data };
+    const { validation_intent: validationIntent, ...productData } = data;
+    const payload: any = { ...productData };
     if (!payload.id) delete payload.id;
     const beforeId = payload.id as string | undefined;
     const { data: before } = beforeId
@@ -1077,7 +1083,13 @@ export const upsertProduct = createServerFn({ method: "POST" })
     const willHaveVideo = "video_url" in payload ? !!payload.video_url : !!before?.video_url;
     const posterAfter =
       "video_poster_url" in payload ? payload.video_poster_url : before?.video_poster_url;
-    const isPublishing = ("is_active" in payload ? payload.is_active : before?.is_active) === true;
+    const willBeActive = ("is_active" in payload ? payload.is_active : before?.is_active) === true;
+    const isPublishing = shouldValidateProductCatalogTruth({
+      intent: validationIntent,
+      existed: Boolean(beforeId),
+      wasActive: before?.is_active === true,
+      willBeActive,
+    });
     if (isPublishing) {
       const truth = validateProductCatalogTruth({
         ...(before ?? {}),

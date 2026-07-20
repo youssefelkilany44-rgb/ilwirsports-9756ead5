@@ -284,7 +284,7 @@ export const getMyAchievements = createServerFn({ method: "POST" })
         )
         .order("category", { ascending: true }),
       supabase.from("user_achievements").select("code, unlocked_at, pinned").eq("user_id", userId),
-      supabase.from("reward_points_balance").select("balance").eq("user_id", userId).maybeSingle(),
+      supabase.rpc("get_my_reward_points_balance"),
       supabase
         .from("reward_points_ledger")
         .select("id, delta, source, ref_type, created_at, metadata")
@@ -363,7 +363,7 @@ export const getMyAchievements = createServerFn({ method: "POST" })
     });
 
     return {
-      balance: (balanceRes.data?.balance as number | undefined) ?? 0,
+      balance: (balanceRes.data as number | null) ?? 0,
       achievements: items,
       ledger: ledgerRes.data ?? [],
       newlyUnlocked,
