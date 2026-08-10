@@ -6,7 +6,13 @@
  * error in console.error / telemetry for debugging.
  */
 
-export type FriendlyErrorKind = "not_found" | "auth" | "generic";
+export type FriendlyErrorKind =
+  | "not_found"
+  | "auth"
+  | "profile"
+  | "restricted"
+  | "locked"
+  | "generic";
 
 export type FriendlyError = {
   kind: FriendlyErrorKind;
@@ -35,8 +41,8 @@ function extractMessage(err: unknown): string {
   if (typeof err === "string") return err;
   if (err instanceof Error) return err.message ?? "";
   if (typeof err === "object") {
-    const anyErr = err as any;
-    return String(anyErr?.message ?? anyErr?.error ?? "");
+    const errorRecord = err as Record<string, unknown>;
+    return String(errorRecord.message ?? errorRecord.error ?? "");
   }
   return String(err);
 }
@@ -48,7 +54,9 @@ function extractMessage(err: unknown): string {
  */
 export function friendlyError(err: unknown, fallbackAction = "update the session"): FriendlyError {
   const msg = extractMessage(err);
-  const code = (err as any)?.code ?? (err as any)?.error ?? "";
+  const errorRecord =
+    typeof err === "object" && err !== null ? (err as Record<string, unknown>) : undefined;
+  const code = errorRecord?.code ?? errorRecord?.error ?? "";
 
   if (
     code === "NOT_FOUND" ||
@@ -67,6 +75,30 @@ export function friendlyError(err: unknown, fallbackAction = "update the session
       kind: "auth",
       title: "Please sign in again",
       description: "Your session has expired. Sign in to continue.",
+    };
+  }
+
+  if (/set your category|add your number/i.test(msg)) {
+    return {
+      kind: "profile",
+      title: "Finish your player profile",
+      description: "Add the requested player detail, then return here to join.",
+    };
+  }
+
+  if (/for men only|for women only|player restriction/i.test(msg)) {
+    return {
+      kind: "restricted",
+      title: "This session has a player restriction",
+      description: "Your sports identity does not match this session's audience.",
+    };
+  }
+
+  if (/joins are locked/i.test(msg)) {
+    return {
+      kind: "locked",
+      title: "Joining is closed",
+      description: "The host has locked new joins for this session.",
     };
   }
 

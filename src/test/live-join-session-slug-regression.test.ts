@@ -3,21 +3,38 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const migration = readFileSync(
-  resolve(
-    process.cwd(),
-    "supabase/migrations/20260810153000_live_join_and_session_slug.sql",
-  ),
+  resolve(process.cwd(), "supabase/migrations/20260810153000_live_join_and_session_slug.sql"),
+  "utf8",
+);
+const joinOnlyMigration = readFileSync(
+  resolve(process.cwd(), "supabase/migrations/20260810160000_join_session_repair_only.sql"),
+  "utf8",
+);
+const sessionFunctions = readFileSync(
+  resolve(process.cwd(), "src/lib/sessions.functions.ts"),
   "utf8",
 );
 
 describe("live session join repair", () => {
   it("does not require private phone data to join", () => {
-    const joinBody = migration.split("CREATE OR REPLACE FUNCTION public.join_session")[1]
+    const joinBody = migration
+      .split("CREATE OR REPLACE FUNCTION public.join_session")[1]
       .split("CREATE OR REPLACE FUNCTION public.ensure_session_slug_on_insert")[0];
     expect(joinBody).not.toMatch(/profile_phone|Add your number|SELECT gender, phone/i);
     expect(joinBody).toContain("_gender_restriction IN ('men','women')");
     expect(joinBody).toContain("COALESCE(_joins_locked, false)");
     expect(joinBody).toContain("_active < _cap");
+  });
+
+  it("ships the join repair independently and uses standard auth middleware", () => {
+    expect(joinOnlyMigration).toContain("CREATE OR REPLACE FUNCTION public.join_session");
+    expect(joinOnlyMigration).not.toMatch(/profile_phone|Add your number|SELECT gender, phone/i);
+    expect(joinOnlyMigration).not.toContain("ensure_session_slug_on_insert");
+    const joinServerFn = sessionFunctions
+      .split("export const joinSession")[1]
+      .split("export const leaveSession")[0];
+    expect(joinServerFn).toContain(".middleware([requireSupabaseAuth])");
+    expect(joinServerFn).not.toContain("getCallerSupabase");
   });
 });
 

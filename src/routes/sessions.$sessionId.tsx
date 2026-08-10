@@ -741,7 +741,16 @@ function SessionDetailPageInner() {
       } else {
         console.error("[session-detail] join failed", e);
         const f = friendlyError(e, "join this session");
-        toast.error(f.title, { description: f.description });
+        toast.error(f.title, {
+          description: f.description,
+          action:
+            f.kind === "profile"
+              ? {
+                  label: "Update profile",
+                  onClick: () => navigate({ to: "/settings/account/edit" }),
+                }
+              : undefined,
+        });
       }
     } finally {
       setActing(false);

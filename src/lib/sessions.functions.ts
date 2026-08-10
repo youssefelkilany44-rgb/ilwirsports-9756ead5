@@ -259,7 +259,7 @@ export const cancelSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId } = context;
 
     // Fetch title for the participant notification body (best-effort, non-audited).
     const { data: row } = await supabase
@@ -405,11 +405,10 @@ export const cancelParticipation = createServerFn({ method: "POST" })
   });
 
 export const joinSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data }) => {
-    const auth = await getCallerSupabase("joinSession", { id: data.id });
-    if ("error" in auth) return { status: null, error: auth.error, message: auth.message };
-    const { supabase, userId } = auth;
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
     const { data: status, error } = await supabase.rpc("join_session", {
       _session_id: data.id,
     });
