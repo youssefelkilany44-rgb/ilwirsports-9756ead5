@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const migration = readFileSync(
+  resolve(
+    process.cwd(),
+    "supabase/migrations/20260810153000_live_join_and_session_slug.sql",
+  ),
+  "utf8",
+);
+
+describe("live session join repair", () => {
+  it("does not require private phone data to join", () => {
+    const joinBody = migration.split("CREATE OR REPLACE FUNCTION public.join_session")[1]
+      .split("CREATE OR REPLACE FUNCTION public.ensure_session_slug_on_insert")[0];
+    expect(joinBody).not.toMatch(/profile_phone|Add your number|SELECT gender, phone/i);
+    expect(joinBody).toContain("_gender_restriction IN ('men','women')");
+    expect(joinBody).toContain("COALESCE(_joins_locked, false)");
+    expect(joinBody).toContain("_active < _cap");
+  });
+});
+
+describe("canonical session links", () => {
+  it("assigns the permanent slug inside every session insert", () => {
+    expect(migration).toContain("BEFORE INSERT ON public.sessions");
+    expect(migration).toContain("WHEN (NEW.slug IS NULL)");
+    expect(migration).toContain("NEW.slug := _candidate");
+    expect(migration).toContain("NEW.slug_updated_at := now()");
+  });
+
+  it("does not regenerate slugs on session edits", () => {
+    expect(migration).not.toContain("BEFORE UPDATE ON public.sessions");
+  });
+});
