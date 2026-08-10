@@ -1,8 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { currentSession } from "@/lib/current-user";
 import { FullPageLoader } from "@/components/ui/loading";
+import { reportClientError } from "@/lib/error-reporter";
+import { waitForOAuthSession } from "@/lib/oauth-callback-session";
 import { safeRedirectOr } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
 
@@ -29,7 +30,10 @@ function CallbackPage() {
           const search = new URLSearchParams();
           search.set("oauth_error", oauthError);
           if (oauthDesc) search.set("oauth_error_description", oauthDesc);
-          return navigate({ to: "/login", search: Object.fromEntries(search) as any });
+          return navigate({
+            to: "/login",
+            search: Object.fromEntries(search),
+          });
         }
         // Strict shared allowlist — see src/lib/redirect-allowlist.ts.
         next = safeRedirectOr(params.get("next"), "/");
@@ -37,20 +41,32 @@ function CallbackPage() {
         if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) {
-            console.error("PKCE exchange failed:", error.message);
+            void reportClientError({
+              source: "oauth-callback",
+              message: "PKCE exchange failed",
+              context: { provider_error: error.message },
+            });
             return navigate({
               to: "/login",
               search: {
                 oauth_error: "exchange_failed",
                 oauth_error_description: error.message,
-              } as any,
+              },
             });
           }
         }
       }
-      const session = await currentSession();
+      // A fresh mobile OAuth redirect can take longer than the app shell's
+      // normal auth-boot budget. Wait here for Supabase's initial session or
+      // SIGNED_IN event before deciding that Google did not establish one.
+      const session = await waitForOAuthSession(supabase.auth);
       if (cancelled) return;
-      if (!session) return navigate({ to: "/login", search: { oauth_error: "no_session" } as any });
+      if (!session) {
+        return navigate({
+          to: "/login",
+          search: { oauth_error: "no_session" },
+        });
+      }
 
       const { data: profile } = await supabase
         .from("profiles")

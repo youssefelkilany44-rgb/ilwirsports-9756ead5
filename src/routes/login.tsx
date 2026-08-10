@@ -96,10 +96,20 @@ export const Route = createFileRoute("/login")({
     ],
     links: [{ rel: "canonical", href: PAGE_URL }],
   }),
-  validateSearch: (search): { redirect?: string } => {
+  validateSearch: (
+    search,
+  ): { redirect?: string; oauth_error?: string; oauth_error_description?: string } => {
     const r = (search as Record<string, unknown>).redirect;
+    const oauthError = (search as Record<string, unknown>).oauth_error;
+    const oauthDescription = (search as Record<string, unknown>).oauth_error_description;
     // Single source of truth for "what counts as a safe internal redirect".
-    return isSafeInternalPath(r) ? { redirect: r } : {};
+    return {
+      ...(isSafeInternalPath(r) ? { redirect: r } : {}),
+      ...(typeof oauthError === "string" ? { oauth_error: oauthError } : {}),
+      ...(typeof oauthDescription === "string"
+        ? { oauth_error_description: oauthDescription }
+        : {}),
+    };
   },
   component: LoginPage,
 });
