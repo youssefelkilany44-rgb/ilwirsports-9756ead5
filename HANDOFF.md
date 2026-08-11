@@ -1,13 +1,13 @@
 # ILWIR SPORTS Web App Handoff
 
-Updated: 2026-08-11
+Updated: 2026-08-12
 
 ## Source Of Truth
 
 - Worktree: `D:\app\ilwirsports2\_codex_work\join-hotfix`
 - Repository: `https://github.com/youssefelkilany44-rgb/ilwirsports-d9235bc6.git`
 - Branch: `main`
-- Verified base before this handoff: `1c2ccce5e57dd3ba84b1c2a09179e0c66f442abc`
+- Verified base before this repair batch: `4b2f65b`
 - Lovable project: `30f83fcd-12f5-4c50-9ee3-df47d5332543` in workspace `Sk3JSFX6Zwy96urp5L5p`
 - Lovable editor: `https://lovable.dev/projects/30f83fcd-12f5-4c50-9ee3-df47d5332543`
 
@@ -27,10 +27,12 @@ Updated: 2026-08-11
 - Store/catalog sitemap truth and protected MCP Store mutations are present at `1c2ccce`.
 - The sync loop now keeps its generated `autopilot_error.txt` outside Git status so a previous failure cannot block every later run.
 - Canva rendering is blocked by connector authentication. Briefs may be queued, but no design, export, schedule, or publication may be claimed.
+- A forward-only runtime repair restores `anon` execute access to the public aggregate `get_venue_activity_counts` RPC and changes notification quiet-hour timezone lookup from the nonexistent `profiles.timezone` to `profiles_private.reminder_timezone`.
+- Permanent rule: do not message or invoke the Lovable agent unless Yusuf explicitly authorizes that exact action in the current request. Use Git and the file-based agent bus for routine coordination.
 
 ## Next Safe Work
 
-1. Verify this handoff/workflow commit reaches GitHub and Lovable.
+1. Confirm the `20260812014500_venue_activity_notification_runtime_repair.sql` migration is applied in production, then verify guest venue/session discovery and one real notification enqueue.
 2. Run Store production evidence checks for the single public Home Kit: product route, cart, sandbox checkout, feed inclusion/skips, and mobile preview.
 3. Complete only catalog fields backed by founder evidence; unknown stock, identifiers, shipping, and claims stay unknown.
 4. Resume the Canva queue from `D:\app\ilwirsports2\memeory\memory\ILWIR_CANVA_QUEUE.md` after authentication is restored.
@@ -40,3 +42,5 @@ Updated: 2026-08-11
 - Custom-domain production parity for the latest commit is not proven here.
 - AdSense approval, Search Console indexing, Canva output, social scheduling, and publication are external states and remain unverified until directly checked.
 - A Lovable security scan is not available through Git alone; use exact finding IDs or the authenticated Lovable scanner.
+- The local migration regression, targeted lint, and TypeScript pass do not prove the migration has reached the production database.
+- The separate Lovable preview `[object Response]` blank-screen incident remains unverified and is not claimed fixed by this database repair.
