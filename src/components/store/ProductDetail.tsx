@@ -52,10 +52,6 @@ import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/stor
 import { cleanImportedProductTitle, parseProductCopy } from "@/lib/store-product-copy";
 import { useI18n } from "@/lib/i18n";
 
-// Free-shipping threshold in cents (mirrors the fallback in Cart.tsx).
-// Server-side shipping_rates still govern the actual cart math; this is
-// only used to render the reassurance line near the PDP buy CTA.
-const FREE_SHIP_THRESHOLD_CENTS = 25000;
 const LOW_STOCK_THRESHOLD = 10;
 
 export interface ProductDetailProps {
@@ -140,7 +136,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const { t } = useI18n();
   const { data, isLoading, isError, error } = useStorefrontProduct(source, slug);
   const product = data?.product;
-  const reviews = data?.reviews ?? [];
+  const reviews = useMemo(() => data?.reviews ?? [], [data?.reviews]);
   const related = (data as any)?.related ?? [];
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -279,7 +275,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       setVariantId(match.id);
       setAutoApplied(true);
     }
-  }, [extras.data?.jersey_size, data?.product, variantId, autoApplied]);
+  }, [extras.data?.jersey_size, data?.product, product?.preorder, variantId, autoApplied]);
 
   // CH2: whenever the shopper picks a different variant, revalidate the
   // storefront product query so the "Only N left" badge and add-to-cart
@@ -693,11 +689,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       const example = packageVariants[0];
                       const active = selected?.product_packages?.code === pkg.code;
                       const badge =
-                        pkg.code === "match-kit"
-                          ? "Most popular"
-                          : pkg.code === "complete-player-system"
-                            ? "Best value"
-                            : null;
+                        pkg.code === "signal-jersey"
+                          ? "Jersey only"
+                          : pkg.code === "match-kit"
+                            ? "Jersey + shorts"
+                            : pkg.code === "complete-player-system"
+                              ? "Full player setup"
+                              : null;
                       return (
                         <button
                           key={pkg.code}
@@ -925,7 +923,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             </EarlyAccessGate>
 
             {/* === CH1: trust cluster near the buy CTA (desktop) === */}
-            <TrustCluster priceCents={price} currency={product.currency} />
+            <TrustCluster />
           </div>
 
           {add.error && <p className="mt-2 text-xs text-rose-400">{(add.error as any).message}</p>}
@@ -1190,15 +1188,27 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         </div>
       </motion.section>
 
-      {/* === Shipping / returns === */}
+      {/* === Purchase clarity === */}
       <motion.section
         {...reveal}
         className="relative mx-4 mt-10 grid gap-3 md:mx-10 md:grid-cols-3"
       >
         {[
-          { icon: Truck, t: "Worldwide shipping", d: "Tracked dispatch within 48h." },
-          { icon: Undo2, t: "14-day returns", d: "Unworn, with tags — full refund." },
-          { icon: Shield, t: "ILWIR guarantee", d: "Built to last a season of matches." },
+          {
+            icon: ListChecks,
+            t: "Choose one package",
+            d: "Your selected size applies across the kit.",
+          },
+          {
+            icon: PackageCheck,
+            t: "Review before payment",
+            d: "Package, size and order total are shown at checkout.",
+          },
+          {
+            icon: Shield,
+            t: "Order record",
+            d: "Track status from your account or guest order link.",
+          },
         ].map(({ icon: Icon, t, d }) => (
           <div
             key={t}
@@ -1261,7 +1271,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
       {/* === Sticky mobile CTA + CH1 mini trust rail === */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-onyx/95 px-4 pt-2 pb-3 backdrop-blur-md md:hidden">
-        {priceReady && <MobileTrustRail priceCents={price} currency={product.currency} />}
+        {priceReady && <MobileTrustRail />}
         <button
           onClick={() => selected && add.mutate(selected.id)}
           disabled={!priceReady || !isPurchasable || add.isPending}
@@ -1605,72 +1615,49 @@ function TopPhotoReview({ reviews }: { reviews: StorefrontReview[] }) {
 
 /**
  * TrustCluster — CH1: reassurance stack that appears immediately below the
- * primary buy CTA. Free-ship progress mirrors the Cart threshold. Presentation
- * only — the actual shipping math still runs server-side at checkout.
+ * primary buy CTA. It only states behavior supported by the checkout flow.
  */
-function TrustCluster({ priceCents, currency }: { priceCents: number; currency: string }) {
-  const remaining = Math.max(0, FREE_SHIP_THRESHOLD_CENTS - priceCents);
-  const reachedFreeShip = priceCents >= FREE_SHIP_THRESHOLD_CENTS;
+function TrustCluster() {
   return (
     <div className="mt-4 rounded-2xl border border-border bg-card/60 p-3">
-      {/* Free-ship line */}
-      <div className="flex items-center gap-2 text-xs">
-        <Truck className="h-3.5 w-3.5 text-emerald-300" />
-        <span className="font-semibold text-pearl">
-          {reachedFreeShip
-            ? "Free shipping unlocked"
-            : "Free shipping over " + fmtMYR(FREE_SHIP_THRESHOLD_CENTS, currency)}
-        </span>
-        {!reachedFreeShip && (
-          <span className="text-mist">· add {fmtMYR(remaining, currency)} more</span>
-        )}
+      <div className="flex items-center gap-2 text-xs font-semibold text-pearl">
+        <ListChecks className="h-3.5 w-3.5 text-emerald-300" />
+        Package and size confirmed before payment
       </div>
-      {/* Delivery + returns */}
       <ul className="mt-2 grid gap-1.5 text-[11px] text-pearl/75 sm:grid-cols-2">
         <li className="flex items-center gap-2">
-          <Clock className="h-3 w-3 text-amber-300" />
-          Delivered in 3–5 business days
+          <PackageCheck className="h-3 w-3 text-amber-300" />
+          Order total calculated at checkout
         </li>
         <li className="flex items-center gap-2">
-          <Undo2 className="h-3 w-3 text-amber-300" />
-          14-day easy returns · unworn
+          <Shield className="h-3 w-3 text-amber-300" />
+          Guest checkout available
         </li>
         <li className="flex items-center gap-2">
           <Lock className="h-3 w-3 text-emerald-300" />
           Secure encrypted checkout
         </li>
         <li className="flex items-center gap-2">
-          <CreditCard className="h-3 w-3 text-emerald-300" />
-          HitPay · DuitNow · FPX · Cards
+          <ShoppingBag className="h-3 w-3 text-emerald-300" />
+          Order status stays available after checkout
         </li>
       </ul>
-      {/* Barakah line — brand promise, not a discount */}
-      <p className="mt-2.5 flex items-start gap-2 rounded-xl bg-emerald-400/8 px-2.5 py-2 text-[11px] leading-relaxed text-emerald-100">
-        <HeartHandshake className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />
-        <span>
-          <b className="font-semibold text-emerald-200">Barakah:</b> part of every purchase funds a
-          newcomer's first free session.
-        </span>
-      </p>
     </div>
   );
 }
 
 /** Compact one-line trust rail above the sticky mobile CTA. */
-function MobileTrustRail({ priceCents, currency }: { priceCents: number; currency: string }) {
-  const remaining = Math.max(0, FREE_SHIP_THRESHOLD_CENTS - priceCents);
-  const reached = priceCents >= FREE_SHIP_THRESHOLD_CENTS;
+function MobileTrustRail() {
   return (
     <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.14em] text-mist">
       <span className="inline-flex items-center gap-1 text-emerald-300">
-        <Truck className="h-3 w-3" />
-        {reached ? "Free ship" : `+${fmtMYR(remaining, currency)} → free ship`}
+        <ListChecks className="h-3 w-3" /> Package
       </span>
       <span className="inline-flex items-center gap-1">
         <Lock className="h-3 w-3 text-emerald-300" /> Secure
       </span>
       <span className="inline-flex items-center gap-1">
-        <Undo2 className="h-3 w-3 text-amber-300" /> 14-day
+        <PackageCheck className="h-3 w-3 text-amber-300" /> Trackable
       </span>
     </div>
   );
@@ -1684,7 +1671,7 @@ function MobileTrustRail({ priceCents, currency }: { priceCents: number; currenc
 function normalizeIso(iso: string): string {
   // Ensure timezone-aware parsing: bare timestamps are treated as UTC so the
   // countdown ticks the same for every viewer regardless of local zone.
-  return /[zZ]|[+\-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`;
+  return /[zZ]|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`;
 }
 function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
   // useDevNow ticks at 1Hz and honors the dev time-warp control in dev.

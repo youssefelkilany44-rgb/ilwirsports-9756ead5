@@ -61,7 +61,11 @@ type NormalizedCartItem = {
     id: string | null;
     kind?: "physical" | "power_up";
   };
-  variant: { size?: string | null; color?: string | null };
+  variant: {
+    size?: string | null;
+    color?: string | null;
+    package_title?: string | null;
+  };
 };
 
 type NormalizedCart = {
@@ -109,7 +113,11 @@ function normalizeLive(raw: any): NormalizedCart {
         id: p?.id ?? null,
         kind: (p?.product_kind as "physical" | "power_up" | undefined) ?? "physical",
       },
-      variant: { size: v?.size, color: v?.color },
+      variant: {
+        size: v?.size,
+        color: v?.color,
+        package_title: v?.product_packages?.title,
+      },
     };
   });
   const subtotal = raw?.subtotal ?? items.reduce((s, it) => s + it.line_cents, 0);
@@ -139,7 +147,11 @@ function normalizePreview(raw: any): NormalizedCart {
       currency: it.product?.currency ?? "MYR",
       id: it.product?.id ?? null,
     },
-    variant: { size: it.variant?.size, color: it.variant?.color },
+    variant: {
+      size: it.variant?.size,
+      color: it.variant?.color,
+      package_title: it.variant?.package_title,
+    },
   }));
   const subtotal = raw?.subtotal_cents ?? 0;
   const shipping = subtotal === 0 ? 0 : subtotal >= 25000 ? 0 : 1500;
@@ -323,7 +335,9 @@ export function Cart({ source, mode }: CartProps) {
                 <p className="text-xs text-mist">
                   {it.product.kind === "power_up"
                     ? "Power-Up · activates after payment"
-                    : [it.variant.size, it.variant.color].filter(Boolean).join(" / ") || "Default"}
+                    : [it.variant.package_title, it.variant.size, it.variant.color]
+                        .filter(Boolean)
+                        .join(" / ") || "Default"}
                 </p>
                 <p className="mt-auto text-sm font-bold text-pearl">
                   {fmt(it.line_cents, currency)}
@@ -333,26 +347,28 @@ export function Cart({ source, mode }: CartProps) {
                 <button
                   onClick={() => updateMut.mutate({ id: it.id, quantity: 0 })}
                   disabled={updateMut.isPending}
-                  className="text-mist hover:text-rose-400 disabled:opacity-50"
-                  aria-label={t("cart.remove")}
+                  className="grid h-11 w-11 place-items-center rounded-full text-mist transition hover:bg-rose-400/10 hover:text-rose-400 disabled:opacity-50"
+                  aria-label={`${t("cart.remove")}: ${it.product.title}`}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
                 <div className="flex items-center gap-2 rounded-full border border-border px-1">
                   <button
-                    className="grid h-7 w-7 place-items-center text-mist disabled:opacity-50"
+                    className="grid h-11 w-11 place-items-center text-mist disabled:opacity-50"
                     disabled={updateMut.isPending}
                     onClick={() =>
                       updateMut.mutate({ id: it.id, quantity: Math.max(1, it.quantity - 1) })
                     }
+                    aria-label={`Decrease ${it.product.title} quantity`}
                   >
                     <Minus className="h-3 w-3" />
                   </button>
                   <span className="text-sm text-pearl">{it.quantity}</span>
                   <button
-                    className="grid h-7 w-7 place-items-center text-mist disabled:opacity-50"
+                    className="grid h-11 w-11 place-items-center text-mist disabled:opacity-50"
                     disabled={updateMut.isPending}
                     onClick={() => updateMut.mutate({ id: it.id, quantity: it.quantity + 1 })}
+                    aria-label={`Increase ${it.product.title} quantity`}
                   >
                     <Plus className="h-3 w-3" />
                   </button>

@@ -29,6 +29,44 @@ describe("ILWIR Home Kit launch lock", () => {
     expect(source).toContain('FOUNDING_CLOSES_AT = "2026-08-31T23:59:59+08:00"');
   });
 
+  it("keeps preorder checkout package-aware for guests and signed-in players", () => {
+    const guest = read("src/lib/guest-checkout.functions.ts");
+    const signedIn = read("src/lib/orders.functions.ts");
+    for (const source of [guest, signedIn]) {
+      expect(source).toContain('=== "ilwir-home-kit"');
+      expect(source).toContain("!preorder &&");
+      expect(source).toContain("product_packages");
+    }
+    expect(guest).toContain("package_snapshot");
+    expect(signedIn).toContain("package_snapshot");
+  });
+
+  it("preserves the selected package through live cart and preview", () => {
+    const cartQuery = read("src/lib/cart.functions.ts");
+    const cart = read("src/components/store/Cart.tsx");
+    const preview = read("src/lib/store-preview.functions.ts");
+    expect(cartQuery).toContain("product_packages:package_id");
+    expect(cart).toContain("package_title");
+    expect(preview).toContain("enrichPreviewVariants");
+    expect(preview).toContain("package_title");
+  });
+
+  it("does not invent urgency, popularity, shipping, or return claims", () => {
+    const detail = read("src/components/store/ProductDetail.tsx");
+    const storefront = read("src/components/store/Storefront.tsx");
+    for (const unsupported of [
+      "Most popular",
+      "Best value",
+      "Worldwide shipping",
+      "14-day easy returns",
+      "Free shipping over",
+    ]) {
+      expect(detail).not.toContain(unsupported);
+    }
+    expect(storefront).not.toContain("Limited</span>");
+    expect(storefront).toContain("Pre-order");
+  });
+
   it("retires old published homepage content without deleting it", () => {
     const migration = read("supabase/migrations/20260720144500_ilwir_home_kit_storefront_lock.sql");
     expect(migration).toContain("set status = 'draft'");

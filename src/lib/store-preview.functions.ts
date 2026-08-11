@@ -12,6 +12,23 @@ async function assertAdmin(supabase: any, userId: string) {
   }
 }
 
+async function enrichPreviewVariants(variants: any[]) {
+  const packageIds = Array.from(
+    new Set(variants.map((variant) => variant.package_id).filter(Boolean)),
+  ) as string[];
+  if (packageIds.length === 0) return variants;
+  const { data, error } = await (supabaseAdmin as any)
+    .from("product_packages")
+    .select("id, code, title, included_items, price_cents, campaign_eligible, sort")
+    .in("id", packageIds);
+  if (error) return variants;
+  const byId = new Map((data ?? []).map((pkg: any) => [pkg.id, pkg]));
+  return variants.map((variant) => ({
+    ...variant,
+    product_packages: byId.get(variant.package_id) ?? null,
+  }));
+}
+
 // ============ PREVIEW VERSION PREF ============
 
 async function getPinnedVersion(userId: string) {
@@ -73,14 +90,17 @@ export const getPreviewStorefront = createServerFn({ method: "GET" })
         imagesByProduct.set(img.product_id, arr);
       }
       const variantsByProduct = new Map<string, any[]>();
-      for (const v of snap.variants ?? []) {
+      const snapshotVariants = await enrichPreviewVariants(snap.variants ?? []);
+      for (const v of snapshotVariants) {
         const arr = variantsByProduct.get(v.product_id) ?? [];
         arr.push({
           id: v.id,
+          package_id: v.package_id ?? null,
           size: v.size,
           color: v.color,
           stock: v.stock,
           price_cents: v.price_cents,
+          product_packages: v.product_packages ?? null,
         });
         variantsByProduct.set(v.product_id, arr);
       }
@@ -114,7 +134,7 @@ export const getPreviewStorefront = createServerFn({ method: "GET" })
       supabaseAdmin
         .from("products")
         .select(
-          "id, slug, title, description, price_cents, currency, status, is_active, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, product_images(url, position), product_variants(id, size, color, stock, price_cents)",
+          "id, slug, title, description, price_cents, currency, status, is_active, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, product_images(url, position), product_variants(id, package_id, size, color, stock, price_cents, product_packages:package_id(code, title, included_items, price_cents, campaign_eligible, sort))",
         )
         .neq("status", "archived")
         .order("created_at", { ascending: false }),
@@ -155,15 +175,17 @@ export const getPreviewProduct = createServerFn({ method: "GET" })
       const product = (snap.products ?? []).find((p: any) => p.slug === data.slug);
       if (!product) throw new Error("Product not found in pinned version");
       const product_images = (snap.images ?? []).filter((i: any) => i.product_id === product.id);
-      const product_variants = (snap.variants ?? []).filter(
-        (v: any) => v.product_id === product.id,
+      const product_variants = await enrichPreviewVariants(
+        (snap.variants ?? []).filter((v: any) => v.product_id === product.id),
       );
       return { ...product, product_images, product_variants };
     }
 
     const { data: product, error } = await supabaseAdmin
       .from("products")
-      .select("*, product_images(*), product_variants(*)")
+      .select(
+        "*, product_images(*), product_variants(*, product_packages:package_id(code, title, included_items, price_cents, campaign_eligible, sort))",
+      )
       .eq("slug", data.slug)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -198,7 +220,7 @@ export const getPreviewCart = createServerFn({ method: "GET" })
     const { data, error } = await supabaseAdmin
       .from("preview_cart_items")
       .select(
-        "id, quantity, variant_id, product_variants:variant_id(id, size, color, price_cents, stock, products:product_id(id, slug, title, price_cents, currency, product_images(url, position)))",
+        "id, quantity, variant_id, product_variants:variant_id(id, size, color, price_cents, stock, product_packages:package_id(code, title), products:product_id(id, slug, title, price_cents, currency, product_images(url, position)))",
       )
       .eq("cart_id", cartId);
     if (error) throw new Error(error.message);
@@ -212,7 +234,12 @@ export const getPreviewCart = createServerFn({ method: "GET" })
         variant_id: it.variant_id,
         unit_price_cents: unit,
         line_cents: unit * it.quantity,
-        variant: { size: variant?.size, color: variant?.color, stock: variant?.stock },
+        variant: {
+          size: variant?.size,
+          color: variant?.color,
+          stock: variant?.stock,
+          package_title: variant?.product_packages?.title ?? null,
+        },
         product: {
           id: product?.id,
           slug: product?.slug,

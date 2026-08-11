@@ -71,7 +71,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     const { data: variants, error: vErr } = await supabaseAdmin
       .from("product_variants")
       .select(
-        "id, stock, price_cents, size, color, products:product_id(id, title, price_cents, currency, early_access_until, is_active)",
+        "id, stock, price_cents, size, color, products:product_id(id, slug, title, price_cents, currency, preorder, early_access_until, is_active), product_packages:package_id(code, title, included_items, campaign_eligible)",
       )
       .in("id", variantIds);
     if (vErr) throw new Error(vErr.message);
@@ -99,8 +99,14 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     for (const line of data.items) {
       const v = vById.get(line.variant_id);
       const avail = v.stock ?? 0;
-      if (avail <= 0) throw new Error(`Out of stock: ${v.products?.title ?? "Item"}.`);
-      if (line.quantity > avail) {
+      const preorder = v.products?.preorder === true;
+      if (v.products?.slug === "ilwir-home-kit" && !v.product_packages) {
+        throw new Error("This kit option is no longer available. Choose a current package.");
+      }
+      if (!preorder && avail <= 0) {
+        throw new Error(`Out of stock: ${v.products?.title ?? "Item"}.`);
+      }
+      if (!preorder && line.quantity > avail) {
         throw new Error(`Only ${avail} left for ${v.products?.title ?? "item"}.`);
       }
       const unit = v.price_cents ?? v.products?.price_cents ?? 0;
@@ -153,10 +159,20 @@ export const createGuestOrder = createServerFn({ method: "POST" })
         quantity: line.quantity,
         unit_price_cents: v.price_cents ?? v.products?.price_cents ?? 0,
         product_title: v.products?.title ?? "",
-        variant_label: [v.size, v.color].filter(Boolean).join(" / ") || null,
+        variant_label:
+          [v.product_packages?.title, v.size, v.color].filter(Boolean).join(" / ") || null,
+        package_snapshot: v.product_packages
+          ? {
+              code: v.product_packages.code,
+              title: v.product_packages.title,
+              included_items: v.product_packages.included_items,
+              campaign_eligible: v.product_packages.campaign_eligible,
+            }
+          : null,
       };
     });
-    const { error: iErr } = await supabaseAdmin.from("order_items").insert(rows);
+    // package_snapshot exists in the launch migration; generated DB types lag that column.
+    const { error: iErr } = await supabaseAdmin.from("order_items").insert(rows as never);
     if (iErr) throw new Error(iErr.message);
 
     // Money-path funnel (best-effort)

@@ -70,6 +70,11 @@ export const getProduct = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     if (!product) throw new Error("Product not found");
 
+    const sellableVariants = ((product as any).product_variants ?? []).filter(
+      (variant: any) => data.slug !== "ilwir-home-kit" || Boolean(variant.product_packages),
+    );
+    (product as any).product_variants = sellableVariants;
+
     const { data: reviews } = await supabaseAdmin
       .from("reviews")
       .select(
@@ -166,8 +171,7 @@ export const getFoundingPlayerCampaignStatus = createServerFn({ method: "GET" })
         .from("product_packages")
         .select("id")
         .eq("product_id", product.id)
-        .eq("campaign_eligible", true)
-        .eq("is_active", true);
+        .eq("campaign_eligible", true);
       if (packageError) return fallback;
       const packageIds = (packages ?? []).map((row: any) => row.id);
       if (packageIds.length === 0) return { ...fallback, available: true };

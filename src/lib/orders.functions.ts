@@ -164,7 +164,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     const { data: items, error: itemsErr } = await supabase
       .from("cart_items")
       .select(
-        "id, quantity, variant_id, product_variants:variant_id(stock, price_cents, size, color, products:product_id(id, title, price_cents, currency, preorder, early_access_until), product_packages:package_id(code, title, included_items, campaign_eligible))",
+        "id, quantity, variant_id, product_variants:variant_id(stock, price_cents, size, color, products:product_id(id, slug, title, price_cents, currency, preorder, early_access_until), product_packages:package_id(code, title, included_items, campaign_eligible))",
       )
       .eq("cart_id", cart.id);
     if (itemsErr) throw new Error(itemsErr.message);
@@ -175,6 +175,12 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       const available = it.product_variants?.stock ?? 0;
       const title = it.product_variants?.products?.title ?? "Item";
       const preorder = it.product_variants?.products?.preorder === true;
+      if (
+        it.product_variants?.products?.slug === "ilwir-home-kit" &&
+        !it.product_variants?.product_packages
+      ) {
+        throw new Error("This kit option is no longer available. Remove it and choose a package.");
+      }
       if (!preorder && available <= 0) {
         throw new Error(`Out of stock: ${title}. Please remove it from your cart.`);
       }

@@ -493,7 +493,7 @@ function HeroBanner({
             <Sparkles className="h-3 w-3" /> Featured Drop
           </span>
           <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-            Limited
+            {fallback?.preorder ? "Pre-order" : "ILWIR SPORTS"}
           </span>
         </div>
 

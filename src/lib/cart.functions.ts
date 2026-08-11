@@ -26,7 +26,7 @@ export const getCart = createServerFn({ method: "GET" })
     const { data: items, error } = await supabase
       .from("cart_items")
       .select(
-        "id, quantity, variant_id, created_at, product_variants:variant_id(id, size, color, price_cents, stock, products:product_id(id, slug, title, price_cents, currency, product_kind, product_images(url, position)))",
+        "id, quantity, variant_id, created_at, product_variants:variant_id(id, size, color, price_cents, stock, product_packages:package_id(code, title, included_items, campaign_eligible), products:product_id(id, slug, title, price_cents, currency, product_kind, product_images(url, position)))",
       )
       .eq("cart_id", cartId)
       .order("created_at", { ascending: false });
