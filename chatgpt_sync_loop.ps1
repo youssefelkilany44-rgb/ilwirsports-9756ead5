@@ -199,7 +199,7 @@ try {
 }
 catch {
     Write-Host "Sync launcher stopped: $($_.Exception.Message)" -ForegroundColor Red
-    Write-AutopilotError "Sync launcher stopped:`n$($_.Exception.Message)"
+    Write-AutopilotError "Sync launcher stopped:`n$($_.Exception.Message)`n`n$($_.InvocationInfo.PositionMessage)`n$($_.ScriptStackTrace)"
     exit 1
 }
 finally {
