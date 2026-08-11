@@ -21,14 +21,13 @@ function Write-AutopilotError {
 function Get-ChangedFiles {
     @(git status --porcelain=v1 | ForEach-Object {
         if ($_.Length -gt 3) { $_.Substring(3).Trim('"') }
-    } | Where-Object { $_ })
+    } | Where-Object { $_ -and $_ -ne 'autopilot_error.txt' })
 }
 
 function Test-SensitiveChanges {
     param([string[]]$Files)
     @($Files | Where-Object {
-        $_ -match '(^|/)(\.env($|\.)|.*\.(pem|key|p12|pfx)$|secrets?\.)' -or
-        $_ -match 'autopilot_error\.txt$'
+        $_ -match '(^|/)(\.env($|\.)|.*\.(pem|key|p12|pfx)$|secrets?\.)'
     })
 }
 
@@ -149,7 +148,8 @@ try {
         Write-Host "`n==========================================================" -ForegroundColor Magenta
         Write-Host " ILWIR SPORTS - SYNC COMPLETION REPORT" -ForegroundColor Magenta
         Write-Host "==========================================================" -ForegroundColor Magenta
-        Write-Host "Result       : Successfully synced to GitHub/Lovable" -ForegroundColor Green
+        Write-Host "Result       : Successfully pushed to GitHub" -ForegroundColor Green
+        Write-Host "Lovable      : Verify the project commit/deployment separately" -ForegroundColor Yellow
         Write-Host "Commit       : $commit"
         Write-Host "TypeScript   : passed" -ForegroundColor Green
         Write-Host "ESLint       : $lintStatus" -ForegroundColor Green
