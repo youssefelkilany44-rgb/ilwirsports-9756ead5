@@ -31,6 +31,25 @@ function Test-SensitiveChanges {
     })
 }
 
+function Invoke-GitCapture {
+    param([string[]]$Arguments)
+
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = @(& git @Arguments 2>&1)
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousPreference
+    }
+
+    [pscustomobject]@{
+        ExitCode = $exitCode
+        Output = $output
+    }
+}
+
 try {
     $hasMutex = $mutex.WaitOne(0)
     if (-not $hasMutex) {
@@ -70,6 +89,19 @@ try {
         Start-Sleep -Seconds $PollIntervalSec
         $status = (git status --porcelain=v1 | Out-String).Trim()
         if ([string]::IsNullOrWhiteSpace($status)) {
+            $ahead = Invoke-GitCapture -Arguments @("rev-list", "--count", "origin/$Branch..HEAD")
+            if ($ahead.ExitCode -eq 0 -and [int]($ahead.Output | Select-Object -Last 1) -gt 0) {
+                $pendingPush = Invoke-GitCapture -Arguments @("push", "origin", $Branch)
+                if ($pendingPush.ExitCode -ne 0) {
+                    Write-AutopilotError "Pending validated commit could not be pushed.`n`n$($pendingPush.Output | Out-String)"
+                    Write-Host "Pending commit push failed. The loop will retry." -ForegroundColor Red
+                    continue
+                }
+
+                Remove-Item -LiteralPath (Join-Path $ProjectPath "autopilot_error.txt") -ErrorAction SilentlyContinue
+                Write-Host "Pending validated commit pushed to GitHub. Verify Lovable separately." -ForegroundColor Green
+            }
+
             $lastStatus = ""
             continue
         }
@@ -122,24 +154,30 @@ try {
             continue
         }
 
-        git commit -m "chore(sync): validated multi-agent changes" | Out-Null
-        git fetch origin $Branch | Out-Null
-        if ($LASTEXITCODE -ne 0) {
+        $commitResult = Invoke-GitCapture -Arguments @("commit", "-m", "chore(sync): validated multi-agent changes")
+        if ($commitResult.ExitCode -ne 0) {
+            Write-AutopilotError "Commit failed after validation.`n`n$($commitResult.Output | Out-String)"
+            Write-Host "Commit failed. Push paused safely." -ForegroundColor Red
+            continue
+        }
+
+        $fetchResult = Invoke-GitCapture -Arguments @("fetch", "origin", $Branch)
+        if ($fetchResult.ExitCode -ne 0) {
             Write-AutopilotError "Sync paused: could not fetch origin/$Branch. Check network or GitHub access."
             Write-Host "Fetch failed. Push paused safely." -ForegroundColor Red
             continue
         }
 
-        $rebaseOutput = git rebase "origin/$Branch" 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            Write-AutopilotError "Sync paused on a real Git conflict. Do not force-push.`n`n$($rebaseOutput | Out-String)"
+        $rebaseResult = Invoke-GitCapture -Arguments @("rebase", "origin/$Branch")
+        if ($rebaseResult.ExitCode -ne 0) {
+            Write-AutopilotError "Sync paused on a real Git conflict. Do not force-push.`n`n$($rebaseResult.Output | Out-String)"
             Write-Host "Rebase conflict. Push paused for review." -ForegroundColor Red
             continue
         }
 
-        $pushOutput = git push origin $Branch 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            Write-AutopilotError "Push failed after validation.`n`n$($pushOutput | Out-String)"
+        $pushResult = Invoke-GitCapture -Arguments @("push", "origin", $Branch)
+        if ($pushResult.ExitCode -ne 0) {
+            Write-AutopilotError "Push failed after validation.`n`n$($pushResult.Output | Out-String)"
             Write-Host "Push failed. Details saved to autopilot_error.txt." -ForegroundColor Red
             continue
         }
