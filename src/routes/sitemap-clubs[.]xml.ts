@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { renderUrlset, type SitemapEntry } from "@/lib/sitemap-shared";
+import { reportServerError, toReport } from "@/lib/error-reporter.server";
+import { renderSitemapUnavailable, renderUrlset, type SitemapEntry } from "@/lib/sitemap-shared";
 
 export const Route = createFileRoute("/sitemap-clubs.xml")({
   server: {
@@ -9,12 +10,13 @@ export const Route = createFileRoute("/sitemap-clubs.xml")({
       GET: async () => {
         const entries: SitemapEntry[] = [];
         try {
-          const { data } = await supabaseAdmin
+          const { data, error } = await supabaseAdmin
             .from("clubs")
             .select("slug, updated_at")
             .eq("is_public", true)
             .not("slug", "is", null)
             .limit(5000);
+          if (error) throw error;
           for (const c of data ?? []) {
             if (!c.slug) continue;
             entries.push({
@@ -25,7 +27,12 @@ export const Route = createFileRoute("/sitemap-clubs.xml")({
             });
           }
         } catch (err) {
-          console.error("[sitemap-clubs] failed", err);
+          await reportServerError({
+            source: "sitemap-clubs",
+            route: "/sitemap-clubs.xml",
+            ...toReport(err),
+          });
+          return renderSitemapUnavailable();
         }
         return renderUrlset(entries);
       },

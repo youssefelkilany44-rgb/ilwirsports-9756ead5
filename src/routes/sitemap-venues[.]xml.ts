@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { renderUrlset, type SitemapEntry } from "@/lib/sitemap-shared";
+import { reportServerError, toReport } from "@/lib/error-reporter.server";
+import { renderSitemapUnavailable, renderUrlset, type SitemapEntry } from "@/lib/sitemap-shared";
 
 export const Route = createFileRoute("/sitemap-venues.xml")({
   server: {
@@ -27,7 +28,12 @@ export const Route = createFileRoute("/sitemap-venues.xml")({
             });
           }
         } catch (error) {
-          console.error("[sitemap-venues] failed", error);
+          await reportServerError({
+            source: "sitemap-venues",
+            route: "/sitemap-venues.xml",
+            ...toReport(error),
+          });
+          return renderSitemapUnavailable();
         }
         return renderUrlset(entries);
       },

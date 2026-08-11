@@ -76,6 +76,11 @@ export function persistThemeModeCookie(mode: ThemeMode) {
   document.cookie = `${THEME_PREFS_COOKIE_NAME}=${mode}; Path=/; Max-Age=${THEME_PREFS_COOKIE_MAX_AGE}; SameSite=Lax`;
 }
 
+export function clearThemeModeCookie() {
+  if (typeof document === "undefined") return;
+  document.cookie = `${THEME_PREFS_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
+
 /** Imperatively apply a theme mode to the document. SSR-safe. */
 export function applyThemeMode(mode: ThemeMode) {
   if (typeof document === "undefined") return;

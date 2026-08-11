@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { type FeedItem, toGoogleXml, toMetaCsv, toTikTokCsv } from "@/lib/store-feed.server";
 
 const base: FeedItem = {
@@ -52,5 +53,11 @@ describe("Store feed catalog truth", () => {
       expect(csv).toContain("unisex");
       expect(csv).toContain("adult");
     }
+  });
+
+  it("never invents in-stock availability for a product without variants", () => {
+    const source = readFileSync("src/lib/store-feed.server.ts", "utf8");
+    expect(source).toContain('reason: "no variants with verified stock"');
+    expect(source).not.toMatch(/else\s*\{[\s\S]*?availability:\s*"in_stock"/);
   });
 });

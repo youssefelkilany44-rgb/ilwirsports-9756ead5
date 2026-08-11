@@ -1187,6 +1187,11 @@ export function persistLocaleCookie(locale: Locale) {
   document.cookie = `${LOCALE_COOKIE_NAME}=${locale}; Path=/; Max-Age=${LOCALE_COOKIE_MAX_AGE}; SameSite=Lax`;
 }
 
+export function clearLocaleCookie() {
+  if (typeof document === "undefined") return;
+  document.cookie = `${LOCALE_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
+
 export function applyLocaleDocumentAttributes(locale: Locale) {
   if (typeof document === "undefined") return;
   const attributes = getLocaleDocumentAttributes(locale);

@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { renderUrlset, type SitemapEntry } from "@/lib/sitemap-shared";
+import { reportServerError, toReport } from "@/lib/error-reporter.server";
+import { renderSitemapUnavailable, renderUrlset, type SitemapEntry } from "@/lib/sitemap-shared";
 
 export const Route = createFileRoute("/sitemap-sessions.xml")({
   server: {
@@ -10,7 +11,7 @@ export const Route = createFileRoute("/sitemap-sessions.xml")({
         const entries: SitemapEntry[] = [];
         try {
           const sinceIso = new Date(Date.now() - 1000 * 60 * 60 * 24 * 30).toISOString();
-          const { data } = await supabaseAdmin
+          const { data, error } = await supabaseAdmin
             .from("sessions")
             .select("slug, updated_at, start_at")
             .eq("visibility", "public")
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/sitemap-sessions.xml")({
             .gte("start_at", sinceIso)
             .order("start_at", { ascending: true })
             .limit(5000);
+          if (error) throw error;
           for (const s of data ?? []) {
             if (!s.slug) continue;
             entries.push({
@@ -29,7 +31,12 @@ export const Route = createFileRoute("/sitemap-sessions.xml")({
             });
           }
         } catch (err) {
-          console.error("[sitemap-sessions] failed", err);
+          await reportServerError({
+            source: "sitemap-sessions",
+            route: "/sitemap-sessions.xml",
+            ...toReport(err),
+          });
+          return renderSitemapUnavailable();
         }
         return renderUrlset(entries);
       },

@@ -33,24 +33,21 @@ export async function logAdminMutation(
   action: string,
   meta: AdminMutationMeta,
 ) {
-  try {
-    await sb.from("store_audit_log").insert({
-      actor: actorId,
-      action,
-      entity_type: meta.table,
-      after: {
-        tool: meta.tool,
-        table: meta.table,
-        trace_id: meta.traceId ?? null,
-        dry_run: !!meta.dryRun,
-        filters: meta.filters ?? null,
-        patch: meta.patch ?? null,
-        rows: meta.rows ?? null,
-        row_count: meta.rowCount,
-        ...(meta.extra ?? {}),
-      },
-    });
-  } catch {
-    // audit failures must never block the mutation
-  }
+  const { error } = await sb.from("store_audit_log").insert({
+    actor: actorId,
+    action,
+    entity: meta.table,
+    after: {
+      tool: meta.tool,
+      table: meta.table,
+      trace_id: meta.traceId ?? null,
+      dry_run: !!meta.dryRun,
+      filters: meta.filters ?? null,
+      patch: meta.patch ?? null,
+      rows: meta.rows ?? null,
+      row_count: meta.rowCount,
+      ...(meta.extra ?? {}),
+    },
+  });
+  if (error) throw new Error(`Admin audit write failed: ${error.message}`);
 }

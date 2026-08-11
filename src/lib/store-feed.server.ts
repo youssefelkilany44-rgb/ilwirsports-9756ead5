@@ -36,6 +36,17 @@ export type FeedItem = {
   updatedAt?: string;
 };
 
+function jsonRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function stringField(record: Record<string, unknown>, key: string) {
+  const value = record[key];
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
 const BRAND = "ILWIR Sports";
 
 function money(cents: number, currency: string) {
@@ -73,7 +84,7 @@ export async function loadFeedItems(): Promise<{
   if (error || !data) return { items, skipped };
 
   const now = Date.now();
-  for (const p of data as any[]) {
+  for (const p of data) {
     if (!p.slug || !p.title) {
       skipped.push({
         id: p.id,
@@ -116,21 +127,29 @@ export async function loadFeedItems(): Promise<{
     }
     const link = productUrl(p.slug);
     const description = stripHtml(p.description) || p.title;
-    const catalog = p.metadata && typeof p.metadata === "object" ? p.metadata : {};
-    const productType = catalog.product_type || catalog.category || undefined;
-    const googleProductCategory = catalog.google_product_category || undefined;
-    const gender = ["male", "female", "unisex"].includes(catalog.gender)
-      ? catalog.gender
-      : undefined;
-    const ageGroup = ["newborn", "infant", "toddler", "kids", "adult"].includes(catalog.age_group)
-      ? catalog.age_group
-      : undefined;
-    const material = catalog.material || undefined;
-    const sizeSystem = catalog.size_system || undefined;
-    const sizeType = catalog.size_type || undefined;
+    const catalog = jsonRecord(p.metadata);
+    const productType = stringField(catalog, "product_type") ?? stringField(catalog, "category");
+    const googleProductCategory = stringField(catalog, "google_product_category");
+    const catalogGender = stringField(catalog, "gender");
+    const gender: FeedItem["gender"] =
+      catalogGender === "male" || catalogGender === "female" || catalogGender === "unisex"
+        ? catalogGender
+        : undefined;
+    const catalogAgeGroup = stringField(catalog, "age_group");
+    const ageGroup: FeedItem["ageGroup"] =
+      catalogAgeGroup === "newborn" ||
+      catalogAgeGroup === "infant" ||
+      catalogAgeGroup === "toddler" ||
+      catalogAgeGroup === "kids" ||
+      catalogAgeGroup === "adult"
+        ? catalogAgeGroup
+        : undefined;
+    const material = stringField(catalog, "material");
+    const sizeSystem = stringField(catalog, "size_system");
+    const sizeType = stringField(catalog, "size_type");
     const identifierExists =
       typeof catalog.identifier_exists === "boolean" ? catalog.identifier_exists : undefined;
-    const variants = (p.product_variants ?? []) as Array<{
+    const variants = (p.product_variants ?? []) as unknown as Array<{
       id: string;
       sku: string | null;
       gtin: string | null;
@@ -176,30 +195,11 @@ export async function loadFeedItems(): Promise<{
       }
       if (!any) skipped.push({ id: p.id, slug: p.slug, title: p.title, reason: "no variants" });
     } else {
-      items.push({
+      skipped.push({
         id: p.id,
-        itemGroupId: p.id,
+        slug: p.slug,
         title: p.title,
-        description,
-        link,
-        imageLink: primaryImage,
-        additionalImages: images.slice(1, 11),
-        availability: "in_stock",
-        price: money(p.price_cents, p.currency),
-        condition: "new",
-        brand: BRAND,
-        productType,
-        googleProductCategory,
-        gender,
-        ageGroup,
-        material,
-        sizeSystem,
-        sizeType,
-        gtin: typeof catalog.gtin === "string" ? catalog.gtin : undefined,
-        mpn: typeof catalog.mpn === "string" ? catalog.mpn : undefined,
-        identifierExists:
-          catalog.gtin || catalog.mpn ? true : identifierExists === false ? false : undefined,
-        updatedAt: p.updated_at ?? undefined,
+        reason: "no variants with verified stock",
       });
     }
   }

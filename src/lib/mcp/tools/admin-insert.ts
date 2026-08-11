@@ -6,6 +6,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import { isProtectedStoreTable, STORE_CATALOG_GUARD_MESSAGE } from "./_store-catalog-guard";
 
 const MAX_ROWS = 500;
 
@@ -13,7 +14,7 @@ export default defineTool({
   name: "admin_insert",
   title: "Admin: insert rows",
   description:
-    "Admin-only. Insert up to 500 rows into ANY public table (RLS bypassed). Pass `dry_run: true` to validate without writing. Every real write is logged to store_audit_log.",
+    "Admin-only. Insert up to 500 rows into non-catalog public tables (RLS bypassed). Store catalog and publication tables require dedicated guarded tools. Pass `dry_run: true` to validate without writing. Every call is audited.",
   inputSchema: {
     table: z
       .string()
@@ -29,6 +30,9 @@ export default defineTool({
   handler: async (input, ctx) => {
     const g = await requireAdmin(ctx);
     if (!g.ok) return guardError(g);
+    if (isProtectedStoreTable(input.table)) {
+      return errorResult(STORE_CATALOG_GUARD_MESSAGE, "store_catalog_guard_required");
+    }
     try {
       const sb = supabaseServiceRole();
       if (input.dry_run) {
@@ -52,19 +56,26 @@ export default defineTool({
       }
       const { data, error } = await sb.from(input.table).insert(input.rows).select(input.returning);
       if (error) return errorResult(error.message, "insert_failed");
-      await logAdminMutation(sb, g.userId, "admin_insert", {
-        tool: "admin_insert",
-        table: input.table,
-        traceId: input.trace_id,
-        rows: input.rows,
-        rowCount: data?.length ?? 0,
-      });
+      try {
+        await logAdminMutation(sb, g.userId, "admin_insert", {
+          tool: "admin_insert",
+          table: input.table,
+          traceId: input.trace_id,
+          rows: input.rows,
+          rowCount: data?.length ?? 0,
+        });
+      } catch (auditError: unknown) {
+        return errorResult(
+          `Rows were inserted, but the required audit record failed. Do not retry blindly. ${auditError instanceof Error ? auditError.message : String(auditError)}`,
+          "audit_failed_after_write",
+        );
+      }
       return jsonResult(
         { inserted: data ?? [], count: data?.length ?? 0, trace_id: input.trace_id ?? null },
         "result",
       );
-    } catch (e: any) {
-      return errorResult(e?.message ?? String(e), "unexpected");
+    } catch (e: unknown) {
+      return errorResult(e instanceof Error ? e.message : String(e), "unexpected");
     }
   },
 });

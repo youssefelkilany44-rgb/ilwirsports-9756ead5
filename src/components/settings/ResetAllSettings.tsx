@@ -14,6 +14,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { resetAllSettings } from "@/lib/account.functions";
+import { clearLocaleCookie } from "@/lib/i18n";
+import { clearThemeModeCookie } from "@/lib/theme-prefs";
 
 /**
  * Single button that wipes every user preference back to factory defaults:
@@ -38,12 +40,14 @@ export function ResetAllSettings() {
       } catch {
         /* storage may be unavailable; non-fatal */
       }
+      clearLocaleCookie();
+      clearThemeModeCookie();
       toast.success("All settings reset to defaults.");
       setOpen(false);
       // Hard reload so every store re-hydrates fresh.
       setTimeout(() => window.location.reload(), 400);
-    } catch (e: any) {
-      toast.error(e?.message ?? "Couldn't reset settings.");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Couldn't reset settings.");
     } finally {
       setBusy(false);
     }

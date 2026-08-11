@@ -6,6 +6,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
+import { isProtectedStoreTable, STORE_CATALOG_GUARD_MESSAGE } from "./_store-catalog-guard";
 
 const MAX_ROWS = 1000;
 
@@ -13,7 +14,7 @@ export default defineTool({
   name: "admin_update",
   title: "Admin: update rows",
   description:
-    "Admin-only. Update rows in ANY public table (RLS bypassed). At least one filter REQUIRED. Pass `dry_run: true` to preview affected row count without writing. Every real write is logged.",
+    "Admin-only. Update rows in non-catalog public tables (RLS bypassed). Store catalog and publication tables require dedicated guarded tools. At least one filter REQUIRED. Pass `dry_run: true` to preview affected row count without writing. Every call is audited.",
   inputSchema: {
     table: z
       .string()
@@ -42,6 +43,9 @@ export default defineTool({
   handler: async (input, ctx) => {
     const g = await requireAdmin(ctx);
     if (!g.ok) return guardError(g);
+    if (isProtectedStoreTable(input.table)) {
+      return errorResult(STORE_CATALOG_GUARD_MESSAGE, "store_catalog_guard_required");
+    }
     try {
       const sb = supabaseServiceRole();
 
@@ -82,20 +86,27 @@ export default defineTool({
       }
       const { data, error } = await q.select(input.returning);
       if (error) return errorResult(error.message, "update_failed");
-      await logAdminMutation(sb, g.userId, "admin_update", {
-        tool: "admin_update",
-        table: input.table,
-        traceId: input.trace_id,
-        filters: input.filters,
-        patch: input.patch,
-        rowCount: data?.length ?? 0,
-      });
+      try {
+        await logAdminMutation(sb, g.userId, "admin_update", {
+          tool: "admin_update",
+          table: input.table,
+          traceId: input.trace_id,
+          filters: input.filters,
+          patch: input.patch,
+          rowCount: data?.length ?? 0,
+        });
+      } catch (auditError: unknown) {
+        return errorResult(
+          `Rows were updated, but the required audit record failed. Do not retry blindly. ${auditError instanceof Error ? auditError.message : String(auditError)}`,
+          "audit_failed_after_write",
+        );
+      }
       return jsonResult(
         { updated: data ?? [], count: data?.length ?? 0, trace_id: input.trace_id ?? null },
         "result",
       );
-    } catch (e: any) {
-      return errorResult(e?.message ?? String(e), "unexpected");
+    } catch (e: unknown) {
+      return errorResult(e instanceof Error ? e.message : String(e), "unexpected");
     }
   },
 });

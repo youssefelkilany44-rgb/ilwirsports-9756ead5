@@ -1,12 +1,15 @@
 import { Toaster as Sonner } from "sonner";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { useThemePrefsStore } from "@/lib/theme-prefs";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { reduced } = useMotionPreference();
+  const mode = useThemePrefsStore((state) => state.mode);
   return (
     <Sonner
+      theme={mode === "day" ? "light" : "dark"}
       className="toaster group"
       // Sonner's region is aria-live="polite" by default; when reduced motion
       // is on we lengthen the visible duration so users relying on AT/keyboard

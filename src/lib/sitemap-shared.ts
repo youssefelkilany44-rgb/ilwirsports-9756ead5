@@ -41,6 +41,20 @@ export function renderUrlset(entries: SitemapEntry[]): Response {
   });
 }
 
+export function renderSitemapUnavailable(): Response {
+  return new Response(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<error>Temporarily unavailable</error>`,
+    {
+      status: 503,
+      headers: {
+        "Content-Type": "application/xml",
+        "Cache-Control": "no-store",
+        "Retry-After": "300",
+      },
+    },
+  );
+}
+
 /** Static, canonical, indexable pages (no blog — that ships separately). */
 export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },

@@ -13,9 +13,22 @@ import { z } from "zod";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 
+type AuditPayload = {
+  trace_id?: string | null;
+  table?: string;
+  row_count?: number;
+  dry_run?: boolean;
+  filters?: unknown;
+  patch?: unknown;
+};
+
+function auditPayload(value: unknown): AuditPayload {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as AuditPayload) : {};
+}
+
 const listMcpAdminAudit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: any) =>
+  .inputValidator((d: unknown) =>
     z
       .object({
         tool: z.string().optional().nullable(),
@@ -35,7 +48,7 @@ const listMcpAdminAudit = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let q = supabaseAdmin
       .from("store_audit_log")
-      .select("id, created_at, actor, action, entity_type, after")
+      .select("id, created_at, actor, action, entity, after")
       .like("action", "admin\\_%")
       .order("created_at", { ascending: false })
       .limit(data.limit);
@@ -44,7 +57,7 @@ const listMcpAdminAudit = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     let filtered = rows ?? [];
     if (data.trace_id) {
-      filtered = filtered.filter((r: any) => r.after?.trace_id === data.trace_id);
+      filtered = filtered.filter((r) => auditPayload(r.after).trace_id === data.trace_id);
     }
     return filtered;
   });
@@ -120,15 +133,15 @@ function McpAuditPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r: any) => {
-                const a = r.after ?? {};
+              {rows.map((r) => {
+                const a = auditPayload(r.after);
                 return (
                   <tr key={r.id} className="border-t border-emerald-900/30 align-top">
                     <td className="px-2 py-2 whitespace-nowrap text-emerald-200/70">
                       {new Date(r.created_at).toLocaleString()}
                     </td>
                     <td className="px-2 py-2 whitespace-nowrap">{r.action}</td>
-                    <td className="px-2 py-2 whitespace-nowrap">{a.table ?? r.entity_type}</td>
+                    <td className="px-2 py-2 whitespace-nowrap">{a.table ?? r.entity}</td>
                     <td className="px-2 py-2 text-right">{a.row_count ?? 0}</td>
                     <td className="px-2 py-2">{a.dry_run ? "yes" : "no"}</td>
                     <td className="px-2 py-2 font-mono text-[10px] text-emerald-200/70">
