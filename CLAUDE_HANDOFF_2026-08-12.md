@@ -9,8 +9,8 @@ Previous agent: Codex Desktop
 - Active worktree: `D:\app\ilwirsports2\_codex_work\join-hotfix`
 - Repository: `https://github.com/youssefelkilany44-rgb/ilwirsports-d9235bc6.git`
 - Branch: `main`
-- Verified transfer HEAD: `9d9b392eea9feb1184ad1ba13c46b3d08de0b197`
-- At transfer, local HEAD equalled `origin/main` and the worktree was clean.
+- Verified implementation base before this handoff document: `9d9b392eea9feb1184ad1ba13c46b3d08de0b197`
+- Fetch `origin/main` and use its current HEAD; the handoff document itself was committed after that implementation base.
 
 Read, in order:
 
@@ -127,4 +127,3 @@ These items were implemented or reported across the conversation and project led
 - Current AdSense approval and broad Google indexing: external/unverified.
 - Canva V09-V17 export/scheduling/publication: not done.
 - Native store release and final Play/Clubs/Compete/Tournaments completion: not done.
-
