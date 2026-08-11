@@ -1,5 +1,7 @@
 # ILWIR SPORTS Web App Handoff
 
+Claude transfer detail: `CLAUDE_HANDOFF_2026-08-12.md`
+
 Updated: 2026-08-12
 
 ## Source Of Truth
