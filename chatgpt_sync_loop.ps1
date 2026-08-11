@@ -1,160 +1,170 @@
-# chatgpt_sync_loop.ps1
-# Background auto-sync loop tailored for ChatGPT Codex Agentic Workflow
+# ILWIR SPORTS validated multi-agent Git sync loop.
+# All agents may edit this worktree; this process is the only Git writer.
 
 param (
-    [string]$ProjectPath = "C:\Users\joo\Downloads\last soruce codes\ILWIRSPORTS.APP (2) lovable thing",
+    [string]$ProjectPath = $PSScriptRoot,
     [string]$Branch = "main",
-    [int]$PollIntervalSec = 5
+    [int]$PollIntervalSec = 5,
+    [int]$SettleIntervalSec = 3,
+    [switch]$SmokeTest
 )
 
-# Move to the correct project directory
-Set-Location $ProjectPath
+$ErrorActionPreference = "Stop"
+$mutex = [Threading.Mutex]::new($false, "Global\ILWIRSportsGitSync")
+$hasMutex = $false
 
-# Keep repository text normalized and stop harmless LF/CRLF conversion noise
-# from burying the real validation and push result.
-git config core.autocrlf false
-git config core.safecrlf false
+function Write-AutopilotError {
+    param([string]$Message)
+    $Message | Out-File -LiteralPath (Join-Path $ProjectPath "autopilot_error.txt") -Encoding utf8
+}
 
-Write-Host "==========================================================" -ForegroundColor Magenta
-Write-Host "     ILWIR SPORTS - CHATGPT CODEX BACKGROUND SYNC         " -ForegroundColor Magenta
-Write-Host "==========================================================" -ForegroundColor Magenta
-Write-Host "Project Path : $ProjectPath"
-Write-Host "Syncing to   : origin/$Branch"
-Write-Host "Interval     : Every $PollIntervalSec seconds"
-Write-Host "----------------------------------------------------------"
-Write-Host "Agentic Workflow started. Leave this window open." -ForegroundColor Cyan
+function Get-ChangedFiles {
+    @(git status --porcelain=v1 | ForEach-Object {
+        if ($_.Length -gt 3) { $_.Substring(3).Trim('"') }
+    } | Where-Object { $_ })
+}
 
-while ($true) {
-    Start-Sleep -Seconds $PollIntervalSec
-    
-    # 1. Check if there are any uncommitted changes (created by ChatGPT Codex)
-    $status = git status --porcelain
-    
-    if (-not [string]::IsNullOrWhiteSpace($status)) {
-        Write-Host "`n[$(Get-Date -Format 'HH:mm:ss')] Code changes detected! Validating..." -ForegroundColor Yellow
-        
-        $validationFailed = $false
-        $errorOutput = ""
-        $failedCommand = ""
-        
-        # 2. Run ESLint auto-fix (best-effort, never blocks push)
-        Write-Host "Running ESLint auto-fix (non-blocking)..." -ForegroundColor Cyan
-        & "node_modules\.bin\eslint.cmd" . --fix 2>&1 | Out-Null
-        $lintExitCode = $LASTEXITCODE
-        if ($lintExitCode -eq 0) {
-            $lintStatus = "clean"
-            Write-Host "ESLint clean." -ForegroundColor Green
-        } else {
-            $lintStatus = "legacy warnings remain (non-blocking)"
-            Write-Host "ESLint applied safe fixes; older warnings remain." -ForegroundColor Yellow
-        }
-        
-        # 3. Run Typechecker (THIS is the real gatekeeper)
-        Write-Host "Running TypeScript Check..."
-        $tscOutput = & "node_modules\.bin\tsc.cmd" --noEmit --pretty false 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            $validationFailed = $true
-            $failedCommand = "tsc --noEmit"
-            $errorOutput = $tscOutput | Out-String
-            Write-Host "Typecheck failed!" -ForegroundColor Red
-        } else {
-            Write-Host "TypeScript passed!" -ForegroundColor Green
-        }
-        
-        # 4. Handle Results
-        if ($validationFailed) {
-            Write-Host "Validations failed. Blocking push to Lovable." -ForegroundColor Red
-            Write-Host "Saving errors to autopilot_error.txt for ChatGPT Codex to read..." -ForegroundColor Yellow
-            
-            $promptText = @"
-The project build or tests failed. Please read this error and fix the code.
-Failed Command: $failedCommand
+function Test-SensitiveChanges {
+    param([string[]]$Files)
+    @($Files | Where-Object {
+        $_ -match '(^|/)(\.env($|\.)|.*\.(pem|key|p12|pfx)$|secrets?\.)' -or
+        $_ -match 'autopilot_error\.txt$'
+    })
+}
 
-Error output details:
-$errorOutput
-"@
-            $tempErrorFile = "$ProjectPath\autopilot_error.txt"
-            $promptText | Out-File -FilePath $tempErrorFile -Encoding UTF8
-            
-            Write-Host "Error saved. Tell ChatGPT Codex to read the error and fix it!" -ForegroundColor Magenta
-            
-            # Pause loop longer so it doesn't spam while ChatGPT is thinking
-            Start-Sleep -Seconds 10
-            
-        } else {
-            # 5. Success! Commit and Push to Lovable
-            Write-Host "Code is flawless! Committing and pushing to GitHub (Lovable)..." -ForegroundColor Green
-            
-            # Clean up error file if it existed
-            $tempErrorFile = "$ProjectPath\autopilot_error.txt"
-            if (Test-Path $tempErrorFile) { Remove-Item $tempErrorFile }
-            
-            git add .
-            $changedFiles = @(git diff --cached --name-only)
-            $changeStat = git diff --cached --stat
-            git diff --cached --quiet
-            if ($LASTEXITCODE -ne 0) {
-                git commit -m "feat(vibe): autonomous commit by ChatGPT Codex" | Out-Null
-            }
-
-            # GitHub can move while this loop is running. Rebase our local commits
-            # before pushing so a normal remote update never becomes a push failure.
-            git fetch origin $Branch 2>&1 | Out-Null
-            if ($LASTEXITCODE -ne 0) {
-                $promptText = @"
-The ILWIR SPORTS sync loop could not fetch origin/$Branch, so it did not push.
-Check the network connection or GitHub access, then let the loop retry.
-"@
-                $promptText | Out-File -FilePath $tempErrorFile -Encoding UTF8
-                Write-Host "Fetch failed. Push paused safely; details saved to autopilot_error.txt." -ForegroundColor Red
-                Start-Sleep -Seconds 10
-                continue
-            }
-
-            $rebaseResult = git rebase "origin/$Branch" 2>&1
-            if ($LASTEXITCODE -ne 0) {
-                $promptText = @"
-The ILWIR SPORTS sync loop found a real Git conflict and paused before pushing.
-Do not force-push. Ask Codex to inspect git status, resolve the conflict, then run:
-git rebase --continue
-
-Git output:
-$($rebaseResult | Out-String)
-"@
-                $promptText | Out-File -FilePath $tempErrorFile -Encoding UTF8
-                Write-Host "A real Git conflict needs review. Push paused; details saved to autopilot_error.txt." -ForegroundColor Red
-                Start-Sleep -Seconds 10
-                continue
-            }
-
-            $pushResult = git push origin $Branch 2>&1
-            
-            if ($LASTEXITCODE -ne 0) {
-                Write-Host "Push failed. You may need to manually resolve a conflict." -ForegroundColor Red
-                Write-Host ($pushResult | Out-String)
-            } else {
-                $commit = git rev-parse --short HEAD
-                git fetch origin $Branch 2>&1 | Out-Null
-                $syncCounts = (git rev-list --left-right --count "origin/$Branch...HEAD").Trim()
-
-                Write-Host "`n==========================================================" -ForegroundColor Magenta
-                Write-Host " ILWIR SPORTS - SYNC COMPLETION REPORT" -ForegroundColor Magenta
-                Write-Host "==========================================================" -ForegroundColor Magenta
-                Write-Host "Result       : Successfully synced to Lovable" -ForegroundColor Green
-                Write-Host "Commit       : $commit"
-                Write-Host "TypeScript   : passed" -ForegroundColor Green
-                Write-Host "ESLint       : $lintStatus" -ForegroundColor $(if ($lintExitCode -eq 0) { "Green" } else { "Yellow" })
-                Write-Host "Remote sync  : $syncCounts (expected 0  0)"
-                Write-Host "Files changed: $($changedFiles.Count)"
-                foreach ($file in $changedFiles) {
-                    Write-Host "  - $file"
-                }
-                if (-not [string]::IsNullOrWhiteSpace(($changeStat | Out-String))) {
-                    Write-Host "----------------------------------------------------------"
-                    Write-Host ($changeStat | Out-String).TrimEnd()
-                }
-                Write-Host "==========================================================`n" -ForegroundColor Magenta
-            }
-        }
+try {
+    $hasMutex = $mutex.WaitOne(0)
+    if (-not $hasMutex) {
+        Write-Host "ILWIR SPORTS sync is already running. This window will close safely." -ForegroundColor Yellow
+        exit 0
     }
+
+    if (-not (Test-Path -LiteralPath (Join-Path $ProjectPath ".git"))) {
+        throw "ProjectPath is not an ILWIR SPORTS Git worktree: $ProjectPath"
+    }
+
+    Set-Location -LiteralPath $ProjectPath
+    git config core.autocrlf false
+    git config core.safecrlf false
+
+    $remote = (git remote get-url origin).Trim()
+    if ($remote -notmatch 'youssefelkilany44-rgb/ilwirsports-d9235bc6(\.git)?$') {
+        throw "Unexpected Git remote: $remote"
+    }
+
+    Write-Host "==========================================================" -ForegroundColor Magenta
+    Write-Host "       ILWIR SPORTS - VALIDATED MULTI-AGENT SYNC          " -ForegroundColor Magenta
+    Write-Host "==========================================================" -ForegroundColor Magenta
+    Write-Host "Worktree     : $ProjectPath"
+    Write-Host "Remote       : origin/$Branch"
+    Write-Host "Git writer   : single instance (all agents share it)"
+    Write-Host "Validation   : changed-file ESLint + TypeScript"
+    Write-Host "----------------------------------------------------------"
+
+    if ($SmokeTest) {
+        Write-Host "Smoke test   : PASS (worktree, remote, and single-writer lock verified)" -ForegroundColor Green
+        exit 0
+    }
+
+    $lastStatus = ""
+    while ($true) {
+        Start-Sleep -Seconds $PollIntervalSec
+        $status = (git status --porcelain=v1 | Out-String).Trim()
+        if ([string]::IsNullOrWhiteSpace($status)) {
+            $lastStatus = ""
+            continue
+        }
+
+        if ($status -ne $lastStatus) {
+            $lastStatus = $status
+            Start-Sleep -Seconds $SettleIntervalSec
+            continue
+        }
+
+        $changedFiles = Get-ChangedFiles
+        $sensitive = Test-SensitiveChanges -Files $changedFiles
+        if ($sensitive.Count -gt 0) {
+            Write-AutopilotError "Sync blocked: sensitive file candidates must be reviewed manually:`n$($sensitive -join "`n")"
+            Write-Host "Sensitive file candidate detected. Push blocked safely." -ForegroundColor Red
+            Start-Sleep -Seconds 15
+            continue
+        }
+
+        Write-Host "`n[$(Get-Date -Format 'HH:mm:ss')] Stable changes detected. Validating..." -ForegroundColor Yellow
+        $lintFiles = @($changedFiles | Where-Object { $_ -match '\.(cjs|js|jsx|mjs|ts|tsx)$' -and (Test-Path -LiteralPath $_) })
+        $lintStatus = "not needed"
+        if ($lintFiles.Count -gt 0) {
+            Write-Host "Running ESLint on $($lintFiles.Count) changed source file(s)..." -ForegroundColor Cyan
+            & node "node_modules\eslint\bin\eslint.js" @lintFiles
+            if ($LASTEXITCODE -ne 0) {
+                Write-AutopilotError "Validation failed: ESLint reported errors in changed files. Run the focused lint command shown in this terminal."
+                Write-Host "ESLint failed. Push blocked." -ForegroundColor Red
+                Start-Sleep -Seconds 15
+                continue
+            }
+            $lintStatus = "passed"
+        }
+
+        Write-Host "Running TypeScript..." -ForegroundColor Cyan
+        $tscOutput = & node "node_modules\typescript\bin\tsc" --noEmit --pretty false 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            Write-AutopilotError "Validation failed: tsc --noEmit`n`n$($tscOutput | Out-String)"
+            Write-Host "TypeScript failed. Push blocked." -ForegroundColor Red
+            Start-Sleep -Seconds 15
+            continue
+        }
+
+        Remove-Item -LiteralPath (Join-Path $ProjectPath "autopilot_error.txt") -ErrorAction SilentlyContinue
+        git add -A
+        $stagedFiles = @(git diff --cached --name-only)
+        git diff --cached --quiet
+        if ($LASTEXITCODE -eq 0) {
+            $lastStatus = ""
+            continue
+        }
+
+        git commit -m "chore(sync): validated multi-agent changes" | Out-Null
+        git fetch origin $Branch | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-AutopilotError "Sync paused: could not fetch origin/$Branch. Check network or GitHub access."
+            Write-Host "Fetch failed. Push paused safely." -ForegroundColor Red
+            continue
+        }
+
+        $rebaseOutput = git rebase "origin/$Branch" 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            Write-AutopilotError "Sync paused on a real Git conflict. Do not force-push.`n`n$($rebaseOutput | Out-String)"
+            Write-Host "Rebase conflict. Push paused for review." -ForegroundColor Red
+            continue
+        }
+
+        $pushOutput = git push origin $Branch 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            Write-AutopilotError "Push failed after validation.`n`n$($pushOutput | Out-String)"
+            Write-Host "Push failed. Details saved to autopilot_error.txt." -ForegroundColor Red
+            continue
+        }
+
+        $commit = (git rev-parse --short HEAD).Trim()
+        Write-Host "`n==========================================================" -ForegroundColor Magenta
+        Write-Host " ILWIR SPORTS - SYNC COMPLETION REPORT" -ForegroundColor Magenta
+        Write-Host "==========================================================" -ForegroundColor Magenta
+        Write-Host "Result       : Successfully synced to GitHub/Lovable" -ForegroundColor Green
+        Write-Host "Commit       : $commit"
+        Write-Host "TypeScript   : passed" -ForegroundColor Green
+        Write-Host "ESLint       : $lintStatus" -ForegroundColor Green
+        Write-Host "Files changed: $($stagedFiles.Count)"
+        $stagedFiles | ForEach-Object { Write-Host "  - $_" }
+        Write-Host "==========================================================`n" -ForegroundColor Magenta
+        $lastStatus = ""
+    }
+}
+catch {
+    Write-Host "Sync launcher stopped: $($_.Exception.Message)" -ForegroundColor Red
+    Write-AutopilotError "Sync launcher stopped:`n$($_.Exception.Message)"
+    exit 1
+}
+finally {
+    if ($hasMutex) { $mutex.ReleaseMutex() }
+    $mutex.Dispose()
 }
