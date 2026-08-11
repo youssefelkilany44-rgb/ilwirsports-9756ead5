@@ -1042,7 +1042,7 @@
       {
         "name": "admin_insert",
         "title": "Admin: insert rows",
-        "description": "Admin-only. Insert up to 500 rows into ANY public table (RLS bypassed). Pass `dry_run: true` to validate without writing. Every real write is logged to store_audit_log.",
+        "description": "Admin-only. Insert up to 500 rows into non-catalog public tables (RLS bypassed). Store catalog and publication tables require dedicated guarded tools. Pass `dry_run: true` to validate without writing. Every call is audited.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -1105,7 +1105,7 @@
       {
         "name": "admin_update",
         "title": "Admin: update rows",
-        "description": "Admin-only. Update rows in ANY public table (RLS bypassed). At least one filter REQUIRED. Pass `dry_run: true` to preview affected row count without writing. Every real write is logged.",
+        "description": "Admin-only. Update rows in non-catalog public tables (RLS bypassed). Store catalog and publication tables require dedicated guarded tools. At least one filter REQUIRED. Pass `dry_run: true` to preview affected row count without writing. Every call is audited.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -1204,7 +1204,7 @@
       {
         "name": "admin_delete",
         "title": "Admin: delete rows",
-        "description": "Admin-only. Delete rows in ANY public table (RLS bypassed). Requires ≥1 filter. `dry_run: true` previews without deleting; a real delete requires `confirm: true`. Every call logged.",
+        "description": "Admin-only. Delete rows in non-catalog public tables (RLS bypassed). Store catalog and publication tables require dedicated guarded tools. Requires at least one filter. `dry_run: true` previews without deleting; a real delete requires `confirm: true`. Every call is audited.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
