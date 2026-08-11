@@ -10,3 +10,4 @@
 - Worship features remain free and private. Faith content must be sincere and respectful. Generative sports visuals must include compression bottoms that fully cover the knees.
 - Build mobile-first, accessible, reduced-motion-safe interfaces. Run focused regressions, TypeScript, and relevant lint; run a production build only when shared boundaries change, and never claim success without evidence.
 - A successful GitHub push is not deployment proof. Verify Lovable's reported commit separately, and verify the custom production domain separately again.
+- Never message, prompt, or invoke the Lovable agent unless Yusuf explicitly authorizes that exact action in the current request. General instructions such as "tell all agents", "continue", or "fix and push" are not authorization; use the file-based agent bus instead, and ask before any ambiguous Lovable-agent action that could spend credits.
