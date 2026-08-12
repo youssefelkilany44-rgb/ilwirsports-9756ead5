@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
 import { addToCart } from "@/lib/cart.functions";
+import { useAuth } from "@/lib/auth";
 import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions";
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
 import { getVolumeTiersForProduct } from "@/lib/store-offers.functions";
@@ -140,6 +141,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const related = (data as any)?.related ?? [];
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const addPreview = useServerFn(addPreviewCartItem);
   const addLive = useServerFn(addToCart);
   const extrasFn = useServerFn(getProductExtras);
@@ -875,7 +877,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             <EarlyAccessGate earlyAccessUntil={(product as any).early_access_until ?? null}>
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
-                  onClick={() => selected && add.mutate(selected.id)}
+                  onClick={() => {
+            if (!selected) return;
+            // Guests use the built no-auth guest checkout (/checkout/guest)
+            // instead of being bounced to a sign-in wall — cart requires auth,
+            // but guest orders don't. Sandbox/preview + signed-in keep the cart.
+            if (mode === "real" && !user) {
+              navigate({
+                to: "/checkout/guest" as any,
+                search: { variant: selected.id, qty: 1, slug } as any,
+              });
+              return;
+            }
+            add.mutate(selected.id);
+          }}
                   disabled={!priceReady || !isPurchasable || add.isPending}
                   className={`shimmer-bar inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto`}
                 >
@@ -1273,7 +1288,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-onyx/95 px-4 pt-2 pb-3 backdrop-blur-md md:hidden">
         {priceReady && <MobileTrustRail />}
         <button
-          onClick={() => selected && add.mutate(selected.id)}
+          onClick={() => {
+            if (!selected) return;
+            // Guests use the built no-auth guest checkout (/checkout/guest)
+            // instead of being bounced to a sign-in wall — cart requires auth,
+            // but guest orders don't. Sandbox/preview + signed-in keep the cart.
+            if (mode === "real" && !user) {
+              navigate({
+                to: "/checkout/guest" as any,
+                search: { variant: selected.id, qty: 1, slug } as any,
+              });
+              return;
+            }
+            add.mutate(selected.id);
+          }}
           disabled={!priceReady || !isPurchasable || add.isPending}
           className="shimmer-bar mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
         >
