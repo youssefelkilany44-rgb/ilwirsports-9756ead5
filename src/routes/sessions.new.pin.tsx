@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { goBackOr } from "@/lib/safe-back";
 import { DropPinPanel, type DropPinConfirmed } from "@/components/sessions/DropPinPanel";
 
 /**
@@ -43,7 +44,7 @@ function DropPinRoute() {
     if (handoff?.path) {
       router.navigate({ to: handoff.path as any });
     } else {
-      router.history.back();
+      goBackOr(() => router.navigate({ to: "/sessions/new" as any }));
     }
   }
 

@@ -1,4 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { goBackOr } from "@/lib/safe-back";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -62,7 +63,10 @@ function SwErrorsPage() {
             Recent reports from <code>firebase-messaging-sw.js</code>.
           </p>
         </div>
-        <Button variant="outline" onClick={() => router.history.back()}>
+        <Button
+          variant="outline"
+          onClick={() => goBackOr(() => router.navigate({ to: "/admin" as any }))}
+        >
           Back
         </Button>
       </header>

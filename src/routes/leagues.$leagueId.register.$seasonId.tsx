@@ -8,6 +8,7 @@
  * upsell banner. Member fee discount badge surfaces tier savings inline.
  */
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { goBackOr } from "@/lib/safe-back";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -127,7 +128,11 @@ function RegisterSeason() {
         tone="gold"
         rightSlot={
           <button
-            onClick={() => (step === 1 ? history.back() : setStep((step - 1) as 1 | 2))}
+            onClick={() =>
+              step === 1
+                ? goBackOr(() => navigate({ to: "/leagues/$leagueId", params: { leagueId } }))
+                : setStep((step - 1) as 1 | 2)
+            }
             aria-label="Back"
             className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-mist hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
           >

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { goBackOr } from "@/lib/safe-back";
 import { getFriendlyDataError } from "@/lib/data-errors";
 import { trackPermissionDenied } from "@/lib/permission-denied-analytics";
 
@@ -20,6 +21,8 @@ export function PermissionDeniedView({
   onBack?: () => void;
 }) {
   const f = getFriendlyDataError(error);
+  const navigate = useNavigate();
+  const handleBack = () => (onBack ? onBack() : goBackOr(() => navigate({ to: "/" })));
 
   useEffect(() => {
     trackPermissionDenied(error, { resource });
@@ -60,7 +63,7 @@ export function PermissionDeniedView({
         return (
           <button
             type="button"
-            onClick={() => (onBack ? onBack() : window.history.back())}
+            onClick={handleBack}
             data-testid="permission-cta-host-back"
             className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-border bg-card/60 px-6 font-display text-sm font-bold uppercase tracking-[0.18em] text-pearl"
           >
@@ -73,7 +76,7 @@ export function PermissionDeniedView({
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
             <button
               type="button"
-              onClick={() => (onBack ? onBack() : window.history.back())}
+              onClick={handleBack}
               data-testid="permission-cta-back"
               className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-border bg-card/60 px-6 font-display text-sm font-bold uppercase tracking-[0.18em] text-pearl"
             >

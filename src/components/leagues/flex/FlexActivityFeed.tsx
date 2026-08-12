@@ -15,6 +15,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { goBackOr } from "@/lib/safe-back";
 import { RefreshCw, Share2, TrendingUp, Wifi } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -50,6 +52,7 @@ export function FlexActivityFeed({
   leagueName: string;
 }) {
   const [tick, setTick] = useState(0);
+  const navigate = useNavigate();
 
   const {
     data: entries = [],
@@ -278,9 +281,7 @@ export function FlexActivityFeed({
               <RefreshCw className="size-3.5" aria-hidden /> Refresh
             </button>
             <button
-              onClick={() => {
-                if (typeof window !== "undefined") window.history.back();
-              }}
+              onClick={() => goBackOr(() => navigate({ to: "/leagues" }))}
               className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground"
             >
               Go back
