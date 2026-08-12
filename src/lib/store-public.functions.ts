@@ -54,7 +54,7 @@ export const getProductSeo = createServerFn({ method: "GET" })
         .eq("is_active", true)
         .is("archived_at", null)
         .is("draft_of", null)
-        .or("status.eq.published,status.eq.active,status.is.null")
+        .or("status.eq.published,status.is.null")
         .or(`publish_at.is.null,publish_at.lte.${new Date().toISOString()}`)
         .maybeSingle();
       if (!row) return null;
