@@ -38,7 +38,19 @@ import { useI18n, LOCALES, LOCALE_META, type Locale } from "@/lib/i18n";
 import { LOCALE_TO_BCP47, recognizerLangFor, pickBestVoice } from "@/lib/ask-ilwir/voice-locale";
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
-const HIDDEN_PREFIXES = ["/admin", "/auth", "/login", "/signup", "/onboarding", "/checkout"];
+// Store + product surfaces own the bottom-right zone with the sticky buy bar,
+// trust rail and upsell sheet — the Ask pill collides with the CTA and dilutes
+// purchase focus, so it stays hidden across the whole shopping funnel.
+const HIDDEN_PREFIXES = [
+  "/admin",
+  "/auth",
+  "/login",
+  "/signup",
+  "/onboarding",
+  "/checkout",
+  "/store",
+  "/product",
+];
 // Additional dynamic-segment matchers (arena scoring, QR check-in, scan).
 const HIDDEN_MATCHERS: RegExp[] = [
   /^\/sessions\/[^/]+\/arena(\/|$)/,

@@ -37,6 +37,8 @@ describe("FloatingAskPill — auto-hide route guards", () => {
     "/onboarding/step-2",
     "/checkout",
     "/checkout/review",
+    "/store",
+    "/product/ilwir-home-kit",
     "/sessions/abc123/arena",
     "/sessions/abc123/qr",
     "/sessions/abc123/scan",

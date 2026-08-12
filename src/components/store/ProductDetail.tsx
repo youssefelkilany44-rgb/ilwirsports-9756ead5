@@ -133,6 +133,29 @@ const DEFAULT_PILLARS: ReadonlyArray<{
   },
 ];
 
+// Per-package conversion microcopy. Each line is anchored to a real, named
+// behavioural principle (kept honest — no invented scarcity; the only scarcity
+// used elsewhere is the genuine 30-spot Founding cap). Rendered next to the buy
+// bar for whichever package the shopper has selected.
+const PACKAGE_PSYCH: Record<string, { effect: string; line: string }> = {
+  "signal-jersey": {
+    // Foot-in-the-door — the low-commitment first "yes" that starts belonging.
+    effect: "foot-in-the-door",
+    line: "Start here — the first step most players take to represent.",
+  },
+  "match-kit": {
+    // Compromise (centre-stage) effect — the balanced middle most people choose.
+    effect: "compromise-effect",
+    line: "The balanced pick — jersey + shorts, match-ready out of the bag.",
+  },
+  "complete-player-system": {
+    // Goal-gradient + completeness (Zeigarnik) — nothing left unfinished.
+    effect: "completeness",
+    line: "Everything in one — nothing left to buy, nothing left behind.",
+  },
+};
+const DEFAULT_PSYCH = { effect: "belonging", line: "Wear the code. Carry the crest." };
+
 export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const { t } = useI18n();
   const { data, isLoading, isError, error } = useStorefrontProduct(source, slug);
@@ -415,6 +438,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     }
     return true;
   };
+  const psych =
+    PACKAGE_PSYCH[selected?.product_packages?.code ?? ""] ?? DEFAULT_PSYCH;
   const packages = Array.from(
     new Map(
       variants
@@ -907,8 +932,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           {/* CTA — desktop inline */}
           <div className="mt-8 hidden md:block">
             <EarlyAccessGate earlyAccessUntil={(product as any).early_access_until ?? null}>
+              {!added && (
+                <p className="mb-2 text-[12px] leading-snug text-amber-200/80">{psych.line}</p>
+              )}
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
+                  data-psych={psych.effect}
                   onClick={() => {
             if (!selected) return;
             if (!ensureSizeChosen()) return;
@@ -925,7 +954,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             add.mutate(selected.id);
           }}
                   disabled={!priceReady || !isPurchasable || add.isPending}
-                  className={`shimmer-bar inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto`}
+                  className={`shimmer-bar inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto ${
+                    added ? "ilwir-buy-pop" : ""
+                  }`}
                 >
                   {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
                   <span className="truncate">
@@ -936,7 +967,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                         : mode === "sandbox"
                           ? "Add to sandbox cart"
                           : isPreorder
-                            ? "Pre-order kit"
+                            ? "Buy now"
                             : "Add to cart"}
                   </span>
                 </button>
@@ -1329,7 +1360,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         style={{ bottom: "var(--action-bar-offset)" }}
       >
         {priceReady && <MobileTrustRail />}
+        {!added && (
+          <p className="mt-1 px-1 text-center text-[11px] leading-snug text-amber-200/80">
+            {psych.line}
+          </p>
+        )}
         <button
+          data-psych={psych.effect}
           onClick={() => {
             if (!selected) return;
             if (!ensureSizeChosen()) return;
@@ -1346,14 +1383,16 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             add.mutate(selected.id);
           }}
           disabled={!priceReady || !isPurchasable || add.isPending}
-          className="shimmer-bar mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
+          className={`shimmer-bar mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 ${
+            added ? "ilwir-buy-pop" : ""
+          }`}
         >
           {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
           {!priceReady
             ? "Set price before checkout"
             : added
               ? "Added"
-              : `${mode === "sandbox" ? "Add to sandbox" : isPreorder ? "Pre-order kit" : "Add to cart"} · ${product.currency?.toUpperCase()} ${(
+              : `${mode === "sandbox" ? "Add to sandbox" : isPreorder ? "Buy now" : "Add to cart"} · ${product.currency?.toUpperCase()} ${(
                   price / 100
                 ).toFixed(2)}`}
         </button>
