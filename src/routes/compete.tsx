@@ -452,7 +452,15 @@ function CompetePage() {
         <Section
           title="ILWIR Premier · Live now"
           icon={<Sparkles className="size-4 text-emerald-glow" />}
-          empty="No live ILWIR Premier seasons right now."
+          empty="No season is live this moment — the ladder is fed by your rated matches."
+          emptyCta={
+            <Link
+              to="/sessions"
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-core/15 px-4 py-2 text-[11px] font-semibold text-emerald-glow transition hover:bg-emerald-core/25"
+            >
+              Play a rated session →
+            </Link>
+          }
         >
           {!isLoading && live.map((r) => <LeagueCard key={r.season_id} r={r} />)}
         </Section>
@@ -460,7 +468,15 @@ function CompetePage() {
         <Section
           title="ILWIR Premier · Open to join"
           icon={<Trophy className="size-4 text-gold" />}
-          empty="No upcoming ILWIR Premier seasons listed."
+          empty="No open season to join yet. New seasons drop here first — keep climbing your XP."
+          emptyCta={
+            <Link
+              to="/leaderboards"
+              className="inline-flex items-center gap-1.5 rounded-full bg-gold/15 px-4 py-2 text-[11px] font-semibold text-gold transition hover:bg-gold/25"
+            >
+              See the XP leaderboard →
+            </Link>
+          }
         >
           {!isLoading && open.map((r) => <LeagueCard key={r.season_id} r={r} />)}
         </Section>
@@ -507,11 +523,15 @@ function Section({
   title,
   icon,
   empty,
+  emptyCta,
   children,
 }: {
   title: string;
   icon: React.ReactNode;
   empty: string;
+  /** Optional next-step rendered under the empty message so an empty section
+   *  guides the player instead of dead-ending. */
+  emptyCta?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const arr = Array.isArray(children) ? children.filter(Boolean) : children ? [children] : [];
@@ -522,8 +542,9 @@ function Section({
         {title}
       </h2>
       {arr.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border/70 bg-card/40 p-5 text-[12px] text-muted-foreground text-center">
-          {empty}
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border/70 bg-card/40 p-5 text-center">
+          <p className="text-[12px] text-muted-foreground">{empty}</p>
+          {emptyCta}
         </div>
       ) : (
         <div className="grid gap-2.5">{arr}</div>
