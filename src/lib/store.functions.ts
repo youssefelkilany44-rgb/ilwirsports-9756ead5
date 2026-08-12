@@ -75,64 +75,56 @@ export const getProduct = createServerFn({ method: "GET" })
     );
     (product as any).product_variants = sellableVariants;
 
-    const { data: reviews } = await supabaseAdmin
-      .from("reviews")
-      .select(
-        "id, rating, body, photo_url, created_at, user_id, profiles:user_id(display_name, avatar_url)",
-      )
-      .eq("product_id", (product as any).id)
-      .order("created_at", { ascending: false })
-      .limit(20);
-
-    // Related — same club first, else newest — max 4, excluding current.
-    let relQ = supabaseAdmin
-      .from("products")
-      .select("id, slug, title, price_cents, currency, product_images(url, position)")
-      .eq("is_active", true)
-      .eq("status", "published")
-      .is("archived_at", null)
-      .is("draft_of", null)
-      .neq("id", (product as any).id)
-      .limit(4);
-    if ((product as any).club_id) relQ = relQ.eq("club_id", (product as any).club_id);
-    const { data: relatedSameClub } = await relQ;
-    const related: any[] = relatedSameClub ?? [];
-    if (related.length < 4) {
-      const { data: fillers } = await supabaseAdmin
-        .from("products")
-        .select("id, slug, title, price_cents, currency, product_images(url, position)")
-        .eq("is_active", true)
-        .eq("status", "published")
-        .is("archived_at", null)
-        .is("draft_of", null)
-        .neq("id", (product as any).id)
+    // Non-critical extras must NEVER take down the whole product page. Each is
+    // wrapped so a reviews/badges hiccup degrades gracefully instead of 500-ing
+    // the PDP into an "Unavailable/Not found" state.
+    let reviews: any[] = [];
+    try {
+      const { data: r } = await supabaseAdmin
+        .from("reviews")
+        .select(
+          "id, rating, body, photo_url, created_at, user_id, profiles:user_id(display_name, avatar_url)",
+        )
+        .eq("product_id", (product as any).id)
         .order("created_at", { ascending: false })
-        .limit(4);
-      const seen = new Set(related.map((r: any) => r.id));
-      for (const f of fillers ?? []) {
-        if (related.length >= 4) break;
-        if (!seen.has(f.id)) related.push(f);
-      }
+        .limit(20);
+      reviews = r ?? [];
+    } catch {
+      reviews = [];
     }
 
-    // Compute honest badges from real data (best-seller from paid orders,
-    // sale from compare_at_price, new from created_at, low_stock from real stock).
-    const { computeBestSellerIds, sumStock } = await import("@/lib/store-badges.server");
-    const { deriveBadges } = await import("@/lib/store-badges");
-    const bestSellers = await computeBestSellerIds(supabaseAdmin);
-    const total_stock = sumStock((product as any).product_variants);
-    const badges = deriveBadges(
-      {
-        id: (product as any).id,
-        created_at: (product as any).created_at,
-        price_cents: (product as any).price_cents,
-        compare_at_price_cents: (product as any).compare_at_price_cents,
-        status: (product as any).status,
-        metadata: (product as any).metadata,
-        total_stock,
-      },
-      bestSellers,
-    );
+    // Related is intentionally empty at launch (one-product catalog; enforced by
+    // the return below). The old related query was dead code — result was always
+    // discarded — so it is removed to eliminate a needless failure point.
+
+    // Compute honest badges from real data. Falls back to a plain stock sum if
+    // the badge pipeline is unavailable, so the product still renders.
+    let total_stock = 0;
+    let badges: any[] = [];
+    try {
+      const { computeBestSellerIds, sumStock } = await import("@/lib/store-badges.server");
+      const { deriveBadges } = await import("@/lib/store-badges");
+      const bestSellers = await computeBestSellerIds(supabaseAdmin);
+      total_stock = sumStock((product as any).product_variants);
+      badges = deriveBadges(
+        {
+          id: (product as any).id,
+          created_at: (product as any).created_at,
+          price_cents: (product as any).price_cents,
+          compare_at_price_cents: (product as any).compare_at_price_cents,
+          status: (product as any).status,
+          metadata: (product as any).metadata,
+          total_stock,
+        },
+        bestSellers,
+      );
+    } catch {
+      total_stock = ((product as any).product_variants ?? []).reduce(
+        (s: number, v: any) => s + Math.max(0, Number(v?.stock) || 0),
+        0,
+      );
+      badges = [];
+    }
 
     return {
       product: { ...(product as any), total_stock, badges },
