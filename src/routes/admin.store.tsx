@@ -35,18 +35,45 @@ import {
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
 
-const TABS = [
-  { to: "/admin/store/products", label: "Products", icon: ShoppingBag },
-  { to: "/admin/store/collections", label: "Collections", icon: LayoutGrid },
-  { to: "/admin/store/homepage", label: "Homepage", icon: Home },
-  { to: "/admin/store/preview", label: "Preview", icon: Sparkles },
-  { to: "/admin/store/offers", label: "Offers", icon: Zap },
-  { to: "/admin/store/analytics", label: "Analytics", icon: LineChart },
-  { to: "/admin/store/brain", label: "Brain", icon: Brain },
-  { to: "/admin/store/versions", label: "Versions", icon: History },
-  { to: "/admin/store/audit", label: "Audit", icon: ScrollText },
-  { to: "/admin/store/boosts", label: "Boosts", icon: Zap },
-  { to: "/admin/store/settings", label: "Settings", icon: Settings },
+// Shopify/Shopee-grade IA: 11 flat tabs were a "maze". Group them into a few
+// purposeful sections so an operator always knows WHERE they are and WHAT a tab
+// is for. Order follows the real workflow: build catalog -> merchandise ->
+// publish -> measure -> configure.
+const TAB_GROUPS: { group: string; items: { to: string; label: string; icon: any }[] }[] = [
+  {
+    group: "Catalog",
+    items: [
+      { to: "/admin/store/products", label: "Products", icon: ShoppingBag },
+      { to: "/admin/store/collections", label: "Collections", icon: LayoutGrid },
+    ],
+  },
+  {
+    group: "Storefront",
+    items: [
+      { to: "/admin/store/homepage", label: "Homepage", icon: Home },
+      { to: "/admin/store/offers", label: "Offers", icon: Zap },
+      { to: "/admin/store/boosts", label: "Boosts", icon: Zap },
+    ],
+  },
+  {
+    group: "Publish",
+    items: [
+      { to: "/admin/store/preview", label: "Preview", icon: Sparkles },
+      { to: "/admin/store/versions", label: "Versions", icon: History },
+    ],
+  },
+  {
+    group: "Insights",
+    items: [
+      { to: "/admin/store/analytics", label: "Analytics", icon: LineChart },
+      { to: "/admin/store/brain", label: "Brain", icon: Brain },
+      { to: "/admin/store/audit", label: "Audit", icon: ScrollText },
+    ],
+  },
+  {
+    group: "Config",
+    items: [{ to: "/admin/store/settings", label: "Settings", icon: Settings }],
+  },
 ];
 
 function StoreShell() {
@@ -61,24 +88,38 @@ function StoreShell() {
         <div className="pt-4">
           <TabGuide tab="store" />
         </div>
-        <div className="flex items-center gap-2 overflow-x-auto pt-4">
-          <div className="mr-4 flex items-center gap-2 pb-3">
+        <div className="flex items-stretch gap-1 overflow-x-auto pt-4">
+          <Link
+            to="/admin/store"
+            className="mr-3 flex shrink-0 items-center gap-2 pb-3"
+            activeOptions={{ exact: true }}
+          >
             <ShoppingBag className="h-5 w-5 text-emerald-300" />
             <span className="font-display text-lg font-bold text-emerald-50">Store</span>
-          </div>
-          {TABS.map((t) => (
-            <Link
-              key={t.to}
-              to={t.to as any}
-              className="group relative flex shrink-0 items-center gap-2 px-3 pb-3 pt-1 text-sm text-emerald-100/50 transition hover:text-emerald-100"
-              activeProps={{
-                className:
-                  "text-emerald-50 after:absolute after:bottom-0 after:left-2 after:right-2 after:h-[2px] after:rounded-full after:bg-emerald-400 after:shadow-[0_0_12px_rgba(52,211,153,0.7)]",
-              }}
+          </Link>
+          {TAB_GROUPS.map((grp) => (
+            <div
+              key={grp.group}
+              className="relative flex shrink-0 items-end gap-1 border-l border-emerald-900/40 pl-2"
             >
-              <t.icon className="h-4 w-4" />
-              {t.label}
-            </Link>
+              <span className="pointer-events-none absolute left-2 top-0 select-none text-[9px] font-semibold uppercase tracking-[0.18em] text-emerald-300/40">
+                {grp.group}
+              </span>
+              {grp.items.map((t) => (
+                <Link
+                  key={t.to}
+                  to={t.to as any}
+                  className="group relative flex shrink-0 items-center gap-2 px-3 pb-3 pt-1 text-sm text-emerald-100/50 transition hover:text-emerald-100"
+                  activeProps={{
+                    className:
+                      "text-emerald-50 after:absolute after:bottom-0 after:left-2 after:right-2 after:h-[2px] after:rounded-full after:bg-emerald-400 after:shadow-[0_0_12px_rgba(52,211,153,0.7)]",
+                  }}
+                >
+                  <t.icon className="h-4 w-4" />
+                  {t.label}
+                </Link>
+              ))}
+            </div>
           ))}
         </div>
       </div>
