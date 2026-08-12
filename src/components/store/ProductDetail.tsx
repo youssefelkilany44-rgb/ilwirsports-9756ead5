@@ -261,7 +261,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   );
   const extras = useQuery({
     queryKey: ["product-extras", source, product?.id, reviewerIds.join(",")],
-    enabled: !!product?.id && source === "live",
+    // getProductExtras requires auth (XP/reward/saved-size/verified-reviewer are
+    // all member-only). Guests have no session, so calling it just 401s on every
+    // PDP load — gate on user so the funnel stays clean for guests.
+    enabled: !!product?.id && source === "live" && !!user,
     staleTime: 60_000,
     queryFn: () => extrasFn({ data: { product_id: product!.id, reviewer_ids: reviewerIds } }),
   });
