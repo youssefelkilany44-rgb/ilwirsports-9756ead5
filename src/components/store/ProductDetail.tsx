@@ -156,6 +156,52 @@ const PACKAGE_PSYCH: Record<string, { effect: string; line: string }> = {
 };
 const DEFAULT_PSYCH = { effect: "belonging", line: "Wear the code. Carry the crest." };
 
+// Price-tiered card treatment. Richness rises with the kit so the eye is drawn
+// UP the ladder (anchoring): plain entry -> emerald "most picked" -> gold luxury
+// "best value". Tags are honest merchandising, not fabricated social proof.
+type TierStyle = {
+  base: string;
+  activeRing: string;
+  activeGlow: string;
+  tag: string | null;
+  tagCls: string;
+  sheen: boolean;
+};
+const TIER_STYLE: Record<string, TierStyle> = {
+  "signal-jersey": {
+    base: "bg-card",
+    activeRing: "border-amber-400",
+    activeGlow: "shadow-[0_10px_30px_-18px_rgba(212,175,55,.9)]",
+    tag: null,
+    tagCls: "",
+    sheen: false,
+  },
+  "match-kit": {
+    base: "bg-gradient-to-b from-emerald-400/[0.06] to-transparent",
+    activeRing: "border-emerald-400",
+    activeGlow: "shadow-[0_14px_36px_-16px_rgba(16,185,129,.85)]",
+    tag: "Most picked",
+    tagCls: "border-emerald-400/40 bg-emerald-400/15 text-emerald-200",
+    sheen: true,
+  },
+  "complete-player-system": {
+    base: "bg-gradient-to-b from-amber-400/[0.10] via-amber-400/[0.03] to-transparent",
+    activeRing: "border-amber-300",
+    activeGlow: "shadow-[0_18px_44px_-14px_rgba(212,175,55,1)]",
+    tag: "Best value",
+    tagCls: "border-amber-400/50 bg-amber-400/20 text-amber-100",
+    sheen: true,
+  },
+  _default: {
+    base: "bg-card",
+    activeRing: "border-amber-400",
+    activeGlow: "shadow-[0_10px_30px_-18px_rgba(212,175,55,.9)]",
+    tag: null,
+    tagCls: "",
+    sheen: false,
+  },
+};
+
 export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const { t } = useI18n();
   const { data, isLoading, isError, error } = useStorefrontProduct(source, slug);
@@ -744,6 +790,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                             : pkg.code === "complete-player-system"
                               ? "Full player setup"
                               : null;
+                      // Price-tiered luxury: the treatment gets richer as the kit
+                      // gets more complete, so the eye is pulled UP the ladder.
+                      // Honest merchandising tags only (no invented counts).
+                      const tier = TIER_STYLE[pkg.code] ?? TIER_STYLE._default;
                       return (
                         <button
                           key={pkg.code}
@@ -752,24 +802,46 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                             const sameSize = packageVariants.find((v) => v.size === selected?.size);
                             setVariantId((sameSize ?? example)?.id ?? null);
                           }}
-                          className={`min-w-0 rounded-lg border p-3 text-left transition ${
+                          data-tier={pkg.code}
+                          className={`group relative min-w-0 overflow-hidden rounded-xl border p-3 text-left transition-all duration-300 ${
+                            tier.base
+                          } ${
                             active
-                              ? "border-amber-400 bg-amber-400/10 shadow-[0_10px_30px_-18px_rgba(212,175,55,.9)]"
-                              : "border-border bg-card hover:border-amber-400/40"
+                              ? `${tier.activeRing} ${tier.activeGlow} -translate-y-0.5`
+                              : "border-border bg-card hover:-translate-y-0.5 hover:border-amber-400/40"
                           }`}
                         >
-                          {badge && (
-                            <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-amber-300">
-                              {badge}
-                            </span>
+                          {tier.sheen && (
+                            <span
+                              aria-hidden
+                              className="pointer-events-none absolute -inset-x-8 -top-8 h-16 rotate-12 bg-gradient-to-r from-transparent via-white/10 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                            />
                           )}
+                          <div className="flex items-center gap-1">
+                            {badge && (
+                              <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-amber-300">
+                                {badge}
+                              </span>
+                            )}
+                            {tier.tag && (
+                              <span
+                                className={`ml-auto rounded-full border px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.14em] ${tier.tagCls}`}
+                              >
+                                {tier.tag}
+                              </span>
+                            )}
+                          </div>
                           <span className="mt-1 block break-words text-sm font-bold text-pearl">
                             {pkg.title}
                           </span>
                           <span className="mt-1 block text-[11px] leading-relaxed text-mist">
                             {pkg.included_items.join(" · ")}
                           </span>
-                          <span className="mt-1 block text-xs text-mist">
+                          <span
+                            className={`mt-1 block text-sm font-semibold ${
+                              active ? "text-pearl" : "text-mist"
+                            }`}
+                          >
                             {product.currency.toUpperCase()}{" "}
                             {((example?.price_cents ?? product.price_cents) / 100).toFixed(2)}
                           </span>
@@ -811,7 +883,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   .map((v) => {
                     const label = v.size || v.sku || "One";
                     const out = !isPreorder && (v.stock ?? 0) <= 0;
-                    const isActive = (selected?.id ?? null) === v.id;
+                    // Only highlight a size the shopper has actually chosen — the
+                    // CTA's `selected` falls back to variants[0], but showing that
+                    // as "picked" made the buy button look ready while the size
+                    // guard still blocked it (a dead click). Key off variantId.
+                    const isActive = variantId === v.id;
                     return (
                       <button
                         key={v.id}
