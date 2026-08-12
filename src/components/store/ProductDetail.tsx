@@ -158,6 +158,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   // 'video' → show video in hero frame; else fall through to spin/image logic.
   const [mediaFocus, setMediaFocus] = useState<"video" | null>(null);
   const [added, setAdded] = useState(false);
+  // Guests never touch the size picker, so `selected` silently fell back to
+  // variants[0] — a shopper could check out with the wrong size. Track whether
+  // a size still needs choosing and flash the picker instead of proceeding.
+  const [needSize, setNeedSize] = useState(false);
+  const sizeSectionRef = useRef<HTMLDivElement | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [autoApplied, setAutoApplied] = useState(false);
@@ -283,6 +288,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   // storefront product query so the "Only N left" badge and add-to-cart
   // button always reflect the freshest stock for that specific variant
   // (stock can shift between opening the PDP and switching sizes).
+  // Once a size/variant is explicitly chosen, clear the "pick a size" hint.
+  useEffect(() => {
+    if (variantId) setNeedSize(false);
+  }, [variantId]);
+
   const firstVariantSwitch = useRef(true);
   useEffect(() => {
     if (!product?.id || !variantId) return;
@@ -394,6 +404,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const images = (product.product_images ?? []).slice().sort((a, b) => a.position - b.position);
   const variants = product.product_variants ?? [];
   const selected = variants.find((v) => v.id === variantId) ?? variants[0];
+  // Only proceed to cart/checkout once a size is explicitly chosen (when the
+  // product actually has multiple sizes). Otherwise flash the size picker and
+  // scroll it into view instead of silently buying variants[0].
+  const ensureSizeChosen = () => {
+    if (!variantId && variants.length > 1) {
+      setNeedSize(true);
+      sizeSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return false;
+    }
+    return true;
+  };
   const packages = Array.from(
     new Map(
       variants
@@ -443,7 +464,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       };
 
   return (
-    <div className="relative min-h-screen bg-onyx pb-32 text-pearl">
+    <div className="relative min-h-screen bg-onyx pb-[calc(var(--action-bar-offset)+5.5rem)] text-pearl md:pb-32">
       {/* gold ambient — static, no animation */}
       <div
         aria-hidden
@@ -733,9 +754,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   </div>
                 </div>
               )}
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] uppercase tracking-[0.25em] text-mist">
-                  {t("product.selectSize")}
+              <div
+                ref={sizeSectionRef}
+                className={`flex items-center justify-between scroll-mt-24 rounded-lg transition ${
+                  needSize
+                    ? "-mx-2 animate-pulse bg-rose-500/10 px-2 py-1 ring-1 ring-rose-400/60"
+                    : ""
+                }`}
+              >
+                <p
+                  className={`text-[11px] uppercase tracking-[0.25em] ${
+                    needSize ? "font-semibold text-rose-300" : "text-mist"
+                  }`}
+                >
+                  {needSize ? "Select a size to continue" : t("product.selectSize")}
                 </p>
                 <button
                   onClick={() => setShowGuide(true)}
@@ -879,6 +911,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 <button
                   onClick={() => {
             if (!selected) return;
+            if (!ensureSizeChosen()) return;
             // Guests use the built no-auth guest checkout (/checkout/guest)
             // instead of being bounced to a sign-in wall — cart requires auth,
             // but guest orders don't. Sandbox/preview + signed-in keep the cart.
@@ -924,12 +957,14 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
               {mode !== "sandbox" && isPurchasable && (
                 <button
-                  onClick={() =>
+                  onClick={() => {
+                    if (!selected) return;
+                    if (!ensureSizeChosen()) return;
                     navigate({
                       to: "/checkout/guest",
                       search: { variant: selected.id, qty: 1, slug: product.slug } as any,
-                    })
-                  }
+                    });
+                  }}
                   className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2.5 text-xs font-medium text-amber-200 hover:bg-amber-400/10"
                 >
                   Buy now — guest checkout (no signup)
@@ -1284,12 +1319,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         </motion.section>
       )}
 
-      {/* === Sticky mobile CTA + CH1 mini trust rail === */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-onyx/95 px-4 pt-2 pb-3 backdrop-blur-md md:hidden">
+      {/* === Sticky mobile CTA + CH1 mini trust rail ===
+          Sits ABOVE the persistent bottom nav via --action-bar-offset (design
+          system: z-40 nav, z-30 action bars). Previously pinned to bottom-0,
+          which let the z-50 tab bar paint over the buy button and steal taps
+          in the overlap band (a tap on "Pre-order" landed on the Clubs tab). */}
+      <div
+        className="fixed inset-x-0 z-30 mx-auto max-w-screen-sm rounded-t-2xl border border-border bg-onyx/95 px-4 pt-2 pb-3 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md md:hidden"
+        style={{ bottom: "var(--action-bar-offset)" }}
+      >
         {priceReady && <MobileTrustRail />}
         <button
           onClick={() => {
             if (!selected) return;
+            if (!ensureSizeChosen()) return;
             // Guests use the built no-auth guest checkout (/checkout/guest)
             // instead of being bounced to a sign-in wall — cart requires auth,
             // but guest orders don't. Sandbox/preview + signed-in keep the cart.
