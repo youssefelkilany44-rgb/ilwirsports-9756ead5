@@ -946,6 +946,31 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
   animation: ilwir-glow-pulse 2.4s ease-in-out infinite;
 }
 
+/* Selected kit card — a slow, living border glow so the current choice keeps
+   drawing the eye without shouting. Reduced-motion safe. */
+.ilwir-tier-live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: ilwir-tier-breathe 2.8s ease-in-out infinite;
+}
+@keyframes ilwir-tier-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--gold) 40%, transparent) inset;
+  }
+  50% {
+    box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--gold) 85%, transparent) inset;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ilwir-tier-live::after {
+    animation: none;
+  }
+}
+
 /* Premium 3D "added to cart" confirmation — a single depth pop + gold ring
    burst. One-shot (no infinite loop) so it reads as a satisfying receipt of
    the action, not decoration. Honors reduced-motion below. */

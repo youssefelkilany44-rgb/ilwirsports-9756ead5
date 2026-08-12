@@ -232,6 +232,16 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   // a size still needs choosing and flash the picker instead of proceeding.
   const [needSize, setNeedSize] = useState(false);
   const sizeSectionRef = useRef<HTMLDivElement | null>(null);
+  // Flying "item → cart" 3D animation. flyFromRef captures the tapped CTA rect
+  // at click time; onSuccess launches a hero clone that arcs into the cart.
+  const flyFromRef = useRef<DOMRect | null>(null);
+  const [fly, setFly] = useState<{
+    x0: number;
+    y0: number;
+    dx: number;
+    dy: number;
+    img: string;
+  } | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [autoApplied, setAutoApplied] = useState(false);
@@ -282,6 +292,25 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       qc.invalidateQueries({ queryKey: [mode === "sandbox" ? "preview-cart" : "cart"] });
       setAdded(true);
       setTimeout(() => setAdded(false), 1600);
+      // Fly the product into the cart — a tactile "it's in the bag" receipt.
+      if (
+        typeof window !== "undefined" &&
+        !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      ) {
+        const from = flyFromRef.current;
+        const img = (product as any)?.product_images?.[0]?.url as string | undefined;
+        if (from && img) {
+          const tgt = (
+            document.querySelector("[data-cart-fly-target]") ??
+            document.querySelector('[data-tab-accent="store"]')
+          )?.getBoundingClientRect();
+          const x0 = from.left + from.width / 2;
+          const y0 = from.top + from.height / 2;
+          const x1 = tgt ? tgt.left + tgt.width / 2 : window.innerWidth - 44;
+          const y1 = tgt ? tgt.top + tgt.height / 2 : window.innerHeight - 44;
+          setFly({ x0, y0, dx: x1 - x0, dy: y1 - y0, img });
+        }
+      }
       // Commerce funnel — directional cart_add.
       track("cart_add", {
         source,
@@ -807,7 +836,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                             tier.base
                           } ${
                             active
-                              ? `${tier.activeRing} ${tier.activeGlow} -translate-y-0.5`
+                              ? `ilwir-tier-live ${tier.activeRing} ${tier.activeGlow} -translate-y-0.5`
                               : "border-border bg-card hover:-translate-y-0.5 hover:border-amber-400/40"
                           }`}
                         >
@@ -1014,7 +1043,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
                   data-psych={psych.effect}
-                  onClick={() => {
+                  onClick={(e) => {
             if (!selected) return;
             if (!ensureSizeChosen()) return;
             // Guests use the built no-auth guest checkout (/checkout/guest)
@@ -1027,6 +1056,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               });
               return;
             }
+            flyFromRef.current = (e.currentTarget as HTMLElement).getBoundingClientRect();
             add.mutate(selected.id);
           }}
                   disabled={!priceReady || !isPurchasable || add.isPending}
@@ -1443,7 +1473,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         )}
         <button
           data-psych={psych.effect}
-          onClick={() => {
+          onClick={(e) => {
             if (!selected) return;
             if (!ensureSizeChosen()) return;
             // Guests use the built no-auth guest checkout (/checkout/guest)
@@ -1456,6 +1486,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               });
               return;
             }
+            flyFromRef.current = (e.currentTarget as HTMLElement).getBoundingClientRect();
             add.mutate(selected.id);
           }}
           disabled={!priceReady || !isPurchasable || add.isPending}
@@ -1473,6 +1504,42 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 ).toFixed(2)}`}
         </button>
       </div>
+
+      {/* === Flying "item → cart" 3D animation === */}
+      {fly && (
+        <motion.img
+          src={fly.img}
+          alt=""
+          aria-hidden
+          initial={{ x: fly.x0, y: fly.y0, scale: 1, opacity: 0.95, rotateY: 0 }}
+          animate={{
+            x: [fly.x0, fly.x0 + fly.dx * 0.5, fly.x0 + fly.dx],
+            y: [fly.y0, fly.y0 + fly.dy * 0.5 - 90, fly.y0 + fly.dy],
+            scale: [1, 0.66, 0.16],
+            opacity: [0.95, 0.92, 0],
+            rotateY: [0, 40, 8],
+            rotate: [0, 6, -8],
+          }}
+          transition={{ duration: 0.82, ease: [0.22, 1, 0.36, 1] }}
+          onAnimationComplete={() => setFly(null)}
+          style={{
+            position: "fixed",
+            left: 0,
+            top: 0,
+            width: 84,
+            height: 84,
+            marginLeft: -42,
+            marginTop: -42,
+            borderRadius: 16,
+            objectFit: "cover",
+            zIndex: 200,
+            pointerEvents: "none",
+            transformPerspective: 700,
+            border: "1px solid rgba(212,175,55,0.55)",
+            boxShadow: "0 20px 50px -12px rgba(212,175,55,0.6)",
+          }}
+        />
+      )}
 
       {/* === Post-add upsell (one per browsing session) === */}
       {upsell && (
