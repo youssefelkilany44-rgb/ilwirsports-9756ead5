@@ -22,6 +22,7 @@ import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
 import { FivePillarsFooter } from "@/components/competitive/PremiumSurfaceKit";
+import { LeagueSeasonExplainer } from "@/components/compete/LeagueSeasonExplainer";
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
@@ -446,6 +447,8 @@ function CompetePage() {
             </div>
           )}
         </div>
+
+        <LeagueSeasonExplainer />
 
         <div id="ilwir-premier" />
 
