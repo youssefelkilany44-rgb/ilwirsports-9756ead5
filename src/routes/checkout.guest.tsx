@@ -19,7 +19,7 @@ import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/checkout/guest")({
-  head: () => ({ meta: [{ title: "Guest checkout — ILWIR" }] }),
+  head: () => ({ meta: [{ title: "Secure checkout — ILWIR" }] }),
   validateSearch: (s) =>
     z
       .object({
@@ -156,13 +156,14 @@ function GuestCheckoutPage() {
   return (
     <div className="mx-auto max-w-lg px-5 py-8">
       <p className="text-xs uppercase tracking-widest text-amber-300/80">
-        Guest checkout · no account needed
+        Welcome — you're joining ILWIR
       </p>
       <h1 className="mt-2 font-display text-2xl text-pearl">
-        {isMulti ? `${cart.length} items in your cart` : `Buy ${productTitle}`}
+        {isMulti ? `${cart.length} items in your cart` : `Claim your ${productTitle}`}
       </h1>
       <p className="mt-1 text-sm text-pearl/60">
-        We'll set up your account after payment — no password required.
+        Your ILWIR player account is set up for you the moment you order — no password to
+        remember. Wear the code. Just represent.
       </p>
 
       {isMulti && (

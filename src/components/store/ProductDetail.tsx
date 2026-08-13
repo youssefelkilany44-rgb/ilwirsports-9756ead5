@@ -1107,7 +1107,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   }}
                   className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2.5 text-xs font-medium text-amber-200 hover:bg-amber-400/10"
                 >
-                  Buy now — guest checkout (no signup)
+                  Buy now — no password, we set up your account
                 </button>
               )}
             </EarlyAccessGate>
@@ -1887,7 +1887,7 @@ function TrustCluster() {
         </li>
         <li className="flex items-center gap-2">
           <Shield className="h-3 w-3 text-amber-300" />
-          Guest checkout available
+          No account needed to start — we set it up for you
         </li>
         <li className="flex items-center gap-2">
           <Lock className="h-3 w-3 text-emerald-300" />
