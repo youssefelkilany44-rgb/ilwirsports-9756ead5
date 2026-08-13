@@ -157,6 +157,16 @@ const PACKAGE_PSYCH: Record<string, { effect: string; line: string }> = {
 };
 const DEFAULT_PSYCH = { effect: "belonging", line: "Wear the code. Carry the crest." };
 
+// Store images ship as heavy PNGs (~2.5MB each) AND pre-made WebPs (~300KB) that
+// sit right beside them, but the DB URLs point at the PNG — so the storefront
+// was shipping ~9.5MB of images. Serve the WebP via <picture> with the PNG as a
+// fallback: modern browsers get the 8x-smaller file, and any image without a
+// WebP sibling degrades gracefully (the <source> 404s → browser uses the PNG).
+function webpSiblingOf(url?: string | null): string | null {
+  if (!url) return null;
+  return /\.png(\?|#|$)/i.test(url) ? url.replace(/\.png(\?|#|$)/i, ".webp$1") : null;
+}
+
 // Price-tiered card treatment. Richness rises with the kit so the eye is drawn
 // UP the ladder (anchoring): plain entry -> emerald "most picked" -> gold luxury
 // "best value". Tags are honest merchandising, not fabricated social proof.
@@ -590,6 +600,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           ) : (
             <div className="aspect-square w-full overflow-hidden rounded-3xl bg-gradient-to-br from-graphite to-card ring-1 ring-border">
               {heroUrl ? (
+                <picture className="block h-full w-full">
+                {webpSiblingOf(heroUrl) && (
+                  <source srcSet={webpSiblingOf(heroUrl)!} type="image/webp" />
+                )}
                 <img
                   src={heroUrl}
                   alt={product.title}
@@ -623,6 +637,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                     }
                   }}
                 />
+                </picture>
               ) : (
                 <div className="grid h-full place-items-center">
                   <Sparkles className="h-10 w-10 text-mist" />
@@ -674,6 +689,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       : "ring-border hover:ring-amber-400/40"
                   }`}
                 >
+                  <picture className="block h-full w-full">
+                  {webpSiblingOf(img.url) && (
+                    <source srcSet={webpSiblingOf(img.url)!} type="image/webp" />
+                  )}
                   <img
                     src={img.url}
                     alt=""
@@ -693,6 +712,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       }
                     }}
                   />
+                  </picture>
                 </button>
               ))}
             </div>
