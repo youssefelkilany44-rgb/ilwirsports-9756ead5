@@ -5,7 +5,7 @@
  * anchoring (Free row), risk reversal, identity CTAs. All features data-driven
  * from PERK_MATRIX (membership-perks.ts) — same source as /membership/overview.
  */
-import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
@@ -227,6 +227,7 @@ function MembershipLanding() {
   const checkoutFn = useServerFn(startMembershipCheckout);
   const duitnowFn = useServerFn(submitMembershipDuitnowReceipt);
   const { user } = useAuthReady();
+  const navigate = useNavigate();
   const endedFn = useServerFn(getMyEndedMembership);
   const endedQ = useQuery({
     queryKey: ["my-ended-membership", user?.id ?? null],
@@ -282,6 +283,16 @@ function MembershipLanding() {
   );
 
   async function subscribe(tier: PaidTier) {
+    // A membership is attached to an account — a guest has none, so the
+    // checkout server fn 401s and dumps a raw error page. Send guests to sign
+    // in first, remembering the tier they wanted so they land back here.
+    if (!user) {
+      navigate({
+        to: "/login" as any,
+        search: { redirect: `/membership#tier-${tier}` } as any,
+      });
+      return;
+    }
     setBusy(`${tier}-${cycle}`);
     setHandoff({ tier, cycle });
     try {
@@ -299,6 +310,13 @@ function MembershipLanding() {
   }
 
   async function duitnow(tier: PaidTier) {
+    if (!user) {
+      navigate({
+        to: "/login" as any,
+        search: { redirect: `/membership#tier-${tier}` } as any,
+      });
+      return;
+    }
     setBusy(`duitnow-${tier}`);
     try {
       await duitnowFn({ data: { tier, cycle: "yearly" } });
