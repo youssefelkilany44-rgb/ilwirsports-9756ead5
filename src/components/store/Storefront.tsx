@@ -787,7 +787,12 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
         {videoCover ? (
-          <StorefrontVideoCover src={videoCover.src} poster={videoCover.poster} alt={p.title} />
+          <StorefrontVideoCover
+            src={videoCover.src}
+            poster={videoCover.poster}
+            fallbackImg={img || null}
+            alt={p.title}
+          />
         ) : img ? (
           <>
             <SmartImage
@@ -860,13 +865,22 @@ function StorefrontVideoCover({
   src,
   poster,
   alt,
+  fallbackImg,
 }: {
   src: string;
   poster: string | null;
   alt: string;
+  fallbackImg?: string | null;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [reduced, setReduced] = useState(false);
+  // If the video fails to load (e.g. asset not deployed yet, bad URL), never
+  // show a black box — fall back to the product image so the card stays alive.
+  const [failed, setFailed] = useState(false);
+  const stillImg = fallbackImg || poster;
+  if (failed && stillImg) {
+    return <img src={stillImg} alt={alt} className="h-full w-full object-cover" />;
+  }
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -930,6 +944,7 @@ function StorefrontVideoCover({
         playsInline
         preload="metadata"
         aria-label={alt}
+        onError={() => setFailed(true)}
         className="relative h-full w-full object-cover"
       />
     </div>
