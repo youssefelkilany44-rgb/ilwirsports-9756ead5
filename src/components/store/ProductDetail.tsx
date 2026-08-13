@@ -38,6 +38,7 @@ import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
 import { getVolumeTiersForProduct } from "@/lib/store-offers.functions";
 import { getFoundingPlayerCampaignStatus } from "@/lib/store.functions";
+import { submitProductReview } from "@/lib/store-reviews.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
 import { track } from "@/lib/analytics";
 import { ProductSpinViewer } from "./ProductSpinViewer";
@@ -1340,6 +1341,14 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             })}
           </ul>
         )}
+        {source === "live" && user && (
+          <ReviewComposer
+            productId={(product as any).id}
+            onSubmitted={() =>
+              qc.invalidateQueries({ queryKey: ["storefront", source, "product", slug] })
+            }
+          />
+        )}
       </motion.section>
 
       {/* === FAQ === */}
@@ -1833,6 +1842,105 @@ function RatingSummary({
       ) : (
         inner
       )}
+    </div>
+  );
+}
+
+/**
+ * ReviewComposer — verified-buyer review submission. The server fn rejects
+ * anyone without a fulfilled order of this product, so the wall only ever fills
+ * with real buyers (no fabricated social proof). Shown to signed-in users; a
+ * non-buyer sees a clear "verified buyers only" message on submit.
+ */
+function ReviewComposer({
+  productId,
+  onSubmitted,
+}: {
+  productId: string;
+  onSubmitted: () => void;
+}) {
+  const submitFn = useServerFn(submitProductReview);
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [body, setBody] = useState("");
+  const [done, setDone] = useState(false);
+  const submit = useMutation({
+    mutationFn: () =>
+      submitFn({ data: { product_id: productId, rating, body: body.trim() || null } }),
+    onSuccess: () => {
+      setDone(true);
+      onSubmitted();
+    },
+  });
+
+  if (done) {
+    return (
+      <div className="mt-6 flex items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">
+        <Check className="h-4 w-4" /> Thanks — your review is live. Wear the code.
+      </div>
+    );
+  }
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="mt-6 inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-5 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-amber-400/10"
+      >
+        <Star className="h-4 w-4" /> Rate your kit
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-6 rounded-2xl border border-border bg-card/60 p-4">
+      <p className="font-display text-sm font-semibold text-pearl">Rate your kit</p>
+      <p className="mt-0.5 text-[11px] text-mist">
+        Verified buyers only — your honest word helps the next player.
+      </p>
+      <div className="mt-3 flex gap-1.5">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-label={`${n} star${n > 1 ? "s" : ""}`}
+            onClick={() => setRating(n)}
+            className="transition"
+          >
+            <Star
+              className={`h-6 w-6 ${
+                n <= rating ? "fill-amber-400 text-amber-400" : "text-mist/40"
+              }`}
+            />
+          </button>
+        ))}
+      </div>
+      <textarea
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        maxLength={1000}
+        rows={3}
+        placeholder="How does it fit, feel, represent? (optional)"
+        className="mt-3 w-full resize-none rounded-xl border border-border bg-onyx/60 px-3 py-2 text-sm text-pearl placeholder:text-mist/50 focus:border-amber-400/40 focus:outline-none"
+      />
+      {submit.error && (
+        <p className="mt-2 text-xs text-rose-400">{(submit.error as Error).message}</p>
+      )}
+      <div className="mt-3 flex items-center gap-2">
+        <button
+          onClick={() => submit.mutate()}
+          disabled={rating === 0 || submit.isPending}
+          className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-5 py-2 text-sm font-semibold text-onyx transition hover:bg-amber-300 disabled:opacity-50"
+        >
+          {submit.isPending ? "Posting…" : "Post review"}
+        </button>
+        <button
+          onClick={() => setOpen(false)}
+          className="rounded-full border border-border px-4 py-2 text-sm text-mist hover:text-pearl"
+        >
+          Cancel
+        </button>
+      </div>
     </div>
   );
 }
