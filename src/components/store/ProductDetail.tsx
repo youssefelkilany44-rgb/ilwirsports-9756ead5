@@ -87,6 +87,23 @@ const BENEFIT_ICONS: Record<string, typeof Feather> = {
   cooling: Snowflake,
   protect: Shield,
   guarantee: Shield,
+  // Commerce/trust labels — meaningful marks, never a decorative sparkle.
+  size: Ruler,
+  sizing: Ruler,
+  fit: Ruler,
+  package: ListChecks,
+  packages: ListChecks,
+  option: ListChecks,
+  options: ListChecks,
+  secure: Lock,
+  checkout: CreditCard,
+  payment: CreditCard,
+  track: PackageCheck,
+  trackable: PackageCheck,
+  delivery: Truck,
+  shipping: Truck,
+  ship: Truck,
+  return: Undo2,
 };
 
 function iconFor(label: string) {
@@ -95,7 +112,9 @@ function iconFor(label: string) {
   for (const key of Object.keys(BENEFIT_ICONS)) {
     if (k.includes(key)) return BENEFIT_ICONS[key];
   }
-  return Sparkle;
+  // Never fall back to a decorative sparkle — a neutral "confirmed benefit"
+  // check reads as intentional, not AI filler.
+  return BadgeCheck;
 }
 
 const DEFAULT_FAQS: ReadonlyArray<{ q: string; a: string }> = [
