@@ -265,6 +265,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   // Flying "item → cart" 3D animation. flyFromRef captures the tapped CTA rect
   // at click time; onSuccess launches a hero clone that arcs into the cart.
   const flyFromRef = useRef<DOMRect | null>(null);
+  // Desktop had no sticky buy bar (it was mobile-only), so scrolling past the
+  // buy box left no add-to-cart on screen. Watch the inline desktop CTA and
+  // reveal the sticky bar on desktop once it scrolls out of view.
+  const inlineCtaRef = useRef<HTMLDivElement | null>(null);
+  const [inlineCtaOut, setInlineCtaOut] = useState(false);
+  useEffect(() => {
+    const el = inlineCtaRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setInlineCtaOut(!e.isIntersecting), {
+      rootMargin: "-8px",
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const [fly, setFly] = useState<{
     x0: number;
     y0: number;
@@ -1078,7 +1092,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             )}
 
           {/* CTA — desktop inline */}
-          <div className="mt-8 hidden md:block">
+          <div ref={inlineCtaRef} className="mt-8 hidden md:block">
             <EarlyAccessGate earlyAccessUntil={(product as any).early_access_until ?? null}>
               {!added && (
                 <p className="mb-2 text-[12px] leading-snug text-amber-200/80">{psych.line}</p>
@@ -1513,7 +1527,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           which let the z-50 tab bar paint over the buy button and steal taps
           in the overlap band (a tap on "Pre-order" landed on the Clubs tab). */}
       <div
-        className="fixed inset-x-0 z-30 mx-auto max-w-screen-sm rounded-t-2xl border border-border bg-onyx/95 px-4 pt-2 pb-3 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md md:hidden"
+        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm rounded-t-2xl border border-border bg-onyx/95 px-4 pt-2 pb-3 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
+          inlineCtaOut ? "" : "md:hidden"
+        }`}
         style={{ bottom: "var(--action-bar-offset)" }}
       >
         {priceReady && <MobileTrustRail />}
