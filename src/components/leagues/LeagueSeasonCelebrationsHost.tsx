@@ -90,13 +90,26 @@ export function LeagueSeasonCelebrationsHost() {
         timer = setTimeout(tick, 12_000);
         return;
       }
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("league_season_celebrations")
         .select("id, season_id, league_id, kind, payload")
         .eq("user_id", user!.id)
         .order("created_at", { ascending: true })
         .limit(20);
       if (!alive) return;
+      if (error) {
+        // Permission-denied means the table's grant/RLS isn't deployed — a
+        // persistent config issue, not a transient blip. Stop polling entirely
+        // so every signed-in user doesn't hammer the backend every 12s (this
+        // was firing ~93 failed calls per 20 min). Resumes next session once
+        // the policy is live. Transient errors just back off and retry.
+        const denied =
+          (error as { code?: string }).code === "42501" ||
+          /permission denied/i.test(error.message ?? "");
+        if (denied) return;
+        timer = setTimeout(tick, 30_000);
+        return;
+      }
       const seen = loadSeen();
       const next = (data ?? []).find((r) => !seen.has(r.id)) as Row | undefined;
       if (next) setCurrent(next);
