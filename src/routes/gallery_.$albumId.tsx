@@ -21,11 +21,10 @@ import {
   Download,
   Info,
   ImagePlus,
-  Sparkles,
   RefreshCw,
-  Sparkle,
   AlertTriangle,
 } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 import { validateMedia } from "@/lib/media-validation";
 import { focalPointToObjectPosition } from "@/lib/focal-point";
@@ -198,7 +197,7 @@ function AlbumPage() {
             if (a.cover_url) {
               toast("We set this as your album cover", {
                 description: "Tap Change Cover anytime to pick another.",
-                icon: <Sparkles className="h-4 w-4 text-emerald-glow" />,
+                icon: <DiamondIcon className="h-4 w-4" still />,
               });
             }
           })
@@ -518,7 +517,7 @@ function AlbumPage() {
             {/* eyebrow chip */}
             <div className="absolute left-3 top-3 flex items-center gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/55 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-pearl backdrop-blur">
-                <Sparkle className="h-2.5 w-2.5 text-gold-core" />
+                <DiamondIcon className="h-2.5 w-2.5" still />
                 Album cover
               </span>
             </div>
@@ -1262,7 +1261,7 @@ function QuickActionsSheet({
                   )}
                   {canEdit && (
                     <ActionRow
-                      icon={Sparkle}
+                      icon={DiamondIcon}
                       label={item.caption ? "Edit caption" : "Add caption"}
                       onClick={() => setEditing(true)}
                     />

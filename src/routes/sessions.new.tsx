@@ -31,7 +31,6 @@ import {
   ScanLine,
   Shield,
   ShieldCheck,
-  Sparkles,
   SunDim,
   Type,
   Users,
@@ -44,6 +43,7 @@ import {
   CheckCircle2,
   Unlock,
 } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { SessionVenueField } from "@/components/sessions/SessionVenueField";
 import { isVenueCompatibleWithSport } from "@/lib/venues-utils";
 import { CompletionScene, PremiumButton, PremiumCard } from "@/components/ui/ilwir";
@@ -712,7 +712,7 @@ function NewSessionPage() {
           animate={{ opacity: 1, y: 0 }}
           className="mx-5 mt-3 flex items-center gap-2 rounded-xl border border-gold/30 bg-gold/10 px-3 py-2"
         >
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold" />
+          <DiamondIcon className="h-3.5 w-3.5 shrink-0" still />
           <p className="flex-1 text-[11px] text-pearl">
             Picked up where you left off — your draft is restored.
           </p>
@@ -808,7 +808,7 @@ function NewSessionPage() {
             onClick={onSubmit}
             className="flex-[2]"
           >
-            <Sparkles className="h-4 w-4" /> Create session
+            <DiamondIcon className="h-4 w-4" still /> Create session
           </PremiumButton>
         )}
       </StickyActionBar>
@@ -890,7 +890,7 @@ function BasicsStep({
                 onClick={() => update({ title: t })}
                 className="inline-flex items-center gap-1 rounded-full border border-emerald-core/25 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-glow transition hover:bg-emerald-core/20"
               >
-                <Sparkles className="h-3 w-3" /> {t}
+                <DiamondIcon className="h-3 w-3" still /> {t}
               </button>
             ))}
           </div>
@@ -991,7 +991,7 @@ function BasicsStep({
       </div>
       {sportMeta && (
         <p className="flex items-center gap-1.5 text-[11px] text-mist">
-          <Sparkles className="h-3 w-3 text-emerald-glow" />
+          <DiamondIcon className="h-3 w-3" still />
           Auto-set to {sportMeta.defaultDurationMin} min based on {sportMeta.name}.
         </p>
       )}
@@ -1601,7 +1601,7 @@ function ReviewStep({
             </h2>
             {tagline && (
               <p className="mt-1.5 flex items-start gap-1 text-[12px] italic text-mist">
-                <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow" />
+                <DiamondIcon className="mt-0.5 h-3 w-3 shrink-0" still />
                 {tagline}
               </p>
             )}

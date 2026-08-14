@@ -19,10 +19,10 @@ import {
   Globe2,
   Users,
   Calendar,
-  Sparkles,
   Link as LinkIcon,
   Loader2,
 } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
 import { haptic } from "@/lib/haptics";
 import {
@@ -54,7 +54,7 @@ const VIS: Array<{ v: AlbumVisibility; label: string; sub: string; icon: React.E
   { v: "session_only", label: "Session players", sub: "Players in this session", icon: Calendar },
   { v: "invite_only", label: "Invite only", sub: "Only invited people", icon: Lock },
   { v: "link_access", label: "Anyone with link", sub: "Unlisted — link required", icon: LinkIcon },
-  { v: "premium_only", label: "Premium members", sub: "ILWIR Premium only", icon: Sparkles },
+  { v: "premium_only", label: "Premium members", sub: "ILWIR Premium only", icon: DiamondIcon },
   { v: "private", label: "Private vault", sub: "Only you can view", icon: Lock },
 ];
 

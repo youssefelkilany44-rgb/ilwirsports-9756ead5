@@ -18,13 +18,13 @@ import {
   Pin,
   Plus,
   Search,
-  Sparkles,
   Star,
   Trophy,
   Upload,
   Wand2,
   X,
 } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { Shimmer } from "@/components/ui/Shimmer";
@@ -1239,7 +1239,7 @@ export function VenuePickerSheet({
             <div className="flex-1 overflow-y-auto px-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
               {!sportId && (
                 <EmptyState
-                  icon={<Sparkles className="h-5 w-5 text-amber-300" />}
+                  icon={<DiamondIcon className="h-5 w-5" still />}
                   title="Pick a sport first"
                   hint="ILWIR will instantly show only venues that host your sport."
                 />
@@ -1250,7 +1250,7 @@ export function VenuePickerSheet({
               {sportId && error && !isLoading && (
                 <div data-testid="venue-picker-error" role="alert" aria-live="assertive">
                   <EmptyState
-                    icon={<Sparkles className="h-5 w-5 text-rose-400" />}
+                    icon={<DiamondIcon className="h-5 w-5" still />}
                     title="Couldn't load venues"
                     hint={`We hit a snag fetching ${category === "all" ? "venues" : category} for you. Check your connection and try again.`}
                     action={
@@ -1516,7 +1516,7 @@ export function VenuePickerSheet({
                           aria-live="polite"
                         >
                           <EmptyState
-                            icon={<Sparkles className="h-5 w-5 text-amber-300" />}
+                            icon={<DiamondIcon className="h-5 w-5" still />}
                             title={`No ${entry.label} yet`}
                             hint={entry.hint}
                             action={
@@ -1643,7 +1643,7 @@ export function VenuePickerSheet({
                                 {resolvingAi === s.name ? (
                                   <Loader2 className="h-5 w-5 animate-spin" />
                                 ) : (
-                                  <Sparkles className="h-5 w-5" />
+                                  <DiamondIcon className="h-5 w-5" still />
                                 )}
                               </div>
                               <div className="flex-1 min-w-0">
@@ -2541,7 +2541,7 @@ function WebConfirmForm({
                 Number((initial as any).attendance_count ?? 0) <= 0 ? (
                   <>
                     <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-amber-300/10 text-amber-300">
-                      <Sparkles className="h-2.5 w-2.5" /> New on ILWIR
+                      <DiamondIcon className="h-2.5 w-2.5" still /> New on ILWIR
                     </span>
                     <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-sky-300/10 text-sky-300">
                       <Globe className="h-2.5 w-2.5" /> Public listing

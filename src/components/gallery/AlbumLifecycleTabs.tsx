@@ -1,8 +1,9 @@
-import { Sparkles, Archive, EyeOff, Trash2 } from "lucide-react";
+import { Archive, EyeOff, Trash2 } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import type { AlbumLifecycleScope } from "@/lib/gallery";
 
 const TABS: Array<{ key: AlbumLifecycleScope; label: string; icon: React.ElementType }> = [
-  { key: "active", label: "Active", icon: Sparkles },
+  { key: "active", label: "Active", icon: DiamondIcon },
   { key: "archived", label: "Archived", icon: Archive },
   { key: "hidden", label: "Hidden", icon: EyeOff },
   { key: "deleted", label: "Recently Deleted", icon: Trash2 },

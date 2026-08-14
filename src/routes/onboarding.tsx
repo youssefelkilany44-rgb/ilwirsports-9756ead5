@@ -8,7 +8,6 @@ import {
   Check,
   Loader2,
   Camera,
-  Sparkles,
   X,
   Trophy,
   Goal,
@@ -22,6 +21,7 @@ import {
   Users2,
   type LucideIcon,
 } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { normalizeToE164, describeNormalizeError } from "@/lib/phone-e164";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -1939,7 +1939,7 @@ function OnboardingPage() {
                   transition={{ duration: 0.5, delay: 0.12 }}
                   className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/5 px-3 py-1 font-display text-[11px] font-semibold uppercase tracking-[0.18em] text-gradient-gold"
                 >
-                  <Sparkles className="h-3 w-3 text-gold" />
+                  <DiamondIcon className="h-3 w-3" still />
                   {welcomeTagline}
                 </motion.p>
                 <motion.p
@@ -2687,7 +2687,7 @@ function ReviewPanel({
         />
 
         <div className="relative flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-emerald-300" />
+          <DiamondIcon className="h-4 w-4" still />
           <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-200">
             Final review · 5 Pillars
           </span>
@@ -3906,7 +3906,7 @@ function Step3PositionsBlock({
             exit={{ opacity: 0 }}
             className="mb-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/5 px-3 py-1.5 font-display text-[11px] font-bold uppercase tracking-[0.18em] text-gradient-gold"
           >
-            <Sparkles className="h-3 w-3 text-gold" />
+            <DiamondIcon className="h-3 w-3" still />
             {archetype}
           </motion.div>
         )}

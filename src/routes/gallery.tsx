@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   Lock,
   Globe2,
-  Sparkles,
   Trophy,
   Users,
   HeartHandshake,
@@ -53,6 +52,7 @@ import { AlbumLifecycleTabs } from "@/components/gallery/AlbumLifecycleTabs";
 import { DeletedAlbumCard } from "@/components/gallery/DeletedAlbumCard";
 import { AlbumGridInfinite } from "@/components/gallery/AlbumGridInfinite";
 import { BackButton } from "@/components/navigation/BackButton";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/gallery")({
   validateSearch: (s: Record<string, unknown>): { sessionId?: string } => ({
@@ -81,7 +81,7 @@ type Category = {
 };
 
 const CATEGORIES: Category[] = [
-  { key: "all", label: "All", icon: Sparkles, copy: "All your memories" },
+  { key: "all", label: "All", icon: DiamondIcon, copy: "All your memories" },
   { key: "session", label: "Session", icon: Calendar, copy: "Match-day moments" },
   { key: "tournament", label: "Tournament", icon: Trophy, copy: "Cup-day highlights" },
   { key: "club", label: "Club", icon: Users, copy: "Squad memories" },
@@ -346,7 +346,7 @@ function AlbumCard({
   }, []);
   const isOwner = !!me && me === album.created_by;
   const cat = CATEGORIES.find((c) => c.key === album.album_type);
-  const Icon = cat?.icon ?? Sparkles;
+  const Icon = cat?.icon ?? DiamondIcon;
 
   return (
     <motion.div
@@ -507,7 +507,7 @@ function PremiumEmptyState({ onCreate }: { onCreate: () => void }) {
       />
       <div className="relative">
         <div className="mx-auto grid h-16 w-16 place-items-center rounded-3xl border border-emerald-core/40 bg-emerald-core/15 shadow-emerald-soft">
-          <Sparkles className="h-7 w-7 text-emerald-glow" />
+          <DiamondIcon className="h-7 w-7" still />
         </div>
         <h2 className="mt-4 font-display text-xl font-bold text-pearl">
           Your journey starts with one session.
@@ -592,7 +592,7 @@ const VIS_COPY: Record<Visibility, { label: string; help: string; icon: React.El
   premium_only: {
     label: "Premium members",
     help: "Reserved for ILWIR premium members.",
-    icon: Sparkles,
+    icon: DiamondIcon,
   },
 };
 
@@ -897,7 +897,7 @@ function CreateAlbumSheet({
         >
           {suggestion?.session && (
             <div className="mb-4 flex items-center gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core/10 px-3 py-2 text-[11px] text-emerald-glow">
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <DiamondIcon className="h-3.5 w-3.5 shrink-0" still />
               <span className="line-clamp-2">
                 Session just wrapped — we&apos;ve prefilled a memory from{" "}
                 <span className="font-semibold text-pearl">{suggestion.session.title}</span>.
@@ -913,7 +913,7 @@ function CreateAlbumSheet({
             />
             <div className="relative flex items-start gap-3">
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-emerald-core/40 bg-emerald-core/15 text-emerald-glow">
-                <Sparkles className="h-4 w-4" />
+                <DiamondIcon className="h-4 w-4" still />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="font-display text-sm font-bold text-pearl">Set up the album first</p>
