@@ -486,6 +486,29 @@
   .hairline-soft {
     border: 1px solid var(--hairline);
   }
+
+  /* Ambient hero glow-pool — restrained radial behind display headings for depth.
+     Absolutely position it behind content (isolate on the parent, -z-10 here). */
+  .ambient-hero-emerald {
+    background: radial-gradient(
+      60% 55% at 50% 0%,
+      oklch(0.68 0.16 158 / 0.16),
+      transparent 70%
+    );
+  }
+  .ambient-hero-gold {
+    background: radial-gradient(
+      58% 52% at 50% 0%,
+      oklch(0.78 0.12 82 / 0.14),
+      transparent 70%
+    );
+  }
+  .light .ambient-hero-emerald {
+    background: radial-gradient(60% 55% at 50% 0%, oklch(0.68 0.16 158 / 0.1), transparent 70%);
+  }
+  .light .ambient-hero-gold {
+    background: radial-gradient(58% 52% at 50% 0%, oklch(0.78 0.12 82 / 0.09), transparent 70%);
+  }
   .hairline-strong {
     border: 1px solid var(--hairline-strong);
   }

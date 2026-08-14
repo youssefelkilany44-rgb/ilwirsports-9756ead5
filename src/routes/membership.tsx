@@ -405,10 +405,10 @@ function MembershipLanding() {
         <section className="mx-auto mt-6 max-w-3xl px-6">
           <div className="flex flex-col items-start gap-3 rounded-2xl border border-emerald-400/30 bg-gradient-to-br from-emerald-400/10 to-transparent px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="flex items-center gap-2 text-sm font-semibold text-emerald-100">
+              <p className="flex items-center gap-2 text-sm font-semibold text-emerald-100 [.light_&]:text-emerald-800">
                 <DiamondIcon className="h-4 w-4" /> Try ILWIR+ free for 7 days
               </p>
-              <p className="mt-1 text-[13px] text-emerald-100/70">
+              <p className="mt-1 text-[13px] text-emerald-100/70 [.light_&]:text-emerald-800/80">
                 Unlock every ILWIR+ perk instantly — no card, no commitment.
               </p>
             </div>
@@ -425,7 +425,11 @@ function MembershipLanding() {
       ) : null}
 
       {/* Hero */}
-      <section className="px-6 pt-20 md:pt-24 pb-10 text-center max-w-3xl mx-auto">
+      <section className="relative isolate px-6 pt-20 md:pt-24 pb-10 text-center max-w-3xl mx-auto">
+        <div
+          aria-hidden
+          className="ambient-hero-emerald pointer-events-none absolute inset-x-0 top-6 -z-10 mx-auto h-72 max-w-lg blur-2xl"
+        />
         <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.1]">
           CHOOSE YOUR LEVEL.
         </h1>
