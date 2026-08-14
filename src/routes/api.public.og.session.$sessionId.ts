@@ -45,6 +45,7 @@ export const Route = createFileRoute("/api/public/og/session/$sessionId")({
             .from("sessions")
             .select("title, start_at, venue_name, capacity")
             .eq("id", sessionId)
+            .eq("visibility", "public")
             .maybeSingle();
           if (s) {
             title = clip(s.title ?? title, 60);

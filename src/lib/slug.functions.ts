@@ -5,8 +5,9 @@
  *   resolveUserHandle  — `/u/<handle>` → user id
  *   claimSessionSlug   — host-only vanity slug claim (collision + reserved-safe)
  *
- * RLS already restricts which sessions a user can see; these just look up
- * the underlying row by its premium slug.
+ * These are public-directory lookups. They deliberately resolve only public
+ * sessions; private, club, and unlisted sessions are shared through invite
+ * tokens instead of a slug that anyone can enumerate.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -35,6 +36,7 @@ export const resolveSessionSlug = createServerFn({ method: "GET" })
       .from("sessions")
       .select("id, slug, title")
       .ilike("slug", data.slug)
+      .eq("visibility", "public")
       .maybeSingle();
     if (!row) return { id: null as string | null, slug: data.slug, title: null as string | null };
     return { id: row.id as string, slug: row.slug as string, title: row.title as string | null };
@@ -55,12 +57,9 @@ export const previewSessionBySlug = createServerFn({ method: "GET" })
         "id, slug, title, description, venue_name, start_at, end_at, capacity, fee_cents, currency, visibility, min_skill, sport_id, host_id",
       )
       .ilike("slug", data.slug)
+      .eq("visibility", "public")
       .maybeSingle();
     if (!row) return { found: false as const };
-
-    // Only expose previews for public sessions; private/invite-only get a
-    // generic placeholder so we don't leak metadata.
-    const isPublic = (row.visibility as string) === "public";
 
     const [hostRes, sportRes] = await Promise.all([
       supabaseAdmin
@@ -79,12 +78,12 @@ export const previewSessionBySlug = createServerFn({ method: "GET" })
 
     return {
       found: true as const,
-      isPublic,
+      isPublic: true as const,
       id: row.id as string,
       slug: row.slug as string,
-      title: isPublic ? (row.title as string) : "A private ILWIR session",
-      description: isPublic ? ((row.description as string | null) ?? null) : null,
-      venueName: isPublic ? ((row.venue_name as string | null) ?? null) : null,
+      title: row.title as string,
+      description: (row.description as string | null) ?? null,
+      venueName: (row.venue_name as string | null) ?? null,
       startAt: row.start_at as string,
       endAt: (row.end_at as string | null) ?? null,
       capacity: row.capacity as number,
