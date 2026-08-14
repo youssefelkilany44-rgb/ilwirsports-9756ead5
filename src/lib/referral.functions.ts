@@ -22,6 +22,22 @@ const REFERRER_LADDER: Record<number, { tier: "plus" | "pro"; days: number; labe
   10: { tier: "pro", days: 30, label: "10 friends — 1 month of ILWIR+ Pro" },
 };
 
+/**
+ * `referral_events` (table) and `grant_membership_days` (rpc) are created by
+ * migration 20260814020000_referral_growth_loop.sql. Supabase's generated
+ * types.ts reflects the LIVE prod schema, so both are absent from the typed
+ * client until that migration is applied and typegen reruns. Route ONLY those
+ * two pending-schema surfaces through this documented loose alias; every other
+ * call (profiles, memberships, get_active_membership_tier) stays fully typed.
+ */
+type PendingSchemaClient = {
+  from: (table: "referral_events") => any;
+  rpc: (
+    fn: "grant_membership_days",
+    args: { _user: string; _tier: "plus" | "pro"; _days: number; _ref: string },
+  ) => Promise<{ data: unknown; error: { message: string } | null }>;
+};
+
 /** Start the one-time 7-day ILWIR+ trial for the signed-in user. */
 export const startTrial = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -46,7 +62,8 @@ export const startTrial = createServerFn({ method: "POST" })
     if (tierRaw && tierRaw !== "free") {
       return { ok: false as const, reason: "already_member" as const };
     }
-    const { error } = await supabaseAdmin.rpc("grant_membership_days", {
+    const db = supabaseAdmin as unknown as PendingSchemaClient;
+    const { error } = await db.rpc("grant_membership_days", {
       _user: userId,
       _tier: "plus",
       _days: TRIAL_DAYS,
@@ -71,6 +88,7 @@ export const redeemReferral = createServerFn({ method: "POST" })
     if (referrerId === refereeId) return { ok: false as const, reason: "self" as const };
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as PendingSchemaClient;
 
     // Referrer must be a real profile.
     const { data: refProfile } = await supabaseAdmin
@@ -82,7 +100,7 @@ export const redeemReferral = createServerFn({ method: "POST" })
 
     // Record the referral — UNIQUE(referee_id) + ignoreDuplicates makes this
     // idempotent: a replay returns 0 rows and we stop (no second reward).
-    const { data: inserted, error: insErr } = await supabaseAdmin
+    const { data: inserted, error: insErr } = await db
       .from("referral_events")
       .upsert(
         { referrer_id: referrerId, referee_id: refereeId },
@@ -95,33 +113,33 @@ export const redeemReferral = createServerFn({ method: "POST" })
     }
 
     // Referee reward: the 7-day trial (best-effort; don't block on failure).
-    await supabaseAdmin.rpc("grant_membership_days", {
+    await db.rpc("grant_membership_days", {
       _user: refereeId,
       _tier: "plus",
       _days: TRIAL_DAYS,
       _ref: "referral",
     });
-    await supabaseAdmin
+    await db
       .from("referral_events")
       .update({ referee_rewarded: true })
       .eq("referee_id", refereeId);
 
     // Referrer reward: milestone ladder — count total referrals, grant the exact
     // milestone if this landing hit one.
-    const { count } = await supabaseAdmin
+    const { count } = await db
       .from("referral_events")
       .select("id", { count: "exact", head: true })
       .eq("referrer_id", referrerId);
     const n = count ?? 0;
     const milestone = REFERRER_LADDER[n];
     if (milestone) {
-      await supabaseAdmin.rpc("grant_membership_days", {
+      await db.rpc("grant_membership_days", {
         _user: referrerId,
         _tier: milestone.tier,
         _days: milestone.days,
         _ref: `referral_milestone_${n}`,
       });
-      await supabaseAdmin
+      await db
         .from("referral_events")
         .update({ referrer_rewarded: true, milestone_paid: n })
         .eq("referee_id", refereeId);

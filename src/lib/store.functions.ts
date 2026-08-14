@@ -105,7 +105,7 @@ export const getProduct = createServerFn({ method: "GET" })
       const { computeBestSellerIds, sumStock } = await import("@/lib/store-badges.server");
       const { deriveBadges } = await import("@/lib/store-badges");
       const bestSellers = await computeBestSellerIds(supabaseAdmin);
-      total_stock = sumStock((product as any).product_variants);
+      total_stock = sumStock((product as any).product_variants) ?? 0;
       badges = deriveBadges(
         {
           id: (product as any).id,
