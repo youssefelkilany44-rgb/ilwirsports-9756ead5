@@ -89,6 +89,24 @@ export function Storefront({ source, mode }: StorefrontProps) {
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source);
 
   const products = useMemo(() => data?.products ?? [], [data?.products]);
+  // Category chips + search were cosmetic (no handlers). Wire them: category
+  // matches metadata.category (foundation for new products); search matches
+  // title/description. When either is active we show one Results grid.
+  const [activeCat, setActiveCat] = useState("all");
+  const [query, setQuery] = useState("");
+  const filtering = activeCat !== "all" || query.trim().length > 0;
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return products.filter((p) => {
+      const cat = String((p.metadata as Record<string, unknown> | null)?.category ?? "").toLowerCase();
+      const catOk = activeCat === "all" || cat === activeCat;
+      const qOk =
+        !q ||
+        p.title.toLowerCase().includes(q) ||
+        String(p.description ?? "").toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+  }, [products, activeCat, query]);
   const collections = useMemo(() => data?.collections ?? [], [data?.collections]);
   const sections = useMemo(() => data?.sections ?? [], [data?.sections]);
 
@@ -226,6 +244,8 @@ export function Storefront({ source, mode }: StorefrontProps) {
         <div className="mt-3 flex items-center gap-2 rounded-full border border-border bg-card/70 px-4 py-2.5 backdrop-blur-md">
           <Search className="h-4 w-4 text-mist" />
           <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
             placeholder={t("store.search")}
             className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
           />
@@ -239,18 +259,25 @@ export function Storefront({ source, mode }: StorefrontProps) {
             "store.category.shorts",
             "store.category.socks",
             "store.category.accessories",
-          ].map((key, i) => (
-            <button
-              key={key}
-              className={
-                i === 0
-                  ? "shrink-0 rounded-full bg-gradient-gold px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-gold-sm"
-                  : "shrink-0 rounded-full border border-border bg-card/60 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-md"
-              }
-            >
-              {t(key)}
-            </button>
-          ))}
+          ].map((key) => {
+            const cat = key.split(".").pop() as string; // all | jerseys | ...
+            const active = activeCat === cat;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setActiveCat(cat)}
+                aria-pressed={active}
+                className={
+                  active
+                    ? "shrink-0 rounded-full bg-gradient-gold px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-gold-sm"
+                    : "shrink-0 rounded-full border border-border bg-card/60 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-md transition hover:text-pearl"
+                }
+              >
+                {t(key)}
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -271,11 +298,11 @@ export function Storefront({ source, mode }: StorefrontProps) {
         </Reveal>
       )}
 
-      {/* THE DROP — featured products rail */}
+      {/* THE DROP — featured products rail (or Results header when filtering) */}
       <SectionHeader
-        eyebrow={t("store.dropEyebrow")}
-        title={t("store.dropTitle")}
-        hint={t("store.dropHint")}
+        eyebrow={filtering ? t("store.category." + activeCat) : t("store.dropEyebrow")}
+        title={filtering ? `${filtered.length} result${filtered.length === 1 ? "" : "s"}` : t("store.dropTitle")}
+        hint={filtering ? undefined : t("store.dropHint")}
       />
 
       {isError ? (
@@ -305,6 +332,21 @@ export function Storefront({ source, mode }: StorefrontProps) {
           <p className="font-semibold text-pearl">{t("store.emptyTitle")}</p>
           <p className="mt-1 text-xs">{t("store.emptyBody")}</p>
         </div>
+      ) : filtering ? (
+        filtered.length === 0 ? (
+          <div className="mx-5 mt-3 rounded-2xl border border-border bg-card p-5 text-center text-sm text-mist">
+            <p className="font-semibold text-pearl">No pieces in this category yet</p>
+            <p className="mt-1 text-xs">Try another category, or clear your search.</p>
+          </div>
+        ) : (
+          <div className="mt-3 grid grid-cols-2 gap-3 px-5">
+            {filtered.map((p, i) => (
+              <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
+                <StorefrontProductCard p={p} source={source} />
+              </Reveal>
+            ))}
+          </div>
+        )
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-3 px-5">
           {dropProducts.map((p, i) => (
@@ -316,7 +358,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
       )}
 
       {/* COLLECTIONS GRID */}
-      {collections.length > 0 && (
+      {!filtering && collections.length > 0 && (
         <>
           <SectionHeader eyebrow={t("store.curated")} title={t("store.collections")} />
           <div className="mt-3 grid grid-cols-2 gap-3 px-5">
@@ -346,7 +388,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
 
       {/* REWARD-UNLOCK LADDER — real products flagged with unlock_level */}
       {/* REMAINING GRID — full catalog after the drop */}
-      {products.length > 6 && (
+      {!filtering && products.length > 6 && (
         <>
           <SectionHeader eyebrow="The Atelier" title="All Pieces" />
           <div className="mt-3 grid grid-cols-2 gap-3 px-5">
