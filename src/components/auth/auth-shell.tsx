@@ -40,16 +40,13 @@ export function AuthBackground() {
     <>
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-[0.55]"
-        style={{ backgroundImage: `url(${authStadium})` }}
+        className="pointer-events-none absolute inset-0 bg-cover bg-center"
+        style={{ backgroundImage: `url(${authStadium})`, opacity: "var(--auth-stadium-opacity)" }}
       />
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "linear-gradient(180deg, oklch(0.12 0.02 160 / 0.55) 0%, oklch(0.08 0.02 160 / 0.82) 45%, oklch(0.05 0.01 160 / 0.96) 100%), radial-gradient(70% 50% at 50% 0%, oklch(0.42 0.12 160 / 0.35), transparent 70%)",
-        }}
+        style={{ background: "var(--auth-overlay)" }}
       />
       <div
         aria-hidden

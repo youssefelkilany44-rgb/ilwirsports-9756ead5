@@ -164,6 +164,18 @@
     radial-gradient(120% 80% at 50% 0%, oklch(0.42 0.12 160 / 0.35), transparent 60%),
     radial-gradient(80% 60% at 100% 100%, oklch(0.55 0.1 82 / 0.18), transparent 70%);
 
+  /* Auth-shell atmospheric overlay — theme-aware via variable so the light
+     canvas doesn't get washed dark (inline var() resolves per theme). */
+  --auth-overlay:
+    linear-gradient(
+      180deg,
+      oklch(0.12 0.02 160 / 0.55) 0%,
+      oklch(0.08 0.02 160 / 0.82) 45%,
+      oklch(0.05 0.01 160 / 0.96) 100%
+    ),
+    radial-gradient(70% 50% at 50% 0%, oklch(0.42 0.12 160 / 0.35), transparent 70%);
+  --auth-stadium-opacity: 0.55;
+
   /* Shadows */
   --shadow-elegant: 0 20px 50px -20px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.04);
   --shadow-emerald: 0 20px 60px -25px oklch(0.68 0.16 158 / 0.45);
@@ -282,6 +294,18 @@
     0 -8px 24px -16px oklch(0 0 0 / 0.18),
     0 -1px 0 0 color-mix(in oklab, var(--border) 60%, transparent);
 
+  /* Light auth overlay — soft pearl/emerald wash so the auth hero reads on the
+     light canvas instead of a dark block; stadium photo dialed right back. */
+  --auth-overlay:
+    linear-gradient(
+      180deg,
+      oklch(0.97 0.008 160 / 0.55) 0%,
+      oklch(0.95 0.006 160 / 0.82) 45%,
+      oklch(0.935 0.005 160 / 0.96) 100%
+    ),
+    radial-gradient(70% 50% at 50% 0%, oklch(0.68 0.14 160 / 0.1), transparent 70%);
+  --auth-stadium-opacity: 0.1;
+
   color-scheme: light;
 }
 
@@ -312,6 +336,35 @@
 }
 .light body :where([class*="to-black"], [class*="to-onyx"]) {
   --tw-gradient-to: var(--surface-1) var(--tw-gradient-to-position) !important;
+}
+
+/* ============================================================
+ * LIGHT-MODE CLARITY HARDENING
+ * Dark-theme utilities that don't otherwise adapt are forced to readable
+ * light-canvas equivalents so no block stays "black on beige" and no text
+ * vanishes. Scoped to .light; dark mode is untouched. (Inline
+ * style={{ background:#0.. }} can't be reached from CSS — those files are
+ * fixed separately.)
+ * ============================================================ */
+.light .bg-gradient-onyx {
+  background-image: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-1) 100%) !important;
+}
+/* dark emerald/green surface blocks → soft emerald-tinted light card */
+.light body :where([class*="bg-emerald-7"], [class*="bg-emerald-8"], [class*="bg-emerald-9"]) {
+  background-color: color-mix(in oklab, var(--primary) 12%, var(--card)) !important;
+}
+/* light-emerald text (built for dark bg) → dark, readable emerald on beige */
+.light body :where([class*="text-emerald-1"], [class*="text-emerald-2"], [class*="text-emerald-3"]) {
+  color: oklch(0.46 0.13 160) !important;
+}
+/* emerald gradient stops that would otherwise render dark */
+.light body :where([class*="from-emerald-8"], [class*="from-emerald-9"]) {
+  --tw-gradient-from: color-mix(in oklab, var(--primary) 14%, var(--card))
+    var(--tw-gradient-from-position) !important;
+}
+.light body :where([class*="to-emerald-8"], [class*="to-emerald-9"]) {
+  --tw-gradient-to: color-mix(in oklab, var(--primary) 6%, var(--card))
+    var(--tw-gradient-to-position) !important;
 }
 
 @media (prefers-reduced-motion: no-preference) {
