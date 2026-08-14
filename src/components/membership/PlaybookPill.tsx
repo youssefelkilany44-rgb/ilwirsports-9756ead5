@@ -10,8 +10,9 @@
  * localStorage is unavailable.
  */
 import { useEffect, useState } from "react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Sparkles, X } from "lucide-react";
+import { X } from "lucide-react";
 import { usePlaybookStore, playbookProgress } from "@/lib/playbook-store";
 import { useMembership } from "@/hooks/use-membership";
 import { useUserId } from "@/hooks/use-user-id";
@@ -65,7 +66,7 @@ export function PlaybookPill() {
           to="/membership/playbook"
           className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-full px-1.5 py-1"
         >
-          <Sparkles className="h-3.5 w-3.5 text-gold" />
+          <DiamondIcon className="h-3.5 w-3.5 text-gold" />
           <span className="truncate font-display text-[10px] font-black uppercase tracking-[0.16em] text-pearl">
             Playbook {d}/{total}
           </span>

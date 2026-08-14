@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
@@ -25,7 +26,6 @@ import {
 import {
   Loader2,
   Check,
-  Sparkles,
   Moon,
   Sunrise,
   Sun,
@@ -347,7 +347,7 @@ export function DiscoveryPrefsSheet({
       >
         <SheetHeader className="text-left">
           <SheetTitle className="flex items-center gap-2 font-display text-pearl">
-            <Sparkles className="h-4 w-4 text-gold" />
+            <DiamondIcon className="h-4 w-4 text-gold" />
             Tune your feed
           </SheetTitle>
           <SheetDescription className="text-mist">

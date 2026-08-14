@@ -1,4 +1,5 @@
-import { Sparkles, MapPin, Clock, CalendarDays } from "lucide-react";
+import { MapPin, Clock, CalendarDays } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { motion } from "framer-motion";
 import type { DiscoverySession } from "@/lib/discovery";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
@@ -31,7 +32,7 @@ export function AiRecommendedRail({
       <header className="mx-5 mb-3 flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow inline-flex items-center gap-1.5">
-            <Sparkles className="h-3 w-3" /> AI Picks
+            <DiamondIcon className="h-3 w-3" /> AI Picks
           </p>
           <h2 className="mt-0.5 font-display text-[20px] font-bold leading-tight text-pearl">
             Recommended For You
@@ -89,7 +90,7 @@ export function AiRecommendedRail({
                 className="rounded-2xl border border-emerald-core/30 bg-emerald-core/10 px-3 py-2 text-[11px] leading-snug text-emerald-glow"
                 data-testid="ai-pick-reason"
               >
-                <Sparkles className="mr-1 inline h-3 w-3" />
+                <DiamondIcon className="mr-1 inline h-3 w-3" />
                 {reason}
               </p>
             </motion.div>
