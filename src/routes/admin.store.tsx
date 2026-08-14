@@ -76,6 +76,9 @@ const TAB_GROUPS: { group: string; items: { to: string; label: string; icon: any
   },
 ];
 
+/** Flattened tab list for the overview grid. */
+const TABS = TAB_GROUPS.flatMap((g) => g.items);
+
 function StoreShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isRoot = pathname === "/admin/store" || pathname === "/admin/store/";
