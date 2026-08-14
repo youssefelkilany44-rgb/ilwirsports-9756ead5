@@ -115,6 +115,7 @@ import { CountUpStatTile } from "@/components/profile/CountUpStatTile";
 import { ViewBreakdownCTA } from "@/components/profile/ViewBreakdownCTA";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
+import { ReferralInviteCard } from "@/components/growth/ReferralInviteCard";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined: {
@@ -617,6 +618,13 @@ function ProfilePage() {
         verified={(profile as any)?.verified ?? false}
         displayTier={asDisplayTier(membershipTier)}
       />
+
+      {user && profile ? (
+        <ReferralInviteCard
+          userId={user.id}
+          displayName={profile.display_name ?? profile.username ?? "ILWIR Athlete"}
+        />
+      ) : null}
 
       {/* ============ Athlete Stats System ============ */}
       {athleteStatsQ.data ? (
