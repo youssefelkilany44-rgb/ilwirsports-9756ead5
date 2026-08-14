@@ -2,10 +2,11 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { Sparkles, ArrowRight, RefreshCw } from "lucide-react";
+import { ArrowRight, RefreshCw } from "lucide-react";
 import { getMyAchievements } from "@/lib/achievements.functions";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { logQueryError } from "@/lib/query-logger";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * Profile section: top 3 most recently unlocked badges from the real
@@ -96,7 +97,7 @@ export function ProfileTopAchievements() {
           >
             <div className="flex items-start gap-2">
               <div className="grid h-8 w-8 place-items-center rounded-xl bg-gold/20 text-gold">
-                <Sparkles className="h-4 w-4" />
+                <DiamondIcon className="h-4 w-4" />
               </div>
               <div className="min-w-0">
                 <p className="truncate font-display text-[12px] font-bold text-pearl">{a.title}</p>

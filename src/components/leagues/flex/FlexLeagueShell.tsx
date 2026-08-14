@@ -11,23 +11,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import {
-  ChevronUp,
-  ChevronDown,
-  Info,
-  Crown,
-  X,
-  Trophy,
-  Sparkles,
-  Users,
-  Swords,
-  ListChecks,
-  Check,
-  Activity,
-  GitBranch,
-  ChevronRight,
-  Lock,
-} from "lucide-react";
+import { ChevronUp, ChevronDown, Info, Crown, X, Trophy, Users, Swords, ListChecks, Check, Activity, GitBranch, ChevronRight, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
@@ -36,6 +20,7 @@ import { FlexJoinSheet } from "./FlexJoinSheet";
 import { FlexActivityFeed } from "./FlexActivityFeed";
 import { FlexPlayoffs } from "./FlexPlayoffs";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type FlexTab = "overview" | "standings" | "feed" | "playoffs" | "matches" | "propose" | "players";
 
@@ -44,7 +29,7 @@ const TABS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { k: "overview", label: "Overview", icon: Sparkles },
+  { k: "overview", label: "Overview", icon: DiamondIcon },
   { k: "standings", label: "Standings", icon: Trophy },
   { k: "feed", label: "Activity", icon: Activity },
   { k: "playoffs", label: "Playoffs", icon: GitBranch },

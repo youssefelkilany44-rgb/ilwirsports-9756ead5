@@ -8,10 +8,11 @@
  * Additive, SSR/web-safe. Free tier → safe empty state.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Crown, Sparkles, Zap } from "lucide-react";
+import { ArrowRight, Crown, Zap } from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
 import { hasPerk, TIER_LABEL, type MembershipTier, type PerkKey } from "@/lib/membership-perks";
 import { PremiumButton } from "@/components/ui/ilwir";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/membership/overview")({
   head: () => ({
@@ -164,7 +165,7 @@ const GUIDE: Partial<Record<PerkKey, Guidance>> = {
 
 const ALL_PERKS: PerkKey[] = Object.keys(GUIDE) as PerkKey[];
 
-const TIER_ICON = { plus: Sparkles, pro: Zap, elite: Crown } as const;
+const TIER_ICON = { plus: DiamondIcon, pro: Zap, elite: Crown } as const;
 
 function OverviewPage() {
   const { tier } = useMembership();
@@ -185,7 +186,7 @@ function OverviewPage() {
     );
   }
 
-  const Icon = TIER_ICON[t as "plus" | "pro" | "elite"] ?? Sparkles;
+  const Icon = TIER_ICON[t as "plus" | "pro" | "elite"] ?? DiamondIcon;
   const unlocked = ALL_PERKS.filter((k) => hasPerk(t, k)).map((k) => ({
     key: k,
     ...(GUIDE[k] as Guidance),
@@ -229,7 +230,7 @@ function OverviewPage() {
           <li key={g.key} className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
             <div className="flex items-start gap-3">
               <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gold/15 text-gold">
-                <Sparkles className="h-3.5 w-3.5" />
+                <DiamondIcon className="h-3.5 w-3.5" />
               </span>
               <div className="flex-1">
                 <p className="font-display text-[14px] font-bold text-pearl">{g.label}</p>

@@ -4,24 +4,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import {
-  ShoppingBag,
-  Shield,
-  Trophy,
-  MessageCircle,
-  Home as HomeIcon,
-  Calendar,
-  Sparkles,
-  Lock,
-  ArrowLeft,
-  Zap,
-  Info,
-  TrendingDown,
-  TrendingUp,
-  BellOff,
-  Moon,
-  EyeOff,
-} from "lucide-react";
+import { ShoppingBag, Shield, Trophy, MessageCircle, Home as HomeIcon, Calendar, Lock, ArrowLeft, Zap, Info, TrendingDown, TrendingUp, BellOff, Moon, EyeOff } from "lucide-react";
 import type { FeatureFlag, FeatureKey } from "@/lib/feature-flags";
 import { generateLockedMotivation } from "@/lib/locked-motivation.functions";
 import { useAuth } from "@/lib/auth";
@@ -29,6 +12,7 @@ import { useEtaToastPrefs } from "@/lib/eta-toast-prefs";
 import { evaluateToast, type ToastSuppressionReason } from "@/lib/eta-math";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { cn } from "@/lib/utils";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Theme map per feature
@@ -267,7 +251,7 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
           transition={{ duration: 0.6, delay: 0.4 }}
           className="mt-6 flex items-center gap-2 rounded-full border border-border/60 bg-card/50 px-4 py-2 text-[11px] font-medium text-pearl/90 backdrop-blur-xl"
         >
-          <Sparkles className="h-3 w-3 text-[var(--gold)]" />
+          <DiamondIcon className="h-3 w-3 text-[var(--gold)]" />
           <span className="line-clamp-2 text-left">{ai?.message ?? "…"}</span>
         </motion.div>
 
@@ -513,7 +497,7 @@ function TeaserGrid({ items, level }: { items: TeaserItem[]; level: number }) {
                   className={cn("h-4 w-4", unlocked ? "text-[var(--gold-soft)]" : "text-pearl/90")}
                 />
                 {unlocked ? (
-                  <Sparkles className="h-3 w-3 text-[var(--gold-soft)]" />
+                  <DiamondIcon className="h-3 w-3 text-[var(--gold-soft)]" />
                 ) : (
                   <Lock className="h-3 w-3 text-mist/60" />
                 )}
@@ -556,7 +540,7 @@ function ClubsTeaserCards({ level }: { level: number }) {
       items={[
         { title: "Found Your Squad", unlockLevel: 3, Icon: Shield },
         { title: "Loyalty Ranks", unlockLevel: 12, Icon: Trophy },
-        { title: "Crest Builder", unlockLevel: 20, Icon: Sparkles },
+        { title: "Crest Builder", unlockLevel: 20, Icon: DiamondIcon },
       ]}
     />
   );

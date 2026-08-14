@@ -14,29 +14,7 @@ import {
   toVenueCoordinates,
   VENUE_DIRECTIONS_UNAVAILABLE_COPY,
 } from "@/lib/venue-model";
-import {
-  Navigation,
-  ExternalLink,
-  Compass,
-  MoonStar,
-  Sparkles,
-  Wind,
-  Flame,
-  MapPin,
-  Droplets,
-  Sunset,
-  Sun,
-  Thermometer,
-  ShieldAlert,
-  ShieldCheck,
-  CloudRain,
-  CloudLightning,
-  Cloud,
-  CloudSnow,
-  CloudFog,
-  CloudSun,
-  BellRing,
-} from "lucide-react";
+import { Navigation, ExternalLink, Compass, MoonStar, Wind, Flame, MapPin, Droplets, Sunset, Sun, Thermometer, ShieldAlert, ShieldCheck, CloudRain, CloudLightning, Cloud, CloudSnow, CloudFog, CloudSun, BellRing } from "lucide-react";
 
 type Props = {
   sessionId: string;
@@ -378,6 +356,7 @@ export function cardinalFromBearing(deg: number): string {
 // `src/lib/prayer-next.ts` (DST-safe, mirrors the server getVenuePrayerContext).
 // The chip render itself lives in `NextPrayerLine`.
 import { selectNextPrayer, PRAYER_ENCOURAGEMENT } from "@/lib/prayer-next";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 // ── Qibla guidance from arrow rotation (Δ in degrees, -180..180) ───────
 function qiblaGuidance(deltaDeg: number): string {
@@ -1290,7 +1269,7 @@ export function PremiumSessionMap(props: Props) {
       {!risk && wxStatus === "loading" && (
         <div className="mt-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-card/60 p-3.5">
           <span className="grid h-7 w-7 place-items-center rounded-full border border-emerald-core/30 bg-emerald-core/10">
-            <Sparkles className="h-3.5 w-3.5 animate-pulse text-emerald-glow" />
+            <DiamondIcon className="h-3.5 w-3.5 animate-pulse text-emerald-glow" />
           </span>
           <div>
             <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
@@ -1330,7 +1309,7 @@ export function PremiumSessionMap(props: Props) {
                 {wxKind ? (
                   <WeatherGlyph kind={wxKind} className="h-3.5 w-3.5" />
                 ) : (
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <DiamondIcon className="h-3.5 w-3.5" />
                 )}
               </span>
               <div>

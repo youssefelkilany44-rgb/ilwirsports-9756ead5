@@ -8,11 +8,12 @@
  *
  * Solo-sport defense-in-depth: renders a teaching card if sport is solo.
  */
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Crown, History, Loader2, Lock, Pencil, Shuffle, Sparkles, Users } from "lucide-react";
+import { Crown, History, Loader2, Lock, Pencil, Shuffle, Users } from "lucide-react";
 import { AvatarTier } from "@/components/identity/AvatarTier";
 import { PremiumCard } from "@/components/ui/ilwir/PremiumCard";
 import {
@@ -262,7 +263,7 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
           <GenButton
             label="AI smart balance"
             sub={canAI ? "Pro" : "Pro+ unlocks"}
-            icon={<Sparkles className="h-4 w-4" />}
+            icon={<DiamondIcon className="h-4 w-4" />}
             onClick={() => requestGenerate("ai_smart_balance")}
             disabled={busy !== null || !canAI || !canGenerate}
             locked={!canAI}

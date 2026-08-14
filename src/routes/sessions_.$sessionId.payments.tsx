@@ -2,29 +2,7 @@ import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  ArrowLeft,
-  Check,
-  X,
-  ImageIcon,
-  Loader2,
-  MessageCircle,
-  Send,
-  Sparkles,
-  Trash2,
-  Upload,
-  MapPin,
-  ChevronDown,
-  ShieldAlert,
-  ScrollText,
-  RefreshCcw,
-  ZoomIn,
-  ZoomOut,
-  Ban,
-  UserX,
-  QrCode,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowLeft, Check, X, ImageIcon, Loader2, MessageCircle, Send, Trash2, Upload, MapPin, ChevronDown, ShieldAlert, ScrollText, RefreshCcw, ZoomIn, ZoomOut, Ban, UserX, QrCode, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
@@ -93,6 +71,7 @@ const REJECT_REASONS = [
 
 import { isSuspicious, buildHashCounts } from "@/lib/payment-suspicious";
 import { BackButton } from "@/components/navigation/BackButton";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 function formatTime(iso: string) {
   const d = new Date(iso);
@@ -539,7 +518,7 @@ function PaymentsConsole() {
             onClick={() => setDemoOpen((v) => !v)}
             className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-gold"
           >
-            <Sparkles className="h-3 w-3" />
+            <DiamondIcon className="h-3 w-3" />
             Demo
             <ChevronDown
               className={`h-3 w-3 transition-transform ${demoOpen ? "rotate-180" : ""}`}
@@ -673,7 +652,7 @@ function PaymentsConsole() {
                   {seeding ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <DiamondIcon className="h-3.5 w-3.5" />
                   )}
                   Create sample
                 </button>
@@ -890,7 +869,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
         onClick={onCreate}
         className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-emerald-soft"
       >
-        <Sparkles className="h-3.5 w-3.5" /> Create sample payment
+        <DiamondIcon className="h-3.5 w-3.5" /> Create sample payment
       </button>
     </div>
   );
@@ -1088,7 +1067,7 @@ function PaymentRow({
         <div className="mt-3 rounded-xl border border-border/60 bg-background/40 p-2.5">
           <div className="mb-1.5 flex items-center justify-between">
             <p className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
-              <Sparkles className="h-2.5 w-2.5" /> AI receipt scan
+              <DiamondIcon className="h-2.5 w-2.5" /> AI receipt scan
             </p>
             <span
               className={`text-[9px] uppercase tracking-[0.2em] ${
@@ -1204,7 +1183,7 @@ function PaymentRow({
             {isRunning ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5" />
+              <DiamondIcon className="h-3.5 w-3.5" />
             )}
             {isRunning ? "Scanning…" : ocr ? "Re-scan" : "AI scan"}
           </button>

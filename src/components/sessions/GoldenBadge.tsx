@@ -1,7 +1,8 @@
 import * as React from "react";
-import { Sparkles } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * Premium Golden Session badge.
@@ -34,7 +35,7 @@ export function GoldenBadge({
       title={showTooltip ? "Golden Session — check in to earn bonus XP." : undefined}
       aria-label="Golden Session — check in to earn bonus XP"
     >
-      <Sparkles className="h-3 w-3 shrink-0" aria-hidden />
+      <DiamondIcon className="h-3 w-3 shrink-0" aria-hidden />
       <span>Golden</span>
       {!reduced && (
         <span

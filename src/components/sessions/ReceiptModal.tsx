@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ZoomIn, ZoomOut, Download, Sparkles, ShieldAlert, Clock } from "lucide-react";
+import { X, ZoomIn, ZoomOut, Download, ShieldAlert, Clock } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type AiBadge = "VERIFIED" | "NEEDS REVIEW" | "POSSIBLE DUPLICATE" | "LOW QUALITY" | "SUSPICIOUS";
 
@@ -77,7 +78,7 @@ export function ReceiptModal({
                 <span
                   className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] ${aiBadgeTone(badge)}`}
                 >
-                  <Sparkles className="mr-1 inline h-3 w-3" />
+                  <DiamondIcon className="mr-1 inline h-3 w-3" />
                   {badge}
                 </span>
               )}

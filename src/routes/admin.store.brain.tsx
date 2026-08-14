@@ -3,25 +3,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-  Brain,
-  Sparkles,
-  RefreshCw,
-  AlertCircle,
-  TrendingUp,
-  TrendingDown,
-  Heart,
-  PackageX,
-  ExternalLink,
-  Download,
-  Copy,
-  FileText,
-  Eye,
-  Loader2,
-  X,
-} from "lucide-react";
+import { Brain, RefreshCw, AlertCircle, TrendingUp, TrendingDown, Heart, PackageX, ExternalLink, Download, Copy, FileText, Eye, Loader2, X } from "lucide-react";
 import { getStoreBrainInsights } from "@/lib/store-brain.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/admin/store/brain")({ component: StoreBrainPanel });
 
@@ -315,7 +300,7 @@ function StoreBrainPanel() {
             {isFetching ? (
               <RefreshCw className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5" />
+              <DiamondIcon className="h-3.5 w-3.5" />
             )}
             {isFetching ? "Thinking…" : "Generate improvement plan"}
           </button>

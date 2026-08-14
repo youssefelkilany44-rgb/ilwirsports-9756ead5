@@ -12,11 +12,12 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Lock, ShieldCheck, Sparkles } from "lucide-react";
+import { Lock, ShieldCheck } from "lucide-react";
 import { getProduct } from "@/lib/store.functions";
 import { createGuestOrder, startHitpayGuestCheckout } from "@/lib/guest-checkout.functions";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 import { toast } from "sonner";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/checkout/guest")({
   head: () => ({ meta: [{ title: "Secure checkout — ILWIR" }] }),
@@ -209,7 +210,7 @@ function GuestCheckoutPage() {
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" /> HitPay · DuitNow
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
-          <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Barakah portion funds free sessions
+          <DiamondIcon className="h-3.5 w-3.5 text-amber-300" /> Barakah portion funds free sessions
         </div>
       </div>
 

@@ -20,27 +20,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  Bell,
-  Sparkles,
-  Calendar,
-  ChevronDown,
-  Loader2,
-  Wand2,
-  Moon,
-  Compass,
-  Flame,
-  Heart,
-  Brain,
-  History,
-  CheckCircle2,
-  MinusCircle,
-} from "lucide-react";
+import { Bell, Calendar, ChevronDown, Loader2, Wand2, Moon, Compass, Flame, Heart, Brain, History, CheckCircle2, MinusCircle } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { updateReminderSettings, fetchReminderEvents } from "@/lib/profile.functions";
 import { callServerFnWithRetry } from "@/lib/serverfn-client";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Personality = "gentle" | "focused" | "competitive" | "spiritual";
 
@@ -513,7 +499,7 @@ export function ReminderCompanionCard({
                   transition={{ duration: reduced ? 0.15 : 0.45 }}
                   className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-glow/30 bg-emerald-core/10 px-2.5 py-1"
                 >
-                  <Sparkles className="h-3 w-3 shrink-0 text-emerald-glow" />
+                  <DiamondIcon className="h-3 w-3 shrink-0 text-emerald-glow" />
                   <span className="truncate text-[11px] text-pearl/85">{insight}</span>
                 </motion.div>
               </AnimatePresence>
@@ -627,7 +613,7 @@ export function ReminderCompanionCard({
         {/* ===== Per-channel toggles ===== */}
         <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <ChannelToggle
-            Icon={Sparkles}
+            Icon={DiamondIcon}
             tone="emerald"
             label="Prayer Companion"
             sub="Gentle nudge at your reminder time."

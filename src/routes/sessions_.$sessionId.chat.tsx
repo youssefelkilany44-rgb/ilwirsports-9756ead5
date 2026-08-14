@@ -4,25 +4,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion, AnimatePresence } from "framer-motion";
 import { SmartImage } from "@/components/SmartImage";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
-import {
-  ArrowLeft,
-  Send,
-  Loader2,
-  Lock,
-  Trash2,
-  ArrowDown,
-  HelpCircle,
-  Radio,
-  Clock,
-  MapPin,
-  Users,
-  Crown,
-  Sparkles,
-  ShieldAlert,
-  Unlock,
-  Pin,
-  MoreVertical,
-} from "lucide-react";
+import { ArrowLeft, Send, Loader2, Lock, Trash2, ArrowDown, HelpCircle, Radio, Clock, MapPin, Users, Crown, ShieldAlert, Unlock, Pin, MoreVertical } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
@@ -43,6 +25,7 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useChatSystemNotifEnabled } from "@/lib/chat-system-notif-prefs";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/sessions_/$sessionId/chat")({
   beforeLoad: async () => {
@@ -1273,7 +1256,7 @@ function ChatPage() {
                 className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/[0.08] to-transparent text-[var(--gold)] backdrop-blur-xl transition active:scale-95"
                 aria-label="Session info"
               >
-                <Sparkles className="h-4 w-4" />
+                <DiamondIcon className="h-4 w-4" />
               </Link>
             </div>
 
@@ -1412,7 +1395,7 @@ function ChatPage() {
                 )}
                 {sessionMeta.chat_ended_summary && (
                   <div className="mt-1 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] text-mist">
-                    <Sparkles className="mr-1 inline h-3 w-3 text-[var(--gold)]" />
+                    <DiamondIcon className="mr-1 inline h-3 w-3 text-[var(--gold)]" />
                     {sessionMeta.chat_ended_summary.players ?? 0} players •{" "}
                     {sessionMeta.chat_ended_summary.messages ?? 0} messages
                     {sessionMeta.chat_ended_summary.peak_hour ? (

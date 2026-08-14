@@ -11,7 +11,7 @@
  */
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Sparkles, EyeOff, Zap, ZapOff } from "lucide-react";
+import { EyeOff, Zap, ZapOff } from "lucide-react";
 import {
   useRevealDiagnostics,
   useReducedMotion,
@@ -20,6 +20,7 @@ import {
   isDebugHudEnabled,
 } from "./reveal-diagnostics";
 import { useMotionPrefsStore } from "@/lib/motion-prefs";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export function XpRevealHud() {
   const { depth, blocked } = useRevealDiagnostics();
@@ -97,7 +98,7 @@ export function XpRevealHud() {
       {debug && (
         <div className="pointer-events-auto flex flex-col items-end gap-1 rounded-2xl border border-pearl/15 bg-onyx/85 p-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-mist shadow-lg backdrop-blur-md">
           <div className="flex items-center gap-2 px-1 text-emerald-200">
-            <Sparkles className="h-3 w-3" aria-hidden /> ILWIR Reveal Debug
+            <DiamondIcon className="h-3 w-3" aria-hidden /> ILWIR Reveal Debug
           </div>
           <label className="flex cursor-pointer items-center gap-2 rounded-full px-2 py-1 hover:bg-pearl/5">
             <input

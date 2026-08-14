@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Sparkles, ArrowLeft, AlertTriangle } from "lucide-react";
+import { ArrowLeft, AlertTriangle } from "lucide-react";
 import { track } from "@/lib/analytics";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/pro-insights")({
   head: () => ({
@@ -117,7 +118,7 @@ function ProInsightsPage() {
             />
             <div className="relative">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[oklch(0.85_0.18_310_/_0.5)] bg-[oklch(0.7_0.22_320_/_0.15)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-[oklch(0.9_0.12_310)]">
-                <Sparkles className="size-3" aria-hidden="true" /> Pro
+                <DiamondIcon className="size-3" aria-hidden="true" /> Pro
               </span>
               <h1
                 id="pro-insights-title"

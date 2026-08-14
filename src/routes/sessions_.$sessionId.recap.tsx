@@ -2,19 +2,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
-import {
-  ArrowLeft,
-  Crown,
-  Shield,
-  Flame,
-  HandHeart,
-  TrendingUp,
-  Users,
-  Sparkles,
-  Loader2,
-  Calendar,
-  ArrowRight,
-} from "lucide-react";
+import { ArrowLeft, Crown, Shield, Flame, HandHeart, TrendingUp, Users, Loader2, Calendar, ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { getSessionDetail } from "@/lib/sessions.functions";
@@ -23,6 +11,7 @@ import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { BackButton } from "@/components/navigation/BackButton";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -218,7 +207,7 @@ function RecapPage() {
                       </p>
                     )}
                     <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-                      <Sparkles className="h-3 w-3" />+{CATEGORY_META.mvp.xp} XP awarded
+                      <DiamondIcon className="h-3 w-3" />+{CATEGORY_META.mvp.xp} XP awarded
                     </div>
                   </motion.li>
                 ))}
@@ -309,7 +298,7 @@ function RecapPage() {
                 </h3>
                 <ul className="mt-3 space-y-2 text-sm text-pearl/95">
                   <li className="flex items-start gap-2">
-                    <Sparkles className="mt-0.5 h-4 w-4 flex-shrink-0 text-gold" />
+                    <DiamondIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-gold" />
                     <span>{CATEGORY_META.mvp.tagline}</span>
                   </li>
                   {extras.map((a) => {

@@ -4,8 +4,9 @@
  * Lives outside auth so the URL is shareable as a marketing destination.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Crown, Sparkles } from "lucide-react";
+import { Crown } from "lucide-react";
 import { APP_BRAND, shareUrl } from "@/lib/routes";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/elite")({
   head: () => ({
@@ -57,7 +58,7 @@ function ElitePage() {
               key={line}
               className="flex items-start gap-2 rounded-2xl border border-gold/20 bg-card/40 px-4 py-3 text-pearl backdrop-blur-xl"
             >
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+              <DiamondIcon className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
               <span>{line}</span>
             </div>
           ))}

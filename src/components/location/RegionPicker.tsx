@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Search, Globe2, Check, Info, Sparkles, Bookmark, Flame } from "lucide-react";
+import { MapPin, Search, Globe2, Check, Info, Bookmark, Flame } from "lucide-react";
 import {
   flagEmoji,
   COUNTRY_NAMES,
@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useMotionPrefsStore, resolveReducedMotion } from "@/lib/motion-prefs";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 function useReducedMotion() {
   const mode = useMotionPrefsStore((s) => s.mode);
@@ -393,7 +394,7 @@ function RegionPickerSheet({
                       )}
                       {sports.length > 0 && (
                         <span className="inline-flex items-center gap-1 text-pearl/70">
-                          <Sparkles className="h-3 w-3 text-gold/80" />
+                          <DiamondIcon className="h-3 w-3 text-gold/80" />
                           <span className="truncate">{sports.join(" • ")}</span>
                         </span>
                       )}

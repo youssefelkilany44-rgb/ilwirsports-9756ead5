@@ -1,9 +1,10 @@
 import * as React from "react";
 import { motion } from "framer-motion";
-import { MapPin, Radar, Users, Sparkles, X } from "lucide-react";
+import { MapPin, Radar, Users, X } from "lucide-react";
 import { useGeoStore } from "@/lib/geo";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { track } from "@/lib/analytics";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * Inline benefit card that explains WHY location matters before triggering
@@ -76,7 +77,7 @@ export function LocationBenefitCard({
         Find athletes and brotherhood courts around you in real time.
       </li>
       <li className="flex items-start gap-2">
-        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" />
+        <DiamondIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" />
         Never miss a nearby session — accurate distance, every time.
       </li>
     </ul>

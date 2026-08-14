@@ -6,9 +6,10 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Lock, Sparkles, TrendingUp } from "lucide-react";
+import { Lock, TrendingUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type FlexPlayerRow = {
   id: string;
@@ -145,7 +146,7 @@ export function FlexProfileSection({ userId }: { userId: string }) {
           </span>
           {!isPro && (
             <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-gold">
-              <Sparkles className="size-3" /> Pro
+              <DiamondIcon className="size-3" /> Pro
             </span>
           )}
         </div>

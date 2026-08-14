@@ -10,7 +10,7 @@
  *   2. Async: Cloudflare edge trace (loc=XX) — best-effort, no key
  */
 import { useEffect, useMemo, useState } from "react";
-import { MapPin, Sparkles, Wand2 } from "lucide-react";
+import { MapPin, Wand2 } from "lucide-react";
 import {
   REGION_META,
   REGIONS,
@@ -21,6 +21,7 @@ import {
 } from "@/lib/region";
 import { useI18n } from "@/lib/i18n";
 import { track } from "@/lib/analytics";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export function RegionSettings() {
   const { t } = useI18n();
@@ -82,7 +83,7 @@ export function RegionSettings() {
       {suggested && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gold/30 bg-gold/5 px-3 py-2 text-[11px] text-gold">
           <span className="flex items-center gap-2">
-            <Sparkles className="h-3.5 w-3.5" />
+            <DiamondIcon className="h-3.5 w-3.5" />
             {t("region.suggested")}: {REGION_META[suggested].flag} {REGION_META[suggested].native}
           </span>
           <button

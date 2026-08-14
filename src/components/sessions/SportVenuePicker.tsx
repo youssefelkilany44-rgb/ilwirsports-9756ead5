@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { ChevronRight, MapPin, Sparkles } from "lucide-react";
+import { ChevronRight, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRegionContext } from "@/lib/region-context";
 import { useGeoStore } from "@/lib/geo";
@@ -8,6 +8,7 @@ import { VenuePickerSheet, type SelectedVenue } from "./VenuePickerSheet";
 import { VenueMeta } from "./VenueMeta";
 import type { VenueSocial } from "./VenueSocialProof";
 import { formatDriveTime, type VenueBadgeKind } from "@/lib/venues-utils";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export type SportVenuePickerValue = {
   venue_id: string | null;
@@ -161,7 +162,7 @@ export function SportVenuePicker({
                 {sportId ? `Pick a ${sportLabel ?? "venue"}` : "Pick a sport first"}
               </div>
               <div className="text-[12px] text-muted-foreground truncate flex items-center gap-1">
-                <Sparkles className="h-3 w-3 text-amber-300" />
+                <DiamondIcon className="h-3 w-3 text-amber-300" />
                 {sportId
                   ? "ILWIR knows the best venues for your sport"
                   : "Sport unlocks sport-aware venue suggestions"}

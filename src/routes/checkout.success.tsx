@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Sparkles, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import { z } from "zod";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { CompletionScene, PremiumButton } from "@/components/ui/ilwir";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { getOrderByToken, resendGuestSignInLink } from "@/lib/guest-checkout.functions";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
@@ -61,7 +62,7 @@ function SuccessPage() {
           ? `Reference · ${ref}. We'll notify you once it's confirmed.`
           : "We've recorded your payment. We'll notify you once it's confirmed."
       }
-      icon={Sparkles}
+      icon={DiamondIcon}
     >
       <div className="flex flex-col gap-3">
         {order_id ? <ReceiptStatusIndicator orderId={order_id} /> : null}
@@ -122,7 +123,7 @@ function GuestReceiptView({
             ? "We couldn't load this receipt. Please check the link from your email."
             : "Loading your receipt…"
       }
-      icon={Sparkles}
+      icon={DiamondIcon}
     >
       <div className="flex flex-col gap-3">
         {o?.order_items?.length ? (

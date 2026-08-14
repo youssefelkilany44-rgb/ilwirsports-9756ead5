@@ -14,17 +14,7 @@ import { getMyEndedMembership } from "@/lib/membership-lifecycle.functions";
 import { startTrial } from "@/lib/referral.functions";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
-import {
-  Sparkles,
-  Crown,
-  Zap,
-  Award,
-  Check,
-  ChevronRight,
-  Banknote,
-  ShieldCheck,
-  Heart,
-} from "lucide-react";
+import { Crown, Zap, Award, Check, ChevronRight, Banknote, ShieldCheck, Heart } from "lucide-react";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { useMembership } from "@/hooks/use-membership";
 import { useAuthReady } from "@/hooks/use-user-id";
@@ -139,7 +129,7 @@ const TIER_DETAILS: Record<
   PaidTier,
   {
     label: string;
-    Icon: typeof Sparkles;
+    Icon: typeof DiamondIcon;
     crest: string;
     monthly: number;
     yearly: number;
@@ -155,7 +145,7 @@ const TIER_DETAILS: Record<
 > = {
   plus: {
     label: "ILWIR+",
-    Icon: Sparkles,
+    Icon: DiamondIcon,
     crest: "🌿",
     monthly: 12,
     yearly: 120,

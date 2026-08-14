@@ -8,8 +8,9 @@
  */
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Sparkles, X } from "lucide-react";
+import { X } from "lucide-react";
 import { SessionBadgeLegend } from "./SessionBadgeLegend";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const STORAGE_KEY = "ilwir:sessions:badge-onboarding-v1";
 
@@ -77,7 +78,7 @@ export function SessionBadgeOnboardingModal() {
             </button>
 
             <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-emerald-glow" aria-hidden="true" />
+              <DiamondIcon className="h-5 w-5 text-emerald-glow" aria-hidden="true" />
               <h2 id="badge-onboarding-title" className="font-display text-lg font-bold text-pearl">
                 Quick tour: session tags
               </h2>

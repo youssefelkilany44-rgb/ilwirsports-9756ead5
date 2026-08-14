@@ -1,9 +1,10 @@
-import { Sparkles } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 import { VenueBadgeChip } from "./VenueBadgeChip";
 import { VenueSocialProof, type VenueSocial } from "./VenueSocialProof";
 import { normalizeVenueMeta } from "@/lib/venue-display";
 import type { VenueBadgeKind } from "@/lib/venues-utils";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * Unified badge + social-proof block for venue rows. Used by SessionCard,
@@ -66,7 +67,7 @@ export function VenueMeta({
           aria-label="Venue has no activity yet"
           data-testid="venue-meta-empty"
         >
-          <Sparkles className="h-2.5 w-2.5 text-amber-300/70" />
+          <DiamondIcon className="h-2.5 w-2.5 text-amber-300/70" />
           New venue
         </span>
       ) : null}

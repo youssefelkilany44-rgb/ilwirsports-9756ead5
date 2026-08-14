@@ -1,11 +1,12 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Sparkles, ChevronRight, RefreshCw, Gift, Loader2, LogIn } from "lucide-react";
+import { ChevronRight, RefreshCw, Gift, Loader2, LogIn } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { usePersonalMotivation, type MotivationSurface } from "@/hooks/use-personal-motivation";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { cn } from "@/lib/utils";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * Premium pill that surfaces an AI-personalized motivational line tied to the
@@ -102,7 +103,7 @@ export function PersonalMotivation({
       >
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
-            <Sparkles className="h-3.5 w-3.5 text-onyx" />
+            <DiamondIcon className="h-3.5 w-3.5 text-onyx" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
@@ -159,7 +160,7 @@ export function PersonalMotivation({
 
       <div className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2">
         <span className="row-span-2 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-emerald shadow-emerald-soft">
-          <Sparkles className="h-3.5 w-3.5 text-onyx" />
+          <DiamondIcon className="h-3.5 w-3.5 text-onyx" />
         </span>
         <div className="min-w-0 flex-1">
           {showSkeleton ? (

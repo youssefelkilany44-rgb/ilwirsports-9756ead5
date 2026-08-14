@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Crown, Share2, Sparkles, X } from "lucide-react";
+import { Crown, Share2, X } from "lucide-react";
 import { useLevelUpDetector } from "@/hooks/use-level-up-detector";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { milestoneHaptic } from "@/lib/haptics";
 import { nextRewardAfter } from "@/lib/rewards-catalog";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const SHARE_URL = "https://ilwirsports.app/rewards";
 
@@ -167,7 +168,7 @@ export function LevelUpTakeover() {
 
             {next ? (
               <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3.5 py-1.5 text-[11px] font-semibold text-emerald-glow">
-                <Sparkles className="h-3.5 w-3.5" />
+                <DiamondIcon className="h-3.5 w-3.5" />
                 Next unlock: {next.code} at Level {next.level}
               </p>
             ) : (

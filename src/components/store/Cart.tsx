@@ -4,19 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import {
-  ShoppingBag,
-  Trash2,
-  Minus,
-  Plus,
-  ArrowRight,
-  RefreshCw,
-  Gift,
-  ShieldCheck,
-  Truck,
-  MessageCircle,
-  Crown,
-} from "lucide-react";
+import { ShoppingBag, Trash2, Minus, Plus, ArrowRight, RefreshCw, Gift, ShieldCheck, Truck, MessageCircle, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FullPageLoader } from "@/components/ui/loading";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
@@ -41,8 +29,9 @@ import {
 import { TIER_LABEL } from "@/lib/membership-perks";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
 import { computeGwpState, computeVolumeDiscount, formatMoney } from "@/lib/store-offers";
-import { Sparkles } from "lucide-react";
+
 import { useI18n } from "@/lib/i18n";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export interface CartProps {
   source: StorefrontSource;
@@ -574,7 +563,7 @@ function GwpProgress({
     >
       <div className="flex items-start gap-3 text-pearl">
         {isBarakah ? (
-          <Sparkles className="mt-0.5 h-4 w-4 text-gold" />
+          <DiamondIcon className="mt-0.5 h-4 w-4 text-gold" />
         ) : (
           <Gift className="mt-0.5 h-4 w-4 text-gold" />
         )}

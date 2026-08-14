@@ -13,7 +13,7 @@
  */
 import { useMemo } from "react";
 import { motion } from "framer-motion";
-import { AlertTriangle, Sparkles } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   getSportSchema,
@@ -24,6 +24,7 @@ import {
 } from "@/lib/sport-settings";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const TONE_GLOW: Record<string, string> = {
   emerald: "from-emerald-core/25 via-transparent to-transparent",
@@ -221,7 +222,7 @@ export function SportSettingsPanel({
             <h3 className="font-display text-[15px] font-bold text-pearl">{sportName} settings</h3>
           </div>
           <p className="mt-1 flex items-center gap-1.5 text-[11px] text-mist">
-            <Sparkles className={cn("h-3 w-3", TONE_ACCENT[tone])} />
+            <DiamondIcon className={cn("h-3 w-3", TONE_ACCENT[tone])} />
             {schema.aiHint}
           </p>
         </div>

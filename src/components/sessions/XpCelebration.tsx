@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState } from "react";
-import { Flame, Sparkles, Trophy, Star } from "lucide-react";
+import { Flame, Trophy, Star } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * Cinematic XP celebration overlay — fires when a participant's attendance
@@ -111,7 +112,7 @@ export function XpCelebration({
 
               {/* XP counter */}
               <div className="mt-6 flex items-center justify-center gap-2">
-                <Sparkles className="h-5 w-5 text-gold" />
+                <DiamondIcon className="h-5 w-5 text-gold" />
                 <motion.span
                   className="font-display text-5xl font-black tracking-tight"
                   style={{

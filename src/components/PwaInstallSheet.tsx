@@ -1,20 +1,9 @@
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  Download,
-  Share,
-  Plus,
-  Sparkles,
-  Home,
-  Zap,
-  Bell,
-  Maximize2,
-  RefreshCw,
-  X,
-  CheckCircle2,
-} from "lucide-react";
+import { Download, Share, Plus, Home, Zap, Bell, Maximize2, RefreshCw, X, CheckCircle2 } from "lucide-react";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useEffect, useState } from "react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const BENEFITS = [
   { icon: Home, label: "Home screen access" },
@@ -188,7 +177,7 @@ export function PwaInstallSheet() {
                           </li>
                           <li className="flex items-center gap-2">
                             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/10">
-                              <Sparkles className="h-4 w-4 text-amber-300" />
+                              <DiamondIcon className="h-4 w-4 text-amber-300" />
                             </span>
                             <span>
                               Tap <b>Add</b> to finish
@@ -214,7 +203,7 @@ export function PwaInstallSheet() {
                           onClick={handleInstall}
                           className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-300 to-amber-400 px-4 py-3.5 font-bold text-amber-950 shadow-[0_10px_30px_-10px_rgba(251,191,36,0.6)] transition active:scale-[0.98]"
                         >
-                          <Sparkles className="h-4 w-4" />
+                          <DiamondIcon className="h-4 w-4" />
                           Install Now
                         </button>
                       )}

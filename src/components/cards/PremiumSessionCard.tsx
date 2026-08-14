@@ -18,29 +18,7 @@ import * as React from "react";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
-import {
-  MapPin,
-  Clock,
-  Users,
-  Flame,
-  Lock,
-  Shield,
-  Repeat,
-  Moon,
-  Crown,
-  ChevronDown,
-  Sparkles,
-  ChevronRight,
-  Calendar,
-  Zap,
-  Wand2,
-  Link2,
-  Camera,
-  ArrowRight,
-  RefreshCw,
-  AlertCircle,
-  BadgeCheck,
-} from "lucide-react";
+import { MapPin, Clock, Users, Flame, Lock, Shield, Repeat, Moon, Crown, ChevronDown, ChevronRight, Calendar, Zap, Wand2, Link2, Camera, ArrowRight, RefreshCw, AlertCircle, BadgeCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { getSportMeta } from "@/lib/allowed-sports";

@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getPreviewOrder } from "@/lib/store-preview.functions";
-import { CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/admin/store/preview/order/$id")({
   component: OrderPage,
@@ -29,7 +30,7 @@ function OrderPage() {
             {paid ? (
               <CheckCircle2 className="h-8 w-8 text-emerald-300" />
             ) : (
-              <Sparkles className="h-8 w-8 text-amber-300" />
+              <DiamondIcon className="h-8 w-8 text-amber-300" />
             )}
           </div>
           <h1 className="mt-5 font-display text-3xl font-black text-emerald-50">

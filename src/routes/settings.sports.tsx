@@ -3,30 +3,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CalendarCheck,
-  Check,
-  ChevronDown,
-  Footprints,
-  History,
-  Loader2,
-  Medal,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-  Target,
-  Trash2,
-  Trophy,
-  TriangleAlert,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarCheck, Check, ChevronDown, Footprints, History, Loader2, Medal, Plus, ShieldCheck, Target, Trash2, Trophy, TriangleAlert, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BackButton } from "@/components/navigation/BackButton";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/settings/sports")({
   beforeLoad: () => requireAuthClient(),
@@ -428,7 +411,7 @@ function SkillLevelsSection() {
 function OverallRating({ value }: { value: number }) {
   return (
     <div className="flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/5 px-2.5 py-1">
-      <Sparkles className="h-3 w-3 text-gold" />
+      <DiamondIcon className="h-3 w-3 text-gold" />
       <span className="font-display text-[11px] font-bold text-gold">
         {value} <span className="opacity-70">/ 100</span>
       </span>
@@ -1041,7 +1024,7 @@ function TimelineItem({ ach, onDelete }: { ach: CustomAch; onDelete: () => void 
   const kindMeta = {
     trophy: { icon: Trophy, label: "Trophy", color: "text-gold" },
     award: { icon: Medal, label: "Award", color: "text-emerald-glow" },
-    stat: { icon: Sparkles, label: "Stat", color: "text-emerald-glow" },
+    stat: { icon: DiamondIcon, label: "Stat", color: "text-emerald-glow" },
   }[ach.kind];
   const Icon = kindMeta.icon;
   return (

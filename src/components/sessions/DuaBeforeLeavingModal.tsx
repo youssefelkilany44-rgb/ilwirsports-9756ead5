@@ -1,5 +1,6 @@
-import { Sparkles } from "lucide-react";
+
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const DUA = {
   arabic: "بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
@@ -29,7 +30,7 @@ export function DuaBeforeLeavingModal({
       tone="emerald"
       eyebrow={
         <>
-          <Sparkles className="h-3.5 w-3.5" />
+          <DiamondIcon className="h-3.5 w-3.5" />
           {eyebrowLabel}
         </>
       }

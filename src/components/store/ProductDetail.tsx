@@ -5,32 +5,7 @@ import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  Sparkles,
-  ShoppingBag,
-  Check,
-  Shield,
-  Truck,
-  Undo2,
-  Wind,
-  Feather,
-  Droplets,
-  Trophy,
-  Snowflake,
-  ChevronDown,
-  Ruler,
-  X,
-  Sparkle,
-  BadgeCheck,
-  Star,
-  CreditCard,
-  Lock,
-  HeartHandshake,
-  Clock,
-  Flame,
-  ListChecks,
-  PackageCheck,
-} from "lucide-react";
+import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck } from "lucide-react";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
 import { addToCart } from "@/lib/cart.functions";
 import { useAuth } from "@/lib/auth";
@@ -53,6 +28,7 @@ import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/sto
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { cleanImportedProductTitle, parseProductCopy } from "@/lib/store-product-copy";
 import { useI18n } from "@/lib/i18n";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const LOW_STOCK_THRESHOLD = 10;
 
@@ -673,7 +649,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 </picture>
               ) : (
                 <div className="grid h-full place-items-center">
-                  <Sparkles className="h-10 w-10 text-mist" />
+                  <DiamondIcon className="h-10 w-10 text-mist" />
                 </div>
               )}
             </div>
@@ -1290,7 +1266,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                     />
                   ) : (
                     <div className="grid h-full place-items-center">
-                      <Sparkles className="h-6 w-6 text-mist" />
+                      <DiamondIcon className="h-6 w-6 text-mist" />
                     </div>
                   )}
                 </div>
@@ -1504,7 +1480,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       />
                     ) : (
                       <div className="grid h-full place-items-center">
-                        <Sparkles className="h-6 w-6 text-mist" />
+                        <DiamondIcon className="h-6 w-6 text-mist" />
                       </div>
                     )}
                   </div>
@@ -1640,7 +1616,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 />
               ) : (
                 <div className="grid h-16 w-16 place-items-center rounded-xl bg-graphite ring-1 ring-border">
-                  <Sparkles className="h-5 w-5 text-mist" />
+                  <DiamondIcon className="h-5 w-5 text-mist" />
                 </div>
               )}
               <div className="min-w-0">
@@ -2122,7 +2098,7 @@ function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
       aria-atomic="true"
       aria-label={`Members shop now, public access in ${label}`}
     >
-      <Sparkles className="h-3 w-3" aria-hidden="true" /> Members shop now · public in{" "}
+      <DiamondIcon className="h-3 w-3" aria-hidden="true" /> Members shop now · public in{" "}
       <span>{label}</span>
     </p>
   );

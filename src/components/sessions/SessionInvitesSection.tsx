@@ -1,34 +1,9 @@
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  Copy,
-  Trash2,
-  Loader2,
-  Plus,
-  RefreshCw,
-  Link2,
-  User,
-  Lock,
-  Check,
-  Share2,
-  QrCode,
-  Sparkles,
-  Activity,
-  Clock,
-  Download,
-  FileText,
-  Search,
-  ArrowUpDown,
-  X as XIcon,
-  Info,
-  Flame,
-  TrendingUp,
-  EyeOff,
-  Zap,
-  AlertTriangle,
-} from "lucide-react";
+import { Copy, Trash2, Loader2, Plus, RefreshCw, Link2, User, Lock, Check, Share2, QrCode, Activity, Clock, Download, FileText, Search, ArrowUpDown, X as XIcon, Info, Flame, TrendingUp, EyeOff, Zap, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import {
   createSessionInvite,
@@ -860,7 +835,7 @@ export function SessionInvitesSection({
             {actionBusy === "new" ? (
               <Loader2 className="h-3 w-3 animate-spin" />
             ) : (
-              <Sparkles className="h-3 w-3" />
+              <DiamondIcon className="h-3 w-3" />
             )}
             New Link
           </motion.button>
@@ -1044,7 +1019,7 @@ export function SessionInvitesSection({
           !isError &&
           (list.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-emerald-core/30 bg-gradient-to-br from-emerald-core/5 to-gold/5 p-5 text-center">
-              <Sparkles className="mx-auto mb-2 h-5 w-5 text-emerald-glow" />
+              <DiamondIcon className="mx-auto mb-2 h-5 w-5 text-emerald-glow" />
               <p className="text-[12px] font-semibold text-pearl">No invites yet</p>
               <p className="mt-1 text-[10px] text-mist">
                 Tap <span className="text-emerald-glow">New Link</span> — we'll auto-write the

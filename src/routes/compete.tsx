@@ -10,7 +10,7 @@ import { useState, useRef, useEffect } from "react";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Trophy, Users, ArrowRight, Sparkles, Plus, Swords, RefreshCw, Lock } from "lucide-react";
+import { Trophy, Users, ArrowRight, Plus, Swords, RefreshCw, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { getMyCompeteSnapshot } from "@/lib/flex-leagues.functions";
@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
 import { FivePillarsFooter } from "@/components/competitive/PremiumSurfaceKit";
 import { LeagueSeasonExplainer } from "@/components/compete/LeagueSeasonExplainer";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
@@ -454,7 +455,7 @@ function CompetePage() {
 
         <Section
           title="ILWIR Premier · Live now"
-          icon={<Sparkles className="size-4 text-emerald-glow" />}
+          icon={<DiamondIcon className="size-4 text-emerald-glow" />}
           empty="No season is live this moment — the ladder is fed by your rated matches."
           emptyCta={
             <Link

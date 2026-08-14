@@ -2,24 +2,14 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
-import {
-  ArrowLeft,
-  Crown,
-  Megaphone,
-  Pin,
-  Radio,
-  Send,
-  Shield,
-  Sparkles,
-  Trophy,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, Crown, Megaphone, Pin, Radio, Send, Shield, Trophy, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { getClubDetail } from "@/lib/clubs.functions";
 import { transitions, tapStrong } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { BackButton } from "@/components/navigation/BackButton";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/clubs_/$clubId/room")({
   beforeLoad: async () => requireAuthClient(),
@@ -85,7 +75,7 @@ function ClubRoomPage() {
           params={{ clubId }}
           className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-pearl backdrop-blur-xl"
         >
-          <Sparkles className="h-3 w-3 text-[var(--gold)]" /> Club page
+          <DiamondIcon className="h-3 w-3 text-[var(--gold)]" /> Club page
         </Link>
 
         {/* Live presence pill */}

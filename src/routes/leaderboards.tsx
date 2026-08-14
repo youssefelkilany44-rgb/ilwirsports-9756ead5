@@ -2,19 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import {
-  Crown,
-  Medal,
-  Trophy,
-  Users,
-  Flame,
-  Star,
-  ArrowUp,
-  ArrowDown,
-  Minus,
-  Target,
-  Sparkles,
-} from "lucide-react";
+import { Crown, Medal, Trophy, Users, Flame, Star, ArrowUp, ArrowDown, Minus, Target } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useAuth } from "@/lib/auth";
 import {
@@ -38,6 +26,7 @@ import { useMyTotalXp } from "@/hooks/use-my-total-xp";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { pickIlwirQuote } from "@/lib/ilwir-quotes";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const BOARD_GUIDE: Record<string, { title: string; body: string }> = {
   xp: {
@@ -91,7 +80,7 @@ function BoardGuide({ board }: { board: BoardType }) {
       aria-label={g.title}
     >
       <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-glow">
-        <Sparkles className="h-3 w-3" /> {g.title}
+        <DiamondIcon className="h-3 w-3" /> {g.title}
       </p>
       <p className="mt-1 text-[12px] leading-snug text-pearl">{g.body}</p>
       <p className="mt-1.5 text-[10.5px] leading-snug text-mist">
@@ -195,7 +184,7 @@ const BOARDS: { id: BoardType; label: string; icon: any; hint: string }[] = [
   {
     id: "top_assists",
     label: "Top Assists",
-    icon: Sparkles,
+    icon: DiamondIcon,
     hint: "Most assists across sessions — filter by sport",
   },
   {

@@ -2,20 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
-import {
-  ArrowLeft,
-  Gift,
-  Lock,
-  Check,
-  Copy,
-  Sparkles,
-  Trophy,
-  History,
-  Clock,
-  AlertTriangle,
-  ArrowUpDown,
-  RefreshCw,
-} from "lucide-react";
+import { ArrowLeft, Gift, Lock, Check, Copy, Trophy, History, Clock, AlertTriangle, ArrowUpDown, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -33,6 +20,7 @@ import { ScratchReveal } from "@/components/rewards/ScratchReveal";
 import { LockTile } from "@/components/rewards/LockTile";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { BackButton } from "@/components/navigation/BackButton";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 function useNowTick(intervalMs = 30_000): [number, () => void] {
   const [now, setNow] = useState(() => Date.now());
@@ -343,7 +331,7 @@ function RewardsPage() {
         to="/store"
         className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-emerald px-4 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-onyx shadow-emerald-soft"
       >
-        <Sparkles className="h-4 w-4" /> Visit Store
+        <DiamondIcon className="h-4 w-4" /> Visit Store
       </Link>
       <Link
         to="/play"

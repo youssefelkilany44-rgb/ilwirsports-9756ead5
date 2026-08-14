@@ -3,17 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  ArrowLeft,
-  Trophy,
-  Sparkles,
-  Lock,
-  Coins,
-  Award,
-  Pin,
-  Share2,
-  HelpCircle,
-} from "lucide-react";
+import { ArrowLeft, Trophy, Lock, Coins, Award, Pin, Share2, HelpCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
@@ -29,6 +19,7 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { APP_ORIGIN } from "@/lib/routes";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { logQueryError } from "@/lib/query-logger";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/rewards/achievements")({
   beforeLoad: () => requireAuthClient(),
@@ -332,7 +323,7 @@ function AchievementTile({ a }: { a: any }) {
             a.unlocked ? "bg-gold/20 text-gold" : "bg-card text-mist"
           }`}
         >
-          {a.unlocked ? <Sparkles className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
+          {a.unlocked ? <DiamondIcon className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
         </div>
         <div className="min-w-0">
           <p className="truncate font-display text-[12px] font-bold text-pearl">{a.title}</p>

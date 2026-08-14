@@ -9,21 +9,9 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  ChevronDown,
-  ChevronUp,
-  ShieldCheck,
-  ShieldAlert,
-  ScanLine,
-  Sparkles,
-  AlertTriangle,
-  CheckCircle2,
-  XCircle,
-  RefreshCw,
-  Copy,
-  Loader2,
-} from "lucide-react";
+import { ChevronDown, ChevronUp, ShieldCheck, ShieldAlert, ScanLine, AlertTriangle, CheckCircle2, XCircle, RefreshCw, Copy, Loader2 } from "lucide-react";
 import { getPaymentAttemptAudit } from "@/lib/payments-flow.functions";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Entry = {
   id: string;
@@ -72,7 +60,7 @@ function toneClasses(tone: Entry["severity"]) {
 
 function iconFor(kind: string) {
   if (kind.startsWith("qr_")) return ScanLine;
-  if (kind === "ocr_done") return Sparkles;
+  if (kind === "ocr_done") return DiamondIcon;
   if (kind === "ocr_started") return Loader2;
   if (kind === "ocr_failed") return XCircle;
   if (kind === "approved") return CheckCircle2;

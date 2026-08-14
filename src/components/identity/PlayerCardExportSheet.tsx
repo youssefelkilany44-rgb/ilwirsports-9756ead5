@@ -12,17 +12,7 @@ import { useServerFn } from "@tanstack/react-start";
 // html-to-image is dynamically imported in the click handler so its
 // browser-only globals never run during SSR.
 import QRCode from "qrcode";
-import {
-  Download,
-  Loader2,
-  Sparkles,
-  Share2,
-  Instagram,
-  MessageCircle,
-  X,
-  Copy,
-  Check,
-} from "lucide-react";
+import { Download, Loader2, Share2, Instagram, MessageCircle, X, Copy, Check } from "lucide-react";
 import { toast } from "sonner";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Dialog, DialogPortal, DialogTitle, DialogClose } from "@/components/ui/dialog";
@@ -42,6 +32,7 @@ import {
 } from "@/lib/membership-perks";
 import { recordPlayerCardShare, getCardReferralCount } from "@/lib/player-share.functions";
 import { PlayerCardArtwork, type PlayerCardData } from "@/components/identity/PlayerCardArtwork";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Props = {
   open: boolean;
@@ -308,7 +299,7 @@ export function PlayerCardExportSheet({ open, onOpenChange, userId, handle, disp
             {isSelf && (
               <div className="flex items-center justify-between rounded-2xl border border-gold/20 bg-gold/[0.06] px-4 py-2.5">
                 <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-foreground/70">
-                  <Sparkles className="h-3.5 w-3.5 text-gold" />
+                  <DiamondIcon className="h-3.5 w-3.5 text-gold" />
                   Referrals
                 </div>
                 <div className="text-right">
@@ -376,7 +367,7 @@ export function PlayerCardExportSheet({ open, onOpenChange, userId, handle, disp
             {cardData ? (
               <div className="space-y-2">
                 <div className="flex items-center gap-2 font-display text-[11px] font-bold uppercase tracking-[0.2em] text-gold/80">
-                  <Sparkles className="h-3.5 w-3.5" /> Ready captions
+                  <DiamondIcon className="h-3.5 w-3.5" /> Ready captions
                 </div>
                 <div className="space-y-1.5">
                   {captions.map((c, i) => {

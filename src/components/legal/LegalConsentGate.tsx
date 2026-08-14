@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "@tanstack/react-router";
-import { FileText, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { FileText, ShieldCheck, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import {
@@ -21,6 +21,7 @@ import {
 } from "@/lib/legal-versions";
 import { track } from "@/lib/analytics";
 import { useI18n } from "@/lib/i18n";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Pending = { terms: boolean; privacy: boolean; guidelines: boolean };
 
@@ -177,7 +178,7 @@ export function LegalConsentGate() {
             />
             <div className="px-6 py-6">
               <div className="flex items-center gap-2 text-emerald-glow">
-                <Sparkles className="h-4 w-4" />
+                <DiamondIcon className="h-4 w-4" />
                 <p className="text-[10px] font-bold uppercase tracking-[0.3em]">
                   Updated agreements
                 </p>

@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { MapPin, Calendar, Users, Sparkles } from "lucide-react";
+import { MapPin, Calendar, Users } from "lucide-react";
 import {
   getVenueProfileBySlugFn,
   type VenueProfileResult,
@@ -11,6 +11,7 @@ import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { classifyVenueBadge } from "@/lib/venues-utils";
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 import { BackButton } from "@/components/navigation/BackButton";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/venues/$slug")({
   loader: ({ params }) => getVenueProfileBySlugFn({ data: { slug: params.slug } }),
@@ -214,7 +215,7 @@ function VenueProfilePage() {
         />
         {past_count > 0 && (
           <p className="text-[12px] text-mist" data-testid="venue-profile-trust-line">
-            <Sparkles className="mr-1 inline h-3 w-3 text-amber-300/80" />
+            <DiamondIcon className="mr-1 inline h-3 w-3 text-amber-300/80" />
             {past_count} session{past_count === 1 ? "" : "s"} hosted here
           </p>
         )}

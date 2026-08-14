@@ -5,15 +5,28 @@
  * reduced-motion users get a still gem. Drop-in: same className API as a lucide icon.
  */
 
-type Props = {
-  className?: string;
+import { forwardRef } from "react";
+import type { LucideProps } from "lucide-react";
+
+/**
+ * Accepts the same prop shape as a lucide icon and is a `forwardRef` exotic like
+ * lucide icons are, so it is a true drop-in for `Sparkles` in every position —
+ * JSX, `icon={Sparkles}` props typed `LucideIcon`, and `const X = Sparkles`.
+ * size/strokeWidth/onClick/etc. typecheck and are simply ignored (sizing is via
+ * className h-/w- utilities). Adds `still` to disable motion.
+ */
+type Props = Omit<LucideProps, "ref"> & {
   /** Disable motion regardless of media query (e.g. dense lists). */
   still?: boolean;
 };
 
-export function DiamondIcon({ className, still = false }: Props) {
+export const DiamondIcon = forwardRef<SVGSVGElement, Props>(function DiamondIcon(
+  { className, still = false },
+  ref,
+) {
   return (
     <svg
+      ref={ref}
       viewBox="0 0 24 24"
       className={`ilwir-diamond${still ? " ilwir-diamond--still" : ""} ${className ?? ""}`}
       fill="none"
@@ -59,6 +72,6 @@ export function DiamondIcon({ className, still = false }: Props) {
       />
     </svg>
   );
-}
+});
 
 export default DiamondIcon;

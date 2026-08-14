@@ -1,8 +1,9 @@
 import * as React from "react";
-import { Crown, Sparkles } from "lucide-react";
+import { Crown } from "lucide-react";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { haptic } from "@/lib/haptics";
 import { playPop } from "@/lib/pop-sound";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * Premium Golden Session hero strip.
@@ -110,7 +111,7 @@ export function GoldenHeroStrip({
                 className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-[2px] text-[9px] font-bold uppercase tracking-[0.2em] text-gold-soft"
                 aria-label={`Golden source: ${goldenSource ?? "auto"}`}
               >
-                <Sparkles className="h-2.5 w-2.5" aria-hidden />
+                <DiamondIcon className="h-2.5 w-2.5" aria-hidden />
                 {goldenSource === "admin" || goldenSource === "staff" ? "Staff pick" : "Auto pick"}
               </span>
             </div>
@@ -122,7 +123,7 @@ export function GoldenHeroStrip({
                 role="status"
                 className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-gold/50 bg-gold/10 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-gold"
               >
-                <Sparkles className="h-3 w-3 shrink-0" aria-hidden />
+                <DiamondIcon className="h-3 w-3 shrink-0" aria-hidden />
                 <span className="truncate">Scan in now — bonus active</span>
               </p>
             )}

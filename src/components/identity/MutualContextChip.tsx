@@ -5,9 +5,10 @@
  *
  * Used in: session participant rows, DM headers, chat search results.
  */
-import { Users2, Sparkles } from "lucide-react";
+import { Users2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MutualContext } from "@/lib/mutual-context.functions";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Props = {
   ctx: MutualContext | undefined | null;
@@ -41,7 +42,7 @@ export function MutualContextChip({ ctx, variant = "compact", className }: Props
           .filter(Boolean)
           .join(" · ")}
       >
-        {is_friend ? <Sparkles className="h-2.5 w-2.5" /> : <Users2 className="h-2.5 w-2.5" />}
+        {is_friend ? <DiamondIcon className="h-2.5 w-2.5" /> : <Users2 className="h-2.5 w-2.5" />}
         {label}
       </span>
     );
@@ -52,7 +53,7 @@ export function MutualContextChip({ ctx, variant = "compact", className }: Props
     <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
       {is_friend && (
         <span className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-gold">
-          <Sparkles className="h-3 w-3" /> Friend
+          <DiamondIcon className="h-3 w-3" /> Friend
         </span>
       )}
       {sessions_together > 0 && (

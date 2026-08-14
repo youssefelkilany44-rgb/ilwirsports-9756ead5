@@ -4,27 +4,7 @@ import { buildSessionShareUrl } from "@/lib/routes";
 import { useEffect, useMemo, useState } from "react";
 import { useUserId } from "@/hooks/use-user-id";
 import { motion } from "framer-motion";
-import {
-  ArrowLeft,
-  Calendar,
-  Clock,
-  MapPin,
-  Users,
-  Crown,
-  Loader2,
-  Sparkles,
-  Radio,
-  Trophy,
-  ChevronRight,
-  Share2,
-  Navigation,
-  LogIn,
-  LogOut,
-  CheckCircle2,
-  CircleDot,
-  Flag,
-  AlertTriangle,
-} from "lucide-react";
+import { ArrowLeft, Calendar, Clock, MapPin, Users, Crown, Loader2, Radio, Trophy, ChevronRight, Share2, Navigation, LogIn, LogOut, CheckCircle2, CircleDot, Flag, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { openVenueDirections } from "@/lib/venue-directions";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { BackButton } from "@/components/navigation/BackButton";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/sessions_/$sessionId/info")({
   beforeLoad: async () => {
@@ -421,7 +402,7 @@ function SessionInfoPage() {
               className="grid h-10 w-10 place-items-center rounded-2xl border border-[var(--gold)]/20 bg-gradient-to-br from-[var(--gold)]/[0.08] to-transparent text-[var(--gold)] backdrop-blur-xl"
               aria-label="Open full session"
             >
-              <Sparkles className="h-4 w-4" />
+              <DiamondIcon className="h-4 w-4" />
             </Link>
           </div>
         </header>
@@ -686,7 +667,7 @@ function SessionInfoPage() {
               className="flex items-center justify-between rounded-2xl border border-[var(--emerald-glow)]/30 bg-gradient-to-br from-[var(--emerald-core)]/15 to-[var(--gold)]/10 px-4 py-3.5 backdrop-blur-xl"
             >
               <span className="inline-flex items-center gap-2 text-sm font-semibold text-pearl">
-                <Sparkles className="h-4 w-4 text-[var(--gold)]" />
+                <DiamondIcon className="h-4 w-4 text-[var(--gold)]" />
                 Open full session page
               </span>
               <ChevronRight className="h-4 w-4 text-mist" />

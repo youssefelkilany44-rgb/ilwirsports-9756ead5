@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { Gift, Sparkles, Trophy, Zap } from "lucide-react";
+import { Gift, Trophy, Zap } from "lucide-react";
 import { usePersonalMotivation } from "@/hooks/use-personal-motivation";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * Watches the user's personal motivation snapshot (tier / Lv / next unlock)
@@ -58,7 +59,7 @@ export function MilestoneCelebrations() {
       level >= seen.nextLevel
     ) {
       events.push({
-        icon: Sparkles,
+        icon: DiamondIcon,
         title: "New Reward Unlocked",
         body: "Open Rewards to claim your latest discount drop.",
       });

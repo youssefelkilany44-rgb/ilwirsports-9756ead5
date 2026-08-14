@@ -2,19 +2,7 @@ import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  Activity,
-  Flame,
-  Sparkles,
-  Target,
-  Quote,
-  Clock,
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
-  ArrowRight,
-  Zap,
-} from "lucide-react";
+import { Activity, Flame, Target, Quote, Clock, CheckCircle2, AlertTriangle, XCircle, ArrowRight, Zap } from "lucide-react";
 import {
   getRewardsIntelligence,
   type MomentumStatus,
@@ -23,6 +11,7 @@ import {
 import { haptic } from "@/lib/haptics";
 import { track, trackOnce } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100];
 
@@ -72,13 +61,13 @@ const MOMENTUM_STYLE: Record<
     glow: "from-destructive/20 to-gold/5",
     chip: "border-destructive/40 bg-destructive/10 text-destructive",
     ring: "ring-destructive/30",
-    icon: <Sparkles className="h-4 w-4" />,
+    icon: <DiamondIcon className="h-4 w-4" />,
   },
   warming_up: {
     glow: "from-emerald-core/15 to-card/5",
     chip: "border-border bg-card/60 text-mist",
     ring: "ring-border",
-    icon: <Sparkles className="h-4 w-4" />,
+    icon: <DiamondIcon className="h-4 w-4" />,
   },
 };
 

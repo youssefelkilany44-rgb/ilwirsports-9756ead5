@@ -1,8 +1,9 @@
 import * as React from "react";
-import { Crown, Sparkles, ArrowRight } from "lucide-react";
+import { Crown, ArrowRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { cn } from "@/lib/utils";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * Golden Week teaser — surfaces the *real* golden sessions from the
@@ -69,7 +70,7 @@ export function GoldenWeekTeaser({
             </div>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-[2px] text-[9px] font-bold uppercase tracking-[0.2em] text-gold-soft">
-            <Sparkles className="h-2.5 w-2.5" aria-hidden />
+            <DiamondIcon className="h-2.5 w-2.5" aria-hidden />
             {golden.length > 0 ? `${golden.length} live` : "None live"}
           </span>
         </header>
@@ -89,7 +90,7 @@ export function GoldenWeekTeaser({
                   className="flex min-w-[180px] max-w-[220px] flex-col gap-1 rounded-2xl border border-gold/40 bg-card/70 px-3 py-2 text-left transition hover:border-gold/70 hover:bg-card"
                 >
                   <span className="flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-[0.2em] text-gold">
-                    <Sparkles className="h-2.5 w-2.5" aria-hidden />
+                    <DiamondIcon className="h-2.5 w-2.5" aria-hidden />
                     Golden
                   </span>
                   <span className="line-clamp-2 text-[12.5px] font-semibold leading-snug text-pearl">

@@ -5,11 +5,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { Lock, Sparkles, AlertTriangle } from "lucide-react";
+import { Lock, AlertTriangle } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { LockTile } from "@/components/rewards/LockTile";
 import { getRewardLadder } from "@/lib/store-rewards.functions";
 import type { StorefrontSource } from "./types";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export function RewardLadder({ source }: { source: StorefrontSource }) {
   const fn = useServerFn(getRewardLadder);
@@ -78,7 +79,7 @@ export function RewardLadder({ source }: { source: StorefrontSource }) {
 
       {tiles.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card/40 p-6 text-center">
-          <Sparkles className="mx-auto h-6 w-6 text-gold/70" />
+          <DiamondIcon className="mx-auto h-6 w-6 text-gold/70" />
           <p className="mt-2 font-display text-sm font-bold text-pearl">Reward drops coming soon</p>
           <p className="mt-1 text-xs text-mist">
             Level-gated pieces will appear here as they launch.

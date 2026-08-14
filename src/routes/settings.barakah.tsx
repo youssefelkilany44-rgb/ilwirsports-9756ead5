@@ -2,21 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  ArrowLeft,
-  Moon,
-  BellRing,
-  VolumeX,
-  AlarmClock,
-  CalendarDays,
-  CloudMoon,
-  Sparkles,
-  Sun,
-  Check,
-  Loader2,
-  AlertTriangle,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, Moon, BellRing, VolumeX, AlarmClock, CalendarDays, CloudMoon, Sun, Check, Loader2, AlertTriangle, type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { Switch } from "@/components/ui/switch";
@@ -26,6 +12,7 @@ import { useI18n } from "@/lib/i18n";
 import { track } from "@/lib/analytics";
 import { toast } from "sonner";
 import { BackButton } from "@/components/navigation/BackButton";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/settings/barakah")({
   beforeLoad: () => requireAuthClient(),
@@ -277,7 +264,7 @@ function BarakahSettingsPage() {
           />
         </SettingsGroup>
 
-        <SettingsGroup title="Ambience" icon={Sparkles}>
+        <SettingsGroup title="Ambience" icon={DiamondIcon}>
           <ToggleRow
             icon={Sun}
             label="Golden glow"

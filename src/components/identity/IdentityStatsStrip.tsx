@@ -12,10 +12,11 @@
  * Streak is optional — passed in by the caller when known (self only;
  * other users' xp_events are RLS-protected).
  */
-import { Flame, Trophy, Sparkles, TrendingUp } from "lucide-react";
+import { Flame, Trophy, TrendingUp } from "lucide-react";
 import type { MembershipTier } from "@/lib/membership-perks";
 import { TIER_LABEL } from "@/lib/membership-perks";
 import { cn } from "@/lib/utils";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Props = {
   identity: {
@@ -54,13 +55,13 @@ export function IdentityStatsStrip({ identity, streak, tier = "free", className 
     {
       label: identity.tier_name,
       value: TIER_LABEL[tier],
-      icon: <Sparkles className="h-3 w-3" />,
+      icon: <DiamondIcon className="h-3 w-3" />,
       tone: "text-gold",
     },
     {
       label: "Total XP",
       value: fmtXp(identity.total_xp),
-      icon: <Sparkles className="h-3 w-3" />,
+      icon: <DiamondIcon className="h-3 w-3" />,
       tone: "text-pearl",
     },
     {

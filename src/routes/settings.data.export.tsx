@@ -2,12 +2,13 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Download, FileJson, Loader2, Sparkles } from "lucide-react";
+import { ArrowLeft, Download, FileJson, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 import { exportMyData } from "@/lib/account.functions";
 import { BackButton } from "@/components/navigation/BackButton";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/settings/data/export")({
   beforeLoad: () => requireAuthClient(),
@@ -81,7 +82,7 @@ function ExportPage() {
               "Reports you've submitted",
             ].map((x) => (
               <li key={x} className="flex items-center gap-2">
-                <Sparkles className="h-3 w-3 text-emerald-glow" />
+                <DiamondIcon className="h-3 w-3 text-emerald-glow" />
                 {x}
               </li>
             ))}

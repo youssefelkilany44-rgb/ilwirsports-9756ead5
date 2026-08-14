@@ -10,7 +10,8 @@ import {
 } from "@/lib/sessions-filter-persistence";
 import { PremiumSessionSkeleton } from "@/components/sessions/PremiumSessionSkeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { CalendarOff, Filter as FilterIcon, Sparkles as SparklesIcon } from "lucide-react";
+import { CalendarOff, Filter as FilterIcon } from "lucide-react";
+import { DiamondIcon as SparklesIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useServerFn } from "@tanstack/react-start";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
@@ -52,6 +53,7 @@ import { navLog } from "@/lib/nav-log";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { installManageSessionHydrationProbe } from "@/lib/debug/manage-session-log";
 import { useI18n } from "@/lib/i18n";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 installManageSessionHydrationProbe("route:_tabs.sessions");
 

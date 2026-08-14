@@ -9,17 +9,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import {
-  Activity,
-  CheckCircle2,
-  Clock,
-  Hash,
-  ShieldOff,
-  Sparkles,
-  TrendingUp,
-  Users2,
-} from "lucide-react";
+import { Activity, CheckCircle2, Clock, Hash, ShieldOff, TrendingUp, Users2 } from "lucide-react";
 import { getInviteTokenAnalytics } from "@/lib/invite-tokens.functions";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/admin/invite-tokens")({
   head: () => ({ meta: [{ title: "Invite Tokens · ILWIR Admin" }] }),
@@ -188,7 +180,7 @@ function InviteTokensAdmin() {
         <div className="mt-8 grid gap-6 lg:grid-cols-[2fr_1fr]">
           <section className="rounded-2xl border border-emerald-core/15 bg-emerald-core/5 p-5">
             <h2 className="flex items-center gap-2 font-display text-sm uppercase tracking-[0.25em] text-mist">
-              <Sparkles className="h-3.5 w-3.5" /> Recent invites
+              <DiamondIcon className="h-3.5 w-3.5" /> Recent invites
             </h2>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-xs">

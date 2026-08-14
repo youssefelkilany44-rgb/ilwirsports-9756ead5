@@ -6,11 +6,12 @@
  */
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Sparkles, MapPin, Calendar, Users, ShieldCheck, Trophy, Loader2 } from "lucide-react";
+import { MapPin, Calendar, Users, ShieldCheck, Trophy, Loader2 } from "lucide-react";
 import { APP_BRAND } from "@/lib/routes";
 import { InstalledAppBanner } from "@/components/InstalledAppBanner";
 import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 import { PageLocaleSwitcher } from "@/components/seo/PageLocaleSwitcher";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export type PublicSessionPreviewData = {
   title: string;
@@ -100,7 +101,7 @@ export function PublicSessionPreview({
               {loading ? (
                 <Loader2 className="h-5 w-5 animate-spin text-primary-foreground" />
               ) : (
-                <Sparkles className="h-5 w-5 text-primary-foreground" />
+                <DiamondIcon className="h-5 w-5 text-primary-foreground" />
               )}
             </div>
             <div className="min-w-0">
@@ -130,7 +131,7 @@ export function PublicSessionPreview({
             <Row icon={<Trophy className="h-3.5 w-3.5" />} label="Skill" value={data.minSkill} />
           )}
           {feeLabel && (
-            <Row icon={<Sparkles className="h-3.5 w-3.5" />} label="Fee" value={feeLabel} />
+            <Row icon={<DiamondIcon className="h-3.5 w-3.5" />} label="Fee" value={feeLabel} />
           )}
 
           <div className="mt-4 flex items-center gap-2 rounded-2xl border border-emerald-core/20 bg-emerald-core/5 px-3 py-2 text-[11px] text-emerald-glow">

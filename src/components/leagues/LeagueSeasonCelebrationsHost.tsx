@@ -12,11 +12,12 @@
  * same scene; `CompletionScene` gates its animation internally.
  */
 import { useEffect, useState } from "react";
-import { Trophy, Medal, Sparkles } from "lucide-react";
+import { Trophy, Medal } from "lucide-react";
 import { CompletionScene, type CompletionTone } from "@/components/ui/ilwir/CompletionScene";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Kind = "season_complete" | "champion" | "promotion";
 type Row = {
@@ -170,7 +171,7 @@ export function LeagueSeasonCelebrationsHost() {
       eyebrow="Season complete"
       title="That's a wrap"
       subtitle="Season finished. Honours and stats are in your profile."
-      icon={Sparkles}
+      icon={DiamondIcon}
       autoCloseMs={3800}
       onDone={dismiss}
     />

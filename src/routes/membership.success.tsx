@@ -13,18 +13,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import {
-  CheckCircle2,
-  XCircle,
-  Crown,
-  Sparkles,
-  Zap,
-  IdCard,
-  Tag,
-  Share2,
-  ShoppingBag,
-  Receipt,
-} from "lucide-react";
+import { CheckCircle2, XCircle, Crown, Zap, IdCard, Tag, Share2, ShoppingBag, Receipt } from "lucide-react";
 import { toast } from "sonner";
 import { APP_ORIGIN } from "@/lib/routes";
 import { confirmMembershipCheckoutReturn } from "@/lib/membership-billing.functions";
@@ -38,6 +27,7 @@ import { CompletionScene, PremiumButton, type CompletionTone } from "@/component
 import { PlayerCardExportSheet } from "@/components/identity/PlayerCardExportSheet";
 import { usePlaybookStore } from "@/lib/playbook-store";
 import { ActivationProgress } from "@/components/membership/ActivationProgress";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type SuccessSearch = {
   intent?: string;
@@ -68,7 +58,7 @@ const TIER_PRESENTATION: Record<
   PaidTier,
   {
     tone: CompletionTone;
-    Icon: typeof Sparkles;
+    Icon: typeof DiamondIcon;
     cardName: "Gold" | "Holo" | "Crown";
     label: string;
     eyebrow: string;
@@ -80,7 +70,7 @@ const TIER_PRESENTATION: Record<
 > = {
   plus: {
     tone: "gold",
-    Icon: Sparkles,
+    Icon: DiamondIcon,
     cardName: "Gold",
     label: "ILWIR+",
     eyebrow: "Alhamdulillah · Welcome to ILWIR+",
@@ -412,7 +402,7 @@ function CelebrationState({
                   className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-left backdrop-blur-md"
                 >
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold">
-                    <Sparkles className="h-4 w-4" />
+                    <DiamondIcon className="h-4 w-4" />
                   </span>
                   <span className="text-[13px] font-semibold text-pearl">{line}</span>
                   <CheckCircle2 className="ml-auto h-4 w-4 text-emerald-300" />
@@ -486,7 +476,7 @@ function CelebrationState({
               to="/membership/playbook"
               className="mt-1 inline-flex items-center justify-center gap-2 rounded-full border border-gold/40 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-gold hover:bg-gold/10"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <DiamondIcon className="h-3.5 w-3.5" />
               Open your Playbook
             </Link>
             {hasEarlyAccess ? (

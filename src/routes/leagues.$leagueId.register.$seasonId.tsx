@@ -12,7 +12,7 @@ import { goBackOr } from "@/lib/safe-back";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, Trophy, Crown, Shield, Check, Sparkles } from "lucide-react";
+import { ArrowLeft, Loader2, Trophy, Crown, Shield, Check } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { registerForLeagueSeason } from "@/lib/leagues.functions";
@@ -20,6 +20,7 @@ import { useUserId } from "@/hooks/use-user-id";
 import { useMembership } from "@/hooks/use-membership";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { CompetitiveHero } from "@/components/competitive/PremiumSurfaceKit";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/leagues/$leagueId/register/$seasonId")({
   head: () => ({ meta: [{ title: "Register Team — ILWIR" }] }),
@@ -197,7 +198,7 @@ function RegisterSeason() {
               className="block rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/15 to-amber-500/5 p-4"
             >
               <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
-                <Sparkles className="size-3" /> Member perks
+                <DiamondIcon className="size-3" /> Member perks
               </div>
               <p className="text-sm text-pearl mt-1">
                 Pro saves <b>10%</b> · Elite saves <b>25%</b> + priority slot + Featured badge.
@@ -276,7 +277,7 @@ function RegisterSeason() {
                   className="block rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/15 to-amber-500/5 p-3 text-xs"
                 >
                   <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.22em] text-gold">
-                    <Sparkles className="size-3" /> Save on entry
+                    <DiamondIcon className="size-3" /> Save on entry
                   </span>
                   <p className="mt-1 text-pearl/90">
                     Pro saves 10% · Elite saves 25% + priority slot.

@@ -19,20 +19,9 @@ import {
   listSportsForBroadcast,
   type BroadcastAudience,
 } from "@/lib/broadcasts.functions";
-import {
-  Megaphone,
-  Send,
-  Clock,
-  Users,
-  X,
-  CheckCircle2,
-  AlertTriangle,
-  Loader2,
-  CalendarClock,
-  Filter,
-  Sparkles,
-} from "lucide-react";
+import { Megaphone, Send, Clock, Users, X, CheckCircle2, AlertTriangle, Loader2, CalendarClock, Filter } from "lucide-react";
 import { toast } from "sonner";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/admin/announcements")({
   head: () => ({
@@ -352,7 +341,7 @@ function AnnouncementsPage() {
         {/* Preview card */}
         <div className="rounded-2xl border border-amber-300/20 bg-gradient-to-br from-amber-500/[0.04] to-transparent p-5 md:p-6">
           <div className="text-xs uppercase tracking-[0.2em] text-amber-200/60 flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" /> Preview
+            <DiamondIcon className="h-3.5 w-3.5" /> Preview
           </div>
           <div className="mt-4 rounded-xl border border-emerald-500/15 bg-black/40 p-4">
             <div className="text-sm font-semibold text-emerald-50 line-clamp-2">

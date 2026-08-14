@@ -1,4 +1,5 @@
-import { Camera, Crop, Eye, Sparkles } from "lucide-react";
+import { Camera, Crop, Eye } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * Pre-submit smart guidance — three quick, scannable tips that meaningfully
@@ -46,7 +47,7 @@ export function UploadGuidanceCard({ variant = "receipt" }: { variant?: "receipt
   return (
     <div className="mb-3 rounded-2xl border border-emerald-core/30 bg-emerald-core/5 p-3">
       <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-glow">
-        <Sparkles className="h-3 w-3" />
+        <DiamondIcon className="h-3 w-3" />
         {variant === "qr"
           ? "Upload tips for fast QR verification"
           : "Upload tips for fast verification"}

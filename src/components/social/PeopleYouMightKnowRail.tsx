@@ -6,7 +6,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Sparkles, UserPlus2, Check } from "lucide-react";
+import { UserPlus2, Check } from "lucide-react";
 import { toast } from "sonner";
 import { suggestPeopleYouMightKnow, type SuggestedPerson } from "@/lib/social-extras.functions";
 import { requestFriend } from "@/lib/social.functions";
@@ -14,6 +14,7 @@ import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { TierName } from "@/components/identity/TierName";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { useState } from "react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export function PeopleYouMightKnowRail() {
   const qc = useQueryClient();
@@ -46,7 +47,7 @@ export function PeopleYouMightKnowRail() {
     <section aria-label="People you might know" className="mb-3 mt-1">
       <header className="flex items-center justify-between px-4 pb-2">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5 text-[var(--gold)]" />
+          <DiamondIcon className="h-3.5 w-3.5 text-[var(--gold)]" />
           <p className="text-[12px] font-semibold uppercase tracking-[0.18em] text-pearl">
             People you might know
           </p>

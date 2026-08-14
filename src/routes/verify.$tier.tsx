@@ -2,8 +2,9 @@
  * Public "I'm Elite" verification / share page. Read-only.
  */
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { Crown, Sparkles, Zap } from "lucide-react";
+import { Crown, Zap } from "lucide-react";
 import { TIER_LABEL } from "@/lib/membership-perks";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const VALID = new Set(["plus", "pro", "elite"]);
 
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/verify/$tier")({
 function VerifyTier() {
   const { tier } = Route.useParams();
   const t = tier as "plus" | "pro" | "elite";
-  const Icon = t === "elite" ? Crown : t === "pro" ? Zap : Sparkles;
+  const Icon = t === "elite" ? Crown : t === "pro" ? Zap : DiamondIcon;
   const ring =
     t === "elite"
       ? "ring-amber-300/60 shadow-[0_0_120px_-10px_oklch(0.92_0.16_84/0.7)]"

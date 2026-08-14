@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { haptic, milestoneHaptic } from "@/lib/haptics";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const STORAGE_PREFIX = "ilwir.reward.revealed.";
 const SCRATCH_THRESHOLD = 14; // pointer-move ticks needed to lift the foil
@@ -137,7 +138,7 @@ export function ScratchReveal({
               }}
             />
           )}
-          <Sparkles className="h-3.5 w-3.5 text-onyx/80" />
+          <DiamondIcon className="h-3.5 w-3.5 text-onyx/80" />
           <span className="font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-onyx/90">
             {reduced ? "Tap to reveal" : "Swipe to reveal"}
           </span>

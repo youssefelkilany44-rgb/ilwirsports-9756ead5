@@ -10,12 +10,13 @@
  * gates its animation, so no extra branching here.
  */
 import { useEffect, useState } from "react";
-import { Trophy, Sparkles } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { CompletionScene, type CompletionTone } from "@/components/ui/ilwir/CompletionScene";
 import { useFlexCelebrations } from "@/hooks/use-flex-celebrations";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 function toneForTier(tier: DisplayTier): CompletionTone {
   if (tier === "elite") return "violet";
@@ -56,7 +57,7 @@ export function FlexCelebrationsHost() {
         eyebrow="Rating milestone"
         title={`${event.milestone} rating`}
         subtitle={`You crossed ${event.milestone}. Keep stacking results.`}
-        icon={Sparkles}
+        icon={DiamondIcon}
         autoCloseMs={4200}
         onDone={dismiss}
       />

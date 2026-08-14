@@ -2,18 +2,7 @@ import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  Crown,
-  Sparkles,
-  Shield,
-  Flame,
-  HandHeart,
-  TrendingUp,
-  Users,
-  Loader2,
-  CheckCircle2,
-  RotateCcw,
-} from "lucide-react";
+import { Crown, Shield, Flame, HandHeart, TrendingUp, Users, Loader2, CheckCircle2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import {
   getSessionMvpAwards,
@@ -27,6 +16,7 @@ import {
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { haptic } from "@/lib/haptics";
 import { PlayerChip } from "@/components/identity/PlayerChip";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const CATEGORY_META: Record<
   MvpCategory,
@@ -193,7 +183,7 @@ export function HostMvpPicker({
         </div>
         {topReason && (
           <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 text-[11px] text-emerald-glow">
-            <Sparkles className="h-3 w-3" />
+            <DiamondIcon className="h-3 w-3" />
             {topReason}
           </p>
         )}

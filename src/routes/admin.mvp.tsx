@@ -2,8 +2,9 @@ import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Crown, Loader2, RotateCcw, Eye, Sparkles, Search, X, Filter } from "lucide-react";
+import { Crown, Loader2, RotateCcw, Eye, Search, X, Filter } from "lucide-react";
 import { getMvpAuditLog, searchProfilesForAudit, MVP_CATEGORIES } from "@/lib/mvp.functions";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/admin/mvp")({
   head: () => ({ meta: [{ title: "MVP Audit · ILWIR" }] }),
@@ -319,7 +320,7 @@ function MvpAuditPage() {
                 const meta = ACTION_META[e.action] ?? {
                   label: e.action,
                   tone: "border-border bg-card text-mist",
-                  icon: Sparkles,
+                  icon: DiamondIcon,
                 };
                 const Icon = meta.icon;
                 return (

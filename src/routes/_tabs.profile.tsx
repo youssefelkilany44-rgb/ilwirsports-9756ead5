@@ -5,35 +5,7 @@ import { showServerFnErrorToast } from "@/lib/serverfn-error-toast";
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import {
-  Settings,
-  Award,
-  BarChart3,
-  Image as ImageIcon,
-  ChevronRight,
-  LogOut,
-  Flame,
-  Trophy,
-  Users,
-  Sparkles,
-  Crown,
-  Zap,
-  Calendar,
-  Target,
-  Gift,
-  Activity,
-  Brain,
-  Loader2,
-  RefreshCw,
-  Moon,
-  Dumbbell,
-  ArrowUpDown,
-  Bell,
-  Info,
-  ShieldCheck,
-  FileText,
-  Lock,
-} from "lucide-react";
+import { Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut, Flame, Trophy, Users, Crown, Zap, Calendar, Target, Gift, Activity, Brain, Loader2, RefreshCw, Moon, Dumbbell, ArrowUpDown, Bell, Info, ShieldCheck, FileText, Lock } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
@@ -116,6 +88,7 @@ import { ViewBreakdownCTA } from "@/components/profile/ViewBreakdownCTA";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
 import { ReferralInviteCard } from "@/components/growth/ReferralInviteCard";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
   session_joined: {
@@ -126,7 +99,7 @@ const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | 
   session_attended: { label: "Attended bonus", icon: Check, tone: "emerald" },
   session_hosted: { label: "Hosted a session", icon: Zap, tone: "gold" },
   mvp: { label: "Match MVP", icon: Trophy, tone: "gold" },
-  prayer: { label: "Prayer logged", icon: Sparkles, tone: "emerald" },
+  prayer: { label: "Prayer logged", icon: DiamondIcon, tone: "emerald" },
   streak_bonus: { label: "Streak bonus", icon: Flame, tone: "gold" },
   plan_complete: { label: "Plan item done", icon: Brain, tone: "emerald" },
   manual: { label: "Adjustment", icon: Award, tone: "emerald" },
@@ -508,7 +481,7 @@ function ProfilePage() {
                   </Link>
                 )}
                 <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/40 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
-                  <Sparkles className="h-3 w-3" /> {id?.tier.name ?? t("profile.identity.rookie")}
+                  <DiamondIcon className="h-3 w-3" /> {id?.tier.name ?? t("profile.identity.rookie")}
                 </p>
                 {builderQ.data && builderQ.data.referrals > 0 && (
                   <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-gold">
@@ -696,7 +669,7 @@ function ProfilePage() {
             l: t("profile.stats.salah"),
             v: stats?.prayerDays30 ?? 0,
             accent: "emerald" as const,
-            Icon: Sparkles,
+            Icon: DiamondIcon,
           },
         ].map(({ l, v, accent, Icon }) => (
           <CountUpStatTile
@@ -2509,7 +2482,7 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
               sub: "Gentle nudge at your reminder time.",
               value: prayerOn,
               set: setPrayerOn,
-              Icon: Sparkles,
+              Icon: DiamondIcon,
               tone: "emerald" as const,
             },
             {

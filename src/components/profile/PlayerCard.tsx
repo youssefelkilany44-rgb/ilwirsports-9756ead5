@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "framer-motion";
-import { Calendar, MapPin, Zap, Trophy, Shield, Sparkles } from "lucide-react";
+import { Calendar, MapPin, Zap, Trophy, Shield } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getPlayerInsights } from "@/lib/player-insights.functions";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
 import { TIER_THEME } from "@/lib/tier-theme";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const ICONS = {
   calendar: Calendar,
@@ -154,7 +155,7 @@ export function PlayerCard({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <p className="font-display text-[10px] font-bold uppercase tracking-[0.32em] text-gold">
-                  <Sparkles className="mr-1 inline h-3 w-3" />
+                  <DiamondIcon className="mr-1 inline h-3 w-3" />
                   Player Card
                 </p>
                 {liveDot && (

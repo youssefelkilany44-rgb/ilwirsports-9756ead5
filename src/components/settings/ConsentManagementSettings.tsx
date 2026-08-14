@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { CheckCircle2, FileText, ScrollText, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { CheckCircle2, FileText, ScrollText, ShieldCheck, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import {
@@ -23,6 +23,7 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { track } from "@/lib/analytics";
 import { toast } from "sonner";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Row = {
   terms_version_accepted: string | null;
@@ -223,7 +224,7 @@ export function ConsentManagementSettings() {
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-gold">
-                      <Sparkles className="h-3 w-3" />
+                      <DiamondIcon className="h-3 w-3" />
                       {t("consent.updateAvailable")}
                     </span>
                   )}

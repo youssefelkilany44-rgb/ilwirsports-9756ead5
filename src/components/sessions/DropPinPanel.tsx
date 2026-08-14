@@ -1,20 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  AlertCircle,
-  ArrowLeft,
-  CheckCircle2,
-  Crosshair,
-  Layers,
-  Loader2,
-  LocateFixed,
-  MapPin,
-  Navigation,
-  RefreshCw,
-  Satellite,
-  Search,
-  Sparkles,
-} from "lucide-react";
+import { AlertCircle, ArrowLeft, CheckCircle2, Crosshair, Layers, Loader2, LocateFixed, MapPin, Navigation, RefreshCw, Satellite, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
@@ -22,6 +8,7 @@ import { addHostVenueFn, searchVenuesFn } from "@/lib/venues.functions";
 import { useGeoStore, haversine } from "@/lib/geo";
 import { formatDistance } from "@/lib/venues-utils";
 import { track } from "@/lib/analytics";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * Drop-pin experience as an in-place fullscreen overlay.
@@ -798,7 +785,7 @@ export function DropPinPanel({
           >
             <div className="flex items-center justify-between mb-1.5">
               <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-1.5">
-                <Sparkles className="h-3 w-3 text-gold" aria-hidden="true" />
+                <DiamondIcon className="h-3 w-3 text-gold" aria-hidden="true" />
                 Nearby venues
               </p>
               <span className="text-[10px] text-muted-foreground">{nearbyCount} found</span>

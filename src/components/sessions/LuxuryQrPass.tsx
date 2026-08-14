@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { motion } from "framer-motion";
-import { Shield, Sparkles } from "lucide-react";
+import { Shield } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Props = {
   url: string;
@@ -86,7 +87,7 @@ export function LuxuryQrPass({ url, title, subtitle, holder, referenceId, size =
               )}
             </div>
             <div className="grid h-9 w-9 place-items-center rounded-full border border-[var(--border-active-gold)] bg-black/40 text-gold">
-              <Sparkles className="h-4 w-4" />
+              <DiamondIcon className="h-4 w-4" />
             </div>
           </div>
 

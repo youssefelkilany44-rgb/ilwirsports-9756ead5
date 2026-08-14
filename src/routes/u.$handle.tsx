@@ -9,20 +9,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Sparkles,
-  Shield,
-  Users,
-  Trophy,
-  Flame,
-  Clock,
-  ChevronRight,
-  UserPlus,
-  UserCheck,
-  Check,
-  Send,
-  Award,
-} from "lucide-react";
+import { Shield, Users, Trophy, Flame, Clock, ChevronRight, UserPlus, UserCheck, Check, Send, Award } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -54,6 +41,7 @@ import { cn } from "@/lib/utils";
 import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 import { StaffUserChipWrapper } from "@/components/staff/StaffUserChip";
 import { useI18n } from "@/lib/i18n";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/u/$handle")({
   loader: async ({ params }) => {
@@ -265,7 +253,7 @@ function PublicShell({ name, handle }: { name: string; handle: string }) {
         <p className="mt-1 text-sm text-mist">@{handle}</p>
 
         <div className="mt-8 rounded-3xl border border-emerald-core/30 bg-card/60 p-6 backdrop-blur-md">
-          <Sparkles className="mx-auto h-5 w-5 text-gold" />
+          <DiamondIcon className="mx-auto h-5 w-5 text-gold" />
           <p className="mt-3 font-display text-sm font-bold text-pearl">
             {t("profile.public.tagline")}
           </p>
@@ -533,7 +521,7 @@ function ProfileView({
           <StatCard
             label={t("profile.public.stats.referrals")}
             value={referralsQ.data?.count ?? 0}
-            icon={<Sparkles className="h-3.5 w-3.5 text-gold" />}
+            icon={<DiamondIcon className="h-3.5 w-3.5 text-gold" />}
           />
         </div>
         {extras && extras.attendance.hours > 0 && (

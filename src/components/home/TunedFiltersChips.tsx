@@ -1,6 +1,7 @@
-import { Sparkles, Target, MapPin, Clock, Moon, Pencil, Trash2 } from "lucide-react";
+import { Target, MapPin, Clock, Moon, Pencil, Trash2 } from "lucide-react";
 import type { MyPrefs, SportLite } from "@/lib/sport-prefs.functions";
 import type { PrefsField } from "@/components/home/DiscoveryPrefsSheet";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const BAND_LABEL: Record<string, string> = {
   morning: "Morning",
@@ -39,7 +40,7 @@ export function TunedFiltersChips({
   const chips: Chip[] = [];
   if (sportNames.length) {
     chips.push({
-      icon: Sparkles,
+      icon: DiamondIcon,
       label:
         sportNames.slice(0, 3).join(" · ") +
         (sportNames.length > 3 ? ` +${sportNames.length - 3}` : ""),

@@ -2,19 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  Plus,
-  Loader2,
-  Check,
-  X,
-  Trash2,
-  Trophy,
-  ListOrdered,
-  Crown,
-  Users,
-  Shield,
-  Sparkles,
-} from "lucide-react";
+import { Plus, Loader2, Check, X, Trash2, Trophy, ListOrdered, Crown, Users, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { getClubDetail } from "@/lib/clubs.functions";
@@ -34,6 +22,7 @@ import { useMembership } from "@/hooks/use-membership";
 import { track } from "@/lib/analytics";
 import { clubConsoleReturnTo, upgradeCtaAnalyticsPayload } from "@/lib/club-console-helpers";
 import { BackButton } from "@/components/navigation/BackButton";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/clubs_/$clubId/manage")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
@@ -261,7 +250,7 @@ function ManageClubPage() {
               data-testid="club-console-upgrade-cta"
             >
               <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-yellow-400 to-amber-600 text-onyx shadow-lg">
-                <Sparkles className="h-5 w-5" />
+                <DiamondIcon className="h-5 w-5" />
               </div>
               <div className="flex-1">
                 <p className="text-[13px] font-bold text-pearl">

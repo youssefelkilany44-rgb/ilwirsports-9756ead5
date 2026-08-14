@@ -8,7 +8,8 @@
  */
 import { useEffect, useRef } from "react";
 import QRCode from "qrcode";
-import { Lock, Sparkles } from "lucide-react";
+import { Lock } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Props = {
   url: string;
@@ -82,7 +83,7 @@ export function InviteQrTile({ url, state, size = 132, label }: Props) {
         )}
         {!inactive && (
           <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full border border-emerald-core/50 bg-background text-emerald-glow">
-            <Sparkles className="h-2.5 w-2.5" />
+            <DiamondIcon className="h-2.5 w-2.5" />
           </span>
         )}
       </div>

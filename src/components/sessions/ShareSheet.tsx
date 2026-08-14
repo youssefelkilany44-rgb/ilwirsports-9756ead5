@@ -1,23 +1,6 @@
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Calendar,
-  Copy,
-  Share2,
-  Loader2,
-  Sparkles,
-  Eye,
-  Check,
-  MapPin,
-  Clock,
-  Users,
-  Zap,
-  ShieldCheck,
-  Download,
-  Link2,
-  MessageCircle,
-  Instagram,
-  ImageIcon,
-} from "lucide-react";
+import { Calendar, Copy, Share2, Loader2, Eye, Check, MapPin, Clock, Users, Zap, ShieldCheck, Download, Link2, MessageCircle, Instagram, ImageIcon } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -750,7 +733,7 @@ function SharePreviewDialog({
               palette={palette}
             />
             <StatTile
-              icon={<Sparkles className="h-3.5 w-3.5" />}
+              icon={<DiamondIcon className="h-3.5 w-3.5" />}
               label="Pillars"
               value="ILWIR Built"
               sub="Iman · Workrate · Ikhlas"
@@ -948,7 +931,7 @@ function SharePreviewDialog({
                 Sessions built for the Muslim athlete.
               </p>
             </div>
-            <Sparkles className="h-4 w-4 shrink-0 text-gold" />
+            <DiamondIcon className="h-4 w-4 shrink-0 text-gold" />
           </div>
         </footer>
       </DialogContent>

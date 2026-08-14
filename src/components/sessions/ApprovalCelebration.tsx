@@ -7,7 +7,8 @@
  */
 import { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Props = {
   open: boolean;
@@ -109,7 +110,7 @@ export function ApprovalCelebration({ open, onClose, xpPreview }: Props) {
                   transition={{ delay: 0.55 + i * 0.08 }}
                 >
                   <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <Sparkles className="h-3 w-3 text-emerald-300" />
+                    <DiamondIcon className="h-3 w-3 text-emerald-300" />
                     {x.label}
                   </span>
                   <span className="font-mono font-semibold text-emerald-300">+{x.amount} XP</span>

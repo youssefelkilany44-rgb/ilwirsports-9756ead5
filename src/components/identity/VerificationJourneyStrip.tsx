@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { X, QrCode, ChevronRight, Sparkles, Check } from "lucide-react";
+import { X, QrCode, ChevronRight, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { authBoot } from "@/lib/auth-boot";
 import { cn } from "@/lib/utils";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * VerificationJourneyStrip — 7-tab pre-verification journey.
@@ -199,7 +200,7 @@ export function VerificationJourneyStrip() {
         ) : step.step === 7 ? (
           <QrCode className="h-4 w-4" />
         ) : (
-          <Sparkles className="h-4 w-4" />
+          <DiamondIcon className="h-4 w-4" />
         )}
       </div>
       <div className="min-w-0 flex-1">

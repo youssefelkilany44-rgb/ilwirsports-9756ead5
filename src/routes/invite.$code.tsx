@@ -14,7 +14,7 @@ import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-ro
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, ShieldCheck, ShieldAlert, Sparkles } from "lucide-react";
+import { Loader2, ShieldCheck, ShieldAlert } from "lucide-react";
 import { APP_BRAND, APP_ORIGIN, shareUrl } from "@/lib/routes";
 import { parseInviteToken } from "@/lib/invite-tokens";
 import { previewShortInvite, redeemShortInvite } from "@/lib/invite-tokens.functions";
@@ -25,6 +25,7 @@ import { track } from "@/lib/analytics";
 import { InstalledAppBanner } from "@/components/InstalledAppBanner";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { TabErrorFallback } from "@/components/TabErrorFallback";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/invite/$code")({
   head: ({ params }) => {
@@ -234,7 +235,7 @@ function InviteReader() {
           <div className="mt-6 overflow-hidden rounded-3xl border border-emerald-core/20 bg-card/60 p-5 shadow-2xl backdrop-blur-xl">
             <div className="flex items-start gap-3">
               <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-emerald shadow-emerald-soft">
-                <Sparkles className="h-5 w-5 text-primary-foreground" />
+                <DiamondIcon className="h-5 w-5 text-primary-foreground" />
               </div>
               <div className="min-w-0">
                 <p className="text-[10px] uppercase tracking-[0.25em] text-mist">Session</p>
@@ -309,7 +310,7 @@ function InviteReader() {
     state.phase === "invalid" || state.phase === "error"
       ? ShieldAlert
       : state.phase === "ready"
-        ? Sparkles
+        ? DiamondIcon
         : Loader2;
 
   const spinning =

@@ -5,12 +5,13 @@
  * - Scorekeeper manager (Pro)
  * - Free-tier "Try Pro Arena free for this session" trial button
  */
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowRight, Lock, Sparkles, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Lock, ShieldCheck, X } from "lucide-react";
 import {
   getArenaState,
   setArenaConfig,
@@ -272,7 +273,7 @@ export function ArenaLauncher({ sessionId }: { sessionId: string }) {
           disabled={trial.isPending}
           className="flex w-full items-center justify-center gap-2 rounded-2xl border border-gold/60 bg-gradient-onyx p-4 text-sm font-bold uppercase tracking-[0.22em] text-gold shadow-emerald-soft focus-visible:ring-2 focus-visible:ring-gold"
         >
-          <Sparkles className="h-4 w-4" />
+          <DiamondIcon className="h-4 w-4" />
           Try Pro Arena free for this session
         </button>
       )}

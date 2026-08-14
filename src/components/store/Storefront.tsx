@@ -8,19 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import {
-  Search,
-  ShoppingBag,
-  Heart,
-  Sparkles,
-  ArrowRight,
-  BookHeart,
-  Crown,
-  Zap,
-  HandHeart,
-  Users,
-  Clock,
-} from "lucide-react";
+import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHeart, Users, Clock } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { WishlistButton } from "@/components/store/WishlistButton";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
@@ -38,6 +26,7 @@ import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { useI18n } from "@/lib/i18n";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export interface StorefrontProps {
   source: StorefrontSource;
@@ -532,7 +521,7 @@ function HeroBanner({
 
         <div className="absolute left-5 top-5 flex items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-gradient-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx glow-gold-sm">
-            <Sparkles className="h-3 w-3" /> Featured Drop
+            <DiamondIcon className="h-3 w-3" /> Featured Drop
           </span>
           <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
             {fallback?.preorder ? "Pre-order" : "ILWIR SPORTS"}

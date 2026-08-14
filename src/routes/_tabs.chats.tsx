@@ -3,19 +3,7 @@ import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { memo, useEffect, useMemo, useState } from "react";
-import {
-  Search,
-  UserPlus2,
-  Mail,
-  MessageCircle,
-  Lock,
-  Ban,
-  CalendarClock,
-  Radio,
-  Users,
-  Sparkles,
-  MapPin,
-} from "lucide-react";
+import { Search, UserPlus2, Mail, MessageCircle, Lock, Ban, CalendarClock, Radio, Users, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { currentUserId } from "@/lib/current-user";
@@ -37,6 +25,7 @@ import { listIncomingFriendRequests } from "@/lib/social-extras.functions";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { SupportPinnedRows } from "@/components/support/SupportPinnedRow";
 import { ErrorState } from "@/components/ui/empty-state";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/_tabs/chats")({
   component: () => (
@@ -569,7 +558,7 @@ function UniversalSearchResults({
     >
       <header className="flex items-center justify-between px-1 pb-2">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5 text-[var(--emerald-glow)]" />
+          <DiamondIcon className="h-3.5 w-3.5 text-[var(--emerald-glow)]" />
           <p className="text-[12px] font-semibold uppercase tracking-wide text-mist">
             ILWIR results for <span className="text-pearl">"{q}"</span>
           </p>

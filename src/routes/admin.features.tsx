@@ -2,26 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-  Home as HomeIcon,
-  Calendar,
-  MessageCircle,
-  Shield,
-  ShoppingBag,
-  Trophy,
-  Sparkles,
-  Wrench,
-  Loader2,
-  Save,
-  PowerOff,
-  Power,
-  History,
-  CheckCircle2,
-  XCircle,
-  Pencil,
-  Plus,
-  PhoneCall,
-} from "lucide-react";
+import { Home as HomeIcon, Calendar, MessageCircle, Shield, ShoppingBag, Trophy, Wrench, Loader2, Save, PowerOff, Power, History, CheckCircle2, XCircle, Pencil, Plus, PhoneCall } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { getClientUserId } from "@/lib/require-auth-client";
@@ -30,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type HistoryRow = {
   id: string;
@@ -333,7 +315,7 @@ function AdminFeaturesPage() {
                   <div className="mt-1.5 grid grid-cols-2 gap-2">
                     {(["coming_soon", "maintenance"] as const).map((s) => {
                       const active = f.status === s;
-                      const SI = s === "coming_soon" ? Sparkles : Wrench;
+                      const SI = s === "coming_soon" ? DiamondIcon : Wrench;
                       return (
                         <button
                           key={s}

@@ -37,24 +37,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import {
-  ArrowLeft,
-  MapPin,
-  Calendar,
-  Users,
-  QrCode,
-  ScanLine,
-  Loader2,
-  Trash2,
-  MessageCircle,
-  Clock,
-  ShieldCheck,
-  ShieldQuestion,
-  LayoutDashboard,
-  ArrowRight,
-  Lock,
-  BadgeCheck,
-} from "lucide-react";
+import { ArrowLeft, MapPin, Calendar, Users, QrCode, ScanLine, Loader2, Trash2, MessageCircle, Clock, ShieldCheck, ShieldQuestion, LayoutDashboard, ArrowRight, Lock, BadgeCheck } from "lucide-react";
 import { ChampionCelebration } from "@/components/celebrate/ChampionCelebration";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -128,7 +111,7 @@ import { getMyPayment } from "@/lib/payments-flow.functions";
 import { JoinConfirmationScene } from "@/components/sessions/JoinConfirmationScene";
 import { useSessionMotivations } from "@/hooks/use-session-motivations";
 import { track } from "@/lib/analytics";
-import { Sparkles as SparklesIcon } from "lucide-react";
+import { DiamondIcon as SparklesIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -174,6 +157,7 @@ function SessionDetailUnavailable({ message, onRetry }: { message: string; onRet
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 import { BackButton } from "@/components/navigation/BackButton";
 import { SessionWrapupCard } from "@/components/sessions/SessionWrapupCard";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (s: Record<string, unknown>) =>

@@ -5,23 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  ArrowLeft,
-  CalendarDays,
-  ChevronRight,
-  Clock,
-  Crown,
-  Flame,
-  Loader2,
-  MapPin,
-  MapPinOff,
-  Radar,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  Users2,
-  X as XIcon,
-} from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronRight, Clock, Crown, Flame, Loader2, MapPin, MapPinOff, Radar, Search, ShieldCheck, Users2, X as XIcon } from "lucide-react";
 import { deterministicReason, getSessionFacts } from "@/lib/recommendation-text";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
@@ -37,6 +21,7 @@ import { haptic } from "@/lib/haptics";
 import { attachResizeListeners, createInvalidator, installModalLock } from "@/lib/leaflet-resize";
 import { useSessionParticipation } from "@/hooks/use-session-participation";
 import { useBackNavigation } from "@/components/navigation/BackButton";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const RADIUS_OPTIONS = [5, 15, 25, 50, 100] as const;
 type RadiusKm = (typeof RADIUS_OPTIONS)[number];
@@ -1231,7 +1216,7 @@ function SelectedSessionSheet({
 
               {aiLine && (
                 <p className="flex items-start gap-1.5 rounded-2xl bg-gradient-to-r from-emerald-core/10 to-gold/5 p-2.5 text-[12px] text-pearl/90 hairline-soft">
-                  <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" />
+                  <DiamondIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" />
                   <span>{aiLine}</span>
                 </p>
               )}

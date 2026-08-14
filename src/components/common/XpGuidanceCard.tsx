@@ -12,12 +12,13 @@
  * ornateness with tier level (Lv3 simple → Lv30 most ornate).
  */
 import { useState } from "react";
-import { Info, Sparkles, X, Trophy, Moon } from "lucide-react";
+import { Info, X, Trophy, Moon } from "lucide-react";
 import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
 import { levelFromXp } from "@/lib/xp-utils";
 import { cn } from "@/lib/utils";
 import { LockTile } from "@/components/rewards/LockTile";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const STORAGE_PREFIX = "ilwir.xp-guide.dismissed.";
 
@@ -97,7 +98,7 @@ export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
     >
       <div className="flex items-start gap-3">
         <div className="grid h-9 w-9 place-items-center rounded-xl bg-gold/15 text-gold">
-          <Sparkles className="h-4 w-4" />
+          <DiamondIcon className="h-4 w-4" />
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold">
@@ -199,7 +200,7 @@ export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
           {/* Golden Session explainer */}
           <div className="rounded-xl border border-gold/30 bg-gradient-to-br from-amber-500/10 to-transparent p-3">
             <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-gold">
-              <Sparkles className="h-3 w-3" /> Golden Session
+              <DiamondIcon className="h-3 w-3" /> Golden Session
             </p>
             <p className="mt-1 text-[12px] leading-snug text-pearl">
               Each week one session per city glows ✨. Check in to earn a luxury XP bonus — one

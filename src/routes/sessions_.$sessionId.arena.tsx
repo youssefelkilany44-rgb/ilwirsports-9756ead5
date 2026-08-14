@@ -13,31 +13,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import {
-  Maximize2,
-  Minimize2,
-  Volume2,
-  VolumeX,
-  X,
-  Crown,
-  QrCode,
-  RotateCcw,
-  Loader2,
-  Minus,
-  Plus,
-  Wifi,
-  WifiOff,
-  RefreshCw,
-  Trophy,
-  Sparkles,
-  Share2,
-  ListChecks,
-  Info,
-  Megaphone,
-  MicOff,
-  MoreHorizontal,
-  ChevronLeft,
-} from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Share2, ListChecks, Info, Megaphone, MicOff, MoreHorizontal, ChevronLeft } from "lucide-react";
 import {
   useArenaAnnouncer,
   announcerScoreWord,
@@ -105,6 +81,7 @@ import {
   ArenaPillarQuote,
 } from "@/lib/arena-engine";
 import { ArenaOfflineReadiness } from "@/components/arena/ArenaOfflineReadiness";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /** Short relative label ("3s ago" / "2m ago" / "1h ago") for offline UX. */
 function relativeShort(ms: number): string {
@@ -2171,7 +2148,7 @@ function ArenaInner({
                         aria-label="Finalize this session and post to leaderboards"
                         title="Banks goals/assists/MVPs onto the Top Scorers, Top Assists, and MVP leaderboards"
                       >
-                        <Sparkles className="mr-1 inline h-4 w-4" aria-hidden /> Finalize session
+                        <DiamondIcon className="mr-1 inline h-4 w-4" aria-hidden /> Finalize session
                       </button>
                     </div>
                   )}

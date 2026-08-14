@@ -32,21 +32,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  Activity,
-  Car,
-  Crosshair,
-  Expand,
-  Flame,
-  MapPin,
-  Minimize2,
-  Moon,
-  Navigation,
-  Sparkles,
-  Sunrise,
-  Users,
-  X,
-} from "lucide-react";
+import { Activity, Car, Crosshair, Expand, Flame, MapPin, Minimize2, Moon, Navigation, Sunrise, Users, X } from "lucide-react";
 
 function haptic(ms = 10) {
   try {
@@ -61,6 +47,7 @@ import { formatDistance } from "@/lib/distance";
 import { getVenueLiveStatsFn } from "@/lib/venue-stats.functions";
 import { getVenueAmenitiesFn } from "@/lib/venue-amenities.functions";
 import { attachResizeListeners, createInvalidator } from "@/lib/leaflet-resize";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Props = {
   venueName: string | null;
@@ -570,7 +557,7 @@ export function VenueLiveMapCard({
                   )}
                   {stats.data?.topSportName && !sportId && (
                     <Chip
-                      icon={<Sparkles className="h-3 w-3" />}
+                      icon={<DiamondIcon className="h-3 w-3" />}
                       label={`Top: ${stats.data.topSportName}`}
                     />
                   )}
@@ -580,7 +567,7 @@ export function VenueLiveMapCard({
 
             {contextLine && (
               <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-mist">
-                <Sparkles
+                <DiamondIcon
                   className="mt-0.5 h-3 w-3 shrink-0 text-emerald-glow"
                   aria-hidden="true"
                 />
@@ -681,7 +668,7 @@ export function VenueLiveMapCard({
 
               {contextLine && (
                 <p className="mt-4 flex items-start gap-1.5 rounded-xl border border-emerald-core/20 bg-emerald-core/5 p-3 text-[12px] leading-relaxed text-pearl">
-                  <Sparkles
+                  <DiamondIcon
                     className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow"
                     aria-hidden="true"
                   />

@@ -3,20 +3,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import {
-  Crown,
-  Shield,
-  Flame,
-  HandHeart,
-  TrendingUp,
-  Users,
-  Sparkles,
-  ArrowRight,
-} from "lucide-react";
+import { Crown, Shield, Flame, HandHeart, TrendingUp, Users, ArrowRight } from "lucide-react";
 import { getSessionMvpAwards, type MvpCategory } from "@/lib/mvp.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const META: Record<MvpCategory, { label: string; icon: any; tone: string }> = {
   mvp: {
@@ -136,7 +128,7 @@ export function SessionMvpBanner({
               )}
               {canRevoke && (
                 <p className="mt-2 inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.22em] text-mist">
-                  <Sparkles className="h-3 w-3" /> Confirmed within 24h
+                  <DiamondIcon className="h-3 w-3" /> Confirmed within 24h
                 </p>
               )}
             </motion.div>

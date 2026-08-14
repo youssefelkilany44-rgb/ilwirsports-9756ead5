@@ -14,24 +14,8 @@ import {
   getScheduleInfo,
   publishScheduledNow,
 } from "@/lib/store-admin.functions";
-import {
-  ShoppingBag,
-  LayoutGrid,
-  Home,
-  History,
-  Eye,
-  Rocket,
-  Undo2,
-  CircleDot,
-  X,
-  Sparkles,
-  ScrollText,
-  LineChart,
-  CalendarClock,
-  Zap,
-  Settings,
-  Brain,
-} from "lucide-react";
+import { ShoppingBag, LayoutGrid, Home, History, Eye, Rocket, Undo2, CircleDot, X, ScrollText, LineChart, CalendarClock, Zap, Settings, Brain } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
 
@@ -58,7 +42,7 @@ const TAB_GROUPS: { group: string; items: { to: string; label: string; icon: any
   {
     group: "Publish",
     items: [
-      { to: "/admin/store/preview", label: "Preview", icon: Sparkles },
+      { to: "/admin/store/preview", label: "Preview", icon: DiamondIcon },
       { to: "/admin/store/versions", label: "Versions", icon: History },
     ],
   },

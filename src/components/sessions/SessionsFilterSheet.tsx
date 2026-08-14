@@ -9,11 +9,12 @@
  */
 import * as React from "react";
 import { motion } from "framer-motion";
-import { Moon, X, RefreshCcw, Sparkles } from "lucide-react";
+import { Moon, X, RefreshCcw } from "lucide-react";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import type { DistancePrecision, DistanceUnit } from "@/lib/distance";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export type SkillFilter = "any" | "beginner" | "intermediate" | "advanced" | "pro";
 export type GenderFilter = "any" | "male" | "female";
@@ -192,7 +193,7 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
               <Toggle
                 active={draft.liveOnly}
                 onClick={() => setDraft({ ...draft, liveOnly: !draft.liveOnly })}
-                icon={<Sparkles className="h-3.5 w-3.5" />}
+                icon={<DiamondIcon className="h-3.5 w-3.5" />}
               >
                 Has open slots
               </Toggle>

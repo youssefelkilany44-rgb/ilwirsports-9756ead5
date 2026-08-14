@@ -32,21 +32,7 @@ import {
 } from "@/lib/product-import.functions";
 import { brandImageForStore } from "@/lib/brand-image.functions";
 import { listCollections } from "@/lib/store-admin.functions";
-import {
-  Plus,
-  Trash2,
-  ChevronDown,
-  ChevronRight,
-  Star,
-  ArrowLeft,
-  ArrowRight,
-  Download,
-  Sparkles,
-  Image as ImageIcon,
-  Loader2,
-  History as HistoryIcon,
-  RotateCcw,
-} from "lucide-react";
+import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Image as ImageIcon, Loader2, History as HistoryIcon, RotateCcw } from "lucide-react";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
 import { ProductVideo } from "@/components/store/ProductVideo";
@@ -58,6 +44,7 @@ import {
   logProductDraftEvent,
 } from "@/lib/product-drafts.functions";
 import { getProductFeedDiff } from "@/lib/product-feed-diff.functions";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
 
@@ -779,7 +766,7 @@ function ProductDialog({
               className="flex items-center gap-1 rounded-full bg-emerald-500/20 px-4 py-2 text-xs text-emerald-100 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
               title="Rewrite title + description with AI"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <DiamondIcon className="h-3.5 w-3.5" />
               {polishing ? "Polishing…" : "Improve with AI"}
             </button>
             <button
@@ -789,7 +776,7 @@ function ProductDialog({
               className="flex items-center gap-1 rounded-full bg-amber-500/25 px-4 py-2 text-xs text-amber-100 ring-1 ring-amber-400/50 hover:bg-amber-500/35 disabled:opacity-50"
               title="Draft SEO, FAQ, and ILWIR pillar copy grounded on this product"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <DiamondIcon className="h-3.5 w-3.5" />
               {generating ? "Generating…" : "Generate with AI"}
             </button>
           </div>
@@ -3303,7 +3290,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                 onChange={(e) => setAutoPolish(e.target.checked)}
                 className="accent-amber-400"
               />
-              <Sparkles className="h-3 w-3" /> Auto-polish with ILWIR voice
+              <DiamondIcon className="h-3 w-3" /> Auto-polish with ILWIR voice
             </label>
             <button
               type="button"

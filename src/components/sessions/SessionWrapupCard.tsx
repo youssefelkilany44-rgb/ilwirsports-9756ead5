@@ -13,7 +13,7 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Crown, Sparkles, Trophy, Vote, Clock, Check, Loader2 } from "lucide-react";
+import { Crown, Trophy, Vote, Clock, Check, Loader2 } from "lucide-react";
 import {
   getMvpVoteState,
   castMvpVote,
@@ -22,6 +22,7 @@ import {
 } from "@/lib/session-wrapup.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Props = {
   sessionId: string;
@@ -207,7 +208,7 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
               {data.mvp_profile.display_name}
             </div>
             <div className="text-xs text-mist flex items-center gap-1.5 mt-0.5">
-              <Sparkles className="h-3 w-3" /> Voted by the players
+              <DiamondIcon className="h-3 w-3" /> Voted by the players
             </div>
           </div>
         </div>

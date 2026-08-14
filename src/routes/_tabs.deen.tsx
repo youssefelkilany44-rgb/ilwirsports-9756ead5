@@ -28,24 +28,7 @@ import { GoldDrift } from "@/components/deen/GoldDrift";
 import { withAuthFallback } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
-import {
-  BookOpen,
-  Heart,
-  Sparkles,
-  Flame,
-  Moon,
-  Sun,
-  RotateCcw,
-  ChevronLeft,
-  ChevronRight,
-  X,
-  Check,
-  BookmarkCheck,
-  Bell,
-  BellOff,
-  AlertTriangle,
-  Settings as SettingsIcon,
-} from "lucide-react";
+import { BookOpen, Heart, Flame, Moon, Sun, RotateCcw, ChevronLeft, ChevronRight, X, Check, BookmarkCheck, Bell, BellOff, AlertTriangle, Settings as SettingsIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { getFriendlyDataError } from "@/lib/data-errors";
@@ -54,6 +37,7 @@ import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { AiPlanCard } from "@/routes/_tabs.profile";
 import { CommunityPrayerCounter } from "@/components/deen/CommunityPrayerCounter";
 import { PrayerSyncHealthPanel } from "@/components/deen/PrayerSyncHealthPanel";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/_tabs/deen")({
   head: () => ({
@@ -1138,7 +1122,7 @@ function DeenPage() {
           />
           <div className="relative flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-emerald-glow">
-              <Sparkles className="h-4 w-4 animate-pulse" />
+              <DiamondIcon className="h-4 w-4 animate-pulse" />
               <span className="text-[10px] font-bold uppercase tracking-[0.3em]">
                 Dua of the day · {featuredDua.title}
               </span>

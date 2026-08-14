@@ -20,31 +20,11 @@
  */
 import * as React from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import {
-  Flame,
-  Crown,
-  Shield,
-  Lock,
-  Unlock,
-  // Link2 removed — visibility chips no longer rendered in the strip.
-  Camera,
-  Video,
-  Moon,
-  Repeat,
-  Sparkles,
-  Trophy,
-  Users,
-  CreditCard,
-  Wallet,
-  Banknote,
-  Check,
-  Zap,
-  Settings2,
-  Home,
-  CloudSun,
-} from "lucide-react";
+import { Flame, Crown, Shield, Lock, Unlock, // Link2 removed — visibility chips no longer rendered in the strip.
+  Camera, Video, Moon, Repeat, Trophy, Users, CreditCard, Wallet, Banknote, Check, Zap, Settings2, Home, CloudSun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getSportSchema } from "@/lib/sport-settings";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -311,10 +291,10 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
       label: "Barakah Mode",
       group: "extras",
       tone: "gold",
-      icon: Sparkles,
+      icon: DiamondIcon,
     });
   if (input.ai_moderated)
-    push({ key: "x:ai", label: "AI Moderated", group: "extras", tone: "violet", icon: Sparkles });
+    push({ key: "x:ai", label: "AI Moderated", group: "extras", tone: "violet", icon: DiamondIcon });
   if (input.prayer_break)
     push({ key: "x:prayer", label: "Prayer Break", group: "extras", tone: "gold", icon: Moon });
   if (input.recurrence_rule)

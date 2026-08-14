@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Globe, Sparkles } from "lucide-react";
+import { Globe } from "lucide-react";
 import {
   useI18n,
   useLocaleStore,
@@ -9,6 +9,7 @@ import {
   type Locale,
 } from "@/lib/i18n";
 import { track } from "@/lib/analytics";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export function LanguageSettings() {
   const { t, locale } = useI18n();
@@ -60,7 +61,7 @@ export function LanguageSettings() {
 
       {suggested && (
         <div className="mt-3 flex items-center gap-2 rounded-2xl border border-gold/30 bg-gold/5 px-3 py-2 text-[11px] text-gold">
-          <Sparkles className="h-3.5 w-3.5" />
+          <DiamondIcon className="h-3.5 w-3.5" />
           <span>
             {t("lang.suggested")}: {LOCALE_META[suggested].native}
           </span>

@@ -11,9 +11,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Sparkles, TrendingUp, Activity, Target, Zap } from "lucide-react";
+import { TrendingUp, Activity, Target, Zap } from "lucide-react";
 import { getEtaAccuracy } from "@/lib/eta-accuracy.functions";
 import { cn } from "@/lib/utils";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 function fmtShort(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -281,7 +282,7 @@ function OnboardingPanel({
           }}
         />
         <div className="absolute inset-2 grid place-items-center rounded-full border border-emerald-core/40 bg-card/80 backdrop-blur">
-          <Sparkles className="h-6 w-6 text-emerald-glow" />
+          <DiamondIcon className="h-6 w-6 text-emerald-glow" />
         </div>
       </div>
 

@@ -11,19 +11,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
-import {
-  Share2,
-  Download,
-  Copy,
-  Check,
-  Loader2,
-  Sparkles,
-  Users,
-  Flame,
-  Trophy,
-  Zap,
-  Heart,
-} from "lucide-react";
+import { Share2, Download, Copy, Check, Loader2, Users, Flame, Trophy, Zap, Heart } from "lucide-react";
 import QRCode from "qrcode";
 import { PremiumSheet } from "@/components/ui/ilwir/PremiumSheet";
 import {
@@ -37,6 +25,7 @@ import { getSessionShareInvite } from "@/lib/sessions.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
 import { openWhatsAppShare } from "@/lib/external-open";
 import { buildSessionShareUrl } from "@/lib/routes";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type SessionLite = {
   id: string;
@@ -407,7 +396,7 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
       tone="emerald"
       eyebrow={
         <>
-          <Sparkles className="h-3 w-3" /> Player Share
+          <DiamondIcon className="h-3 w-3" /> Player Share
         </>
       }
       title="Your vibe, your movement"
@@ -474,7 +463,7 @@ export function PlayerShareSheet({ open, onClose, session, joinedCount, player, 
         <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
           {captionQ.data?.source === "ai" ? (
             <>
-              <Sparkles className="h-3 w-3" /> AI line
+              <DiamondIcon className="h-3 w-3" /> AI line
             </>
           ) : captionQ.isLoading ? (
             <>

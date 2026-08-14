@@ -8,10 +8,11 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { Sparkles, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { useState } from "react";
 import { getTopCardReferrers } from "@/lib/player-share.functions";
 import { cn } from "@/lib/utils";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Mode = "month" | "all";
 
@@ -111,7 +112,7 @@ export function TopReferrersRail({
                     </p>
                   </div>
                   <div className="flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-bold text-gold">
-                    <Sparkles className="h-3 w-3" />
+                    <DiamondIcon className="h-3 w-3" />
                     {e.referrals}
                   </div>
                 </Link>

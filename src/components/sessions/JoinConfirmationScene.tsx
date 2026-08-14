@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState } from "react";
-import { Trophy, Check, QrCode, MessageCircle, Sparkles } from "lucide-react";
+import { Trophy, Check, QrCode, MessageCircle } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * Cinematic free-session join celebration.
@@ -37,7 +38,7 @@ export function JoinConfirmationScene({
     { icon: Check, label: "Slot Confirmed" },
     { icon: QrCode, label: "QR Attendance Ready" },
     { icon: MessageCircle, label: "Session Chat Unlocked" },
-    { icon: Sparkles, label: "+20 Brotherhood XP" },
+    { icon: DiamondIcon, label: "+20 Brotherhood XP" },
   ];
 
   return (

@@ -7,8 +7,9 @@
  * - Single CTA → /become-organizer.
  */
 import { Link } from "@tanstack/react-router";
-import { Sparkles, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export function CommunityComingSoonCard() {
   const reduced = useMotionPreference();
@@ -38,7 +39,7 @@ export function CommunityComingSoonCard() {
       )}
 
       <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.32em] text-emerald-glow">
-        <Sparkles className="h-3.5 w-3.5" aria-hidden />
+        <DiamondIcon className="h-3.5 w-3.5" aria-hidden />
         Coming soon
       </div>
 

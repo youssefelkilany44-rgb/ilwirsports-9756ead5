@@ -12,7 +12,7 @@
 import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { CheckCircle2, Circle, Sparkles, ArrowRight } from "lucide-react";
+import { CheckCircle2, Circle, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { APP_ORIGIN } from "@/lib/routes";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
@@ -25,6 +25,7 @@ import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
 import { PlayerCardExportSheet } from "@/components/identity/PlayerCardExportSheet";
 import { PLAYBOOK, usePlaybookStore, playbookProgress, type PlayId } from "@/lib/playbook-store";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/membership/playbook")({
   head: () => ({
@@ -342,7 +343,7 @@ function PlaybookPage() {
       {!completed && (
         <div className="mt-6 flex items-center justify-between rounded-2xl border border-gold/15 bg-gradient-to-b from-gold/[0.05] to-transparent px-4 py-3">
           <p className="text-[12px] text-mist">
-            <Sparkles className="mr-1 inline h-3.5 w-3.5 text-gold" />
+            <DiamondIcon className="mr-1 inline h-3.5 w-3.5 text-gold" />
             Resume any time from the floating Playbook pill.
           </p>
         </div>
@@ -365,7 +366,7 @@ function PlaybookPage() {
           eyebrow={FINALE[tier].eyebrow}
           title={FINALE[tier].title}
           subtitle={FINALE[tier].subtitle}
-          icon={Sparkles}
+          icon={DiamondIcon}
         >
           <div className="flex flex-col gap-3">
             <ul className="flex flex-col gap-2 text-left">

@@ -3,7 +3,8 @@
  * Renders: created → last used → expired/revoked, with timestamps and
  * the host who created or revoked the link.
  */
-import { Sparkles, UserCheck, Clock4, Ban, AlertTriangle } from "lucide-react";
+import { UserCheck, Clock4, Ban, AlertTriangle } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Profile = {
   display_name?: string | null;
@@ -41,7 +42,7 @@ function profileName(p: Profile, fallback = "Host") {
 }
 
 type Row = {
-  icon: typeof Sparkles;
+  icon: typeof DiamondIcon;
   label: string;
   detail?: string | null;
   ts?: string | null;
@@ -54,7 +55,7 @@ export function InviteActivityFeed({ invite, now }: { invite: InviteLike; now: n
 
   const rows: Row[] = [
     {
-      icon: Sparkles,
+      icon: DiamondIcon,
       label: "Created",
       detail: invite.creator ? `by ${profileName(invite.creator)}` : null,
       ts: invite.created_at ?? null,

@@ -38,38 +38,8 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command";
-import {
-  LayoutDashboard,
-  Flag,
-  Users,
-  Megaphone,
-  Star,
-  ShoppingBag,
-  Receipt,
-  CreditCard,
-  Building2,
-  QrCode,
-  Truck,
-  LineChart,
-  ShieldCheck,
-  ToggleRight,
-  LogOut,
-  Menu,
-  Search,
-  Bell,
-  Command as CommandIcon,
-  Plus,
-  Activity,
-  TrendingDown,
-  Sparkles,
-  Image as ImageIcon,
-  Smartphone,
-  BarChart3,
-  Pin,
-  PinOff,
-  ChevronDown,
-  ScrollText,
-} from "lucide-react";
+import { LayoutDashboard, Flag, Users, Megaphone, Star, ShoppingBag, Receipt, CreditCard, Building2, QrCode, Truck, LineChart, ShieldCheck, ToggleRight, LogOut, Menu, Search, Bell, Command as CommandIcon, Plus, Activity, TrendingDown, Image as ImageIcon, Smartphone, BarChart3, Pin, PinOff, ChevronDown, ScrollText } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -233,7 +203,7 @@ const NAV_SECTIONS: {
     items: [
       { to: "/admin/pwa", label: "Install & Update", icon: Smartphone },
       { to: "/admin/branding", label: "App Identity", icon: ImageIcon },
-      { to: "/admin/splash", label: "Splash Screen", icon: Sparkles },
+      { to: "/admin/splash", label: "Splash Screen", icon: DiamondIcon },
       { to: "/admin/diagnostics", label: "Admin Diagnostics", icon: ShieldCheck },
       { to: "/admin/audit-log", label: "Audit Log", icon: ShieldCheck },
       { to: "/admin/play-page-audit", label: "Play Page Audit", icon: ShieldCheck },

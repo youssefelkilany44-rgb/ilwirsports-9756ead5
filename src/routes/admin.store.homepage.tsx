@@ -7,20 +7,8 @@ import {
   upsertHomepageSection,
   deleteHomepageSection,
 } from "@/lib/store-admin.functions";
-import {
-  Plus,
-  Trash2,
-  X,
-  Image as ImageIcon,
-  LayoutGrid,
-  Sparkles,
-  Award,
-  Timer,
-  ListOrdered,
-  FileText,
-  ArrowUp,
-  ArrowDown,
-} from "lucide-react";
+import { Plus, Trash2, X, Image as ImageIcon, LayoutGrid, Award, Timer, ListOrdered, FileText, ArrowUp, ArrowDown } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/admin/store/homepage")({ component: HomepagePage });
 
@@ -30,7 +18,7 @@ const inputCls =
 const KIND_META: Record<string, { label: string; icon: any; hint: string }> = {
   hero_banner: { label: "Hero banner", icon: ImageIcon, hint: "Full-bleed cinematic banner" },
   featured_grid: { label: "Featured grid", icon: LayoutGrid, hint: "Curated product showcase" },
-  drop_teaser: { label: "Drop teaser", icon: Sparkles, hint: "Upcoming drop reveal" },
+  drop_teaser: { label: "Drop teaser", icon: DiamondIcon, hint: "Upcoming drop reveal" },
   xp_reward_strip: { label: "XP reward strip", icon: Award, hint: "Highlights XP unlocks" },
   countdown: { label: "Countdown", icon: Timer, hint: "Live launch timer" },
   collection_row: {

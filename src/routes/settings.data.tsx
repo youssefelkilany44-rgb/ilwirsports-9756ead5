@@ -3,23 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  ArrowLeft,
-  ArrowRight,
-  ChevronRight,
-  Check,
-  Database,
-  Download,
-  Eye,
-  FileJson,
-  Loader2,
-  Lock,
-  ShieldAlert,
-  Sparkles,
-  Trash2,
-  UserX,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Check, Database, Download, Eye, FileJson, Loader2, Lock, ShieldAlert, Trash2, UserX, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
@@ -27,6 +11,7 @@ import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
 import { exportMyData, getDeletionStatus } from "@/lib/account.functions";
 import { BackButton } from "@/components/navigation/BackButton";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/settings/data")({
   beforeLoad: () => requireAuthClient(),
@@ -268,7 +253,7 @@ function DataSettingsPage() {
               <div className="flex items-center gap-2">
                 <p className="font-display text-sm font-bold text-pearl">Export my data</p>
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-glow/30 bg-emerald-glow/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
-                  <Sparkles className="h-2.5 w-2.5" />
+                  <DiamondIcon className="h-2.5 w-2.5" />
                   JSON
                 </span>
               </div>

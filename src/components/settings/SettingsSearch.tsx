@@ -1,32 +1,6 @@
 import { useMemo, useState } from "react";
-import {
-  Search,
-  User,
-  Trophy,
-  Moon,
-  Bell,
-  ShieldAlert,
-  Lock,
-  LifeBuoy,
-  ShieldCheck,
-  FileText,
-  KeyRound,
-  Link2,
-  Smartphone,
-  Eye,
-  EyeOff,
-  AtSign,
-  Users,
-  CloudMoon,
-  CalendarDays,
-  Sun,
-  Languages,
-  Globe,
-  Sparkles,
-  Download,
-  Trash2,
-  type LucideIcon,
-} from "lucide-react";
+import { Search, User, Trophy, Moon, Bell, ShieldAlert, Lock, LifeBuoy, ShieldCheck, FileText, KeyRound, Link2, Smartphone, Eye, EyeOff, AtSign, Users, CloudMoon, CalendarDays, Sun, Languages, Globe, Download, Trash2, type LucideIcon } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 type Entry = {
   label: string;
@@ -121,7 +95,7 @@ const ENTRIES: Entry[] = [
     label: "Motion preference",
     hint: "Reduce or boost animations",
     to: "/settings/barakah",
-    icon: Sparkles,
+    icon: DiamondIcon,
     keywords: "motion animation reduce performance",
   },
 

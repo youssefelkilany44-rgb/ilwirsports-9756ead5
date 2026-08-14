@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import { CheckCircle2, Sparkles, AlertTriangle } from "lucide-react";
+import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { checkInWithQr } from "@/lib/sessions.functions";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -11,6 +11,7 @@ import { Shimmer } from "@/components/ui/Shimmer";
 import { milestoneHaptic, haptic } from "@/lib/haptics";
 import { transitions } from "@/lib/motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/sessions/$sessionId/checkin")({
   beforeLoad: async () => requireAuthClient(),
@@ -143,7 +144,7 @@ function CheckinPage() {
                 animate={reduced ? { opacity: 1 } : { y: 0, opacity: 1 }}
                 transition={{ delay: reduced ? 0 : 0.36, duration: reduced ? 0.15 : 0.35 }}
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <DiamondIcon className="h-3.5 w-3.5" />
                 Attendance recorded · Reliability boosted
               </motion.div>
 

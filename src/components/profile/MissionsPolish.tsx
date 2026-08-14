@@ -13,10 +13,11 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Share2, Sparkles, CalendarClock, Crown } from "lucide-react";
+import { Share2, CalendarClock, Crown } from "lucide-react";
 import { milestoneHaptic } from "@/lib/haptics";
 import { toast } from "sonner";
 import { APP_ORIGIN } from "@/lib/routes";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export function MilestoneCelebration({ active, reduced }: { active: boolean; reduced: boolean }) {
   const fired = useRef(false);
@@ -103,7 +104,7 @@ export function NextWeekPreview({ countdown }: { countdown: string | null }) {
             <span className="text-emerald-glow font-semibold">{countdown}</span>.
           </p>
         </div>
-        <Sparkles className="h-4 w-4 text-emerald-glow/70" />
+        <DiamondIcon className="h-4 w-4 text-emerald-glow/70" />
       </div>
     </section>
   );

@@ -1,19 +1,8 @@
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import {
-  Copy,
-  ExternalLink,
-  MessageSquare,
-  Shield,
-  Sparkles,
-  CheckCircle2,
-  RefreshCw,
-  Wifi,
-  WifiOff,
-  Loader2,
-  LogOut,
-} from "lucide-react";
+import { Copy, ExternalLink, MessageSquare, Shield, CheckCircle2, RefreshCw, Wifi, WifiOff, Loader2, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -284,7 +273,7 @@ export function ConnectPage() {
         {/* Header */}
         <div className="text-center mb-6">
           <Badge className="bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 mb-4">
-            <Sparkles className="w-3 h-3 mr-1" /> Ask ILWIR Connect
+            <DiamondIcon className="w-3 h-3 mr-1" /> Ask ILWIR Connect
           </Badge>
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-amber-200 via-amber-400 to-emerald-300 bg-clip-text text-transparent">
             Connect to ChatGPT or Claude

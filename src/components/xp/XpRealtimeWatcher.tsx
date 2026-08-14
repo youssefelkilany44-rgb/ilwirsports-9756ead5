@@ -18,7 +18,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Sparkles, Trophy, Award } from "lucide-react";
+import { Trophy, Award } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useAuth } from "@/lib/auth";
@@ -28,6 +28,7 @@ import { nextRewardAfter, REWARDS_CATALOG } from "@/lib/rewards-catalog";
 import { milestoneHaptic } from "@/lib/haptics";
 import { CompletionScene, type CompletionTone } from "@/components/ui/ilwir/CompletionScene";
 import { publishRevealState } from "./reveal-diagnostics";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 function reasonLabel(reason: string | null | undefined): string {
   if (!reason) return "XP earned";
@@ -198,7 +199,7 @@ export function XpRealtimeWatcher() {
           if (amount <= 0) return;
           toast.success(`+${amount} XP`, {
             description: reasonLabel(row.reason),
-            icon: <Sparkles className="h-4 w-4 text-gold" />,
+            icon: <DiamondIcon className="h-4 w-4 text-gold" />,
             duration: 2600,
           });
         },

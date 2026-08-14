@@ -1,28 +1,9 @@
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  ArrowLeft,
-  Bell,
-  Users,
-  MessageCircle,
-  AtSign,
-  MapPin,
-  Moon,
-  ShoppingBag,
-  Award,
-  VolumeX,
-  Sparkles,
-  Clock,
-  Send,
-  ChevronRight,
-  Check,
-  Loader2,
-  AlertTriangle,
-  ShieldAlert,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, Bell, Users, MessageCircle, AtSign, MapPin, Moon, ShoppingBag, Award, VolumeX, Clock, Send, ChevronRight, Check, Loader2, AlertTriangle, ShieldAlert, type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { Switch } from "@/components/ui/switch";
@@ -392,7 +373,7 @@ function NotificationsSettingsPage() {
         </AnimatePresence>
 
         {/* Modes */}
-        <SettingsGroup title="Defaults" icon={Sparkles}>
+        <SettingsGroup title="Defaults" icon={DiamondIcon}>
           <ToggleRow
             icon={VolumeX}
             label="Minimal mode"

@@ -3,10 +3,11 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Sparkles, Save, Loader2 } from "lucide-react";
+import { Save, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/admin/splash")({
   head: () => ({ meta: [{ title: "Splash Screen · ILWIR Admin" }] }),
@@ -65,7 +66,7 @@ function SplashPage() {
     <div className="mx-auto max-w-4xl space-y-6 p-6 pb-24">
       <header className="flex items-center gap-3">
         <div className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-500/15 text-violet-200 ring-1 ring-violet-400/30">
-          <Sparkles className="h-5 w-5" />
+          <DiamondIcon className="h-5 w-5" />
         </div>
         <div>
           <h1 className="font-display text-2xl font-black text-emerald-50">Splash Screen</h1>

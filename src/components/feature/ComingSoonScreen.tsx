@@ -1,17 +1,18 @@
 import { motion } from "framer-motion";
 import { Link } from "@tanstack/react-router";
-import { Sparkles, Wrench, ArrowLeft } from "lucide-react";
+import { Wrench, ArrowLeft } from "lucide-react";
 import type { FeatureFlag } from "@/lib/feature-flags";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const COPY: Record<
   "coming_soon" | "maintenance",
-  { eyebrow: string; defaultTitle: string; defaultMessage: string; Icon: typeof Sparkles }
+  { eyebrow: string; defaultTitle: string; defaultMessage: string; Icon: typeof DiamondIcon }
 > = {
   coming_soon: {
     eyebrow: "Coming Soon",
     defaultTitle: "Something special is on the way",
     defaultMessage: "We're crafting this experience with care. Please check back shortly.",
-    Icon: Sparkles,
+    Icon: DiamondIcon,
   },
   maintenance: {
     eyebrow: "Under Maintenance",

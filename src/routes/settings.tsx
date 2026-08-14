@@ -1,20 +1,6 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import {
-  ArrowLeft,
-  LogOut,
-  ShieldCheck,
-  FileText,
-  Sparkles,
-  User,
-  Trophy,
-  Moon,
-  Bell,
-  Lock,
-  LifeBuoy,
-  ShieldAlert,
-  Crown,
-} from "lucide-react";
+import { ArrowLeft, LogOut, ShieldCheck, FileText, User, Trophy, Moon, Bell, Lock, LifeBuoy, ShieldAlert, Crown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
@@ -30,6 +16,7 @@ import { SettingsSearch } from "@/components/settings/SettingsSearch";
 import { ResetAllSettings } from "@/components/settings/ResetAllSettings";
 import { useI18n } from "@/lib/i18n";
 import { BackButton } from "@/components/navigation/BackButton";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/settings")({
   beforeLoad: () => requireAuthClient(),
@@ -84,7 +71,7 @@ function SettingsPage() {
         {/* Account card */}
         <section className="mt-5 rounded-3xl border border-border bg-card/60 p-5 backdrop-blur-xl">
           <header className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-gold" />
+            <DiamondIcon className="h-4 w-4 text-gold" />
             <h2 className="font-display text-sm font-bold text-pearl">
               {t("settings.section.account")}
             </h2>

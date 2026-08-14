@@ -1,26 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import useEmblaCarousel from "embla-carousel-react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Bookmark,
-  BookmarkCheck,
-  Share2,
-  Volume2,
-  Pause,
-  Sparkles,
-  Swords,
-  Trophy,
-  Shield,
-  Heart,
-  Flame,
-  BookOpen,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Bookmark, BookmarkCheck, Share2, Volume2, Pause, Swords, Trophy, Shield, Heart, Flame, BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptics";
 import { PremiumSheet } from "@/components/ui/ilwir";
 import { tap, transitions } from "@/lib/motion";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export type Dua = {
   id: string;
@@ -279,7 +265,7 @@ export function DuaSheet({
       <div className="relative z-10 mt-2 flex-1 overflow-hidden">
         {filtered.length === 0 ? (
           <div className="px-6 py-12 text-center">
-            <Sparkles className="mx-auto h-8 w-8 text-mist" />
+            <DiamondIcon className="mx-auto h-8 w-8 text-mist" />
             <p className="mt-3 font-display text-base font-bold text-pearl">Nothing here yet</p>
             <p className="mt-1 text-[12px] text-mist">
               {cat === "saved"
@@ -315,7 +301,7 @@ export function DuaSheet({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-emerald-glow">
-                          <Sparkles className="h-4 w-4" />
+                          <DiamondIcon className="h-4 w-4" />
                           <span className="text-[10px] font-bold uppercase tracking-[0.3em]">
                             {d.title}
                           </span>

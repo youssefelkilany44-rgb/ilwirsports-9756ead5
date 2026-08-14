@@ -1,10 +1,11 @@
 import * as React from "react";
-import { Sparkles, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { useIsAdmin } from "@/lib/use-is-admin";
 import { setSessionGolden } from "@/lib/admin.functions";
 import { cn } from "@/lib/utils";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * Staff-only Golden Session override toggle (rendered on session detail).
@@ -68,7 +69,7 @@ export function GoldenStaffToggle({
       {busy ? (
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
       ) : (
-        <Sparkles className="h-3.5 w-3.5" />
+        <DiamondIcon className="h-3.5 w-3.5" />
       )}
       <span className="hidden sm:inline">{isGolden ? "Remove Golden" : "Make Golden"}</span>
     </button>

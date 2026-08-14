@@ -1,17 +1,7 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  Radar,
-  MapPin,
-  Flame,
-  Users,
-  Sparkles,
-  TrendingUp,
-  Satellite,
-  WifiOff,
-  Info,
-} from "lucide-react";
+import { Radar, MapPin, Flame, Users, TrendingUp, Satellite, WifiOff, Info } from "lucide-react";
 import { motion, useMotionValue, useTransform, animate } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useGeoStore } from "@/lib/geo";
@@ -22,6 +12,7 @@ import type { DiscoverySession } from "@/lib/discovery";
 import { fillPct } from "@/lib/discovery";
 import { GpsDiagnosticsPanel } from "@/components/location/GpsDiagnosticsPanel";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /**
  * "LIVE NEAR YOU" — premium discovery surface.
@@ -543,7 +534,7 @@ export function LiveNearYou({
     });
   if (chips.length === 0)
     chips.push({
-      icon: <Sparkles className="h-3 w-3" />,
+      icon: <DiamondIcon className="h-3 w-3" />,
       label: "Be the first to host",
       tone: "gold",
     });
@@ -746,7 +737,7 @@ export function LiveNearYou({
           reduced={reduced}
         />
         <Stat
-          icon={<Sparkles className="h-3 w-3" />}
+          icon={<DiamondIcon className="h-3 w-3" />}
           label={progressive.week.expanded ? "Broader discovery" : "This week"}
           subLabel={progressive.week.expanded ? `${progressive.week.radiusKm} km` : undefined}
           value={weekN}

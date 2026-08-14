@@ -13,9 +13,10 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Download, Clock, Sparkles } from "lucide-react";
+import { ArrowLeft, Download, Clock } from "lucide-react";
 import { COMPANY } from "@/lib/legal-versions";
 import { track } from "@/lib/analytics";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export type LegalSection = {
   id: string;
@@ -136,7 +137,7 @@ export function LegalReader({
           </Link>
 
           <div className="mt-5 flex items-center gap-2 text-emerald-glow">
-            <Sparkles className="h-3.5 w-3.5" />
+            <DiamondIcon className="h-3.5 w-3.5" />
             <p className="text-[10px] font-bold uppercase tracking-[0.35em]">{eyebrow}</p>
           </div>
 

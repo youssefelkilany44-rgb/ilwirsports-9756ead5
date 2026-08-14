@@ -9,10 +9,11 @@
  */
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Loader2, Sparkles, AlertTriangle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, AlertTriangle } from "lucide-react";
 import { getGuide, isWalkthroughId } from "@/lib/ask-ilwir/walkthrough-guides";
 import { LOADING_TIMEOUT_MS, reportWalkthroughEvent } from "@/lib/ask-ilwir/walkthrough-telemetry";
 import { useI18n } from "@/lib/i18n";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/deep/walkthrough/$id")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -192,7 +193,7 @@ export function WalkthroughView({
 
       <div className="rounded-3xl border border-emerald-glow/30 bg-card/60 p-6 backdrop-blur-xl">
         <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-          <Sparkles className="h-3 w-3" /> Ask ILWIR guide
+          <DiamondIcon className="h-3 w-3" /> Ask ILWIR guide
         </div>
         <h1 className="mt-3 font-display text-2xl font-bold text-pearl">{guide.title}</h1>
         <p className="mt-2 text-sm text-mist">{guide.intro}</p>
