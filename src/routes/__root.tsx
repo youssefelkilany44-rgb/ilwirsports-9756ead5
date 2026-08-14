@@ -50,6 +50,7 @@ import { installDynamicImportRecovery, safeClientImport } from "@/lib/dynamic-im
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { SessionExpiredSheet } from "@/components/auth/SessionExpiredSheet";
 import { AuthIdentityBridge } from "@/lib/debug/auth-identity-bridge";
+import { ReferralBridge } from "@/components/growth/ReferralBridge";
 import { installServerFnBreadcrumbs, recordVisitedRoute } from "@/lib/server-fn-client-breadcrumb";
 import { recordAppPath } from "@/lib/last-app-path";
 import { toast } from "sonner";
@@ -659,6 +660,7 @@ function RootComponent() {
             <VerificationCelebrationHost />
 
             <AuthIdentityBridge />
+            <ReferralBridge />
             <I18nDirEffect />
             <LegalConsentGate />
             <BarakahAmbience />

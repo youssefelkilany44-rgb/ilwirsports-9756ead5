@@ -11,7 +11,8 @@
  */
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Crown, Sparkles, ChevronRight } from "lucide-react";
+import { Crown, ChevronRight } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { useMembership } from "@/hooks/use-membership";
 import { TIER_LABEL, TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
@@ -197,7 +198,7 @@ export function MembershipHeaderChip({ className }: { className?: string }) {
     >
       <Crown className="h-3.5 w-3.5" />
       Go Pro
-      <Sparkles className="h-3 w-3 opacity-70" />
+      <DiamondIcon className="h-3 w-3 opacity-90" />
     </Link>
   );
 }

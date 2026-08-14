@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Bell, Bot, Sparkles } from "lucide-react";
+import { Bell, Bot } from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { motion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -217,7 +218,7 @@ export function TopBar() {
                 : "border-transparent bg-transparent text-mist hover:text-pearl",
             )}
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <DiamondIcon className="h-3.5 w-3.5" />
             <span className="hidden xs:inline sm:inline">Barakah</span>
           </motion.button>
         </div>

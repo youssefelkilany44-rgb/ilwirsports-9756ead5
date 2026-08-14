@@ -11,6 +11,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getMyEndedMembership } from "@/lib/membership-lifecycle.functions";
+import { startTrial } from "@/lib/referral.functions";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
 import {
   Sparkles,
@@ -228,6 +230,32 @@ function MembershipLanding() {
   const duitnowFn = useServerFn(submitMembershipDuitnowReceipt);
   const { user } = useAuthReady();
   const navigate = useNavigate();
+  const trialFn = useServerFn(startTrial);
+  const [trialBusy, setTrialBusy] = useState(false);
+  async function startFreeTrial() {
+    if (!user) {
+      navigate({ to: "/login" as any, search: { redirect: "/membership" } as any });
+      return;
+    }
+    setTrialBusy(true);
+    try {
+      const r = (await trialFn()) as { ok: boolean; reason?: string };
+      if (r.ok) {
+        toast.success("Your 7-day ILWIR+ trial is live. Enjoy the perks.");
+        window.location.reload();
+      } else if (r.reason === "trial_used") {
+        toast.error("You've already used your free trial.");
+      } else if (r.reason === "already_member") {
+        toast.error("You're already a member — no trial needed.");
+      } else {
+        toast.error("Couldn't start the trial. Please try again.");
+      }
+    } catch {
+      toast.error("Couldn't start the trial. Please try again.");
+    } finally {
+      setTrialBusy(false);
+    }
+  }
   const endedFn = useServerFn(getMyEndedMembership);
   const endedQ = useQuery({
     queryKey: ["my-ended-membership", user?.id ?? null],
@@ -377,6 +405,30 @@ function MembershipLanding() {
             >
               Reactivate {ended.tier.toUpperCase()}
               <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Free-user 7-day trial CTA — one tap, no card. */}
+      {!ended && currentTier === "free" ? (
+        <section className="mx-auto mt-6 max-w-3xl px-6">
+          <div className="flex flex-col items-start gap-3 rounded-2xl border border-emerald-400/30 bg-gradient-to-br from-emerald-400/10 to-transparent px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="flex items-center gap-2 text-sm font-semibold text-emerald-100">
+                <DiamondIcon className="h-4 w-4" /> Try ILWIR+ free for 7 days
+              </p>
+              <p className="mt-1 text-[13px] text-emerald-100/70">
+                Unlock every ILWIR+ perk instantly — no card, no commitment.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={startFreeTrial}
+              disabled={trialBusy}
+              className="shrink-0 rounded-full bg-emerald-300 px-5 py-2 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-emerald-200 disabled:opacity-60"
+            >
+              {trialBusy ? "Starting…" : "Start free trial"}
             </button>
           </div>
         </section>

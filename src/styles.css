@@ -946,6 +946,64 @@ body.modal-open .leaflet-container:not(.leaflet-active) * {
   animation: ilwir-glow-pulse 2.4s ease-in-out infinite;
 }
 
+/* DiamondIcon — premium replacement for decorative sparkles. Slow shine sweep
+   across the gem + a periodic glint. Restrained + reduced-motion safe. */
+.ilwir-diamond__shine {
+  animation: ilwir-diamond-shine 4.8s ease-in-out infinite;
+}
+.ilwir-diamond__glint {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ilwir-diamond-glint 4.8s ease-in-out infinite;
+}
+@keyframes ilwir-diamond-shine {
+  0%,
+  62% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.85;
+  }
+  86% {
+    transform: translateX(34px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(34px);
+    opacity: 0;
+  }
+}
+@keyframes ilwir-diamond-glint {
+  0%,
+  55%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  63% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  75% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ilwir-diamond__shine,
+  .ilwir-diamond__glint {
+    animation: none;
+  }
+  .ilwir-diamond__glint {
+    opacity: 0.7;
+  }
+}
+.ilwir-diamond--still .ilwir-diamond__shine,
+.ilwir-diamond--still .ilwir-diamond__glint {
+  animation: none;
+}
+
 /* Selected kit card — a slow, living border glow so the current choice keeps
    drawing the eye without shouting. Reduced-motion safe. */
 .ilwir-tier-live::after {
