@@ -62,10 +62,14 @@ function stripHtml(s: string | null | undefined): string {
     .trim();
 }
 
-export async function loadFeedItems(): Promise<{
+export type LoadFeedResult = {
   items: FeedItem[];
   skipped: Array<{ id: string; slug: string | null; title: string | null; reason: string }>;
-}> {
+  error: boolean;
+  errorMessage?: string;
+};
+
+export async function loadFeedItems(): Promise<LoadFeedResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin
     .from("products")
@@ -81,7 +85,14 @@ export async function loadFeedItems(): Promise<{
   const items: FeedItem[] = [];
   const skipped: Array<{ id: string; slug: string | null; title: string | null; reason: string }> =
     [];
-  if (error || !data) return { items, skipped };
+  if (error || !data) {
+    return {
+      items,
+      skipped,
+      error: true,
+      errorMessage: error?.message ?? "Database query failed",
+    };
+  }
 
   const now = Date.now();
   for (const p of data) {
@@ -203,7 +214,7 @@ export async function loadFeedItems(): Promise<{
       });
     }
   }
-  return { items, skipped };
+  return { items, skipped, error: false };
 }
 
 /* ---------- CSV helpers ---------- */
@@ -402,14 +413,47 @@ function fnv1a(s: string): string {
   return h.toString(16).padStart(8, "0");
 }
 
+function itemFullSignature(i: FeedItem): string {
+  return [
+    i.id,
+    i.itemGroupId,
+    i.title,
+    i.description,
+    i.link,
+    i.imageLink,
+    (i.additionalImages || []).join(";"),
+    i.availability,
+    i.price,
+    i.condition,
+    i.brand,
+    i.productType ?? "",
+    i.googleProductCategory ?? "",
+    i.size ?? "",
+    i.color ?? "",
+    i.gender ?? "",
+    i.ageGroup ?? "",
+    i.material ?? "",
+    i.sizeSystem ?? "",
+    i.sizeType ?? "",
+    i.gtin ?? "",
+    i.mpn ?? "",
+    i.identifierExists === undefined ? "" : String(i.identifierExists),
+  ].join("\x1f");
+}
+
 /**
  * Deterministic ETag + Last-Modified derived from the resolved feed items.
  * Weak ETag so intermediaries may vary transfer encoding (gzip) without
  * breaking `If-None-Match`.
+ *
+ * Covers the COMPLETE serialized output so changes to any served field
+ * (title, description, price, availability, size, color, gtin, mpn, etc.)
+ * immediately invalidate the ETag.
  */
 export function feedMeta(
   items: FeedItem[],
   variant: string,
+  body?: string,
 ): {
   etag: string;
   lastModified: string;
@@ -422,9 +466,20 @@ export function feedMeta(
     }
   }
   const lastModifiedDate = latest > 0 ? new Date(latest) : new Date(0);
-  const sig = `${variant}:${items.length}:${latest}:${fnv1a(
-    items.map((i) => `${i.id}|${i.availability}|${i.price}|${i.imageLink}`).join("\n"),
-  )}`;
+  let contentHash: string;
+  if (typeof body === "string") {
+    contentHash = fnv1a(body);
+  } else if (variant === "google-xml") {
+    contentHash = fnv1a(toGoogleXml(items));
+  } else if (variant === "meta-csv") {
+    contentHash = fnv1a(toMetaCsv(items));
+  } else if (variant === "tiktok-csv") {
+    contentHash = fnv1a(toTikTokCsv(items));
+  } else {
+    contentHash = fnv1a(items.map(itemFullSignature).join("\n"));
+  }
+
+  const sig = `${variant}:${items.length}:${latest}:${contentHash}`;
   return {
     etag: `W/"${fnv1a(sig)}-${items.length}"`,
     lastModified: lastModifiedDate.toUTCString(),
