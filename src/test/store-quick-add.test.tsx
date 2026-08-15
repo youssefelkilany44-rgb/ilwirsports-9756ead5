@@ -107,6 +107,19 @@ describe("store quick add", () => {
     expect(screen.queryByTestId("quick-add-sheet")).toBeNull();
   });
 
+  it("labels options by package and size, never the 'One' fallback, when variant data is present", () => {
+    renderCard([
+      { id: "variant-1", size: "M", stock: 2, product_packages: { title: "Match Kit" } },
+      { id: "variant-2", size: "L", stock: 3, product_packages: { title: "Match Kit" } },
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "store.quickAdd.choose" }));
+    // Regression guard: the storefront query must project size + package so the
+    // option renders real text, not the empty-data fallback t("store.quickAdd.one").
+    expect(screen.getByText("Match Kit · M")).toBeTruthy();
+    expect(screen.getByText("Match Kit · L")).toBeTruthy();
+    expect(screen.queryByText("store.quickAdd.one")).toBeNull();
+  });
+
   it("swaps add-to-cart for a notify affordance on sold-out cards", () => {
     renderCard([{ id: "variant-1", size: "M", stock: 0 }]);
     // No quick-add / choose button renders when nothing is purchasable.

@@ -71,7 +71,11 @@ export function QuickAddSheet({
         </div>
         <div className="mt-4 grid gap-2" role="listbox" aria-label={t("store.quickAdd.choose")}>
           {variants.map((variant, index) => {
-            const label = variant.size || variant.sku || t("store.quickAdd.one");
+            const pkg = variant.product_packages?.title;
+            const label =
+              [pkg, variant.size].filter(Boolean).join(" · ") ||
+              variant.sku ||
+              t("store.quickAdd.one");
             const disabled = !preorder && (variant.stock ?? 0) <= 0;
             return (
               <button
