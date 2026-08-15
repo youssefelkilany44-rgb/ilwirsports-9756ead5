@@ -30,6 +30,7 @@ import { cleanImportedProductTitle, parseProductCopy } from "@/lib/store-product
 import { useI18n } from "@/lib/i18n";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useAddToCartFlow } from "./useAddToCartFlow";
+import { SizeGuideDialog, SizeGuideTrigger } from "./SizeGuideDialog";
 
 const LOW_STOCK_THRESHOLD = 10;
 
@@ -243,6 +244,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   // variants[0] — a shopper could check out with the wrong size. Track whether
   // a size still needs choosing and flash the picker instead of proceeding.
   const [needSize, setNeedSize] = useState(false);
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const sizeGuideTriggerRef = useRef<HTMLButtonElement | null>(null);
   const sizeSectionRef = useRef<HTMLDivElement | null>(null);
   // Desktop had no sticky buy bar (it was mobile-only), so scrolling past the
   // buy box left no add-to-cart on screen. Watch the inline desktop CTA and
@@ -1030,6 +1033,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 >
                    {needSize ? t("store.product.selectSizeRequired") : t("product.selectSize")}
                 </p>
+                <SizeGuideTrigger
+                  buttonRef={sizeGuideTriggerRef}
+                  onClick={() => setSizeGuideOpen(true)}
+                />
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {variants
@@ -1115,6 +1122,25 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 })()}
             </div>
           )}
+
+          <SizeGuideDialog
+            open={sizeGuideOpen}
+            onOpenChange={setSizeGuideOpen}
+            triggerRef={sizeGuideTriggerRef}
+            rawMetadata={product.metadata}
+            availableSizes={Array.from(
+              new Set(
+                variants
+                  .filter(
+                    (v) =>
+                      packages.length <= 1 ||
+                      v.product_packages?.code === selected?.product_packages?.code,
+                  )
+                  .map((v) => v.size?.trim())
+                  .filter((s): s is string => Boolean(s && s.length > 0)),
+              ),
+            )}
+          />
 
           {/* XP + reward strip — read-only */}
           {source === "live" &&
