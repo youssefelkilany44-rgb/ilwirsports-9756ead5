@@ -309,7 +309,9 @@ export function Storefront({ source, mode }: StorefrontProps) {
         hint={filtering ? undefined : t("store.dropHint")}
       />
 
-      {isError ? (
+      {isLoading ? (
+        <StorefrontSkeleton />
+      ) : isError ? (
         <div
           role="alert"
           data-testid="store-error"
@@ -326,8 +328,6 @@ export function Storefront({ source, mode }: StorefrontProps) {
             {isFetching ? t("common.retrying") : t("common.retry")}
           </button>
         </div>
-      ) : isLoading ? (
-        <StorefrontSkeleton />
       ) : products.length === 0 ? (
         <div
           data-testid="store-empty"
@@ -775,12 +775,16 @@ function StorefrontSkeleton() {
     <div
       data-testid="store-loading"
       role="status"
+      aria-busy="true"
       aria-label={t("store.loadingProducts")}
-      className="mt-3 px-5"
+      className="mt-3 px-5 motion-reduce:animate-none"
     >
       <div className="grid grid-cols-2 gap-3">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="aspect-[4/5] rounded-2xl border border-border bg-card/60" />
+          <div
+            key={i}
+            className="aspect-[4/5] animate-pulse rounded-2xl border border-border bg-card/60 motion-reduce:animate-none"
+          />
         ))}
       </div>
     </div>

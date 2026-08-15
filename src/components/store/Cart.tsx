@@ -173,7 +173,7 @@ export function Cart({ source, mode }: CartProps) {
   const storeHref = source === "live" ? "/store" : "/admin/store/preview";
   const goCheckout = useOnceAction(() => nav({ to: checkoutHref as any }), 900);
 
-  const { data, isLoading, isError, refetch, isFetching } = useQuery({
+  const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey,
     queryFn: async (): Promise<NormalizedCart> => {
       try {
@@ -245,25 +245,43 @@ export function Cart({ source, mode }: CartProps) {
     onSuccess: () => qc.invalidateQueries({ queryKey }),
   });
 
-  if (isLoading) return <FullPageLoader label={t("cart.loading")} />;
+  if (isLoading) {
+    return (
+      <div
+        data-testid="cart-loading"
+        role="status"
+        aria-busy="true"
+        aria-label={t("cart.loading")}
+        className="motion-reduce:animate-none"
+      >
+        <FullPageLoader label={t("cart.loading")} />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div
+        role="alert"
+        data-testid="cart-error"
+        className="mx-auto max-w-2xl p-8 text-center"
+      >
+        <p className="text-sm text-mist">{(error as Error)?.message || t("cart.loadError")}</p>
+        <Button variant="outline" className="mt-4" onClick={() => refetch()} disabled={isFetching}>
+          <RefreshCw className={isFetching ? "mr-2 h-4 w-4 animate-spin" : "mr-2 h-4 w-4"} />
+          {isFetching ? t("common.retrying") : t("common.tryAgain")}
+        </Button>
+      </div>
+    );
+  }
+
   const items = data?.items ?? [];
 
   if (source === "live" && lapsed && items.length === 0) {
     return (
-      <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
+      <div data-testid="cart-empty" className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
         <h1 className="font-display text-3xl font-bold text-pearl">{t("store.cart")}</h1>
         <AuthLapseEmpty title={t("cart.signIn")} />
-      </div>
-    );
-  }
-  if (isError) {
-    return (
-      <div className="mx-auto max-w-2xl p-8 text-center">
-        <p className="text-sm text-mist">{t("cart.loadError")}</p>
-        <Button variant="outline" className="mt-4" onClick={() => refetch()} disabled={isFetching}>
-          <RefreshCw className={isFetching ? "mr-2 h-4 w-4 animate-spin" : "mr-2 h-4 w-4"} />
-          {t("common.tryAgain")}
-        </Button>
       </div>
     );
   }
@@ -287,7 +305,10 @@ export function Cart({ source, mode }: CartProps) {
       </div>
 
       {items.length === 0 ? (
-        <div className="mt-10 grid place-items-center rounded-3xl border border-gold/30 bg-gradient-to-b from-[#02080a] to-[#04130f] p-10 text-center shadow-[0_0_60px_rgba(212,175,55,0.08)]">
+        <div
+          data-testid="cart-empty"
+          className="mt-10 grid place-items-center rounded-3xl border border-gold/30 bg-gradient-to-b from-[#02080a] to-[#04130f] p-10 text-center shadow-[0_0_60px_rgba(212,175,55,0.08)]"
+        >
           <div className="grid h-14 w-14 place-items-center rounded-full bg-gold/10 ring-1 ring-gold/30">
             <ShoppingBag className="h-6 w-6 text-gold" />
           </div>

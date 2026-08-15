@@ -219,7 +219,7 @@ const TIER_STYLE: Record<string, TierStyle> = {
 
 export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const { t } = useI18n();
-  const { data, isLoading, isError, error } = useStorefrontProduct(source, slug);
+  const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontProduct(source, slug);
   const product = data?.product;
   const reviews = useMemo(() => data?.reviews ?? [], [data?.reviews]);
   const related = (data as any)?.related ?? [];
@@ -439,13 +439,62 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
   if (isLoading) {
     return (
-      <div className="min-h-[60vh] bg-onyx px-6 py-16 text-center text-mist">{t("store.product.loading")}</div>
+      <div
+        data-testid="pdp-loading"
+        role="status"
+        aria-busy="true"
+        aria-label={t("store.product.loading")}
+        className="mx-auto max-w-6xl px-5 py-12 motion-reduce:animate-none"
+      >
+        <div className="grid gap-8 md:grid-cols-2">
+          <div className="aspect-[4/5] animate-pulse rounded-3xl border border-border/40 bg-card/40 motion-reduce:animate-none" />
+          <div className="space-y-4">
+            <div className="h-6 w-1/3 animate-pulse rounded-lg bg-card/60 motion-reduce:animate-none" />
+            <div className="h-10 w-3/4 animate-pulse rounded-lg bg-card/60 motion-reduce:animate-none" />
+            <div className="h-24 w-full animate-pulse rounded-2xl bg-card/40 motion-reduce:animate-none" />
+            <div className="h-12 w-full animate-pulse rounded-full bg-card/50 motion-reduce:animate-none" />
+          </div>
+        </div>
+      </div>
     );
   }
-  if (isError || !product) {
+
+  if (isError) {
     return (
-      <div className="min-h-[60vh] bg-onyx px-6 py-16 text-center text-rose-300">
-        {(error as Error)?.message ?? t("store.pdp.notFound")}
+      <div
+        role="alert"
+        data-testid="pdp-error"
+        className="mx-auto max-w-md px-5 py-20 text-center"
+      >
+        <p className="font-display text-lg font-bold text-pearl">{t("store.loadError")}</p>
+        <p className="mt-2 text-xs text-mist">{(error as Error)?.message ?? t("store.loadErrorBody")}</p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          disabled={isFetching}
+          className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] text-onyx shadow-md transition hover:opacity-95 disabled:opacity-60"
+        >
+          {isFetching ? t("common.retrying") : t("common.retry")}
+        </button>
+      </div>
+    );
+  }
+
+  if (!product) {
+    const backHref = source === "live" ? "/store" : "/admin/store/preview";
+    return (
+      <div
+        data-testid="pdp-empty"
+        className="mx-auto max-w-md px-5 py-20 text-center"
+      >
+        <p className="font-display text-lg font-bold text-pearl">{t("store.pdp.notFound")}</p>
+        <p className="mt-2 text-xs text-mist">{t("store.pdp.notFoundBody")}</p>
+        <Link
+          to={backHref as any}
+          className="mt-5 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold hover:bg-gold/20"
+        >
+          {t("store.backToStore")}
+        </Link>
       </div>
     );
   }
