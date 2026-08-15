@@ -2748,7 +2748,7 @@ export const adjustVariantStock = createServerFn({ method: "POST" })
 // ============ ADMIN INVITES & ROLE MANAGEMENT ============
 
 const ADMIN_ROLES = ["admin"] as const;
-const ALL_STAFF_ROLES = ["admin", "store_manager", "moderator"] as const;
+const ALL_STAFF_ROLES = ["admin", "store_manager", "moderator", "tournament_manager"] as const;
 const STAFF_ROLE_ENUM = z.enum(ALL_STAFF_ROLES);
 type GrantableRole = z.infer<typeof STAFF_ROLE_ENUM>;
 
