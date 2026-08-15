@@ -179,7 +179,7 @@ function ClubsPage() {
                     </p>
                     <p className="truncate font-display text-base font-bold text-pearl">{c.name}</p>
                     <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
-                      {String(c.member_count).padStart(3, "0")} {t("common.members")}
+                      {t("clubs.count.members", { count: String(c.member_count).padStart(3, "0") })}
                       {c.region ? ` · ${c.region}` : ""}
                     </p>
                   </div>
@@ -257,7 +257,7 @@ function ClubsPage() {
           </h2>
           {!isLoading && (all?.length ?? 0) > 0 && (
             <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-mist/70">
-              {String(all!.length).padStart(3, "0")} {t("common.listed")}
+              {t("clubs.count.listed", { count: String(all!.length).padStart(3, "0") })}
             </p>
           )}
         </div>
@@ -326,7 +326,7 @@ function ClubsPage() {
                       </span>
                       <span className="rounded-full border border-mist/15 bg-card px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist/70">
                         {typeof c.reliability_pct === "number"
-                          ? `${c.reliability_pct}% ${t("clubs.reliable")}`
+                          ? t("clubs.reliability", { percent: c.reliability_pct })
                           : t("clubs.newClub")}
                       </span>
                     </div>
@@ -335,7 +335,7 @@ function ClubsPage() {
                         {String(c.member_count).padStart(3, "0")}
                       </span>
                       <span className="mx-1.5 text-mist/40">·</span>
-                      {t("common.members")}
+                      {t("clubs.count.members", { count: String(c.member_count).padStart(3, "0") })}
                       {c.city ? (
                         <>
                           <span className="mx-1.5 text-mist/40">·</span>

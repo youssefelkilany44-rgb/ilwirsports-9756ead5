@@ -11,8 +11,10 @@ import { Trophy, Share2 } from "lucide-react";
 import { getClubXpStandings } from "@/lib/leaderboards.functions";
 import { PlayerChip } from "@/components/identity/PlayerChip";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 export function ClubXpStandings({ clubId }: { clubId: string }) {
+  const { t } = useI18n();
   const fn = useServerFn(getClubXpStandings);
   const { data, isLoading } = useQuery({
     queryKey: ["club-xp-standings", clubId],
@@ -25,12 +27,12 @@ export function ClubXpStandings({ clubId }: { clubId: string }) {
     <section className="rounded-2xl border border-border bg-card p-4">
       <header className="mb-3 flex items-center gap-2">
         <Trophy className="h-4 w-4 text-gold" />
-        <h3 className="font-display text-sm font-bold text-pearl">XP Standings</h3>
-        <span className="ml-auto text-[10px] uppercase tracking-[0.18em] text-mist">All-time</span>
+        <h3 className="font-display text-sm font-bold text-pearl">{t("clubs.xp.title")}</h3>
+        <span className="ml-auto text-[10px] uppercase tracking-[0.18em] text-mist">{t("clubs.xp.allTime")}</span>
       </header>
-      {isLoading && <p className="text-center text-xs text-mist py-4">Loading…</p>}
+      {isLoading && <p className="text-center text-xs text-mist py-4">{t("clubs.xp.loading")}</p>}
       {!isLoading && rows.length === 0 && (
-        <p className="text-center text-xs text-mist py-4">No XP earned yet — get playing!</p>
+        <p className="text-center text-xs text-mist py-4">{t("clubs.xp.empty")}</p>
       )}
       <ul className="space-y-1.5">
         {rows.slice(0, 10).map((r) => (
@@ -59,12 +61,12 @@ export function ClubXpStandings({ clubId }: { clubId: string }) {
               <PlayerChip
                 userId={r.user_id}
                 avatarUrl={r.avatar_url}
-                displayName={r.display_name ?? "Player"}
+                displayName={r.display_name ?? t("clubs.members.player")}
                 tier={r.display_tier}
                 size="xs"
                 subline={
                   r.is_self ? (
-                    <span className="text-[9px] uppercase tracking-wider text-gold">You</span>
+                    <span className="text-[9px] uppercase tracking-wider text-gold">{t("clubs.members.you")}</span>
                   ) : null
                 }
               />
@@ -80,7 +82,7 @@ export function ClubXpStandings({ clubId }: { clubId: string }) {
         className="mt-3 flex items-center justify-center gap-1.5 rounded-xl border border-border bg-onyx/40 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
       >
         <Share2 className="h-3 w-3" />
-        Open full leaderboards
+        {t("clubs.xp.openLeaderboards")}
       </Link>
     </section>
   );

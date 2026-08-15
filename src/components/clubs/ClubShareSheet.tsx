@@ -11,6 +11,7 @@ import QRCode from "qrcode";
 import { Copy, Share2, X, QrCode, Check } from "lucide-react";
 import { shareUrl } from "@/lib/routes";
 import { toast } from "sonner";
+import { useI18n } from "@/lib/i18n";
 
 type Props = {
   club: { id: string; slug?: string | null; name: string };
@@ -18,6 +19,7 @@ type Props = {
 };
 
 export function ClubShareSheet({ club, onClose }: Props) {
+  const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [copied, setCopied] = useState(false);
 
@@ -25,9 +27,8 @@ export function ClubShareSheet({ club, onClose }: Props) {
   const url = useMemo(() => shareUrl.club(club.slug?.trim() || club.id), [club.slug, club.id]);
 
   const message = useMemo(
-    () =>
-      `${club.name} on ILWIR.\nBrotherhood through sport. No ego. Just ILWIR.\n\nOpen in ILWIR:\n${url}`,
-    [club.name, url],
+    () => t("clubs.share.message", { name: club.name, url }),
+    [club.name, t, url],
   );
 
   useEffect(() => {
@@ -44,10 +45,10 @@ export function ClubShareSheet({ club, onClose }: Props) {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      toast.success("Link copied");
+      toast.success(t("clubs.share.linkCopied"));
       setTimeout(() => setCopied(false), 1600);
     } catch {
-      toast.error("Couldn't copy");
+      toast.error(t("clubs.share.copyFailed"));
     }
   }
 
@@ -67,7 +68,7 @@ export function ClubShareSheet({ club, onClose }: Props) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Share ${club.name}`}
+      aria-label={t("clubs.share.shareClub", { name: club.name })}
       className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
       onClick={onClose}
     >
@@ -77,14 +78,14 @@ export function ClubShareSheet({ club, onClose }: Props) {
       >
         <button
           onClick={onClose}
-          aria-label="Close"
+          aria-label={t("clubs.actions.close")}
           className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full border border-border text-mist"
         >
           <X className="h-4 w-4" />
         </button>
 
         <p className="text-[10px] font-bold uppercase tracking-[0.32em] text-gold">
-          ILWIR · Club Invite
+          {t("clubs.share.inviteLabel")}
         </p>
         <h2 className="mt-1 font-display text-xl font-bold text-pearl">{club.name}</h2>
 
@@ -94,13 +95,13 @@ export function ClubShareSheet({ club, onClose }: Props) {
               ref={canvasRef}
               width={224}
               height={224}
-              aria-label={`QR code to join ${club.name}`}
+              aria-label={t("clubs.share.qrLabel", { name: club.name })}
               data-testid="club-share-qr"
               data-share-url={url}
             />
           </div>
           <p className="mt-3 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-            <QrCode className="h-3 w-3" /> Scan to join
+            <QrCode className="h-3 w-3" /> {t("clubs.share.scanToJoin")}
           </p>
         </div>
 
@@ -116,17 +117,17 @@ export function ClubShareSheet({ club, onClose }: Props) {
             className="flex items-center justify-center gap-2 rounded-full border border-border bg-background py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-pearl"
           >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? "Copied" : "Copy link"}
+            {copied ? t("clubs.share.copied") : t("clubs.share.copyLink")}
           </button>
           <button
             onClick={nativeShare}
             className="flex items-center justify-center gap-2 rounded-full bg-gradient-emerald py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
           >
-            <Share2 className="h-3.5 w-3.5" /> Share
+            <Share2 className="h-3.5 w-3.5" /> {t("clubs.share.share")}
           </button>
         </div>
 
-        <p className="mt-4 text-center text-[10px] text-mist">No ego. Just ILWIR.</p>
+        <p className="mt-4 text-center text-[10px] text-mist">{t("clubs.share.noEgo")}</p>
       </div>
     </div>
   );
