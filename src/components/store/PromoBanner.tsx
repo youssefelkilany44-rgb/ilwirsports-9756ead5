@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { X, ArrowRight, Megaphone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useI18n } from "@/lib/i18n";
 import { getStoreOffersPublic, logPromoBannerEvent } from "@/lib/store-offers.functions";
 import { isBannerLive, type PromoBanner as PromoBannerT } from "@/lib/store-offers";
 
@@ -18,6 +19,7 @@ const FLAG_KEY = "store_promo_banner";
 const DISMISS_PREFIX = "ilwir.promo.dismissed.";
 
 export function PromoBanner() {
+  const { t } = useI18n();
   const fetchOffers = useServerFn(getStoreOffersPublic);
   const logEvent = useServerFn(logPromoBannerEvent);
   const [flagOn, setFlagOn] = useState(true);
@@ -93,7 +95,7 @@ export function PromoBanner() {
   return (
     <div
       role="region"
-      aria-label="Store promotion"
+       aria-label={t("store.promo.regionAria")}
       className={`relative border-b bg-gradient-to-r ${palette}`}
     >
       <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2 text-[12px] md:text-[13px]">
@@ -114,14 +116,14 @@ export function PromoBanner() {
             }}
             className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
           >
-            {banner.link_label ?? "See more"}
+             {banner.link_label ?? t("store.promo.seeMore")}
             <ArrowRight className="h-3 w-3" />
           </a>
         )}
         {banner.dismissible && (
           <button
             onClick={dismiss}
-            aria-label="Dismiss promotion"
+             aria-label={t("store.promo.dismiss")}
             className="rounded-full p-1 text-mist hover:bg-white/5 hover:text-pearl"
           >
             <X className="h-3.5 w-3.5" />

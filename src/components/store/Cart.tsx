@@ -229,9 +229,9 @@ export function Cart({ source, mode }: CartProps) {
     },
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey });
-      if (v.quantity === 0) toast.success("Removed from cart");
+      if (v.quantity === 0) toast.success(t("store.cart.removed"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not update cart"),
+    onError: (e: any) => toast.error(e?.message ?? t("store.cart.updateFailed")),
   });
 
   const clearMut = useMutation({
@@ -275,13 +275,13 @@ export function Cart({ source, mode }: CartProps) {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">
-            ILWIR Atelier
+            {t("store.cart.atelier")}
           </p>
           <h1 className="font-display text-3xl font-bold text-pearl">{t("cart.bag")}</h1>
         </div>
         {mode === "sandbox" && (
           <span className="rounded-full bg-amber-400/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-100 ring-1 ring-amber-300/40">
-            Sandbox
+             {t("store.cart.sandbox")}
           </span>
         )}
       </div>
@@ -317,16 +317,16 @@ export function Cart({ source, mode }: CartProps) {
                   {it.product.title}
                   {it.product.kind === "power_up" && (
                     <span className="ml-2 rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-amber-200">
-                      Digital · No shipping
+                       {t("store.cart.digitalNoShipping")}
                     </span>
                   )}
                 </p>
                 <p className="text-xs text-mist">
                   {it.product.kind === "power_up"
-                    ? "Power-Up · activates after payment"
+                     ? t("store.cart.powerUpAfterPayment")
                     : [it.variant.package_title, it.variant.size, it.variant.color]
                         .filter(Boolean)
-                        .join(" / ") || "Default"}
+                         .join(" / ") || t("store.cart.defaultVariant")}
                 </p>
                 <p className="mt-auto text-sm font-bold text-pearl">
                   {fmt(it.line_cents, currency)}
@@ -433,9 +433,9 @@ export function Cart({ source, mode }: CartProps) {
             </Button>
 
             <div className="mt-3 grid grid-cols-3 gap-2 text-[10px] text-mist">
-              <TrustChip icon={ShieldCheck} label="Secure pay" />
-              <TrustChip icon={Truck} label="Tracked ship" />
-              <TrustChip icon={MessageCircle} label="WhatsApp care" />
+               <TrustChip icon={ShieldCheck} label={t("store.cart.securePay")} />
+               <TrustChip icon={Truck} label={t("store.cart.trackedShip")} />
+               <TrustChip icon={MessageCircle} label={t("store.cart.whatsappCare")} />
             </div>
           </div>
 
@@ -445,9 +445,9 @@ export function Cart({ source, mode }: CartProps) {
                 onClick={() => clearMut.mutate()}
                 className="text-xs text-mist hover:text-rose-400"
               >
-                Clear sandbox cart
+                 {t("store.cart.clearSandbox")}
               </button>
-              <p className="text-[11px] text-amber-200/70">Sandbox · no real charges</p>
+               <p className="text-[11px] text-amber-200/70">{t("store.cart.sandboxNoCharges")}</p>
             </div>
           )}
         </div>
@@ -481,6 +481,7 @@ function MemberSavingsRow({
   subtotalCents: number;
   currency: string;
 }) {
+  const { t } = useI18n();
   const { tier } = useMembership();
   const pct = memberDiscountPct(tier);
   if (pct <= 0 || subtotalCents <= 0) {
@@ -492,7 +493,7 @@ function MemberSavingsRow({
         <span className="inline-flex items-center gap-1 uppercase tracking-[0.18em] text-gold/80">
           <Crown className="h-3 w-3" /> Member price
         </span>
-        <span>Unlock 5–10% off · upgrade</span>
+        <span>{t("store.cart.unlockMemberPrice")}</span>
       </Link>
     );
   }

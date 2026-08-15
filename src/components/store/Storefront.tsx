@@ -290,7 +290,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
       {/* THE DROP — featured products rail (or Results header when filtering) */}
       <SectionHeader
         eyebrow={filtering ? t("store.category." + activeCat) : t("store.dropEyebrow")}
-        title={filtering ? `${filtered.length} result${filtered.length === 1 ? "" : "s"}` : t("store.dropTitle")}
+        title={filtering ? t("store.results", { count: filtered.length }) : t("store.dropTitle")}
         hint={filtering ? undefined : t("store.dropHint")}
       />
 
@@ -324,8 +324,8 @@ export function Storefront({ source, mode }: StorefrontProps) {
       ) : filtering ? (
         filtered.length === 0 ? (
           <div className="mx-5 mt-3 rounded-2xl border border-border bg-card p-5 text-center text-sm text-mist">
-            <p className="font-semibold text-pearl">No pieces in this category yet</p>
-            <p className="mt-1 text-xs">Try another category, or clear your search.</p>
+            <p className="font-semibold text-pearl">{t("store.filteredEmptyTitle")}</p>
+            <p className="mt-1 text-xs">{t("store.filteredEmptyBody")}</p>
           </div>
         ) : (
           <div className="mt-3 grid grid-cols-2 gap-3 px-5">
@@ -379,7 +379,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
       {/* REMAINING GRID — full catalog after the drop */}
       {!filtering && products.length > 6 && (
         <>
-          <SectionHeader eyebrow="The Atelier" title="All Pieces" />
+          <SectionHeader eyebrow={t("store.atelier")} title={t("store.allPieces")} />
           <div className="mt-3 grid grid-cols-2 gap-3 px-5">
             {products.slice(6).map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>

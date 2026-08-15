@@ -601,7 +601,7 @@ function RealPaymentStep({
         />
         <PayOpt
           active={method === "duitnow"}
-          title="DuitNow QR"
+          title={t("store.checkout.duitNowQr")}
           sub={t("checkout.manualTransfer")}
           onClick={() => setMethod("duitnow")}
         />
@@ -814,7 +814,7 @@ function SandboxPaymentStep({
           {(
             [
               { id: "hitpay_card", label: t("checkout.card") },
-              { id: "hitpay_duitnow", label: "DuitNow" },
+              { id: "hitpay_duitnow", label: t("store.checkout.duitNow") },
               { id: "manual", label: t("checkout.manual") },
             ] as const
           ).map((m) => (

@@ -511,7 +511,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
   if (isLoading) {
     return (
-      <div className="min-h-[60vh] bg-onyx px-6 py-16 text-center text-mist">Loading the drop…</div>
+      <div className="min-h-[60vh] bg-onyx px-6 py-16 text-center text-mist">{t("store.product.loading")}</div>
     );
   }
   if (isError || !product) {
@@ -660,7 +660,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 <button
                   key="video-thumb"
                   onClick={() => setMediaFocus("video")}
-                  aria-label="Play product video"
+                  aria-label={t("store.product.playVideo")}
                   className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg ring-1 transition ${
                     showVideoHero ? "ring-amber-400" : "ring-border hover:ring-amber-400/40"
                   }`}
@@ -795,7 +795,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               <div className="flex items-start gap-3">
                 <Trophy className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" aria-hidden="true" />
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-pearl">30 Founding Player spots</p>
+                  <p className="text-sm font-bold text-pearl">{t("store.product.foundingSpots")}</p>
                   {foundingCampaign.data?.available && (
                     <div className="mt-2" aria-live="polite">
                       <div className="flex items-center justify-between gap-3 text-[11px] font-semibold uppercase tracking-[0.14em]">
@@ -926,7 +926,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                     needSize ? "font-semibold text-rose-300" : "text-mist"
                   }`}
                 >
-                  {needSize ? "Select a size to continue" : t("product.selectSize")}
+                   {needSize ? t("store.product.selectSizeRequired") : t("product.selectSize")}
                 </p>
                 <button
                   onClick={() => setShowGuide(true)}
@@ -1659,7 +1659,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-bold text-pearl">Size guide (cm)</h3>
+             <h3 className="font-display text-lg font-bold text-pearl">{t("store.product.sizeGuideCm")}</h3>
               <button onClick={() => setShowGuide(false)} className="text-mist">
                 <X className="h-4 w-4" />
               </button>
@@ -1667,10 +1667,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             <table className="mt-4 w-full text-sm">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-widest text-mist">
-                  <th className="py-2">Size</th>
-                  <th>Chest</th>
-                  <th>Waist</th>
-                  <th>Height</th>
+                   <th className="py-2">{t("store.product.size")}</th>
+                   <th>{t("store.product.chest")}</th>
+                   <th>{t("store.product.waist")}</th>
+                   <th>{t("store.product.height")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border text-pearl/85">
@@ -1692,10 +1692,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 ))}
               </tbody>
             </table>
-            <p className="mt-3 text-[11px] text-mist">
-              Measurements are body measurements, not garment. Athletic fit; size up for relaxed
-              drape.
-            </p>
+             <p className="mt-3 text-[11px] text-mist">{t("store.product.measurementNote")}</p>
           </div>
         </div>
       )}
@@ -1731,6 +1728,7 @@ function SizeCalculator({
   onSave: (size: string, fit: FitPref) => Promise<void> | void;
   initialFit?: FitPref;
 }) {
+  const { t } = useI18n();
   const [h, setH] = useState("");
   const [w, setW] = useState("");
   const [fit, setFit] = useState<FitPref>(initialFit);
@@ -1740,19 +1738,19 @@ function SizeCalculator({
   return (
     <div className="mt-4 rounded-2xl border border-border bg-card/40 p-4">
       <p className="text-[11px] uppercase tracking-[0.2em] text-amber-300">
-        Not sure? Save your size
+         {t("store.product.sizeCalculator")}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <input
           inputMode="numeric"
-          placeholder="Height cm"
+           placeholder={t("store.product.heightCm")}
           value={h}
           onChange={(e) => setH(e.target.value)}
           className="w-28 rounded-full border border-border bg-onyx/60 px-3 py-1.5 text-sm text-pearl outline-none focus:border-amber-400/50"
         />
         <input
           inputMode="numeric"
-          placeholder="Weight kg"
+           placeholder={t("store.product.weightKg")}
           value={w}
           onChange={(e) => setW(e.target.value)}
           className="w-28 rounded-full border border-border bg-onyx/60 px-3 py-1.5 text-sm text-pearl outline-none focus:border-amber-400/50"
@@ -1773,9 +1771,9 @@ function SizeCalculator({
         </div>
         {suggestion && (
           <span className="text-xs text-pearl/75">
-            Suggested: <b className="text-amber-200">{suggestion}</b>
+             {t("store.product.suggested")} <b className="text-amber-200">{suggestion}</b>
             {fit === "slim" && base && suggestion !== base && (
-              <span className="ml-1 text-mist">(slim: one size down)</span>
+               <span className="ml-1 text-mist">{t("store.product.slimOneDown")}</span>
             )}
           </span>
         )}
@@ -1792,7 +1790,7 @@ function SizeCalculator({
           }}
           className="ml-auto rounded-full bg-amber-400 px-4 py-1.5 text-xs font-semibold text-onyx hover:bg-amber-300 disabled:opacity-50"
         >
-          {saving ? "Saving…" : "Save to profile"}
+           {saving ? t("store.product.saving") : t("store.product.saveProfile")}
         </button>
       </div>
     </div>
@@ -1828,12 +1826,13 @@ function RatingSummary({
   productSlug?: string;
   source?: StorefrontSource;
 }) {
+  const { t } = useI18n();
   const count = reviews?.length ?? 0;
   const canLink = !!productSlug && source !== "preview";
   if (count === 0) {
     return (
       <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-mist">
-        <Star className="h-3 w-3 text-amber-300" /> Be the first to represent
+         <Star className="h-3 w-3 text-amber-300" /> {t("store.product.beFirst")}
       </p>
     );
   }
@@ -1853,9 +1852,9 @@ function RatingSummary({
         </span>
       </span>
       <span className="text-[11px]">
-        {count} verified review{count === 1 ? "" : "s"}
+         {t("store.product.verifiedReviews", { count })}
         {canLink && (
-          <span className="ml-1 text-amber-300 underline-offset-2 hover:underline">· read all</span>
+           <span className="ml-1 text-amber-300 underline-offset-2 hover:underline">· {t("store.product.readAll")}</span>
         )}
       </span>
     </>
@@ -1890,6 +1889,7 @@ function ReviewComposer({
   productId: string;
   onSubmitted: () => void;
 }) {
+  const { t } = useI18n();
   const submitFn = useServerFn(submitProductReview);
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState(0);
@@ -1907,7 +1907,7 @@ function ReviewComposer({
   if (done) {
     return (
       <div className="mt-6 flex items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">
-        <Check className="h-4 w-4" /> Thanks — your review is live. Wear the code.
+         <Check className="h-4 w-4" /> {t("store.product.reviewLive")}
       </div>
     );
   }
@@ -1918,23 +1918,23 @@ function ReviewComposer({
         onClick={() => setOpen(true)}
         className="mt-6 inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-5 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-amber-400/10"
       >
-        <Star className="h-4 w-4" /> Rate your kit
+         <Star className="h-4 w-4" /> {t("store.product.rateKit")}
       </button>
     );
   }
 
   return (
     <div className="mt-6 rounded-2xl border border-border bg-card/60 p-4">
-      <p className="font-display text-sm font-semibold text-pearl">Rate your kit</p>
+       <p className="font-display text-sm font-semibold text-pearl">{t("store.product.rateKit")}</p>
       <p className="mt-0.5 text-[11px] text-mist">
-        Verified buyers only — your honest word helps the next player.
+         {t("store.product.verifiedBuyers")}
       </p>
       <div className="mt-3 flex gap-1.5">
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             key={n}
             type="button"
-            aria-label={`${n} star${n > 1 ? "s" : ""}`}
+             aria-label={t("store.product.starAria", { count: n })}
             onClick={() => setRating(n)}
             className="transition"
           >
@@ -1951,7 +1951,7 @@ function ReviewComposer({
         onChange={(e) => setBody(e.target.value)}
         maxLength={1000}
         rows={3}
-        placeholder="How does it fit, feel, represent? (optional)"
+         placeholder={t("store.product.reviewPlaceholder")}
         className="mt-3 w-full resize-none rounded-xl border border-border bg-onyx/60 px-3 py-2 text-sm text-pearl placeholder:text-mist/50 focus:border-amber-400/40 focus:outline-none"
       />
       {submit.error && (
@@ -1963,13 +1963,13 @@ function ReviewComposer({
           disabled={rating === 0 || submit.isPending}
           className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-5 py-2 text-sm font-semibold text-onyx transition hover:bg-amber-300 disabled:opacity-50"
         >
-          {submit.isPending ? "Posting…" : "Post review"}
+           {submit.isPending ? t("store.product.posting") : t("store.product.postReview")}
         </button>
         <button
           onClick={() => setOpen(false)}
           className="rounded-full border border-border px-4 py-2 text-sm text-mist hover:text-pearl"
         >
-          Cancel
+           {t("store.product.cancel")}
         </button>
       </div>
     </div>
@@ -2013,28 +2013,29 @@ function TopPhotoReview({ reviews }: { reviews: StorefrontReview[] }) {
  * primary buy CTA. It only states behavior supported by the checkout flow.
  */
 function TrustCluster() {
+  const { t } = useI18n();
   return (
     <div className="mt-4 rounded-2xl border border-border bg-card/60 p-3">
       <div className="flex items-center gap-2 text-xs font-semibold text-pearl">
         <ListChecks className="h-3.5 w-3.5 text-emerald-300" />
-        Package and size confirmed before payment
+         {t("store.product.packageConfirmed")}
       </div>
       <ul className="mt-2 grid gap-1.5 text-[11px] text-pearl/75 sm:grid-cols-2">
         <li className="flex items-center gap-2">
           <PackageCheck className="h-3 w-3 text-amber-300" />
-          Order total calculated at checkout
+           {t("store.product.orderTotalCalculated")}
         </li>
         <li className="flex items-center gap-2">
           <Shield className="h-3 w-3 text-amber-300" />
-          No account needed to start — we set it up for you
+           {t("store.product.noAccountNeeded")}
         </li>
         <li className="flex items-center gap-2">
           <Lock className="h-3 w-3 text-emerald-300" />
-          Secure encrypted checkout
+           {t("store.product.secureCheckout")}
         </li>
         <li className="flex items-center gap-2">
           <ShoppingBag className="h-3 w-3 text-emerald-300" />
-          Order status stays available after checkout
+           {t("store.product.orderStatusAvailable")}
         </li>
       </ul>
     </div>
@@ -2043,16 +2044,17 @@ function TrustCluster() {
 
 /** Compact one-line trust rail above the sticky mobile CTA. */
 function MobileTrustRail() {
+  const { t } = useI18n();
   return (
     <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.14em] text-mist">
       <span className="inline-flex items-center gap-1 text-emerald-300">
-        <ListChecks className="h-3 w-3" /> Package
+         <ListChecks className="h-3 w-3" /> {t("store.product.package")}
       </span>
       <span className="inline-flex items-center gap-1">
-        <Lock className="h-3 w-3 text-emerald-300" /> Secure
+         <Lock className="h-3 w-3 text-emerald-300" /> {t("store.product.secure")}
       </span>
       <span className="inline-flex items-center gap-1">
-        <PackageCheck className="h-3 w-3 text-amber-300" /> Trackable
+         <PackageCheck className="h-3 w-3 text-amber-300" /> {t("store.product.trackable")}
       </span>
     </div>
   );
@@ -2069,6 +2071,7 @@ function normalizeIso(iso: string): string {
   return /[zZ]|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`;
 }
 function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
+  const { t } = useI18n();
   // useDevNow ticks at 1Hz and honors the dev time-warp control in dev.
   const now = useDevNow(!!untilIso);
   const end = untilIso ? Date.parse(normalizeIso(untilIso)) : NaN;
@@ -2096,9 +2099,9 @@ function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
       role="timer"
       aria-live="polite"
       aria-atomic="true"
-      aria-label={`Members shop now, public access in ${label}`}
+       aria-label={t("store.product.membersAccessAria", { time: label })}
     >
-      <DiamondIcon className="h-3 w-3" aria-hidden="true" /> Members shop now · public in{" "}
+       <DiamondIcon className="h-3 w-3" aria-hidden="true" /> {t("store.product.membersAccess", { time: label })}{" "}
       <span>{label}</span>
     </p>
   );

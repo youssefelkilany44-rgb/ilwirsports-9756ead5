@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Volume2, VolumeX, Pause, Play } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 const MUTE_STORAGE_KEY = "ilwir.pdp.video.muted";
 
@@ -51,6 +52,7 @@ export function ProductVideo({
   /** "hero" shows full chrome; "cover" is compact (card cover, autoplay only). */
   variant?: "hero" | "cover";
 }) {
+  const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
@@ -159,12 +161,12 @@ export function ProductVideo({
         poster ? (
           <img
             src={poster}
-            alt={title ? `${title} — product image` : "Product image"}
+            alt={title ? t("store.product.imageAlt", { title }) : t("store.product.image")}
             className="absolute inset-0 h-full w-full object-contain"
           />
         ) : (
           <div className="absolute inset-0 grid place-items-center text-xs text-mist">
-            Video unavailable
+            {t("store.product.videoUnavailable")}
           </div>
         )
       ) : (
@@ -188,7 +190,7 @@ export function ProductVideo({
             playsInline
             preload="metadata"
             autoPlay={!reducedMotion}
-            aria-label={title ? `${title} — product video` : "Product video"}
+            aria-label={title ? t("store.product.videoAria", { title }) : t("store.product.video")}
             onPlay={() => setPlaying(true)}
             onPause={() => setPlaying(false)}
             onError={() => setErrored(true)}
@@ -212,7 +214,7 @@ export function ProductVideo({
               if (el.paused) void el.play().catch(() => undefined);
               else el.pause();
             }}
-            aria-label={playing ? "Pause video" : "Play video"}
+            aria-label={playing ? t("store.product.pauseVideo") : t("store.product.playVideo")}
             className="pointer-events-auto rounded-full bg-black/50 p-2 text-pearl backdrop-blur-sm ring-1 ring-white/10 hover:bg-black/70"
           >
             {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
@@ -231,11 +233,11 @@ export function ProductVideo({
                 /* ignore storage failures */
               }
             }}
-            aria-label={muted ? "Unmute video" : "Mute video"}
+            aria-label={muted ? t("store.product.unmuteVideo") : t("store.product.muteVideo")}
             className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-[11px] font-medium text-pearl backdrop-blur-sm ring-1 ring-white/20 hover:bg-black/80"
           >
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-            <span className="hidden sm:inline">{muted ? "Tap to unmute" : "Mute"}</span>
+            <span className="hidden sm:inline">{muted ? t("store.product.tapToUnmute") : t("store.product.mute")}</span>
           </button>
         </div>
       )}

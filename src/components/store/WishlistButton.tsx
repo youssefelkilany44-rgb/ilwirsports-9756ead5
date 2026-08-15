@@ -11,6 +11,7 @@ import { Heart } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toggleWishlist, saveGuestWishlist } from "@/lib/store.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { useI18n } from "@/lib/i18n";
 
 const GUEST_EMAIL_KEY = "ilwir_wishlist_guest_email";
 const GUEST_SAVES_KEY = "ilwir_wishlist_guest_saves"; // JSON array of product_ids
@@ -41,6 +42,7 @@ export function WishlistButton({
   variant?: "overlay" | "inline";
   stopBubble?: boolean;
 }) {
+  const { t } = useI18n();
   const toggle = useServerFn(toggleWishlist);
   const saveGuest = useServerFn(saveGuestWishlist);
 
@@ -115,11 +117,11 @@ export function WishlistButton({
         }
         setSaved(true);
         setShowCapture(false);
-        setMsg("Saved. We'll email you the moment it moves.");
+        setMsg(t("store.wishlist.savedMessage"));
       } else if (r.reason === "suppressed") {
-        setMsg("This email is unsubscribed from ILWIR alerts.");
+        setMsg(t("store.wishlist.unsubscribed"));
       } else {
-        setMsg("Could not save right now.");
+        setMsg(t("store.wishlist.saveFailed"));
       }
     } catch (err) {
       setMsg((err as Error).message);
@@ -139,7 +141,7 @@ export function WishlistButton({
     <div ref={rootRef} className="relative inline-block">
       <button
         type="button"
-        aria-label={saved ? "Saved to wishlist" : "Save to wishlist"}
+        aria-label={saved ? t("store.wishlist.savedAria") : t("store.wishlist.saveAria")}
         aria-pressed={saved}
         onClick={handleClick}
         disabled={busy}
@@ -150,7 +152,7 @@ export function WishlistButton({
           strokeWidth={2}
         />
         {variant === "inline" && (
-          <span className="text-xs font-medium">{saved ? "Saved" : "Save"}</span>
+          <span className="text-xs font-medium">{saved ? t("store.wishlist.saved") : t("store.wishlist.save")}</span>
         )}
       </button>
 
@@ -159,9 +161,9 @@ export function WishlistButton({
           className="absolute right-0 top-full z-30 mt-2 w-72 rounded-xl border border-amber-300/30 bg-onyx/95 p-3 text-left text-xs text-mist shadow-2xl backdrop-blur-md"
           onClick={(e) => e.stopPropagation()}
         >
-          <p className="mb-2 font-semibold text-pearl">Save your kit</p>
+          <p className="mb-2 font-semibold text-pearl">{t("store.wishlist.title")}</p>
           <p className="mb-3 text-mist/80">
-            We'll email you the moment it's back in stock or drops in price.
+            {t("store.wishlist.body")}
           </p>
           <form
             onSubmit={(e) => {
@@ -174,7 +176,7 @@ export function WishlistButton({
             <input
               type="email"
               required
-              placeholder="you@example.com"
+              placeholder={t("store.wishlist.emailPlaceholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="min-w-0 flex-1 rounded-md border border-border bg-black/40 px-2 py-1.5 text-xs text-pearl placeholder:text-mist/50 focus:border-amber-300/60 focus:outline-none"
@@ -184,7 +186,7 @@ export function WishlistButton({
               disabled={busy}
               className="rounded-md bg-amber-400 px-3 py-1.5 text-xs font-semibold text-onyx hover:bg-amber-300 disabled:opacity-50"
             >
-              Save
+              {t("store.wishlist.save")}
             </button>
           </form>
           {msg && <p className="mt-2 text-[11px] text-amber-200/80">{msg}</p>}

@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getMyActiveBoost } from "@/lib/store-boosts.functions";
+import { useI18n } from "@/lib/i18n";
 
 function formatRemaining(ms: number) {
   if (ms <= 0) return "expired";
@@ -18,6 +19,7 @@ function formatRemaining(ms: number) {
 }
 
 export function BoostBanner({ className = "" }: { className?: string }) {
+  const { t } = useI18n();
   const fn = useServerFn(getMyActiveBoost);
   const qc = useQueryClient();
   const { data, refetch } = useQuery({
@@ -66,15 +68,15 @@ export function BoostBanner({ className = "" }: { className?: string }) {
   const remaining = Math.max(0, new Date(data.expiresAt).getTime() - now);
   if (remaining <= 0) return null;
 
-  const sourceLabel = data.source === "membership" ? "Membership" : "Store";
+  const sourceLabel = data.source === "membership" ? t("store.boost.membership") : t("store.boost.store");
 
   return (
     <div
       className={`flex items-center gap-2 rounded-full border border-amber-400/40 bg-gradient-to-r from-amber-500/20 to-yellow-500/10 px-3 py-1.5 text-xs text-amber-100 shadow-[0_0_20px_rgba(251,191,36,0.25)] ${className}`}
-      aria-label={`XP boosted ${data.multiplier}x from ${sourceLabel}`}
+      aria-label={t("store.boost.bannerAria", { multiplier: data.multiplier, source: sourceLabel })}
     >
       <Zap className="h-3.5 w-3.5 text-amber-300" />
-      <span className="font-display font-semibold tracking-widest">BOOSTED x{data.multiplier}</span>
+      <span className="font-display font-semibold tracking-widest">{t("store.boost.boosted", { multiplier: data.multiplier })}</span>
       <span className="text-amber-100/80">· {formatRemaining(remaining)}</span>
       <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-amber-200/90">
         {sourceLabel}
