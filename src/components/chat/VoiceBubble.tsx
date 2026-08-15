@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Play, Pause } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 export function VoiceBubble({
   url,
@@ -10,6 +11,7 @@ export function VoiceBubble({
   durationMs?: number | null;
   mine: boolean;
 }) {
+  const { t } = useI18n();
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -49,6 +51,7 @@ export function VoiceBubble({
       <button
         type="button"
         onClick={toggle}
+        aria-label={playing ? t("chats.voice.pause") : t("chats.voice.play")}
         className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
           mine ? "bg-white/15" : "bg-emerald-core/15 text-emerald-glow"
         }`}

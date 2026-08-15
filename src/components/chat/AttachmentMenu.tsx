@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Image as ImageIcon, X } from "lucide-react";
 import { tap, transitions } from "@/lib/motion";
+import { useI18n } from "@/lib/i18n";
 
 export function AttachmentMenu({
   onPickImage,
@@ -10,6 +11,7 @@ export function AttachmentMenu({
   onPickImage: (file: File) => void;
   disabled?: boolean;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -31,7 +33,7 @@ export function AttachmentMenu({
         transition={transitions.spring}
         onClick={() => setOpen((o) => !o)}
         className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-mist transition-colors hover:text-pearl hover:border-[var(--hairline-strong)] disabled:opacity-50"
-        aria-label="Attach"
+        aria-label={t("chats.attachment.attach")}
         aria-expanded={open}
       >
         <motion.span
@@ -63,7 +65,7 @@ export function AttachmentMenu({
               }}
               className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-pearl hover:bg-emerald-core/10"
             >
-              <ImageIcon className="h-4 w-4 text-emerald-glow" /> Photo
+              <ImageIcon className="h-4 w-4 text-emerald-glow" /> {t("chats.attachment.photo")}
             </motion.button>
           </motion.div>
         )}

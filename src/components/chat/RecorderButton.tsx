@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 export function RecorderButton({
   onRecorded,
@@ -8,6 +9,7 @@ export function RecorderButton({
   onRecorded: (blob: Blob, durationMs: number) => void;
   disabled?: boolean;
 }) {
+  const { t } = useI18n();
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const recRef = useRef<MediaRecorder | null>(null);
@@ -68,7 +70,7 @@ export function RecorderButton({
         className="flex h-11 items-center gap-2 rounded-full bg-destructive/15 px-4 text-[11px] font-bold uppercase tracking-[0.2em] text-destructive"
       >
         <span className="h-2 w-2 animate-pulse rounded-full bg-destructive" />
-        {sec}s · stop
+        {t("chats.recording.stop", { seconds: sec })}
         <Square className="h-3.5 w-3.5" />
       </button>
     );
@@ -83,7 +85,7 @@ export function RecorderButton({
       onMouseLeave={() => recording && stop()}
       disabled={disabled}
       className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-mist disabled:opacity-50"
-      aria-label="Record voice"
+      aria-label={t("chats.recording.recordVoice")}
     >
       <Mic className="h-4 w-4" />
     </button>

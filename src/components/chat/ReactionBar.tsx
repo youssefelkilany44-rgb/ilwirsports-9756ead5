@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Smile } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 export const REACTIONS = ["❤️", "🔥", "💪", "🤲", "✅", "😂"] as const;
 
@@ -74,12 +75,13 @@ export function EmojiPicker({
 }
 
 export function ReactTrigger({ onClick }: { onClick: () => void }) {
+  const { t } = useI18n();
   return (
     <button
       type="button"
       onClick={onClick}
       className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card text-mist opacity-0 transition group-hover:opacity-100"
-      aria-label="React"
+      aria-label={t("chats.action.react")}
     >
       <Smile className="h-3.5 w-3.5" />
     </button>

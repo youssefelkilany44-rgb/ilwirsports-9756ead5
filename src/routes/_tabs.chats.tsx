@@ -26,6 +26,7 @@ import { MembershipInlineBanner } from "@/components/membership/MembershipEntry"
 import { SupportPinnedRows } from "@/components/support/SupportPinnedRow";
 import { ErrorState } from "@/components/ui/empty-state";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_tabs/chats")({
   component: () => (
@@ -67,9 +68,12 @@ type ChatRow = {
   /** For direct messages: whether the other user has the ILWIR blue tick. */
   otherVerified?: boolean;
   sortTs?: number;
+  previewKey?: string;
+  previewParams?: Record<string, string | number>;
 };
 
 function ChatsPage() {
+  const { t } = useI18n();
   const [tab, setTab] = useState<TopTab>("chats");
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
@@ -217,12 +221,12 @@ function ChatsPage() {
       <header className="px-4 pt-5">
         {/* Segmented Chats / Requests */}
         <div className="flex rounded-full bg-white/[0.04] border border-white/10 p-1">
-          {(["chats", "requests"] as TopTab[]).map((t) => {
-            const active = tab === t;
+          {(["chats", "requests"] as TopTab[]).map((tabName) => {
+            const active = tab === tabName;
             return (
               <button
-                key={t}
-                onClick={() => setTab(t)}
+                key={tabName}
+                onClick={() => setTab(tabName)}
                 className={cn(
                   "relative flex-1 h-10 rounded-full text-sm font-semibold capitalize transition-colors",
                   active
@@ -230,10 +234,10 @@ function ChatsPage() {
                     : "text-mist",
                 )}
               >
-                {t}
-                {t === "requests" && requestCount > 0 && (
+                {tabName === "chats" ? t("chats.tab.chats") : t("chats.tab.requests")}
+                {tabName === "requests" && requestCount > 0 && (
                   <span
-                    aria-label={`${requestCount} pending`}
+                    aria-label={t("chats.requests.pending", { count: requestCount })}
                     className={cn(
                       "ml-2 inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold leading-4",
                       active
@@ -256,12 +260,12 @@ function ChatsPage() {
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search"
+              placeholder={t("chats.search.placeholder")}
               className="h-12 rounded-2xl bg-white/[0.04] border-white/10 pl-11 text-pearl placeholder:text-mist/70 focus-visible:ring-2 focus-visible:ring-[var(--emerald-glow)]/40"
             />
           </div>
           <button
-            aria-label="New message"
+            aria-label={t("chats.action.newMessage")}
             className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm"
           >
             <UserPlus2 className="h-5 w-5" />
@@ -292,7 +296,7 @@ function ChatsPage() {
                     active ? "bg-white/[0.08] text-pearl font-semibold" : "text-mist",
                   )}
                 >
-                  {f}
+                  {t(`chats.filter.${f}`)}
                 </button>
               );
             })}
@@ -300,9 +304,9 @@ function ChatsPage() {
         )}
         <MembershipInlineBanner
           className="mt-4"
-          eyebrow="Companion voices"
-          title="Unlock all 4 voices with ILWIR+"
-          subtitle="Gentle is free · Premium voices for members"
+          eyebrow={t("chats.membership.eyebrow")}
+          title={t("chats.membership.title")}
+          subtitle={t("chats.membership.subtitle")}
         />
       </header>
 
@@ -328,14 +332,14 @@ function ChatsPage() {
               <Skeletons />
             ) : isError ? (
               <ErrorState
-                title="Couldn't load your chats"
-                description="Check your connection and pull to refresh."
+                title={t("chats.error.title")}
+                description={t("chats.error.description")}
                 action={
                   <button
                     onClick={() => refetch()}
                     className="rounded-full border border-border bg-card px-4 py-1.5 text-xs text-pearl"
                   >
-                    Retry
+                    {t("chats.action.retry")}
                   </button>
                 }
               />
@@ -399,6 +403,7 @@ function Skeletons() {
 }
 
 const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
+  const { t } = useI18n();
   const lc = row.lifecycle ?? "active";
   const archived = lc === "ended" || lc === "cancelled" || lc === "locked" || lc === "blocked";
   const isDm = row.kind === "direct" && !!row.otherUserId;
@@ -447,12 +452,12 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
 
           {row.badge === "session" && !archived && (
             <span className="shrink-0 rounded-full bg-[var(--emerald-core)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--emerald-glow)]">
-              session
+              {t("chats.label.session")}
             </span>
           )}
           {row.badge === "club" && (
             <span className="shrink-0 rounded-full bg-[var(--gold)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--gold)]">
-              club
+              {t("chats.label.club")}
             </span>
           )}
           <LifecycleChip lifecycle={lc} />
@@ -464,7 +469,9 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
           )}
         >
           {row.readOnly && <Lock className="h-3 w-3 shrink-0" />}
-          <span className="truncate">{row.preview}</span>
+          <span className="truncate">
+            {row.previewKey ? t(row.previewKey, row.previewParams) : row.preview}
+          </span>
         </p>
       </div>
       <div className="flex flex-col items-end gap-1">
@@ -484,6 +491,7 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
 });
 
 function LifecycleChip({ lifecycle }: { lifecycle: NonNullable<ChatRow["lifecycle"]> }) {
+  const { t } = useI18n();
   if (lifecycle === "active" || lifecycle === "upcoming") {
     const isLive = lifecycle === "active";
     return (
@@ -496,7 +504,7 @@ function LifecycleChip({ lifecycle }: { lifecycle: NonNullable<ChatRow["lifecycl
         )}
       >
         {isLive ? <Radio className="h-2.5 w-2.5" /> : <CalendarClock className="h-2.5 w-2.5" />}
-        {isLive ? "Live" : "Upcoming"}
+        {isLive ? t("chats.lifecycle.live") : t("chats.lifecycle.upcoming")}
       </span>
     );
   }
@@ -504,14 +512,14 @@ function LifecycleChip({ lifecycle }: { lifecycle: NonNullable<ChatRow["lifecycl
     return (
       <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold text-mist">
         <Lock className="h-2.5 w-2.5" />
-        {lifecycle === "locked" ? "Locked" : "Ended"}
+        {lifecycle === "locked" ? t("chats.lifecycle.locked") : t("chats.lifecycle.ended")}
       </span>
     );
   }
   if (lifecycle === "cancelled") {
     return (
       <span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
-        Cancelled
+        {t("chats.lifecycle.cancelled")}
       </span>
     );
   }
@@ -519,7 +527,7 @@ function LifecycleChip({ lifecycle }: { lifecycle: NonNullable<ChatRow["lifecycl
     return (
       <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
         <Ban className="h-2.5 w-2.5" />
-        Blocked
+        {t("chats.lifecycle.blocked")}
       </span>
     );
   }
@@ -527,13 +535,14 @@ function LifecycleChip({ lifecycle }: { lifecycle: NonNullable<ChatRow["lifecycl
 }
 
 function ChatsEmpty() {
+  const { t } = useI18n();
   return (
     <div className="flex flex-col items-center justify-center px-8 pt-24 text-center">
       <div className="grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-white/[0.04]">
         <MessageCircle className="h-6 w-6 text-mist" />
       </div>
-      <h3 className="mt-4 text-base font-semibold text-pearl">No conversations yet</h3>
-      <p className="mt-1 text-sm text-mist">Your chats will appear here</p>
+      <h3 className="mt-4 text-base font-semibold text-pearl">{t("chats.empty.title")}</h3>
+      <p className="mt-1 text-sm text-mist">{t("chats.empty.description")}</p>
     </div>
   );
 }
@@ -547,33 +556,34 @@ function UniversalSearchResults({
   loading: boolean;
   results: ChatSearchResults | undefined;
 }) {
+  const { t } = useI18n();
   const openPlayer = useOpenPlayer();
   const totalCount =
     (results?.players.length ?? 0) + (results?.clubs.length ?? 0) + (results?.sessions.length ?? 0);
 
   return (
     <section
-      aria-label="Search across ILWIR"
+      aria-label={t("chats.search.across")}
       className="mx-4 mb-4 rounded-3xl border border-white/10 bg-white/[0.03] p-3"
     >
       <header className="flex items-center justify-between px-1 pb-2">
         <div className="flex items-center gap-2">
           <DiamondIcon className="h-3.5 w-3.5 text-[var(--emerald-glow)]" />
           <p className="text-[12px] font-semibold uppercase tracking-wide text-mist">
-            ILWIR results for <span className="text-pearl">"{q}"</span>
+            {t("chats.search.resultsFor", { query: q })}
           </p>
         </div>
-        {loading ? <span className="text-[11px] text-mist">searching…</span> : null}
+        {loading ? <span className="text-[11px] text-mist">{t("chats.search.searching")}</span> : null}
       </header>
 
       {!loading && totalCount === 0 ? (
         <p className="px-3 pb-3 pt-2 text-[13px] text-mist">
-          Nothing matched in players, clubs, or sessions.
+          {t("chats.search.noResults")}
         </p>
       ) : null}
 
       {results && results.players.length > 0 && (
-        <ResultGroup label="Players" count={results.players.length}>
+        <ResultGroup label={t("chats.results.players")} count={results.players.length}>
           {results.players.map((p) => (
             <button
               key={p.id}
@@ -609,7 +619,7 @@ function UniversalSearchResults({
       )}
 
       {results && results.clubs.length > 0 && (
-        <ResultGroup label="Clubs" count={results.clubs.length}>
+        <ResultGroup label={t("chats.results.clubs")} count={results.clubs.length}>
           {results.clubs.map((c) => (
             <Link
               key={c.id}
@@ -628,13 +638,13 @@ function UniversalSearchResults({
                   <p className="truncate text-[14px] font-semibold text-pearl">{c.name}</p>
                   {c.is_member && (
                     <span className="rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--gold)]">
-                      Member
+                      {t("chats.results.member")}
                     </span>
                   )}
                 </div>
                 <p className="mt-0.5 flex items-center gap-1 text-[12px] text-mist">
                   <Users className="h-3 w-3" />
-                  {c.member_count} member{c.member_count === 1 ? "" : "s"}
+                  {t("chats.results.members", { count: c.member_count })}
                 </p>
               </div>
             </Link>
@@ -643,7 +653,7 @@ function UniversalSearchResults({
       )}
 
       {results && results.sessions.length > 0 && (
-        <ResultGroup label="Sessions" count={results.sessions.length}>
+        <ResultGroup label={t("chats.results.sessions")} count={results.sessions.length}>
           {results.sessions.map((s) => (
             <Link
               key={s.id}
@@ -659,7 +669,7 @@ function UniversalSearchResults({
                   <p className="truncate text-[14px] font-semibold text-pearl">{s.title}</p>
                   {s.is_participant && (
                     <span className="rounded-full bg-[var(--emerald-core)]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--emerald-glow)]">
-                      Joined
+                      {t("chats.results.joined")}
                     </span>
                   )}
                 </div>
@@ -702,13 +712,14 @@ function ResultGroup({
 }
 
 function RequestsEmpty() {
+  const { t } = useI18n();
   return (
     <div className="flex flex-col items-center justify-center px-8 pt-24 text-center">
       <div className="grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-white/[0.04]">
         <Mail className="h-6 w-6 text-mist" />
       </div>
-      <h3 className="mt-4 text-base font-semibold text-pearl">No message requests</h3>
-      <p className="mt-1 text-sm text-mist">New message requests will appear here</p>
+      <h3 className="mt-4 text-base font-semibold text-pearl">{t("chats.requests.emptyTitle")}</h3>
+      <p className="mt-1 text-sm text-mist">{t("chats.requests.emptyDescription")}</p>
     </div>
   );
 }
@@ -806,7 +817,8 @@ async function fetchChats(): Promise<ChatRow[]> {
       kind: "club",
       refId: c.id,
       title: c.name,
-      preview: "No messages yet",
+      preview: "",
+      previewKey: "chats.message.noMessages",
       avatar: c.logo_url,
       badge: "club",
       isGroup: true,
@@ -909,7 +921,18 @@ async function fetchChats(): Promise<ChatRow[]> {
         otherVerified: !!prof?.is_verified,
 
         title: prof?.display_name ?? prof?.username ?? "Player",
-        preview: mine ? `You: ${previewBody}` : previewBody,
+        preview: previewBody,
+        previewKey:
+          mine && previewBody
+            ? "chats.preview.you"
+            : last?.deleted_at
+              ? "chats.message.deleted"
+              : last?.kind === "image"
+                ? "chats.message.photo"
+                : last?.kind === "audio"
+                  ? "chats.message.voiceMessage"
+                  : undefined,
+        previewParams: mine && previewBody ? { message: previewBody } : undefined,
         avatar: prof?.avatar_url ?? null,
         unread: unreadMap.get(t.id) ?? 0,
         ts: ts ? formatRelative(new Date(ts)) : null,
@@ -970,6 +993,20 @@ function sessionRow(s: any, isHost: boolean, partStatus: string): ChatRow {
     refId: s.id,
     title: s.title ?? "Session",
     preview,
+    previewKey:
+      lifecycle === "cancelled"
+        ? "chats.status.sessionCancelled"
+        : lifecycle === "blocked"
+          ? "chats.status.noAccess"
+          : lifecycle === "ended"
+            ? "chats.status.archived"
+            : lifecycle === "locked"
+              ? "chats.status.locked"
+              : live
+                ? "chats.status.liveNow"
+                : isHost
+                  ? "chats.status.hosting"
+                  : "chats.status.prematch",
     badge: "session",
     isGroup: true,
     isHost,

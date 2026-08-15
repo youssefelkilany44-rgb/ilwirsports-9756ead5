@@ -2,11 +2,14 @@
  * Centered "Today" / "Yesterday" / date chip that separates message groups
  * by day. Shared across DM, session, and (future) club chats.
  */
+import { useI18n } from "@/lib/i18n";
+
 export function DateDivider({ label }: { label: string }) {
+  const { t } = useI18n();
   return (
     <div className="my-3 flex items-center justify-center">
       <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist ring-1 ring-white/10">
-        {label}
+        {label.startsWith("chats.date.") ? t(label) : label}
       </span>
     </div>
   );
@@ -27,8 +30,8 @@ export function formatDayLabel(iso: string): string {
   const today = new Date();
   const yesterday = new Date();
   yesterday.setDate(today.getDate() - 1);
-  if (isSameLocalDay(iso, today.toISOString())) return "Today";
-  if (isSameLocalDay(iso, yesterday.toISOString())) return "Yesterday";
+  if (isSameLocalDay(iso, today.toISOString())) return "chats.date.today";
+  if (isSameLocalDay(iso, yesterday.toISOString())) return "chats.date.yesterday";
   const sameYear = d.getFullYear() === today.getFullYear();
   return d.toLocaleDateString(undefined, {
     month: "short",

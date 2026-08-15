@@ -33,6 +33,7 @@ import { ReplyQuote, type QuoteSource } from "@/components/chat/ReplyQuote";
 import { SwipeToReply } from "@/components/chat/SwipeToReply";
 import { userColor } from "@/components/chat/userColor";
 import { useLongPress } from "@/hooks/use-long-press";
+import { useI18n } from "@/lib/i18n";
 
 export type ChatBubbleMsg = {
   id: string;
@@ -99,6 +100,7 @@ export function ChatBubble({
   /** Optional ref for scroll-to-message-on-quote-tap. */
   bubbleRef?: (el: HTMLDivElement | null) => void;
 }) {
+  const { t } = useI18n();
   const deleted = !!msg.deleted_at;
   const hasReactions = reactions.length > 0;
   const isGroup = variant === "group";
@@ -134,7 +136,7 @@ export function ChatBubble({
             {isGroup && !mine && showHeader && (
               <p className={`mb-0.5 px-1 text-[11px] ${userColor(msg.user_id)}`}>
                 <TierName
-                  name={msg.profiles?.display_name ?? "Player"}
+                  name={msg.profiles?.display_name ?? t("chats.common.player")}
                   tier={msg.profiles?.display_tier}
                   verified={!!msg.profiles?.is_verified}
                   verifiedSize="xs"
@@ -146,7 +148,7 @@ export function ChatBubble({
               <div className="relative" {...longPress}>
                 {deleted ? (
                   <div className="rounded-2xl border border-border bg-card px-3 py-2 text-xs italic text-mist">
-                    Message deleted
+                    {t("chats.message.deleted")}
                   </div>
                 ) : msg.kind === "image" && msg.media_url ? (
                   <div
@@ -222,7 +224,7 @@ export function ChatBubble({
                   type="button"
                   onClick={onDelete}
                   className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card text-mist opacity-0 transition group-hover:opacity-100"
-                  aria-label="Delete"
+                  aria-label={t("chats.action.delete")}
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -243,7 +245,7 @@ export function ChatBubble({
 
             {mine && readers.length > 0 && (
               <div className="mt-1 flex items-center justify-end gap-1 text-[9px] uppercase tracking-[0.2em] text-emerald-glow">
-                <span>Seen</span>
+                <span>{t("chats.message.seen")}</span>
                 <div className="flex -space-x-1.5">
                   {readers.slice(0, 4).map((r, idx) => (
                     <div

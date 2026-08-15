@@ -9,6 +9,7 @@
  * to open the full emoji picker.
  */
 import { useMemo } from "react";
+import { useI18n } from "@/lib/i18n";
 
 export type ReactionLite = { emoji: string; user_id: string };
 
@@ -23,6 +24,7 @@ export function ReactionPill({
   mine: boolean;
   onToggle: (emoji: string) => void;
 }) {
+  const { t } = useI18n();
   const grouped = useMemo(() => {
     const map = new Map<string, { count: number; mine: boolean }>();
     for (const r of reactions) {
@@ -56,7 +58,7 @@ export function ReactionPill({
           className={`flex items-center gap-0.5 rounded-full px-1 text-[11px] leading-none transition-colors ${
             g.mine ? "text-emerald-glow" : "text-pearl"
           }`}
-          aria-label={`${emoji} ${g.count}`}
+          aria-label={t("chats.reaction.label", { emoji, count: g.count })}
         >
           <span>{emoji}</span>
         </button>
