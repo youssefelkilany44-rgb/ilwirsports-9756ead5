@@ -7,10 +7,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getHomeCompeteCounts } from "@/lib/leagues.functions";
 import { useAuthReady } from "@/hooks/use-user-id";
+import { useI18n } from "@/lib/i18n";
 
 const HOME_COMPETE_COUNTS_REV = "server-fn-only-v2";
 
 export function HomeCompeteCard() {
+  const { t } = useI18n();
   const { user, isReady } = useAuthReady();
   const fn = useServerFn(getHomeCompeteCounts);
   const { data } = useQuery({
@@ -41,50 +43,54 @@ export function HomeCompeteCard() {
 
       <div className="relative p-5">
         <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-          <span aria-hidden>⚡</span> Compete
+          <span aria-hidden>⚡</span> {t("home.compete.label")}
         </p>
 
         <h3 className="mt-1.5 font-display text-[22px] font-black leading-[1.05] text-pearl">
-          Leagues · Tournaments · Ladder
+          {t("home.compete.title")}
         </h3>
         <p className="mt-1 text-[12px] text-mist/80 leading-relaxed">
-          Climb divisions. Win cups. Earn your ring.
+          {t("home.compete.description")}
         </p>
 
         <div className="mt-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             {total > 0 && data!.liveCount > 0 && (
               <span className="rounded-full bg-emerald-glow/15 px-2.5 py-1 text-[11px] font-bold text-emerald-glow">
-                {data!.liveCount} live
+                {t("home.compete.live", { count: data!.liveCount })}
               </span>
             )}
             {total > 0 && data!.openCount > 0 && (
               <span className="rounded-full bg-gold/15 px-2.5 py-1 text-[11px] font-bold text-gold">
-                {data!.openCount} open
+                {t("home.compete.open", { count: data!.openCount })}
               </span>
             )}
             {total === 0 && (
               <span className="text-[10px] uppercase tracking-wider text-mist/60">
-                New ladders dropping soon
+                {t("home.compete.soon")}
               </span>
             )}
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx shadow-[0_4px_16px_-4px_oklch(0.45_0.16_160_/_0.5)] transition-transform group-hover:scale-105">
-            Enter the arena
+            {t("home.compete.enter")}
             <span aria-hidden>→</span>
           </span>
         </div>
 
         <div className="mt-4 flex items-center gap-2 border-t border-emerald-core/15 pt-3">
-          {["Flex Ladder", "Team Leagues", "Tournaments"].map((label, i) => (
+          {[
+            { key: "home.compete.flexLadder", icon: "🎾" },
+            { key: "home.compete.teamLeagues", icon: "⚽" },
+            { key: "home.compete.tournaments", icon: "🏆" },
+          ].map(({ key, icon }) => (
             <div
-              key={label}
+              key={key}
               className="flex flex-1 items-center gap-1.5 rounded-xl border border-emerald-core/20 bg-emerald-core/5 px-2.5 py-1.5"
             >
               <span className="text-[13px]" aria-hidden>
-                {["🎾", "⚽", "🏆"][i]}
+                {icon}
               </span>
-              <span className="text-[10px] font-semibold text-pearl/70">{label}</span>
+              <span className="text-[10px] font-semibold text-pearl/70">{t(key)}</span>
             </div>
           ))}
         </div>

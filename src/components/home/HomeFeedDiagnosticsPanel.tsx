@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useStaffLens } from "@/hooks/use-staff-lens";
 import { getHomeFeedDiagnostics } from "@/lib/home-feed-diagnostics.functions";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Admin-only diagnostics panel for the Home tab carousels.
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
  * "empty carousel" regressions surface at a glance.
  */
 export function HomeFeedDiagnosticsPanel() {
+  const { t } = useI18n();
   const { isAdmin } = useStaffLens();
   const run = useServerFn(getHomeFeedDiagnostics);
   const q = useQuery({
@@ -37,15 +39,21 @@ export function HomeFeedDiagnosticsPanel() {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-medium text-amber-200">
           <ShieldAlert className="h-4 w-4" />
-          Home feed diagnostics (admin)
+          {t("home.diagnostics.title")}
         </div>
-        <Button variant="ghost" size="sm" onClick={() => q.refetch()} disabled={q.isFetching}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => q.refetch()}
+          disabled={q.isFetching}
+          aria-label={t("home.diagnostics.refresh")}
+        >
           <RefreshCw className={`h-3.5 w-3.5 ${q.isFetching ? "animate-spin" : ""}`} />
         </Button>
       </div>
 
       {q.isLoading ? (
-        <p className="mt-2 text-muted-foreground">Running probes…</p>
+        <p className="mt-2 text-muted-foreground">{t("home.diagnostics.running")}</p>
       ) : q.error ? (
         <p className="mt-2 text-destructive">{(q.error as Error).message}</p>
       ) : (
@@ -67,7 +75,7 @@ export function HomeFeedDiagnosticsPanel() {
                 <span className="tabular-nums">{r.latencyMs}ms</span>
                 {r.ok ? (
                   <span>
-                    · {r.count} row{r.count === 1 ? "" : "s"}
+                    {t("home.diagnostics.rows", { count: r.count })}
                   </span>
                 ) : (
                   <>
@@ -76,7 +84,7 @@ export function HomeFeedDiagnosticsPanel() {
                       title={r.message ?? ""}
                     >
                       · {r.code ? `${r.code}: ` : ""}
-                      {r.message ?? "failed"}
+                      {r.message ?? t("home.diagnostics.failed")}
                     </span>
                     <Button
                       variant="ghost"
@@ -86,12 +94,12 @@ export function HomeFeedDiagnosticsPanel() {
                         const text = `${r.table} ${r.code ?? ""} ${r.message ?? ""}`.trim();
                         try {
                           await navigator.clipboard.writeText(text);
-                          toast.success("Error copied");
+                          toast.success(t("home.diagnostics.copied"));
                         } catch {
-                          toast.error("Copy failed");
+                          toast.error(t("home.diagnostics.copyFailed"));
                         }
                       }}
-                      aria-label={`Copy ${r.table} error`}
+                      aria-label={t("home.diagnostics.copyError", { table: r.table })}
                     >
                       <Copy className="h-3 w-3" />
                     </Button>

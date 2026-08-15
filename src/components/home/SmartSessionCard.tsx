@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Wraps PremiumSessionCard with two Turn-3 overlays:
@@ -23,6 +24,7 @@ function SmartSessionCardImpl({
   variant?: "carousel" | "list";
 }) {
   const { reduced } = useMotionPreference();
+  const { t } = useI18n();
   const [pulse, setPulse] = React.useState<number | null>(null);
   const lastCountRef = React.useRef<number | null>(initialJoined ?? null);
   const instanceId = React.useId();
@@ -93,7 +95,7 @@ function SmartSessionCardImpl({
             className="pointer-events-none absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/60 bg-emerald-core/25 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow shadow-emerald-glow"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-glow" />
-            +1 just joined
+            {t("home.session.justJoined")}
           </motion.div>
         )}
       </AnimatePresence>

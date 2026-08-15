@@ -2,6 +2,7 @@ import * as React from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import type { Rail, RailTone } from "@/lib/discovery";
 import { SmartSessionCard } from "@/components/home/SmartSessionCard";
+import { useI18n } from "@/lib/i18n";
 
 const TONE: Record<
   RailTone,
@@ -50,8 +51,77 @@ export function StackedDiscoveryRail({
   joinedCounts?: Record<string, number>;
 }) {
   const tone = TONE[rail.tone];
+  const { t } = useI18n();
   const total = rail.sessions.length;
   const [expanded, setExpanded] = React.useState(!tone.collapsed);
+  const title =
+    rail.id === "starting_soon"
+      ? t("home.discovery.startingSoon.title")
+      : rail.id === "last_spots"
+        ? t("home.discovery.lastSpots.title")
+        : rail.id === "friends_playing"
+          ? t("home.discovery.friendsPlaying.title")
+          : rail.id === "fajr_club"
+            ? t("home.discovery.fajrClub.title")
+            : rail.id === "barakah"
+              ? t("home.discovery.barakah.title")
+              : rail.id === "almost_full"
+                ? t("home.discovery.almostFull.title")
+                : rail.id === "tonight"
+                  ? t("home.discovery.tonight.title")
+                  : rail.id === "nearby_5"
+                    ? t("home.discovery.nearby5.title")
+                    : rail.id === "nearby_10"
+                      ? t("home.discovery.nearby10.title")
+                      : rail.id === "your_sport"
+                        ? t("home.discovery.yourSports.title")
+                        : rail.id === "trending"
+                          ? t("home.discovery.trending.title")
+                          : rail.id === "after_work"
+                            ? t("home.discovery.afterWork.title")
+                            : rail.id === "beginner"
+                              ? t("home.discovery.beginner.title")
+                              : rail.id === "competitive"
+                                ? t("home.discovery.competitive.title")
+                                : rail.id === "weekend"
+                                  ? t("home.discovery.weekend.title")
+                                  : rail.id === "this_week"
+                                    ? t("home.discovery.thisWeek.title")
+                                    : rail.id === "popular_area"
+                                      ? t("home.discovery.popularArea.title", {
+                                          area: rail.title.replace(/^Popular around /, ""),
+                                        })
+                                      : rail.title;
+  const subtitle =
+    rail.id === "starting_soon"
+      ? t("home.discovery.startingSoon.subtitle")
+      : rail.id === "last_spots"
+        ? t("home.discovery.lastSpots.subtitle")
+        : rail.id === "friends_playing"
+          ? t("home.discovery.friendsPlaying.subtitle")
+          : rail.id === "fajr_club"
+            ? t("home.discovery.fajrClub.subtitle")
+            : rail.id === "barakah"
+              ? t("home.discovery.barakah.subtitle")
+              : rail.id === "almost_full"
+                ? t("home.discovery.almostFull.subtitle")
+                : rail.id === "tonight"
+                  ? rail.subtitle?.startsWith("Around ")
+                    ? t("home.discovery.tonight.around", { area: rail.subtitle.slice(7) })
+                    : t("home.discovery.tonight.subtitle")
+                  : rail.id === "nearby_5" || rail.id === "nearby_10"
+                    ? t("home.discovery.nearby.subtitle", { count: total })
+                    : rail.id === "your_sport"
+                      ? t("home.discovery.yourSports.subtitle")
+                      : rail.id === "trending"
+                        ? t("home.discovery.trending.subtitle")
+                        : rail.id === "after_work"
+                          ? t("home.discovery.afterWork.subtitle")
+                          : rail.id === "beginner"
+                            ? t("home.discovery.beginner.subtitle")
+                            : rail.id === "competitive"
+                              ? t("home.discovery.competitive.subtitle")
+                              : rail.subtitle ?? t("home.discovery.forYou");
 
   const visibleCount = expanded ? total : Math.min(tone.initial, total);
   const visible = rail.sessions.slice(0, visibleCount);
@@ -62,10 +132,10 @@ export function StackedDiscoveryRail({
       <header className="mx-5 mb-4 flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className={`text-[10px] font-semibold uppercase tracking-[0.3em] ${tone.eyebrow}`}>
-            {rail.subtitle ?? "For you"}
+            {subtitle}
           </p>
           <h2 className="mt-0.5 font-display text-[20px] font-bold leading-tight text-pearl">
-            {rail.title}
+            {title}
           </h2>
           <span aria-hidden className={`mt-1.5 block h-px w-10 rounded-full ${tone.bar}`} />
         </div>
@@ -103,11 +173,11 @@ export function StackedDiscoveryRail({
           >
             {expanded ? (
               <>
-                Show less <ChevronUp className="h-3 w-3" />
+                {t("home.rail.showLess")} <ChevronUp className="h-3 w-3" />
               </>
             ) : (
               <>
-                Show {remaining} more <ChevronDown className="h-3 w-3" />
+                {t("home.rail.showMore", { count: remaining })} <ChevronDown className="h-3 w-3" />
               </>
             )}
           </button>

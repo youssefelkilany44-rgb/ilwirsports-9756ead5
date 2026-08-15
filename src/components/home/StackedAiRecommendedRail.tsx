@@ -4,6 +4,7 @@ import { MapPin, Clock, CalendarDays, ChevronDown, ChevronUp } from "lucide-reac
 import type { DiscoverySession } from "@/lib/discovery";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { factBadges, type SessionFacts } from "@/lib/recommendation-text";
+import { useI18n } from "@/lib/i18n";
 
 export type AiPick = { sessionId: string; reason: string; facts?: SessionFacts };
 
@@ -21,6 +22,7 @@ export function StackedAiRecommendedRail({
   sessions: DiscoverySession[];
   picks: AiPick[];
 }) {
+  const { t } = useI18n();
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const items = picks
     .map((p) => ({ session: byId.get(p.sessionId), reason: p.reason, facts: p.facts }))
@@ -42,15 +44,15 @@ export function StackedAiRecommendedRail({
       <header className="mx-5 mb-4 flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow inline-flex items-center gap-1.5">
-            <DiamondIcon className="h-3 w-3" /> AI Picks
+            <DiamondIcon className="h-3 w-3" /> {t("home.ai.picks")}
           </p>
           <h2 className="mt-0.5 font-display text-[20px] font-bold leading-tight text-pearl">
-            Recommended For You
+            {t("home.ai.recommended")}
           </h2>
           <span aria-hidden className="mt-1.5 block h-px w-10 rounded-full bg-gradient-emerald" />
         </div>
         <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-core/40 bg-emerald-core/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow">
-          {total} for you
+          {t("home.ai.count", { count: total })}
         </span>
       </header>
 
@@ -108,11 +110,11 @@ export function StackedAiRecommendedRail({
           >
             {expanded ? (
               <>
-                Show less <ChevronUp className="h-3 w-3" />
+                {t("home.rail.showLess")} <ChevronUp className="h-3 w-3" />
               </>
             ) : (
               <>
-                Show {remaining} more <ChevronDown className="h-3 w-3" />
+                {t("home.rail.showMore", { count: remaining })} <ChevronDown className="h-3 w-3" />
               </>
             )}
           </button>

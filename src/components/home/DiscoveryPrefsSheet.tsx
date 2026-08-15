@@ -37,12 +37,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
-const BAND_META: Record<TimeBand, { label: string; hint: string; icon: typeof Sun }> = {
-  morning: { label: "Morning", hint: "5–11 AM", icon: Sunrise },
-  afternoon: { label: "Afternoon", hint: "12–4 PM", icon: Sun },
-  evening: { label: "Evening", hint: "5–9 PM", icon: Sunset },
-  late_night: { label: "Late Night", hint: "10 PM+", icon: Moon },
+const BAND_META: Record<TimeBand, { labelKey: string; hintKey: string; icon: typeof Sun }> = {
+  morning: { labelKey: "home.prefs.band.morning", hintKey: "home.prefs.band.morningHint", icon: Sunrise },
+  afternoon: { labelKey: "home.prefs.band.afternoon", hintKey: "home.prefs.band.afternoonHint", icon: Sun },
+  evening: { labelKey: "home.prefs.band.evening", hintKey: "home.prefs.band.eveningHint", icon: Sunset },
+  late_night: { labelKey: "home.prefs.band.lateNight", hintKey: "home.prefs.band.lateNightHint", icon: Moon },
 };
 
 type PrefsCache = Awaited<ReturnType<typeof getMySportPrefs>>;
@@ -67,6 +68,7 @@ export function DiscoveryPrefsSheet({
   /** When true, auto-show the reset confirmation panel on open. */
   initialReset?: boolean;
 }) {
+  const { t } = useI18n();
   const fetchPrefs = useServerFn(getMySportPrefs);
   const fetchSportsCatalog = useServerFn(getSportsCatalog);
   const savePrefs = useServerFn(upsertMySportPrefs);
@@ -187,10 +189,10 @@ export function DiscoveryPrefsSheet({
       return { previous };
     },
     onSuccess: () => {
-      toast.success("Feed tuned to your style", {
-        description: "Filters applied — view your tuned chips on Home.",
+      toast.success(t("home.prefs.saved"), {
+        description: t("home.prefs.savedDescription"),
         action: {
-          label: "View filters",
+          label: t("home.prefs.viewFilters"),
           onClick: () => {
             const el = document.getElementById("tuned-filters-chips");
             if (el) {
@@ -236,9 +238,9 @@ export function DiscoveryPrefsSheet({
       setBands(p.preferred_time_bands?.length ? p.preferred_time_bands : ["evening"]);
       setBarakah(!!p.barakah_mode);
       invalidateRails();
-      toast.success("Preferences restored");
+      toast.success(t("home.prefs.restored"));
     } catch (e: any) {
-      toast.error(e?.message ?? "Couldn't restore preferences");
+      toast.error(e?.message ?? t("home.prefs.restoreFailed"));
     } finally {
       pendingResetSnapshot = null;
       setUndoTick((t) => t + 1);
@@ -284,10 +286,10 @@ export function DiscoveryPrefsSheet({
         pendingResetSnapshot = { snap, expiresAt: Date.now() + RESET_UNDO_WINDOW_MS };
         setUndoTick((t) => t + 1);
       }
-      toast.success("Preferences cleared — feed is fresh", {
+      toast.success(t("home.prefs.cleared"), {
         duration: RESET_UNDO_WINDOW_MS,
         action: snap?.prefs
-          ? { label: "Undo", onClick: () => void restorePrefsFromSnapshot(snap) }
+          ? { label: t("home.prefs.undo"), onClick: () => void restorePrefsFromSnapshot(snap) }
           : undefined,
       });
     },
@@ -348,11 +350,10 @@ export function DiscoveryPrefsSheet({
         <SheetHeader className="text-left">
           <SheetTitle className="flex items-center gap-2 font-display text-pearl">
             <DiamondIcon className="h-4 w-4 text-gold" />
-            Tune your feed
+            {t("home.prefs.title")}
           </SheetTitle>
           <SheetDescription className="text-mist">
-            We use this to surface sessions that actually fit you — sport, skill, distance, time of
-            day.
+            {t("home.prefs.description")}
           </SheetDescription>
         </SheetHeader>
 
@@ -365,7 +366,7 @@ export function DiscoveryPrefsSheet({
             {/* Favorite sports */}
             <section id="prefs-field-sports">
               <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
-                Favorite sports
+                {t("home.prefs.favoriteSports")}
               </Label>
               <div className="mt-2 flex flex-wrap gap-2">
                 {sports.map((s) => {
@@ -389,7 +390,7 @@ export function DiscoveryPrefsSheet({
                   );
                 })}
                 {sports.length === 0 && (
-                  <p className="text-[12px] text-mist">No sports loaded yet.</p>
+                  <p className="text-[12px] text-mist">{t("home.prefs.noSports")}</p>
                 )}
               </div>
             </section>
@@ -397,7 +398,7 @@ export function DiscoveryPrefsSheet({
             {/* Skill level */}
             <section id="prefs-field-skill">
               <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
-                Skill level
+                {t("home.prefs.skillLevel")}
               </Label>
               <div className="mt-2 grid grid-cols-4 gap-2">
                 {SKILL_LEVELS.map((lvl) => {
@@ -414,7 +415,7 @@ export function DiscoveryPrefsSheet({
                           : "border-border bg-graphite/40 text-mist",
                       )}
                     >
-                      {lvl}
+                      {t(`home.prefs.skill.${lvl}`)}
                     </button>
                   );
                 })}
@@ -425,9 +426,11 @@ export function DiscoveryPrefsSheet({
             <section id="prefs-field-distance">
               <div className="flex items-baseline justify-between">
                 <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
-                  Discovery radius
+                  {t("home.prefs.discoveryRadius")}
                 </Label>
-                <span className="font-display text-base font-bold text-pearl">{distance} km</span>
+                <span className="font-display text-base font-bold text-pearl">
+                  {t("home.prefs.distance", { distance })}
+                </span>
               </div>
               <Slider
                 className="mt-3"
@@ -438,15 +441,14 @@ export function DiscoveryPrefsSheet({
                 onValueChange={(v) => setDistance(v[0] ?? 15)}
               />
               <p className="mt-1 text-[11px] text-mist">
-                We prioritize sessions inside this range first — broader discovery still expands
-                when needed.
+                {t("home.prefs.radiusDescription")}
               </p>
             </section>
 
             {/* Time bands */}
             <section id="prefs-field-bands">
               <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
-                When you usually play
+                {t("home.prefs.playTime")}
               </Label>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {TIME_BANDS.map((b) => {
@@ -474,8 +476,8 @@ export function DiscoveryPrefsSheet({
                         <Icon className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[12px] font-semibold text-pearl">{meta.label}</p>
-                        <p className="text-[10px] text-mist">{meta.hint}</p>
+                        <p className="text-[12px] font-semibold text-pearl">{t(meta.labelKey)}</p>
+                        <p className="text-[10px] text-mist">{t(meta.hintKey)}</p>
                       </div>
                     </button>
                   );
@@ -489,9 +491,9 @@ export function DiscoveryPrefsSheet({
               className="flex items-center justify-between rounded-2xl border border-gold/30 bg-gold/5 p-4"
             >
               <div className="min-w-0 pr-3">
-                <p className="font-display text-sm font-bold text-pearl">Barakah mode</p>
+                <p className="font-display text-sm font-bold text-pearl">{t("home.prefs.barakahMode")}</p>
                 <p className="mt-0.5 text-[11px] text-mist">
-                  Surface Fajr club + early-morning sessions and dua reminders.
+                  {t("home.prefs.barakahDescription")}
                 </p>
               </div>
               <Switch checked={barakah} onCheckedChange={setBarakah} />
@@ -503,7 +505,7 @@ export function DiscoveryPrefsSheet({
                 className="flex items-start gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-[11px] text-amber-200"
               >
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>Pick at least one favorite sport so we know what to surface.</span>
+                <span>{t("home.prefs.pickSport")}</span>
               </div>
             )}
 
@@ -520,9 +522,9 @@ export function DiscoveryPrefsSheet({
                 >
                   <Undo2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-pearl">You just reset your tuned filters</p>
+                    <p className="font-semibold text-pearl">{t("home.prefs.resetNotice")}</p>
                     <p className="mt-0.5 text-mist">
-                      Restore your previous setup before the window expires.
+                      {t("home.prefs.restoreNotice")}
                     </p>
                   </div>
                   <button
@@ -533,7 +535,7 @@ export function DiscoveryPrefsSheet({
                     }}
                     className="rounded-full border border-emerald-core/50 bg-emerald-core/20 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow"
                   >
-                    Undo
+                    {t("home.prefs.undo")}
                   </button>
                 </motion.div>
               )}
@@ -556,9 +558,9 @@ export function DiscoveryPrefsSheet({
                   <div className="flex items-start gap-2">
                     <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold">Couldn't save your preferences</p>
+                      <p className="font-semibold">{t("home.prefs.saveFailed")}</p>
                       <p className="mt-0.5 break-words font-mono text-[10.5px] text-red-100/90">
-                        {saveError.message || "Unknown error"}
+                        {saveError.message || t("home.error.unknown")}
                       </p>
                       <div className="mt-2 flex gap-2">
                         <button
@@ -569,18 +571,18 @@ export function DiscoveryPrefsSheet({
                           }}
                           className="rounded-full border border-red-300/40 bg-red-500/20 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-red-50"
                         >
-                          Retry
+                          {t("home.retry")}
                         </button>
                         <button
                           type="button"
                           onClick={() => mutation.reset()}
                           className="rounded-full border border-red-300/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-red-100/80"
                         >
-                          Dismiss
+                          {t("home.prefs.dismiss")}
                         </button>
                       </div>
                       <p className="mt-2 text-[10px] text-red-100/70">
-                        Save is locked until you fix the issue or change a setting.
+                        {t("home.prefs.saveLocked")}
                       </p>
                     </div>
                   </div>
@@ -602,9 +604,9 @@ export function DiscoveryPrefsSheet({
                   <div className="flex items-start gap-2">
                     <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold">Couldn't reset preferences</p>
+                      <p className="font-semibold">{t("home.prefs.resetFailed")}</p>
                       <p className="mt-0.5 break-words font-mono text-[10.5px] text-red-100/90">
-                        {resetError.message || "Unknown error"}
+                        {resetError.message || t("home.error.unknown")}
                       </p>
                     </div>
                   </div>
@@ -625,10 +627,9 @@ export function DiscoveryPrefsSheet({
                   <div className="flex items-start gap-2">
                     <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-amber-50">Clear all your tuned filters?</p>
+                      <p className="font-semibold text-amber-50">{t("home.prefs.confirmReset")}</p>
                       <p className="mt-0.5 text-[11px] text-amber-100/80">
-                        Your feed will go back to the default mix. You'll get an Undo toast for a
-                        few seconds afterwards.
+                        {t("home.prefs.confirmResetDescription")}
                       </p>
                       <div className="mt-2 flex gap-2">
                         <button
@@ -639,14 +640,14 @@ export function DiscoveryPrefsSheet({
                           }}
                           className="inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-amber-500/25 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-50"
                         >
-                          <RotateCcw className="h-3 w-3" /> Confirm reset
+                          <RotateCcw className="h-3 w-3" /> {t("home.prefs.confirmResetButton")}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmingReset(false)}
                           className="rounded-full border border-amber-300/30 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-100/80"
                         >
-                          Cancel
+                          {t("home.prefs.cancel")}
                         </button>
                       </div>
                     </div>
@@ -663,7 +664,7 @@ export function DiscoveryPrefsSheet({
                   onClick={() => onOpenChange(false)}
                   disabled={busy}
                 >
-                  Cancel
+                  {t("home.prefs.cancel")}
                 </Button>
                 <Button
                   className="flex-1 bg-gradient-emerald text-primary-foreground"
@@ -671,7 +672,7 @@ export function DiscoveryPrefsSheet({
                   disabled={busy || !canSave || saveBlockedByError}
                   title={
                     saveBlockedByError
-                      ? "Resolve the error above or change a setting to re-enable"
+                      ? t("home.prefs.resolveErrorTitle")
                       : undefined
                   }
                 >
@@ -679,10 +680,10 @@ export function DiscoveryPrefsSheet({
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : saveBlockedByError ? (
                     <span className="inline-flex items-center gap-1.5">
-                      <AlertCircle className="h-4 w-4" /> Resolve error to save
+                      <AlertCircle className="h-4 w-4" /> {t("home.prefs.resolveError")}
                     </span>
                   ) : (
-                    "Save preferences"
+                  t("home.prefs.save")
                   )}
                 </Button>
               </div>
@@ -700,7 +701,7 @@ export function DiscoveryPrefsSheet({
                 ) : (
                   <RotateCcw className="mr-1 h-3 w-3" />
                 )}
-                {confirmingReset ? "Hide reset confirmation" : "Reset to defaults"}
+                {confirmingReset ? t("home.prefs.hideReset") : t("home.prefs.resetDefaults")}
               </Button>
             </div>
           </div>

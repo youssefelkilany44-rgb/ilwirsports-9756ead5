@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useRef } from "react";
 import { motion, useInView, type Variants } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { trackOnce } from "@/lib/analytics";
+import { useI18n } from "@/lib/i18n";
 import {
   PROOF_MOTION_TOKENS,
   type ProofMotionMode,
@@ -48,6 +49,7 @@ function GlobalProofTilesImpl({
   motionTokens,
 }: GlobalProofTilesProps) {
   const { reduced } = useMotionPreference();
+  const { t: translate } = useI18n();
   const ref = useRef<HTMLElement | null>(null);
   const inView = useInView(ref, { once: true, amount: 0.35 });
 
@@ -68,31 +70,31 @@ function GlobalProofTilesImpl({
   const tiles = useMemo<TileConfig[]>(
     () => [
       {
-        label: "Sessions",
+        label: translate("home.proof.sessions"),
         raw: sessions,
         tone: "emerald",
         to: "/sessions",
-        guide: "hosted worldwide",
+        guide: translate("home.proof.sessionsGuide"),
         icon: "⚡",
       },
       {
-        label: "Clubs",
+        label: translate("home.proof.clubs"),
         raw: clubs,
         tone: "emerald",
         to: "/clubs",
-        guide: "active brotherhoods",
+        guide: translate("home.proof.clubsGuide"),
         icon: "🛡️",
       },
       {
-        label: "MVPs",
+        label: translate("home.proof.mvps"),
         raw: mvps,
         tone: "gold",
         to: "/leaderboards",
-        guide: "players honoured",
+        guide: translate("home.proof.mvpsGuide"),
         icon: "👑",
       },
     ],
-    [sessions, clubs, mvps],
+    [sessions, clubs, mvps, translate],
   );
 
   const { container, item, icon, dot } = useMemo<{
@@ -161,8 +163,12 @@ function GlobalProofTilesImpl({
         const isPending = s.raw === undefined;
         const displayValue = hasValue ? String(s.raw) : "—";
         const ariaLabel = isPending
-          ? `${s.label} — loading ${s.guide}`
-          : `${displayValue} ${s.label} — ${s.guide}`;
+          ? translate("home.proof.loading", { label: s.label, guide: s.guide })
+          : translate("home.proof.aria", {
+              value: displayValue,
+              label: s.label,
+              guide: s.guide,
+            });
 
         return (
           <motion.div key={s.label} variants={item} className="relative will-change-transform">

@@ -4,6 +4,7 @@ import { ChevronRight, ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useHorizontalDragScroll } from "@/hooks/use-horizontal-drag-scroll";
+import { useI18n } from "@/lib/i18n";
 
 function getDismissed(key: string): boolean {
   if (typeof window === "undefined") return false;
@@ -26,7 +27,7 @@ function setDismissed(key: string) {
 export function ScrollableRail({
   children,
   className,
-  ariaLabel = "Scrollable session rail",
+  ariaLabel,
   storageKey,
 }: {
   children: React.ReactNode;
@@ -35,6 +36,7 @@ export function ScrollableRail({
   storageKey: string;
 }) {
   const { reduced } = useMotionPreference();
+  const { t } = useI18n();
   const scrollRef = useHorizontalDragScroll<HTMLDivElement>();
   const [hasScrolled, setHasScrolled] = React.useState(() => getDismissed(storageKey));
   const [canLeft, setCanLeft] = React.useState(false);
@@ -83,7 +85,7 @@ export function ScrollableRail({
   };
 
   return (
-    <div className="relative group/rail" role="region" aria-label={ariaLabel}>
+    <div className="relative group/rail" role="region" aria-label={ariaLabel ?? t("home.rail.scrollable")}>
       <div
         ref={scrollRef}
         onScroll={onScroll}
@@ -101,7 +103,7 @@ export function ScrollableRail({
         type="button"
         onClick={() => scrollByDir(-1)}
         disabled={!canLeft}
-        aria-label="Scroll left"
+        aria-label={t("home.rail.scrollLeft")}
         className="absolute left-1 top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-border/60 bg-card/80 text-pearl shadow-elegant backdrop-blur-sm transition-opacity hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-0 md:flex"
       >
         <ChevronLeft className="h-4 w-4" />
@@ -110,7 +112,7 @@ export function ScrollableRail({
         type="button"
         onClick={() => scrollByDir(1)}
         disabled={!canRight}
-        aria-label="Scroll right"
+        aria-label={t("home.rail.scrollRight")}
         className="absolute right-1 top-1/2 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-border/60 bg-card/80 text-pearl shadow-elegant backdrop-blur-sm transition-opacity hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-0 md:flex"
       >
         <ChevronRight className="h-4 w-4" />

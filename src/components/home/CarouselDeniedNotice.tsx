@@ -8,6 +8,7 @@
  */
 import { ShieldAlert } from "lucide-react";
 import { useStaffLens } from "@/hooks/use-staff-lens";
+import { useI18n } from "@/lib/i18n";
 
 function isPermissionError(err: unknown): boolean {
   if (!err) return false;
@@ -22,6 +23,7 @@ function isPermissionError(err: unknown): boolean {
 
 export function CarouselDeniedNotice({ error, label }: { error: unknown; label: string }) {
   const { isAdmin } = useStaffLens();
+  const { t } = useI18n();
   if (!isAdmin) return null;
   if (!isPermissionError(error)) return null;
   const anyErr = error as { code?: string; message?: string };
@@ -32,10 +34,10 @@ export function CarouselDeniedNotice({ error, label }: { error: unknown; label: 
     >
       <ShieldAlert className="mt-[1px] h-3.5 w-3.5 shrink-0" />
       <div>
-        <p className="font-semibold">{label} · permission denied (admin-only notice)</p>
+        <p className="font-semibold">{t("home.permissionDenied", { label })}</p>
         <p className="mt-0.5 font-mono text-[10px] opacity-80">
           {anyErr.code ? `${anyErr.code}: ` : ""}
-          {anyErr.message ?? "query failed"}
+          {anyErr.message ?? t("home.queryFailed")}
         </p>
       </div>
     </div>

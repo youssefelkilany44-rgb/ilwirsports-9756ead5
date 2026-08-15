@@ -2,12 +2,13 @@ import { Target, MapPin, Clock, Moon, Pencil, Trash2 } from "lucide-react";
 import type { MyPrefs, SportLite } from "@/lib/sport-prefs.functions";
 import type { PrefsField } from "@/components/home/DiscoveryPrefsSheet";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
-const BAND_LABEL: Record<string, string> = {
-  morning: "Morning",
-  afternoon: "Afternoon",
-  evening: "Evening",
-  late_night: "Late night",
+const BAND_KEYS: Record<string, string> = {
+  morning: "home.prefs.band.morning",
+  afternoon: "home.prefs.band.afternoon",
+  evening: "home.prefs.band.evening",
+  late_night: "home.prefs.band.lateNight",
 };
 
 export function TunedFiltersChips({
@@ -25,11 +26,12 @@ export function TunedFiltersChips({
   /** Open the Tune sheet pre-armed with the reset confirmation. */
   onClear?: () => void;
 }) {
+  const { t } = useI18n();
   if (!prefs) return null;
   const sportNames = (prefs.favorite_sport_ids ?? [])
     .map((id) => sports.find((s) => s.id === id)?.name)
     .filter(Boolean) as string[];
-  const bands = (prefs.preferred_time_bands ?? []).map((b) => BAND_LABEL[b] ?? b);
+  const bands = (prefs.preferred_time_bands ?? []).map((b) => (BAND_KEYS[b] ? t(BAND_KEYS[b]) : b));
 
   type Chip = {
     icon: any;
@@ -42,19 +44,28 @@ export function TunedFiltersChips({
     chips.push({
       icon: DiamondIcon,
       label:
-        sportNames.slice(0, 3).join(" · ") +
-        (sportNames.length > 3 ? ` +${sportNames.length - 3}` : ""),
+        sportNames.length > 3
+          ? t("home.prefs.sportsWithMore", {
+              sports: sportNames.slice(0, 3).join(" · "),
+              count: sportNames.length - 3,
+            })
+          : sportNames.slice(0, 3).join(" · "),
       tone: "emerald",
       field: "sports",
     });
   }
   if (prefs.skill_level && prefs.skill_level !== "any") {
-    chips.push({ icon: Target, label: prefs.skill_level, tone: "neutral", field: "skill" });
+    chips.push({
+      icon: Target,
+      label: t(`home.prefs.skill.${prefs.skill_level}`),
+      tone: "neutral",
+      field: "skill",
+    });
   }
   if (prefs.preferred_distance_km) {
     chips.push({
       icon: MapPin,
-      label: `${prefs.preferred_distance_km} km`,
+      label: t("home.prefs.distance", { distance: prefs.preferred_distance_km }),
       tone: "neutral",
       field: "distance",
     });
@@ -69,25 +80,31 @@ export function TunedFiltersChips({
 
   // Short summary line — sport, time bands (used as date/time range), difficulty.
   const sportSummary = sportNames.length
-    ? sportNames.slice(0, 2).join(", ") +
-      (sportNames.length > 2 ? ` +${sportNames.length - 2}` : "")
-    : "Any sport";
-  const timeSummary = bands.length ? bands.join(", ") : "Any time";
+    ? sportNames.length > 2
+      ? t("home.prefs.sportsWithMore", {
+          sports: sportNames.slice(0, 2).join(", "),
+          count: sportNames.length - 2,
+        })
+      : sportNames.slice(0, 2).join(", ")
+    : t("home.prefs.anySport");
+  const timeSummary = bands.length ? bands.join(", ") : t("home.prefs.anyTime");
   const skillSummary =
-    prefs.skill_level && prefs.skill_level !== "any" ? prefs.skill_level : "Any level";
+    prefs.skill_level && prefs.skill_level !== "any"
+      ? t(`home.prefs.skill.${prefs.skill_level}`)
+      : t("home.prefs.anyLevel");
 
   return (
     <div id="tuned-filters-chips" className="mt-2 px-5 transition-shadow">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
-          Your tuned filters
+          {t("home.prefs.tunedFilters")}
         </p>
         <button
           type="button"
           onClick={onTune}
           className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow hover:underline"
         >
-          Tune
+          {t("home.prefs.tune")}
         </button>
       </div>
       <p className="mt-1 text-[11px] text-mist">
@@ -111,7 +128,9 @@ export function TunedFiltersChips({
               key={c.field}
               type="button"
               onClick={() => (onEditField ? onEditField(c.field) : onTune())}
-              aria-label={`Edit ${c.field} filter`}
+              aria-label={t("home.prefs.editFilter", {
+                field: t(`home.prefs.field.${c.field}`),
+              })}
               className={`group inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize transition-colors hover:brightness-110 ${tone}`}
             >
               <Icon className="h-3 w-3" />
@@ -128,17 +147,17 @@ export function TunedFiltersChips({
           onClick={onTune}
           className="inline-flex items-center rounded-full border border-dashed border-mist/40 px-2.5 py-1 text-[11px] font-medium text-mist hover:border-emerald-core/40 hover:text-emerald-glow"
         >
-          Edit all
+          {t("home.prefs.editAll")}
         </button>
         {onClear && (
           <button
             type="button"
             onClick={onClear}
-            aria-label="Clear all tuned filters"
+            aria-label={t("home.prefs.clearAllAria")}
             className="inline-flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-400/5 px-2.5 py-1 text-[11px] font-medium text-rose-200 hover:border-rose-400/60 hover:bg-rose-400/10"
           >
             <Trash2 className="h-3 w-3" />
-            Clear
+            {t("home.prefs.clear")}
           </button>
         )}
       </div>

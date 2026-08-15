@@ -17,6 +17,7 @@ import { TierName } from "@/components/identity/TierName";
 import { ScrollableRail } from "@/components/home/ScrollableRail";
 import { CarouselDeniedNotice, isPermissionError } from "@/components/home/CarouselDeniedNotice";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { useI18n } from "@/lib/i18n";
 
 const MotionLink = motion(Link);
 
@@ -25,6 +26,7 @@ const MotionLink = motion(Link);
 // the rail axis. See PlayerChip.tsx "Documented exceptions" block.
 function MoverCard({ m }: { m: TopMover }) {
   const { reduced } = useMotionPreference();
+  const { t, locale } = useI18n();
   return (
     <MotionLink
       to="/leaderboards"
@@ -39,13 +41,13 @@ function MoverCard({ m }: { m: TopMover }) {
       <AvatarTier
         userId={m.user_id}
         avatarUrl={m.avatar_url}
-        displayName={m.display_name ?? "Player"}
+        displayName={m.display_name ?? t("home.player")}
         tier={asDisplayTier(m.display_tier)}
         size={56}
       />
       <p className="line-clamp-1 text-[12px]">
         <TierName
-          name={m.display_name ?? "Player"}
+          name={m.display_name ?? t("home.player")}
           tier={m.display_tier}
           fallbackColor="text-pearl"
           verified={m.is_verified}
@@ -62,7 +64,7 @@ function MoverCard({ m }: { m: TopMover }) {
         </span>
       </div>
       <p className="text-[10px] text-mist tabular-nums">
-        {Math.round(m.score).toLocaleString()} XP
+        {Math.round(m.score).toLocaleString(locale)} XP
       </p>
     </MotionLink>
   );
@@ -111,14 +113,15 @@ function MoversSkeleton() {
 }
 
 function RailHeader() {
+  const { t } = useI18n();
   return (
     <header className="mx-5 mb-3 flex items-end justify-between gap-3">
       <div className="min-w-0">
         <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-          <TrendingUp className="h-3 w-3" /> Top Movers
+          <TrendingUp className="h-3 w-3" /> {t("home.topMovers.label")}
         </p>
         <h2 className="mt-0.5 font-display text-[20px] font-bold leading-tight text-pearl">
-          Climbing fastest this week
+          {t("home.topMovers.title")}
         </h2>
         <span aria-hidden className="mt-1.5 block h-px w-10 rounded-full bg-gradient-emerald" />
       </div>
@@ -126,13 +129,14 @@ function RailHeader() {
         to="/leaderboards"
         className="shrink-0 rounded-full border border-border bg-card px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
       >
-        All ranks
+        {t("home.topMovers.allRanks")}
       </Link>
     </header>
   );
 }
 
 export function HomeTopMoversRail() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const fn = useServerFn(getTopMovers);
   const { data, isLoading, isError, error } = useQuery({
@@ -161,10 +165,10 @@ export function HomeTopMoversRail() {
       <section className="mt-8">
         <RailHeader />
         {denied ? (
-          <CarouselDeniedNotice error={error} label="Top Movers" />
+          <CarouselDeniedNotice error={error} label={t("home.topMovers.label")} />
         ) : (
           <p className="mx-5 rounded-2xl border border-border bg-card px-4 py-6 text-center text-[12px] text-mist">
-            No movers to celebrate this week yet — check back after the next matches.
+            {t("home.topMovers.empty")}
           </p>
         )}
       </section>
@@ -175,7 +179,7 @@ export function HomeTopMoversRail() {
     <section className="mt-8">
       <RailHeader />
       <ScrollableRail
-        ariaLabel="Top movers this week"
+        ariaLabel={t("home.topMovers.aria")}
         storageKey="scrollable-rail-top-movers"
         className="flex snap-x snap-mandatory touch-pan-x items-stretch gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth px-5 pb-3 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >

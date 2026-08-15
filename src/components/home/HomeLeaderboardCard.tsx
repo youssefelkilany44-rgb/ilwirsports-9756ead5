@@ -10,15 +10,16 @@ import { useServerFn } from "@tanstack/react-start";
 import { Trophy, ArrowUp, ArrowDown, Minus } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getMyLeaderboardRanks, type MyRank } from "@/lib/leaderboards.functions";
+import { useI18n } from "@/lib/i18n";
 
-const BOARD_LABEL: Record<string, string> = {
+const BOARD_LABEL_KEYS: Record<string, string> = {
   xp: "XP",
-  sessions_hosted: "Hosted",
-  attendance: "Attended",
-  mvp: "MVPs",
-  goals: "Top Scorers",
-  assists: "Top Assists",
-  streak: "Streak",
+  sessions_hosted: "home.leaderboard.hosted",
+  attendance: "home.leaderboard.attended",
+  mvp: "home.leaderboard.mvps",
+  goals: "home.leaderboard.topScorers",
+  assists: "home.leaderboard.topAssists",
+  streak: "home.leaderboard.streak",
 };
 
 function pickBest(ranks: MyRank[] | undefined): MyRank | null {
@@ -27,7 +28,7 @@ function pickBest(ranks: MyRank[] | undefined): MyRank | null {
   const priority = ["xp", "mvp", "sessions_hosted", "attendance", "streak"];
   return (
     [...ranks]
-      .filter((r) => BOARD_LABEL[r.board_type])
+      .filter((r) => BOARD_LABEL_KEYS[r.board_type])
       .sort((a, b) => {
         if (a.rank !== b.rank) return a.rank - b.rank;
         return priority.indexOf(a.board_type) - priority.indexOf(b.board_type);
@@ -36,7 +37,8 @@ function pickBest(ranks: MyRank[] | undefined): MyRank | null {
 }
 
 function Move({ rank, prev }: { rank: number; prev: number | null }) {
-  if (prev == null) return <Minus className="h-3 w-3 text-mist" aria-label="new" />;
+  const { t } = useI18n();
+  if (prev == null) return <Minus className="h-3 w-3 text-mist" aria-label={t("home.leaderboard.new")} />;
   const diff = prev - rank;
   if (diff > 0)
     return (
@@ -56,6 +58,7 @@ function Move({ rank, prev }: { rank: number; prev: number | null }) {
 }
 
 export function HomeLeaderboardCard() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const fn = useServerFn(getMyLeaderboardRanks);
   const { data } = useQuery({
@@ -78,29 +81,32 @@ export function HomeLeaderboardCard() {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-            🏆 Leaderboards
+            🏆 {t("home.leaderboard.title")}
           </p>
           {best ? (
             <>
               <p className="font-display text-base font-bold text-pearl line-clamp-1">
-                You're #{best.rank} · {BOARD_LABEL[best.board_type]}
+                {t("home.leaderboard.rank", {
+                  rank: best.rank,
+                  board: t(BOARD_LABEL_KEYS[best.board_type]),
+                })}
               </p>
               <p className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] text-mist">
                 <Move rank={best.rank} prev={best.prev_rank} />
-                <span>vs last refresh · global all-time</span>
+                <span>{t("home.leaderboard.refreshContext")}</span>
               </p>
             </>
           ) : (
             <>
               <p className="font-display text-base font-bold text-pearl line-clamp-1">
-                Climb the ranks
+                {t("home.leaderboard.climb")}
               </p>
-              <p className="text-[11px] text-mist">Play your first session to enter the boards</p>
+              <p className="text-[11px] text-mist">{t("home.leaderboard.firstSession")}</p>
             </>
           )}
         </div>
         <span className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx">
-          View
+          {t("home.leaderboard.view")}
         </span>
       </div>
     </Link>

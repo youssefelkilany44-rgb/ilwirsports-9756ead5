@@ -167,6 +167,7 @@ function HomeFallback({
   reset: () => void;
   componentStack: string | null;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const messageSectionRef = useRef<HTMLDivElement | null>(null);
@@ -195,9 +196,9 @@ function HomeFallback({
     if (toastedRef.current) return;
     toastedRef.current = true;
     if (reactInfo.code) {
-      toast.error(`React error #${reactInfo.code}`, {
-        description: "Open Error details to see the full message and copy it for screenshots.",
-        action: { label: "Open details", onClick: () => setOpen(true) },
+      toast.error(t("home.error.react", { code: reactInfo.code }), {
+        description: t("home.error.openDetailsDescription"),
+        action: { label: t("home.error.openDetails"), onClick: () => setOpen(true) },
         duration: 10_000,
       });
     }
@@ -237,9 +238,9 @@ function HomeFallback({
       .join("\n");
     try {
       await navigator.clipboard.writeText(text);
-      toast.success("Error details copied to clipboard");
+      toast.success(t("home.error.copied"));
     } catch {
-      toast.error("Couldn't copy — select the text manually");
+      toast.error(t("home.error.copyFailed"));
     }
   };
 
@@ -250,10 +251,10 @@ function HomeFallback({
           <AlertTriangle className="h-5 w-5 text-gold" />
         </div>
         <h2 className="mt-3 font-display text-lg font-bold text-pearl">
-          We hit a snag loading your feed
+          {t("home.error.title")}
         </h2>
         <p className="mt-1 text-[12px] text-mist">
-          The error has been reported. You can retry below.
+          {t("home.error.description")}
         </p>
         <pre className="mt-3 max-h-24 overflow-auto rounded-xl border border-border bg-graphite/60 p-2 text-left text-[10px] text-mist">
           {reactInfo.decodedMessage ?? error.message}
@@ -266,19 +267,19 @@ function HomeFallback({
             }}
             className="rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-primary-foreground"
           >
-            Try again
+            {t("home.error.tryAgain")}
           </button>
           <button
             onClick={() => setOpen(true)}
             className="rounded-full border border-border bg-card px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl"
           >
-            Error details
+            {t("home.error.details")}
           </button>
           <Link
             to="/sessions"
             className="rounded-full border border-border bg-card px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl"
           >
-            Browse sessions
+            {t("home.error.browseSessions")}
           </Link>
         </div>
       </div>
@@ -287,13 +288,13 @@ function HomeFallback({
         <DialogContent className="flex max-h-[85vh] w-[calc(100vw-2rem)] max-w-lg flex-col overflow-hidden p-0">
           <DialogHeader className="shrink-0 border-b border-border px-5 py-3">
             <div className="flex items-center justify-between gap-3">
-              <DialogTitle>Error details</DialogTitle>
+              <DialogTitle>{t("home.error.details")}</DialogTitle>
               <button
                 type="button"
                 onClick={handleCopy}
                 className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-glow hover:bg-emerald-core/15"
               >
-                <Copy className="h-3 w-3" /> Copy
+                <Copy className="h-3 w-3" /> {t("home.error.copy")}
               </button>
             </div>
           </DialogHeader>
@@ -302,11 +303,11 @@ function HomeFallback({
             className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 text-[12px]"
           >
             <div ref={messageSectionRef}>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Message</p>
+              <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{t("home.error.message")}</p>
               <p className="mt-1 break-words font-mono text-pearl">{error.message}</p>
               {reactInfo.decodedMessage && (
                 <div className="mt-2 rounded-md border border-emerald-core/30 bg-emerald-core/10 p-2 text-[11px] text-emerald-glow">
-                  <p className="font-semibold">Decoded (React #{reactInfo.code})</p>
+                  <p className="font-semibold">{t("home.error.decoded", { code: reactInfo.code ?? "" })}</p>
                   <p className="mt-0.5 break-words text-pearl/90">{reactInfo.decodedMessage}</p>
                   {reactInfo.docsUrl && (
                     <a
@@ -315,46 +316,45 @@ function HomeFallback({
                       rel="noreferrer noopener"
                       className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-semibold underline-offset-2 hover:underline"
                     >
-                      Open full message <ExternalLink className="h-3 w-3" />
+                      {t("home.error.openFullMessage")} <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
                 </div>
               )}
               {isDev && (
                 <p className="mt-2 text-[10px] text-mist">
-                  Dev build · open the browser console for the non-minified error and React
-                  warnings.
+                  {t("home.error.devBuild")}
                 </p>
               )}
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Stack trace</p>
+              <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{t("home.error.stackTrace")}</p>
               <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border bg-graphite/60 p-2 font-mono text-[10px] text-mist">
-                {error.stack ?? "no stack available"}
+                {error.stack ?? t("home.error.noStack")}
               </pre>
             </div>
             {componentStack && (
               <div>
-                <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Component stack</p>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{t("home.error.componentStack")}</p>
                 <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border bg-graphite/60 p-2 font-mono text-[10px] text-mist">
                   {componentStack.trim()}
                 </pre>
                 {ctx.componentName && (
                   <p className="mt-1 text-[10px] text-mist">
-                    Likely culprit:{" "}
+                    {t("home.error.likelyCulprit")} {" "}
                     <span className="font-mono text-pearl">{ctx.componentName}</span>
                   </p>
                 )}
               </div>
             )}
             <div>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Report context</p>
+              <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{t("home.error.reportContext")}</p>
               <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border bg-graphite/60 p-2 font-mono text-[10px] text-mist">
                 {JSON.stringify(reportPayload, null, 2)}
               </pre>
             </div>
             <p className="text-[10px] text-mist">
-              This information has been reported automatically. Use Copy to grab it for support.
+              {t("home.error.reportedAutomatically")}
             </p>
           </div>
         </DialogContent>
@@ -454,6 +454,7 @@ function HomeSkeleton() {
   //   HomeLeaderboardCard → HomeCompeteCard → HomeTopMoversRail (h-scroller).
   // Below-the-fold rails (AI/Discovery/Friends/etc.) are intentionally NOT
   // skeletoned — they pop in as their queries settle.
+  const { t } = useI18n();
   return (
     <div
       className="animate-pulse"
@@ -461,7 +462,7 @@ function HomeSkeleton() {
       role="status"
       aria-busy="true"
       aria-live="polite"
-      aria-label="Loading your ILWIR home feed"
+      aria-label={t("home.loading")}
     >
       {/* Hero */}
       <section className="px-5 pt-6">
@@ -506,7 +507,7 @@ function HomeSkeleton() {
 }
 
 function HomePage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const fetchFeed = useServerFn(getHomeFeed);
   const homeStoreFlagEnabled = useFeatureFlag("home_store_drops").enabled;
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -568,9 +569,9 @@ function HomePage() {
     setDegraded(next);
     if (next && !toastedDegradedRef.current) {
       toastedDegradedRef.current = true;
-      toast.error(next === "timeout" ? "Your feed is taking too long" : "Couldn't load your feed", {
-        description: "Showing a limited view. Tap Retry to try again.",
-        action: { label: "Retry", onClick: () => refetch() },
+      toast.error(next === "timeout" ? t("home.feedSlow") : t("home.feedError"), {
+        description: t("home.retryDescription"),
+        action: { label: t("home.retry"), onClick: () => refetch() },
         duration: 8_000,
       });
     }
@@ -586,7 +587,7 @@ function HomePage() {
   if (!isAuthenticated && authLoading) return <HomeSkeleton />;
 
   const feed: HomeFeed = normalizeHomeFeed(data);
-  const greetingName = feed.profile?.display_name?.split(" ")[0] ?? "akhi";
+  const greetingName = feed.profile?.display_name?.split(" ")[0] ?? t("home.greetingDefaultName");
   const {
     sessions,
     joinedCounts,
@@ -622,7 +623,7 @@ function HomePage() {
             data-testid="home-feed-retry"
             className="shrink-0 rounded-full bg-gradient-emerald px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.18em] text-primary-foreground disabled:opacity-60"
           >
-            {isFetching ? "Retrying…" : "Retry"}
+            {isFetching ? t("home.retrying") : t("home.retry")}
           </button>
         </div>
       ) : null}
@@ -703,24 +704,12 @@ function HomePage() {
 
           <div className="relative flex items-start justify-between gap-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
-              As-salāmu ʿalaykum, {greetingName}
+              {t("home.greeting", { name: greetingName })}
             </p>
             <RegionPicker />
           </div>
           <h1 className="relative mt-1 font-display text-[28px] font-bold leading-[1.05] text-pearl">
-            Your{" "}
-            <span
-              style={{
-                backgroundImage:
-                  "linear-gradient(135deg, oklch(0.68 0.18 160), oklch(0.88 0.12 160) 40%, oklch(0.78 0.15 92) 70%, oklch(0.68 0.18 160))",
-                WebkitBackgroundClip: "text",
-                backgroundClip: "text",
-                color: "transparent",
-              }}
-            >
-              sports ecosystem
-            </span>{" "}
-            for prayer-aware sessions, brotherhood, and venues.
+            {t("home.hero.title")}
           </h1>
           <span
             aria-hidden
@@ -729,7 +718,7 @@ function HomePage() {
           <div className="relative mt-4 flex flex-wrap items-center gap-2">
             <Link
               to="/sessions/map"
-              aria-label="Open Discovery Map"
+              aria-label={t("home.discoveryMap")}
               className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx transition hover:scale-[1.03] active:scale-[0.97]"
               style={{
                 boxShadow:
@@ -737,15 +726,15 @@ function HomePage() {
               }}
             >
               <Radar className="h-3.5 w-3.5 text-onyx" />
-              Open Discovery Map
+              {t("home.discoveryMap")}
             </Link>
             <Link
               to="/discover"
-              aria-label="Discover trending sports, cities, sessions and clubs"
+              aria-label={t("home.discover.aria")}
               className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold backdrop-blur-md transition hover:bg-gold/10 hover:border-gold/50 active:scale-[0.97]"
             >
               <Radar className="h-3.5 w-3.5" />
-              Discover ILWIR
+              {t("home.discover.label")}
             </Link>
           </div>
         </section>
@@ -787,19 +776,19 @@ function HomePage() {
         <Link
           to="/staff/arena"
           className="mx-3 my-2 flex items-center justify-between gap-3 rounded-3xl border border-white/10 bg-gradient-to-br from-emerald-500/15 via-cyan-500/10 to-fuchsia-500/10 p-4 ring-1 ring-white/10 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
-          aria-label="Open ILWIR Arena — staff standalone timer and scoreboard"
+          aria-label={t("home.staff.aria")}
         >
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-200/80">
-              Staff · Standalone
+              {t("home.staff.standalone")}
             </div>
-            <div className="mt-0.5 text-base font-black text-white">ILWIR Arena (Staff)</div>
+            <div className="mt-0.5 text-base font-black text-white">{t("home.staff.arena")}</div>
             <div className="mt-0.5 text-xs text-white/70">
-              Timer + scoreboard · no session · works offline
+              {t("home.staff.timer")}
             </div>
           </div>
           <div className="shrink-0 rounded-full bg-emerald-400 px-4 py-2 text-xs font-black uppercase tracking-[0.24em] text-black">
-            Open
+            {t("home.open")}
           </div>
         </Link>
       </StaffOnly>
@@ -810,7 +799,7 @@ function HomePage() {
       {/* WhatsApp Communities */}
       {whatsapp.length > 0 && (
         <>
-          <SectionHeader eyebrow="Verified" title="WhatsApp communities" />
+          <SectionHeader eyebrow={t("home.verified")} title={t("home.whatsappCommunities")} />
           <div className="space-y-2 px-5">
             {whatsapp.map((w: any) => (
               <div
@@ -826,7 +815,10 @@ function HomePage() {
                     {w.verified && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-glow" />}
                   </p>
                   <p className="text-[11px] text-mist">
-                    {w.region ?? "—"} · {w.members_estimate ?? 0} members
+                    {t("home.communityMeta", {
+                      region: w.region ?? "—",
+                      count: w.members_estimate ?? 0,
+                    })}
                   </p>
                 </div>
                 <a
@@ -835,7 +827,7 @@ function HomePage() {
                   rel="noreferrer noopener"
                   className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-glow"
                 >
-                  Join
+                  {t("home.join")}
                 </a>
               </div>
             ))}
@@ -847,14 +839,14 @@ function HomePage() {
       {homeStoreFlagEnabled && (
         <>
           <SectionHeader
-            eyebrow="Drops"
-            title="Jersey drops"
+            eyebrow={t("home.drops")}
+            title={t("home.jerseyDrops")}
             action={
               <Link
                 to="/store"
                 className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-gold transition hover:text-gold/80"
               >
-                See all →
+                {t("home.seeAll")}
               </Link>
             }
           />
@@ -892,7 +884,7 @@ function HomePage() {
                       {img ? (
                         <img
                           {...imgProps(img, { width: 240, quality: 70 })}
-                          alt=""
+                          alt={p.title ?? t("home.productImage")}
                           className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
                         />
                       ) : (
@@ -907,7 +899,7 @@ function HomePage() {
                           {p.title}
                         </p>
                         <p className="text-[11px] text-mist">
-                          {p.currency ?? "MYR"} {(p.price_cents / 100).toFixed(0)}
+                          {p.currency ?? "MYR"} {new Intl.NumberFormat(locale).format(p.price_cents / 100)}
                         </p>
                       </div>
                       <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-gold to-gold/70 text-onyx shadow-[0_4px_12px_-4px_oklch(0.78_0.15_92_/_0.5)] transition-transform group-hover:scale-110">
@@ -934,7 +926,7 @@ function HomePage() {
                   type="button"
                   onClick={() => {
                     void refetch();
-                    toast("Checking for new drops…");
+                    toast(t("home.checkingDrops"));
                   }}
                   disabled={isFetching}
                   className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-gold transition hover:bg-gold/20 disabled:opacity-50"
@@ -977,17 +969,18 @@ function HomePage() {
             <LuxuryClubIcon size={48} />
             <div className="min-w-0 flex-1">
               <p className="font-display text-[16px] font-extrabold tracking-tight text-pearl">
-                Explore Clubs
+                {t("home.exploreClubs")}
               </p>
               <div className="lux-marquee mt-0.5 space-y-0.5">
                 <div className="lux-marquee-row">
                   <div className="lux-marquee-track lux-marquee-ltr">
                     {Array.from({ length: 4 }).map((_, i) => (
                       <span key={`a${i}`} className="lux-marquee-item">
-                        Iman <span className="text-emerald-glow/60">·</span> Leadership{" "}
-                        <span className="text-emerald-glow/60">·</span> Workrate{" "}
-                        <span className="text-emerald-glow/60">·</span> Ikhlas{" "}
-                        <span className="text-emerald-glow/60">·</span> Respect{" "}
+                        {t("home.pillar.iman")} <span className="text-emerald-glow/60">·</span>{" "}
+                        {t("home.pillar.leadership")} <span className="text-emerald-glow/60">·</span>{" "}
+                        {t("home.pillar.workrate")} <span className="text-emerald-glow/60">·</span>{" "}
+                        {t("home.pillar.ikhlas")} <span className="text-emerald-glow/60">·</span>{" "}
+                        {t("home.pillar.respect")} <span className="text-emerald-glow/60">·</span>
                         <span className="text-emerald-glow/60">·</span>
                       </span>
                     ))}
@@ -997,10 +990,10 @@ function HomePage() {
                   <div className="lux-marquee-track lux-marquee-rtl">
                     {Array.from({ length: 4 }).map((_, i) => (
                       <span key={`b${i}`} className="lux-marquee-item lux-marquee-item--gold">
-                        Respect <span className="text-gold/60">·</span> Ikhlas{" "}
-                        <span className="text-gold/60">·</span> Workrate{" "}
-                        <span className="text-gold/60">·</span> Leadership{" "}
-                        <span className="text-gold/60">·</span> Iman{" "}
+                        {t("home.pillar.respect")} <span className="text-gold/60">·</span>{" "}{t("home.pillar.ikhlas")}{" "}
+                        <span className="text-gold/60">·</span>{" "}{t("home.pillar.workrate")}{" "}
+                        <span className="text-gold/60">·</span>{" "}{t("home.pillar.leadership")}{" "}
+                        <span className="text-gold/60">·</span>{" "}{t("home.pillar.iman")}{" "}
                         <span className="text-gold/60">·</span>
                       </span>
                     ))}
@@ -1042,7 +1035,7 @@ function HomePage() {
               `}</style>
             </div>
             <span className="rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-5 py-2.5 font-display text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-[0_4px_16px_-4px_oklch(0.45_0.16_160_/_0.5)] transition-all hover:shadow-[0_8px_24px_-4px_oklch(0.45_0.16_160_/_0.7)] hover:scale-[1.03] active:scale-[0.98]">
-              Explore
+              {t("home.explore")}
             </span>
           </div>
         </Link>
@@ -1063,13 +1056,19 @@ function HomePage() {
           }}
         />
         <p className="text-center text-[9px] font-semibold uppercase tracking-[0.42em] text-gold/70">
-          The five pillars of ILWIR
+          {t("home.pillarsTitle")}
         </p>
         <div className="mt-2.5 flex items-center justify-center gap-2 flex-wrap">
-          {["Iman", "Leadership", "Workrate", "Ikhlas", "Respect"].map((p, i, arr) => (
-            <span key={p} className="flex items-center gap-2">
+          {[
+            "home.pillar.iman",
+            "home.pillar.leadership",
+            "home.pillar.workrate",
+            "home.pillar.ikhlas",
+            "home.pillar.respect",
+          ].map((key, i, arr) => (
+            <span key={key} className="flex items-center gap-2">
               <span className="font-display text-[12px] font-bold uppercase tracking-[0.2em] text-pearl/90">
-                {p}
+                {t(key)}
               </span>
               {i < arr.length - 1 && (
                 <span aria-hidden className="h-1 w-1 rounded-full bg-gold/60" />
@@ -1078,7 +1077,7 @@ function HomePage() {
           ))}
         </div>
         <p className="mt-3 text-center text-[10px] font-semibold uppercase tracking-[0.32em] text-mist/70">
-          No Ego. Just ILWIR.
+          {t("home.noEgo")}
         </p>
         {/* Decorative bottom border */}
         <div
@@ -1095,6 +1094,7 @@ function HomePage() {
 }
 
 function DiscoveryFeed() {
+  const { t } = useI18n();
   const fetchFeed = useServerFn(getDiscoveryFeed);
   const fetchAi = useServerFn(getAiRecommendations);
   const fetchPrefs = useServerFn(getMySportPrefs);
@@ -1368,7 +1368,7 @@ function DiscoveryFeed() {
     <>
       <div className="mt-6 flex items-center justify-between px-5">
         <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
-          For you · Live around you
+          {t("home.discovery.header")}
         </p>
         <button
           type="button"
@@ -1381,7 +1381,7 @@ function DiscoveryFeed() {
           ) : (
             <Sliders className="h-3.5 w-3.5" />
           )}
-          {savingPrefs ? "Updating…" : "Your Play Style"}
+          {savingPrefs ? t("home.prefs.updating") : t("home.prefs.playStyle")}
         </button>
       </div>
       <TunedFiltersChips
@@ -1398,7 +1398,7 @@ function DiscoveryFeed() {
             className="pointer-events-none absolute left-1/2 top-2 z-20 -translate-x-1/2 rounded-full border border-emerald-core/40 bg-graphite/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-glow shadow-emerald-soft backdrop-blur"
           >
             <span className="inline-flex items-center gap-1.5">
-              <Loader2 className="h-3 w-3 animate-spin" /> Updating rails…
+              <Loader2 className="h-3 w-3 animate-spin" /> {t("home.prefs.updatingRails")}
             </span>
           </div>
         )}
