@@ -13,6 +13,7 @@
  */
 import { useEffect, useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
+import { useI18n } from "@/lib/i18n";
 
 const COORDS_KEY = "ilwir-deen-coords";
 
@@ -38,6 +39,7 @@ export function PrayerSyncHealthPanel({
   query: Pick<UseQueryResult<unknown>, "status" | "fetchStatus" | "refetch" | "dataUpdatedAt">;
   onSimulateReload: () => void;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState(readCoords);
   const [reloadCount, setReloadCount] = useState(0);
@@ -78,9 +80,9 @@ export function PrayerSyncHealthPanel({
         type="button"
         onClick={() => setOpen(true)}
         className="fixed bottom-4 left-4 z-[9998] rounded-full border border-emerald-900/40 bg-black/70 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-200 shadow-lg backdrop-blur"
-        aria-label="Open prayer sync health panel"
+        aria-label={t("deen.sync.openPanel")}
       >
-        🕋 Prayer sync
+        🕋 {t("deen.sync.prayerSync")}
       </button>
     );
   }
@@ -88,36 +90,36 @@ export function PrayerSyncHealthPanel({
   return (
     <div
       role="region"
-      aria-label="Prayer sync health (dev only)"
+      aria-label={t("deen.sync.healthDevOnly")}
       className="fixed bottom-4 left-4 z-[9998] w-72 rounded-xl border border-emerald-900/50 bg-black/85 p-3 font-mono text-[10px] text-emerald-100 shadow-xl backdrop-blur"
     >
       <div className="mb-2 flex items-center justify-between">
         <span className="font-semibold uppercase tracking-[0.18em] text-emerald-300/70">
-          Prayer sync · dev
+          {t("deen.sync.prayerSyncDev")}
         </span>
         <button
           type="button"
           onClick={() => setOpen(false)}
           className="text-emerald-200/70 hover:text-emerald-50"
-          aria-label="Close panel"
+          aria-label={t("deen.sync.closePanel")}
         >
           ×
         </button>
       </div>
 
-      <Row label="Saved coords" status={coordsStatus}>
-        {coords ? `${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)}` : "none (will prompt)"}
+      <Row label={t("deen.sync.savedCoords")} status={coordsStatus}>
+        {coords ? `${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)}` : t("deen.sync.noneWillPrompt")}
       </Row>
-      <Row label="Storage key" status="ok">
+      <Row label={t("deen.sync.storageKey")} status="ok">
         <span className="text-emerald-200/60">{COORDS_KEY}</span>
       </Row>
-      <Row label="Query status" status={queryStatus}>
+      <Row label={t("deen.sync.queryStatus")} status={queryStatus}>
         {query.status} · {query.fetchStatus}
       </Row>
-      <Row label="Last data" status={query.dataUpdatedAt ? "ok" : "warn"}>
+      <Row label={t("deen.sync.lastData")} status={query.dataUpdatedAt ? "ok" : "warn"}>
         {query.dataUpdatedAt ? new Date(query.dataUpdatedAt).toLocaleTimeString() : "—"}
       </Row>
-      <Row label="Sim reloads" status="ok">
+      <Row label={t("deen.sync.simReloads")} status="ok">
         {reloadCount}
         {lastReloadAt ? ` · ${new Date(lastReloadAt).toLocaleTimeString()}` : ""}
       </Row>
@@ -127,11 +129,10 @@ export function PrayerSyncHealthPanel({
         onClick={simulateReload}
         className="mt-2 w-full rounded-md border border-emerald-400/40 bg-emerald-900/30 px-2 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-100 hover:bg-emerald-900/50"
       >
-        Simulate reload
+        {t("deen.sync.simulateReload")}
       </button>
       <p className="mt-1 text-[9px] leading-relaxed text-emerald-200/50">
-        Re-reads <code>{COORDS_KEY}</code> and refetches prayer times. Both should land in{" "}
-        <span className="text-emerald-300">ok</span>.
+        {t("deen.sync.description", { key: COORDS_KEY })} <span className="text-emerald-300">{t("deen.sync.ok")}</span>.
       </p>
     </div>
   );

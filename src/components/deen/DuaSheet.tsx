@@ -7,6 +7,7 @@ import { haptic } from "@/lib/haptics";
 import { PremiumSheet } from "@/components/ui/ilwir";
 import { tap, transitions } from "@/lib/motion";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 export type Dua = {
   id: string;
@@ -73,6 +74,8 @@ export function DuaSheet({
   onIndexChange?: (index: number) => void;
   onCategoryChange?: (category: DuaCategoryKey) => void;
 }) {
+  const { t } = useI18n();
+  const categoryLabel = (key: DuaCategoryKey) => t(`deen.dua.category.${key}`);
   const [cat, setCat] = useState<DuaCategoryKey>(initialCategory);
   useEffect(() => {
     if (open) setCat(initialCategory);
@@ -218,16 +221,16 @@ export function DuaSheet({
 
       <div className="relative z-10 px-6 pt-3">
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
-          Sports Duas
+          {t("deen.dua.sportsDuas")}
         </p>
-        <p className="font-display text-lg font-bold text-pearl">Soul before sport</p>
+        <p className="font-display text-lg font-bold text-pearl">{t("deen.dua.soulBeforeSport")}</p>
         <span aria-hidden className="mt-3 block h-px w-12 rounded-full bg-gradient-emerald" />
       </div>
 
       {/* Categories */}
       <div
         role="tablist"
-        aria-label="Dua categories"
+        aria-label={t("deen.dua.categories")}
         className="relative z-10 mt-4 flex gap-2 overflow-x-auto px-6 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {DUA_CATEGORIES.map((c) => {
@@ -251,10 +254,10 @@ export function DuaSheet({
                   : "border-border bg-card text-mist hover:border-emerald-core/30",
               )}
               aria-selected={active}
-              aria-label={`${c.label} category, ${count} dua${count === 1 ? "" : "s"}`}
+              aria-label={t("deen.dua.categoryAria", { category: categoryLabel(c.key), count })}
             >
               <Icon className="h-3.5 w-3.5" />
-              {c.label}
+              {categoryLabel(c.key)}
               <span className="text-pearl/40">·{count}</span>
             </button>
           );
@@ -266,11 +269,11 @@ export function DuaSheet({
         {filtered.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <DiamondIcon className="mx-auto h-8 w-8 text-mist" />
-            <p className="mt-3 font-display text-base font-bold text-pearl">Nothing here yet</p>
+            <p className="mt-3 font-display text-base font-bold text-pearl">{t("deen.dua.nothingYet")}</p>
             <p className="mt-1 text-[12px] text-mist">
               {cat === "saved"
-                ? "Bookmark a dua to find it here later."
-                : "More duas in this category are coming soon."}
+                ? t("deen.dua.bookmarkEmpty")
+                : t("deen.dua.categoryEmpty")}
             </p>
           </div>
         ) : (
@@ -279,7 +282,7 @@ export function DuaSheet({
             className="overflow-hidden"
             role="region"
             aria-roledescription="carousel"
-            aria-label="Swipe between duas"
+            aria-label={t("deen.dua.swipeBetween")}
           >
             <div className="flex">
               {filtered.map((d, i) => {
@@ -320,7 +323,7 @@ export function DuaSheet({
                                   : "border-border bg-card text-mist",
                               )}
                               aria-label={
-                                playing ? `Pause audio for ${d.title}` : `Play audio for ${d.title}`
+                                t(playing ? "deen.dua.pauseAudio" : "deen.dua.playAudio", { name: d.title })
                               }
                             >
                               {playing ? (
@@ -336,7 +339,7 @@ export function DuaSheet({
                               shareDua(d);
                             }}
                             className="grid h-8 w-8 place-items-center rounded-full border border-border bg-card text-mist"
-                            aria-label={`Share ${d.title}`}
+                            aria-label={t("deen.dua.share", { name: d.title })}
                           >
                             <Share2 className="h-4 w-4" />
                           </button>
@@ -354,8 +357,8 @@ export function DuaSheet({
                             aria-pressed={saved}
                             aria-label={
                               saved
-                                ? `Remove bookmark from ${d.title}`
-                                : `Save ${d.title} to bookmarks`
+                                ? t("deen.dua.removeBookmark", { name: d.title })
+                                : t("deen.dua.saveBookmark", { name: d.title })
                             }
                           >
                             {saved ? (
@@ -398,11 +401,11 @@ export function DuaSheet({
           <div
             className="relative h-[3px] w-full overflow-hidden rounded-full bg-pearl/10"
             role="progressbar"
-            aria-label="Swipe progress through duas"
+            aria-label={t("deen.dua.swipeProgress")}
             aria-valuemin={1}
             aria-valuemax={filtered.length}
             aria-valuenow={idx + 1}
-            aria-valuetext={`Dua ${idx + 1} of ${filtered.length}`}
+            aria-valuetext={t("deen.dua.position", { current: idx + 1, total: filtered.length })}
           >
             {/* Snap ticks */}
             <div aria-hidden className="absolute inset-0 flex">
@@ -431,8 +434,8 @@ export function DuaSheet({
               className="group flex min-w-0 max-w-[40%] items-center gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-left text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
               aria-label={
                 canPrev && filtered[idx - 1]
-                  ? `Previous dua: ${filtered[idx - 1]?.title}`
-                  : "Previous dua"
+                  ? t("deen.dua.previousNamed", { name: filtered[idx - 1]?.title })
+                  : t("deen.dua.previous")
               }
             >
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-onyx/60 text-mist group-enabled:group-hover:text-emerald-glow">
@@ -442,13 +445,13 @@ export function DuaSheet({
                 className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.18em]"
                 aria-hidden
               >
-                {canPrev ? filtered[idx - 1]?.title : "Start"}
+                {canPrev ? filtered[idx - 1]?.title : t("deen.dua.start")}
               </span>
             </button>
 
             <span
               className="shrink-0 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow"
-              aria-label={`Dua ${idx + 1} of ${filtered.length}`}
+              aria-label={t("deen.dua.position", { current: idx + 1, total: filtered.length })}
             >
               {idx + 1}/{filtered.length}
             </span>
@@ -461,14 +464,14 @@ export function DuaSheet({
               disabled={!canNext}
               className="group flex min-w-0 max-w-[40%] items-center justify-end gap-2 rounded-full border border-border bg-card px-2 py-1.5 text-right text-mist transition disabled:opacity-30 enabled:hover:border-emerald-core/40"
               aria-label={
-                canNext && filtered[idx + 1] ? `Next dua: ${filtered[idx + 1]?.title}` : "Next dua"
+                canNext && filtered[idx + 1] ? t("deen.dua.nextNamed", { name: filtered[idx + 1]?.title }) : t("deen.dua.next")
               }
             >
               <span
                 className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.18em]"
                 aria-hidden
               >
-                {canNext ? filtered[idx + 1]?.title : "End"}
+                {canNext ? filtered[idx + 1]?.title : t("deen.dua.end")}
               </span>
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-onyx/60 text-mist group-enabled:group-hover:text-emerald-glow">
                 <ChevronRight className="h-4 w-4" aria-hidden />

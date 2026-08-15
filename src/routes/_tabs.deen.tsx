@@ -38,6 +38,7 @@ import { AiPlanCard } from "@/routes/_tabs.profile";
 import { CommunityPrayerCounter } from "@/components/deen/CommunityPrayerCounter";
 import { PrayerSyncHealthPanel } from "@/components/deen/PrayerSyncHealthPanel";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_tabs/deen")({
   head: () => ({
@@ -88,6 +89,7 @@ type DeenSettings = {
 };
 
 function PrayerRing({ done, total = 5 }: { done: number; total?: number }) {
+  const { t } = useI18n();
   const pct = (done / total) * 100;
   const r = 64;
   const c = 2 * Math.PI * r;
@@ -118,7 +120,7 @@ function PrayerRing({ done, total = 5 }: { done: number; total?: number }) {
         <p className="font-display text-4xl font-bold text-pearl">
           {done}/{total}
         </p>
-        <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">Today's prayers</p>
+        <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">{t("deen.prayer.todaysPrayers")}</p>
       </div>
     </div>
   );
@@ -152,6 +154,7 @@ function shouldFire(timeHHmm: string, lastFiredDate: string | null, todayKey: st
 }
 
 function useDailyReminders(settings: DeenSettings | undefined) {
+  const { t } = useI18n();
   useEffect(() => {
     if (!settings || !settings.reminders_enabled) return;
     if (typeof window === "undefined" || !("Notification" in window)) return;
@@ -167,22 +170,22 @@ function useDailyReminders(settings: DeenSettings | undefined) {
         {
           key: "prayer",
           time: settings.prayer_reminder_time,
-          title: "Prayer Tracker",
-          body: "Have you logged your prayers today?",
+           title: t("deen.reminder.prayerTracker"),
+           body: t("deen.reminder.loggedPrayers"),
           on: settings.prayer_reminder_enabled,
         },
         {
           key: "dhikr",
           time: settings.dhikr_reminder_time,
-          title: "Dhikr Reminder",
-          body: "Take a moment for Subhanallah · Alhamdulillah · Allahu Akbar.",
+           title: t("deen.reminder.dhikrReminder"),
+           body: t("deen.reminder.dhikrBody"),
           on: settings.dhikr_reminder_enabled,
         },
         {
           key: "dua",
           time: settings.dua_reminder_time,
-          title: "Sports Dua",
-          body: "Open today's dua before training.",
+           title: t("deen.reminder.sportsDua"),
+           body: t("deen.reminder.duaBody"),
           on: settings.dua_reminder_enabled,
         },
       ];
@@ -260,6 +263,7 @@ function usePrayerLocation(): {
   clear: () => void;
   denied: boolean;
 } {
+  const { t } = useI18n();
   const [coords, setCoords] = useState<Coords | null>(() => {
     if (typeof window === "undefined") return null;
     try {
@@ -275,7 +279,7 @@ function usePrayerLocation(): {
   const request = (opts: { notify?: boolean } = {}) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setDenied(true);
-      if (opts.notify) toast.error("Location unavailable on this device");
+       if (opts.notify) toast.error(t("deen.location.unavailable"));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -288,16 +292,16 @@ function usePrayerLocation(): {
           window.localStorage.setItem(COORDS_STORAGE_KEY, JSON.stringify(next));
         } catch {}
         if (opts.notify) {
-          const title = hadPrev ? "Prayer location updated" : "Prayer location saved";
+           const title = hadPrev ? t("deen.location.updated") : t("deen.location.saved");
           toast.success(title, {
-            description: "We'll use this for accurate prayer times.",
+             description: t("deen.location.accurateTimes"),
             // Sonner exposes role=status by default; bump priority + duration
             // so assistive tech announces the change reliably.
             duration: 5000,
             closeButton: true,
           });
           // Belt-and-braces a11y: assertive announcement + analytics ping.
-          announce(`${title}. Updated prayer times will load shortly.`);
+           announce(`${title}. ${t("deen.location.updatedTimesSoon")}`);
           try {
             track("prayer_location_saved", { source: hadPrev ? "change" : "initial" });
           } catch {}
@@ -306,8 +310,8 @@ function usePrayerLocation(): {
       () => {
         setDenied(true);
         if (opts.notify)
-          toast.error("Couldn't get your location", {
-            description: "Check your browser permissions and try again.",
+           toast.error(t("deen.location.couldNotGet"), {
+             description: t("deen.location.checkPermissions"),
           });
       },
       { enableHighAccuracy: false, timeout: 8_000, maximumAge: 60 * 60 * 1000 },
@@ -320,8 +324,8 @@ function usePrayerLocation(): {
     try {
       window.localStorage.removeItem(COORDS_STORAGE_KEY);
     } catch {}
-    toast.message("Prayer location cleared", { duration: 4000, closeButton: true });
-    announce("Prayer location cleared.");
+    toast.message(t("deen.location.cleared"), { duration: 4000, closeButton: true });
+    announce(`${t("deen.location.cleared")}.`);
     try {
       track("prayer_location_cleared");
     } catch {}
@@ -368,19 +372,20 @@ function PrayerTimesGrid({
   onToggle: (key: string, isDone: boolean) => void;
   canToggle: boolean;
 }) {
+  const { t } = useI18n();
   if (!hasLocation) {
     return (
       <div className="mt-5 w-full rounded-2xl border border-gold/25 bg-card/60 p-4 text-center">
         <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">
-          Set your location
+          {t("deen.location.setLocation")}
         </p>
-        <p className="mt-1 text-xs text-mist">Real prayer times need your city or location.</p>
+        <p className="mt-1 text-xs text-mist">{t("deen.location.needCity")}</p>
         <button
           type="button"
           onClick={onRequestLocation}
           className="mt-3 rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
         >
-          Use my location
+          {t("deen.location.useMyLocation")}
         </button>
       </div>
     );
@@ -414,17 +419,17 @@ function PrayerTimesGrid({
         className="mt-5 w-full rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-center"
       >
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-destructive">
-          Prayer times unavailable
+          {t("deen.prayer.unavailable")}
         </p>
         <p className="mt-1 text-[10px] text-mist">
-          Tried {failureCount}/{maxRetries + 1} times. Tap retry to start over.
+          {t("deen.prayer.retryCount", { count: failureCount, total: maxRetries + 1 })}
         </p>
         <button
           type="button"
           onClick={onRetry}
           className="mt-2 inline-flex items-center gap-1 rounded-full border border-destructive/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-destructive"
         >
-          <RotateCcw className="h-3 w-3" /> Retry
+          <RotateCcw className="h-3 w-3" /> {t("deen.action.retry")}
         </button>
       </div>
     );
@@ -445,7 +450,7 @@ function PrayerTimesGrid({
                 : "border-border bg-card text-mist",
             )}
             aria-pressed={isDone}
-            aria-label={`${p.label} prayer at ${p.time} ${isDone ? "completed" : "not completed"}`}
+             aria-label={t(isDone ? "deen.prayer.completedAria" : "deen.prayer.notCompletedAria", { name: p.label, time: p.time })}
           >
             {p.label}
             <span className="text-[9px] text-mist">{p.time}</span>
@@ -470,6 +475,7 @@ function RetryingCard({
   retryDelay: (attempt: number) => number;
   onRetry: () => void;
 }) {
+  const { t } = useI18n();
   // The query already scheduled its next attempt at errorUpdatedAt + delay.
   // Tick once a second so the countdown stays accurate without re-rendering
   // the whole Deen page.
@@ -490,11 +496,11 @@ function RetryingCard({
       className="mt-5 w-full rounded-2xl border border-gold/30 bg-card/60 p-3 text-center"
     >
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold">
-        Re-fetching prayer times
+        {t("deen.prayer.refetching")}
       </p>
       <p className="mt-1 text-[10px] text-mist">
-        Attempt {failureCount} of {maxRetries} ·{" "}
-        {remainingMs > 0 ? `next try in ${remainingSec}s` : "trying now…"}
+         {t("deen.prayer.attempt", { count: failureCount, total: maxRetries })} ·{" "}
+         {remainingMs > 0 ? t("deen.prayer.nextTry", { seconds: remainingSec }) : t("deen.prayer.tryingNow")}
       </p>
       <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-onyx">
         <div
@@ -507,13 +513,14 @@ function RetryingCard({
         onClick={onRetry}
         className="mt-2 inline-flex items-center gap-1 rounded-full border border-border bg-onyx px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist hover:text-pearl"
       >
-        <RotateCcw className="h-3 w-3" /> Retry now
+        <RotateCcw className="h-3 w-3" /> {t("deen.prayer.retryNow")}
       </button>
     </div>
   );
 }
 
 function DeenPage() {
+  const { t } = useI18n();
   const { barakah, setBarakah } = useApp();
 
   const feedFn = useServerFn(getDeenFeed);
@@ -556,7 +563,7 @@ function DeenPage() {
       if (ctx?.prev) qc.setQueryData(["deen-feed"], ctx.prev);
       const f = getFriendlyDataError(e);
       console.error("[deen.togglePrayer]", { code: f.code, raw: f.rawMessage });
-      toast.error("Couldn't save prayer", { description: f.userMessage });
+       toast.error(t("deen.toast.savePrayerFailed"), { description: f.userMessage });
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["deen-feed"] }),
   });
@@ -579,7 +586,7 @@ function DeenPage() {
       if (ctx?.prev) qc.setQueryData(["deen-feed"], ctx.prev);
       const f = getFriendlyDataError(e);
       console.error("[deen.toggleDuaBookmark]", { code: f.code, raw: f.rawMessage });
-      toast.error("Couldn't update bookmark", { description: f.userMessage });
+       toast.error(t("deen.toast.bookmarkFailed"), { description: f.userMessage });
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["deen-feed"] }),
   });
@@ -602,7 +609,7 @@ function DeenPage() {
       if (ctx?.prev) qc.setQueryData(["deen-feed"], ctx.prev);
       const f = getFriendlyDataError(e);
       console.error("[deen.updateSettings]", { code: f.code, raw: f.rawMessage });
-      toast.error("Couldn't save settings", { description: f.userMessage });
+       toast.error(t("deen.toast.settingsFailed"), { description: f.userMessage });
     },
   });
 
@@ -730,14 +737,14 @@ function DeenPage() {
     return (
       <EmptyState
         icon={AlertTriangle}
-        title="Couldn't load your Deen feed"
-        description={(error as Error)?.message ?? "Please check your connection and try again."}
+         title={t("deen.error.loadTitle")}
+         description={(error as Error)?.message ?? t("deen.error.loadDescription")}
         action={
           <button
             onClick={() => refetch()}
             className="rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
           >
-            Retry
+             {t("deen.action.retry")}
           </button>
         }
       />
@@ -751,11 +758,11 @@ function DeenPage() {
         <div className="relative flex items-start justify-between gap-3">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-              Bismillāh
+               Bismillāh
             </p>
-            <h1 className="mt-1 font-display text-3xl font-bold text-pearl">Deen</h1>
+             <h1 className="mt-1 font-display text-3xl font-bold text-pearl">{t("deen.title")}</h1>
             <p className="mt-1 text-sm text-mist">
-              Discipline of the soul before discipline of the body.
+              {t("deen.subtitle")}
             </p>
             <span aria-hidden className="mt-3 block h-px w-14 rounded-full bg-gradient-gold" />
           </div>
@@ -765,7 +772,7 @@ function DeenPage() {
               transition={{ type: "spring", stiffness: 380, damping: 28 }}
               onClick={() => setSettingsOpen(true)}
               className="grid h-9 w-9 place-items-center rounded-2xl border border-border bg-card/70 text-mist backdrop-blur-xl transition-colors hover:text-pearl hover:border-[var(--hairline-strong)]"
-              aria-label="Deen settings"
+               aria-label={t("deen.settings")}
             >
               <SettingsIcon className="h-4 w-4" />
             </motion.button>
@@ -782,7 +789,7 @@ function DeenPage() {
               aria-pressed={barakah}
             >
               {barakah ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              Barakah
+               {t("deen.barakah")}
             </motion.button>
           </div>
         </div>
@@ -790,20 +797,17 @@ function DeenPage() {
 
       <section className="mx-5 mt-5 overflow-hidden rounded-[var(--radius-card)] border border-gold/30 bg-gradient-onyx p-5 shadow-depth-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-          Built on Iman · Driven by Purpose
+           {t("deen.eyebrow")}
         </p>
         <p className="mt-2 font-display text-lg font-bold text-pearl">
           Iman · Leadership · Workrate · Ikhlas · Respect
         </p>
         <p className="mt-2 text-[12px] leading-relaxed text-mist">
-          Every Deen feature here — prayer times, dhikr, duas, premium audio, insights, prayer-aware
-          scheduling — is <span className="text-pearl">free for every tier, forever</span>. ILWIR
-          honors its pillars before its product.
+           {t("deen.promise.before")} <span className="text-pearl">{t("deen.promise.freeForever")}</span>{t("deen.promise.after")}
         </p>
         <div className="mt-3 rounded-2xl border border-gold/20 bg-onyx/40 p-3">
           <p className="text-[11px] leading-relaxed text-mist">
-            <span className="text-gold">A note on Ikhlas:</span> these nudges are for your
-            consistency — the real reward is with Allah. Keep your intention for Him alone.
+             <span className="text-gold">{t("deen.ikhlas.note")}</span> {t("deen.ikhlas.body")}
           </p>
         </div>
       </section>
@@ -818,10 +822,10 @@ function DeenPage() {
             style={{ background: "oklch(0.78 0.12 82 / 0.18)" }}
           />
           <p className="relative text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-            Barakah Mode
+             {t("deen.barakahMode")}
           </p>
           <p className="relative mt-2 font-display text-base font-bold text-pearl">
-            Activate Barakah to unlock your Prayer Tracker, Quran reflections, and dhikr counter.
+             {t("deen.barakahPrompt")}
           </p>
           <motion.button
             whileTap={{ scale: 0.96 }}
@@ -829,7 +833,7 @@ function DeenPage() {
             onClick={() => setBarakah(true)}
             className="relative mt-4 inline-flex rounded-full bg-gradient-gold px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx glow-gold-md premium-shine"
           >
-            Turn on Barakah
+             {t("deen.turnOnBarakah")}
           </motion.button>
         </section>
       )}
@@ -865,7 +869,7 @@ function DeenPage() {
             />
             {coords && (
               <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-mist">
-                Location saved ·{" "}
+                 {t("deen.location.savedLabel")} ·{" "}
                 <button
                   type="button"
                   onClick={() => {
@@ -874,7 +878,7 @@ function DeenPage() {
                   }}
                   className="underline underline-offset-2 hover:text-pearl"
                 >
-                  Change
+                   {t("deen.action.change")}
                 </button>
               </p>
             )}
@@ -892,11 +896,11 @@ function DeenPage() {
                 type="button"
                 disabled={prayerFetching}
                 onClick={() => {
-                  toast.info("Retrying official times…");
+                   toast.info(t("deen.prayer.retryOfficial"));
                   void refetchPrayer().then((r) => {
-                    if (!(r.data as any)?.estimated) toast.success("Official times restored.");
+                     if (!(r.data as any)?.estimated) toast.success(t("deen.prayer.officialRestored"));
                     else
-                      toast.error("Official source still unavailable — still showing estimated.");
+                       toast.error(t("deen.prayer.officialUnavailable"));
                   });
                 }}
                 className="mt-2 inline-flex items-center gap-2 rounded-full border border-gold/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/10 disabled:cursor-wait disabled:opacity-60"
@@ -908,7 +912,7 @@ function DeenPage() {
                     aria-hidden
                   />
                 )}
-                {prayerFetching ? "Retrying…" : "Try official times again"}
+                 {prayerFetching ? t("deen.action.retrying") : t("deen.prayer.tryOfficial")}
               </button>
             )}
             <StaffPrayerDebugPanelSlot
@@ -930,10 +934,10 @@ function DeenPage() {
               </div>
               <div className="flex-1">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-                  Spiritual streak
+                   {t("deen.streak.title")}
                 </p>
                 <p className="font-display text-lg font-bold text-pearl">
-                  {streak} day{streak === 1 ? "" : "s"} · all 5 prayers
+                   {t("deen.streak.days", { count: streak })} · {t("deen.streak.allPrayers")}
                 </p>
               </div>
               <p className="font-display text-2xl">{streak > 0 ? "🔥" : "·"}</p>
@@ -972,8 +976,8 @@ function DeenPage() {
             <div className="mx-5 mt-4">
               <EmptyState
                 icon={BookOpen}
-                title="No Quran reflections yet"
-                description="Daily ayah cards will appear here once content is published."
+                 title={t("deen.quran.emptyTitle")}
+                 description={t("deen.quran.emptyDescription")}
               />
             </div>
           ) : (
@@ -991,20 +995,20 @@ function DeenPage() {
                 />
                 <div className="flex items-center justify-between">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-pearl/70">
-                    Quran reflection {activeCard.theme ? `· ${activeCard.theme}` : ""}
+                     {t("deen.quran.reflection")} {activeCard.theme ? `· ${activeCard.theme}` : ""}
                   </p>
                   <div className="flex gap-1">
                     <button
                       onClick={() => setCardIdx((i) => (i - 1 + cards.length) % cards.length)}
                       className="grid h-7 w-7 place-items-center rounded-full border border-pearl/20 text-pearl/80"
-                      aria-label="Previous reflection"
+                       aria-label={t("deen.quran.previous")}
                     >
                       <ChevronLeft className="h-3.5 w-3.5" />
                     </button>
                     <button
                       onClick={() => setCardIdx((i) => (i + 1) % cards.length)}
                       className="grid h-7 w-7 place-items-center rounded-full border border-pearl/20 text-pearl/80"
-                      aria-label="Next reflection"
+                       aria-label={t("deen.quran.next")}
                     >
                       <ChevronRight className="h-3.5 w-3.5" />
                     </button>
@@ -1040,7 +1044,7 @@ function DeenPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-                  Dhikr counter
+                   {t("deen.dhikr.counter")}
                 </p>
                 <p className="mt-1 font-display text-base font-bold text-pearl">
                   Subhanallah · Alhamdulillah · Allahu Akbar
@@ -1053,7 +1057,7 @@ function DeenPage() {
                   scheduleFlush(0);
                 }}
                 className="grid h-9 w-9 place-items-center rounded-full border border-border bg-onyx text-mist"
-                aria-label="Reset dhikr"
+                 aria-label={t("deen.dhikr.reset")}
               >
                 <RotateCcw className="h-4 w-4" />
               </button>
@@ -1069,11 +1073,11 @@ function DeenPage() {
                 scheduleFlush(next);
               }}
               className="mt-4 grid w-full place-items-center rounded-2xl bg-gradient-emerald py-8 shadow-emerald-soft transition active:scale-[0.98]"
-              aria-label="Tap to count dhikr"
+               aria-label={t("deen.dhikr.tapToCount")}
             >
               <p className="font-display text-5xl font-bold text-primary-foreground">{dhikr}</p>
               <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.3em] text-primary-foreground/80">
-                Tap to count · target {dhikrTarget}
+                 {t("deen.dhikr.tapTarget", { target: dhikrTarget })}
               </p>
             </button>
             <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-onyx">
@@ -1083,7 +1087,7 @@ function DeenPage() {
               />
             </div>
             <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-mist">
-              <span>Target</span>
+               <span>{t("deen.dhikr.target")}</span>
               <div className="flex items-center gap-1">
                 {[33, 100, 500].map((t) => (
                   <button
@@ -1124,14 +1128,14 @@ function DeenPage() {
             <div className="flex items-center gap-2 text-emerald-glow">
               <DiamondIcon className="h-4 w-4 animate-pulse" />
               <span className="text-[10px] font-bold uppercase tracking-[0.3em]">
-                Dua of the day · {featuredDua.title}
+                 {t("deen.dua.ofTheDay")} · {featuredDua.title}
               </span>
             </div>
             <button
               onClick={() => openDuas("all")}
               className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist hover:text-emerald-glow"
             >
-              Open →
+               {t("deen.action.open")} →
             </button>
           </div>
           <p
@@ -1150,7 +1154,7 @@ function DeenPage() {
             onClick={() => openDuas("all")}
             className="relative mt-4 inline-flex w-full items-center justify-center rounded-full bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft transition active:scale-[0.98]"
           >
-            Open Sports Duas
+             {t("deen.dua.openSportsDuas")}
           </button>
         </motion.section>
       )}
@@ -1166,24 +1170,24 @@ function DeenPage() {
           className="rounded-2xl border border-border bg-card p-4 text-left shadow-elegant transition hover:-translate-y-0.5 hover:border-emerald-core/40"
         >
           <BookOpen className="h-5 w-5 text-emerald-glow" />
-          <p className="mt-3 font-display text-sm font-bold text-pearl">Sports Duas</p>
-          <p className="text-[11px] text-mist">{duas.length} available</p>
+           <p className="mt-3 font-display text-sm font-bold text-pearl">{t("deen.dua.sportsDuas")}</p>
+           <p className="text-[11px] text-mist">{t("deen.dua.available", { count: duas.length })}</p>
         </button>
         <button
           onClick={() => openDuas("saved")}
           className="rounded-2xl border border-border bg-card p-4 text-left shadow-elegant transition hover:-translate-y-0.5 hover:border-emerald-core/40"
         >
           <BookmarkCheck className="h-5 w-5 text-emerald-glow" />
-          <p className="mt-3 font-display text-sm font-bold text-pearl">Bookmarked</p>
-          <p className="text-[11px] text-mist">{bookmarks.size} duas</p>
+           <p className="mt-3 font-display text-sm font-bold text-pearl">{t("deen.dua.bookmarked")}</p>
+           <p className="text-[11px] text-mist">{t("deen.dua.count", { count: bookmarks.size })}</p>
         </button>
         <button
           onClick={() => setBarakah(true)}
           className="rounded-2xl border border-border bg-card p-4 text-left shadow-elegant transition hover:-translate-y-0.5"
         >
           <Heart className="h-5 w-5 text-emerald-glow" />
-          <p className="mt-3 font-display text-sm font-bold text-pearl">Dhikr Counter</p>
-          <p className="text-[11px] text-mist">{dhikr} today</p>
+           <p className="mt-3 font-display text-sm font-bold text-pearl">{t("deen.dhikr.counter")}</p>
+           <p className="text-[11px] text-mist">{t("deen.dhikr.today", { count: dhikr })}</p>
         </button>
         <button
           onClick={() => setSettingsOpen(true)}
@@ -1194,9 +1198,9 @@ function DeenPage() {
           ) : (
             <BellOff className="h-5 w-5 text-mist" />
           )}
-          <p className="mt-3 font-display text-sm font-bold text-pearl">Reminders</p>
+           <p className="mt-3 font-display text-sm font-bold text-pearl">{t("deen.reminders.title")}</p>
           <p className="text-[11px] text-mist">
-            {settings?.reminders_enabled ? "On · customize times" : "Off"}
+             {settings?.reminders_enabled ? t("deen.reminders.on") : t("deen.reminders.off")}
           </p>
         </button>
       </motion.section>
@@ -1244,6 +1248,7 @@ function SettingsModal({
   onClose: () => void;
   onSave: (patch: Partial<DeenSettings>) => void;
 }) {
+  const { t } = useI18n();
   const [enabled, setEnabled] = useState(settings.reminders_enabled);
   const [prayer, setPrayer] = useState(settings.prayer_reminder_time);
   const [dhikr, setDhikr] = useState(settings.dhikr_reminder_time);
@@ -1271,16 +1276,16 @@ function SettingsModal({
 
   const testReminders = () => {
     if (permission !== "granted") {
-      setTestStatus("Allow notifications first to test.");
+       setTestStatus(t("deen.settings.allowNotificationsFirst"));
       return;
     }
     const items = [
-      prayerOn && { title: "Prayer Tracker", body: "Test · log your prayers today." },
-      dhikrOn && { title: "Dhikr Reminder", body: "Test · time for dhikr." },
-      duaOn && { title: "Sports Dua", body: "Test · open today's dua." },
+       prayerOn && { title: t("deen.reminder.prayerTracker"), body: t("deen.reminder.testPrayers") },
+       dhikrOn && { title: t("deen.reminder.dhikrReminder"), body: t("deen.reminder.testDhikr") },
+       duaOn && { title: t("deen.reminder.sportsDua"), body: t("deen.reminder.testDua") },
     ].filter(Boolean) as { title: string; body: string }[];
     if (items.length === 0) {
-      setTestStatus("Turn on at least one reminder to test.");
+       setTestStatus(t("deen.settings.turnOnReminder"));
       return;
     }
     items.forEach((item, idx) => {
@@ -1290,7 +1295,7 @@ function SettingsModal({
         } catch {}
       }, idx * 400);
     });
-    setTestStatus(`Sent ${items.length} test notification${items.length === 1 ? "" : "s"}.`);
+     setTestStatus(t("deen.settings.sentNotifications", { count: items.length }));
   };
 
   const save = () => {
@@ -1320,14 +1325,14 @@ function SettingsModal({
       eyebrow={
         <>
           <SettingsIcon className="h-3.5 w-3.5" />
-          Deen reminders
+           {t("deen.settings.deenReminders")}
         </>
       }
-      title="Customize your day"
+       title={t("deen.settings.customizeDay")}
       className="max-h-[90vh] overflow-y-auto"
     >
       <label className="mt-5 flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3">
-        <span className="text-sm text-pearl">Enable daily reminders</span>
+         <span className="text-sm text-pearl">{t("deen.settings.enableReminders")}</span>
         <input
           type="checkbox"
           checked={enabled}
@@ -1339,35 +1344,33 @@ function SettingsModal({
       {permission === "default" && (
         <div className="mt-3 rounded-2xl border border-gold/40 bg-gold/10 p-3">
           <p className="text-[11px] text-gold">
-            Browser notifications are off. Allow them to receive reminders even when ILWIR is in the
-            background.
+             {t("deen.settings.browserNotificationsOff")}
           </p>
           <button
             onClick={requestPerm}
             className="mt-2 w-full rounded-full bg-gradient-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
           >
-            Allow browser notifications
+             {t("deen.settings.allowNotifications")}
           </button>
         </div>
       )}
       {permission === "denied" && (
         <div className="mt-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3">
-          <p className="text-[11px] font-semibold text-destructive">Notifications are blocked</p>
+           <p className="text-[11px] font-semibold text-destructive">{t("deen.settings.notificationsBlocked")}</p>
           <p className="mt-1 text-[11px] text-mist">
-            To receive reminders, open your browser site settings for ILWIR and set Notifications to
-            "Allow", then reload this page.
+             {t("deen.settings.notificationsBlockedDescription")}
           </p>
         </div>
       )}
       {permission === "unsupported" && (
         <p className="mt-3 text-[11px] text-mist">
-          Your browser doesn't support notifications — reminders will still surface in-app.
+           {t("deen.settings.notificationsUnsupported")}
         </p>
       )}
 
       <div className="mt-5 grid grid-cols-1 gap-3">
         <ReminderRow
-          label="Prayer tracker"
+           label={t("deen.reminder.prayerTracker")}
           time={prayer}
           onTime={setPrayer}
           on={prayerOn}
@@ -1375,7 +1378,7 @@ function SettingsModal({
           disabled={!enabled}
         />
         <ReminderRow
-          label="Dhikr prompt"
+           label={t("deen.reminder.dhikrPrompt")}
           time={dhikr}
           onTime={setDhikr}
           on={dhikrOn}
@@ -1383,7 +1386,7 @@ function SettingsModal({
           disabled={!enabled}
         />
         <ReminderRow
-          label="Sports dua"
+           label={t("deen.reminder.sportsDua")}
           time={dua}
           onTime={setDua}
           on={duaOn}
@@ -1397,12 +1400,12 @@ function SettingsModal({
         disabled={!enabled}
         className="mt-4 w-full rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow disabled:opacity-50"
       >
-        Test reminders
+         {t("deen.settings.testReminders")}
       </button>
       {testStatus && <p className="mt-2 text-center text-[11px] text-mist">{testStatus}</p>}
 
       <div className="mt-5 rounded-2xl border border-border bg-card p-4">
-        <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Dhikr target</p>
+         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">{t("deen.dhikr.targetLabel")}</p>
         <input
           type="number"
           min={1}
@@ -1415,9 +1418,9 @@ function SettingsModal({
 
       <label className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
         <span className="min-w-0">
-          <span className="block text-sm text-pearl">Haptic feedback</span>
+           <span className="block text-sm text-pearl">{t("deen.settings.hapticFeedback")}</span>
           <span className="block text-[11px] text-mist">
-            Gentle vibrations for taps, swipes, streaks &amp; reminders.
+             {t("deen.settings.hapticDescription")}
           </span>
         </span>
         <input
@@ -1429,21 +1432,21 @@ function SettingsModal({
             if (e.target.checked) haptic(14, { force: true });
           }}
           className="h-5 w-5 accent-emerald-500"
-          aria-label="Toggle haptic feedback"
+           aria-label={t("deen.settings.toggleHaptic")}
         />
       </label>
 
       <div className="mt-4 rounded-2xl border border-border bg-card p-4">
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-          Dua swipe sensitivity
+          {t("deen.settings.duaSensitivity")}
         </p>
         <p className="mt-1 text-[11px] text-mist">
-          How easily a flick advances to the next dua card.
+          {t("deen.settings.duaSensitivityDescription")}
         </p>
         <div
           className="mt-3 grid grid-cols-3 gap-2"
           role="radiogroup"
-          aria-label="Dua swipe sensitivity"
+           aria-label={t("deen.settings.duaSensitivity")}
         >
           {(["low", "medium", "high"] as const).map((s) => {
             const active = sensitivity === s;
@@ -1476,7 +1479,7 @@ function SettingsModal({
         onClick={save}
         className="mt-6 w-full uppercase tracking-[0.22em]"
       >
-        Save reminders
+         {t("deen.settings.saveReminders")}
       </PremiumButton>
     </PremiumSheet>
   );
@@ -1497,6 +1500,7 @@ function ReminderRow({
   onToggle: (v: boolean) => void;
   disabled?: boolean;
 }) {
+  const { t } = useI18n();
   const off = disabled || !on;
   return (
     <div
@@ -1509,7 +1513,7 @@ function ReminderRow({
         <span className="text-sm text-pearl">{label}</span>
         <label className="flex items-center gap-2">
           <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
-            {on ? "On" : "Off"}
+             {on ? t("deen.reminders.onShort") : t("deen.reminders.off")}
           </span>
           <input
             type="checkbox"
@@ -1521,7 +1525,7 @@ function ReminderRow({
         </label>
       </div>
       <div className="mt-2 flex items-center justify-between">
-        <span className="text-[10px] uppercase tracking-[0.22em] text-mist">Time</span>
+         <span className="text-[10px] uppercase tracking-[0.22em] text-mist">{t("deen.settings.time")}</span>
         <input
           type="time"
           value={time}
@@ -1560,6 +1564,7 @@ function PrayerDebugPanel({
   prayerTimes: any;
   fetching: boolean;
 }) {
+  const { t } = useI18n();
   const detail = resolveJakimZoneDetailed(coords.lat, coords.lng);
   const auth = prayerTimes?.authority;
   const authStr = auth
@@ -1608,9 +1613,9 @@ function PrayerDebugPanel({
   const onCopy = async () => {
     try {
       await navigator.clipboard.writeText(lines.join("\n"));
-      toast.success("Debug details copied.");
+       toast.success(t("deen.debug.copied"));
     } catch {
-      toast.error("Couldn't copy — clipboard blocked.");
+      toast.error(t("deen.debug.copyFailed"));
     }
   };
   const onDownload = () => {
@@ -1642,7 +1647,7 @@ function PrayerDebugPanel({
       a.remove();
       URL.revokeObjectURL(url);
     } catch {
-      toast.error("Couldn't download debug JSON.");
+      toast.error(t("deen.debug.downloadFailed"));
     }
   };
   return (
@@ -1653,7 +1658,7 @@ function PrayerDebugPanel({
     >
       <div className="flex items-center justify-between gap-2">
         <div className="font-semibold text-pearl">
-          Prayer debug{fetching ? " · refreshing…" : ""}
+          {t("deen.debug.title")}{fetching ? ` · ${t("deen.debug.refreshing")}` : ""}
         </div>
         <div className="flex gap-1">
           <button
@@ -1661,26 +1666,25 @@ function PrayerDebugPanel({
             onClick={onCopy}
             className="rounded border border-mist/30 px-2 py-0.5 text-[9px] uppercase tracking-wider text-mist hover:border-gold hover:text-gold"
           >
-            Copy
+            {t("deen.debug.copy")}
           </button>
           <button
             type="button"
             onClick={onDownload}
             className="rounded border border-mist/30 px-2 py-0.5 text-[9px] uppercase tracking-wider text-mist hover:border-gold hover:text-gold"
           >
-            Download JSON
+            {t("deen.debug.downloadJson")}
           </button>
         </div>
       </div>
       {fallbackReason && (
         <div className="mt-1 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
-          ⚠ Fallback: {fallbackReason}
+           ⚠ {t("deen.debug.fallback")}: {fallbackReason}
         </div>
       )}
       {estimated && (
         <div className="mt-1 rounded border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[10px] text-sky-200">
-          ℹ Estimated — JAKIM ihtiyati not applied. Typical offsets: {ihtiyatiStr} min. This
-          explains the 1–5 min difference vs official.
+           ℹ {t("deen.debug.estimated", { offsets: ihtiyatiStr })}
         </div>
       )}
       {lines.map((l, i) => (
