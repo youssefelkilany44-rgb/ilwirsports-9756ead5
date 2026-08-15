@@ -5,9 +5,7 @@ import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck } from "lucide-react";
-import { addPreviewCartItem } from "@/lib/store-preview.functions";
-import { addToCart } from "@/lib/cart.functions";
+import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions";
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
@@ -16,6 +14,7 @@ import { getFoundingPlayerCampaignStatus } from "@/lib/store.functions";
 import { submitProductReview } from "@/lib/store-reviews.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
 import { track } from "@/lib/analytics";
+import { trackShareEvent } from "@/lib/share-analytics";
 import { ProductSpinViewer } from "./ProductSpinViewer";
 import { ProductVideo } from "./ProductVideo";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
@@ -29,8 +28,16 @@ import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/stor
 import { cleanImportedProductTitle, parseProductCopy } from "@/lib/store-product-copy";
 import { useI18n } from "@/lib/i18n";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useAddToCartFlow } from "./useAddToCartFlow";
 
 const LOW_STOCK_THRESHOLD = 10;
+
+function firstDescriptionSentence(description?: string | null): string {
+  const cleaned = String(description ?? "").replace(/\s+/g, " ").trim();
+  if (!cleaned) return "";
+  const sentence = cleaned.match(/^.*?[.!?](?:\s|$)/)?.[0]?.trim() ?? cleaned;
+  return sentence.length > 140 ? `${sentence.slice(0, 137).trimEnd()}…` : sentence;
+}
 
 export interface ProductDetailProps {
   slug: string;
@@ -217,8 +224,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const addPreview = useServerFn(addPreviewCartItem);
-  const addLive = useServerFn(addToCart);
   const extrasFn = useServerFn(getProductExtras);
   const saveSize = useServerFn(updateMySizePref);
   const bundleFn = useServerFn(getBundleForProduct);
@@ -233,14 +238,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   // 'video' → show video in hero frame; else fall through to spin/image logic.
   const [mediaFocus, setMediaFocus] = useState<"video" | null>(null);
   const [added, setAdded] = useState(false);
+  const [shareState, setShareState] = useState<"idle" | "copied" | "error">("idle");
   // Guests never touch the size picker, so `selected` silently fell back to
   // variants[0] — a shopper could check out with the wrong size. Track whether
   // a size still needs choosing and flash the picker instead of proceeding.
   const [needSize, setNeedSize] = useState(false);
   const sizeSectionRef = useRef<HTMLDivElement | null>(null);
-  // Flying "item → cart" 3D animation. flyFromRef captures the tapped CTA rect
-  // at click time; onSuccess launches a hero clone that arcs into the cart.
-  const flyFromRef = useRef<DOMRect | null>(null);
   // Desktop had no sticky buy bar (it was mobile-only), so scrolling past the
   // buy box left no add-to-cart on screen. Watch the inline desktop CTA and
   // reveal the sticky bar on desktop once it scrolls out of view.
@@ -255,13 +258,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  const [fly, setFly] = useState<{
-    x0: number;
-    y0: number;
-    dx: number;
-    dy: number;
-    img: string;
-  } | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [autoApplied, setAutoApplied] = useState(false);
@@ -304,84 +300,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     queryFn: () => campaignStatusFn(),
   });
 
-  const add = useMutation({
-    mutationFn: async (vid: string) => {
-      if (mode === "sandbox") {
-        return addPreview({ data: { variant_id: vid, quantity: 1 } });
-      }
-      return addLive({ data: { variant_id: vid, quantity: 1 } });
-    },
-    onSuccess: (_res, vid) => {
-      qc.invalidateQueries({ queryKey: [mode === "sandbox" ? "preview-cart" : "cart"] });
-      setAdded(true);
-      setTimeout(() => setAdded(false), 1600);
-      // Fly the product into the cart — a tactile "it's in the bag" receipt.
-      if (
-        typeof window !== "undefined" &&
-        !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-      ) {
-        const from = flyFromRef.current;
-        const img = (product as any)?.product_images?.[0]?.url as string | undefined;
-        if (from && img) {
-          const tgt = (
-            document.querySelector("[data-cart-fly-target]") ??
-            document.querySelector('[data-tab-accent="store"]')
-          )?.getBoundingClientRect();
-          const x0 = from.left + from.width / 2;
-          const y0 = from.top + from.height / 2;
-          const x1 = tgt ? tgt.left + tgt.width / 2 : window.innerWidth - 44;
-          const y1 = tgt ? tgt.top + tgt.height / 2 : window.innerHeight - 44;
-          setFly({ x0, y0, dx: x1 - x0, dy: y1 - y0, img });
-        }
-      }
-      // Commerce funnel — directional cart_add.
-      track("cart_add", {
-        source,
-        mode: mode === "sandbox" ? "preview" : "live",
-        product_id: product?.id ?? null,
-        variant_id: vid,
-      });
-      // === CHANGE 2: one post-add upsell per browsing session ===
-      try {
-        if (typeof window === "undefined") return;
-        if (sessionStorage.getItem("ilwir_upsell_seen") === "1") return;
-        const up = (product as any)?.upsell_product_id;
-        if (!up) return;
-        sessionStorage.setItem("ilwir_upsell_seen", "1");
-        // Fetch minimal upsell details via the public getProductSeo endpoint.
-        void import("@/lib/store-public.functions").then(async ({ getProductSeo }) => {
-          try {
-            // upsell_product_id references products.id — but getProductSeo takes slug.
-            // Fall back to a light DB read via bundle service instead.
-            const { data: seo } = await (await import("@/integrations/supabase/client")).supabase
-              .from("products")
-              .select("id, slug, title, price_cents, currency, product_images(url, position)")
-              .eq("id", up)
-              .eq("is_active", true)
-              .maybeSingle();
-            if (seo) {
-              const img =
-                ((seo as any).product_images ?? [])
-                  .slice()
-                  .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null;
-              setUpsell({
-                id: seo.id,
-                slug: seo.slug,
-                title: seo.title,
-                image_url: img,
-                price_cents: seo.price_cents,
-                currency: (seo.currency ?? "MYR").toUpperCase(),
-              });
-            }
-          } catch {
-            /* silent */
-          }
-        });
-      } catch {
-        /* silent */
-      }
-    },
-  });
+  const addFlow = useAddToCartFlow({ source, mode, user, navigate, qc });
   const addBundleMut = useMutation({
     mutationFn: (bundleId: string) => addBundle({ data: { bundle_id: bundleId } }),
     onSuccess: () => {
@@ -553,7 +472,108 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const productCopy = parseProductCopy(product.description);
   const heroUrl = activeImage ?? images[0]?.url;
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
+  const primaryImageUrl = images[0]?.url ?? "";
+  const canonicalUrl = `https://ilwirsports.app/product/${product.slug}`;
+  const shareCaption = t("store.share.caption", {
+    title: displayTitle,
+    hook: firstDescriptionSentence(product.description),
+    price: priceReady
+      ? `${product.currency.toUpperCase()} ${(price / 100).toFixed(2)}`
+      : t("store.share.pricePending"),
+    url: canonicalUrl,
+    image: primaryImageUrl,
+  });
+  const handleShare = async () => {
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({ title: displayTitle, text: shareCaption, url: canonicalUrl });
+      } else if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareCaption);
+        setShareState("copied");
+      } else {
+        throw new Error("clipboard-unavailable");
+      }
+      trackShareEvent("share_clicked", {
+        channel: "product",
+        ok: true,
+        product_id: product.id,
+        slug: product.slug,
+      });
+    } catch (shareError) {
+      if (shareError instanceof DOMException && shareError.name === "AbortError") return;
+      setShareState("error");
+      trackShareEvent("share_clicked", {
+        channel: "product",
+        ok: false,
+        reason: shareError instanceof Error ? shareError.message : "share-failed",
+        product_id: product.id,
+        slug: product.slug,
+      });
+    }
+  };
+  useEffect(() => {
+    if (shareState === "idle") return;
+    const timeout = window.setTimeout(() => setShareState("idle"), 2200);
+    return () => window.clearTimeout(timeout);
+  }, [shareState]);
   const hasSpin = Array.isArray(product.spin_frames) && product.spin_frames.length > 1;
+  const handleConfirmedAdd = () => {
+    setAdded(true);
+    window.setTimeout(() => setAdded(false), 1600);
+    // Preserve the existing one-per-session upsell after the shared add flow
+    // has confirmed the cart mutation.
+    try {
+      if (typeof window === "undefined") return;
+      if (sessionStorage.getItem("ilwir_upsell_seen") === "1") return;
+      const up = (product as any)?.upsell_product_id;
+      if (!up) return;
+      sessionStorage.setItem("ilwir_upsell_seen", "1");
+      void import("@/lib/store-public.functions").then(async () => {
+        try {
+          const { data: seo } = await (await import("@/integrations/supabase/client")).supabase
+            .from("products")
+            .select("id, slug, title, price_cents, currency, product_images(url, position)")
+            .eq("id", up)
+            .eq("is_active", true)
+            .maybeSingle();
+          if (seo) {
+            const image =
+              ((seo as any).product_images ?? [])
+                .slice()
+                .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null;
+            setUpsell({
+              id: seo.id,
+              slug: seo.slug,
+              title: seo.title,
+              image_url: image,
+              price_cents: seo.price_cents,
+              currency: (seo.currency ?? "MYR").toUpperCase(),
+            });
+          }
+        } catch {
+          /* silent */
+        }
+      });
+    } catch {
+      /* silent */
+    }
+  };
+  const addSelected = (button: HTMLElement) => {
+    if (!selected || !ensureSizeChosen()) return;
+    void addFlow
+      .addVariant({
+        variantId: selected.id,
+        slug,
+        fromRect: button.getBoundingClientRect(),
+        imageUrl: primaryImageUrl || null,
+        placement: "pdp",
+        productId: product.id,
+      })
+      .then((result) => {
+        if (result?.status === "added") handleConfirmedAdd();
+      })
+      .catch(() => undefined);
+  };
   // Cache-buster: pin video/poster URLs to the product's updated_at so a
   // fresh upload always defeats CDN/browser cache on rapid gallery switches.
   const mediaVer = encodeURIComponent(
@@ -765,6 +785,26 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           >
             {displayTitle}
           </h1>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void handleShare()}
+              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-mist transition hover:border-gold/50 hover:text-pearl"
+            >
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+              {t("store.share.button")}
+            </button>
+            {shareState === "copied" && (
+              <span className="text-xs text-emerald-300" role="status" aria-live="polite">
+                {t("store.share.copied")}
+              </span>
+            )}
+            {shareState === "error" && (
+              <span className="text-xs text-rose-300" role="status" aria-live="polite">
+                {t("store.share.failed")}
+              </span>
+            )}
+          </div>
 
           {/* === CH3: reviews summary near the title === */}
           <RatingSummary reviews={reviews} productSlug={product.slug} source={source} />
@@ -1076,23 +1116,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
                   data-psych={psych.effect}
-                  onClick={(e) => {
-            if (!selected) return;
-            if (!ensureSizeChosen()) return;
-            // Guests use the built no-auth guest checkout (/checkout/guest)
-            // instead of being bounced to a sign-in wall — cart requires auth,
-            // but guest orders don't. Sandbox/preview + signed-in keep the cart.
-            if (mode === "real" && !user) {
-              navigate({
-                to: "/checkout/guest" as any,
-                search: { variant: selected.id, qty: 1, slug } as any,
-              });
-              return;
-            }
-            flyFromRef.current = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            add.mutate(selected.id);
-          }}
-                  disabled={!priceReady || !isPurchasable || add.isPending}
+                  onClick={(e) => addSelected(e.currentTarget)}
+                  disabled={!priceReady || !isPurchasable || addFlow.isPending}
                   className={`shimmer-bar inline-flex min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 disabled:shimmer-bar-off sm:basis-auto ${
                     added ? "ilwir-buy-pop" : ""
                   }`}
@@ -1127,14 +1152,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
               {mode !== "sandbox" && isPurchasable && (
                 <button
-                  onClick={() => {
-                    if (!selected) return;
-                    if (!ensureSizeChosen()) return;
-                    navigate({
-                      to: "/checkout/guest",
-                      search: { variant: selected.id, qty: 1, slug: product.slug } as any,
-                    });
-                  }}
+                  onClick={(e) => addSelected(e.currentTarget)}
+                  disabled={addFlow.isPending}
                   className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2.5 text-xs font-medium text-amber-200 hover:bg-amber-400/10"
                 >
                   Buy now — no password, we set up your account
@@ -1146,7 +1165,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             <TrustCluster />
           </div>
 
-          {add.error && <p className="mt-2 text-xs text-rose-400">{(add.error as any).message}</p>}
+          {addFlow.error && <p className="mt-2 text-xs text-rose-400">{(addFlow.error as Error).message}</p>}
 
           {/* === CH3: photo review preview near the buy box === */}
           <TopPhotoReview reviews={reviews} />
@@ -1516,23 +1535,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         )}
         <button
           data-psych={psych.effect}
-          onClick={(e) => {
-            if (!selected) return;
-            if (!ensureSizeChosen()) return;
-            // Guests use the built no-auth guest checkout (/checkout/guest)
-            // instead of being bounced to a sign-in wall — cart requires auth,
-            // but guest orders don't. Sandbox/preview + signed-in keep the cart.
-            if (mode === "real" && !user) {
-              navigate({
-                to: "/checkout/guest" as any,
-                search: { variant: selected.id, qty: 1, slug } as any,
-              });
-              return;
-            }
-            flyFromRef.current = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            add.mutate(selected.id);
-          }}
-          disabled={!priceReady || !isPurchasable || add.isPending}
+          onClick={(e) => addSelected(e.currentTarget)}
+          disabled={!priceReady || !isPurchasable || addFlow.isPending}
           className={`shimmer-bar mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 ${
             added ? "ilwir-buy-pop" : ""
           }`}
@@ -1547,42 +1551,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 ).toFixed(2)}`}
         </button>
       </div>
-
-      {/* === Flying "item → cart" 3D animation === */}
-      {fly && (
-        <motion.img
-          src={fly.img}
-          alt=""
-          aria-hidden
-          initial={{ x: fly.x0, y: fly.y0, scale: 1, opacity: 0.95, rotateY: 0 }}
-          animate={{
-            x: [fly.x0, fly.x0 + fly.dx * 0.5, fly.x0 + fly.dx],
-            y: [fly.y0, fly.y0 + fly.dy * 0.5 - 90, fly.y0 + fly.dy],
-            scale: [1, 0.66, 0.16],
-            opacity: [0.95, 0.92, 0],
-            rotateY: [0, 40, 8],
-            rotate: [0, 6, -8],
-          }}
-          transition={{ duration: 0.82, ease: [0.22, 1, 0.36, 1] }}
-          onAnimationComplete={() => setFly(null)}
-          style={{
-            position: "fixed",
-            left: 0,
-            top: 0,
-            width: 84,
-            height: 84,
-            marginLeft: -42,
-            marginTop: -42,
-            borderRadius: 16,
-            objectFit: "cover",
-            zIndex: 200,
-            pointerEvents: "none",
-            transformPerspective: 700,
-            border: "1px solid rgba(212,175,55,0.55)",
-            boxShadow: "0 20px 50px -12px rgba(212,175,55,0.6)",
-          }}
-        />
-      )}
 
       {/* === Post-add upsell (one per browsing session) === */}
       {upsell && (

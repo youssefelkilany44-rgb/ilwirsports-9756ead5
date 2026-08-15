@@ -1,0 +1,142 @@
+import { useRef } from "react";
+import { useMutation, type QueryClient } from "@tanstack/react-query";
+import type { useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { addToCart } from "@/lib/cart.functions";
+import { track } from "@/lib/analytics";
+import { addPreviewCartItem } from "@/lib/store-preview.functions";
+import type { StorefrontMode, StorefrontSource } from "./types";
+
+type NavigateFn = ReturnType<typeof useNavigate>;
+
+export type AddToCartFlowInput = {
+  source: StorefrontSource;
+  mode: StorefrontMode;
+  user: unknown;
+  navigate: NavigateFn;
+  qc: QueryClient;
+};
+
+export type AddVariantInput = {
+  variantId: string;
+  slug: string;
+  quantity?: number;
+  fromRect?: DOMRect | null;
+  imageUrl?: string | null;
+  placement: "grid" | "pdp";
+  productId?: string | null;
+};
+
+type AddVariantResult =
+  | { status: "added"; variantId: string }
+  | { status: "guest"; variantId: string };
+
+function animateFlyToCart(from: DOMRect, imageUrl: string) {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+  const target = (
+    document.querySelector("[data-cart-fly-target]") ??
+    document.querySelector('[data-tab-accent="store"]')
+  )?.getBoundingClientRect();
+  const x0 = from.left + from.width / 2;
+  const y0 = from.top + from.height / 2;
+  const x1 = target ? target.left + target.width / 2 : window.innerWidth - 44;
+  const y1 = target ? target.top + target.height / 2 : window.innerHeight - 44;
+  const image = document.createElement("img");
+  image.src = imageUrl;
+  image.alt = "";
+  image.setAttribute("aria-hidden", "true");
+  image.style.position = "fixed";
+  image.style.left = "0";
+  image.style.top = "0";
+  image.style.width = "84px";
+  image.style.height = "84px";
+  image.style.marginLeft = "-42px";
+  image.style.marginTop = "-42px";
+  image.style.objectFit = "cover";
+  image.style.borderRadius = "18px";
+  image.style.pointerEvents = "none";
+  image.style.zIndex = "100";
+  document.body.appendChild(image);
+
+  if (typeof image.animate !== "function") {
+    image.remove();
+    return;
+  }
+
+  const animation = image.animate(
+    [
+      {
+        transform: `translate3d(${x0}px, ${y0}px, 0) scale(1) rotateY(0deg) rotate(0deg)`,
+        opacity: 0.95,
+      },
+      {
+        transform: `translate3d(${x0 + (x1 - x0) * 0.5}px, ${y0 + (y1 - y0) * 0.5 - 90}px, 0) scale(0.66) rotateY(40deg) rotate(6deg)`,
+        opacity: 0.92,
+      },
+      {
+        transform: `translate3d(${x1}px, ${y1}px, 0) scale(0.16) rotateY(8deg) rotate(-8deg)`,
+        opacity: 0,
+      },
+    ],
+    { duration: 820, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+  );
+  animation.addEventListener("finish", () => image.remove(), { once: true });
+  animation.addEventListener("cancel", () => image.remove(), { once: true });
+}
+
+export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCartFlowInput) {
+  const addPreview = useServerFn(addPreviewCartItem);
+  const addLive = useServerFn(addToCart);
+  const pendingRef = useRef(false);
+  const mutation = useMutation({
+    mutationFn: ({ variantId, quantity }: Pick<AddVariantInput, "variantId" | "quantity">) => {
+      if (source === "preview" || mode === "sandbox") {
+        return addPreview({ data: { variant_id: variantId, quantity: quantity ?? 1 } });
+      }
+      return addLive({ data: { variant_id: variantId, quantity: quantity ?? 1 } });
+    },
+  });
+
+  const addVariant = async ({
+    variantId,
+    slug,
+    quantity = 1,
+    fromRect,
+    imageUrl,
+    placement,
+    productId = null,
+  }: AddVariantInput): Promise<AddVariantResult | null> => {
+    if (pendingRef.current) return null;
+
+    if (source === "live" && mode === "real" && !user) {
+      navigate({
+        to: "/checkout/guest" as any,
+        search: { variant: variantId, qty: quantity, slug } as any,
+      });
+      return { status: "guest", variantId };
+    }
+
+    pendingRef.current = true;
+    try {
+      await mutation.mutateAsync({ variantId, quantity });
+      await qc.invalidateQueries({
+        queryKey: [source === "preview" || mode === "sandbox" ? "preview-cart" : "cart"],
+      });
+      if (fromRect && imageUrl) animateFlyToCart(fromRect, imageUrl);
+      track("cart_add", {
+        source,
+        mode: mode === "sandbox" ? "preview" : "live",
+        product_id: productId,
+        variant_id: variantId,
+        placement,
+      });
+      return { status: "added", variantId };
+    } finally {
+      pendingRef.current = false;
+    }
+  };
+
+  return { addVariant, isPending: mutation.isPending, error: mutation.error };
+}

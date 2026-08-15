@@ -6,7 +6,8 @@
 // store_homepage_sections (preview only); live falls back to the newest product
 // drop so both surfaces always render a hero.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHeart, Users, Clock } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
@@ -26,7 +27,10 @@ import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { useI18n } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { QuickAddSheet } from "./QuickAddSheet";
+import { useAddToCartFlow } from "./useAddToCartFlow";
 
 export interface StorefrontProps {
   source: StorefrontSource;
@@ -331,7 +335,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
           <div className="mt-3 grid grid-cols-2 gap-3 px-5">
             {filtered.map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
-                <StorefrontProductCard p={p} source={source} />
+                <StorefrontProductCard p={p} source={source} mode={mode} />
               </Reveal>
             ))}
           </div>
@@ -340,7 +344,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
         <div className="mt-3 grid grid-cols-2 gap-3 px-5">
           {dropProducts.map((p, i) => (
             <Reveal key={p.id} reduced={reduced} delay={i * 0.04}>
-              <StorefrontProductCard p={p} source={source} />
+              <StorefrontProductCard p={p} source={source} mode={mode} />
             </Reveal>
           ))}
         </div>
@@ -383,7 +387,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
           <div className="mt-3 grid grid-cols-2 gap-3 px-5">
             {products.slice(6).map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
-                <StorefrontProductCard p={p} source={source} />
+                <StorefrontProductCard p={p} source={source} mode={mode} />
               </Reveal>
             ))}
           </div>
@@ -790,7 +794,15 @@ function ProductLink({
   );
 }
 
-function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: StorefrontSource }) {
+export function StorefrontProductCard({
+  p,
+  source,
+  mode,
+}: {
+  p: StorefrontProduct;
+  source: StorefrontSource;
+  mode: StorefrontMode;
+}) {
   const sortedImages = (p.product_images ?? []).slice().sort((a, b) => a.position - b.position);
   const img = sortedImages[0]?.url ?? "";
   const secondImg = sortedImages[1]?.url ?? null;
@@ -798,6 +810,17 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
   const enabledBadges = useBadgeSettings();
   const debug = useBadgeDebug();
+  const { t } = useI18n();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const { addVariant, isPending } = useAddToCartFlow({ source, mode, user, navigate, qc });
+  const variants = p.product_variants ?? [];
+  const purchasableVariants = variants.filter(
+    (variant) => p.preorder === true || (variant.stock ?? 0) > 0,
+  );
   // Prefer honest server-computed badges; fall back to legacy "Limited"
   // metadata only when badges are absent (backwards compat). Filter by
   // admin-enabled types so toggling off hides the badge immediately.
@@ -810,13 +833,25 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
     p.primary_media === "video" && typeof p.video_url === "string" && p.video_url.length > 0
       ? { src: p.video_url, poster: p.video_poster_url ?? img ?? null }
       : null;
+  const selectVariant = async (variant: (typeof variants)[number], fromRect?: DOMRect | null) => {
+    try {
+      await addVariant({
+        variantId: variant.id,
+        slug: p.slug,
+        fromRect,
+        imageUrl: img || null,
+        placement: "grid",
+        productId: p.id,
+      });
+    } finally {
+      setSheetOpen(false);
+    }
+  };
+
   return (
-    <ProductLink
-      source={source}
-      slug={p.slug}
-      className="group relative block overflow-hidden rounded-2xl border border-border bg-card shadow-depth-1 transition-[border-color,transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-gold/40 hover:glow-gold-sm"
-    >
-      <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
+    <div className="group relative overflow-hidden rounded-2xl border border-border bg-card shadow-depth-1 transition-[border-color,transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-gold/40 hover:glow-gold-sm">
+      <ProductLink source={source} slug={p.slug} className="block">
+        <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
         {videoCover ? (
           <StorefrontVideoCover
             src={videoCover.src}
@@ -863,12 +898,9 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
             won:{primary ?? "none"} • all:{(p.badges ?? []).join(",") || "—"}
           </span>
         )}
-        <div className="absolute right-2 top-2 z-10">
-          <WishlistButton productId={p.id} variant="overlay" />
         </div>
-      </div>
 
-      <div className="flex items-end justify-between gap-2 p-3">
+        <div className="flex items-end justify-between gap-2 p-3 pe-14">
         <div className="min-w-0">
           <p className="truncate font-display text-[13px] font-semibold text-pearl">{p.title}</p>
           <MemberPrice priceCents={p.price_cents} currency={p.currency} compact />
@@ -878,11 +910,54 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
             </p>
           )}
         </div>
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-gold text-onyx glow-gold-sm transition-transform duration-300 group-hover:scale-110">
-          +
-        </span>
+        </div>
+      </ProductLink>
+      <div className="absolute end-2 top-2 z-10">
+        <WishlistButton productId={p.id} variant="overlay" />
       </div>
-    </ProductLink>
+      <button
+        ref={triggerRef}
+        type="button"
+        disabled={purchasableVariants.length === 0 || isPending}
+        aria-label={
+          purchasableVariants.length === 0
+            ? t("store.quickAdd.soldOut")
+            : purchasableVariants.length === 1
+              ? t("store.quickAdd.add")
+              : t("store.quickAdd.choose")
+        }
+        aria-busy={isPending}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const rect = event.currentTarget.getBoundingClientRect();
+          if (purchasableVariants.length === 1) {
+            void selectVariant(purchasableVariants[0], rect);
+          } else if (purchasableVariants.length > 1) {
+            setSheetOpen(true);
+          }
+        }}
+        className="absolute bottom-3 end-3 z-10 inline-flex min-h-9 items-center justify-center rounded-full bg-gradient-gold px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-onyx shadow-[0_0_18px_rgba(212,175,55,0.3)] transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-45"
+      >
+        {purchasableVariants.length === 0
+          ? t("store.quickAdd.soldOut")
+          : isPending
+            ? t("store.quickAdd.adding")
+            : purchasableVariants.length === 1
+              ? t("store.quickAdd.add")
+              : t("store.quickAdd.choose")}
+      </button>
+      <QuickAddSheet
+        open={sheetOpen}
+        variants={variants}
+        preorder={p.preorder}
+        triggerRef={triggerRef}
+        onSelect={(variant) =>
+          selectVariant(variant, triggerRef.current?.getBoundingClientRect() ?? null)
+        }
+        onClose={() => setSheetOpen(false)}
+      />
+    </div>
   );
 }
 
