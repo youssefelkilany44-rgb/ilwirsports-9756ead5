@@ -472,6 +472,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   ).sort((a, b) => a.sort - b.sort);
   const isPreorder = product.preorder === true;
   const isPurchasable = !!selected && (isPreorder || (selected.stock ?? 0) > 0);
+  const isFullyOutOfStock = !isPreorder && !variants.some((v) => (v.stock ?? 0) > 0);
   const price = selected?.price_cents ?? product.price_cents;
   const priceReady = Number.isFinite(price) && price > 0;
   const displayTitle = cleanImportedProductTitle(product.title) || product.title;
@@ -1177,6 +1178,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   <WishlistButton
                     productId={(product as any).id}
                     variant="inline"
+                    notify={isFullyOutOfStock}
                     stopBubble={false}
                   />
                 </div>
