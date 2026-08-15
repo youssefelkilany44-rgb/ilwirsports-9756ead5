@@ -72,11 +72,20 @@ export function detectBrowser(): BrowserKind {
   return "other";
 }
 
-export function isStandalone(): boolean {
+export function isInstalledPWA(): boolean {
   if (typeof window === "undefined") return false;
-  const mq = window.matchMedia?.("(display-mode: standalone)").matches;
-  const iosStandalone = (window.navigator as any).standalone === true;
-  return !!(mq || iosStandalone);
+  const mq = window.matchMedia?.("(display-mode: standalone)")?.matches;
+  const iosStandalone =
+    (window.navigator as unknown as { standalone?: boolean })?.standalone === true;
+  return Boolean(mq || iosStandalone);
+}
+
+export const isStandalone = isInstalledPWA;
+
+export function openInstallPrompt() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("ilwir:open-install"));
+  }
 }
 
 function isCapacitor(): boolean {
@@ -286,9 +295,14 @@ export function usePwaInstall() {
 
   useEffect(() => {
     const onReady = () => setBipReady(true);
+    const onOpen = () => setOpen(true);
     window.addEventListener("ilwir:bip-ready", onReady);
+    window.addEventListener("ilwir:open-install", onOpen);
     window.addEventListener("ilwir:installed", () => setOpen(false));
-    return () => window.removeEventListener("ilwir:bip-ready", onReady);
+    return () => {
+      window.removeEventListener("ilwir:bip-ready", onReady);
+      window.removeEventListener("ilwir:open-install", onOpen);
+    };
   }, []);
 
   // Suppress all prompts when we know the app is installed in any form

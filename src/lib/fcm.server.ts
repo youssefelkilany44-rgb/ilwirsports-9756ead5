@@ -192,6 +192,8 @@ export type FcmSendInput = {
   /** Per-user notification_history row id, surfaced back to /push-track. */
   notificationId?: string | null;
   category?: string | null;
+  /** Time-to-live in seconds (defaults to 86400 = 24h). Ensures delivery when device wakes up. */
+  ttlSeconds?: number;
 };
 
 export type FcmSendResult = {
@@ -202,16 +204,7 @@ export type FcmSendResult = {
   invalidToken?: boolean;
 };
 
-export async function sendFcmMessage(input: FcmSendInput): Promise<FcmSendResult> {
-  const validation = validateServiceAccount();
-  if (!validation.ok) {
-    console.error("[fcm.server]", validation.code, validation.message);
-    return { ok: false, status: 0, error: validation.message };
-  }
-  const sa = validation.sa;
-  const accessToken = await mintAccessToken();
-  if (!accessToken) return { ok: false, status: 0, error: "oauth_failed" };
-
+export function buildFcmPayload(input: FcmSendInput): { message: Record<string, unknown> } {
   const data: Record<string, string> = {};
   if (input.url) data.url = input.url;
   if (input.campaignId) data.campaignId = input.campaignId;
@@ -223,6 +216,8 @@ export async function sendFcmMessage(input: FcmSendInput): Promise<FcmSendResult
     ? { topic: input.topic }
     : { token: input.token! };
 
+  const ttl = input.ttlSeconds ?? 86400;
+
   const message: Record<string, unknown> = {
     ...target,
     notification: {
@@ -232,7 +227,10 @@ export async function sendFcmMessage(input: FcmSendInput): Promise<FcmSendResult
     },
     data,
     webpush: {
-      headers: { Urgency: "high" },
+      headers: {
+        Urgency: "high",
+        TTL: String(ttl),
+      },
       fcm_options: input.url ? { link: input.url } : undefined,
       notification: {
         icon: input.iconUrl || "/icon-192.png",
@@ -241,13 +239,32 @@ export async function sendFcmMessage(input: FcmSendInput): Promise<FcmSendResult
     },
     android: {
       priority: "high",
+      ttl: `${ttl}s`,
       notification: { click_action: input.url || undefined },
     },
     apns: {
-      headers: { "apns-priority": "10" },
+      headers: {
+        "apns-priority": "10",
+        "apns-expiration": String(Math.floor(Date.now() / 1000) + ttl),
+      },
       payload: { aps: { sound: "default" } },
     },
   };
+
+  return { message };
+}
+
+export async function sendFcmMessage(input: FcmSendInput): Promise<FcmSendResult> {
+  const validation = validateServiceAccount();
+  if (!validation.ok) {
+    console.error("[fcm.server]", validation.code, validation.message);
+    return { ok: false, status: 0, error: validation.message };
+  }
+  const sa = validation.sa;
+  const accessToken = await mintAccessToken();
+  if (!accessToken) return { ok: false, status: 0, error: "oauth_failed" };
+
+  const { message } = buildFcmPayload(input);
 
   const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
     method: "POST",

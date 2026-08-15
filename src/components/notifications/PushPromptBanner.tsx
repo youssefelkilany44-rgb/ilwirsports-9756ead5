@@ -3,19 +3,23 @@
  *
  * In-app CTA that appears when this device has no registered FCM token
  * (so the user is invisibly missing pushes). We show it only when:
- *   - Push is supported on this device
+ *   - Push is supported on this device (or iOS where PWA install is needed)
  *   - The user has NOT explicitly denied permission
  *   - There's no cached token AND the user hasn't dismissed the prompt this session
  *
- * Clicking "Enable" requests permission and re-attempts getDeviceToken().
- * We poll for token acquisition for a few seconds after grant so the banner
- * disappears without a reload.
+ * On iOS (in-tab, not installed):
+ *   - iOS blocks web-push in browser tabs; renders an "Add to Home Screen" install CTA
+ *   - Triggers the PWA install sheet rather than the push permission prompt
+ *
+ * When installed (any platform) or non-iOS:
+ *   - Renders the standard enable-push flow
  */
 import { useEffect, useState } from "react";
 import { Bell, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 import {
   isPushSupported,
   getCurrentPermission,
@@ -25,14 +29,24 @@ import {
   requestPushPermission,
   subscribePushState,
 } from "@/lib/fcm";
+import {
+  detectPlatform,
+  isInstalledPWA,
+  openInstallPrompt,
+} from "@/hooks/use-pwa-install";
 
 const DISMISS_KEY = "ilwir-push-prompt-dismissed";
 
 export function PushPromptBanner() {
   const { user, loading: authLoading } = useAuth();
+  const { t } = useI18n();
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+
+  const platform = detectPlatform();
+  const isInstalled = isInstalledPWA();
+  const isIosNotInstalled = platform === "ios" && !isInstalled;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -40,10 +54,24 @@ export function PushPromptBanner() {
       setVisible(false);
       return;
     }
-    if (!isPushSupported()) return;
-    if (sessionStorage.getItem(DISMISS_KEY) === "1") return;
+    if (sessionStorage.getItem(DISMISS_KEY) === "1") {
+      setVisible(false);
+      return;
+    }
 
     const evaluate = () => {
+      if (sessionStorage.getItem(DISMISS_KEY) === "1") {
+        setVisible(false);
+        return;
+      }
+      if (isIosNotInstalled) {
+        setVisible(true);
+        return;
+      }
+      if (!isPushSupported()) {
+        setVisible(false);
+        return;
+      }
       const perm = getCurrentPermission();
       if (perm === "denied" || perm === "unsupported") {
         setVisible(false);
@@ -59,13 +87,13 @@ export function PushPromptBanner() {
     evaluate();
     const off = subscribePushState(evaluate);
     // If permission was already granted but token isn't cached yet, try to fetch.
-    if (getCurrentPermission() === "granted" && !getCachedFcmToken()) {
+    if (!isIosNotInstalled && getCurrentPermission() === "granted" && !getCachedFcmToken()) {
       void getDeviceToken();
     }
     return () => {
       off();
     };
-  }, [authLoading, user]);
+  }, [authLoading, user, isIosNotInstalled]);
 
   if (!visible) return null;
 
@@ -78,7 +106,15 @@ export function PushPromptBanner() {
     setVisible(false);
   };
 
-  const enable = async () => {
+  const handleAction = async () => {
+    if (isIosNotInstalled) {
+      openInstallPrompt();
+      toast.info(t("notifications.banner.iosInstallTitle"), {
+        description: t("notifications.banner.iosInstallGuide"),
+      });
+      return;
+    }
+
     setBusy(true);
     setStatus("Requesting permission…");
     try {
@@ -94,9 +130,6 @@ export function PushPromptBanner() {
         setStatus(null);
         return;
       }
-      // One user action, one registration request. The FCM layer owns its
-      // bounded retry policy; duplicating retries here previously produced a
-      // noisy 6-attempt loop on top of FCM's own retry sequence.
       setStatus("Securing this device…");
       const token = getCachedFcmToken() ?? (await getDeviceToken());
       if (token) {
@@ -119,26 +152,38 @@ export function PushPromptBanner() {
   return (
     <div
       role="region"
-      aria-label="Enable notifications"
+      aria-label={t("notifications.banner.aria")}
       className="mx-3 mb-2 mt-2 flex items-center gap-3 rounded-xl border border-emerald-glow/30 bg-emerald-glow/5 px-3 py-2 text-sm shadow-sm sm:mx-4"
     >
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-emerald-glow/15 text-emerald-glow">
         <Bell className="h-4 w-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="font-medium text-pearl">Turn on notifications</p>
+        <p className="font-medium text-pearl">
+          {isIosNotInstalled
+            ? t("notifications.banner.iosInstallTitle")
+            : t("notifications.banner.title")}
+        </p>
         <p className="line-clamp-2 break-words text-[11px] leading-snug text-mist">
-          {status ?? "Get session confirmations, MVP alerts, and reminders — no ego, just ILWIR."}
+          {isIosNotInstalled
+            ? t("notifications.banner.iosInstallDesc")
+            : status ?? t("notifications.banner.desc")}
         </p>
       </div>
-      <Button size="sm" onClick={enable} disabled={busy} className="shrink-0">
+      <Button size="sm" onClick={handleAction} disabled={busy} className="shrink-0">
         {busy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-        {busy ? "Setting up" : status ? "Retry" : "Enable"}
+        {isIosNotInstalled
+          ? t("notifications.banner.iosInstallCta")
+          : busy
+            ? t("notifications.banner.settingUp")
+            : status
+              ? t("notifications.banner.retry")
+              : t("notifications.banner.enable")}
       </Button>
       <button
         type="button"
         onClick={dismiss}
-        aria-label="Dismiss"
+        aria-label={t("notifications.banner.dismissAria")}
         className="shrink-0 rounded-md p-1 text-mist hover:bg-white/5 hover:text-pearl"
       >
         <X className="h-4 w-4" />

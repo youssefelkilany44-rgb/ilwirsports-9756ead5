@@ -8,7 +8,9 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import { currentSession } from "@/lib/current-user";
-import { isStandalone } from "@/hooks/use-pwa-install";
+import { isStandalone, isInstalledPWA } from "@/hooks/use-pwa-install";
+
+export { isStandalone, isInstalledPWA };
 
 export type FcmPlatform = "android-apk" | "android-pwa" | "ios-pwa" | "desktop" | "web";
 
