@@ -25,6 +25,7 @@ import { Flame, Crown, Shield, Lock, Unlock, // Link2 removed — visibility chi
 import { cn } from "@/lib/utils";
 import { getSportSchema } from "@/lib/sport-settings";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -77,7 +78,8 @@ type Group =
 
 type Chip = {
   key: string;
-  label: string;
+  label?: string;
+  labelKey?: string;
   group: Group;
   tone: Tone;
   icon?: React.ComponentType<{ className?: string }>;
@@ -130,11 +132,11 @@ export function toSessionChipInput(s: any): SessionChipInput {
 // ---------------------------------------------------------------------------
 // Builder — the smart priority + dedup logic.
 
-const TEMPLATE_LABEL: Record<string, string> = {
-  casual: "Casual",
-  king_stay: "King Stay",
-  league: "League",
-  mini_playoff: "Mini Playoff",
+const TEMPLATE_LABEL_KEY: Record<string, string> = {
+  casual: "sessions.chip.casual",
+  king_stay: "sessions.chip.kingStay",
+  league: "sessions.chip.league",
+  mini_playoff: "sessions.chip.miniPlayoff",
 };
 
 const cap = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
@@ -160,28 +162,28 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
   if (input.joins_locked) {
     push({
       key: "access:locked",
-      label: "Squad locked",
+      labelKey: "sessions.chip.squadLocked",
       group: "access",
       tone: "rose",
       icon: Lock,
     });
   } else if (input.access === "private") {
-    push({ key: "access:private", label: "Private", group: "access", tone: "gold", icon: Lock });
+    push({ key: "access:private", labelKey: "sessions.chip.private", group: "access", tone: "gold", icon: Lock });
   } else {
-    push({ key: "access:open", label: "Open", group: "access", tone: "emerald", icon: Unlock });
+    push({ key: "access:open", labelKey: "sessions.chip.open", group: "access", tone: "emerald", icon: Unlock });
   }
 
   // 2b. VENUE ENVIRONMENT — indoor/outdoor chip.
   if (input.venue_type === "indoor") {
-    push({ key: "venue:indoor", label: "Indoor", group: "access", tone: "emerald", icon: Home });
+    push({ key: "venue:indoor", labelKey: "sessions.chip.indoor", group: "access", tone: "emerald", icon: Home });
   } else if (input.venue_type === "outdoor") {
-    push({ key: "venue:outdoor", label: "Outdoor", group: "access", tone: "sky", icon: CloudSun });
+    push({ key: "venue:outdoor", labelKey: "sessions.chip.outdoor", group: "access", tone: "sky", icon: CloudSun });
   }
 
   // 3. PAYMENT
   const cents = input.fee_cents ?? 0;
   if (cents <= 0) {
-    push({ key: "pay:free", label: "Free", group: "payment", tone: "neutral", icon: Check });
+    push({ key: "pay:free", labelKey: "sessions.chip.free", group: "payment", tone: "neutral", icon: Check });
   } else {
     const ccy = (input.currency ?? "MYR").toUpperCase();
     push({
@@ -195,7 +197,7 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
     if (input.payment_mode === "online") {
       push({
         key: "pay:online",
-        label: "Online Payment",
+        labelKey: "sessions.chip.onlinePayment",
         group: "payment",
         tone: "gold",
         icon: CreditCard,
@@ -203,7 +205,7 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
     } else if (input.payment_mode === "venue") {
       push({
         key: "pay:venue",
-        label: "Pay at Venue",
+        labelKey: "sessions.chip.payAtVenue",
         group: "payment",
         tone: "gold",
         icon: Wallet,
@@ -216,17 +218,17 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
   if (input.is_completed || status === "completed") {
     push({
       key: "stat:completed",
-      label: "Completed",
+      labelKey: "sessions.chip.completed",
       group: "status",
       tone: "muted",
       icon: Check,
     });
   } else if (status === "cancelled") {
-    push({ key: "stat:cancelled", label: "Cancelled", group: "status", tone: "rose" });
+    push({ key: "stat:cancelled", labelKey: "sessions.chip.cancelled", group: "status", tone: "rose" });
   } else if (input.is_live) {
-    push({ key: "stat:live", label: "Live", group: "status", tone: "emerald", pulse: true });
+    push({ key: "stat:live", labelKey: "sessions.chip.live", group: "status", tone: "emerald", pulse: true });
   } else if (input.is_full) {
-    push({ key: "stat:full", label: "Full", group: "status", tone: "rose" });
+    push({ key: "stat:full", labelKey: "sessions.chip.full", group: "status", tone: "rose" });
   }
 
   // 5. MATCH FORMAT
@@ -238,10 +240,10 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
       tone: "sky",
     });
   }
-  if (input.game_template && TEMPLATE_LABEL[input.game_template]) {
+  if (input.game_template && TEMPLATE_LABEL_KEY[input.game_template]) {
     push({
       key: `tmpl:${input.game_template}`,
-      label: TEMPLATE_LABEL[input.game_template],
+      labelKey: TEMPLATE_LABEL_KEY[input.game_template],
       group: "format",
       tone: "sky",
       icon: Trophy,
@@ -251,7 +253,8 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
   // 6. SKILL
   push({
     key: `skill:${input.min_skill ?? "all"}`,
-    label: input.min_skill ? cap(input.min_skill) : "All Levels",
+    labelKey: input.min_skill ? undefined : "sessions.chip.allLevels",
+    label: input.min_skill ? cap(input.min_skill) : undefined,
     group: "skill",
     tone: "gold",
     icon: Flame,
@@ -259,46 +262,46 @@ export function buildSessionChips(input: SessionChipInput): Chip[] {
 
   // 7. GENDER
   if (input.gender === "male") {
-    push({ key: "gen:m", label: "Men Only", group: "gender", tone: "cyan", icon: Users });
+    push({ key: "gen:m", labelKey: "sessions.chip.menOnly", group: "gender", tone: "cyan", icon: Users });
   } else if (input.gender === "female") {
-    push({ key: "gen:f", label: "Women Only", group: "gender", tone: "rose", icon: Users });
+    push({ key: "gen:f", labelKey: "sessions.chip.womenOnly", group: "gender", tone: "rose", icon: Users });
   } else {
-    push({ key: "gen:any", label: "Mixed", group: "gender", tone: "neutral", icon: Users });
+    push({ key: "gen:any", labelKey: "sessions.chip.mixed", group: "gender", tone: "neutral", icon: Users });
   }
 
   // 8. EXTRAS
   if (input.include_host)
-    push({ key: "x:host", label: "Host Playing", group: "extras", tone: "emerald", icon: Crown });
+    push({ key: "x:host", labelKey: "sessions.chip.hostPlaying", group: "extras", tone: "emerald", icon: Crown });
   if (input.verified_only)
     push({
       key: "x:verified",
-      label: "Verified Players",
+      labelKey: "sessions.chip.verifiedPlayers",
       group: "extras",
       tone: "emerald",
       icon: Shield,
     });
   if (input.photographer)
-    push({ key: "x:photo", label: "Photographer", group: "extras", tone: "amber", icon: Camera });
+    push({ key: "x:photo", labelKey: "sessions.chip.photographer", group: "extras", tone: "amber", icon: Camera });
   if (input.videographer)
-    push({ key: "x:video", label: "Videographer", group: "extras", tone: "amber", icon: Video });
+    push({ key: "x:video", labelKey: "sessions.chip.videographer", group: "extras", tone: "amber", icon: Video });
   if (input.mvp_enabled)
-    push({ key: "x:mvp", label: "MVP Vote", group: "extras", tone: "gold", icon: Trophy });
+    push({ key: "x:mvp", labelKey: "sessions.chip.mvpVote", group: "extras", tone: "gold", icon: Trophy });
   if (input.xp_enabled)
-    push({ key: "x:xp", label: "XP", group: "extras", tone: "emerald", icon: Zap });
+    push({ key: "x:xp", labelKey: "sessions.chip.xp", group: "extras", tone: "emerald", icon: Zap });
   if (input.barakah_mode)
     push({
       key: "x:barakah",
-      label: "Barakah Mode",
+      labelKey: "sessions.chip.barakahMode",
       group: "extras",
       tone: "gold",
       icon: DiamondIcon,
     });
   if (input.ai_moderated)
-    push({ key: "x:ai", label: "AI Moderated", group: "extras", tone: "violet", icon: DiamondIcon });
+    push({ key: "x:ai", labelKey: "sessions.chip.aiModerated", group: "extras", tone: "violet", icon: DiamondIcon });
   if (input.prayer_break)
-    push({ key: "x:prayer", label: "Prayer Break", group: "extras", tone: "gold", icon: Moon });
+    push({ key: "x:prayer", labelKey: "sessions.chip.prayerBreak", group: "extras", tone: "gold", icon: Moon });
   if (input.recurrence_rule)
-    push({ key: "x:weekly", label: "Weekly", group: "extras", tone: "muted", icon: Repeat });
+    push({ key: "x:weekly", labelKey: "sessions.chip.weekly", group: "extras", tone: "muted", icon: Repeat });
 
   // 8b. SPORT-SPECIFIC SETTINGS — resolve labels from the per-sport schema
   // so every chip the host picked while creating shows up here too.
@@ -425,6 +428,7 @@ function ChipList({
   overflowChips?: Chip[];
 }) {
   const reduce = useReducedMotion();
+  const { t } = useI18n();
   const pad = density === "compact" ? "px-1.5 py-0.5 text-[9px]" : "px-2 py-0.5 text-[10px]";
   const gap = density === "compact" ? "gap-1" : "gap-1.5";
   const iconSize = density === "compact" ? "h-2 w-2" : "h-2.5 w-2.5";
@@ -434,9 +438,10 @@ function ChipList({
       className={cn("flex flex-wrap items-center", gap, className)}
       data-testid={testId ?? "session-chips"}
       role="list"
-      aria-label="Session details"
+      aria-label={t("sessions.chip.details")}
     >
       {chips.map((c, i) => {
+        const chipLabel = c.labelKey ? t(c.labelKey) : (c.label ?? "");
         const Icon = c.icon;
         const Tag: any = animate && !reduce ? motion.span : "span";
         const animProps =
@@ -447,9 +452,9 @@ function ChipList({
                 transition: { duration: 0.22, delay: Math.min(i, 8) * 0.025 },
               }
             : {};
-        const isFmtChip = c.group === "format" && /^\d+v\d+$/i.test(c.label);
+        const isFmtChip = c.group === "format" && /^\d+v\d+$/i.test(chipLabel);
         const testIdForChip =
-          c.group === "format" && /^\d+v\d+$/i.test(c.label)
+          c.group === "format" && /^\d+v\d+$/i.test(chipLabel)
             ? "card-play-format"
             : c.group === "gender"
               ? "detail-gender-chip"
@@ -476,7 +481,7 @@ function ChipList({
               </span>
             )}
             {Icon ? <Icon className={cn(iconSize, "shrink-0")} /> : null}
-            <span className="truncate">{c.label}</span>
+            <span className="truncate">{chipLabel}</span>
           </Tag>
         );
       })}
@@ -487,10 +492,10 @@ function ChipList({
             pad,
             TONE_CLS.muted,
           )}
-          aria-label={`${overflowChips.length} more details`}
+          aria-label={t("sessions.chip.moreDetails", { count: overflowChips.length })}
           title={overflowChips.map((c) => c.label).join(" · ")}
         >
-          +{overflowChips.length} more
+          {t("sessions.chip.more", { count: overflowChips.length })}
         </span>
       )}
     </div>
@@ -536,17 +541,17 @@ export function SessionChips({
 // Grouped variant — used on the detail page where we want chips organized
 // into labeled sections (Access / Payment / Format / Extras / Tags).
 
-const GROUP_LABEL: Record<Group, string> = {
-  sport: "Sport",
-  access: "Visibility",
-  payment: "Payment",
-  status: "Status",
-  format: "Format",
-  skill: "Level",
-  gender: "Players",
-  extras: "Extras",
-  setting: "Match setup",
-  tag: "Tags",
+const GROUP_LABEL_KEY: Record<Group, string> = {
+  sport: "sessions.chip.groupSport",
+  access: "sessions.chip.groupVisibility",
+  payment: "sessions.chip.groupPayment",
+  status: "sessions.chip.groupStatus",
+  format: "sessions.chip.groupFormat",
+  skill: "sessions.chip.groupLevel",
+  gender: "sessions.chip.groupPlayers",
+  extras: "sessions.chip.groupExtras",
+  setting: "sessions.chip.groupSetup",
+  tag: "sessions.chip.groupTags",
 };
 
 export function SessionChipsGrouped({
@@ -560,6 +565,7 @@ export function SessionChipsGrouped({
   hideGroups?: Group[];
   className?: string;
 }) {
+  const { t } = useI18n();
   const chips = React.useMemo(() => {
     const src = input ?? toSessionChipInput(session);
     let all = buildSessionChips(src);
@@ -599,7 +605,7 @@ export function SessionChipsGrouped({
         return (
           <div key={g} className="space-y-1.5">
             <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">
-              {GROUP_LABEL[g]}
+              {t(GROUP_LABEL_KEY[g])}
             </p>
             <ChipList chips={list} density="default" animate />
           </div>

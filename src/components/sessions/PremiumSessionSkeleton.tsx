@@ -5,12 +5,14 @@
  * shared <Shimmer /> component.
  */
 import { Shimmer } from "@/components/ui/Shimmer";
+import { useI18n } from "@/lib/i18n";
 
 export function PremiumSessionSkeleton({ delay = 0 }: { delay?: number }) {
+  const { t } = useI18n();
   return (
     <div
       role="status"
-      aria-label="Loading session"
+      aria-label={t("sessions.results.loadingOne")}
       className="relative overflow-hidden rounded-[var(--radius-card)] border border-border bg-card p-4 shadow-depth-1"
     >
       <Shimmer delay={delay} tint={14} />

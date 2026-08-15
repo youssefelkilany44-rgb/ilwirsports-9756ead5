@@ -36,6 +36,7 @@ import { VenueSocialProof } from "@/components/sessions/VenueSocialProof";
 import { PlayerChip } from "@/components/identity/PlayerChip";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { formatSessionLocation } from "@/lib/venue-display";
+import { useI18n } from "@/lib/i18n";
 
 export type PremiumSession = {
   id: string;
@@ -233,6 +234,7 @@ function PremiumSessionCardImpl({
   /** Past or cancelled session — joining/waitlist actions are disabled. */
   isPast?: boolean;
 }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const router = useRouter();
 
@@ -275,7 +277,7 @@ function PremiumSessionCardImpl({
       away: true,
     }) ??
     area ??
-    "Nearby";
+    t("sessions.card.nearby");
 
   // Realtime joined count -----------------------------------------------------
   // Track count + loading + error + subscription health so the capacity row
@@ -457,25 +459,25 @@ function PremiumSessionCardImpl({
     { label: string; bg: string; fg: string; pulse?: boolean }
   > = {
     hot: {
-      label: "Hot",
+      label: t("sessions.legend.hot.label"),
       bg: "color-mix(in oklab, oklch(0.70 0.20 25) 22%, transparent)",
       fg: "oklch(0.88 0.15 25)",
       pulse: true,
     },
     buzzing: {
-      label: "Buzzing",
+      label: t("sessions.legend.buzzing.label"),
       bg: "color-mix(in oklab, var(--gold) 18%, transparent)",
       fg: "var(--gold)",
     },
-    warm: { label: "Warm", bg: "var(--card-soft)", fg: "var(--card-glow)" },
-    quiet: { label: "Chill", bg: "var(--surface-glass)", fg: "var(--mist)" },
+    warm: { label: t("sessions.legend.warm.label"), bg: "var(--card-soft)", fg: "var(--card-glow)" },
+    quiet: { label: t("sessions.legend.chill.label"), bg: "var(--surface-glass)", fg: "var(--mist)" },
   } as const;
   const eMeta = energyMeta[energy];
 
   const fee =
     (s.fee_cents ?? 0) > 0
       ? `${s.currency ?? "MYR"} ${((s.fee_cents ?? 0) / 100).toFixed(2)}`
-      : "Free";
+      : t("sessions.chip.free");
   // Location display via shared formatter — long addresses wrap to two
   // lines with a stable min-height so the card never shifts or overflows.
   const location = formatSessionLocation({
@@ -514,7 +516,10 @@ function PremiumSessionCardImpl({
   // (the unified SessionChips renderer handles all the standard chips).
   const minGamesLabel =
     s.min_games_per_team && s.min_games_per_team > 0
-      ? `Min ${s.min_games_per_team} ${s.min_games_per_team === 1 ? "Game" : "Games"}/Team`
+      ? t("sessions.card.minGames", {
+          count: s.min_games_per_team,
+          game: s.min_games_per_team === 1 ? t("sessions.card.game") : t("sessions.card.games"),
+        })
       : null;
 
   return (
@@ -634,7 +639,7 @@ function PremiumSessionCardImpl({
                   initial={{ opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={transitions.spring}
-                  aria-label="AI recommended for you"
+                  aria-label={t("sessions.card.aiRecommended")}
                   className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em]"
                   style={{
                     background:
@@ -643,16 +648,16 @@ function PremiumSessionCardImpl({
                     boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--gold) 40%, transparent)",
                   }}
                 >
-                  <Wand2 className="h-2.5 w-2.5" /> AI Pick
+                  <Wand2 className="h-2.5 w-2.5" /> {t("sessions.card.aiPick")}
                 </motion.span>
               )}
               {s.is_validated_session && (
                 <span
-                  aria-label="Validated session — a real player scanned in"
-                  title="Validated · a real player scanned in"
+                  aria-label={t("sessions.card.validatedAria")}
+                  title={t("sessions.card.validatedTitle")}
                   className="inline-flex items-center gap-1 rounded-full border border-emerald-core/40 bg-emerald-core/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
                 >
-                  <BadgeCheck className="h-2.5 w-2.5" /> Validated
+                  <BadgeCheck className="h-2.5 w-2.5" /> {t("sessions.card.validated")}
                 </span>
               )}
             </div>
@@ -680,7 +685,7 @@ function PremiumSessionCardImpl({
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span
               className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold tabular-nums text-mist"
-              aria-label={`${taken} of ${total} joined`}
+              aria-label={t("sessions.card.joinedAria", { count: taken, total })}
             >
               {taken}/{total}
             </span>
@@ -693,9 +698,11 @@ function PremiumSessionCardImpl({
               style={{ background: slotsTone.bg, color: slotsTone.fg }}
               aria-live="polite"
               aria-atomic="true"
-              aria-label={full ? "Session full" : `${remaining} slots left`}
+              aria-label={
+                full ? t("sessions.card.fullAria") : t("sessions.card.slotsLeftAria", { count: remaining })
+              }
             >
-              {full ? "Full" : `${remaining} left`}
+              {full ? t("sessions.card.full") : t("sessions.card.left", { count: remaining })}
             </motion.span>
           </div>
         </div>
@@ -705,14 +712,20 @@ function PremiumSessionCardImpl({
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
             <span
               className="shrink-0 font-semibold text-pearl/80"
-              title={s.sports?.name ?? "Sport"}
+              title={s.sports?.name ?? t("sessions.card.sport")}
             >
-              {s.sports?.name ?? "Sport"}
+              {s.sports?.name ?? t("sessions.card.sport")}
             </span>
             <span
               className="inline-flex min-w-0 items-start gap-1 min-h-[1.25rem]"
-              aria-label={`Location ${venueName}${secondaryLocation ? `, ${secondaryLocation}` : ""}`}
-              title={`${venueName}${secondaryLocation ? ` · ${secondaryLocation}` : ""}`}
+              aria-label={t("sessions.card.locationAria", {
+                venue: venueName,
+                secondary: secondaryLocation ? `, ${secondaryLocation}` : "",
+              })}
+              title={t("sessions.card.locationTitle", {
+                venue: venueName,
+                secondary: secondaryLocation ? ` · ${secondaryLocation}` : "",
+              })}
             >
               <MapPin className="mt-[2px] h-3 w-3 shrink-0" style={{ color: "var(--card-glow)" }} />
               <span
@@ -742,7 +755,7 @@ function PremiumSessionCardImpl({
                 color: "var(--card-glow)",
                 boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--card-glow) 28%, transparent)",
               }}
-              aria-label={`${distanceLabel} — show on Discovery Map`}
+              aria-label={t("sessions.card.showOnMap", { distance: distanceLabel })}
               title={distanceLabel}
             >
               {distanceLabel}
@@ -753,10 +766,10 @@ function PremiumSessionCardImpl({
           {s.host_name && (
             <div
               className="flex min-w-0 items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-mist"
-              title={`Hosted by ${s.host_name}`}
+              title={t("sessions.card.hostedByTitle", { name: s.host_name })}
             >
               {s.is_host ? <Crown className="h-2.5 w-2.5 shrink-0 text-gold" /> : null}
-              <span className="shrink-0">Hosted by</span>
+              <span className="shrink-0">{t("sessions.card.hostedBy")}</span>
               <span className="min-w-0 flex-1 truncate">
                 <PlayerChip
                   userId={s.host_id ?? null}
@@ -813,7 +826,7 @@ function PremiumSessionCardImpl({
             }}
           >
             <Moon className="h-3.5 w-3.5 shrink-0" />
-            <span className="font-semibold">10-min prayer break planned during this session</span>
+            <span className="font-semibold">{t("sessions.card.prayerBreakPlanned")}</span>
           </div>
         )}
 
@@ -832,19 +845,19 @@ function PremiumSessionCardImpl({
                 data-testid="capacity-error"
               >
                 <AlertCircle className="h-3 w-3" />
-                <span className="font-semibold">Couldn't load</span>
+                <span className="font-semibold">{t("sessions.card.capacityLoadFailed")}</span>
                 {retrySecondsLeft > 0 && (
                   <span className="text-[10px] text-rose-200/80">
-                    retrying in {retrySecondsLeft}s
+                    {t("sessions.card.retryingIn", { seconds: retrySecondsLeft })}
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={handleRefreshCapacity}
                   className="ml-1 rounded-full border border-rose-300/40 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-rose-200 hover:bg-rose-300/10"
-                  title="Reconnect live updates and re-fetch the joined count"
+                  title={t("sessions.card.reconnectTitle")}
                 >
-                  Retry now
+                  {t("sessions.card.retryNow")}
                 </button>
               </span>
             ) : (
@@ -858,19 +871,19 @@ function PremiumSessionCardImpl({
                 <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
                 <span className="font-semibold text-pearl">{taken}</span>
                 <span className="text-mist/70">
-                  / {hasCapacity ? total : "∞"} joined
+                  {t("sessions.card.joinedCount", { total: hasCapacity ? total : "∞" })}
                   {oversold && <span className="ml-1 text-gold">(+{rawTaken - total})</span>}
                 </span>
                 <button
                   type="button"
                   onClick={handleRefreshCapacity}
-                  aria-label="Refresh capacity"
+                  aria-label={t("sessions.card.refreshCapacity")}
                   title={
                     subStatus === "live"
-                      ? "Live · tap to refresh"
+                      ? t("sessions.card.liveRefresh")
                       : subStatus === "error"
-                        ? "Reconnect live updates"
-                        : "Refresh"
+                        ? t("sessions.card.reconnect")
+                        : t("sessions.card.refresh")
                   }
                   className="ml-1 grid h-5 w-5 place-items-center rounded-full text-mist/60 hover:bg-muted hover:text-pearl"
                 >
@@ -880,8 +893,8 @@ function PremiumSessionCardImpl({
                 </button>
                 {subStatus === "live" && (
                   <span
-                    aria-label="Live"
-                    title="Live updates active"
+                    aria-label={t("sessions.card.live")}
+                    title={t("sessions.card.liveActive")}
                     className="relative ml-0.5 inline-block h-1.5 w-1.5"
                   >
                     <span className="absolute inset-0 rounded-full bg-emerald-400" />
@@ -892,13 +905,13 @@ function PremiumSessionCardImpl({
                   <span
                     aria-label={
                       retrySecondsLeft > 0
-                        ? `Live updates offline · retrying in ${retrySecondsLeft}s`
-                        : "Live updates offline · tap refresh"
+                        ? t("sessions.card.liveOfflineRetry", { seconds: retrySecondsLeft })
+                        : t("sessions.card.liveOfflineRefresh")
                     }
                     title={
                       retrySecondsLeft > 0
-                        ? `Reconnecting in ${retrySecondsLeft}s`
-                        : "Live updates offline · tap refresh"
+                        ? t("sessions.card.reconnectingIn", { seconds: retrySecondsLeft })
+                        : t("sessions.card.liveOfflineRefresh")
                     }
                     className="ml-0.5 inline-flex items-center gap-1"
                   >
@@ -921,12 +934,12 @@ function PremiumSessionCardImpl({
               }}
             >
               {!hasCapacity
-                ? "Open"
+                ? t("sessions.card.open")
                 : capLoading && liveCount === null
                   ? "…"
                   : full
-                    ? "Waitlist open"
-                    : `${remaining} left`}
+                    ? t("sessions.card.waitlistOpen")
+                    : t("sessions.card.left", { count: remaining })}
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -959,18 +972,20 @@ function PremiumSessionCardImpl({
               role="status"
               aria-label={
                 s._my_part_status === "kicked"
-                  ? "You were removed from this session"
-                  : "You left this session"
+                  ? t("sessions.card.removedAria")
+                  : t("sessions.card.leftAria")
               }
               className="mt-4 flex w-full flex-col items-center gap-0.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-center"
             >
               <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-200">
-                {s._my_part_status === "kicked" ? "You were removed" : "You left this session"}
+                {s._my_part_status === "kicked"
+                  ? t("sessions.card.removed")
+                  : t("sessions.card.leftSession")}
               </span>
               <span className="text-[10px] text-mist">
                 {s._my_part_status === "kicked"
-                  ? "The host removed you. Contact the host if this looks wrong."
-                  : "Your spot was released. Tap below to rejoin while seats remain."}
+                  ? t("sessions.card.removedDescription")
+                  : t("sessions.card.leftDescription")}
               </span>
             </div>
           )}
@@ -987,16 +1002,16 @@ function PremiumSessionCardImpl({
               return (
                 <div
                   role="status"
-                  aria-label={cancelled ? "Session cancelled" : "Session ended"}
+                  aria-label={cancelled ? t("sessions.status.cancelled") : t("sessions.status.ended")}
                   className="mt-4 flex w-full flex-col items-center gap-0.5 rounded-2xl border border-zinc-700/40 bg-zinc-800/40 px-4 py-3 text-center"
                 >
                   <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-zinc-200">
-                    {cancelled ? "Session cancelled" : "Session ended"}
+                    {cancelled ? t("sessions.status.cancelled") : t("sessions.status.ended")}
                   </span>
                   <span className="text-[10px] text-mist">
                     {cancelled
-                      ? `Joining and chat are closed. Originally ${endLabel}.`
-                      : `Joining and chat are closed. Ended ${endLabel}.`}
+                      ? t("sessions.card.cancelledClosed", { time: endLabel })
+                      : t("sessions.card.endedClosed", { time: endLabel })}
                   </span>
                 </div>
               );
@@ -1029,10 +1044,10 @@ function PremiumSessionCardImpl({
                   transition={transitions.spring}
                   aria-label={
                     full
-                      ? `Join waitlist for ${s.title}`
+                      ? t("sessions.card.joinWaitlistAria", { title: s.title })
                       : isPrivateOrClub
-                        ? `Request to join ${s.title}`
-                        : `View and join ${s.title}`
+                        ? t("sessions.card.requestJoinAria", { title: s.title })
+                        : t("sessions.card.viewJoinAria", { title: s.title })
                   }
                   aria-describedby={`cta-hint-${s.id}`}
                   className="group/cta relative mt-3 flex w-full items-center justify-between gap-3 overflow-hidden rounded-2xl px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--card-glow)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -1044,7 +1059,7 @@ function PremiumSessionCardImpl({
                   }}
                 >
                   <span id={`cta-hint-${s.id}`} className="sr-only">
-                    Tap or swipe right on the card to open this session.
+                    {t("sessions.card.openHint")}
                   </span>
                   <span
                     aria-hidden
@@ -1065,14 +1080,18 @@ function PremiumSessionCardImpl({
                       className="text-[9px] font-bold uppercase tracking-[0.28em]"
                       style={{ color: "var(--card-glow)" }}
                     >
-                      {full ? "Waitlist" : isPrivateOrClub ? "Request" : "Join"}
+                      {full
+                        ? t("sessions.card.waitlist")
+                        : isPrivateOrClub
+                          ? t("sessions.card.request")
+                          : t("sessions.card.join")}
                     </span>
                     <span className="truncate text-[12px] font-semibold text-pearl/95">
                       {full
-                        ? "Add me to the waitlist"
+                        ? t("sessions.card.addWaitlist")
                         : isPrivateOrClub
-                          ? "Send a join request"
-                          : "Tap to view & join"}
+                          ? t("sessions.card.sendRequest")
+                          : t("sessions.card.tapViewJoin")}
                     </span>
                   </span>
 
@@ -1130,6 +1149,7 @@ export interface PhotographerChipConfig {
 }
 
 function PhotographerChip({ speed = 3.2, intensity = 0.85 }: PhotographerChipConfig = {}) {
+  const { t } = useI18n();
   const reduce = useReducedMotion();
   // Detect Windows High Contrast / forced-colors so we hand off to a
   // system-painted, fully legible chip instead of our gradient text.
@@ -1165,8 +1185,8 @@ function PhotographerChip({ speed = 3.2, intensity = 0.85 }: PhotographerChipCon
   return (
     <motion.span
       role="img"
-      aria-label="Photographer on-site"
-      title="Photographer on-site"
+      aria-label={t("sessions.card.photographerOnSite")}
+      title={t("sessions.card.photographerOnSite")}
       initial={staticFallback ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
       animate={staticFallback ? { opacity: 1 } : { opacity: 1, scale: 1 }}
       transition={

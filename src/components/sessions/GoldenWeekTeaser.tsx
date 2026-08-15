@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { cn } from "@/lib/utils";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Golden Week teaser — surfaces the *real* golden sessions from the
@@ -23,6 +24,7 @@ export function GoldenWeekTeaser({
   className?: string;
 }) {
   const { reduced } = useMotionPreference();
+  const { t } = useI18n();
   const golden = React.useMemo(
     () => (sessions ?? []).filter((s) => s && s.is_golden === true).slice(0, 6),
     [sessions],
@@ -62,23 +64,24 @@ export function GoldenWeekTeaser({
                 id="golden-week-title"
                 className="truncate font-display text-[13px] font-bold uppercase tracking-[0.22em] text-gold"
               >
-                Golden Week
+                {t("sessions.golden.title")}
               </h2>
               <p className="mt-0.5 truncate text-[10.5px] text-mist">
-                Real weekly picks. Scan in for the bonus.
+                {t("sessions.golden.subtitle")}
               </p>
             </div>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-[2px] text-[9px] font-bold uppercase tracking-[0.2em] text-gold-soft">
             <DiamondIcon className="h-2.5 w-2.5" aria-hidden />
-            {golden.length > 0 ? `${golden.length} live` : "None live"}
+            {golden.length > 0
+              ? t("sessions.golden.liveCount", { count: golden.length })
+              : t("sessions.golden.noneLive")}
           </span>
         </header>
 
         {golden.length === 0 ? (
           <p className="relative mt-3 text-[12px] leading-snug text-pearl/85">
-            No golden sessions live right now — the weekly auto-pick runs once per city. Check back
-            after the next drop.
+            {t("sessions.golden.empty")}
           </p>
         ) : (
           <ul className="relative mt-3 flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -91,13 +94,13 @@ export function GoldenWeekTeaser({
                 >
                   <span className="flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-[0.2em] text-gold">
                     <DiamondIcon className="h-2.5 w-2.5" aria-hidden />
-                    Golden
+                    {t("sessions.golden.badge")}
                   </span>
                   <span className="line-clamp-2 text-[12.5px] font-semibold leading-snug text-pearl">
-                    {s.title || s.sport_name || "Golden session"}
+                    {s.title || s.sport_name || t("sessions.golden.fallbackSession")}
                   </span>
                   <span className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] text-mist">
-                    Open <ArrowRight className="h-3 w-3" aria-hidden />
+                    {t("sessions.golden.open")} <ArrowRight className="h-3 w-3" aria-hidden />
                   </span>
                 </Link>
               </li>

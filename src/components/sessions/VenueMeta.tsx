@@ -5,6 +5,7 @@ import { VenueSocialProof, type VenueSocial } from "./VenueSocialProof";
 import { normalizeVenueMeta } from "@/lib/venue-display";
 import type { VenueBadgeKind } from "@/lib/venues-utils";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Unified badge + social-proof block for venue rows. Used by SessionCard,
@@ -40,6 +41,7 @@ export function VenueMeta({
   badgeClassName?: string;
 }) {
   const { badge, social } = normalizeVenueMeta({ venue_badge, venue_social });
+  const { t } = useI18n();
 
   const hasAny = !!badge || !!social;
   if (!hasAny && fallback === "none") return null;
@@ -64,11 +66,11 @@ export function VenueMeta({
       {!hasAny && fallback === "placeholder" ? (
         <span
           className={cn("inline-flex items-center gap-1 text-muted-foreground/80", textCls)}
-          aria-label="Venue has no activity yet"
+          aria-label={t("sessions.venue.noActivity")}
           data-testid="venue-meta-empty"
         >
           <DiamondIcon className="h-2.5 w-2.5 text-amber-300/70" />
-          New venue
+          {t("sessions.venue.new")}
         </span>
       ) : null}
     </span>

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { attachResizeListeners, createInvalidator, installModalLock } from "@/lib/leaflet-resize";
 import { sportIcon } from "@/lib/sport-icons";
+import { useI18n } from "@/lib/i18n";
 
 type Marker = {
   id: string;
@@ -13,31 +14,31 @@ type Marker = {
   sportSlug?: string | null;
 };
 
-const VISIBILITY_TONE: Record<string, { fill: string; ring: string; glow: string; label: string }> =
+const VISIBILITY_TONE: Record<string, { fill: string; ring: string; glow: string; labelKey: string }> =
   {
     public: {
       fill: "oklch(0.78 0.16 156)",
       ring: "oklch(0.95 0.04 156)",
       glow: "rgba(16,185,129,0.55)",
-      label: "Public",
+      labelKey: "sessions.map.visibility.public",
     },
     club: {
       fill: "oklch(0.72 0.13 200)",
       ring: "oklch(0.95 0.04 200)",
       glow: "rgba(56,189,248,0.55)",
-      label: "Club only",
+      labelKey: "sessions.map.visibility.club",
     },
     private: {
       fill: "oklch(0.70 0.18 18)",
       ring: "oklch(0.95 0.04 18)",
       glow: "rgba(251,113,133,0.55)",
-      label: "Invite only",
+      labelKey: "sessions.map.visibility.private",
     },
     unlisted: {
       fill: "oklch(0.72 0.18 295)",
       ring: "oklch(0.95 0.04 295)",
       glow: "rgba(192,132,252,0.55)",
-      label: "Unlisted",
+      labelKey: "sessions.map.visibility.unlisted",
     },
   };
 
@@ -92,6 +93,7 @@ export function SessionMapView({
   onSelect?: (id: string) => void;
   height?: number;
 }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const markerLayerRef = useRef<any>(null);
@@ -121,7 +123,8 @@ export function SessionMapView({
         const tone =
           VISIBILITY_TONE[(m.visibility ?? "public").toString()] ?? VISIBILITY_TONE.public;
         const glyph = sportIcon(m.sportSlug ?? null);
-        const html = `<div class="ilwir-pin" style="--pin-fill:${tone.fill};--pin-ring:${tone.ring};--pin-glow:${tone.glow}" role="img" aria-label="${escapeAttr(m.title)} — ${tone.label}"><span class="ilwir-pin-emoji">${glyph}</span></div>`;
+        const toneLabel = t(tone.labelKey);
+        const html = `<div class="ilwir-pin" style="--pin-fill:${tone.fill};--pin-ring:${tone.ring};--pin-glow:${tone.glow}" role="img" aria-label="${escapeAttr(m.title)} — ${toneLabel}"><span class="ilwir-pin-emoji">${glyph}</span></div>`;
         const icon = L.divIcon({
           html,
           className: "ilwir-pin-wrap",
@@ -130,9 +133,9 @@ export function SessionMapView({
           popupAnchor: [0, -16],
         });
         const mk = L.marker([m.lat, m.lng], { icon }).bindPopup(
-          `<strong>${escapeHtml(m.title)}</strong><br/><span style="opacity:0.7">${tone.label}</span>`,
+          `<strong>${escapeHtml(m.title)}</strong><br/><span style="opacity:0.7">${toneLabel}</span>`,
         );
-        mk.bindTooltip(`${m.title} — ${tone.label}`, { direction: "top", offset: [0, -16] });
+        mk.bindTooltip(`${m.title} — ${toneLabel}`, { direction: "top", offset: [0, -16] });
         if (onSelect) mk.on("click", () => onSelect(m.id));
         mk.addTo(markerLayerRef.current);
       });
@@ -160,7 +163,10 @@ export function SessionMapView({
     <div
       ref={ref}
       role="region"
-      aria-label={`Map showing ${markers.length} ${markers.length === 1 ? "session" : "sessions"}`}
+      aria-label={t("sessions.map.showing", {
+        count: markers.length,
+        plural: markers.length === 1 ? t("sessions.results.session") : t("sessions.results.sessions"),
+      })}
       style={{ height, width: "100%", borderRadius: 16, overflow: "hidden" }}
     />
   );

@@ -137,7 +137,7 @@ function SessionsErrorFallback({ error, reset }: { error: Error; reset: () => vo
           onClick={reset}
           className="rounded-full bg-pearl px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-onyx"
         >
-          Try again
+          {t("sessions.action.tryAgain")}
         </button>
         <Link
           to="/"
@@ -701,9 +701,9 @@ function SessionsPage() {
         <PersonalMotivation surface="sessions" className="mt-4" />
         <MembershipInlineBanner
           className="mt-4"
-          eyebrow="Host more · Earn more"
-          title="ILWIR Pro hosts unlimited sessions"
-          subtitle="Pro tools · Advanced weather · Featured listings"
+          eyebrow={t("sessions.membership.eyebrow")}
+          title={t("sessions.membership.title")}
+          subtitle={t("sessions.membership.subtitle")}
         />
 
         {/* Premium glass search + map button */}
@@ -724,7 +724,7 @@ function SessionsPage() {
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label="Clear search"
+                aria-label={t("sessions.clearSearch")}
                 className="rounded-full p-1 text-mist hover:text-pearl"
               >
                 <XIcon className="h-3.5 w-3.5" />
@@ -741,7 +741,9 @@ function SessionsPage() {
                 radius: radiusKm,
               } as any
             }
-            aria-label={isMineTab ? "Open Discovery Map (hosting mode)" : "Open Discovery Map"}
+            aria-label={
+              isMineTab ? t("sessions.discoveryMapHosting") : t("sessions.discoveryMap")
+            }
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl/85 backdrop-blur-md hairline-soft transition active:scale-[0.94] hover:text-emerald-glow hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
           >
             <MapPinned className="h-[18px] w-[18px]" />
@@ -752,7 +754,7 @@ function SessionsPage() {
         <LayoutGroup id="sessions-sports">
           <div
             className="mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [scroll-snap-type:x_mandatory]"
-            aria-label="Filter by sport"
+            aria-label={t("sessions.filterBySport")}
           >
             <SportChip
               active={!sportId}
@@ -782,7 +784,7 @@ function SessionsPage() {
 
         {/* Secondary mini pills */}
         <LayoutGroup id="sessions-sub">
-          <div className="mt-3 flex gap-2" role="tablist" aria-label="Sub-tab">
+          <div className="mt-3 flex gap-2" role="tablist" aria-label={t("sessions.subTabAria")}>
             {subOptions.map((o) => {
               const active = subTab === o.value;
               const count = isMineTab && mineCounts ? (mineCounts as any)[o.value] : undefined;
@@ -825,12 +827,24 @@ function SessionsPage() {
       {/* Screen-reader announcement of result counts and loading state */}
       <p className="sr-only" role="status" aria-live="polite">
         {isLoading
-          ? "Loading sessions"
+          ? t("sessions.results.loading")
           : displayList.length === 0
-            ? "No sessions match your filters"
-            : `${displayList.length} ${displayList.length === 1 ? "session" : "sessions"} shown${
-                isFetchingNextPage ? ", loading more" : ""
-              }`}
+            ? t("sessions.results.none")
+            : isFetchingNextPage
+              ? t("sessions.results.countLoading", {
+                  count: displayList.length,
+                  plural:
+                    displayList.length === 1
+                      ? t("sessions.results.session")
+                      : t("sessions.results.sessions"),
+                })
+              : t("sessions.results.count", {
+                  count: displayList.length,
+                  plural:
+                    displayList.length === 1
+                      ? t("sessions.results.session")
+                      : t("sessions.results.sessions"),
+                })}
       </p>
 
       {!isMineTab && !isLoading && <GoldenWeekTeaser sessions={displayList} />}
@@ -1164,7 +1178,7 @@ function SessionsList({
       <section
         className="mt-6 space-y-3 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
         aria-busy="true"
-        aria-label="Loading sessions"
+        aria-label={t("sessions.results.loading")}
       >
         {[0, 1, 2, 3, 4].map((i) => (
           <PremiumSessionSkeleton key={i} delay={i * 0.12} />
@@ -1211,7 +1225,8 @@ function SessionsList({
     // filter excluded them all. Surface that clearly so the user knows the
     // results are filtered and how to undo it.
     if (rawCount > 0 && genderFilter !== "any") {
-      const label = genderFilter === "male" ? "Men only" : "Women only";
+      const label =
+        genderFilter === "male" ? t("sessions.gender.men") : t("sessions.gender.women");
       return (
         <section
           className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
@@ -1243,10 +1258,12 @@ function SessionsList({
           <EmptyState
             icon={FilterIcon}
             title={t("sessions.empty.filterTitle")}
-            description={t("sessions.empty.filterDesc", {
-              count: activeAdvanced,
-              plural: activeAdvanced === 1 ? "filter is" : "filters are",
-            })}
+            description={t(
+              activeAdvanced === 1
+                ? "sessions.empty.filterDescOne"
+                : "sessions.empty.filterDescMany",
+              { count: activeAdvanced },
+            )}
             action={
               <button
                 type="button"
@@ -1335,7 +1352,7 @@ function SessionsList({
   return (
     <section
       className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
-      aria-label={`${list.length} sessions`}
+      aria-label={t("sessions.results.aria", { count: list.length })}
     >
       <div ref={parentRef} className="relative" style={{ height: totalSize }}>
         {items.map((vi) => {

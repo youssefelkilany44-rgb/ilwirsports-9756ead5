@@ -9,14 +9,16 @@
  */
 import { Plus } from "lucide-react";
 import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
+import { useI18n } from "@/lib/i18n";
 
 export function SessionsCreateFab({ hidden = false }: { hidden?: boolean }) {
+  const { t } = useI18n();
   return (
     <FloatingActionButton
       to="/sessions/new"
       icon={<Plus className="h-6 w-6" strokeWidth={2.4} />}
-      label="Host"
-      ariaLabel="Host a new session"
+      label={t("sessions.host.label")}
+      ariaLabel={t("sessions.host.newAria")}
       hidden={hidden}
       compact
     />

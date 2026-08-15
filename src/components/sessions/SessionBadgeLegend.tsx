@@ -10,73 +10,61 @@ import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 type LegendItem = {
-  label: string;
-  meaning: string;
+  id: string;
   swatch: string; // tailwind/inline class for the chip preview
 };
 
 const ITEMS: LegendItem[] = [
   {
-    label: "Hot",
-    meaning: "Filling fast or starting soon",
+    id: "hot",
     swatch:
       "bg-[color-mix(in_oklab,oklch(0.70_0.20_25)_22%,transparent)] text-[oklch(0.88_0.15_25)]",
   },
   {
-    label: "Buzzing",
-    meaning: "More than 60% of slots already taken",
+    id: "buzzing",
     swatch: "bg-[color-mix(in_oklab,var(--gold)_18%,transparent)] text-[var(--gold)]",
   },
   {
-    label: "Warm",
-    meaning: "Steady interest — about 30%+ joined",
+    id: "warm",
     swatch: "bg-[var(--card-soft)] text-[var(--card-glow)]",
   },
   {
-    label: "Chill",
-    meaning: "Plenty of room, just opened up",
+    id: "chill",
     swatch: "bg-[var(--surface-glass)] text-mist",
   },
   {
-    label: "Casual",
-    meaning: "Relaxed game format, no league rules",
+    id: "casual",
     swatch: "bg-[var(--surface-glass)] text-pearl",
   },
   {
-    label: "King Stay",
-    meaning: "Winner stays on, rotating challengers",
+    id: "kingStay",
     swatch: "bg-[var(--surface-glass)] text-pearl",
   },
   {
-    label: "League",
-    meaning: "Tracked standings across sessions",
+    id: "league",
     swatch: "bg-[var(--surface-glass)] text-pearl",
   },
   {
-    label: "All Levels",
-    meaning: "Open to every skill level",
+    id: "allLevels",
     swatch: "bg-[var(--surface-glass)] text-emerald-glow",
   },
   {
-    label: "Private",
-    meaning: "Invite-only, hidden from discovery",
+    id: "private",
     swatch: "bg-[var(--surface-glass)] text-[oklch(0.82_0.16_18)]",
   },
   {
-    label: "Club",
-    meaning: "Only members of the host's club can join",
+    id: "club",
     swatch: "bg-[var(--surface-glass)] text-[oklch(0.80_0.13_295)]",
   },
   {
-    label: "Prayer Break",
-    meaning: "Pauses for scheduled prayer time",
+    id: "prayerBreak",
     swatch: "bg-[var(--surface-glass)] text-emerald-glow",
   },
   {
-    label: "Slots Left",
-    meaning: "How many spots remain in the session",
+    id: "slotsLeft",
     swatch: "bg-[var(--card-soft)] text-[var(--card-glow)]",
   },
 ];
@@ -89,10 +77,11 @@ export function SessionBadgeLegend({
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = React.useState(defaultOpen);
+  const { t } = useI18n();
 
   return (
     <section
-      aria-label="Session badge legend"
+      aria-label={t("sessions.legend.aria")}
       className={cn(
         "rounded-2xl bg-[var(--surface-glass)] backdrop-blur-xl hairline-soft",
         className,
@@ -106,7 +95,7 @@ export function SessionBadgeLegend({
       >
         <Info className="h-4 w-4 text-emerald-glow" aria-hidden="true" />
         <span className="flex-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-pearl">
-          What do the tags mean?
+          {t("sessions.legend.title")}
         </span>
         <ChevronDown
           className={cn("h-4 w-4 text-mist transition-transform", open && "rotate-180")}
@@ -125,16 +114,18 @@ export function SessionBadgeLegend({
           >
             <ul className="grid grid-cols-1 gap-2 px-4 pb-4 sm:grid-cols-2">
               {ITEMS.map((it) => (
-                <li key={it.label} className="flex items-start gap-2.5">
+                <li key={it.id} className="flex items-start gap-2.5">
                   <span
                     className={cn(
                       "mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide",
                       it.swatch,
                     )}
                   >
-                    {it.label}
+                    {t(`sessions.legend.${it.id}.label`)}
                   </span>
-                  <span className="text-[12px] leading-snug text-mist">{it.meaning}</span>
+                  <span className="text-[12px] leading-snug text-mist">
+                    {t(`sessions.legend.${it.id}.meaning`)}
+                  </span>
                 </li>
               ))}
             </ul>

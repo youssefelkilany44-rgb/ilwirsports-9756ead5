@@ -15,29 +15,16 @@ import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import type { DistancePrecision, DistanceUnit } from "@/lib/distance";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 export type SkillFilter = "any" | "beginner" | "intermediate" | "advanced" | "pro";
 export type GenderFilter = "any" | "male" | "female";
 export type VisibilityFilter = "any" | "public" | "club";
 export type SortMode = "soonest" | "nearest";
 
-const SKILLS: { v: SkillFilter; label: string }[] = [
-  { v: "any", label: "All skills" },
-  { v: "beginner", label: "Beginner" },
-  { v: "intermediate", label: "Intermediate" },
-  { v: "advanced", label: "Advanced" },
-  { v: "pro", label: "Pro" },
-];
-const GENDERS: { v: GenderFilter; label: string }[] = [
-  { v: "any", label: "Mixed" },
-  { v: "male", label: "Men" },
-  { v: "female", label: "Women" },
-];
-const VISIBILITIES: { v: VisibilityFilter; label: string }[] = [
-  { v: "any", label: "All access" },
-  { v: "public", label: "Public" },
-  { v: "club", label: "Club" },
-];
+const SKILLS: SkillFilter[] = ["any", "beginner", "intermediate", "advanced", "pro"];
+const GENDERS: GenderFilter[] = ["any", "male", "female"];
+const VISIBILITIES: VisibilityFilter[] = ["any", "public", "club"];
 const RADII = [5, 10, 25, 50, 100] as const;
 
 export interface SessionsFilterValues {
@@ -84,6 +71,7 @@ interface Props {
 }
 
 export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Props) {
+  const { t } = useI18n();
   const [draft, setDraft] = React.useState(values);
   React.useEffect(() => {
     if (open) setDraft(values);
@@ -99,10 +87,12 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="max-h-[88vh] border-t border-[var(--hairline-strong,_var(--border))] bg-[var(--obsidian)] px-0">
         <div className="relative flex items-center justify-between px-5 pt-2 pb-3">
-          <DrawerTitle className="font-display text-lg font-bold text-pearl">Filters</DrawerTitle>
+          <DrawerTitle className="font-display text-lg font-bold text-pearl">
+            {t("sessions.filter.title")}
+          </DrawerTitle>
           <button
             onClick={() => onOpenChange(false)}
-            aria-label="Close"
+            aria-label={t("sessions.filter.close")}
             className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist active:scale-95 transition"
           >
             <X className="h-4 w-4" />
@@ -118,7 +108,7 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
         </div>
 
         <div className="overflow-y-auto px-5 pb-2">
-          <Group label="Sort by">
+          <Group label={t("sessions.filter.sortBy")}>
             <SegmentRow>
               {(["soonest", "nearest"] as SortMode[]).map((m) => (
                 <Seg
@@ -126,13 +116,16 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
                   active={draft.sortMode === m}
                   onClick={() => setDraft({ ...draft, sortMode: m })}
                 >
-                  {m === "soonest" ? "Soonest" : "Nearest"}
+                  {m === "soonest" ? t("sessions.filter.soonest") : t("sessions.filter.nearest")}
                 </Seg>
               ))}
             </SegmentRow>
           </Group>
 
-          <Group label="Distance" hint={`Within ${draft.radiusKm} km`}>
+          <Group
+            label={t("sessions.filter.distance")}
+            hint={t("sessions.filter.withinKm", { radius: draft.radiusKm })}
+          >
             <SegmentRow wrap>
               {RADII.map((r) => (
                 <Seg
@@ -146,56 +139,56 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
             </SegmentRow>
           </Group>
 
-          <Group label="Skill level">
+          <Group label={t("sessions.filter.skillLevel")}>
             <SegmentRow wrap>
               {SKILLS.map((o) => (
                 <Seg
-                  key={o.v}
-                  active={draft.skill === o.v}
-                  onClick={() => setDraft({ ...draft, skill: o.v })}
+                  key={o}
+                  active={draft.skill === o}
+                  onClick={() => setDraft({ ...draft, skill: o })}
                 >
-                  {o.label}
+                  {t(`sessions.filter.skill.${o}`)}
                 </Seg>
               ))}
             </SegmentRow>
           </Group>
 
-          <Group label="Gender">
+          <Group label={t("sessions.filter.gender")}>
             <SegmentRow>
               {GENDERS.map((o) => (
                 <Seg
-                  key={o.v}
-                  active={draft.gender === o.v}
-                  onClick={() => setDraft({ ...draft, gender: o.v })}
+                  key={o}
+                  active={draft.gender === o}
+                  onClick={() => setDraft({ ...draft, gender: o })}
                 >
-                  {o.label}
+                  {t(`sessions.filter.gender.${o}`)}
                 </Seg>
               ))}
             </SegmentRow>
           </Group>
 
-          <Group label="Access">
+          <Group label={t("sessions.filter.access")}>
             <SegmentRow>
               {VISIBILITIES.map((o) => (
                 <Seg
-                  key={o.v}
-                  active={draft.visibility === o.v}
-                  onClick={() => setDraft({ ...draft, visibility: o.v })}
+                  key={o}
+                  active={draft.visibility === o}
+                  onClick={() => setDraft({ ...draft, visibility: o })}
                 >
-                  {o.label}
+                  {t(`sessions.filter.visibility.${o}`)}
                 </Seg>
               ))}
             </SegmentRow>
           </Group>
 
-          <Group label="Vibe">
+          <Group label={t("sessions.filter.vibe")}>
             <div className="flex flex-wrap gap-2">
               <Toggle
                 active={draft.liveOnly}
                 onClick={() => setDraft({ ...draft, liveOnly: !draft.liveOnly })}
                 icon={<DiamondIcon className="h-3.5 w-3.5" />}
               >
-                Has open slots
+                {t("sessions.filter.hasOpenSlots")}
               </Toggle>
               <Toggle
                 active={draft.barakah}
@@ -203,15 +196,15 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
                 onClick={() => setDraft({ ...draft, barakah: !draft.barakah })}
                 icon={<Moon className="h-3.5 w-3.5" />}
               >
-                Barakah · prayer break
+                {t("sessions.filter.barakahPrayerBreak")}
               </Toggle>
             </div>
           </Group>
 
-          <Group label="Distance display">
+          <Group label={t("sessions.filter.distanceDisplay")}>
             <div className="space-y-2">
               <p className="text-[11px] uppercase tracking-[0.18em] text-mist/70">
-                Distances are shown in kilometers
+                {t("sessions.filter.kilometers")}
               </p>
               <SegmentRow>
                 {([0.1, 0.5, 1] as DistancePrecision[]).map((p) => (
@@ -228,8 +221,13 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
           </Group>
           <p className="sr-only" aria-live="polite">
             {activeFilterCount(draft) === 0
-              ? "No filters selected"
-              : `${activeFilterCount(draft)} ${activeFilterCount(draft) === 1 ? "filter" : "filters"} selected`}
+              ? t("sessions.filter.noneSelected")
+              : t(
+                  activeFilterCount(draft) === 1
+                    ? "sessions.filter.oneSelected"
+                    : "sessions.filter.manySelected",
+                  { count: activeFilterCount(draft) },
+                )}
           </p>
         </div>
 
@@ -240,20 +238,24 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
           <button
             type="button"
             onClick={reset}
-            aria-label="Reset all filters to defaults"
+            aria-label={t("sessions.filter.resetAria")}
             className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-[12px] font-semibold uppercase tracking-[0.2em] text-mist hover:text-pearl transition active:scale-95 focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
           >
-            <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" /> Reset
+            <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" /> {t("sessions.filter.reset")}
           </button>
           <motion.button
             type="button"
             whileTap={tap}
             transition={transitions.spring}
             onClick={apply}
-            aria-label={`Apply filters and show results${activeFilterCount(draft) > 0 ? `, ${activeFilterCount(draft)} active` : ""}`}
+            aria-label={
+              activeFilterCount(draft) > 0
+                ? t("sessions.filter.applyActiveAria", { count: activeFilterCount(draft) })
+                : t("sessions.filter.applyAria")
+            }
             className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-gradient-emerald text-[12px] font-bold uppercase tracking-[0.22em] text-primary-foreground glow-emerald-md premium-shine focus-visible:ring-2 focus-visible:ring-pearl focus-visible:outline-none"
           >
-            Show results
+            {t("sessions.filter.showResults")}
           </motion.button>
         </div>
       </DrawerContent>

@@ -5,11 +5,13 @@
  */
 import { Crown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 export function HostingBadge({ className }: { className?: string }) {
+  const { t } = useI18n();
   return (
     <span
-      aria-label="You are hosting this session"
+      aria-label={t("sessions.hosting.aria")}
       className={cn(
         "pointer-events-none inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em]",
         "border-[color:color-mix(in_oklab,var(--gold)_75%,transparent)]",
@@ -20,7 +22,7 @@ export function HostingBadge({ className }: { className?: string }) {
       )}
     >
       <Crown className="h-2.5 w-2.5 text-gold" aria-hidden="true" />
-      Hosting
+      {t("sessions.hosting.label")}
     </span>
   );
 }

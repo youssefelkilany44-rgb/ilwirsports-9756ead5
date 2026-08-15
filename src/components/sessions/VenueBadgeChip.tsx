@@ -7,6 +7,7 @@ import {
   type VenueBadgeKind,
   type VenueActivitySignals,
 } from "@/lib/venues-utils";
+import { useI18n } from "@/lib/i18n";
 
 export type VenueBadgeSignals = VenueActivitySignals & {
   popularity_score?: number;
@@ -58,6 +59,7 @@ export function VenueBadgeChip({
   signals?: VenueBadgeSignals;
   onClick?: () => void;
 }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLSpanElement | null>(null);
   const seen = useRef(false);
 
@@ -136,7 +138,7 @@ export function VenueBadgeChip({
         debug && "outline outline-1 outline-cyan-400/60",
         className,
       )}
-      aria-label={`Venue badge: ${label}`}
+      aria-label={t("sessions.venue.badgeAria", { label })}
       title={debugTitle}
     >
       {s.icon}

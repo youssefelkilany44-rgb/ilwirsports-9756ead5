@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Activity, Users, Flame } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 export type VenueSocial =
   | {
@@ -25,6 +26,7 @@ export function VenueSocialProof({
   className?: string;
   size?: "sm" | "md";
 }) {
+  const { t } = useI18n();
   if (!social) return null;
   const sessions = Number(social.session_count ?? 0);
   const players = Number(social.favorite_count ?? 0);
@@ -41,24 +43,28 @@ export function VenueSocialProof({
         text,
         className,
       )}
-      aria-label="Venue social proof"
+      aria-label={t("sessions.venue.socialProof")}
     >
       {sessions > 0 && (
         <span className="inline-flex items-center gap-1">
           <Activity className={cn(icon, "text-emerald-core")} />
-          {sessions} session{sessions === 1 ? "" : "s"}
+          {t(sessions === 1 ? "sessions.venue.oneSession" : "sessions.venue.manySessions", {
+            count: sessions,
+          })}
         </span>
       )}
       {players > 0 && (
         <span className="inline-flex items-center gap-1">
           <Users className={cn(icon, "text-emerald-core")} />
-          {players} player{players === 1 ? "" : "s"}
+          {t(players === 1 ? "sessions.venue.onePlayer" : "sessions.venue.manyPlayers", {
+            count: players,
+          })}
         </span>
       )}
       {week > 0 && (
         <span className="inline-flex items-center gap-1">
           <Flame className={cn(icon, "text-gold")} />
-          {week} this week
+          {t("sessions.venue.thisWeek", { count: week })}
         </span>
       )}
     </span>
