@@ -802,7 +802,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-block rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.28em] text-amber-300 ring-1 ring-amber-400/40">
-              ILWIR Edition
+              {t("store.pdp.edition")}
             </span>
             {/* CH1: honest, server-computed badges. Filter by admin-enabled types. */}
             {(() => {
@@ -1970,10 +1970,9 @@ function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
       role="timer"
       aria-live="polite"
       aria-atomic="true"
-       aria-label={t("store.product.membersAccessAria", { time: label })}
+      aria-label={t("store.product.membersAccessAria", { time: label })}
     >
-       <DiamondIcon className="h-3 w-3" aria-hidden="true" /> {t("store.product.membersAccess", { time: label })}{" "}
-      <span>{label}</span>
+      <DiamondIcon className="h-3 w-3" aria-hidden="true" /> {t("store.product.membersAccess", { time: label })}
     </p>
   );
 }

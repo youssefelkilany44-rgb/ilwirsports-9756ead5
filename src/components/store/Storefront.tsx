@@ -581,6 +581,7 @@ function HeroBanner({
 }
 
 function PillarStrip() {
+  const { t } = useI18n();
   return (
     <section className="mx-5 mt-10 overflow-hidden rounded-2xl border border-gold/20 bg-gradient-to-b from-card/90 to-onyx/90 p-3 shadow-[0_18px_45px_-32px_rgba(212,175,55,0.75)] backdrop-blur-md">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -599,7 +600,7 @@ function PillarStrip() {
               <p
                 className={`max-w-full break-words font-display text-[9px] font-bold uppercase tracking-[0.12em] ${p.tint} sm:text-[10px]`}
               >
-                {p.key}
+                {t(`store.pdp.pillar.${p.key.toLowerCase()}`)}
               </p>
             </div>
           );

@@ -149,8 +149,14 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
         setRewardError(null);
         toast.success(
           mode === "sandbox"
-            ? `${res.code} — ${res.percent}% off (simulated)`
-            : `${res.code} applied — ${res.percent}% off subtotal`,
+            ? t("store.checkout.rewardAppliedSandbox", {
+                code: res.code,
+                percent: res.percent,
+              })
+            : t("store.checkout.rewardApplied", {
+                code: res.code,
+                percent: res.percent,
+              }),
         );
       } else {
         setAppliedReward(null);
@@ -588,7 +594,10 @@ function RealPaymentStep({
     onSuccess: (res: any) => {
       const wa = res?.whatsapp_number;
       if (wa) {
-        const msg = `Salam, I just submitted a DuitNow payment for order ${order.id.slice(0, 8)} (${fmt(order.total_cents, order.currency)}). Receipt uploaded in app.`;
+        const msg = t("store.checkout.duitNowWhatsAppMsg", {
+          orderId: order.id.slice(0, 8),
+          amount: fmt(order.total_cents, order.currency),
+        });
         openWhatsAppShare(msg, { context: "duitnow_proof" });
       }
       onDuitNowComplete(order.id);

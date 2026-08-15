@@ -348,7 +348,7 @@ export function Cart({ source, mode }: CartProps) {
                     onClick={() =>
                       updateMut.mutate({ id: it.id, quantity: Math.max(1, it.quantity - 1) })
                     }
-                    aria-label={`Decrease ${it.product.title} quantity`}
+                    aria-label={t("store.cart.decreaseQuantity", { item: it.product.title })}
                   >
                     <Minus className="h-3 w-3" />
                   </button>
@@ -357,7 +357,7 @@ export function Cart({ source, mode }: CartProps) {
                     className="grid h-11 w-11 place-items-center text-mist disabled:opacity-50"
                     disabled={updateMut.isPending}
                     onClick={() => updateMut.mutate({ id: it.id, quantity: it.quantity + 1 })}
-                    aria-label={`Increase ${it.product.title} quantity`}
+                    aria-label={t("store.cart.increaseQuantity", { item: it.product.title })}
                   >
                     <Plus className="h-3 w-3" />
                   </button>
@@ -370,10 +370,11 @@ export function Cart({ source, mode }: CartProps) {
             <div className="mt-5 flex items-start gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-gold/10 via-gold/5 to-transparent p-3 text-pearl">
               <Gift className="mt-0.5 h-4 w-4 text-gold" />
               <p className="text-[12px] leading-snug">
-                Level {level}: your{" "}
-                <span className="font-mono font-bold text-gold">{bestReward.percent}%</span> code{" "}
-                <span className="font-mono font-bold">{bestReward.code}</span> is active — apply it
-                at checkout.
+                {t("store.cart.rewardActiveBanner", {
+                  level,
+                  percent: bestReward.percent,
+                  code: bestReward.code,
+                })}
               </p>
             </div>
           )}
@@ -393,7 +394,7 @@ export function Cart({ source, mode }: CartProps) {
               label={t("cart.shipping")}
               value={
                 eliteGetsFreeShipping(tier)
-                  ? "Free · Elite"
+                  ? t("store.cart.freeElite")
                   : data?.shipping_cents
                     ? fmt(data.shipping_cents, currency)
                     : t("cart.free")
@@ -401,17 +402,22 @@ export function Cart({ source, mode }: CartProps) {
             />
             <MemberSavingsRow subtotalCents={data?.subtotal_cents ?? 0} currency={currency} />
             {(data?.bundle_discount ?? 0) > 0 && (
-              <Row label="Bundle discount" value={`− ${fmt(data!.bundle_discount!, currency)}`} />
+              <Row
+                label={t("store.cart.bundleDiscount")}
+                value={`− ${fmt(data!.bundle_discount!, currency)}`}
+              />
             )}
             {(data?.signup_discount ?? 0) > 0 && (
               <Row
-                label={`Welcome (−${data!.signup_pct}%)`}
+                label={t("store.cart.welcomeDiscount", { percent: data?.signup_pct ?? 0 })}
                 value={`− ${fmt(data!.signup_discount!, currency)}`}
               />
             )}
             {volumeState.discount_cents > 0 && (
               <Row
-                label={`Volume savings (${volumeState.applied[0]?.discount_pct ?? 0}%)`}
+                label={t("store.cart.volumeSavings", {
+                  percent: volumeState.applied[0]?.discount_pct ?? 0,
+                })}
                 value={`− ${fmt(volumeState.discount_cents, currency)}`}
               />
             )}
@@ -491,7 +497,7 @@ function MemberSavingsRow({
         className="flex items-center justify-between rounded-lg px-2 py-1 text-[11px] text-mist hover:bg-amber-400/5 hover:text-amber-300"
       >
         <span className="inline-flex items-center gap-1 uppercase tracking-[0.18em] text-gold/80">
-          <Crown className="h-3 w-3" /> Member price
+          <Crown className="h-3 w-3" /> {t("store.cart.memberPrice")}
         </span>
         <span>{t("store.cart.unlockMemberPrice")}</span>
       </Link>
@@ -501,7 +507,7 @@ function MemberSavingsRow({
   return (
     <div className="flex items-center justify-between text-[12px] text-amber-200">
       <span className="inline-flex items-center gap-1 uppercase tracking-[0.18em]">
-        <Crown className="h-3 w-3" /> {TIER_LABEL[tier]} member · −{pct}%
+        <Crown className="h-3 w-3" /> {t("store.cart.tierMemberDiscount", { tier: TIER_LABEL[tier], percent: pct })}
       </span>
       <span className="font-mono">−{formatPriceCents(saved, currency)}</span>
     </div>
@@ -517,6 +523,7 @@ function FreeShipBar({
   freeAboveCents: number | null;
   currency: string;
 }) {
+  const { t } = useI18n();
   if (!freeAboveCents || freeAboveCents <= 0) return null;
   const pct = Math.min(100, Math.round((subtotalCents / freeAboveCents) * 100));
   const reached = subtotalCents >= freeAboveCents;
@@ -525,12 +532,16 @@ function FreeShipBar({
     <div className="mb-2 rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-2.5">
       <div className="flex items-center justify-between text-[11px]">
         <span className="font-semibold text-emerald-200">
-          {reached ? "🎉 Free shipping unlocked" : "Free shipping"}
+          {reached ? t("store.cart.freeShippingUnlocked") : t("checkout.freeShipping")}
         </span>
         <span className="font-mono text-pearl/70">
           {reached
             ? ""
-            : `Add ${new Intl.NumberFormat("en-MY", { style: "currency", currency }).format(remaining / 100)} more`}
+            : t("store.cart.addMoreForFreeShip", {
+                amount: new Intl.NumberFormat("en-MY", { style: "currency", currency }).format(
+                  remaining / 100,
+                ),
+              })}
         </span>
       </div>
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-onyx">
@@ -550,6 +561,7 @@ function GwpProgress({
   state: ReturnType<typeof computeGwpState>;
   currency: string;
 }) {
+  const { t } = useI18n();
   if (!state.active) return null;
   const { offer, progress_pct, reached, remaining_cents, message } = state;
   const isBarakah = offer.reward_type === "barakah";
@@ -570,7 +582,7 @@ function GwpProgress({
         )}
         <div className="flex-1">
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold/80">
-            {isBarakah ? "Barakah gift" : "Free gift with purchase"}
+            {isBarakah ? t("store.cart.barakahGift") : t("store.cart.freeGiftWithPurchase")}
           </p>
           <p className="mt-0.5 text-[12px] leading-snug">{message}</p>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-onyx">
@@ -585,7 +597,7 @@ function GwpProgress({
           </div>
           {!reached && (
             <p className="mt-1 text-right font-mono text-[10px] text-mist">
-              {formatMoney(remaining_cents, currency)} to go
+              {t("store.cart.amountToGo", { amount: formatMoney(remaining_cents, currency) })}
             </p>
           )}
         </div>

@@ -5,17 +5,18 @@ import { useEffect, useState } from "react";
 import { getMyActiveBoost } from "@/lib/store-boosts.functions";
 import { useI18n } from "@/lib/i18n";
 
-function formatRemaining(ms: number) {
-  if (ms <= 0) return "expired";
+function formatRemaining(ms: number, t: (key: string, values?: Record<string, string | number>) => string) {
+  if (ms <= 0) return t("store.boost.expired");
   const totalSec = Math.floor(ms / 1000);
   const days = Math.floor(totalSec / 86400);
   const hours = Math.floor((totalSec % 86400) / 3600);
   const mins = Math.floor((totalSec % 3600) / 60);
   const secs = totalSec % 60;
-  if (days > 0) return `${days}d ${hours}h left`;
-  if (hours > 0) return `${hours}h ${mins}m left`;
-  if (mins > 0) return `${mins}m ${secs}s left`;
-  return `${secs}s left`;
+  let time = `${secs}s`;
+  if (days > 0) time = `${days}d ${hours}h`;
+  else if (hours > 0) time = `${hours}h ${mins}m`;
+  else if (mins > 0) time = `${mins}m ${secs}s`;
+  return t("store.boost.timeLeft", { time });
 }
 
 export function BoostBanner({ className = "" }: { className?: string }) {
@@ -77,7 +78,7 @@ export function BoostBanner({ className = "" }: { className?: string }) {
     >
       <Zap className="h-3.5 w-3.5 text-amber-300" />
       <span className="font-display font-semibold tracking-widest">{t("store.boost.boosted", { multiplier: data.multiplier })}</span>
-      <span className="text-amber-100/80">· {formatRemaining(remaining)}</span>
+      <span className="text-amber-100/80">· {formatRemaining(remaining, t)}</span>
       <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-amber-200/90">
         {sourceLabel}
       </span>
