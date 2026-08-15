@@ -86,12 +86,16 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       };
     }
 
-    const metaTitle = (seo.seo_title && seo.seo_title.trim()) || `${seo.title} — ILWIR Store`;
-    const title = metaTitle;
-    const description =
-      (seo.seo_description && seo.seo_description.trim()) ||
-      (seo.description ?? "").trim().slice(0, 158) ||
-      "Shop premium ILWIR sports gear — curated by players, hosts, and clubs.";
+    const title = `${seo.title} | ILWIR Sports`;
+    const description = `${seo.title} — Muslim sportswear for football and futsal in Malaysia, with sizes XS-6XL.`;
+    const keywords = [
+      "Muslim sportswear",
+      "football kit Malaysia",
+      "futsal kit Malaysia",
+      "sportswear Malaysia",
+      "sizes XS-6XL",
+      ...seo.keywords,
+    ].filter((keyword, index, all) => all.indexOf(keyword) === index);
     const price = (seo.min_price_cents / 100).toFixed(2);
     const highPrice = (seo.max_price_cents / 100).toFixed(2);
     const availability = seo.preorder
@@ -200,7 +204,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
     const meta = [
       { title },
       { name: "description", content: description },
-      ...(seo.keywords.length > 0 ? [{ name: "keywords", content: seo.keywords.join(", ") }] : []),
+      { name: "keywords", content: keywords.join(", ") },
       { property: "og:title", content: title },
       { property: "og:description", content: description },
       { property: "og:url", content: url },

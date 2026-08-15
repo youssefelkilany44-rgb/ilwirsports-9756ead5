@@ -7,7 +7,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions";
+import { getProductExtras } from "@/lib/store-extras.functions";
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
 import { getVolumeTiersForProduct } from "@/lib/store-offers.functions";
 import { getFoundingPlayerCampaignStatus } from "@/lib/store.functions";
@@ -226,7 +226,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const extrasFn = useServerFn(getProductExtras);
-  const saveSize = useServerFn(updateMySizePref);
   const bundleFn = useServerFn(getBundleForProduct);
   const addBundle = useServerFn(addBundleToCart);
   const campaignStatusFn = useServerFn(getFoundingPlayerCampaignStatus);
@@ -239,7 +238,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   // 'video' → show video in hero frame; else fall through to spin/image logic.
   const [mediaFocus, setMediaFocus] = useState<"video" | null>(null);
   const [added, setAdded] = useState(false);
-  const [shareState, setShareState] = useState<"idle" | "copied" | "error">("idle");
+  const [shareState, setShareState] = useState<"idle" | "copied" | "manual" | "error">("idle");
   // Guests never touch the size picker, so `selected` silently fell back to
   // variants[0] — a shopper could check out with the wrong size. Track whether
   // a size still needs choosing and flash the picker instead of proceeding.
@@ -260,7 +259,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     return () => io.disconnect();
   }, []);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const [showGuide, setShowGuide] = useState(false);
   const [autoApplied, setAutoApplied] = useState(false);
   const [upsell, setUpsell] = useState<{
     id: string;
@@ -491,33 +489,73 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     url: canonicalUrl,
     image: primaryImageUrl,
   });
+  const manualShareText = `${shareCaption}\n${canonicalUrl}`;
   const handleShare = async () => {
-    try {
-      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
         await navigator.share({ title: displayTitle, text: shareCaption, url: canonicalUrl });
-      } else if (typeof navigator !== "undefined" && navigator.clipboard) {
+        trackShareEvent("share_clicked", {
+          channel: "product",
+          ok: true,
+          product_id: product.id,
+          slug: product.slug,
+        });
+        return;
+      } catch (shareError) {
+        if (shareError instanceof Error && shareError.name === "AbortError") return;
+      }
+    }
+
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      try {
         await navigator.clipboard.writeText(shareCaption);
         setShareState("copied");
-      } else {
-        throw new Error("clipboard-unavailable");
+        trackShareEvent("share_clicked", {
+          channel: "product",
+          ok: true,
+          product_id: product.id,
+          slug: product.slug,
+        });
+        return;
+      } catch {
+        // Continue to the DOM fallback when permissions-policy blocks clipboard.
       }
-      trackShareEvent("share_clicked", {
-        channel: "product",
-        ok: true,
-        product_id: product.id,
-        slug: product.slug,
-      });
-    } catch (shareError) {
-      if (shareError instanceof DOMException && shareError.name === "AbortError") return;
-      setShareState("error");
-      trackShareEvent("share_clicked", {
-        channel: "product",
-        ok: false,
-        reason: shareError instanceof Error ? shareError.message : "share-failed",
-        product_id: product.id,
-        slug: product.slug,
-      });
     }
+
+    try {
+      if (typeof document !== "undefined" && document.body && typeof document.execCommand === "function") {
+        const textarea = document.createElement("textarea");
+        textarea.value = shareCaption;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand("copy");
+        textarea.remove();
+        if (copied) {
+          setShareState("copied");
+          trackShareEvent("share_clicked", {
+            channel: "product",
+            ok: true,
+            product_id: product.id,
+            slug: product.slug,
+          });
+          return;
+        }
+      }
+    } catch {
+      // Fall through to the selectable manual-copy field.
+    }
+
+    setShareState("manual");
+    trackShareEvent("share_clicked", {
+      channel: "product",
+      ok: false,
+      reason: "manual-copy-needed",
+      product_id: product.id,
+      slug: product.slug,
+    });
   };
   useEffect(() => {
     if (shareState === "idle") return;
@@ -811,6 +849,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 {t("store.share.copied")}
               </span>
             )}
+            {shareState === "manual" && (
+              <input
+                type="text"
+                readOnly
+                autoFocus
+                value={manualShareText}
+                aria-label={t("store.share.button")}
+                onFocus={(event) => event.currentTarget.select()}
+                className="min-w-0 flex-1 rounded-lg border border-amber-400/40 bg-onyx/60 px-2 py-1 text-xs text-pearl"
+              />
+            )}
             {shareState === "error" && (
               <span className="text-xs text-rose-300" role="status" aria-live="polite">
                 {t("store.share.failed")}
@@ -980,12 +1029,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 >
                    {needSize ? t("store.product.selectSizeRequired") : t("product.selectSize")}
                 </p>
-                <button
-                  onClick={() => setShowGuide(true)}
-                  className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.2em] text-amber-300 hover:text-amber-200"
-                >
-                  <Ruler className="h-3 w-3" /> {t("product.sizeGuide")}
-                </button>
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {variants
@@ -1023,27 +1066,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   {t("store.pdp.savedSize", { size: extras.data.jersey_size })}
                 </p>
               )}
-              {extras.data && !extras.data.jersey_size && (
-                <SizeCalculator
-                  initialFit={extras.data.fit_pref ?? "regular"}
-                  onSave={async (size, fit) => {
-                    await saveSize({ data: { jersey_size: size as any, fit_pref: fit as any } });
-                    await extras.refetch();
-                    const match = variants.find(
-                      (v) =>
-                        (v.size ?? "").toUpperCase() === size &&
-                        (v.product_packages?.code === selected?.product_packages?.code ||
-                          packages.length <= 1) &&
-                        (isPreorder || (v.stock ?? 0) > 0),
-                    );
-                    if (match) {
-                      setVariantId(match.id);
-                      setAutoApplied(true);
-                    }
-                  }}
-                />
-              )}
-
               {/* === CH2: real low-stock nudge (never fake) — keyed on
                   variant id so React swaps the node the instant the
                   shopper switches size, even if a background refetch is
@@ -1638,151 +1660,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         </div>
       )}
 
-      {/* === Size-guide drawer === */}
-      {showGuide && (
-        <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 md:items-center"
-          onClick={() => setShowGuide(false)}
-        >
-          <div
-            className="w-full max-w-lg rounded-t-3xl border border-border bg-onyx p-6 md:rounded-3xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-             <h3 className="font-display text-lg font-bold text-pearl">{t("store.product.sizeGuideCm")}</h3>
-              <button onClick={() => setShowGuide(false)} className="text-mist">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <table className="mt-4 w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs uppercase tracking-widest text-mist">
-                   <th className="py-2">{t("store.product.size")}</th>
-                   <th>{t("store.product.chest")}</th>
-                   <th>{t("store.product.waist")}</th>
-                   <th>{t("store.product.height")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border text-pearl/85">
-                {[
-                  ["XS", "84–88", "68–72", "160–166"],
-                  ["S", "89–94", "73–78", "166–172"],
-                  ["M", "95–100", "79–84", "172–178"],
-                  ["L", "101–107", "85–91", "178–184"],
-                  ["XL", "108–115", "92–99", "184–190"],
-                  ["XXL", "116–124", "100–108", "190–196"],
-                ].map((row) => (
-                  <tr key={row[0]}>
-                    {row.map((c, i) => (
-                      <td key={i} className="py-2">
-                        {c}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-             <p className="mt-3 text-[11px] text-mist">{t("store.product.measurementNote")}</p>
-          </div>
-        </div>
-      )}
-
       <DevPdpDebugPanel />
-    </div>
-  );
-}
-
-function recommendSize(heightCm: number, weightKg: number): "XS" | "S" | "M" | "L" | "XL" | "XXL" {
-  // Crude BMI-style heuristic — good enough to seed; user can override.
-  if (heightCm < 165 && weightKg < 60) return "XS";
-  if (heightCm < 172 && weightKg < 70) return "S";
-  if (heightCm < 178 && weightKg < 80) return "M";
-  if (heightCm < 185 && weightKg < 92) return "L";
-  if (heightCm < 192 && weightKg < 105) return "XL";
-  return "XXL";
-}
-
-type FitPref = "slim" | "regular" | "loose";
-const SIZE_ORDER: Array<"XS" | "S" | "M" | "L" | "XL" | "XXL"> = ["XS", "S", "M", "L", "XL", "XXL"];
-function applyFit(size: (typeof SIZE_ORDER)[number], fit: FitPref) {
-  const i = SIZE_ORDER.indexOf(size);
-  if (fit === "slim") return SIZE_ORDER[Math.max(0, i - 1)];
-  if (fit === "loose") return SIZE_ORDER[Math.min(SIZE_ORDER.length - 1, i + 1)];
-  return size;
-}
-
-function SizeCalculator({
-  onSave,
-  initialFit = "regular",
-}: {
-  onSave: (size: string, fit: FitPref) => Promise<void> | void;
-  initialFit?: FitPref;
-}) {
-  const { t } = useI18n();
-  const [h, setH] = useState("");
-  const [w, setW] = useState("");
-  const [fit, setFit] = useState<FitPref>(initialFit);
-  const [saving, setSaving] = useState(false);
-  const base = Number(h) > 0 && Number(w) > 0 ? recommendSize(Number(h), Number(w)) : null;
-  const suggestion = base ? applyFit(base, fit) : null;
-  return (
-    <div className="mt-4 rounded-2xl border border-border bg-card/40 p-4">
-      <p className="text-[11px] uppercase tracking-[0.2em] text-amber-300">
-         {t("store.product.sizeCalculator")}
-      </p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <input
-          inputMode="numeric"
-           placeholder={t("store.product.heightCm")}
-          value={h}
-          onChange={(e) => setH(e.target.value)}
-          className="w-28 rounded-full border border-border bg-onyx/60 px-3 py-1.5 text-sm text-pearl outline-none focus:border-amber-400/50"
-        />
-        <input
-          inputMode="numeric"
-           placeholder={t("store.product.weightKg")}
-          value={w}
-          onChange={(e) => setW(e.target.value)}
-          className="w-28 rounded-full border border-border bg-onyx/60 px-3 py-1.5 text-sm text-pearl outline-none focus:border-amber-400/50"
-        />
-        <div className="flex overflow-hidden rounded-full border border-border">
-          {(["slim", "regular", "loose"] as FitPref[]).map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFit(f)}
-              className={`px-3 py-1.5 text-xs capitalize transition ${
-                fit === f ? "bg-amber-400/20 text-amber-200" : "text-mist hover:text-pearl"
-              }`}
-            >
-              {t(`store.pdp.fit.${f}`)}
-            </button>
-          ))}
-        </div>
-        {suggestion && (
-          <span className="text-xs text-pearl/75">
-             {t("store.product.suggested")} <b className="text-amber-200">{suggestion}</b>
-            {fit === "slim" && base && suggestion !== base && (
-               <span className="ml-1 text-mist">{t("store.product.slimOneDown")}</span>
-            )}
-          </span>
-        )}
-        <button
-          disabled={!suggestion || saving}
-          onClick={async () => {
-            if (!suggestion) return;
-            setSaving(true);
-            try {
-              await onSave(suggestion, fit);
-            } finally {
-              setSaving(false);
-            }
-          }}
-          className="ml-auto rounded-full bg-amber-400 px-4 py-1.5 text-xs font-semibold text-onyx hover:bg-amber-300 disabled:opacity-50"
-        >
-           {saving ? t("store.product.saving") : t("store.product.saveProfile")}
-        </button>
-      </div>
     </div>
   );
 }
