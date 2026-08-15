@@ -3890,6 +3890,7 @@ export type Database = {
         Row: {
           id: string
           order_id: string
+          package_snapshot: Json | null
           product_title: string
           quantity: number
           unit_price_cents: number
@@ -3899,6 +3900,7 @@ export type Database = {
         Insert: {
           id?: string
           order_id: string
+          package_snapshot?: Json | null
           product_title: string
           quantity: number
           unit_price_cents: number
@@ -3908,6 +3910,7 @@ export type Database = {
         Update: {
           id?: string
           order_id?: string
+          package_snapshot?: Json | null
           product_title?: string
           quantity?: number
           unit_price_cents?: number
@@ -5047,6 +5050,47 @@ export type Database = {
           },
         ]
       }
+      product_packages: {
+        Row: {
+          campaign_eligible: boolean
+          code: string
+          id: string
+          included_items: Json
+          price_cents: number
+          product_id: string
+          sort: number
+          title: string
+        }
+        Insert: {
+          campaign_eligible?: boolean
+          code: string
+          id?: string
+          included_items?: Json
+          price_cents: number
+          product_id: string
+          sort?: number
+          title: string
+        }
+        Update: {
+          campaign_eligible?: boolean
+          code?: string
+          id?: string
+          included_items?: Json
+          price_cents?: number
+          product_id?: string
+          sort?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_packages_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_seo_drafts: {
         Row: {
           faq: Json | null
@@ -5082,7 +5126,10 @@ export type Database = {
       product_variants: {
         Row: {
           color: string | null
+          gtin: string | null
           id: string
+          mpn: string | null
+          package_id: string | null
           price_cents: number | null
           product_id: string
           size: string | null
@@ -5092,7 +5139,10 @@ export type Database = {
         }
         Insert: {
           color?: string | null
+          gtin?: string | null
           id?: string
+          mpn?: string | null
+          package_id?: string | null
           price_cents?: number | null
           product_id: string
           size?: string | null
@@ -5102,7 +5152,10 @@ export type Database = {
         }
         Update: {
           color?: string | null
+          gtin?: string | null
           id?: string
+          mpn?: string | null
+          package_id?: string | null
           price_cents?: number | null
           product_id?: string
           size?: string | null
@@ -5111,6 +5164,13 @@ export type Database = {
           stock?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "product_variants_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "product_packages"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "product_variants_product_id_fkey"
             columns: ["product_id"]
@@ -5922,6 +5982,36 @@ export type Database = {
           reflection?: string | null
           theme?: string | null
           translation?: string
+        }
+        Relationships: []
+      }
+      referral_events: {
+        Row: {
+          created_at: string
+          id: string
+          milestone_paid: number
+          referee_id: string
+          referee_rewarded: boolean
+          referrer_id: string
+          referrer_rewarded: boolean
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          milestone_paid?: number
+          referee_id: string
+          referee_rewarded?: boolean
+          referrer_id: string
+          referrer_rewarded?: boolean
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          milestone_paid?: number
+          referee_id?: string
+          referee_rewarded?: boolean
+          referrer_id?: string
+          referrer_rewarded?: boolean
         }
         Relationships: []
       }
@@ -10908,6 +10998,15 @@ export type Database = {
           session_count: number
           venue_id: string
         }[]
+      }
+      grant_membership_days: {
+        Args: {
+          _days: number
+          _ref: string
+          _tier: Database["public"]["Enums"]["membership_tier"]
+          _user: string
+        }
+        Returns: undefined
       }
       has_role: {
         Args: {
