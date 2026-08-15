@@ -369,4 +369,138 @@ describe("Merchant feed hardening", () => {
     const res200 = notModifiedResponse(reqMismatch, meta1.etag, meta1.lastModified, "google-xml");
     expect(res200).toBeNull();
   });
+
+  it("(g) preorder WITH valid metadata.availability_date -> emitted with g:availability_date; preorder WITHOUT it -> skipped", async () => {
+    const products = [
+      {
+        id: "prod-preorder-valid",
+        slug: "preorder-valid",
+        title: "Preorder Jersey Valid Date",
+        description: "Dropping next season",
+        price_cents: 14900,
+        currency: "MYR",
+        status: "active",
+        is_active: true,
+        preorder: true,
+        publish_at: null,
+        archived_at: null,
+        draft_of: null,
+        updated_at: "2026-08-01T10:00:00Z",
+        video_poster_url: null,
+        metadata: { availability_date: "2026-10-01T00:00:00Z" },
+        product_images: [{ url: "https://example.com/img-preorder.jpg", position: 0 }],
+        product_variants: [
+          {
+            id: "v-pre-1",
+            sku: "SKU-PRE-1",
+            gtin: null,
+            mpn: null,
+            size: "M",
+            color: "Gold",
+            stock: 0,
+            price_cents: 14900,
+            product_packages: null,
+          },
+        ],
+      },
+      {
+        id: "prod-preorder-invalid",
+        slug: "preorder-invalid",
+        title: "Preorder Jersey Without Date",
+        description: "No date provided",
+        price_cents: 14900,
+        currency: "MYR",
+        status: "active",
+        is_active: true,
+        preorder: true,
+        publish_at: null,
+        archived_at: null,
+        draft_of: null,
+        updated_at: "2026-08-01T10:00:00Z",
+        video_poster_url: null,
+        metadata: {},
+        product_images: [{ url: "https://example.com/img-preorder.jpg", position: 0 }],
+        product_variants: [
+          {
+            id: "v-pre-2",
+            sku: "SKU-PRE-2",
+            gtin: null,
+            mpn: null,
+            size: "L",
+            color: "Gold",
+            stock: 0,
+            price_cents: 14900,
+            product_packages: null,
+          },
+        ],
+      },
+      {
+        id: "prod-preorder-malformed-date",
+        slug: "preorder-malformed",
+        title: "Preorder Jersey With Malformed Date",
+        description: "Bad date provided",
+        price_cents: 14900,
+        currency: "MYR",
+        status: "active",
+        is_active: true,
+        preorder: true,
+        publish_at: null,
+        archived_at: null,
+        draft_of: null,
+        updated_at: "2026-08-01T10:00:00Z",
+        video_poster_url: null,
+        metadata: { availability_date: "not-a-real-date" },
+        product_images: [{ url: "https://example.com/img-preorder.jpg", position: 0 }],
+        product_variants: [
+          {
+            id: "v-pre-3",
+            sku: "SKU-PRE-3",
+            gtin: null,
+            mpn: null,
+            size: "XL",
+            color: "Gold",
+            stock: 0,
+            price_cents: 14900,
+            product_packages: null,
+          },
+        ],
+      },
+    ];
+
+    mockSupabase.from.mockReturnValue(
+      createQueryMock({
+        data: products,
+        error: null,
+      }),
+    );
+
+    const { items, skipped, error } = await loadFeedItems();
+    expect(error).toBe(false);
+
+    // Only valid preorder should be emitted
+    expect(items).toHaveLength(1);
+    expect(items[0].id).toBe("prod-preorder-valid:v-pre-1");
+    expect(items[0].availability).toBe("preorder");
+    expect(items[0].availabilityDate).toBe("2026-10-01T00:00:00Z");
+
+    // The other two should be skipped
+    expect(skipped).toHaveLength(2);
+    expect(skipped.map((s) => s.id)).toEqual([
+      "prod-preorder-invalid",
+      "prod-preorder-malformed-date",
+    ]);
+
+    // Google XML verification
+    const xml = toGoogleXml(items);
+    expect(xml).toContain("<g:availability>preorder</g:availability>");
+    expect(xml).toContain("<g:availability_date>2026-10-01T00:00:00Z</g:availability_date>");
+
+    // Meta CSV verification
+    const metaCsv = toMetaCsv(items);
+    expect(metaCsv).toContain("preorder");
+
+    // TikTok CSV verification
+    const tiktokCsv = toTikTokCsv(items);
+    expect(tiktokCsv).toContain("preorder");
+  });
 });

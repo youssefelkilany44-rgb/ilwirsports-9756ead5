@@ -17,7 +17,8 @@ export type FeedItem = {
   link: string;
   imageLink: string;
   additionalImages: string[];
-  availability: "in_stock" | "out_of_stock";
+  availability: "in_stock" | "out_of_stock" | "preorder";
+  availabilityDate?: string;
   price: string; // "129.00 MYR"
   condition: "new";
   brand: string;
@@ -117,14 +118,24 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
       skipped.push({ id: p.id, slug: p.slug, title: p.title, reason: "not yet published" });
       continue;
     }
+    const catalog = jsonRecord(p.metadata);
+    let preorderAvailabilityDate: string | undefined = undefined;
     if (p.preorder === true) {
-      skipped.push({
-        id: p.id,
-        slug: p.slug,
-        title: p.title,
-        reason: "preorder requires a verified availability date before channel export",
-      });
-      continue;
+      const rawDate = catalog.availability_date;
+      const validDate =
+        typeof rawDate === "string" && rawDate.trim() && Number.isFinite(Date.parse(rawDate.trim()))
+          ? rawDate.trim()
+          : null;
+      if (!validDate) {
+        skipped.push({
+          id: p.id,
+          slug: p.slug,
+          title: p.title,
+          reason: "preorder requires a verified availability date before channel export",
+        });
+        continue;
+      }
+      preorderAvailabilityDate = validDate;
     }
     const images = ((p.product_images ?? []) as Array<{ url: string; position: number }>)
       .slice()
@@ -138,7 +149,6 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
     }
     const link = productUrl(p.slug);
     const description = stripHtml(p.description) || p.title;
-    const catalog = jsonRecord(p.metadata);
     const productType = stringField(catalog, "product_type") ?? stringField(catalog, "category");
     const googleProductCategory = stringField(catalog, "google_product_category");
     const catalogGender = stringField(catalog, "gender");
@@ -185,7 +195,8 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
           link,
           imageLink: primaryImage,
           additionalImages: images.slice(1, 11),
-          availability: stock > 0 ? "in_stock" : "out_of_stock",
+          availability: p.preorder === true ? "preorder" : stock > 0 ? "in_stock" : "out_of_stock",
+          availabilityDate: preorderAvailabilityDate,
           price: money(v.price_cents ?? p.price_cents, p.currency),
           condition: "new",
           brand: BRAND,
@@ -260,6 +271,9 @@ export function toGoogleXml(items: FeedItem[]): string {
       parts.push(`<g:additional_image_link>${xmlEscape(a)}</g:additional_image_link>`);
     }
     parts.push(`<g:availability>${it.availability}</g:availability>`);
+    if (it.availabilityDate) {
+      parts.push(`<g:availability_date>${xmlEscape(it.availabilityDate)}</g:availability_date>`);
+    }
     parts.push(`<g:price>${xmlEscape(it.price)}</g:price>`);
     parts.push(`<g:condition>${it.condition}</g:condition>`);
     parts.push(`<g:brand>${xmlEscape(it.brand)}</g:brand>`);
@@ -319,8 +333,12 @@ export function toMetaCsv(items: FeedItem[]): string {
         it.itemGroupId,
         it.title,
         it.description,
-        // Meta expects spaced values ("in stock" / "out of stock").
-        it.availability === "in_stock" ? "in stock" : "out of stock",
+        // Meta expects spaced values ("in stock" / "out of stock") or "preorder".
+        it.availability === "in_stock"
+          ? "in stock"
+          : it.availability === "preorder"
+            ? "preorder"
+            : "out of stock",
         it.condition,
         it.price,
         it.link,
@@ -376,8 +394,12 @@ export function toTikTokCsv(items: FeedItem[]): string {
         it.itemGroupId,
         it.title,
         it.description,
-        // TikTok expects spaced values ("in stock" / "out of stock").
-        it.availability === "in_stock" ? "in stock" : "out of stock",
+        // TikTok expects spaced values ("in stock" / "out of stock") or "preorder".
+        it.availability === "in_stock"
+          ? "in stock"
+          : it.availability === "preorder"
+            ? "preorder"
+            : "out of stock",
         it.condition,
         it.price,
         it.link,
@@ -423,6 +445,7 @@ function itemFullSignature(i: FeedItem): string {
     i.imageLink,
     (i.additionalImages || []).join(";"),
     i.availability,
+    i.availabilityDate ?? "",
     i.price,
     i.condition,
     i.brand,
