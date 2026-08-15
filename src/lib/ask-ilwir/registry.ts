@@ -342,18 +342,26 @@ export const myProfileSummaryAction: ActionDef<z.infer<typeof profileSummarySche
         code: "unauthenticated",
         message: "Please sign in first.",
       };
-    const { data, error } = await ctx.supabase
-      .from("profiles")
-      .select("display_name, city, phone, xp_total, level, tier")
-      .eq("id", ctx.userId)
-      .maybeSingle();
+    // `profiles.phone` is not readable through the Data API (PII revoked from
+    // anon/authenticated) — read the owner's own number via the SECURITY
+    // DEFINER RPC instead.
+    const [{ data, error }, { data: sensitive }] = await Promise.all([
+      ctx.supabase
+        .from("profiles")
+        .select("display_name, city")
+        .eq("id", ctx.userId)
+        .maybeSingle(),
+      (ctx.supabase.rpc as any)("get_my_profile_sensitive_fields"),
+    ]);
     if (error || !data)
       return {
         ok: false,
         code: "profile_read_failed",
         message: "Couldn't load your profile.",
       };
-    return { ok: true, code: "ok", data };
+    const priv = Array.isArray(sensitive) ? (sensitive[0] as any) : (sensitive as any);
+    return { ok: true, code: "ok", data: { ...data, phone: priv?.phone ?? null } };
+
   },
   deepLinkPath: () => `/profile`,
 };
