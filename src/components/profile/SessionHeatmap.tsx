@@ -1,8 +1,10 @@
 import { motion, useReducedMotion } from "framer-motion";
+import { useI18n } from "@/lib/i18n";
 
 type Props = { cells: number[] }; // length 84 (12 weeks × 7 days)
 
 export function SessionHeatmap({ cells }: Props) {
+  const { t } = useI18n();
   const reduced = useReducedMotion();
   const max = Math.max(1, ...cells);
   const weeks = Array.from({ length: 12 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
@@ -11,9 +13,9 @@ export function SessionHeatmap({ cells }: Props) {
     <div className="rounded-2xl border border-gold/25 bg-background/40 p-4 backdrop-blur-md">
       <div className="mb-3 flex items-center justify-between">
         <p className="font-display text-[11px] font-bold uppercase tracking-[0.28em] text-gold">
-          Session Heatmap
+          {t("profile.section.sessionActivity")}
         </p>
-        <p className="text-[10px] uppercase tracking-[0.2em] text-mist">12 weeks</p>
+        <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{t("profile.stats.weeks")}</p>
       </div>
       <div className="flex gap-[3px]">
         {weeks.map((wk, wi) => (
@@ -34,7 +36,7 @@ export function SessionHeatmap({ cells }: Props) {
                         : `oklch(0.78 0.17 156 / ${intensity})`,
                     boxShadow: v > 0 ? "0 0 6px oklch(0.78 0.17 156 / 0.35)" : undefined,
                   }}
-                  aria-label={`${v} sessions`}
+                  aria-label={t("profile.stats.sessionsCount", { count: v })}
                 />
               );
             })}
@@ -42,7 +44,7 @@ export function SessionHeatmap({ cells }: Props) {
         ))}
       </div>
       <div className="mt-3 flex items-center gap-2 text-[10px] text-mist">
-        <span>Less</span>
+        <span>{t("profile.stats.less")}</span>
         {[0.25, 0.5, 0.75, 1].map((i) => (
           <span
             key={i}
@@ -50,7 +52,7 @@ export function SessionHeatmap({ cells }: Props) {
             style={{ background: `oklch(0.78 0.17 156 / ${i})` }}
           />
         ))}
-        <span>More</span>
+        <span>{t("profile.stats.more")}</span>
       </div>
     </div>
   );

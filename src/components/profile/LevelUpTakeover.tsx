@@ -6,6 +6,7 @@ import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { milestoneHaptic } from "@/lib/haptics";
 import { nextRewardAfter } from "@/lib/rewards-catalog";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 const SHARE_URL = "https://ilwirsports.app/rewards";
 
@@ -20,6 +21,7 @@ const SHARE_URL = "https://ilwirsports.app/rewards";
  * levelFromXp, or any XP trigger.
  */
 export function LevelUpTakeover() {
+  const { t } = useI18n();
   const { crossing, dismiss } = useLevelUpDetector();
   const { reduced } = useMotionPreference();
   const [displayLevel, setDisplayLevel] = useState<number | null>(null);
@@ -83,7 +85,7 @@ export function LevelUpTakeover() {
         className="fixed inset-0 z-[100] grid place-items-center bg-onyx/95 px-5"
         role="dialog"
         aria-modal="true"
-        aria-label={`Level ${displayLevel} reached`}
+        aria-label={t("profile.level.reached", { level: displayLevel })}
         onClick={dismiss}
       >
         {/* Particle layer — disabled under reduced motion. */}
@@ -123,7 +125,7 @@ export function LevelUpTakeover() {
           <button
             type="button"
             onClick={dismiss}
-            aria-label="Dismiss"
+            aria-label={t("common.close")}
             className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full border border-border/60 text-mist hover:text-pearl"
           >
             <X className="h-4 w-4" />
@@ -144,7 +146,7 @@ export function LevelUpTakeover() {
             </div>
 
             <p className="mt-5 text-[10px] font-bold uppercase tracking-[0.32em] text-gold">
-              Level Up
+              {t("profile.level.up")}
             </p>
             <h3 className="mt-2 font-display text-2xl font-bold text-pearl">
               {crossing.to - crossing.from > 1

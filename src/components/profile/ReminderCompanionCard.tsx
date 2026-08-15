@@ -27,6 +27,7 @@ import { useAuth } from "@/lib/auth";
 import { updateReminderSettings, fetchReminderEvents } from "@/lib/profile.functions";
 import { callServerFnWithRetry } from "@/lib/serverfn-client";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 type Personality = "gentle" | "focused" | "competitive" | "spiritual";
 
@@ -117,6 +118,7 @@ export function ReminderCompanionCard({
   profile: any;
   weeklyProgress?: { done: number; total: number } | null;
 }) {
+  const { t } = useI18n();
   const { user } = useAuth();
   const qc = useQueryClient();
   const fn = useServerFn(updateReminderSettings);
@@ -701,7 +703,7 @@ export function ReminderCompanionCard({
                         }
                         className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-sm text-pearl disabled:opacity-50"
                       />
-                      <span className="text-[11px] text-mist whitespace-nowrap">days quiet</span>
+                      <span className="text-[11px] text-mist whitespace-nowrap">{t("profile.reminder.daysQuiet")}</span>
                     </div>
                     <p className="mt-1 text-[10px] text-mist/70">
                       After this many days without activity, nudges become calmer — no streak
@@ -744,7 +746,7 @@ export function ReminderCompanionCard({
                             }
                             className="w-full rounded-xl border border-border bg-background/60 px-3 py-2 font-mono text-sm text-pearl disabled:opacity-50"
                           />
-                          <span className="text-[11px] text-mist">days</span>
+                          <span className="text-[11px] text-mist">{t("profile.reminder.days")}</span>
                         </div>
                       </label>
                       <label className="block">
@@ -759,7 +761,7 @@ export function ReminderCompanionCard({
                           }
                           className="mt-1 w-full rounded-xl border border-border bg-background/60 px-2 py-2 text-sm text-pearl disabled:opacity-50"
                         >
-                          <option value="in_app">In-app only</option>
+                      <option value="in_app">{t("profile.reminder.inAppOnly")}</option>
                         </select>
                       </label>
                     </div>
@@ -796,7 +798,7 @@ export function ReminderCompanionCard({
             </motion.div>
           </AnimatePresence>
           <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-mist">
-            <span className="uppercase tracking-[0.18em] text-mist/70">Next scheduled</span>
+            <span className="uppercase tracking-[0.18em] text-mist/70">{t("profile.reminder.nextScheduled")}</span>
             <span className="font-mono text-pearl">
               {!enabled ? "Paused" : mounted && nextReminder ? nextReminder.dateStr : "—"}
             </span>
@@ -812,7 +814,7 @@ export function ReminderCompanionCard({
             className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
           >
             <span className="flex items-center gap-2 font-display text-[11px] uppercase tracking-[0.24em] text-mist">
-              <History className="h-3.5 w-3.5" /> Notifications history
+          <History className="h-3.5 w-3.5" /> {t("profile.reminder.notificationsHistory")}
             </span>
             <motion.span
               animate={{ rotate: auditOpen ? 180 : 0 }}
@@ -857,7 +859,7 @@ export function ReminderCompanionCard({
           ) : (
             <Bell className="h-3.5 w-3.5" />
           )}
-          {save.isPending ? "Saving…" : "Save companion"}
+          {save.isPending ? t("profile.status.saving") : t("profile.action.saveCompanion")}
         </button>
       </motion.div>
     </section>

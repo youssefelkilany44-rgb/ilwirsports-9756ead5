@@ -7,6 +7,7 @@ import { getMyAchievements } from "@/lib/achievements.functions";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { logQueryError } from "@/lib/query-logger";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Profile section: top 3 most recently unlocked badges from the real
@@ -18,6 +19,7 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
  * possible), so this component MUST verify a real session before firing.
  */
 export function ProfileTopAchievements() {
+  const { t } = useI18n();
   const { user, isReady } = useAuthReady();
   const fn = useServerFn(getMyAchievements);
   const { data, error, isError, isFetching, refetch } = useQuery({
@@ -57,9 +59,9 @@ export function ProfileTopAchievements() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-              Top Badges
+              {t("profile.section.topBadges")}
             </p>
-            <p className="mt-1 text-[12px] text-mist">Badges couldn't load right now.</p>
+            <p className="mt-1 text-[12px] text-mist">{t("profile.achievements.loadError")}</p>
           </div>
           <button
             type="button"
@@ -68,7 +70,7 @@ export function ProfileTopAchievements() {
             className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-pearl disabled:opacity-60"
           >
             <RefreshCw className={`h-3 w-3 ${isFetching ? "animate-spin" : ""}`} />
-            Retry
+            {t("profile.action.retry")}
           </button>
         </div>
       </section>
@@ -80,12 +82,12 @@ export function ProfileTopAchievements() {
   return (
     <section className="mx-5 mt-4">
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">Top Badges</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">{t("profile.section.topBadges")}</p>
         <Link
           to="/rewards/achievements"
           className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-glow"
         >
-          View all <ArrowRight className="h-3 w-3" />
+          {t("profile.ranks.viewAll")} <ArrowRight className="h-3 w-3" />
         </Link>
       </div>
       <div className="grid grid-cols-3 gap-2">

@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronUp, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 export type InlineStat = {
   key: string;
@@ -44,6 +45,7 @@ export function InlineStatExplainer({
   isSelf = true,
   playerName,
 }: Props) {
+  const { t } = useI18n();
   const reduced = useReducedMotion();
 
   return (
@@ -54,7 +56,7 @@ export function InlineStatExplainer({
           id={id}
           role="region"
           aria-live="polite"
-          aria-label={`${stat.label} explained`}
+          aria-label={`${stat.label} ${t("profile.accessibility.explained")}`}
           initial={reduced ? false : { opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
@@ -71,7 +73,7 @@ export function InlineStatExplainer({
               </p>
               <p className="mt-1 text-sm leading-relaxed text-pearl/90">
                 {personalize(stat.tip, isSelf, playerName) ||
-                  "This reputation stat grows through consistent ILWIR activity."}
+                  t("profile.radar.statGrowth")}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -84,7 +86,7 @@ export function InlineStatExplainer({
               <button
                 type="button"
                 onClick={onCollapse}
-                aria-label="Collapse stat explanation"
+                aria-label={t("profile.accessibility.collapseExplanation")}
                 className="grid h-8 w-8 place-items-center rounded-full border border-border/60 bg-card/50 text-mist transition hover:text-pearl active:scale-[0.96]"
               >
                 <ChevronUp className="h-4 w-4" />
@@ -95,12 +97,12 @@ export function InlineStatExplainer({
           <div className="mt-3 rounded-xl border border-emerald-core/25 bg-emerald-core/[0.06] p-3">
             <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
               <TrendingUp className="h-3 w-3" />
-              Calculated / how to raise it
+              {t("profile.radar.calculated")}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-mist">
               {personalize(stat.how, isSelf, playerName) ||
                 (isSelf
-                  ? "Play more sessions, show up reliably, and keep building your sports community."
+                  ? t("profile.radar.selfGuidance")
                   : `${possessiveName(playerName)} stats grow from more sessions, reliable attendance, and community building.`)}
             </p>
           </div>

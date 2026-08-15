@@ -8,6 +8,7 @@
  */
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 export function ReputationRadarError({
   className,
@@ -20,6 +21,7 @@ export function ReputationRadarError({
   description?: string;
   onRetry?: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       role="alert"
@@ -45,7 +47,7 @@ export function ReputationRadarError({
           onClick={onRetry}
           className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-core/10 px-3 py-1.5 font-display text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
         >
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Try again
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden /> {t("profile.radar.tryAgain")}
         </button>
       )}
     </div>

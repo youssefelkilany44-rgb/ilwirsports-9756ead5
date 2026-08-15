@@ -2,8 +2,10 @@ import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Crown } from "lucide-react";
 import { useState } from "react";
+import { useI18n } from "@/lib/i18n";
 
 export function LevelUpToast({ level }: { level: number }) {
+  const { t } = useI18n();
   const prev = useRef<number | null>(null);
   const [show, setShow] = useState<number | null>(null);
 
@@ -34,8 +36,8 @@ export function LevelUpToast({ level }: { level: number }) {
         >
           <Crown className="h-5 w-5 text-gold" />
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-gold">Level Up</p>
-            <p className="font-display text-lg font-black text-pearl">Level {show} unlocked</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-gold">{t("profile.level.up")}</p>
+            <p className="font-display text-lg font-black text-pearl">{t("profile.level.unlocked", { level: show })}</p>
           </div>
         </motion.div>
       )}

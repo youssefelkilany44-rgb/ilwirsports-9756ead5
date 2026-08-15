@@ -1,8 +1,10 @@
 import { motion, useReducedMotion } from "framer-motion";
+import { useI18n } from "@/lib/i18n";
 
 type Props = { data: { week: string; xp: number }[] };
 
 export function ProgressionChart({ data }: Props) {
+  const { t } = useI18n();
   const reduced = useReducedMotion();
   const max = Math.max(1, ...data.map((d) => d.xp));
   const w = 320;
@@ -18,9 +20,9 @@ export function ProgressionChart({ data }: Props) {
     <div className="rounded-2xl border border-gold/25 bg-background/40 p-4 backdrop-blur-md">
       <div className="mb-2 flex items-center justify-between">
         <p className="font-display text-[11px] font-bold uppercase tracking-[0.28em] text-gold">
-          Recent Progression
+          {t("profile.section.recentProgression")}
         </p>
-        <p className="text-[10px] uppercase tracking-[0.2em] text-mist">XP · 8 weeks</p>
+        <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{t("profile.stats.xpWeeks")}</p>
       </div>
       <svg viewBox={`0 0 ${w} ${h}`} className="h-24 w-full">
         <defs>

@@ -5,6 +5,7 @@ import { Trophy, ArrowUp, ArrowDown, Minus } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getMyLeaderboardRanks, type MyRank } from "@/lib/leaderboards.functions";
 import { XpGuidanceCard } from "@/components/common/XpGuidanceCard";
+import { useI18n } from "@/lib/i18n";
 
 const LABELS: Record<string, string> = {
   xp: "XP",
@@ -95,6 +96,7 @@ function RankCard({ r }: { r: MyRank }) {
  * dismissible XP & rewards guidance explainer.
  */
 export function ProfileRanks() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const fn = useServerFn(getMyLeaderboardRanks);
   const { data } = useQuery({
@@ -110,16 +112,16 @@ export function ProfileRanks() {
     <section className="mx-5 mt-6">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
-          <Trophy className="h-3.5 w-3.5 text-gold" /> Your ranks
+          <Trophy className="h-3.5 w-3.5 text-gold" /> {t("profile.ranks.yourRanks")}
         </h3>
         <Link to="/leaderboards" className="text-[11px] font-semibold text-emerald-glow">
-          View all →
+          {t("profile.ranks.viewAll")}
         </Link>
       </div>
 
       {ranks.length === 0 ? (
         <div className="rounded-2xl border border-border bg-card/60 p-4 text-[12px] text-mist">
-          Play a session, host one, or earn an MVP — your ranks appear here once the boards refresh.
+          {t("profile.ranks.empty")}
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2.5">

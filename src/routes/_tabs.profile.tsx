@@ -14,11 +14,12 @@ import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { useUserId } from "@/hooks/use-user-id";
 
 function ProfileBellLink() {
+  const { t } = useI18n();
   const { count, hasUnread } = useUnreadNotifications();
   return (
     <Link
       to="/notifications"
-      aria-label={hasUnread ? `Notifications (${count} unread)` : "Notifications"}
+      aria-label={hasUnread ? t("profile.accessibility.notificationsUnread", { count }) : t("profile.accessibility.notifications")}
       className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-emerald-glow/50 hover:text-emerald-glow"
     >
       <Bell className="h-4 w-4" />
@@ -397,14 +398,14 @@ function ProfilePage() {
 
         <Link
           to="/deen"
-          aria-label="Barakah"
+              aria-label={t("profile.accessibility.barakah")}
           className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-gold/50 hover:text-gold"
         >
           <Moon className="h-4 w-4" />
         </Link>
         <Link
           to="/settings"
-          aria-label="Open settings"
+              aria-label={t("profile.accessibility.openSettings")}
           className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-gold/50 hover:text-gold"
         >
           <Settings className="h-4 w-4" />
@@ -475,7 +476,7 @@ function ProfilePage() {
                   <Link
                     to="/settings/account/edit"
                     className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-glow/30 bg-background/40 px-2 py-0.5 font-mono text-[10px] tracking-wide text-emerald-glow/90 hover:border-emerald-glow/60"
-                    aria-label="Edit phone number"
+                aria-label={t("profile.accessibility.editPhone")}
                   >
                     <ShieldCheck className="h-3 w-3" />+{user.phone}
                   </Link>
@@ -642,7 +643,7 @@ function ProfilePage() {
       )}
 
       <section
-        aria-label="Player stats"
+          aria-label={t("profile.accessibility.playerStats")}
         data-testid="profile-stat-tiles"
         className="mx-5 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"
       >
@@ -831,7 +832,7 @@ function ProfilePage() {
           onClick={signOut}
           className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card px-4 py-3.5 font-display text-sm font-semibold uppercase tracking-[0.2em] text-mist hover:text-pearl"
         >
-          <LogOut className="h-4 w-4" /> Sign out
+            <LogOut className="h-4 w-4" /> {t("profile.action.signOut")}
         </button>
       </div>
 

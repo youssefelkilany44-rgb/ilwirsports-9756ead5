@@ -18,6 +18,7 @@ import { milestoneHaptic } from "@/lib/haptics";
 import { toast } from "sonner";
 import { APP_ORIGIN } from "@/lib/routes";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 export function MilestoneCelebration({ active, reduced }: { active: boolean; reduced: boolean }) {
   const fired = useRef(false);
@@ -63,6 +64,7 @@ export function MilestoneCelebration({ active, reduced }: { active: boolean; red
 }
 
 export function MilestoneShareButton({ xp = 150 }: { xp?: number }) {
+  const { t } = useI18n();
   const onShare = async () => {
     const text = `Weekly Milestone complete on ILWIR · +${xp} XP. Built through workrate. 🟢🟡`;
     const url = APP_ORIGIN;
@@ -71,7 +73,7 @@ export function MilestoneShareButton({ xp = 150 }: { xp?: number }) {
         await (navigator as any).share({ title: "ILWIR Weekly Milestone", text, url });
       } else if (typeof navigator !== "undefined" && navigator.clipboard) {
         await navigator.clipboard.writeText(`${text} ${url}`);
-        toast.success("Copied to clipboard");
+        toast.success(t("profile.status.copied"));
       }
     } catch {
       /* user cancelled — silent */
@@ -82,14 +84,15 @@ export function MilestoneShareButton({ xp = 150 }: { xp?: number }) {
       type="button"
       onClick={onShare}
       className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold hover:bg-gold/20"
-      aria-label="Share milestone"
+      aria-label={t("profile.milestone.share")}
     >
-      <Share2 className="h-3 w-3" /> Share
+      <Share2 className="h-3 w-3" /> {t("profile.action.share")}
     </button>
   );
 }
 
 export function NextWeekPreview({ countdown }: { countdown: string | null }) {
+  const { t } = useI18n();
   if (!countdown) return null;
   return (
     <section className="mx-5 mt-3">
@@ -98,9 +101,9 @@ export function NextWeekPreview({ countdown }: { countdown: string | null }) {
           <CalendarClock className="h-4 w-4" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="font-display text-[12px] font-bold text-pearl">Next week's plan</p>
+          <p className="font-display text-[12px] font-bold text-pearl">{t("profile.milestone.nextWeek")}</p>
           <p className="text-[11px] text-mist">
-            A fresh AI Surge unlocks in{" "}
+            {t("profile.milestone.aiSurge", { countdown })}{" "}
             <span className="text-emerald-glow font-semibold">{countdown}</span>.
           </p>
         </div>
@@ -115,6 +118,7 @@ export function NextWeekPreview({ countdown }: { countdown: string | null }) {
  * ever exists and exports a `membersMissionsSlot` helper, render it here.
  */
 export function MembersOnlyMissionsSlot({ userId }: { userId?: string | null }) {
+  const { t } = useI18n();
   const [node, setNode] = useState<React.ReactNode>(null);
   useEffect(() => {
     let cancelled = false;
@@ -142,7 +146,7 @@ export function MembersOnlyMissionsSlot({ userId }: { userId?: string | null }) 
     <section className="mx-5 mt-3">
       <div className="rounded-2xl border border-gold/30 bg-gradient-onyx p-3">
         <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
-          <Crown className="h-3 w-3" /> Members
+          <Crown className="h-3 w-3" /> {t("profile.members.members")}
         </div>
         {node}
       </div>

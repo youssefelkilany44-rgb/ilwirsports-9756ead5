@@ -10,13 +10,15 @@
  */
 import { Shimmer } from "@/components/ui/Shimmer";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 export function ReputationRadarSkeleton({ className }: { className?: string }) {
+  const { t } = useI18n();
   return (
     <div
       aria-busy="true"
       aria-live="polite"
-      aria-label="Loading reputation"
+      aria-label={t("profile.radar.loading")}
       className={cn(
         "relative isolate overflow-hidden rounded-3xl border border-gold/25 p-4 sm:p-6",
         className,

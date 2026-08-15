@@ -11,6 +11,7 @@
  * inherited from AthleteRadar. Reduced-motion respected.
  */
 import { memo, useMemo, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { InlineStatExplainer, type InlineStat } from "@/components/profile/InlineStatExplainer";
 import { enrichStats, statTone, type RatedStat, type StatKey } from "@/lib/stat-meta";
@@ -82,6 +83,7 @@ function ReputationRadarHeroInner({
   isSelf = true,
   playerName,
 }: Props) {
+  const { t } = useI18n();
   const stats = useMemo(() => enrichStats(input), [input]);
   // Divergence guard: self (athlete-stats.functions) and public
   // (reputation-public.functions) MUST feed the same 6 canonical keys from
@@ -153,7 +155,7 @@ function ReputationRadarHeroInner({
             aria-expanded={ovrOpen}
             aria-controls="reputation-ovr-breakdown"
             className="group relative flex min-h-11 flex-col items-center overflow-hidden rounded-2xl border border-gold/45 bg-gradient-to-b from-gold/15 via-card/70 to-card/35 px-4 py-3 shadow-[0_14px_32px_-18px_rgba(212,175,55,0.8),inset_0_1px_0_rgba(255,255,255,0.12)] transition hover:-translate-y-0.5 hover:border-gold/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 sm:items-end"
-            aria-label={`Overall rating ${ovr}. Tap to see how it is calculated.`}
+            aria-label={t("profile.radar.overallRating", { ovr })}
           >
             <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-mist">
               OVR · tap for breakdown
@@ -233,7 +235,7 @@ function ReputationRadarHeroInner({
         ) : (
           <p id="reputation-inline-stat-explainer" className="text-center text-[11px] text-mist">
             {isSelf
-              ? "Tap a stat to see what it means and how to raise it."
+              ? t("profile.radar.tapStat")
               : `Tap a stat to see what it means for ${(playerName ?? "this player").trim() || "this player"}.`}
           </p>
         )}
@@ -347,6 +349,7 @@ function ReputationDebugOverlay({
   tier: { label: string; tone: "gold" | "emerald" | "mist" };
   stats: RatedStat[];
 }) {
+  const { t } = useI18n();
   const enabled = useRepDebugEnabled();
   if (!enabled) return null;
   const weakest = stats.reduce<RatedStat | null>(
@@ -406,6 +409,7 @@ function OvrExplainer({
   isSelf: boolean;
   playerName?: string;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const name = (playerName ?? "this player").trim() || "this player";
   const owner = isSelf ? "Your" : possessiveName(playerName);
@@ -470,9 +474,9 @@ function OvrExplainer({
         className="w-full rounded-2xl border border-border bg-card/30 px-3 py-2 text-left text-[11px] text-mist hover:text-pearl"
       >
         {open
-          ? "Hide"
+          ? t("profile.radar.hide")
           : isSelf
-            ? "How your rating works"
+            ? t("profile.radar.howWorks")
             : `How ${possessiveName(playerName)} rating works`}
       </button>
       {open && (

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { getUserMvpHistory, type MvpCategory } from "@/lib/mvp.functions";
 import { getFriendlyDataError } from "@/lib/data-errors";
+import { useI18n } from "@/lib/i18n";
 
 const META: Record<MvpCategory, { label: string; icon: any; tone: string }> = {
   mvp: { label: "Session MVP", icon: Crown, tone: "text-gold border-gold/50 bg-gold/10" },
@@ -51,6 +52,7 @@ function fmtDate(iso?: string | null) {
 }
 
 export function MvpHistorySection({ userId }: { userId: string | null | undefined }) {
+  const { t } = useI18n();
   const fn = useServerFn(getUserMvpHistory);
   const { data, isLoading, error, refetch, isRefetching } = useQuery({
     queryKey: ["mvp-history", userId],
@@ -67,9 +69,9 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
   return (
     <section className="mx-5 mt-6">
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="font-display text-lg font-bold text-pearl">MVP History</h2>
+        <h2 className="font-display text-lg font-bold text-pearl">{t("profile.section.mvpHistory")}</h2>
         <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
-          {awards.length} awards
+          {t("profile.stats.awards", { count: awards.length })}
         </span>
       </div>
       <div className="rounded-3xl border border-border bg-[var(--surface-glass)] p-4 backdrop-blur-xl shadow-depth-1">
@@ -91,15 +93,15 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
               disabled={isRefetching}
               className="mt-1 rounded-full border border-border bg-onyx px-3 py-1 text-xs text-mist hover:text-pearl disabled:opacity-50"
             >
-              {isRefetching ? "Retrying…" : "Try again"}
+              {isRefetching ? t("profile.status.retrying") : t("profile.action.tryAgain")}
             </button>
           </div>
         ) : awards.length === 0 ? (
           <div className="grid place-items-center py-6 text-center">
             <Crown className="mb-2 h-6 w-6 text-gold/40" />
-            <p className="text-sm text-pearl">No session MVPs yet</p>
+            <p className="text-sm text-pearl">{t("profile.mvp.noAwards")}</p>
             <p className="mt-1 text-xs text-mist">
-              Join a session, bring your A-game, and earn your first MVP vote.
+              {t("profile.mvp.emptyBody")}
             </p>
             <Link
               to="/sessions"
@@ -115,7 +117,7 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
               }}
               className="mt-3 inline-flex rounded-full bg-gradient-emerald px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
             >
-              Find a session
+              {t("profile.mvp.findSession")}
             </Link>
           </div>
         ) : (
@@ -137,7 +139,7 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
                       </p>
                       {a.ai_suggested && (
                         <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
-                          AI pick
+                          {t("profile.mvp.aiPick")}
                         </span>
                       )}
                     </div>

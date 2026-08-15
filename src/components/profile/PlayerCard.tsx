@@ -17,6 +17,7 @@ import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
 import { TIER_THEME } from "@/lib/tier-theme";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useI18n } from "@/lib/i18n";
 
 const ICONS = {
   calendar: Calendar,
@@ -49,6 +50,7 @@ export function PlayerCard({
   verified = false,
   displayTier = "free",
 }: Props) {
+  const { t } = useI18n();
   const { user } = useAuth();
   const reduced = useReducedMotion();
   const membership = useMembership();
@@ -85,9 +87,9 @@ export function PlayerCard({
 
   const liveDot =
     live === "live"
-      ? { color: "var(--emerald-glow)", label: "LIVE" }
+      ? { color: "var(--emerald-glow)", label: t("profile.status.live") }
       : live === "upcoming"
-        ? { color: "var(--gold)", label: "TODAY" }
+        ? { color: "var(--gold)", label: t("profile.status.today") }
         : null;
 
   return (
